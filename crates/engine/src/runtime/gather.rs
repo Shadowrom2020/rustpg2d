@@ -8,7 +8,6 @@
 use gfx::prelude::*;
 
 use super::Game;
-use crate::events::runner::ActionHost;
 use crate::entity::EntityKind;
 
 /// Hits are forgotten after this many seconds without one.
@@ -29,10 +28,13 @@ pub(super) fn stroke_clip(kind: &str) -> Option<&'static str> {
     }
 }
 
-/// The hero's gathering stroke: its clip, played once over `len` seconds, with the tool in hand.
+/// A gathering stroke of the one who acts (the hero, a member walked alone): its clip, played once over `len`
+/// seconds, with the tool in hand.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Stroke {
     pub clip: &'static str,
+    /// Who strikes: None = the hero, else the party member's uid (0.44).
+    pub by: Option<u32>,
     /// The item of the tool kind the hero has (worn first, else carried): held while it plays.
     pub item: String,
     pub t: f32,
@@ -73,13 +75,21 @@ impl Game {
         g.hits.max(1)
     }
 
-    /// E or a swing at prop `i`: a gathering hit if it gathers. Returns true if it does (the
-    /// interaction is used up by it, also when the tool is missing).
+    /// E or a swing at prop `i`: a gathering hit if it gathers, by the one who acts (the hero, a member walked alone:
+    /// its own tool, the yield into its own bag). Returns true if it does (the interaction is used up by it, also when
+    /// the tool is missing).
     pub(super) fn gather_hit(&mut self, i: usize) -> bool {
         let Some(g) = self.gatherable(i) else { return false };
-        if !g.tool.is_empty() && !crate::crafting::has_tool(&self.world, &self.project.db.tool_kinds(), &g.tool) {
+        let who = self.actor();
+        if !g.tool.is_empty() && self.tool_of_kind(who, &g.tool).is_none() {
             let what = self.project.db.prop(&self.loaded.entities[i].def).map_or(String::new(), |d| d.name.clone());
-            self.ui.toast(format!("You need a {} for the {}.", g.tool, what.to_lowercase()));
+            // (A member walked alone: named, 0.44.)
+            let (tool, what) = (&g.tool, what.to_lowercase());
+            let line = match who {
+                super::turns::Who::Player => format!("You need a {tool} for the {what}."),
+                w => format!("{} needs a {tool} for the {what}.", self.who_name(w)),
+            };
+            self.ui.toast(line);
             return true;
         }
         let need = self.hits_needed(&g);
@@ -100,17 +110,9 @@ impl Game {
         if drops.is_empty() {
             self.ui.toast("Nothing useful this time.".into());
         }
+        // (No room: at the feet of the one who gathered.)
         for (item, n) in drops {
-            let left = self.world.give_item(&item, n);
-            if left < n {
-                self.item_given(&item, n - left, 0);
-            }
-            if left > 0 {
-                // No room: at the player's feet.
-                let p = self.player.pos;
-                self.place_drop(&item, left, p);
-                self.ui.toast("Inventory full".into());
-            }
+            self.actor_gets(&item, n);
         }
         if !g.then_state.is_empty() {
             self.set_prop_state(i, &g.then_state);
@@ -118,21 +120,25 @@ impl Game {
         true
     }
 
-    /// The hero turns to what it gathers from (at `at`) and plays the tool kind's stroke
+    /// The one walked turns to what it gathers from (at `at`) and plays the tool kind's stroke
     /// ([`stroke_clip`]) when its model has that clip; nothing plays without one.
     fn start_stroke(&mut self, kind: &str, at: Vec2) {
-        let d = at - self.player.pos;
+        let me = self.walked_body_mut();
+        let d = at - me.pos;
         if let Some(f) = crate::entity::Facing::from_vec(d.x, d.y) {
-            self.player.facing = f;
+            me.facing = f;
         }
         let Some(clip) = stroke_clip(kind) else { return };
-        let Some(model) = self.player_appearance().map(|a| self.look(&a).model) else { return };
+        let by = self.walked().map(|m| self.loaded.entities[m].uid);
+        let look = match self.walked() {
+            Some(m) => Some(self.loaded.entities[m].appearance.clone()),
+            None => self.player_appearance(),
+        };
+        let Some(model) = look.map(|a| self.look(&a).model) else { return };
         let Some(len) = self.assets.models.cycle_seconds(&model, clip) else { return };
-        let kinds = self.project.db.tool_kinds();
-        let is = |id: &str| kinds.get(id).is_some_and(|k| k.eq_ignore_ascii_case(kind));
-        let worn = self.world.equipment.stacks().map(|s| s.item.clone()).find(|id| is(id));
-        let item = worn.or_else(|| self.world.inventory.item_ids().into_iter().find(|id| is(id))).unwrap_or_default();
-        self.stroke = Some(Stroke { clip, item, t: 0.0, len });
+        let who = by.map_or(super::turns::Who::Player, super::turns::Who::Npc);
+        let item = self.tool_of_kind(who, kind).unwrap_or_default();
+        self.stroke = Some(Stroke { clip, by, item, t: 0.0, len });
     }
 
     /// A few chips in the colors of the prop's picture's middle, flying up and falling.
@@ -156,9 +162,13 @@ impl Game {
         }
         self.chips.retain(|c| c.t < 0.5);
         // The stroke plays to its end; walking off ends it.
+        let moving = match self.stroke.as_ref().and_then(|s| s.by) {
+            Some(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.body.moving),
+            None => self.player.moving,
+        };
         if let Some(s) = &mut self.stroke {
             s.t += dt;
-            if s.t >= s.len || self.player.moving {
+            if s.t >= s.len || moving {
                 self.stroke = None;
             }
         }
@@ -283,7 +293,7 @@ mod tests {
     #[test]
     fn a_stroke_plays_its_clip_once_from_the_start() {
         use crate::render::character::Anim;
-        let s = Stroke { clip: "chop", item: "axe".into(), t: 0.0, len: 1.2 };
+        let s = Stroke { clip: "chop", by: None, item: "axe".into(), t: 0.0, len: 1.2 };
         assert_eq!(s.anim(), Anim::Once("chop", 0));
         assert_eq!(Stroke { t: 0.6, ..s.clone() }.anim(), Anim::Once("chop", 500));
         assert_eq!(Stroke { t: 9.0, ..s.clone() }.anim(), Anim::Once("chop", 1000));

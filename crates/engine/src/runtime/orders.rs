@@ -1,6 +1,8 @@
 //! The companions' orders menu (B): a bar at the bottom that pauses the game, with the
-//! companion to address (or all of them, when there are several) and the orders: who plays its
-//! turns in fights (AI fights / I command), Stay here, Follow me, Gear. A click on an order gives it at once;
+//! companion to address (or all of them, when there are several) and the orders: Stay here, Follow me, Gear, and
+//! Formation (the formation window, `formwin.rs`).
+//! (The player plays every party member's turns in fights: no order hands them to the AI since 0.44.) A click on an
+//! order gives it at once;
 //! keys: Up / Down between the rows, Left / Right in a row, E gives the order, Esc / G close.
 
 use gfx::prelude::*;
@@ -23,26 +25,25 @@ pub(super) struct OrderMenu {
     mouse: Vec2,
 }
 
-/// What the menu offers: who plays its turns in fights, or staying / following.
+/// What the menu offers: staying / following, the gear.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Choice {
-    /// The AI plays its turns in fights (true) or the player does.
-    Ai(bool),
     Stay(bool),
     /// Opens the companion window (gear and bag).
     Gear,
+    /// Opens the formation window (the whole party's: whoever is addressed).
+    Formation,
 }
 
-const CHOICES: [Choice; 5] = [Choice::Ai(false), Choice::Ai(true), Choice::Stay(true), Choice::Stay(false), Choice::Gear];
+const CHOICES: [Choice; 4] = [Choice::Stay(true), Choice::Stay(false), Choice::Gear, Choice::Formation];
 
 impl Choice {
     fn label(self) -> &'static str {
         match self {
-            Choice::Ai(false) => "I command",
-            Choice::Ai(true) => "AI fights",
             Choice::Stay(true) => "Stay here",
             Choice::Stay(false) => "Follow me",
             Choice::Gear => "Gear...",
+            Choice::Formation => "Formation...",
         }
     }
 }
@@ -85,10 +86,10 @@ impl Game {
             return;
         }
         let several = self.order_targets().len() > 1;
-        // Start on the order the (first) companion has.
+        // Start on the order the (first) companion doesn't follow yet: Follow me for one told to stay.
         let first = self.order_targets()[0];
-        let cur = self.companion_ai(first);
-        let sel = CHOICES.iter().position(|c| *c == Choice::Ai(cur)).unwrap_or(0);
+        let staying = self.loaded.entities[first].companion.as_ref().is_some_and(|l| l.post.is_some());
+        let sel = CHOICES.iter().position(|c| *c == Choice::Stay(!staying)).unwrap_or(0);
         self.order_menu = Some(OrderMenu { who: if several { 0 } else { 1 }, sel, on_who: false, mouse: input::mouse_pos() });
     }
 
@@ -143,6 +144,11 @@ impl Game {
         if give {
             let who: Vec<usize> = if m.who == 0 { targets.clone() } else { vec![targets[m.who - 1]] };
             let choice = CHOICES[m.sel];
+            if choice == Choice::Formation {
+                self.order_menu = None;
+                self.open_formation_window();
+                return true;
+            }
             if choice == Choice::Gear {
                 if who.len() == 1 {
                     self.order_menu = None;
@@ -155,18 +161,15 @@ impl Game {
             }
             for &i in &who {
                 match choice {
-                    Choice::Ai(on) => self.set_companion_ai(i, on),
                     Choice::Stay(s) => self.give_order(i, None, Some(s)),
-                    Choice::Gear => {}
+                    Choice::Gear | Choice::Formation => {}
                 }
             }
             let name = if who.len() == 1 { self.entity_display_name(self.loaded.entities[who[0]].uid).unwrap_or_default() } else { "All of them".into() };
             let (one, many) = match choice {
-                Choice::Ai(true) => ("fights on its own", "fight on their own"),
-                Choice::Ai(false) => ("follows your commands in fights", "follow your commands in fights"),
                 Choice::Stay(true) => ("waits here", "wait here"),
                 Choice::Stay(false) => ("follows you", "follow you"),
-                Choice::Gear => ("", ""),
+                Choice::Gear | Choice::Formation => ("", ""),
             };
             self.ui.toast(format!("{name} {}.", if who.len() == 1 { one } else { many }));
             self.order_menu = None;
@@ -244,9 +247,8 @@ impl Game {
             addressed.iter().all(|&i| {
                 let Some(l) = &self.loaded.entities[i].companion else { return false };
                 match c {
-                    Choice::Ai(on) => l.ai == on,
                     Choice::Stay(s) => l.post.is_some() == s,
-                    Choice::Gear => false,
+                    Choice::Gear | Choice::Formation => false,
                 }
             })
         };

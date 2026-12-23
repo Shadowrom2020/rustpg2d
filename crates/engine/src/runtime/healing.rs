@@ -1,8 +1,8 @@
 //! Healing companions: a *Heal* spell or a healing item (one whose *on use* heals) asks whom to
 //! heal while companions are on the map: a short pause with a "Heal whom?" bar listing the
 //! player and the companions (Left / Right and E, a click on a character or its HUD row; Esc
-//! cancels and nothing is spent). Also the companions' rows under the player's HUD panel and
-//! healing characters by name (`Action::HealCharacter`, `heal_character`).
+//! cancels and nothing is spent). Also the party's rows under the player's HUD panel (the hero's
+//! first; a left click walks that one alone, `walking.rs`, a right click opens its window) and healing characters by name (`Action::HealCharacter`, `heal_character`).
 
 use gfx::prelude::*;
 
@@ -29,6 +29,8 @@ pub(super) enum HealSource {
 #[derive(Clone, Debug)]
 pub(super) struct HealPick {
     source: HealSource,
+    /// Who heals: the hero, or the party member who casts or whose item it is (0.44).
+    by: super::turns::Who,
     /// The candidates: `None` = the player, else a companion's entity uid.
     choices: Vec<Option<u32>>,
     sel: usize,
@@ -76,6 +78,12 @@ impl Game {
     /// item went straight to its only possible target / can't be used); false = heal the player
     /// at once, as without companions.
     pub(super) fn start_heal_pick(&mut self, source: HealSource) -> bool {
+        self.start_heal_pick_by(super::turns::Who::Player, source)
+    }
+
+    /// [`Self::start_heal_pick`] for a heal by `by`: the hero, or a party member casting or using an item of its own bag
+    /// (0.44; the hero is among those it may heal). False = `by` heals itself at once.
+    pub(super) fn start_heal_pick_by(&mut self, by: super::turns::Who, source: HealSource) -> bool {
         let use_on = match &source {
             HealSource::Item(id) => {
                 if !self.heals(id) {
@@ -122,7 +130,7 @@ impl Game {
             // Only the player (no companion here): as before.
             1 if choices[0].is_none() => false,
             1 => {
-                self.apply_heal(&source, choices[0]);
+                self.apply_heal(&source, by, choices[0]);
                 true
             }
             _ => {
@@ -132,7 +140,7 @@ impl Game {
                     Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(1.0, |e| e.hp as f32 / e.max_hp.max(1) as f32),
                 };
                 let sel = (0..choices.len()).min_by(|a, b| share(&choices[*a]).total_cmp(&share(&choices[*b]))).unwrap_or(0);
-                self.heal_pick = Some(HealPick { source, choices, sel, mouse: input::mouse_pos() });
+                self.heal_pick = Some(HealPick { source, by, choices, sel, mouse: input::mouse_pos() });
                 true
             }
         }
@@ -170,9 +178,9 @@ impl Game {
         pick.sel = sel;
         pick.mouse = m;
         if chosen {
-            let (source, target) = (pick.source.clone(), pick.choices[sel]);
+            let (source, by, target) = (pick.source.clone(), pick.by, pick.choices[sel]);
             self.heal_pick = None;
-            self.apply_heal(&source, target);
+            self.apply_heal(&source, by, target);
         }
         true
     }
@@ -188,10 +196,10 @@ impl Game {
         if bar.panel.contains(p) {
             return None;
         }
-        for (k, r) in self.companion_rows() {
+        for (who, r) in self.party_rows() {
             if r.contains(p) {
-                let uid = self.loaded.entities[k].uid;
-                return pick.choices.iter().position(|c| *c == Some(uid));
+                let uid = who.map(|k| self.loaded.entities[k].uid);
+                return pick.choices.iter().position(|c| *c == uid);
             }
         }
         let w = self.mouse_world_at(p);
@@ -206,20 +214,21 @@ impl Game {
         me.contains(w).then(|| pick.choices.iter().position(Option::is_none)).flatten()
     }
 
-    /// Heals `target` (None = the player) with the item or spell.
-    fn apply_heal(&mut self, source: &HealSource, target: Option<u32>) {
+    /// `by` heals `target` (None = the player) with the item or spell.
+    fn apply_heal(&mut self, source: &HealSource, by: super::turns::Who, target: Option<u32>) {
+        let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
         match source {
             HealSource::Spell(id) => {
-                let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
-                self.cast_heal_on(id, who);
+                self.cast_heal_on(id, by, who);
             }
+            // (A member's item comes out of its own bag, 0.44.)
+            HealSource::Item(item) if by != super::turns::Who::Player => self.member_item_on(item, by, who),
             HealSource::Item(item) => match target.and_then(|uid| self.uid_index(uid)) {
                 None => self.use_item_now(item),
                 Some(i) => self.use_item_on(item, i),
             },
             HealSource::ClassAct(id) => {
-                let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
-                if let Err(why) = self.class_heal_outside(id, who) {
+                if let Err(why) = self.class_heal_outside(id, by, who) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
             }
@@ -268,11 +277,6 @@ impl Game {
             return;
         }
         let name = self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone());
-        // (A dead party member: no healing helps.)
-        if self.companion_dead_at(i).is_some() {
-            self.ui.toast(format!("{name}: {}", crate::lang::tr_ui("dead, healing doesn't help")));
-            return;
-        }
         let target = self.loaded.entities[i].name.clone();
         let amount = self.heal_hook(&target, amount);
         if amount <= 0 {
@@ -311,36 +315,79 @@ impl Game {
         }
     }
 
-    /// The companions' HUD rows: (entity index, screen rect), under the player's panel.
-    pub(super) fn companion_rows(&self) -> Vec<(usize, Rect)> {
+    /// The party's HUD rows under the player's panel while companions are here: the hero's first (`None`), then one per
+    /// companion (its entity index); (who, screen rect).
+    pub(super) fn party_rows(&self) -> Vec<(Option<usize>, Rect)> {
         if self.ui_hidden || !self.combat.enabled() {
             return Vec::new();
         }
+        let members = self.healable_companions();
+        if members.is_empty() {
+            return Vec::new();
+        }
         let top = self.hud_bottom.get() + 6.0;
-        self.healable_companions().into_iter().enumerate().map(|(k, i)| (i, Rect::new(10.0, top + k as f32 * (ROW_H + 4.0), ROW_W, ROW_H))).collect()
+        std::iter::once(None).chain(members.into_iter().map(Some)).enumerate().map(|(k, who)| (who, Rect::new(10.0, top + k as f32 * (ROW_H + 4.0), ROW_W, ROW_H))).collect()
     }
 
-    /// A click on a companion's HUD row opens its window (gear and bag). Returns true if so.
+    /// A click on a party row (`walking.rs`): the left button walks that one alone (on the one walked alone: the whole
+    /// party again), the right opens its window (the hero's: the character window). In a fight the left opens the
+    /// window too (walking alone waits for the fight's end). Returns true if a row was clicked.
     pub(super) fn click_companion_row(&mut self) -> bool {
-        if !input::mouse_pressed(MouseButton::Left) {
+        let (left, right) = (input::mouse_pressed(MouseButton::Left), input::mouse_pressed(MouseButton::Right));
+        if !left && !right {
             return false;
         }
         let m = input::mouse_pos();
-        let Some((i, _)) = self.companion_rows().into_iter().find(|(_, r)| r.contains(m)) else { return false };
-        self.open_companion_window(i);
+        let Some((who, _)) = self.party_rows().into_iter().find(|(_, r)| r.contains(m)) else { return false };
+        match who {
+            _ if left && self.fight.is_none() => self.row_walk(who),
+            Some(i) => self.open_companion_window(i),
+            None => self.open_tab(super::charwin::WinTab::Character),
+        }
         true
     }
 
-    /// One row per companion: head, name and an HP bar; highlighted while chosen to be healed.
+    /// Screen center of a party row (automated play-throughs): "player" (or "hero") the hero's, else a member's by
+    /// name.
+    pub fn party_row_pos(&self, name: &str) -> Option<Vec2> {
+        let hero = name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero");
+        self.party_rows()
+            .into_iter()
+            .find(|(who, _)| match who {
+                None => hero,
+                Some(i) => !hero && (self.loaded.entities[*i].name.eq_ignore_ascii_case(name) || self.display_name(*i).eq_ignore_ascii_case(name)),
+            })
+            .map(|(_, r)| r.center())
+    }
+
+    /// One row per companion: head, name and an HP bar; highlighted while chosen to be healed, and in a fight while
+    /// the player plays its turn (the button's hot fill and a bright edge).
     pub(super) fn draw_companion_rows(&self) {
         let chosen = self.heal_pick.as_ref().and_then(|p| p.choices[p.sel]);
+        let acting = self.played_member();
         let gold = Color::new(0.85, 0.72, 0.38, 1.0);
-        for (i, r) in self.companion_rows() {
+        let m = input::mouse_pos();
+        let rows = self.party_rows();
+        // (Pointed at outside a fight: what its clicks do, under the rows.)
+        if let Some((who, _)) = rows.iter().find(|(_, r)| r.contains(m)).filter(|_| self.fight.is_none() && self.mouse.world) {
+            let last = rows.last().map_or(0.0, |(_, r)| r.bottom());
+            let hint = if self.row_walked(*who) { "Click: the whole party again   Right-click: window" } else { "Click: walk alone   Right-click: window" };
+            let d = draw_text(hint, 12.0, last + 16.0, 14.0, skin::dim());
+            self.hud_text(12.0, last + 16.0, d);
+        }
+        for (who, r) in rows {
+            let walked = self.row_walked(who);
+            let Some(i) = who else {
+                self.draw_hero_row(r, walked, chosen.is_none() && self.heal_pick.is_some());
+                continue;
+            };
             let e = &self.loaded.entities[i];
             let lit = chosen == Some(e.uid);
             self.hud_part(r);
-            draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.05, 0.05, 0.1, 0.78));
-            draw_rectangle_lines(r.x, r.y, r.w, r.h, if lit { 2.5 } else { 1.5 }, if lit { Color::new(0.5, 1.0, 0.55, 1.0) } else { gold });
+            let turn = acting == Some(e.uid);
+            draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(turn || walked, Color::new(0.05, 0.05, 0.1, 0.78)));
+            let (width, edge) = if lit { (2.5, Color::new(0.5, 1.0, 0.55, 1.0)) } else if turn { (3.0, Color::new(1.0, 0.86, 0.45, 1.0)) } else if walked { (3.0, skin::highlight()) } else { (1.5, gold) };
+            draw_rectangle_lines(r.x, r.y, r.w, r.h, width, edge);
             let head = Rect::new(r.x + 3.0, r.y + 3.0, r.h - 6.0, r.h - 6.0);
             draw_rectangle(head.x, head.y, head.w, head.h, Color::new(0.0, 0.0, 0.0, 0.45));
             self.draw_entity_portrait(e.uid, head);
@@ -384,6 +431,36 @@ impl Game {
             }
             super::text::draw_plain(&hp, r.right() - hp_w - 6.0, r.y + 14.0, 14.0, hp_col);
         }
+    }
+
+    /// The hero's party row (`walking.rs`): portrait, name and HP bar as a member's; highlighted while the hero walks
+    /// alone (`walked`), or chosen to be healed (`lit`).
+    fn draw_hero_row(&self, r: Rect, walked: bool, lit: bool) {
+        self.hud_part(r);
+        draw_rectangle(r.x, r.y, r.w, r.h, skin::button_fill(walked, Color::new(0.05, 0.05, 0.1, 0.78)));
+        let (width, edge) = if lit { (2.5, Color::new(0.5, 1.0, 0.55, 1.0)) } else if walked { (3.0, skin::highlight()) } else { (1.5, Color::new(0.85, 0.72, 0.38, 1.0)) };
+        draw_rectangle_lines(r.x, r.y, r.w, r.h, width, edge);
+        let head = Rect::new(r.x + 3.0, r.y + 3.0, r.h - 6.0, r.h - 6.0);
+        draw_rectangle(head.x, head.y, head.w, head.h, Color::new(0.0, 0.0, 0.0, 0.45));
+        if let Some(a) = self.player_appearance() {
+            let (fw, fh) = self.character_frame_size(&a);
+            let scale = ((head.w - 2.0) / fw).min((head.h - 2.0) / fh);
+            let (w, h) = (fw * scale, fh * scale);
+            self.draw_character_in(&a, &self.player_gear(), Rect::new(head.x + (head.w - w) / 2.0, head.bottom() - 1.0 - h, w, h));
+        }
+        let name = if self.world.player_name.trim().is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.player_name.trim().to_string() };
+        let (hp, max) = (self.shown_hp(super::turns::Who::Player).0.max(0), self.player_max_hp().max(1));
+        let hp_text = format!("{hp}/{max}");
+        let tx = head.right() + 6.0;
+        let hp_w = super::text::measure_plain(&hp_text, 14.0).width;
+        let name = super::text::fit_plain(&name, 16.0, r.right() - hp_w - 12.0 - tx);
+        super::text::draw_plain(&name, tx, r.y + 14.0, 16.0, Color::new(1.0, 0.86, 0.45, 1.0));
+        let (bw, by) = (r.right() - tx - 6.0, r.y + 20.0);
+        let share = (hp as f32 / max as f32).clamp(0.0, 1.0);
+        draw_rectangle(tx - 1.0, by - 1.0, bw + 2.0, 9.0, Color::new(0.0, 0.0, 0.0, 0.7));
+        let col = if share > 0.5 { Color::new(0.3, 0.8, 0.35, 1.0) } else if share > 0.25 { Color::new(0.9, 0.7, 0.2, 1.0) } else { Color::new(0.9, 0.2, 0.2, 1.0) };
+        draw_rectangle(tx, by, bw * share, 7.0, col);
+        super::text::draw_plain(&hp_text, r.right() - hp_w - 6.0, r.y + 14.0, 14.0, skin::dim());
     }
 
     /// The bar's layout: a title, one button per candidate (name and HP), the hint; at the

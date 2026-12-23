@@ -332,12 +332,20 @@ pub enum Act {
     Photo,
     /// Focuses the action bar outside fights (`actionbar.rs`).
     Actions,
+    /// Outside fights: the whole party walks again (after one of it walked alone, `walking.rs`).
+    WholeParty,
+    /// Outside fights: the next one of the party walks alone (`walking.rs`).
+    NextMember,
+    /// Outside fights: the party walks in the next formation (`formation.rs`).
+    NextFormation,
+    /// Outside fights: opens / closes the formation window (`formwin.rs`).
+    FormationWindow,
 }
 
 impl Act {
     pub const QUICK: [Act; 8] = [Act::Quick1, Act::Quick2, Act::Quick3, Act::Quick4, Act::Quick5, Act::Quick6, Act::Quick7, Act::Quick8];
 
-    pub const ALL: [Act; 40] = [
+    pub const ALL: [Act; 44] = [
         Act::Up,
         Act::Down,
         Act::Left,
@@ -358,6 +366,10 @@ impl Act {
         Act::HideUi,
         Act::Photo,
         Act::Command,
+        Act::WholeParty,
+        Act::NextMember,
+        Act::NextFormation,
+        Act::FormationWindow,
         Act::Actions,
         Act::Drop,
         Act::Use,
@@ -423,6 +435,10 @@ impl Act {
             Act::Command => "command",
             Act::EndTurn => "end_turn",
             Act::Sneak => "sneak",
+            Act::WholeParty => "whole_party",
+            Act::NextMember => "next_member",
+            Act::NextFormation => "next_formation",
+            Act::FormationWindow => "formation_window",
         }
     }
 
@@ -473,6 +489,10 @@ impl Act {
             Act::Command => "Orders (companions)",
             Act::EndTurn => "End turn (in a fight)",
             Act::Sneak => "Sneak (on / off)",
+            Act::WholeParty => "Walk as a party",
+            Act::NextMember => "Walk alone: next",
+            Act::NextFormation => "Next formation",
+            Act::FormationWindow => "Formation window",
         }
     }
 
@@ -543,6 +563,14 @@ impl Act {
             Act::Debug => &[K::F3],
             // B (the band), not G: G is *Drop item* in the inventory, and O the *Quest glance* plugin's key (0.40).
             Act::Command => &[K::B],
+            // (R: the party Regroups; Z: the next one alone. Both free while playing: N and O are the minimap's and the
+            // quest glance's, plugins of the starter library.)
+            Act::WholeParty => &[K::R],
+            Act::NextMember => &[K::Z],
+            // (Y: free while playing.)
+            Act::NextFormation => &[K::Y],
+            // (G, the Group: while playing nobody's; in the inventory it is *Drop item*, which is never open with it.)
+            Act::FormationWindow => &[K::G],
         }
     }
 }
@@ -1006,19 +1034,19 @@ mod tests {
         assert_eq!(plugin_conflicts("other/look"), vec![Clash::Plugin("glance/glance".into())]);
         assert!(plugin_conflicts("minimap/toggle").is_empty());
         // The player's choices: J clashes with the journal (and the journal's row names it back);
-        // Alt+J too (the journal's J opens it whatever is held); Alt+Y with nothing; Ctrl+J with
-        // sneaking's Left Ctrl as well; Shift+Y not with running.
+        // Alt+J too (the journal's J opens it whatever is held); Alt+9 with nothing; Ctrl+J with
+        // sneaking's Left Ctrl as well; Shift+9 not with running.
         let choose = |k: &str| set_plugin_bindings(&[("minimap/toggle".to_string(), k.to_string())].into());
         choose("j");
         assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Journal)]);
         assert_eq!(act_plugin_conflicts(Act::Journal, KeyCode::J).iter().map(|k| k.id()).collect::<Vec<_>>(), ["minimap/toggle"]);
         choose("alt+j");
         assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Journal)]);
-        choose("alt+y");
+        choose("alt+9");
         assert!(plugin_conflicts("minimap/toggle").is_empty() && act_plugin_conflicts(Act::Journal, KeyCode::J).is_empty());
         choose("ctrl+j");
         assert_eq!(plugin_conflicts("minimap/toggle"), vec![Clash::Act(Act::Sneak), Clash::Act(Act::Journal)]);
-        choose("shift+y");
+        choose("shift+9");
         assert!(plugin_conflicts("minimap/toggle").is_empty());
         // Only what differs from the defaults is kept; "" = no key.
         let table = [("minimap/toggle".to_string(), Some(Chord::plain(KeyCode::N))), ("glance/glance".to_string(), None), ("other/look".to_string(), Chord::parse("alt+o"))].into();
@@ -1039,10 +1067,10 @@ mod tests {
     #[test]
     fn the_defaults_clashes_are_found_for_the_project_check() {
         use crate::plugins::KeyWhen;
-        let keys = [plugin_key("a", "map", "m", KeyWhen::Exploring), plugin_key("b", "x", "alt+y", KeyWhen::Exploring), plugin_key("c", "y", "alt+y", KeyWhen::Exploring), plugin_key("d", "z", "nonsense", KeyWhen::Exploring), plugin_key("e", "tab", "tab", KeyWhen::Exploring), plugin_key("f", "tab", "tab", KeyWhen::Always)];
+        let keys = [plugin_key("a", "map", "m", KeyWhen::Exploring), plugin_key("b", "x", "alt+9", KeyWhen::Exploring), plugin_key("c", "y", "alt+9", KeyWhen::Exploring), plugin_key("d", "z", "nonsense", KeyWhen::Exploring), plugin_key("e", "tab", "tab", KeyWhen::Exploring), plugin_key("f", "tab", "tab", KeyWhen::Always)];
         let (clashes, bad) = default_clashes(&keys);
         assert_eq!(bad, [("d/z".to_string(), "nonsense".to_string())]);
-        // M is the map's; Alt+Y twice (Y is nobody's); Tab only switches a window's tabs (not where e/tab counts).
+        // M is the map's; Alt+9 twice (9 is nobody's); Tab only switches a window's tabs (not where e/tab counts).
         let found: Vec<(String, Vec<Clash>)> = clashes;
         assert_eq!(
             found,

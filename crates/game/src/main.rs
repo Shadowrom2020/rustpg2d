@@ -160,11 +160,24 @@ fn main() {
         if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
             rustpg_engine::desktop::fatal("The game", &format!("{e}"));
         }
+        failed_start();
         return;
     }
     // No graphics adapter (or only a software renderer): a message instead of a window.
     if let Err(e) = gfx::window::run(conf, game_main()) {
         rustpg_engine::desktop::fatal("The game", &format!("{e}"));
+    }
+    failed_start();
+}
+
+/// Why the game could not start (a project or a save that can't be read), kept until the window and the graphics
+/// device are closed: leaving the process from inside the running window crashed while the device was torn down.
+static FAILED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+/// Says why the game could not start and leaves with an error, once the window is closed.
+fn failed_start() {
+    if let Some(msg) = FAILED.lock().ok().and_then(|mut f| f.take()) {
+        rustpg_engine::desktop::fatal("The game", &msg);
     }
 }
 
@@ -206,7 +219,13 @@ async fn game_main() {
     })();
     let mut game = match result {
         Ok(g) => g,
-        Err(e) => rustpg_engine::desktop::fatal("The game", &format!("{e:#}")),
+        Err(e) => {
+            // (Said by `main` after the window closed: `failed_start`.)
+            if let Ok(mut f) = FAILED.lock() {
+                *f = Some(format!("{e:#}"));
+            }
+            return;
+        }
     };
     // Debug aids:
     //   RUSTPG_SHOT=out.png        screenshot after ~1s, then exit
@@ -234,6 +253,9 @@ async fn game_main() {
             }
             if let Some(h) = a.advance.take() {
                 game.advance_time(h);
+            }
+            if let Some(card) = a.builder_show.take() {
+                game.party_builder_show(&card);
             }
             if let Some(o) = a.detail.take() {
                 game.settings.texture_detail = o;
@@ -327,6 +349,10 @@ struct Autoplay {
     hour: Option<f32>,
     /// `settime +H`: hours to move the clock on.
     advance: Option<f32>,
+    /// `builder pick NAME` for a card scrolled out of view: the card to scroll into view before the command runs
+    /// again (the game is changed between frames, as `advance` is); `builder_shown` keeps it to one try.
+    builder_show: Option<String>,
+    builder_shown: bool,
     /// `detail …`: the texture detail to take, applied by the main loop.
     detail: Option<rustpg_engine::settings::TextureDetail>,
     skill_cmds: Vec<(String, String)>,
@@ -353,7 +379,7 @@ const FADE_PATIENCE: f32 = 1.0;
 /// (`press KEY now` doesn't wait: what a player does during the fade, e.g. F5 right after F9.)
 fn taps(cmd: &[String]) -> bool {
     let now = cmd.first().is_some_and(|c| c == "press") && cmd.get(2).is_some_and(|w| w == "now");
-    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "clickpx" | "rclickpx" | "clickenemy" | "talkto" | "increase"))
+    !now && matches!(cmd.first().map(String::as_str), Some("press" | "click" | "rclick" | "clickpx" | "rclickpx" | "clickenemy" | "talkto" | "partyrow" | "increase"))
 }
 
 /// A point given in screen pixels (a `shot`'s) as the game's pointer has it: in the interface's
@@ -382,7 +408,7 @@ impl Autoplay {
             .map(|c| c.split_whitespace().map(str::to_string).collect::<Vec<_>>())
             .filter(|c| !c.is_empty())
             .collect();
-        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, until_map: None, fade_wait: 0.0 }
+        Autoplay { cmds, timer: 0.0, held: Vec::new(), sticky: Vec::new(), shot: None, mouse: None, mouse_frames: Default::default(), mouse_held: Vec::new(), close: false, hour: None, advance: None, builder_show: None, builder_shown: false, detail: None, skill_cmds: Vec::new(), console: Vec::new(), turns: Vec::new(), levelups: Vec::new(), until: None, until_map: None, fade_wait: 0.0 }
     }
 
     /// Advances the script; returns false to quit.
@@ -419,12 +445,13 @@ impl Autoplay {
             return true;
         }
         if let Some((probe, left)) = &mut self.until {
-            // `waitturn`: until the hero's turn in a fight comes (nothing pressed).
-            if *probe == "myturn" && game.heros_turn() {
+            // `waitturn`: until the hero's turn in a fight comes (nothing pressed); `waitparty`: any turn the
+            // player plays, the hero's or a party member's.
+            if (*probe == "myturn" && game.heros_turn()) || (*probe == "partyturn" && game.party_turn()) || (*probe == "peace" && game.no_fight()) {
                 self.until = None;
                 return true;
             }
-            if *probe != "myturn" && game.minigame_probe(probe) {
+            if !matches!(*probe, "myturn" | "partyturn" | "peace") && game.minigame_probe(probe) {
                 self.until = None;
                 inject(&[KeyCode::E], &[KeyCode::E]);
                 self.timer = 0.1;
@@ -432,7 +459,7 @@ impl Autoplay {
             }
             *left -= get_frame_time();
             if *left <= 0.0 {
-                say!("[autoplay] {}: '{probe}' never came", if *probe == "myturn" { "waitturn" } else { "minigame" });
+                say!("[autoplay] {}: '{probe}' never came", match *probe { "myturn" => "waitturn", "partyturn" => "waitparty", "peace" => "waitpeace", _ => "minigame" });
                 self.until = None;
             }
             inject(&[], &[]);
@@ -484,6 +511,17 @@ impl Autoplay {
                     let down = [keys.as_slice(), self.sticky.as_slice()].concat();
                     inject(&down, &keys); // held too, so "shift+g" works
                     // Let one frame consume the press, then idle a little.
+                    self.timer = 0.1;
+                    return true;
+                }
+                // answer: E as `press e`, only while a dialog box is open (its line closed, a choice's first option
+                // taken), else nothing: talks to nobody after a fight
+                "answer" => {
+                    if !game.dialog_showing() {
+                        continue;
+                    }
+                    let down = [&[KeyCode::E][..], self.sticky.as_slice()].concat();
+                    inject(&down, &[KeyCode::E]);
                     self.timer = 0.1;
                     return true;
                 }
@@ -557,6 +595,113 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // lead: click the leader button of the open companion window (*Make leader* / *Take the lead back*)
+                // bagtab player|NAME: click a name above the right-hand panel of the open companion window (the hero's
+                // inventory, or another member's bag there; 0.44)
+                "bagtab" => {
+                    let Some(p) = game.bag_tab_pos(arg(1)) else {
+                        say!("[autoplay] bagtab: no companion window open, or no name {}", arg(1));
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
+                // select NAME|player|party: walk one of the party alone (a member by name, the hero), or the whole party
+                // again (0.44; as walk_alone() / walk_together() do)
+                "select" => {
+                    // (Through the script function: an unknown name is said as `[script] walk_alone: …`.)
+                    let name = cmd[1.min(cmd.len())..].join(" ");
+                    self.console.push(format!("walk_alone({name:?})"));
+                    self.timer = 0.05;
+                    return true;
+                }
+                // formation NAME: the party walks in that formation (0.44: columns, wedge, file, diamond, own1, own2; as
+                // set_formation() does)
+                "formation" => {
+                    // (Through the script function: an unknown name is said as `[script] set_formation: …`.)
+                    self.console.push(format!("set_formation({:?})", arg(1)));
+                    self.timer = 0.05;
+                    return true;
+                }
+                // partyrow NAME|player [right]: click the party row of a member (by name) or of the hero under the HUD's
+                // panel: left walks that one alone (again: the whole party), right opens its window (0.44)
+                "partyrow" => {
+                    let Some(p) = game.party_row_pos(arg(1)) else {
+                        say!("[autoplay] partyrow: no party row {}", arg(1));
+                        continue;
+                    };
+                    let b = if arg(2) == "right" { MouseButton::Right } else { MouseButton::Left };
+                    click(&mut self.mouse_frames, p, b);
+                    return true;
+                }
+                // formwin open|close|pick ID|drag NAME COL ROW|reset: the formation window (0.44): opened as its key does
+                // (refused in a fight), closed and reset by its buttons, a formation's button clicked, a member's portrait
+                // (`player` the hero's) dragged to grid tile COL ROW (columns -3 to 3, rows 0 to 7)
+                "formwin" => {
+                    let (a, b) = match arg(1) {
+                        "open" => {
+                            // (Its key, as the player presses it: in a fight the game says no.)
+                            let keys = rustpg_engine::runtime::input::keys_of(rustpg_engine::runtime::input::Act::FormationWindow);
+                            let Some(key) = keys.first().copied() else {
+                                say!("[autoplay] formwin: the Formation window action has no key");
+                                continue;
+                            };
+                            inject(&[[key].as_slice(), self.sticky.as_slice()].concat(), &[key]);
+                            self.timer = 0.1;
+                            return true;
+                        }
+                        "close" | "reset" => match game.formwin_control_pos(arg(1)) {
+                            Some(p) => (p, None),
+                            None => {
+                                say!("[autoplay] formwin: no formation window open (reset: only on an own formation)");
+                                continue;
+                            }
+                        },
+                        "pick" => match game.formwin_button_pos(arg(2)) {
+                            Some(p) => (p, None),
+                            None => {
+                                say!("[autoplay] formwin: no formation window open, or no formation {}", arg(2));
+                                continue;
+                            }
+                        },
+                        "drag" => {
+                            let to = (arg(3).parse::<i32>().ok(), arg(4).parse::<i32>().ok());
+                            let from = game.formwin_member_tile(arg(2)).and_then(|(c, r)| game.formwin_tile_pos(c, r));
+                            match (from, to) {
+                                (Some(p), (Some(c), Some(r))) if game.formwin_tile_pos(c, r).is_some() => (p, game.formwin_tile_pos(c, r)),
+                                _ => {
+                                    say!("[autoplay] formwin: drag NAME COL ROW: no window open, no member {} or no tile {} {}", arg(2), arg(3), arg(4));
+                                    continue;
+                                }
+                            }
+                        }
+                        other => {
+                            say!("[autoplay] formwin: open, close, pick ID, drag NAME COL ROW or reset, not '{other}'");
+                            continue;
+                        }
+                    };
+                    match b {
+                        None => click(&mut self.mouse_frames, a, MouseButton::Left),
+                        Some(b) => {
+                            let l = MouseButton::Left;
+                            self.mouse_frames.push_back(MouseInject { pos: a, pressed: vec![l], down: vec![l], ..Default::default() });
+                            for k in 1..=8 {
+                                self.mouse_frames.push_back(MouseInject { pos: a.lerp(b, k as f32 / 8.0), down: vec![l], ..Default::default() });
+                            }
+                            self.mouse_frames.push_back(MouseInject { pos: b, released: vec![l], ..Default::default() });
+                            self.mouse_frames.push_back(MouseInject { pos: b, ..Default::default() });
+                        }
+                    }
+                    return true;
+                }
+                "lead" => {
+                    let Some(p) = game.lead_button_pos() else {
+                        say!("[autoplay] lead: no companion window open");
+                        continue;
+                    };
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // chasmmenu jump|climb|stay: click that row of the open chasm menu (a jump across, a climb out)
                 "chasmmenu" => {
                     let Some(p) = game.chasm_choice_pos(arg(1)) else {
@@ -593,9 +738,10 @@ impl Autoplay {
                     }
                     return true;
                 }
-                // shop buy|sell ROW [shift]: click the trade button of a row in the open shop
+                // shop buy|sell ROW [shift]: click the trade button of a row in the open shop; shop bag: click the
+                // title of the party's list (the trading passes to the next of the party near the merchant)
                 "shop" => {
-                    let Some(p) = game.shop_button_pos(arg(1), secs(2) as usize) else {
+                    let Some(p) = (if arg(1) == "bag" { game.shop_bag_pos() } else { game.shop_button_pos(arg(1), secs(2) as usize) }) else {
                         say!("[autoplay] shop: no {} row {}", arg(1), arg(2));
                         continue;
                     };
@@ -622,6 +768,25 @@ impl Autoplay {
                     click(&mut self.mouse_frames, p, MouseButton::Left);
                     return true;
                 }
+                // builder pick NAME|K / remove NAME|K / create / begin / back: click a control of the step
+                // *Your party* after the character creator (a card by the character's name, definition id or number
+                // from 1; a member made by its name); a card scrolled out of view is scrolled to first, as the wheel would
+                "builder" => {
+                    let Some(p) = game.party_builder_pos(arg(1), arg(2)) else {
+                        if arg(1) == "pick" && !std::mem::replace(&mut self.builder_shown, true) {
+                            // Scrolled out of view, perhaps: scroll to it, then the same command again.
+                            self.builder_show = Some(arg(2).to_string());
+                            self.cmds.push_front(cmd.clone());
+                            return true;
+                        }
+                        self.builder_shown = false;
+                        say!("[autoplay] builder: no {} {}", arg(1), arg(2));
+                        continue;
+                    };
+                    self.builder_shown = false;
+                    click(&mut self.mouse_frames, p, MouseButton::Left);
+                    return true;
+                }
                 // minigame bite: press E when a fish bites; waits up to 8 s (the lockpicking game
                 // of 0.27 and older became a DEX check)
                 "minigame" => {
@@ -632,6 +797,17 @@ impl Autoplay {
                 // ready to act (no walk on screen)
                 "waitturn" => {
                     self.until = Some(("myturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
+                    return true;
+                }
+                // waitparty [SECS]: waits (at most SECS, default 30) until a turn the player plays in a fight, the
+                // hero's or a party member's (`status` combat= says whose), ready to act
+                "waitparty" => {
+                    self.until = Some(("partyturn", if arg(1).is_empty() { 30.0 } else { secs(1) }));
+                    return true;
+                }
+                // waitpeace [SECS]: waits (at most SECS, default 30) until no fight is on (it ended) or the game is over
+                "waitpeace" => {
+                    self.until = Some(("peace", if arg(1).is_empty() { 30.0 } else { secs(1) }));
                     return true;
                 }
                 // waitmap NAME [SECS]: waits (at most SECS, default 30) until the hero is on the map NAME and

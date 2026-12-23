@@ -49,6 +49,9 @@ const INERTIA: f32 = 0.3;
 /// The share of the damping that is the still air's, slowing the cloth against the world (the
 /// rest slows it against its fastening): a figure walking on trails its cloak a little.
 const AIR: f32 = 0.25;
+/// A figure stands while no collider of its closed skirt lies flatter than this (the upward share
+/// of its direction: about 70 degrees from upright; a sitter's thighs lie flat, a stride's don't).
+const UPRIGHT: f32 = 0.35;
 /// A person's height in metres, for gravity in standing heights.
 const PERSON_M: f32 = 1.75;
 
@@ -227,10 +230,19 @@ impl Sim {
             }
         }
         // (Pushed out without speed: a leg swinging through the cloth moves it, doesn't fling it.)
+        // (A closed skirt on a figure on its feet: the legs are inside it, and each point of a
+        // chain has its way out, from the middle of the skirt where the body alone carries it, at
+        // that joint's height, to the point's own place round it. A sitter's or a sleeper's
+        // skirt, a collider lying flat, keeps the rule of `sides`: the lap lies on the thighs,
+        // the shins below the knees stay out of the cloth.)
+        let upright = caps.iter().all(|c| (c.b - c.a).normalize_or_zero().y.abs() >= UPRIGHT);
+        let rows = kin.iter().map(|c| c.len()).min().unwrap_or(0);
+        let middles: Vec<Vec3> = if p.closed && upright && !kin.is_empty() { (0..rows).map(|i| kin.iter().map(|c| c[i]).fold(Vec3::ZERO, |a, b| a + b) / kin.len() as f32).collect() } else { Vec::new() };
         for (c, k) in kin.iter().enumerate() {
             let root = self.x[c][0];
-            for ((q, kq), before) in self.x[c].iter_mut().zip(k).zip(self.prev[c].iter_mut()).skip(1) {
-                let out = collide(*q, root, &[*kq, *before], caps, p.radius, p.ground);
+            for (i, ((q, kq), before)) in self.x[c].iter_mut().zip(k).zip(self.prev[c].iter_mut()).enumerate().skip(1) {
+                let way = middles.get(i).map(|m| Vec3::new(kq.x - m.x, 0.0, kq.z - m.z).normalize_or_zero()).filter(|w| *w != Vec3::ZERO);
+                let out = collide(*q, root, &[*kq, *before], way, caps, p.radius, p.ground);
                 *before += out - *q;
                 *q = out;
             }
@@ -280,8 +292,11 @@ fn keep_lengths(x: &mut [Vec3], k: &[Vec3]) {
 /// arms, a skirt round them), else where it was a step ago (a leg swinging through the cloth
 /// doesn't drag it to its other side); with neither, out of a collider lying about level (a
 /// sitter's thighs, a skirt's front built through them) on the side its fastening is on: the lap
-/// lies on the thighs; out of one standing (a leg in its stride) the nearest way.
-fn collide(mut p: Vec3, root: Vec3, sides: &[Vec3], caps: &[Capsule], r: f32, ground: f32) -> Vec3 {
+/// lies on the thighs; out of one standing (a leg in its stride) the nearest way. A point of a
+/// closed skirt on a figure on its feet (`way`: outward from the skirt's middle, level) is always
+/// outside a standing collider: it leaves one that way, so a leg striding out past the hem takes
+/// the cloth along instead of coming through it.
+fn collide(mut p: Vec3, root: Vec3, sides: &[Vec3], way: Option<Vec3>, caps: &[Capsule], r: f32, ground: f32) -> Vec3 {
     for cap in caps {
         let c = cap.closest(p);
         let d = p - c;
@@ -295,6 +310,15 @@ fn collide(mut p: Vec3, root: Vec3, sides: &[Vec3], caps: &[Capsule], r: f32, gr
         let axis = (cap.b - cap.a).normalize_or_zero();
         let across = |v: Vec3| v - axis * v.dot(axis);
         let level = axis.y.abs() < 0.6;
+        if let Some(out) = way.filter(|_| !level).map(|w| across(w).normalize_or_zero()).filter(|s| *s != Vec3::ZERO) {
+            // (Straight outward, keeping how far it is beside the leg: a chain at the leg's side
+            // moves a little, one in its way is carried along; none slips round it. The way is
+            // the chain's own, not the leg's: near the middle the leg's would turn sideways and
+            // throw the chains in front of the legs from one side to the other.)
+            let beside = d - out * d.dot(out);
+            p = c + beside + out * (rr * rr - beside.length_squared()).max(0.0).sqrt();
+            continue;
+        }
         let toward = sides.iter().copied().find(|s| s.distance_squared(cap.closest(*s)) > rr * rr).unwrap_or(if level { root } else { p });
         let side = across(toward - c).normalize_or_zero();
         let dir = if side == Vec3::ZERO || d.dot(side) > 0.0 { d.normalize_or(if side == Vec3::ZERO { Vec3::Y } else { side }) } else { side };
@@ -554,7 +578,7 @@ mod tests {
         // On top of it, not fallen through: the points over the thigh stay above its line.
         assert!(sim.x[0][2].y > 0.5, "{}", sim.x[0][2]);
         // A point started inside, below the line, leaves it on the fastening's side (above).
-        let q = collide(Vec3::new(0.0, 0.47, 0.2), Vec3::new(0.0, 0.62, 0.0), &[Vec3::new(0.0, 0.5, 0.2)], &[cap], 0.01, -10.0);
+        let q = collide(Vec3::new(0.0, 0.47, 0.2), Vec3::new(0.0, 0.62, 0.0), &[Vec3::new(0.0, 0.5, 0.2)], None, &[cap], 0.01, -10.0);
         assert!(q.y > 0.5 + 0.06, "{q}");
     }
 
@@ -565,7 +589,7 @@ mod tests {
         // fastening's distance from it, not left inside the arm.
         let cap = Capsule { a: Vec3::new(0.0, 1.4, 0.0), b: Vec3::new(0.0, 0.8, 0.0), r: 0.08 };
         let root = Vec3::new(0.0, 1.35, -0.06);
-        let q = collide(Vec3::new(0.0, 1.0, -0.01), root, &[Vec3::new(0.0, 1.0, -0.01)], &[cap], 0.01, -10.0);
+        let q = collide(Vec3::new(0.0, 1.0, -0.01), root, &[Vec3::new(0.0, 1.0, -0.01)], None, &[cap], 0.01, -10.0);
         let keep = root.distance(cap.closest(root)) * 0.98;
         assert!(q.distance(cap.closest(q)) >= keep - 1e-4, "{q}");
         assert!(q.z < -0.05, "behind the arm, the fastening's side: {q}");
@@ -623,7 +647,32 @@ mod tests {
     }
 
     #[test]
+    fn a_leg_striding_out_takes_a_closed_skirt_along() {
+        // A skirt of eight chains round a figure 1 tall (hem at 0.07, as wide as 0.12), its back
+        // leg's shin slanting out behind it past the hem: the back chains go round it, behind,
+        // and don't stay in front with the leg through the cloth.
+        let ring = |y: f32, r: f32, k: usize| {
+            let a = k as f32 / 8.0 * std::f32::consts::TAU;
+            Vec3::new(r * a.cos(), y, r * a.sin())
+        };
+        let kin: Points = (0..8).map(|c| [(0.53, 0.09), (0.4, 0.1), (0.29, 0.11), (0.18, 0.115), (0.07, 0.12)].iter().map(|&(y, r)| ring(y, r, c)).collect()).collect();
+        let thigh = Capsule { a: Vec3::new(0.0, 0.5, 0.0), b: Vec3::new(0.0, 0.27, -0.08), r: 0.044 };
+        let shin = Capsule { a: thigh.b, b: Vec3::new(0.0, 0.08, -0.2), r: 0.054 };
+        let sway = Sway { stiffness: 0.4, damping: 0.9, gravity: 1.0, radius: 0.01, across: 0.8, closed: true, ..Sway::default() };
+        let x = settle(&kin, &[thigh, shin], &Params::of(&sway, 1.0, 0.0));
+        // (The back chain is the seventh, at three quarters round: -z.)
+        let tip = x[6][4];
+        assert!(tip.z < shin.b.z, "the back of the hem behind the foot: {tip}");
+        for c in &x {
+            for q in &c[1..] {
+                assert!(q.distance(shin.closest(*q)) >= shin.r + 0.01 - 1e-4, "inside the shin: {q}");
+            }
+        }
+    }
+
+    #[test]
     fn sway_bones_are_found_by_name() {
         assert!(is_sway_bone("Sway_Cloak_0_1") && is_sway_bone("sway.skirt") && !is_sway_bone("Spine") && !is_sway_bone("Sw"));
     }
 }
+

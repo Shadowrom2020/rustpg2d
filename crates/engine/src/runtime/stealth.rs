@@ -34,7 +34,8 @@ impl Game {
             self.combat.sneak_roll = 0;
             // (Hiding: one Stealth roll for as long as the sneaking lasts; a plain roll, no DC.)
             if self.combat.sneak {
-                self.combat.sneak_roll = self.who_check(super::turns::Who::Player, "stealth", 0, false).map_or(0, |r| r.total as i32);
+                // (The one who acts hides: a member walked alone or leading rolls its own Stealth.)
+                self.combat.sneak_roll = self.who_check(self.actor(), "stealth", 0, false).map_or(0, |r| r.total as i32);
                 if let Some(r) = self.world.rolls.last_mut() {
                     (r.success, r.dc) = (None, 0);
                 }
@@ -47,10 +48,20 @@ impl Game {
     /// sneaks, when its passive Perception reaches the hero's Stealth roll; always within
     /// [`NEAR_NOTICE`] tiles or its blindsight, tremorsense or truesight.
     pub(super) fn notices_hero(&self, i: usize, sight: f32) -> bool {
+        self.notices_one(i, sight, super::turns::Who::Player)
+    }
+
+    /// [`Game::notices_hero`] for `who`: the hero, or the party member the keys walk (alone or leading the party: it
+    /// sneaks as the hero does, by the light where it stands, 0.44).
+    pub(super) fn notices_one(&self, i: usize, sight: f32, who: super::turns::Who) -> bool {
         let e = &self.loaded.entities[i];
+        let me = match self.who_index(who) {
+            Some(k) => &self.loaded.entities[k].body,
+            None => &self.player,
+        };
         let ts = self.ts();
         let pos = e.body.pos;
-        let d = self.player.pos.distance(pos);
+        let d = me.pos.distance(pos);
         // Beyond its sight nothing notices (its senses reach no farther either): most of a big
         // map's creatures stop here, every frame, so the cheap answers come first.
         if d > sight * ts {
@@ -60,8 +71,8 @@ impl Game {
             return true;
         }
         let eye = pos - vec2(0.0, e.body.hitbox.y / 2.0 + 2.0);
-        let mid = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        let range = self.player_sight(sight);
+        let mid = me.pos - vec2(0.0, me.hitbox.y / 2.0);
+        let range = self.sight_on(sight, who);
         let in_sight = d <= range && (d <= range * 0.5 || self.line_clear(eye, mid));
         if in_sight && (!self.sneaking() || self.passive_of(super::turns::Who::Npc(e.uid)) >= self.combat.sneak_roll) {
             return true;
@@ -69,17 +80,21 @@ impl Game {
         d <= self.sense_tiles(i).min(sight) * ts
     }
 
-    /// How lit the player is: 0 (dark) to 1 (daylight, a lamp right beside them). The map's
-    /// ambient light by the clock plus every light source in reach (as drawn: full at its
-    /// middle, nothing at its radius).
-    pub(super) fn light_at_player(&self) -> f32 {
-        // Once a frame: every enemy with the hero in sight asks, and the answer adds up every
-        // light source on the map.
-        let key = (self.player.pos, self.world.hour);
+    /// How lit the one walked is ([`Game::walked_body`]: a member walked alone, else the hero): 0 (dark) to 1 (daylight,
+    /// a lamp right beside it). The map's ambient light by the clock plus every light source in reach (as drawn: full
+    /// at its middle, nothing at its radius).
+    pub(super) fn light_at_walked(&self) -> f32 {
+        self.light_at_feet(self.walked_body().pos)
+    }
+
+    /// How lit one standing with its feet at `feet` is (once a frame for the same place: every enemy with it in sight
+    /// asks, and the answer adds up every light source on the map).
+    fn light_at_feet(&self, feet: Vec2) -> f32 {
+        let key = (feet, self.world.hour);
         if let Some((_, light)) = self.light_here.get().filter(|(k, _)| *k == key) {
             return light;
         }
-        let light = self.light_level(self.player.pos - vec2(0.0, self.ts() * 0.5));
+        let light = self.light_level(feet - vec2(0.0, self.ts() * 0.5));
         self.light_here.set(Some((key, light)));
         light
     }
@@ -106,11 +121,25 @@ impl Game {
     /// How far (pixels) an enemy with `sight` tiles of sight notices the player: less in the
     /// dark, never under [`NEAR_NOTICE`] tiles (sneaking adds the Stealth roll: [`Game::notices_hero`]).
     pub(super) fn player_sight(&self, sight: f32) -> f32 {
-        // Invisible: only noticed up close.
-        if crate::srd::conditions::has(&self.world.effects, crate::srd::Condition::Invisible) {
+        self.sight_on(sight, super::turns::Who::Player)
+    }
+
+    /// [`Game::player_sight`] of the one the keys walk (a member walked alone or leading, else the hero).
+    pub(super) fn walked_sight(&self, sight: f32) -> f32 {
+        match self.walked() {
+            Some(i) => self.sight_on(sight, super::turns::Who::Npc(self.loaded.entities[i].uid)),
+            None => self.player_sight(sight),
+        }
+    }
+
+    /// How far (pixels) an enemy with `sight` tiles of sight notices `who`: by the light where it stands, 0 while it is
+    /// invisible (only noticed up close).
+    fn sight_on(&self, sight: f32, who: super::turns::Who) -> f32 {
+        if crate::srd::conditions::has(self.who_conditions(who), crate::srd::Condition::Invisible) {
             return 0.0;
         }
-        let light = DARK_SIGHT + (1.0 - DARK_SIGHT) * self.light_at_player();
+        let feet = self.who_index(who).map_or(self.player.pos, |k| self.loaded.entities[k].body.pos);
+        let light = DARK_SIGHT + (1.0 - DARK_SIGHT) * self.light_at_feet(feet);
         (sight * light).max(NEAR_NOTICE.min(sight)) * self.ts()
     }
 
@@ -140,6 +169,8 @@ impl Game {
         // (As it is now: a script command may have changed a light since the frame.)
         self.light_here.set(None);
         let roll = if self.sneaking() { format!(":stealth={}", self.combat.sneak_roll) } else { String::new() };
-        format!("{}:light{:.2}:sight10={:.1}{roll}", if self.sneaking() { "on" } else { "off" }, self.light_at_player(), self.player_sight(10.0) / self.ts())
+        // (The light at the one walked: a member walked alone, `walking.rs`.)
+        let light = self.light_at_walked();
+        format!("{}:light{:.2}:sight10={:.1}{roll}", if self.sneaking() { "on" } else { "off" }, light, self.walked_sight(10.0) / self.ts())
     }
 }

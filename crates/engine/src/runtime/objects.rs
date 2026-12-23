@@ -104,7 +104,7 @@ impl Game {
             self.lock_note(i, "It won't budge.".into());
             return Some(false);
         }
-        let ok = self.world.check("athletics", dc as i32, crate::srd::Mode::Normal, false).is_some_and(|r| r.success == Some(true));
+        let ok = self.actor_check("athletics", dc as i32, crate::srd::Mode::Normal).is_some_and(|r| r.success == Some(true));
         if !ok {
             self.lock_jams.insert(at, self.world.total_hours() + FORCE_RETRY_HOURS);
             self.lock_note(i, "It won't budge.".into());

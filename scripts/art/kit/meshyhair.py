@@ -2407,13 +2407,18 @@ def jobs(bid):
     return [j for j in out if j in B.BUILD_HEAD] if spec.get("build") else out
 
 
+def piece_title(bid, slot, style):
+    """A fitted piece's name: its style's and its body's as the body is called now (`Short hair (orc)`)."""
+    label = {"hair": f"{style.replace('_', ' ').capitalize()} hair", "beard": f"{style.capitalize()} beard"}.get(slot, style.replace("_", " ").capitalize())
+    return f"{label} ({B.BODIES[bid]['name'].lower()})"
+
+
 def piece_def(bid, slot, style, name):
     """The model definition of a fitted piece (its sway, when it has chains, is added by `fit_all`)."""
     import garments as G
     spec = B.BODIES[bid]
     pid = piece_name(bid, slot, style)
-    label = {"hair": f"{style.replace('_', ' ').capitalize()} hair", "beard": f"{style.capitalize()} beard"}.get(slot, style.replace("_", " ").capitalize())
-    d = dict(id=pid, name=f"{label} ({spec['name'].lower()})", file=f"models/{pid}.glb", height=spec["height"],
+    d = dict(id=pid, name=piece_title(bid, slot, style), file=f"models/{pid}.glb", height=spec["height"],
              part=dict(slot=slot, style=style if slot == "headwear" else f"{slot}_{style}", **({} if slot == "headwear" else {"offer": True})))
     if slot in ("hair", "beard"):
         d["features"] = [dict(name="hair", shades=[], colors=[list(x) for x in G.HAIRS], mask=mask_rel(name))]
@@ -2470,9 +2475,14 @@ def take(bid, slot, style, path):
         TAKEN.add(os.path.basename(r))
 
 
-def definition_of(path):
-    """A fitted piece's model definition, as `fit_all` wrote it into the file."""
-    return mb.Glb(path).j["asset"]["extras"]["rustpg_definition"]
+def definition_of(path, bid=None, slot=None, style=None):
+    """A fitted piece's model definition, as `fit_all` wrote it into the file; with its body, slot and style named as they are now
+    (`piece_title`: a file fitted before its body was renamed keeps the old name inside, the half-orcs' pieces "half-orc" since their
+    bodies became the playable orcs', SRD 5.2.1)."""
+    d = mb.Glb(path).j["asset"]["extras"]["rustpg_definition"]
+    if bid:
+        d["name"] = piece_title(bid, slot, style)
+    return d
 
 
 def main():

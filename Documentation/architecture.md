@@ -390,13 +390,24 @@ choices wait in `WorldState::levelups` (`player` or a member's home `map:uid`, s
 runtime uid changes from map to map) for `runtime/levelup.rs`'s window, which opens only when no
 fight, event or dialog runs.
 
+A party member's state lives in two places (0.44, `runtime/member_state.rs`): while it is on the map, its runtime
+entity holds its hit points, conditions (`RtEntity::effects`) and weapon's poison (`RtEntity::coating`), which tick,
+apply and end as any character's; its saved `Companion` holds what outlives the map: `hp`, `effects`, `coating`,
+`temp_hp`, `hit_dice_spent` and its own `survival` day. `sync_companion_hp` writes the entity's part into the record
+whenever the map is left or the game saved (`persist_patrols`), and `build_companions` puts it back on the entity made
+on the next map or after loading, so a member's conditions run on where they were, as the hero's in `WorldState`.
+Temporary hit points and spent hit dice are only in the record (`temp_hp_of` / `gain_temp_hp` / `soak_temp_hp` go
+there for a member, the fight's `ClassFx::temp_hp` serves other characters). Members don't regenerate: hit points
+come back by the short rest's hit dice (one row per member, `rest.rs`), the long rest (`members_long_rest`, from
+`long_rest_effects`) and healing.
+
 The features that act are effects too: `Resource` (a pool of uses: a count, a class number, an
 ability modifier, per level; back after a short or long rest), `Act` (a class action with its cost,
 resource and `ActEffect`) and riders (Sneak Attack, Stunning Strike, Uncanny Dodge…), collected by
 `ClassTraits` as `resources`, `acts` and `riders`. `runtime/turns/features.rs` runs them: the uses
 spent live in `WorldState::spent` / `Companion::spent` (the most comes from the traits each time,
 so a level-up raises it), what lasts within a fight in the `Fighter`'s `ClassFx` (rage, frenzy,
-reckless, an inspiration die, Sacred Weapon, temporary hit points; not saved), once-per-turn marks
+reckless, an inspiration die, Sacred Weapon, temporary hit points of characters who are no party member; not saved), once-per-turn marks
 in `Combat::once`. The fight's code calls in at fixed points: `make_attack` (buffs, inspiration,
 rider damage, the target's reaction, on-hit saves), `combat_damage` (rage's resistance, temporary
 HP, Relentless Rage, then `after_damage`: Dark One's Blessing, Retaliation), `who_check`
@@ -1135,6 +1146,15 @@ script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG_PERF`
 (the Play tab, `--dev`) every call is timed per function (`[perf] scripts` lines); a function whose
 third call takes more than `SLOW_CALL_MS` (4 ms), or one call a whole frame, is named once in the
 script errors, since a slow hook each frame otherwise makes a slow game with no hint why.
+Each queued action carries an `ActionCtx` (the trigger's owner, the item used, and since 0.44 its `subject`: who set
+the event off, `Subject::Member(uid)` / `Hero` / `Nobody`, from `Game::actor()` for talks, zones, locks, searches and
+loot, from the item's user for *Use item*; `runtime/speaker.rs`). The subject travels with the actions a choice, an `If`
+or a script inserts. Conditions about a character go through `ActionHost::member_condition`, which answers them from an
+`events::speaker::Speaker` (a snapshot of the member: bag, block, spells, classes, alignment) and leaves the party's
+(flags, money, quests) to `Cond::eval` on the `WorldState`; actions that give, take, heal, teach or cast act on the
+member. Scripts get the same snapshot (`ScriptHost::set_speaker`): the "player" functions read it and `give_item` /
+`take_item` queue the actions that change the member's bag. `WorldState.speaker` (not saved) is the name `{speaker}`
+expands to. The hero's own things a member lacks (sex, god, contagions) stay the hero's.
 Script hooks (`hooks.rs`, `ProjectConfig::hooks`) turn this around: the engine calls them.
 `Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order (an
 entry switched off, `HookDef.enabled`, is skipped) through
@@ -1390,6 +1410,12 @@ edges is discarded (`chasm_past_edge`, the map's size in the globals' `earth.w` 
 2026-12-18 (debug, NVIDIA, 1280 x 720): a ravine of 14,508 wall vertices builds in 6 to 9 ms (the study's walls had
 81k), a two-chunk stroke in the editor 5.7 to 9.2 ms; the built-in rock 109 ms once (debug); the frame's scene3d
 0.15 to 0.18 ms with the chasm on screen, 0.16 ms on the same map without it.
+
+**Why the map stays flat** (0.43, decided by the user on 2026-12-18 after a study of walkable 3D terrain, prototype `feature/depth-study`, not built on):
+walkable height (cells per tile per level, a height field beside the map, a cut round the hero under a bridge) brought too many problems, so dramatic land is scenery round
+a flat map: chasms and ravines (above), cliff and mountain pieces placed *Along a line* (`map.along`) as an unwalkable border, bridges as walkable props, and a ship as walkable
+props on a flat sea. Left out on purpose: raised areas built from paint, a backdrop beyond the far edge (the map ends in the background colour), hills that never fade (they fade
+like any prop; a never-fading one would need a prop field), and tall mountains on the near sides (they fade over the hero as a grey veil, the worst picture of the study).
 
 **Falls into chasms** (0.43 part 2, `runtime/chasms.rs`): `ground::chasm_tiles` makes `Loaded.chasms` (a tile is a chasm
 when at least half its cells are and the collision layer leaves it *Auto*; a bridge's tiles are not). Every push goes
@@ -1848,7 +1874,9 @@ kept times share their time accessor): a joint of the starter's figures moves by
 goes. `model::compact` (imports) tightens the same way and no longer re-encodes a texture that is small enough. The command
 `assets.compact_models` (agent tool `compact_models`, run by the kit's `apply.py` after every build) tightens every model,
 clip and item file of a project and moves a texture that several model files carry byte for byte into one shared picture
-(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. On the
+(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. The agent tool's
+`files` (`Workspace::compact_model_files`) limits all of it to the files named: `apply.py` gives it the kit's, so a project's own
+model files are not touched. On the
 kit's figures (2026-12-13) that took the starter library's model files from 572 MB to 415 MB plus 9 MB of shared pictures (the outfits of the three
 builds of a body each carried the body's painted 1024 px texture; the clip files' keys were sampled every frame).
 **Builds by bone scaling** (`ModelDef::bone_scales`) are kept
@@ -1867,7 +1895,9 @@ key has no owner), so the swing is per figure at draw time: `scene3d::figures` a
 (`sway::owner`, set by the runtime round the hero and each entity), which steps that figure's own
 points in the world's pixels at a fixed 1/120 s (at most 8 steps a frame; Verlet: carried whole with
 the fastening, feeling only a share of its speeding up and slowing down, damping, gravity, a pull back
-to the built shape without speed, lengths, links between neighbouring chains, collisions without speed)
+to the built shape without speed, lengths, links between neighbouring chains, collisions without speed;
+a closed skirt's point leaves a standing collider outward, from the skirt's middle at its height to its own place round it,
+while no collider lies flat: a sitter's lap keeps the side rule of `collide`)
 and turns the chain's bones onto them. A figure not drawn for 0.5 s, one whose fastening jumped half its
 height (teleport, map change, sitting down), a mirrored one, or time going back starts settled again; a
 turn carries the cloth round but for at most 0.9 rad of lag. Nothing is saved; the `[perf]` span is

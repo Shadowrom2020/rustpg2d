@@ -173,6 +173,11 @@ impl Game {
 
     /// The tool character `i` holds while working at its activity (instead of its weapon).
     pub(super) fn activity_tool(&self, i: usize) -> Option<String> {
+        // (A member walked alone gathering: the axe or pick of its stroke, 0.44, as the hero's `player_tool_in_use`.)
+        let uid = self.loaded.entities[i].uid;
+        if let Some(s) = self.stroke.as_ref().filter(|s| s.by == Some(uid) && !s.item.is_empty()) {
+            return Some(s.item.clone());
+        }
         let (a, _) = self.current_activity(i)?;
         (!a.tool.is_empty()).then(|| a.tool.clone())
     }

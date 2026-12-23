@@ -21,6 +21,9 @@ fn with_casting(e: &crate::classes::FeatureEffect, casting: Option<Ability>) -> 
     }
 }
 
+/// The choices a race asks for (choice id -> the options picked), as `WorldState::choices` holds the hero's.
+pub(in crate::runtime) type RaceChoices = std::collections::BTreeMap<String, Vec<String>>;
+
 impl Game {
     /// The hero's class definition.
     pub(super) fn hero_class(&self) -> Option<&ClassDef> {
@@ -213,9 +216,41 @@ impl Game {
                     t
                 });
                 // (Items only for party members.)
-                if self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()) { self.with_items(who, class, level) } else { class }
+                if !self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()) {
+                    return class;
+                }
+                let t = self.with_items(who, class, level);
+                // (Its race's traits that act, as the hero's: its definition's race, the choices among its classes'.)
+                let Some((race, choices)) = self.member_race(uid) else { return t };
+                let casting = race.casting_ability(&choices);
+                let fx: Vec<(String, Vec<crate::classes::FeatureEffect>)> = race.active_traits(&choices, level).filter(|x| !x.effects.is_empty()).map(|x| (x.id.clone(), x.effects.iter().map(|e| with_casting(e, casting)).collect())).collect();
+                if fx.is_empty() {
+                    return t;
+                }
+                let c = classes.first().and_then(|(hc, _)| self.project.db.class(&hc.class));
+                let mut t = t.unwrap_or_else(|| ClassTraits { level, ..ClassTraits::plain() });
+                for (id, fx) in fx {
+                    t.add_effects(&fx, c, &id);
+                }
+                Some(t)
             }
         }
+    }
+
+    /// A party member's race: its definition's, merged with its parent race, and the race's choices it made (found
+    /// among its classes' choices: a dragonborn's ancestry). None for anyone not in the party or without a race.
+    pub(in crate::runtime) fn member_race(&self, uid: u32) -> Option<(std::rc::Rc<crate::races::RaceDef>, RaceChoices)> {
+        let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
+        e.companion.as_ref()?;
+        let race = self.project.db.character(&e.def).map(|d| d.race.as_str()).filter(|r| !r.is_empty())?;
+        let r = self.member_races.borrow_mut().entry(race.to_string()).or_insert_with(|| self.project.db.race_full(race).map(std::rc::Rc::new)).clone()?;
+        let mut choices = std::collections::BTreeMap::new();
+        for (hc, _) in self.member_classes(uid) {
+            for (k, v) in hc.picks {
+                choices.entry(k).or_insert(v);
+            }
+        }
+        Some((r, choices))
     }
 
     /// A party member's key in pending level-ups: its home map and uid (`village:130`; its
@@ -526,18 +561,44 @@ impl Game {
         b.attacks = vec![crate::srd::StatAttack { name, bonus, dice, damage_type: w.as_ref().and_then(|w| w.damage_type), reach_ft, range_ft, long_ft, ..Default::default() }];
         b.multiattack = t.attacks;
         b.resistances.extend(t.resistances.iter().cloned());
+        // Its race, as the hero's (0.44): darkvision, size, walking speed, its resistances (and a chosen ancestry's),
+        // the skills and tools it gives. (Its ability scores are its definition's: no racial increase on them.)
+        if let Some((r, choices)) = self.member_race(uid) {
+            let h = crate::races::build_hero(Some(&*r), &crate::srd::RulesSettings { proficiencies: Vec::new(), ..Default::default() }, None, &choices, None, None);
+            b.darkvision_ft = b.darkvision_ft.max(r.darkvision_ft);
+            if let Some(size) = crate::srd::Size::parse(&r.size_of(&choices)) {
+                b.size = size;
+            }
+            if r.walk_ft > 0 {
+                b.speed_ft = r.walk_ft + t.speed_ft + if body || shield > 0 { 0 } else { t.speed_unarmored_ft };
+            }
+            for x in h.resistances {
+                if !b.resistances.contains(&x) {
+                    b.resistances.push(x);
+                }
+            }
+            for p in h.proficiencies {
+                if !b.proficiencies.iter().any(|q| crate::srd::abilities::proficiency_id(q) == p) {
+                    b.proficiencies.push(p);
+                }
+            }
+            if r.hp_per_level != 0 {
+                b.hp += r.hp_per_level * level as i32;
+            }
+        }
         b.immunities.extend(t.immunities.iter().cloned());
         b.condition_immunities.extend(t.condition_immunities.iter().cloned());
         Some(b)
     }
 
     /// A party member's hit points follow its class and level (after joining, a level-up, a
-    /// choice): the max from its stat block, healed by as much as the max grew.
+    /// choice): the max from its stat block (less what its contagions took), healed by as much as the max grew.
     pub(super) fn refresh_member(&mut self, uid: u32) {
         let Some(b) = self.member_block(uid) else { return };
+        let max = (b.hp - self.member_disease_hp_lost(uid)).max(1);
         if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {
-            let grew = (b.hp - e.max_hp).max(0);
-            e.max_hp = b.hp;
+            let grew = (max - e.max_hp).max(0);
+            e.max_hp = max;
             e.hp = (e.hp + grew).min(e.max_hp);
         }
     }

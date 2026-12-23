@@ -25,6 +25,8 @@ mod healing;
 mod inspiration;
 mod housing;
 mod doors;
+mod formation;
+mod formwin;
 mod fx;
 mod inventory_ui;
 mod journal;
@@ -32,10 +34,13 @@ mod juice;
 mod money;
 mod skills;
 mod spells;
+mod speaker;
 mod lights;
 mod interiors;
 mod magic_items;
 mod mastery;
+mod member_state;
+mod member_use;
 mod creator;
 mod patrol;
 mod portraits;
@@ -66,6 +71,7 @@ mod captions;
 mod battle;
 mod bodies;
 mod corpses;
+mod dead_members;
 mod parchment;
 mod photo;
 mod writer;
@@ -116,6 +122,9 @@ mod worldmap;
 mod travel;
 mod roadside;
 mod vehicles;
+mod walking;
+mod waiting;
+mod party_builder;
 pub use roadside::RoadEncounters;
 
 /// Whether an item is drunk as a Bonus Action in a fight (SRD 5.2.1, *Using a Potion*: drinking a potion or giving it
@@ -177,6 +186,9 @@ const MAP_CACHE: usize = 4;
 pub(super) enum Mover {
     Player,
     Npc(u32),
+    /// A party member the player walks alone (`walking.rs`): it climbs ladders and walks over a drop's edge as the hero
+    /// does (and jumps or falls).
+    Walked(u32),
 }
 
 impl Mover {
@@ -184,12 +196,12 @@ impl Mover {
     fn ignore(self) -> Option<u32> {
         match self {
             Mover::Player => None,
-            Mover::Npc(uid) => Some(uid),
+            Mover::Npc(uid) | Mover::Walked(uid) => Some(uid),
         }
     }
 
     fn is_npc(self) -> bool {
-        matches!(self, Mover::Npc(_))
+        matches!(self, Mover::Npc(_) | Mover::Walked(_))
     }
 }
 const FADE_TIME: f32 = 0.25;
@@ -403,8 +415,11 @@ struct RtEntity {
     /// Where its last work stroke landed, from its feet (the tool's head in the pose of that
     /// moment): its sparks, chips or dust fly from there (`activities.rs`).
     act_land: Option<Vec2>,
-    /// Using furniture (a schedule stop with a prop).
+    /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
     npc_seat: Option<furniture::NpcSeat>,
+    /// The poison a party member coated its weapon or ammunition with (0.44: the hero's is `WorldState::coating`).
+    /// Not saved.
+    coating: Option<crate::srd::poisons::Coating>,
     /// A visitor from another map (its schedule brought it here).
     visitor: Option<Box<schedule::Visitor>>,
     /// A seed growing on a farm plot.
@@ -792,6 +807,8 @@ pub struct Game {
     lock_jams: HashMap<(String, u32), f64>,
     /// The player's merged race by id ([`Game::player_race`]).
     race_cache: std::cell::RefCell<Option<(String, Option<std::rc::Rc<crate::races::RaceDef>>)>>,
+    /// Party members' races merged with their parent races, by id (`Game::member_race`: asked many times a frame).
+    member_races: std::cell::RefCell<std::collections::HashMap<String, Option<std::rc::Rc<crate::races::RaceDef>>>>,
     /// Rolls already shown on screen (`WorldState::roll_count`).
     rolls_shown: u64,
     /// The languages the game offers (code, name) and the current one.
@@ -802,9 +819,15 @@ pub struct Game {
     combat: PlayerCombat,
     /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
     fight: Option<Box<turns::Combat>>,
-    /// The hero's move that is starting a fight (an attack, a combat spell) and its target: it
-    /// waits, aimed, for the hero's first turn (`turns::Combat::opening`).
-    opening: Option<(turns::Aim, Option<u32>)>,
+    /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
+    /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
+    opening: Option<(turns::Aim, Option<u32>, turns::Who)>,
+    /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
+    /// `member_use.rs`): they get it as `ActionCtx::subject`.
+    item_user: Option<u32>,
+    /// What items used gave this frame (used item, the member it went to or None for the hero, item, count): said in
+    /// one toast at the frame's end (`member_use.rs`, `say_unpacked`).
+    unpacked: Vec<(String, Option<u32>, String, u32)>,
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
@@ -824,6 +847,8 @@ pub struct Game {
     levelup: Option<levelup::LevelUpWin>,
     /// The AI's turns without pauses (autoplay `turn fast`).
     fight_fast: bool,
+    /// The AI plays the hero's turns too (autoplay `turn ai player on`: a test word for measuring fights, not saved).
+    hero_ai: bool,
     /// Screen shake and the hurt flash.
     juice: juice::Juice,
     /// Photo mode (`photo.rs`).
@@ -868,8 +893,13 @@ pub struct Game {
     tint_flashes: Vec<animations::TintFlash>,
     /// Lights at a point for a while (Light at point action).
     timed_lights: Vec<fx::TimedLight>,
-    /// Click-to-move / click-to-act order.
+    /// Click-to-move / click-to-act order (of whoever is walked: `walking.rs`).
     order: Option<Order>,
+    /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
+    walking: walking::Walking,
+    /// The party's formation as it walks (`formation.rs`): the leader's heading and trail, the hero's own following
+    /// when a member leads (not saved).
+    formation: formation::FormationRt,
     /// The friendly character the player is walking into and for how long (it steps aside).
     bump: Option<(u32, f32)>,
     /// Where the last click landed (marker, age).
@@ -904,6 +934,9 @@ pub struct Game {
     leaving: Option<(String, Arrival)>,
     /// Seconds before leaving the map may ask again (after "Stay").
     leave_hold: f32,
+    /// A spell that brings back the dead without the body waiting for the answer to whom (`dead_members.rs`): the dead
+    /// members offered, by key, and the hit points they come back with (0 = all).
+    reviving: Option<(Vec<String>, i32)>,
     /// A companion window to open once the running event is over (`Action::OpenCompanion`).
     pending_companion: Option<u32>,
     /// Scheduled characters that visit other maps (found in all maps once).
@@ -922,7 +955,7 @@ pub struct Game {
     round_clock: crate::srd::combat::RoundClock,
     /// Frame timing for `status` (a cell: `status` takes `&self`).
     perf: std::cell::RefCell<Perf>,
-    /// The light at the hero, worked out once a frame (`Game::light_at_player`): where they
+    /// The light at the hero, worked out once a frame (`Game::light_at_feet`): where they
     /// stood, the hour and the light.
     light_here: std::cell::Cell<Option<((Vec2, f32), f32)>>,
     /// The isometric view of the frame being drawn (set while drawing, so overlays and the
@@ -990,6 +1023,8 @@ pub struct Game {
     in_disease_fit: bool,
     /// The open companion window (its gear and bag).
     comp_win: Option<companion_ui::CompanionWin>,
+    /// The open formation window (`formwin.rs`).
+    form_win: Option<formwin::FormWin>,
     /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
     hud_bottom: std::cell::Cell<f32>,
     /// Right edge of the player's HUD panel as last drawn (0 = none drawn): the fight's turn order bar stays
@@ -1037,6 +1072,16 @@ pub struct Game {
     /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
     cutscene_from: Option<(String, f32)>,
     creator: Option<creator::Creator>,
+    /// The step *Your party* after the character creator (0.44, `party_builder.rs`).
+    party_builder: Option<party_builder::Builder>,
+    /// The members picked on *Your party*: they join once the new game's start map is entered.
+    party_start: Option<Vec<party_builder::Pick>>,
+    /// The members picked on *Your party* are joining (a new game's start): no toasts, `start` in the hook `party_join`.
+    quiet_joins: bool,
+    /// Every character placed on any map of the project (`waiting.rs`: joining from afar), read once.
+    placed_chars: Option<Vec<waiting::PlacedChar>>,
+    /// A waiting character asked whether it joins again: where it is placed (map, uid), until the answer.
+    rejoin_ask: Option<(String, u32)>,
     menu: menu::Menu,
     pub world: WorldState,
     scripts: ScriptHost,
@@ -1230,6 +1275,7 @@ impl Game {
             plugin_key_calls: Default::default(),
             lock_jams: HashMap::new(),
             race_cache: Default::default(),
+            member_races: Default::default(),
             rolls_shown: 0,
             lang_code: project.config.language.clone(),
             languages,
@@ -1270,6 +1316,8 @@ impl Game {
             shown: Default::default(),
             fight: None,
             opening: None,
+            item_user: None,
+            unpacked: Vec::new(),
             casting_item: None,
             action_dc: None,
             cast_ability: None,
@@ -1278,11 +1326,14 @@ impl Game {
             magic_key: 0,
             levelup: None,
             fight_fast: false,
+            hero_ai: false,
             fx: Vec::new(),
             anims: Vec::new(),
             tint_flashes: Vec::new(),
             timed_lights: Vec::new(),
             order: None,
+            walking: Default::default(),
+            formation: Default::default(),
             bump: None,
             click_marker: None,
             spawners: Vec::new(),
@@ -1303,6 +1354,7 @@ impl Game {
             seat: None,
             moves: Default::default(),
             leaving: None,
+            reviving: None,
             leave_hold: 0.0,
             pending_companion: None,
             visitor_defs: None,
@@ -1341,6 +1393,7 @@ impl Game {
             opportunity: false,
             in_disease_fit: false,
             comp_win: None,
+            form_win: None,
             hud_bottom: std::cell::Cell::new(80.0),
             hud_right: std::cell::Cell::new(0.0),
             hud_parts: Default::default(),
@@ -1365,6 +1418,11 @@ impl Game {
             cam: None,
             scroll: None,
             creator: None,
+            party_builder: None,
+            party_start: None,
+            quiet_joins: false,
+            placed_chars: None,
+            rejoin_ask: None,
             menu: Default::default(),
             world: WorldState::default(),
             scripts,
@@ -1647,6 +1705,7 @@ impl Game {
             gather: None,
             planted: None,
             npc_seat: None,
+            coating: None,
             visitor: None,
             activity: None,
             act_facing: facing,
@@ -1722,6 +1781,7 @@ impl Game {
         part(&mut watch, "entities_companions");
         out.extend(self.build_visitors(&map.name));
         part(&mut watch, "entities_visitors");
+        out.extend(self.build_waiting(map));
         out.extend(self.build_corpses(map));
         part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
@@ -1735,7 +1795,8 @@ impl Game {
 
     fn build_map_entities(&self, map: &Map) -> Vec<RtEntity> {
         // Recruited companions are built apart (they follow the player).
-        map.entities.iter().filter(|e| !self.world.is_companion(&map.name, e.uid)).map(|e| self.build_placed(&map.name, e)).collect()
+        // (So are those waiting for the party elsewhere: `waiting.rs`.)
+        map.entities.iter().filter(|e| !self.world.with_party(&map.name, e.uid) && !self.world.waits_away(&map.name, e.uid)).map(|e| self.build_placed(&map.name, e)).collect()
     }
 
     /// The runtime entity of placed entity `e` of map `map`, with what changed in this game.
@@ -2025,6 +2086,8 @@ impl Game {
             self.world.in_chasm = None;
             self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
         }
+        // (A map change ends walking alone: the whole party arrives, `walking.rs`.)
+        self.walking = walking::Walking::Party;
         self.place_companions();
         self.player.move_target = None;
         self.world.current_map = self.loaded.map.name.clone();
@@ -2109,13 +2172,34 @@ impl Game {
             // Same map: just reposition.
             let ts = self.ts();
             let m = &self.loaded.map;
-            self.player.pos = match &arrival {
+            // (A portal to another place of this map: the one walked alone goes, `walking.rs`.)
+            let from = self.walked_body().pos;
+            let to = match &arrival {
                 Arrival::Pos(p) => *p,
-                Arrival::Spawn(s) => m.spawn_point(s).map_or(self.player.pos, |z| z.arrival_point(ts)),
-                Arrival::Beside(n) => m.zones.iter().find(|z| z.name == *n).map_or(self.player.pos, |z| z.beside_point(m.width, m.height, ts)),
-                Arrival::Edge { .. } => self.player.pos,
+                Arrival::Spawn(s) => m.spawn_point(s).map_or(from, |z| z.arrival_point(ts)),
+                Arrival::Beside(n) => m.zones.iter().find(|z| z.name == *n).map_or(from, |z| z.beside_point(m.width, m.height, ts)),
+                Arrival::Edge { .. } => from,
             };
-            self.zones_inside = self.zones_at(self.player.pos);
+            match self.walked() {
+                // (A member who leads the whole party: the party goes along, in formation, `formation.rs`.)
+                Some(_) if self.walking == walking::Walking::Party => {
+                    self.player.pos = self.free_spot(&self.player, to, Mover::Player);
+                    self.place_companions();
+                }
+                Some(i) => {
+                    let body = self.loaded.entities[i].body.clone();
+                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::Walked(self.loaded.entities[i].uid));
+                    self.occupy(i);
+                }
+                None => {
+                    self.player.pos = to;
+                    // (The whole party comes along, in formation.)
+                    if self.walking == walking::Walking::Party {
+                        self.place_companions();
+                    }
+                }
+            }
+            self.zones_inside = self.zones_at(self.walked_body().pos);
             return;
         }
         // A real map change (not loading a save) is autosaved once its Map enter triggers ran.
@@ -2266,6 +2350,10 @@ impl Game {
         let mut watched = Vec::new();
         if !self.on_title() {
             watched.push(self.player.pos);
+            // (A member walked alone: the walls before it are cut too, `walking.rs`.)
+            if let Some(i) = self.walked() {
+                watched.push(self.loaded.entities[i].body.pos);
+            }
             if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != turns::Who::Player) {
                 watched.push(self.who_pos(who));
             }
@@ -2487,10 +2575,14 @@ impl Game {
         self.tile_solid(tx, ty) || self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP)
     }
 
-    /// The player stands on a ladder (feet on a ladder tile).
+    /// The one walked (the hero, a member walked alone) stands on a ladder (feet on a ladder tile).
     pub(super) fn climbing(&self) -> bool {
-        let t = self.player_tile();
-        self.seat.is_none() && self.tile_ladder(t.0, t.1)
+        let t = self.walked_tile();
+        let seated = match self.walked() {
+            Some(i) => self.loaded.entities[i].npc_seat.is_some(),
+            None => self.seat.is_some(),
+        };
+        !seated && self.tile_ladder(t.0, t.1)
     }
 
     /// Marks the tiles every active solid entity stands on (once per frame, and when a map is
@@ -2564,12 +2656,18 @@ impl Game {
         let x1 = ((r.x + r.w - 0.001) / ts).floor() as i32;
         let y1 = ((r.y + r.h - 0.001) / ts).floor() as i32;
         // (The hero flying crosses chasms: `chasms.rs`.)
-        let over = mover == Mover::Player && !self.loaded.chasms.is_empty() && self.who_flies(turns::Who::Player);
+        // (A member walked alone flying too.)
+        let over = !self.loaded.chasms.is_empty()
+            && match mover {
+                Mover::Player => self.who_flies(turns::Who::Player),
+                Mover::Walked(uid) => self.who_flies(turns::Who::Npc(uid)),
+                Mover::Npc(_) => false,
+            };
         // Characters keep off ladders and drops; the player climbs and falls.
         for ty in y0..=y1 {
             for tx in x0..=x1 {
                 let cells = if over { self.tile_solid_flying(tx, ty, r) } else { self.tile_solid_cells(tx, ty, r) };
-                if cells || (npc && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
+                if cells || (npc && !matches!(mover, Mover::Walked(_)) && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
                     return true;
                 }
             }
@@ -2657,8 +2755,9 @@ impl Game {
     /// villager in a doorway): after [`STEP_ASIDE_AFTER`] seconds it steps to a free tile beside
     /// it, or ahead out of a narrow passage, so no character can shut the player in.
     fn push_past(&mut self, dir: Vec2, before: Vec2, want: f32, dt: f32) {
-        let blocked = self.player.pos.distance(before) < want * 0.5;
-        let probe = self.player.rect_at(before + dir * 3.0);
+        // (The one walked: a member walked alone too, `walking.rs`.)
+        let blocked = self.walked_body().pos.distance(before) < want * 0.5;
+        let probe = self.walked_body().rect_at(before + dir * 3.0);
         let blocker = if blocked {
             self.loaded.entities.iter().position(|e| {
                 e.active && e.solid && e.kind == EntityKind::Character && !e.hostile && !e.away && e.body.move_target.is_none() && e.npc_seat.is_none() && e.body.rect().overlaps(&probe)
@@ -2796,11 +2895,11 @@ impl Game {
             if let Some(e) = map.entities.iter().find(|e| e.uid == placed) {
                 add(format!("{}/e:{}", map.name, e.uid), &e.triggers, Some(uid));
             }
-            // A companion's own triggers come along from where it is placed; so do a visitor's.
+            // A companion's own triggers come along from where it is placed; so do a visitor's (one that is both for a
+            // moment, a member just gone home to another map, has them once: its *Left the party* ran twice).
             if let Some(l) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()) {
                 add(format!("{}/e:{}", l.map, l.uid), &l.triggers, Some(uid));
-            }
-            if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_ref()) {
+            } else if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_ref()) {
                 add(format!("{}/e:{}", v.map, v.uid), &v.triggers, Some(uid));
             }
         };
@@ -2831,6 +2930,7 @@ impl Game {
         }
 
         let mut out = Vec::new();
+        let subject = self.event_subject(ev);
         for (key, trigger, owner) in candidates {
             if trigger.once && self.world.fired.contains(&key) {
                 continue;
@@ -2839,7 +2939,7 @@ impl Game {
                 GameEvent::UseItem { item } => item.clone(),
                 _ => String::new(),
             };
-            let ctx = ActionCtx { owner, item };
+            let ctx = ActionCtx { owner, item, subject };
             if !conditions_met(self, &trigger.conditions, &ctx) {
                 continue;
             }
@@ -2874,7 +2974,9 @@ impl Game {
     fn listens(&self, i: usize, on: impl Fn(&crate::events::TriggerOn) -> bool) -> bool {
         let e = &self.loaded.entities[i];
         let placed = self.loaded.placed(e.uid).map_or(&[][..], |p| p.triggers.as_slice());
-        self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).any(|t| on(&t.on))
+        // (A visitor's, or one who waits here: its placement's, which came along.)
+        let visiting = e.visitor.as_ref().map_or(&[][..], |v| v.triggers.as_slice());
+        self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).chain(visiting).any(|t| on(&t.on))
     }
 
     /// Raises the event a trigger waits for as if it had just happened to `owner` (an editor's
@@ -3311,6 +3413,9 @@ impl Game {
         if self.update_creator(dt) {
             return;
         }
+        if self.update_party_builder(dt) {
+            return;
+        }
         // The plugins' keys (`plugin_keys.rs`), before the windows that take the keys.
         self.update_plugin_keys();
         // A picture the event waits for pauses the world until the player closes it.
@@ -3378,6 +3483,10 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
+        // (The play-time minute of Revivify: real seconds outside fights, a fight's rounds count six each, `round_passed`.)
+        if self.fight.is_none() {
+            self.world.play_clock += dt as f64;
+        }
         // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
         self.update_shown(dt);
         self.update_bodies(dt);
@@ -3449,6 +3558,8 @@ impl Game {
         let allow_windows = allow_inventory && !self.ui.dialog_open() && self.game_over.is_none();
         // The companion window takes all input while open.
         let comp = allow_windows && self.update_companion_window();
+        // So does the formation window.
+        let comp = comp || (allow_windows && self.update_formation_window());
         let (shop_key, shop_mouse) = self.update_shop_ui(allow_windows && !comp);
         let (shop_key, shop_mouse) = (shop_key || comp, shop_mouse || comp);
         // The crafting window works like the trade window (they never are open together).
@@ -3474,10 +3585,17 @@ impl Game {
         }
         // B: the companions' orders (only while nothing else is open).
         let cmd_key = self.maybe_open_order_menu(allow_windows && !input.consumed && !shop_key && !hide_key && !self.modal() && !self.aiming());
-        // A click on a companion's HUD row opens its window.
+        // R / Z: the whole party walks again, the next one of it walks alone (`walking.rs`).
+        let walk_allowed = allow_windows && !input.consumed && !shop_key && !hide_key && !cmd_key && !self.modal() && !self.aiming();
+        let walk_key = self.update_walking_keys(walk_allowed);
+        // Y: the next formation (`formation.rs`).
+        let walk_key = walk_key || self.update_formation_key(walk_allowed && !walk_key);
+        // G: the formation window (`formwin.rs`).
+        let walk_key = walk_key || self.update_formation_window_key(walk_allowed && !walk_key);
+        // A click on a party row: left walks that one alone (or the whole party again), right opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
         let (shop_key, shop_mouse) = (shop_key, shop_mouse || row_click);
-        let (shop_key, shop_mouse) = (shop_key || hide_key || cmd_key, shop_mouse);
+        let (shop_key, shop_mouse) = (shop_key || hide_key || cmd_key || walk_key, shop_mouse);
         let (j_key, j_mouse) = self.update_journal(allow_windows && !self.shop_open() && !self.inv.is_open() && !self.skills_open(), input.consumed || shop_key);
         let (k_key, k_mouse) = self.update_skills_ui(allow_windows && !self.shop_open() && !self.inv.is_open() && !self.journal_open(), input.consumed || shop_key || j_key);
         let (j_key, j_mouse) = (j_key || k_key, j_mouse || k_mouse);
@@ -3499,6 +3617,12 @@ impl Game {
         // of characters a 'Damage area' defeats) went to the stand-in runner: keep them.
         let queued = std::mem::replace(&mut self.runner, runner);
         self.runner.append(queued);
+        self.say_unpacked();
+        // (The event is over: `{speaker}` is the hero's again.)
+        if !self.runner.busy() {
+            self.world.speaker.clear();
+            self.world.speaker_sex = None;
+        }
         self.update_side_runs(dt);
         self.update_common_events(dt);
         drop(t);
@@ -3510,6 +3634,9 @@ impl Game {
             self.refresh_quest_offers(dt);
         }
         self.update_leaving(dt);
+        self.update_reviving();
+        self.update_waiting();
+        self.update_party_start();
         // Moods last as long as the event that set them; so do pictures that don't wait.
         if !self.moods.is_empty() && !self.runner.busy() && !self.ui.dialog_open() {
             self.moods.clear();
@@ -3526,6 +3653,7 @@ impl Game {
             if self.fight.is_none() {
                 self.tick_effects(dt);
                 self.tick_coating(dt);
+                self.tick_member_coatings(dt);
             }
         }
         if self.fight.is_some() && !frozen {
@@ -3533,7 +3661,10 @@ impl Game {
             self.update_turns(dt, consumed);
         }
         let t = crate::perf::span("player");
+        self.check_walked();
         self.update_player(dt, frozen, consumed);
+        // (After the one in front moved: its trail and heading, the hero following a member who leads.)
+        self.update_formation(dt, frozen);
         self.reveal_fog();
         drop(t);
         let t = crate::perf::span("entities");
@@ -3577,18 +3708,30 @@ impl Game {
 
     fn update_player(&mut self, dt: f32, frozen: bool, key_consumed: bool) {
         let ts = self.ts();
+        // A party member walked alone (`walking.rs`): the keys and the clicks move it instead of the hero, who stands where
+        // they are (on furniture, in the air or walked by a script, as ever).
+        let member = self.walked();
+        if member.is_some() {
+            self.player.moving = false;
+        }
         // On furniture: stays there (frozen: dialogs) until a key stands the player up.
         if let Some(s) = &self.seat {
             if frozen {
                 (self.player.pos, self.player.moving) = (s.pos, false);
                 return;
             }
-            if self.update_seat(dt, key_consumed) {
+            if member.is_none() && self.update_seat(key_consumed) {
                 return;
             }
         }
-        // In the air (a jump over a pit): the hop's route moves the hero.
-        if self.hero_jumping() {
+        // A member walked alone on furniture (`furniture.rs`): stays there until a key stands it up.
+        if let Some(i) = member.filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+            if frozen || self.update_member_seat(i, key_consumed) {
+                return;
+            }
+        }
+        // In the air (a jump over a pit or a chasm): the hop's route moves the one walked.
+        if self.route_jumping(self.walked_walker()) {
             return;
         }
         if let Some(target) = self.player.move_target {
@@ -3601,13 +3744,17 @@ impl Game {
             if done {
                 self.player.move_target = None;
             }
-            return;
+            // (A member walked alone walks on meanwhile.)
+            if member.is_none() {
+                return;
+            }
         }
         // In a fight the turns move everyone (`turns/`); at the bottom of a chasm only climbing
-        // out does (`chasms.rs`).
-        if frozen || self.fight.is_some() || self.world.in_chasm.is_some() {
-            self.player.moving = false;
-            if self.world.in_chasm.is_some() {
+        // out does (`chasms.rs`; a member walked alone down there too).
+        let hero_down = self.fight.is_none() && self.in_chasm(self.actor());
+        if frozen || self.fight.is_some() || hero_down {
+            self.walked_body_mut().moving = false;
+            if hero_down {
                 self.order = None;
                 // (E there offers climbing out again, after *Stay*.)
                 if !frozen && self.fight.is_none() && !key_consumed && input::act_pressed(Act::Confirm) {
@@ -3616,9 +3763,13 @@ impl Game {
             }
             return;
         }
-        // Stunned: no moving, attacking or interacting until it wears off.
-        if self.player_stunned() {
-            self.player.moving = false;
+        // Stunned: no moving, attacking or interacting until it wears off (a member walked alone: its own conditions).
+        let stunned = match member {
+            Some(i) => !crate::srd::conditions::can_act(&self.loaded.entities[i].effects),
+            None => self.player_stunned(),
+        };
+        if stunned {
+            self.walked_body_mut().moving = false;
             self.order = None;
             return;
         }
@@ -3649,55 +3800,60 @@ impl Game {
                 return; // the order triggered a transition
             }
         }
-        // Sneaking: half speed, by keys and by click alike (sneaking doesn't run).
+        // Sneaking (the party's, one toggle for all): half speed, by keys and by click alike (sneaking doesn't run).
         if self.sneaking() {
             run = stealth::SNEAK_SPEED;
         }
-        // On a ladder: only up and down, slower, facing the ladder; drawn towards its middle.
+        // On a ladder: only up and down, slower, facing the ladder; drawn towards its middle (the one walked: a member
+        // walked alone climbs too, 0.44).
         let climbing = self.climbing();
         if climbing {
             // (Up and down the screen climb.)
             dir = vec2(0.0, if keys.y.abs() > 0.01 { keys.y.signum() } else if dir.y.abs() > 0.01 { dir.y.signum() } else { 0.0 });
             run = CLIMB_SPEED;
-            self.player.facing = Facing::Up;
-            let mid = (self.player_tile().0 as f32 + 0.5) * ts;
-            let dx = mid - self.player.pos.x;
+            self.walked_body_mut().facing = Facing::Up;
+            let mid = (self.walked_tile().0 as f32 + 0.5) * ts;
+            let dx = mid - self.walked_body().pos.x;
             if dx.abs() > 0.5 && dir != Vec2::ZERO {
-                let step = dx.signum() * dx.abs().min(self.player.speed * dt);
-                self.player.pos = self.try_move(&self.player, vec2(step, 0.0), Mover::Player, false);
+                let step = dx.signum() * dx.abs().min(self.walked_speed() * dt);
+                let pos = self.try_move(self.walked_body(), vec2(step, 0.0), self.walked_mover(), false);
+                self.walked_body_mut().pos = pos;
             }
         }
         if dir != Vec2::ZERO {
             dir = dir.normalize();
             if let Some(f) = Facing::from_vec(dir.x, dir.y) {
-                self.player.facing = if climbing { Facing::Up } else { f };
+                self.walked_body_mut().facing = if climbing { Facing::Up } else { f };
             }
-            let delta = dir * self.player.speed * self.speed_factor() * run * dt;
-            let before = self.player.pos;
-            let after = self.try_move(&self.player, delta, Mover::Player, false);
-            // (A climbable wall with a DC: no hold, no step onto it.)
-            self.player.pos = if self.climb_hold(before, after) { after } else { before };
+            let delta = dir * self.walked_speed() * run * dt;
+            let before = self.walked_body().pos;
+            let after = self.try_move(self.walked_body(), delta, self.walked_mover(), false);
+            // (A climbable wall with a DC: no hold, no step onto it; the one walked rolls.)
+            let pos = if self.climb_hold(before, after) { after } else { before };
+            self.walked_body_mut().pos = pos;
             self.push_past(dir, before, delta.length(), dt);
-            self.player.moving = true;
-            self.player.animate(dt * run);
-            let moved = self.player.pos.distance(before);
+            let body = self.walked_body_mut();
+            body.moving = true;
+            body.animate(dt * run);
+            let moved = body.pos.distance(before);
             self.walk_step(dir, moved, dt);
         } else {
-            self.player.moving = false;
+            self.walked_body_mut().moving = false;
             self.walk_step(Vec2::ZERO, 0.0, dt);
         }
+        let at = self.walked_body().pos;
 
-        // Map edges.
+        // Map edges (the whole party goes, `walking.rs`: the map change ends walking alone).
         let m = &self.loaded.map;
-        if let Some(link) = m.edges.crossing(self.player.pos, dir, m.width, m.height, ts).and_then(|edge| m.edges.get(edge).cloned().map(|l| (edge, l))) {
+        if let Some(link) = m.edges.crossing(at, dir, m.width, m.height, ts).and_then(|edge| m.edges.get(edge).cloned().map(|l| (edge, l))) {
             let (edge, link) = link;
             let target = link.target_map.clone();
-            self.transition(&target, Arrival::Edge { edge, pos: self.player.pos, link });
+            self.transition(&target, Arrival::Edge { edge, pos: at, link });
             return;
         }
 
-        // Zones.
-        let now = self.zones_at(self.player.pos);
+        // Zones (the walked one's: it is who steps into a trap, falls, goes through a portal).
+        let now = self.zones_at(at);
         let entered: Vec<u32> = now.difference(&self.zones_inside).copied().collect();
         let left: Vec<u32> = self.zones_inside.difference(&now).copied().collect();
         self.zones_inside = now;
@@ -3711,7 +3867,7 @@ impl Game {
             if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Trap { .. })) {
                 self.enter_trap_zone(uid);
             }
-            // A pit or a ledge: a jump over it, or a fall.
+            // A pit or a ledge: a jump over it, or a fall (the one walked: a member walked alone too).
             if self.loaded.map.zones.iter().any(|z| z.uid == uid && matches!(z.kind, ZoneKind::Drop { .. })) && self.enter_drop(uid, running) {
                 return;
             }
@@ -3761,7 +3917,7 @@ impl Game {
         if e.kind != EntityKind::Character || !e.active || e.hostile {
             return false;
         }
-        let ((px, py), (ex, ey)) = (self.tile_of(self.player.pos), self.tile_of(e.body.pos));
+        let ((px, py), (ex, ey)) = (self.walked_tile(), self.tile_of(e.body.pos));
         let (dx, dy) = (ex - px, ey - py);
         let straight = (dx.abs() == 2 && dy == 0) || (dy.abs() == 2 && dx == 0);
         let (mx, my) = (px + dx / 2, py + dy / 2);
@@ -3783,7 +3939,7 @@ impl Game {
     /// side of any of its tiles, the nearest to the player first.
     fn behind_counter(&self, c: usize) -> Option<usize> {
         let ts = self.ts();
-        let (fx, fy) = self.player.facing.dir();
+        let (fx, fy) = self.walked_body().facing.dir();
         let (fx, fy) = (fx.round() as i32, fy.round() as i32);
         let r = self.loaded.entities[c].body.rect();
         let tiles: Vec<(i32, i32)> = ((r.y / ts).floor() as i32..=((r.y + r.h - 0.001) / ts).floor() as i32)
@@ -3796,7 +3952,8 @@ impl Game {
                 e.kind == EntityKind::Character && e.active && !e.hostile && behind.contains(&self.tile_of(e.body.pos))
             })
             .min_by(|&a, &b| {
-                let (da, db) = (self.loaded.entities[a].body.pos.distance_squared(self.player.pos), self.loaded.entities[b].body.pos.distance_squared(self.player.pos));
+                let me = self.walked_body().pos;
+                let (da, db) = (self.loaded.entities[a].body.pos.distance_squared(me), self.loaded.entities[b].body.pos.distance_squared(me));
                 da.total_cmp(&db)
             })
     }
@@ -3908,8 +4065,8 @@ impl Game {
         }
         // Nothing (or nothing to use) right in front: someone across a counter in the facing
         // direction? (The rule a click on the counter's tile asks too.)
-        let (fx, fy) = self.player.facing.dir();
-        let at = self.player_tile();
+        let (fx, fy) = self.walked_body().facing.dir();
+        let at = self.walked_tile();
         self.talked_across(at, (at.0 + fx.round() as i32, at.1 + fy.round() as i32)).or(near)
     }
 
@@ -3937,7 +4094,7 @@ impl Game {
     /// and the tile in front to talk from (free to stand on; the hero's own tile first, else the
     /// nearest to the hero).
     pub(super) fn counter_tile_keeper(&self, c: (i32, i32)) -> Option<(usize, (i32, i32))> {
-        let at = self.player_tile();
+        let at = self.walked_tile();
         [(0, 1), (0, -1), (1, 0), (-1, 0)]
             .into_iter()
             .map(|d| (c.0 - d.0, c.1 - d.1))
@@ -3954,14 +4111,16 @@ impl Game {
 
     fn facing_entity_near(&self) -> Option<usize> {
         let ts = self.ts();
-        let (dx, dy) = self.player.facing.dir();
-        let center = self.player.pos + vec2(dx, dy) * ts * 0.6 - vec2(0.0, self.player.hitbox.y / 2.0);
+        let me = self.walked_body();
+        let (dx, dy) = me.facing.dir();
+        let center = me.pos + vec2(dx, dy) * ts * 0.6 - vec2(0.0, me.hitbox.y / 2.0);
+        let mine = self.walked().map(|i| self.loaded.entities[i].uid);
         let probe = Rect::new(center.x - ts * 0.4, center.y - ts * 0.4, ts * 0.8, ts * 0.8);
         self.loaded
             .entities
             .iter()
             .enumerate()
-            .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.rect().overlaps(&probe))
+            .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && Some(e.uid) != mine && e.body.rect().overlaps(&probe))
             // (Not someone on the other side of a thin wall.)
             .filter(|(i, e)| e.kind != EntityKind::Character || !self.walled_off(*i))
             .min_by(|(_, a), (_, b)| {
@@ -4006,14 +4165,16 @@ impl Game {
         let (talker, ahead) = self.talker_near().map_or((None, false), |(i, ahead)| (Some(i), ahead));
         let here = self.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
         if let Some(i) = talker.filter(|_| ahead || (!here && self.fishing_target().is_none())) {
-            let d = self.loaded.entities[i].body.pos - self.player.pos;
-            self.player.facing = Facing::from_vec(d.x, d.y).unwrap_or(self.player.facing);
+            let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
+            let me = self.walked_body_mut();
+            me.facing = Facing::from_vec(d.x, d.y).unwrap_or(me.facing);
             self.interact_entity(i);
             return;
         }
         for uid in self.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
+        // (A member walked alone fishes with its own rod, `minigame.rs`.)
         self.try_fish();
     }
 
@@ -4030,7 +4191,7 @@ impl Game {
             EntityKind::Character => {
                 let is_me = |who: &str| !who.is_empty() && (who == e.name || who == e.def);
                 let quests = || self.project.db.quests.iter().any(|q| is_me(&q.giver) || (0..q.steps.len() as u32).any(|s| q.talk_to(s).is_some_and(is_me)));
-                interact || (!e.hostile && (self.shop_spec(e.uid).is_some() || quests()))
+                interact || (!e.hostile && (self.shop_spec(e.uid).is_some() || quests())) || self.waits_here(i)
             }
             EntityKind::Prop => interact && !self.counter_prop(i),
             EntityKind::Item => false,
@@ -4042,8 +4203,8 @@ impl Game {
     /// those in front first, then those beside; never behind the hero. True = in front.
     fn talker_near(&self) -> Option<(usize, bool)> {
         let ts = self.ts();
-        let at = self.player_tile();
-        let (fx, fy) = self.player.facing.dir();
+        let at = self.walked_tile();
+        let (fx, fy) = self.walked_body().facing.dir();
         let (fx, fy) = (fx.round() as i32, fy.round() as i32);
         let centre = |t: (i32, i32)| vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
         // (A look from tile to tile: nothing tall on the way, and no diagonal squeezed between two.)
@@ -4063,7 +4224,7 @@ impl Game {
                 let t = self.entity_tiles(i).into_iter().min_by_key(|t| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 4 + (t.0 - at.0).abs() + (t.1 - at.1).abs())?;
                 let (dx, dy) = (t.0 - at.0, t.1 - at.1);
                 let along = dx * fx + dy * fy;
-                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t) && !self.walled_off(i)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.player.pos)))
+                (dx.abs().max(dy.abs()) <= 1 && along >= 0 && clear(t) && !self.walled_off(i)).then(|| (i, along > 0, self.loaded.entities[i].body.pos.distance_squared(self.walked_body().pos)))
             })
             .min_by(|a, b| b.1.cmp(&a.1).then(a.2.total_cmp(&b.2)))
             .map(|(i, ahead, _)| (i, ahead))
@@ -4075,7 +4236,7 @@ impl Game {
     /// misses a wall inside the hero's or the other's tile; low things such as counters don't
     /// count: a shopkeeper is talked to across them.)
     pub(super) fn walled_off(&self, i: usize) -> bool {
-        self.walled_off_from(self.player.pos, i)
+        self.walled_off_from(self.walked_body().pos, i)
     }
 
     /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
@@ -4119,7 +4280,7 @@ impl Game {
         }
         if self.is_down(i) {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
-            self.ui.toast(format!("{name} is out cold. Heal them to get them back up."));
+            self.ui.toast(crate::lang::tr_ui("{} is out cold. Heal them to get them back up.").replacen("{}", &name, 1));
             return;
         }
         {
@@ -4129,7 +4290,18 @@ impl Game {
                     let (def, count) = (self.loaded.entities[i].def.clone(), self.loaded.entities[i].count.max(1));
                     // (A dropped magic item keeps its used charges.)
                     let spent = self.world.dropped_spent(&self.loaded.map.name, uid);
-                    let left = self.world.inventory.add_stack(crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&def, count) });
+                    let stack = crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&def, count) };
+                    // (A member walked alone picks it up into its own bag: `walking.rs`.)
+                    if let Some(m) = self.walked() {
+                        let left = self.member_takes(m, stack);
+                        if left < count {
+                            self.loaded.entities[i].count = left;
+                            self.loaded.entities[i].active = left > 0;
+                            self.persist(i);
+                        }
+                        return;
+                    }
+                    let left = self.world.inventory.add_stack(stack);
                     if left == count {
                         self.ui.toast("Inventory full".into());
                         return;
@@ -4144,7 +4316,7 @@ impl Game {
                     }
                 }
                 EntityKind::Character => {
-                    let p = self.player.pos;
+                    let p = self.walked_body().pos;
                     let ent = &mut self.loaded.entities[i];
                     // A patrolling character stays a moment after being talked to; one at work
                     // stops for a moment.
@@ -4181,7 +4353,8 @@ impl Game {
                     if !self.loaded.entities[i].active {
                         return; // e.g. a gate that disappeared on unlocking
                     }
-                    // Ore veins, trees...: E is a gathering hit; farm plots plant / harvest.
+                    // Ore veins, trees...: E is a gathering hit; farm plots plant / harvest (the one who acts: its own tool,
+                    // seeds and bag).
                     if self.gather_hit(i) || self.try_farm(i) {
                         return;
                     }
@@ -4191,6 +4364,10 @@ impl Game {
             // (a greeting, what it says asleep) a character says what it has to say about a quest:
             // a Talk step waiting for it, else (not while it lies in bed) an offer or its line for
             // the current step.
+            // (One who waits for the party, with nothing of its own to say: asked whether it joins again.)
+            if self.loaded.entities[i].kind == EntityKind::Character && self.ask_rejoin(i) {
+                return;
+            }
             let name = self.loaded.entities[i].name.clone();
             self.quest_reach(&name);
             let own = self.fire(GameEvent::Interact, Source::Entity(uid));
@@ -4222,6 +4399,10 @@ impl Game {
 
     /// Applies project rules (inventory size, stack limits) to the world state, e.g. after loading.
     fn prepare_world(&mut self) {
+        // (The dead members' bodies as the items they are while carried: the game's own, in no project's files.)
+        self.sync_body_defs();
+        // (The members the player made: their definitions are the game's, in no project's files.)
+        self.sync_own_defs();
         self.world.coins = self.coin_kinds();
         // (Coins in the bag go into the purse.)
         self.world.bank_coins();
@@ -4326,7 +4507,7 @@ impl Game {
             return;
         }
         // An injury or contact poison coats the weapon in hand.
-        if self.coat_with(item) {
+        if self.coat_with(turns::Who::Player, item) {
             return;
         }
         // In a fight using an item is the action of the hero's turn (the Utilize action); a potion
@@ -4354,7 +4535,7 @@ impl Game {
             return;
         }
         // Seeds are planted on the farm plot in front.
-        if self.plant_on_facing(item) {
+        if self.plant_on_facing(item, turns::Who::Player) {
             return;
         }
         // A healing item asks whom to heal while companions are around.
@@ -4454,8 +4635,11 @@ impl Game {
                 self.loaded.entities[i].body.moving = false;
                 continue;
             }
-            // Characters drink a potion they carry when it's critical (and so on).
-            self.npc_use_items(i, dt);
+            // Characters drink a potion they carry when it's critical (and so on); not a party member, whose items
+            // the player uses (0.44: a summoned creature still does by itself).
+            if self.loaded.entities[i].companion.as_ref().is_none_or(|l| l.ai) {
+                self.npc_use_items(i, dt);
+            }
             // Slow / haste scale the time the character moves in; stunned ones stand still.
             let f = self.npc_speed_factor(i);
             if f <= 0.0 {
@@ -5190,8 +5374,9 @@ impl Game {
 
         // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
         let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.hour));
-        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming).
-        if self.darkvision_ft() > 0 && !self.scene_dimmed() {
+        // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming); a member walked alone
+        // with its own (`walking.rs`).
+        if self.actor_darkvision() > 0 && !self.scene_dimmed() {
             dark = render::lighting::darkvision(dark);
         }
         let scene_light = self.weather_ambient(dark);
@@ -5205,7 +5390,7 @@ impl Game {
             // the light of the hero's room.)
             if let Some(ambient) = scene_light {
                 let base = match (&inside, self.scene_dimmed()) {
-                    (Some(i), false) => if self.darkvision_ft() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
+                    (Some(i), false) => if self.actor_darkvision() > 0 { render::lighting::darkvision(Some(i.fill)).unwrap_or(i.fill) } else { i.fill },
                     _ => ambient,
                 };
                 render::scene3d::lamps(base, &lights, ts, get_time());
@@ -5345,7 +5530,9 @@ impl Game {
             self.draw_travel();
             self.draw_minigame();
             self.draw_sleep();
-            if self.companion_win_open() {
+            if self.formation_win_open() {
+                self.draw_formation_window();
+            } else if self.companion_win_open() {
                 self.draw_companion_window();
             } else if self.crafting_open() {
                 self.draw_crafting_ui();
@@ -5393,6 +5580,8 @@ impl Game {
         self.draw_game_over();
         if self.creator.is_some() {
             self.draw_creator();
+        } else if self.party_builder.is_some() {
+            self.draw_party_builder();
         } else {
             self.draw_menu();
         }
@@ -5431,7 +5620,8 @@ impl Game {
             let r = on_screen(feet, Rect::new(feet.x - ts * 0.3, feet.y - ts * 1.3, ts * 0.6, ts * 1.3));
             Rect { y: r.y - self.deck_px(feet), ..r }
         };
-        let hero = self.player.pos;
+        // (Foes near the one walked: a member walked alone, else the hero.)
+        let hero = self.walked_body().pos;
         let near = ts * 12.0;
         // (Whether each is falling or lying: then in three dimensions its pose's own box is asked.)
         let watched: Vec<(Rect, Vec2, bool)> = items
@@ -5695,6 +5885,8 @@ impl ActionHost for Game {
 
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
         let ts = self.ts();
+        self.world.speaker = self.answerer(ctx);
+        self.world.speaker_sex = ctx.subject.member().and_then(|uid| self.member_sex(uid));
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -5714,6 +5906,8 @@ impl ActionHost for Game {
                 let options: Vec<String> = options.iter().map(|o| self.world.expand_text(o)).collect();
                 self.world.log_dialog(&crate::dialog_codes::name_override(&text).unwrap_or_else(|| speaker.clone()), &crate::dialog_codes::plain(&text), false);
                 self.ui.show_choice(&speaker, &text, &options, var);
+                // (A party member answers: the box says so before the answers.)
+                self.ui.set_answerer(&self.answerer(ctx));
                 self.set_dialog_portrait(raw, &speaker, ctx.owner);
                 Step::Block
             }
@@ -5745,7 +5939,11 @@ impl ActionHost for Game {
                 }
             }
             Action::Heal { amount } => {
-                self.heal(*amount);
+                // (Whoever set the event off: a party member who talks to the healer is healed, 0.44.)
+                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                    Some(i) => self.heal_entity(i, *amount),
+                    None => self.heal(*amount),
+                }
                 Step::Continue
             }
             Action::HealCharacter { target, amount } => {
@@ -5974,7 +6172,7 @@ impl ActionHost for Game {
             }
             Action::Quest { quest, op, stage } => {
                 // What the quest editor describes around it (step actions, rewards) runs next.
-                let follow = self.quest_changed(quest, *op, *stage);
+                let follow = self.quest_changed(quest, *op, *stage, ctx.subject);
                 if follow.is_empty() {
                     Step::Continue
                 } else {
@@ -5985,6 +6183,8 @@ impl ActionHost for Game {
                 match self.entity_index(target, ctx.owner) {
                     Some(i) if *join => self.recruit(i),
                     Some(i) => self.dismiss(i, false),
+                    // (0.44: one who waits elsewhere, a member the player made, or one placed on another map comes.)
+                    None if *join && self.join_anywhere(target) => {}
                     None => eprintln!("[events] Companion: '{target}' is not a character on this map"),
                 }
                 Step::Continue
@@ -6005,7 +6205,14 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::LearnSpell { spell } => {
-                self.learn_spell(spell);
+                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                    Some(i) => {
+                        self.teach_character(i, spell);
+                    }
+                    None => {
+                        self.learn_spell(spell);
+                    }
+                }
                 Step::Continue
             }
             Action::DamageAround { damage, radius, damage_type } => {
@@ -6075,7 +6282,25 @@ impl ActionHost for Game {
                         self.world.take_item(item, *count);
                     }
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                    // (A party member's bag holds what fits, as its other ways in: the rest falls at its feet; coins go
+                    // into the party's purse.)
+                    let member = give && self.loaded.entities[i].companion.is_some();
+                    if member && self.world.coin_worth(item).is_some() {
+                        self.world.give_item(item, *count);
+                    } else if member {
+                        let fits = self.member_bag(i).space_for(item).min(*count);
+                        if fits > 0 {
+                            self.npc_give(i, item, fits as i64);
+                        }
+                        if fits < *count {
+                            let name = self.display_name(i);
+                            self.ui.toast(crate::lang::tr_ui("{}'s bag is full.").replacen("{}", &name, 1));
+                            let at = self.loaded.entities[i].body.pos;
+                            self.place_drop(item, *count - fits, at);
+                        }
+                    } else {
+                        self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                    }
                 } else {
                     eprintln!("[events] {}: no character '{target}' on this map", action.label());
                 }
@@ -6207,7 +6432,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::CastSpell { spell, target, free } => {
-                self.cast_spell_action(spell, target, *free, ctx.owner);
+                self.cast_spell_action(spell, target, *free, ctx.owner, Self::subject_as_who(ctx.subject));
                 Step::Continue
             }
             Action::GiveMoney { cp } => {
@@ -6223,7 +6448,11 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::Nourish { food, water } => {
-                self.nourish(*food, *water);
+                // (A party member eating or drinking from its own bag feeds itself, 0.44.)
+                match ctx.subject.member() {
+                    Some(uid) => self.nourish_member(uid, *food, *water),
+                    None => self.nourish(*food, *water),
+                }
                 Step::Continue
             }
             Action::OpenWorldMap { world, place, travel_to, by } => {
@@ -6239,7 +6468,12 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HeroicInspiration => {
-                self.world.give_inspiration();
+                match ctx.subject.member() {
+                    Some(uid) => self.give_member_inspiration(uid),
+                    None => {
+                        self.world.give_inspiration();
+                    }
+                }
                 Step::Continue
             }
             Action::GiveFeat { feat } => {
@@ -6285,12 +6519,13 @@ impl ActionHost for Game {
                 }
                 Step::Continue
             }
+            // (Set off by a party member: that member catches it, or is cured; 0.44.)
             Action::ExposeDisease { disease, save } => {
-                self.expose_disease(disease, *save);
+                self.expose_disease(Self::subject_as_who(ctx.subject), disease, *save);
                 Step::Continue
             }
             Action::CureDisease { disease } => {
-                self.cure_disease(disease);
+                self.cure_disease(Self::subject_as_who(ctx.subject), disease);
                 Step::Continue
             }
             // (The runner skips it; here for anything that executes actions on its own.)
@@ -6359,7 +6594,9 @@ impl ActionHost for Game {
             Action::RunScript { function } => {
                 self.sync_script_player();
                 self.script_event(ctx);
+                self.enter_subject(ctx);
                 let actions = self.scripts.call(&mut self.world, function, ctx.owner);
+                self.scripts.set_speaker(None);
                 Step::Insert(actions.into_iter().map(|a| (a, ctx.clone())).collect())
             }
             // Handled by the runner itself.
@@ -6387,7 +6624,10 @@ impl ActionHost for Game {
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool {
         self.sync_script_player();
         self.script_event(ctx);
-        self.scripts.condition(&mut self.world, function, ctx.owner)
+        self.enter_subject(ctx);
+        let holds = self.scripts.condition(&mut self.world, function, ctx.owner);
+        self.scripts.set_speaker(None);
+        holds
     }
 
     fn standing(&mut self, faction: &str) -> i32 {
@@ -6414,8 +6654,39 @@ impl ActionHost for Game {
             self.ui.toast(if count > 1 { format!("Got {name} x{count}") } else { format!("Got {name}") });
         }
         if lost > 0 {
-            self.ui.toast(format!("Inventory full: {name} x{lost} lost"));
+            self.say_lost(item, lost);
         }
+    }
+
+    fn give_event_item(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
+        // (What an item used gives: said in one line at the frame's end.)
+        if !ctx.item.is_empty() {
+            self.give_unpacked(ctx, item, count);
+            return;
+        }
+        match ctx.subject.member() {
+            Some(m) => self.give_member(m, item, count),
+            None => {
+                let lost = self.world.give_item(item, count);
+                self.item_given(item, count - lost, lost);
+            }
+        }
+    }
+
+    fn give_to_member(&mut self, member: u32, item: &str, count: u32) {
+        self.give_member(member, item, count);
+    }
+
+    fn take_from_member(&mut self, member: u32, item: &str, count: u32) {
+        self.bag_take(turns::Who::Npc(member), item, count);
+    }
+
+    fn member_condition(&mut self, member: u32, cond: &crate::events::Cond) -> Option<bool> {
+        self.member_cond(member, cond)
+    }
+
+    fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
+        self.check_by_subject(ctx.subject, what, save, dc, mode)
     }
 }
 

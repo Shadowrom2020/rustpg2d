@@ -30,12 +30,16 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | N | Hide or show the minimap (the *Minimap* plugin's key, in games that have it) |
 | O (hold) | Glance at the active quests and their goals (the *Quest glance* plugin's key, in games that have it) |
 | B | Companion orders (your band) (with companions along; also the action bar's *Party*) |
+| Z / R | Outside fights, with a party: *Walk alone: next* (walk the next member alone, then the hero) and *Walk as a party* (everyone follows again); see *Walking alone* below |
+| Y | Outside fights: *Next formation* (two columns, wedge, single file, diamond, your two own ones); see *Formations* below |
+| G | Outside fights: the *Formation window* (choose the formation, edit your own two); see *Formations* below |
 | H | Hide or show the interface (speech bubbles go with it) |
 | P | Photo mode (see below) |
 | F5 / F9 | Quick save / quick load |
 | Esc | Pause menu; closes windows; in a fight it takes back what you were aiming (a target or tile for an attack or spell) before it opens the menu |
 | Left click | Walk to the tile, attack (start a fight with) the enemy under the cursor, advance a dialog |
 | Right click | Walk to the character, item or prop under the cursor and interact with it; on open floor only walk there |
+| Click / right-click a party row | The rows under your portrait (your own above your members'): a click walks that one alone (again: the whole party), a right click opens its window (yours: the character window); in a fight a click opens the window too |
 
 A **coloured outline** around the thing under the pointer (since 0.42; a box before) means "this
 does something": pale gold for what can be used, steel blue for something locked, red for a foe when
@@ -67,7 +71,36 @@ in feet, half from standing. A **chasm** is never walked into: click its far sid
 narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a click); the hero walks
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
 *Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
-a click or E down there asks again.
+a click or E down there asks again. A comrade above within 30 ft (9 m) with a rope in their bag lets it down: the check has
+advantage (your own rope doesn't help you while you are the one down there; carry one in another member's bag).
+
+**Formations:** your party walks behind its leader (you, unless you made a member lead) in a formation: two columns,
+a wedge, a single file, a diamond or one of your own two. Y steps to the next one. The formation turns as the leader
+turns; at doors and in corridors the members fall in behind the leader and spread out again where there is room. It
+is only for walking: a fight begins where everyone stands. When a member leads, the keys and clicks move that member
+and you follow in your slot.
+
+**The formation window** (G, or *Formation...* in the orders menu, B; not in a fight): the row of buttons at the top
+shows every formation as a little pattern of dots for your party (the leader's dot is the bright one, your own two carry
+their numbers 1 and 2; point at one for its name); a click chooses it. Below is the grid your party stands on, the
+front at the top (the arrow marks the way you walk), each member's portrait on its place, the leader in front. Your
+own two formations are edited there: drag a portrait to another tile and its place moves; drop it on another portrait
+and the two swap. Nobody may stand in front of the leader: such a move is refused. *Reset* gives an own formation its
+first shape back. The predefined four can't be changed. Changes count at once and are saved with the game. Tab (or
+the arrow keys) steps through the formations, Esc, G or the x closes the window; the game waits while it is open.
+
+**Walking alone:** with members in your party, a click on a member's row under your portrait (or Z, which steps
+through the members and then you) lets you walk that one alone, to scout ahead or open a door while the others wait
+where they stand. Its row is lit; the keys and clicks move it, the camera follows it, and E and right-clicks are its:
+it talks, opens doors, chests and corpses (their things go into its own bag), picks things up, springs the traps it
+walks into and falls where it steps over an edge. It does everything you do out there, with its own things: it
+climbs ladders and walls, jumps pits and chasms, sits down and lies down in a bed (a movement key gets it up), chops,
+mines, plants and fishes with its own tools and seeds into its own bag, opens locks with its own key or thieves' tools
+and rolls its own checks, carries its own torch and sees the dark with its own eyes. It also casts and uses things as
+itself: the action bar's
+*Cast*, *Class* and *Use* lists, and the *Sheet* and *Spells* tabs (K / L) are its own (its spells and slots, its
+features, its bag). Click its row again (or R, or your own row and then R) and the whole party follows you again. Taking a map's exit brings everyone along and ends it; so does the walked one going
+down. Sneak is still on or off for the whole party.
 
 ### In the windows
 
@@ -83,7 +116,17 @@ a click or E down there asks again.
   bows, crossbows, slings and blowguns shoot it first when it is their kind (+1 Arrows into it to
   shoot them); without it they take plain ammunition of their kind from the bag. **T** attunes you to the selected magic item (an hour passes; at most three,
   not in a fight) or ends it; attuned items show a gold dot. In a companion's window T attunes the
-  companion to an item it wears.
+  companion to an item it wears, and **Make leader** lets that companion lead the party (since 0.44): outside fights
+  the checks made for the party (talking someone round, picking a lock, searching) are then theirs. **Take the lead
+  back** in the same window makes you the leader again; a leader who leaves, dies or falls hands the lead back to you.
+  **Each companion carries for themselves** (since 0.44): under its bag the window shows what it carries against what
+  it can (*Carried*, gold when over: it then drags along at 5 ft and falls behind; over twice it, it can't move).
+  With two or more companions, the names above the right-hand panel show another companion's bag there instead of
+  yours (click a name, or Tab through them): click a stack to hand it straight from one companion to the other.
+  **Companions use their own things** (since 0.44, outside fights too): Enter on an item of a companion's bag uses
+  it as you would (a starter pack unpacks into its bag, a potion asks whom to heal, a scroll is read) or puts it on.
+  Its gear has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
+  backpack, and grows with the one it wears (it stays on while its extra slots hold things).
   **Furniture** (in a home of yours) is placed in front of you when used; E at it later asks
   whether to use it or pick it up again.
 - **Shop**: click *Buy* or *Sell* (or double-click a row, or Enter / E) to trade one, Shift for ten;
@@ -92,7 +135,11 @@ a click or E down there asks again.
   one, Tab / Shift+Tab step through them, 1-6 pick one. Prices read in coins (`1 gp 5 sp`) and
   are paid from your purse. **Money** isn't carried as coins in your bag: it is a value on the
   character sheet (*Money* on the Character and the Sheet tab), and coins you pick up or are given
-  go straight into it. The shop's bottom right shows it too.
+  go straight into it. The shop's bottom right shows it too. A party member walked alone (or leading) trades from its
+  own bag with the party's purse: the right-hand list's title says whose (*Fenwick's items*); click the title to pass
+  the trading to the next of the party near the merchant.
+- **Who speaks**: a party member walked alone or leading talks for the party; when it answers a question, its name
+  shows before the answers, and what the talk gives or takes goes into or out of its own bag.
 - **Loot window**: click a stack to take it (right-click: one), click your own to store it; T takes
   everything; Tab switches side. A defeated foe's **corpse** opens it too (E, or a right-click on
   it): it holds the foe's loot and gear until you leave the map or a while of game time has
@@ -148,10 +195,14 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Sleeping in a bed is a **long rest** of 8 hours,
+dice (each heals d10 + CON) and an hour passes. Your companions rest with you: the window has a row for you and one
+for each of them, with their hit points and hit dice; Enter or a click on a row spends one of that one's dice.
+Sleeping in a bed is a **long rest** of 8 hours,
 whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
-level of exhaustion less. Only one long rest a day counts: sleeping again sooner passes the hours
-without them ("You rested less than a day ago.").
+level of exhaustion less, for you and every companion. Only one long rest a day counts: sleeping again sooner passes the hours
+without them ("You rested less than a day ago."). Nobody heals just by waiting: after a fight, rest, use your hit dice,
+drink a potion or let a healer work. A companion's poisoning, exhaustion and temporary hit points stay with it from map
+to map and in saved games, as yours do.
 
 **The action bar** at the bottom of the screen is how you do things outside fights: **Use** (potions,
 food, scrolls), **Cast** (your spells), **Class** (Second Wind, Lay on Hands…), **Search** (look around for hidden things: a Perception
@@ -166,7 +217,8 @@ in every language but English the game shows metric units, `21 / 120 kg`, and le
 Above the capacity you drag the load at a crawl, above twice it you can't move at all: drop
 something. Some games are stricter (a heavy load slows you down sooner and makes you clumsy) and
 some need **food and water**: eat a day's food and drink a day's water every day (*Food / water today*
-on the sheet), or you grow exhausted. A full waterskin is half a day of water; a well fills the empty
+on the sheet), or you grow exhausted. Each companion needs its own and eats from its own bag (Enter on a ration in its
+window): give it provisions before a long road. A full waterskin is half a day of water; a well fills the empty
 ones. Running fast makes you less watchful (passive Perception −5), and walking more than eight
 hours between nights' sleep can tire you out.
 
@@ -281,9 +333,15 @@ The **fight log** at the bottom left tells every roll (`Alex > Goblin: d20 (14) 
 hit`); the journal's *Rolls* tab keeps them. A natural 20 is a **critical hit** (the damage dice
 twice).
 
-**Companions handed to the AI** (orders menu, B: *AI fights*) fight on their own: they heal a
-badly hurt friend, cast their spells, step away from enemies to shoot and attack. Enemies do the
-same: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
+**Your party:** when a fight starts, every party member on the map takes part, however far away it stands
+(also one you told to stay): it walks towards the fight on its turn. You play every party member's turn as you play the hero's. On a member's turn the
+camera goes to it, its row under your portrait lights up and the line above the action bar starts
+with its name; you see the enemies as it sees them. Its items are its own: C / I (or a click on its
+row) opens its gear and bag, and a double-click or Enter uses an item (a potion is its bonus action).
+After the fight the camera comes back to the hero. A member's reactions ask you as the hero's do (the
+Reaction window names it), its bow shoots its own arrows, its race's actions (a dragonborn's breath) are
+in its Class window, and a druid member takes a beast's shape with its own Wild Shape. Summoned creatures fight on their own, and so do
+enemies: casters cast, archers step back, goblins hide, and a bandit may shove you down for its friends.
 
 **Seeing:** enemies you can't see (in darkness without darkvision, deep in fog, invisible) are
 drawn faded with a "?" over them: your attacks at them have disadvantage, theirs at you advantage.
@@ -302,6 +360,15 @@ standing, the fight is lost. When the fight is won, those still down get up. **O
 the same holds: a trap or a fall that drops you to 0 hit points doesn't end the game at once; you
 roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
 gets you up, three successes and you come to after a few hours, three failures and the game is over.
+
+**A companion who dies** (three failed death saves, or massive damage) is dead: it leaves the party and its body
+lies where it fell. Open it as any corpse (E or a right-click) to take its things; click the body's own slot to
+carry the body (it goes into your bag and weighs what the character weighs; hand it to another companion in their
+window). Drop it from a bag to lay it down again, anywhere. A body left lying decays when you leave the map or after a
+while, and the things it held fall to the ground. *Revivify* (within a minute of play) and *Raise Dead* (within ten
+days) bring the companion back, cast at its body (in a fight at its square; outside fights stand next to it or carry
+it); *True Resurrection* needs no body: it asks whom to bring back. Back, the companion joins you again if the party
+has room.
 
 **Jumping and getting away:** outside fights, run (Shift) or walk two tiles straight at a pit or a
 crack and you leap it, clearing your Strength score in feet; clicking (left or right) on the far
@@ -354,6 +421,13 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
      swap parts of it (Left / − puts one back and frees its price, Right / Enter / + buys one; the
      tabs, Tab or 1-6 filter the list); what you don't spend stays in your purse. Enter on *Start adventure*
      starts the game.
+- **Your party** (after the character creator, when the game offers it): the arrow keys or the mouse choose a card,
+  Enter or a click takes that character into your party or leaves it out again; up to the party's size, you
+  included, or nobody. *Create a member* (when the game lets you) runs the creator again for a companion of your own,
+  with every step yours has: its alignment and god, its spells, and its own starting store, whose purchases go into
+  its bag (what it doesn't spend goes into your purse). Esc on its first step returns without one; *Remove* takes one
+  off again. *Begin* starts the game with the party (they join quietly), *Back* or Esc returns to the creator. Characters you didn't take stay in the world and can be asked later; a
+  companion who leaves waits somewhere, and talking to one asks whether it joins again.
 - **Title screen**: *New game*, *Continue* (the latest save), *Load game*, *Options*, *Achievements*
   (if the game has them), *Exit*. A game may order them differently, leave some out, add a
   *Credits* page (Up / Down or the wheel scroll it) and entries of its own.
@@ -381,7 +455,7 @@ The Options page has four tabs: Tab moves to the next one, a click picks one. *R
 | Gameplay | Text speed | Slow, Normal, Fast, Instant |
 | | Damage numbers | On / off: the numbers that rise from hits |
 | | Quest markers | On / off: markers over quest targets, arrows at the screen's edge and pins on the map |
-| | Reactions | *Ask*: a fight pauses and asks when the hero can react (*Shield*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule |
+| | Reactions | *Ask*: a fight pauses and asks when the hero or a party member can react (*Shield*, *Hellish Rebuke*, *Uncanny Dodge*…); *Auto*: the game decides by rule for the whole party |
 | | Heroic Inspiration | *Auto*: a Heroic Inspiration the hero holds rerolls their first failed d20 test by itself; *Keep it*: it waits until you arm it (in a fight the class window's row *Heroic Inspiration*, outside one the action bar's *Class* list) ([Gameplay › Heroic Inspiration](09-gameplay.md#heroic-inspiration)) |
 | | Language | The game's languages |
 | | Controls… | Every action with its keys: Enter, then a key, adds one (up to three per action); Del clears; *Reset to defaults*. Below them the game's plugins' keys under each plugin's name (the minimap's N): Enter, then a key (Ctrl, Shift or Alt may be held with it: *Alt+Q*), sets it; Del clears it. A key used twice where both count shows orange, and the line under the list says what else it does (*N is also Minimap (show / hide)*) |

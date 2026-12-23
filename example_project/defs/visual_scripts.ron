@@ -102,7 +102,7 @@
                 pos: (1460.0, 260.0),
                 values: {
                     "speaker": Text("Brother Ansel"),
-                    "text": Text("You are hurt, {player}. Be still - the light mends what it can."),
+                    "text": Text("You are hurt, {speaker}. Be still - the light mends what it can."),
                 },
             ),
             (

@@ -28,6 +28,9 @@ pub(super) struct Dialog {
     pause: f32,
     speed: f32,
     choice: Option<(Vec<String>, String, usize)>,
+    /// The party member who answers a question, when not the hero (0.44, whoever set the event off): "Fenwick:" before
+    /// the answers.
+    answerer: String,
     /// How long it has stood whole while a cut-scene is fast-forwarded ([`Ui::fast_forward`]).
     fast_shown: f32,
 }
@@ -50,7 +53,7 @@ impl Dialog {
             }
         }
         let choice = choice.map(|(o, v, s)| (o.iter().map(|o| dialog_codes::plain(o)).collect(), v, s));
-        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice, fast_shown: 0.0 }
+        Dialog { portrait: false, speaker: dialog_codes::plain(&speaker), text: marked, codes, plain: dialog_codes::plain(text), at, revealed: 0, clock: 0.0, pause: 0.0, speed: 1.0, choice, answerer: String::new(), fast_shown: 0.0 }
     }
 
     /// The code a character of the text stands for.
@@ -181,6 +184,10 @@ const CHARS_PER_SEC: f32 = 60.0;
 /// goes on by itself (at eight steps a frame about half a second).
 pub(super) const FAST_LINE: f32 = 4.0;
 const FONT: u16 = 26;
+/// Toasts shown at once; more wait for their turn (0.44).
+const TOASTS_SHOWN: usize = 4;
+/// Seconds a toast takes to fade out at its end.
+const TOAST_FADE: f32 = 0.3;
 
 fn confirm_pressed() -> bool {
     input::act_pressed(input::Act::Confirm)
@@ -189,6 +196,16 @@ fn confirm_pressed() -> bool {
 impl Ui {
     pub fn toast(&mut self, msg: String) {
         self.toasts.push((msg, 2.5));
+    }
+
+    /// How many toasts show now.
+    pub(super) fn toast_count(&self) -> usize {
+        self.toasts.len()
+    }
+
+    /// Takes back the toasts made since there were `n` (what the game said while it stays quiet).
+    pub(super) fn drop_toasts_after(&mut self, n: usize) {
+        self.toasts.truncate(n);
     }
 
     /// Opens a dialog box; the text may hold message codes (`dialog_codes`).
@@ -205,6 +222,18 @@ impl Ui {
 
     pub fn show_choice(&mut self, speaker: &str, text: &str, options: &[String], var: &str) {
         self.dialog = Some(Dialog::new(speaker, text, Some((options.to_vec(), var.to_string(), 0))));
+    }
+
+    /// The open question is answered by party member `name` ("" = the hero): the box says it before the answers.
+    pub fn set_answerer(&mut self, name: &str) {
+        if let Some(d) = &mut self.dialog {
+            d.answerer = name.to_string();
+        }
+    }
+
+    /// Who answers the open question ("" = the hero, or no question; `status`).
+    pub fn dialog_answerer(&self) -> &str {
+        self.dialog.as_ref().filter(|d| d.choice.is_some()).map_or("", |d| d.answerer.as_str())
     }
 
     pub fn dialog_open(&self) -> bool {
@@ -239,7 +268,8 @@ impl Ui {
     }
 
     pub fn update(&mut self, dt: f32, world: &mut WorldState) -> UiInput {
-        for t in &mut self.toasts {
+        // (Only the toasts shown count down: the rest wait for their turn.)
+        for t in self.toasts.iter_mut().take(TOASTS_SHOWN) {
             t.1 -= dt;
         }
         self.toasts.retain(|t| t.1 > 0.0);
@@ -307,30 +337,46 @@ impl Ui {
         self.text_scale.max(1.0)
     }
 
-    /// `toasts=`: each toast and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
-    /// places them from `top`.
+    /// `toasts=`: each toast shown and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
+    /// places them from `top`; one waiting for its turn as `text@queued`.
     pub fn toasts_status(&self, top: f32) -> Vec<String> {
-        let s = self.scale();
-        self.toasts.iter().enumerate().map(|(i, (msg, _))| format!("{msg}@{:.0}", top.max(16.0) + i as f32 * 40.0 * s)).collect()
+        let _font = super::text::role(Role::Hud);
+        let places = self.toast_boxes(top);
+        self.toasts.iter().enumerate().map(|(i, (msg, _))| match places.get(i) {
+            Some(r) => format!("{msg}@{:.0}", r.y),
+            None => format!("{msg}@queued"),
+        }).collect()
     }
 
-    /// The toasts at the top middle, one under the other, the first at `top` (below what else
-    /// stands there: shown timers, "Achievement unlocked"), so none covers another. Returns their
-    /// boxes (parts of the HUD: `Game::hud_part`).
-    pub fn draw_toasts(&self, top: f32) -> Vec<Rect> {
-        let _font = super::text::role(Role::Hud);
+    /// The boxes of the toasts shown (at most [`TOASTS_SHOWN`]), one under the other from `top`: each as tall as its
+    /// text needs, with a gap between them, so none covers another.
+    fn toast_boxes(&self, top: f32) -> Vec<Rect> {
         let sw = screen_width();
         let s = self.scale();
         let font = (FONT as f32 * s).round();
-        let mut boxes = Vec::new();
-        for (i, (msg, t)) in self.toasts.iter().enumerate() {
-            let a = t.min(1.0);
-            let w = measure_text(msg, None, font as u16, 1.0).width + 24.0;
-            let (y, h) = (top.max(16.0) + i as f32 * 40.0 * s, 34.0 * s);
-            let r = Rect::new((sw - w) / 2.0, y, w, h);
-            super::skin::toast_box(r, a);
-            draw_text(msg, (sw - w) / 2.0 + 12.0, y + h * 0.7, font, super::skin::toast_text(a));
-            boxes.push(r);
+        let mut y = top.max(16.0);
+        let mut out = Vec::new();
+        for (msg, _) in self.toasts.iter().take(TOASTS_SHOWN) {
+            let d = measure_text(msg, None, font as u16, 1.0);
+            let (w, h) = (d.width + 24.0 * s, (34.0 * s).max(d.height + 12.0 * s).round());
+            out.push(Rect::new(((sw - w) / 2.0).round(), y, w, h));
+            y += h + (6.0 * s).round();
+        }
+        out
+    }
+
+    /// The toasts at the top middle, one under the other, the first at `top` (below what else
+    /// stands there: shown timers, "Achievement unlocked"), so none covers another; more than [`TOASTS_SHOWN`] wait for
+    /// their turn. A toast fades out quickly at its end (a see-through one over a window's title read as two texts
+    /// on top of each other). Returns their boxes (parts of the HUD: `Game::hud_part`).
+    pub fn draw_toasts(&self, top: f32) -> Vec<Rect> {
+        let _font = super::text::role(Role::Hud);
+        let font = (FONT as f32 * self.scale()).round();
+        let boxes = self.toast_boxes(top);
+        for ((msg, t), r) in self.toasts.iter().zip(&boxes) {
+            let a = (t / TOAST_FADE).clamp(0.0, 1.0);
+            super::skin::toast_box(*r, a);
+            draw_text(msg, r.x + (r.w - measure_text(msg, None, font as u16, 1.0).width) / 2.0, r.y + r.h * 0.7, font, super::skin::toast_text(a));
         }
         boxes
     }
@@ -352,7 +398,7 @@ impl Ui {
             // A portrait takes a square at the left; the text moves right of it.
             const PORTRAIT: f32 = 120.0;
             let inset = if d.portrait { PORTRAIT + 18.0 } else { 0.0 };
-            let choice_rows = d.choice.as_ref().map_or(0, |c| c.0.len()) as f32;
+            let choice_rows = d.choice.as_ref().map_or(0, |c| c.0.len() + usize::from(!d.answerer.is_empty())) as f32;
             let marked: String = d.text.iter().collect();
             let lines = super::text::wrap_with(&marked, w - 40.0 - inset, |s| d.width(s, font));
             // A skin's name box sits on the box's top edge: the name needs no line inside.
@@ -422,6 +468,11 @@ impl Ui {
             let done = d.done();
             if let (Some((opts, _, sel)), true) = (&d.choice, done) {
                 let dim = if contrast() { WHITE } else { super::skin::dim() };
+                if !d.answerer.is_empty() {
+                    // (A party member answers: its name before the answers. A name: no UI lookup.)
+                    draw_plain(&format!("{}:", d.answerer), x + 20.0, ty, font, super::skin::title());
+                    ty += line;
+                }
                 for (i, o) in opts.iter().enumerate() {
                     let r = Rect::new(x + 20.0, ty - 22.0 * s, w - 40.0, line);
                     self.choice_rects.push(r);

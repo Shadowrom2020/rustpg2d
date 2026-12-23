@@ -83,9 +83,9 @@ fn a_save_loaded_and_saved_again_is_the_same() {
     let two = std::fs::read_to_string(saves.join("round2.ron")).unwrap();
     eprintln!("[round trip] played and saved in {:.1} s: {} lines", started.elapsed().as_secs_f32(), one.lines().count());
     // What may differ: when it was saved (the real clock), and what the fade's frames added: the
-    // play time and the hour, and the few pixels a villager walking a patrol or a schedule goes on
+    // play time, the play clock (0.44) and the hour, and the few pixels a villager walking a patrol or a schedule goes on
     // meanwhile (and where it faces).
-    let timed = |l: &str| ["    saved_at:", "    play_time:", "    hour:"].iter().any(|k| l.starts_with(k));
+    let timed = |l: &str| ["    saved_at:", "    play_time:", "    play_clock:", "    hour:"].iter().any(|k| l.starts_with(k));
     let walked = |a: &str, b: &str| {
         let (a, b) = (a.trim(), b.trim());
         if a.starts_with("facing:") && b.starts_with("facing:") {

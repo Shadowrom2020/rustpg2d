@@ -291,6 +291,13 @@ pub struct ModelCheckParams {
     pub model: String,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct CompactModelsParams {
+    /// Only these model files (project paths, e.g. "models/kit_robe_m.glb"): only they are stored tightly and only they share a texture with each other; nothing else of the project is changed. Omit for every model file of the project.
+    #[serde(default)]
+    pub files: Option<Vec<String>>,
+}
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct KitBuildParams {
     /// The kit models to build (their ids); none = the whole kit.
@@ -472,7 +479,7 @@ pub struct UpdateParams {
 pub struct AddZoneParams {
     pub map: Option<String>,
     pub name: String,
-    /// ZoneKind JSON: "Spawn", "Trigger", {"Portal":{"target_map":..,"target_spawn":..,"by_door":false}} (by_door true: left by using the door standing in it, not by walking on), {"Spawner":{"character":..,"count":..,"respawn":"Never"|"OnEnter"|{"After":{"minutes":60.0}}}} (After: minutes of the game's clock, not real time; nobody comes back during a fight), {"Transition":{"target_map":..,"target_zone":..}}, {"FishingSpot":{"rod":..}}, {"Ambience":{"sound":..,"volume":0.6,"fade":4.0}} (a looping sound, full inside, fading out over `fade` tiles), {"Encounter":{"monsters":[{"character":..,"count":..}],"difficulty":"Fixed"|"Low"|"Moderate"|"High","respawn":..}} (the listed group, or with a difficulty a group picked from the list within the party's XP budget: the SRD 5.2.1's XP budget per character at the hero's level, times the party; the SRD's monsters are library characters: library_add them first), {"Drop":{"height_ft":20,"target_map":"","target_spawn":"bottom"}} (a pit or ledge: the hero falls 1d6 per 10 ft and lands on the nearest spawn of that name, "" map = this one, "" spawn = the tile past the zone; a running hero jumps a narrow one; set its tiles walkable with set_collision). {"Trap":{"trap":{"detect_dc":15,"detect":"Perception","disarm_dc":0,"fall_ft":10,"text":"The floor gives way!"}}} (a hidden trap, here the SRD's hidden pit; fields: detect_dc (0 = never found), detect "Perception"|"Investigation", disarm_dc (DEX with Thieves' Tools, 0 = can't be), attack (a bonus against the hero's AC), save {"ability":"Dex","dc":15,"half":true}, damage "4d10", damage_type, then_save / then_damage / then_type (a second roll after a hit: poison), condition, fall_ft, text, reset "Once"|{"After":{"hours":24.0}}; `preset` only names the SRD sample the editor filled it from; props carry the same as `trap`).
+    /// ZoneKind JSON: "Spawn", "Trigger", {"Portal":{"target_map":..,"target_spawn":..,"by_door":false}} (by_door true: left by using the door standing in it, not by walking on), {"Spawner":{"character":..,"count":..,"respawn":"Never"|"OnEnter"|{"After":{"minutes":60.0}}}} (After: minutes of the game's clock, not real time; nobody comes back during a fight), {"Transition":{"target_map":..,"target_zone":..}}, {"FishingSpot":{"rod":..}}, {"Ambience":{"sound":..,"volume":0.6,"fade":4.0}} (a looping sound, full inside, fading out over `fade` tiles), {"Encounter":{"monsters":[{"character":..,"count":..}],"difficulty":"Fixed"|"Low"|"Moderate"|"High","respawn":..,"level":N}} (the listed group, or with a difficulty a group picked from the list within the party's XP budget: the SRD 5.2.1's XP budget per character at the hero's level, times the party; `level` = the party's level it is meant for, which encounter_difficulty rates it at (the game ignores it); the SRD's monsters are library characters: library_add them first), {"Drop":{"height_ft":20,"target_map":"","target_spawn":"bottom"}} (a pit or ledge: the hero falls 1d6 per 10 ft and lands on the nearest spawn of that name, "" map = this one, "" spawn = the tile past the zone; a running hero jumps a narrow one; set its tiles walkable with set_collision). {"Trap":{"trap":{"detect_dc":15,"detect":"Perception","disarm_dc":0,"fall_ft":10,"text":"The floor gives way!"}}} (a hidden trap, here the SRD's hidden pit; fields: detect_dc (0 = never found), detect "Perception"|"Investigation", disarm_dc (DEX with Thieves' Tools, 0 = can't be), attack (a bonus against the hero's AC), save {"ability":"Dex","dc":15,"half":true}, damage "4d10", damage_type, then_save / then_damage / then_type (a second roll after a hit: poison), condition, fall_ft, text, reset "Once"|{"After":{"hours":24.0}}; `preset` only names the SRD sample the editor filled it from; props carry the same as `trap`).
     pub kind: Value,
     pub x: u32,
     pub y: u32,
@@ -485,6 +492,34 @@ pub struct AddZoneParams {
     /// true: the zone is the circle or ellipse that fits in x, y, w, h (a round clearing's
     /// encounter, a pond's fishing spot; a tile is in it when its middle is). Default: the rectangle.
     pub round: Option<bool>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct EncounterParams {
+    /// Map name; omitted = the open map.
+    pub map: Option<String>,
+    /// The encounter zone's name (or its uid).
+    pub zone: String,
+    /// The party's size, the hero included (1 to 8); omitted = the game's (`party_size`, 4 by default).
+    pub size: Option<u32>,
+    /// The party's level (1 to 20); omitted = the level the zone says it is meant for (its `level`, else 1).
+    pub level: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ScaleEncounterParams {
+    /// Map name; omitted = the open map.
+    pub map: Option<String>,
+    /// The encounter zone's name (or its uid).
+    pub zone: String,
+    /// The difficulty to aim at: "Low", "Moderate" or "High" (its XP budget for the party).
+    pub aim: String,
+    /// The party's size (1 to 8); omitted = the game's.
+    pub size: Option<u32>,
+    /// The party's level (1 to 20); omitted = the zone's own, else 1.
+    pub level: Option<u32>,
+    /// true: change the zone (one step of the history); false or omitted: only say what would change.
+    pub apply: Option<bool>,
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -949,9 +984,6 @@ plain(ed) {
     /// Every map: size, materials, decoration, entity and zone counts, spawn zones and transitions to other maps.
     #[tool(annotations(read_only_hint = true))]
     list_maps: ListMaps => ed.mcp_list_maps();
-    /// Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share (`texture`). Rewrites the files at once (undo doesn't bring them back) and saves; says what it saved.
-    #[tool]
-    compact_models: CompactModels => ed.mcp_compact_models();
     /// A picture (PNG) of the whole editor window as the person sees it.
     #[tool(annotations(read_only_hint = true))]
     screenshot_editor: ScreenshotEditor => Ok(Reply::Shot(ShotSpec { rect: None, zoom: None, grid: None, collision: None, zones: None, text: "The editor window.".into() }));
@@ -1002,6 +1034,9 @@ with_params {
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
     #[tool(annotations(read_only_hint = true))]
     model_check: ModelCheck(p: ModelCheckParams) => ed.mcp_model_check(p);
+    /// Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share (`texture`). `files` limits it to those model files (the others are not read for change or rewritten). Rewrites the files at once (undo doesn't bring them back) and saves; says what it saved.
+    #[tool]
+    compact_models: CompactModels(p: CompactModelsParams) => ed.mcp_compact_models(p);
     /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). The build runs beside the editor for at most an hour (RUSTPG_KIT_TIMEOUT seconds); the call answers when it is done. Saves.
     #[tool]
     kit_build: KitBuild(p: KitBuildParams) => ed.mcp_kit_build(p);
@@ -1074,6 +1109,12 @@ with_params {
     /// Changes a zone with a merge patch (name, x, y, w, h, kind, triggers, loot).
     #[tool(annotations(idempotent_hint = true))]
     update_zone: UpdateZone(p: UpdateParams) => ed.mcp_update_zone(p);
+    /// How hard an encounter zone is for a party by the SRD 5.2.1's XP budget: its monsters' XP (the group the game makes for that party: the listed one, or the one a zone with a difficulty picks), the Low / Moderate / High budgets for the party (per character times its size), and the word: Low, Moderate, High, or Deadly past High. By default the game's party size and the level the zone is meant for (the zone's `level`).
+    #[tool(annotations(read_only_hint = true))]
+    encounter_difficulty: EncounterDifficulty(p: EncounterParams) => ed.mcp_encounter_difficulty(p);
+    /// Scales an encounter zone to a party: more or fewer of the monsters it lists (at least one of each, never other kinds), the XP total nearest to the aimed difficulty's budget without passing it; a zone with a difficulty also gets the aimed one (its group is then picked within that budget). Without `apply` it only says the new numbers; with `apply: true` it changes the zone as one step of the history (undo takes it back). The map is then unsaved: call save.
+    #[tool]
+    scale_encounter: ScaleEncounter(p: ScaleEncounterParams) => ed.mcp_scale_encounter(p);
     /// Removes a zone.
     #[tool(annotations(destructive_hint = true))]
     remove_zone: RemoveZone(p: ObjectParams) => ed.mcp_remove_zone(p);

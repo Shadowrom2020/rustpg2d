@@ -33,6 +33,9 @@ pub const WORDS: &[(&str, Run)] = &[
     ("crumbs", |s, _, _| s.crumbs_status()),
     // The Delete / Rename window: `defask delete|rename KIND ID`, `defask cancel`; alone it prints what it asks.
     ("defask", |s, _, a| s.defask_word(a)),
+    // How hard the encounter zone selected on the map is for the party, and its monsters scaled to it: `encounter at MAP
+    // ZONE`, `encounter size N`, `encounter level N`, `encounter aim low|moderate|high`, `encounter propose|apply|cancel`.
+    ("encounter", |s, _, a| crate::encounterblock::script_word(s, a)),
     ("factions", |s, _, a| crate::gamepages::factions_word(&mut s.ws, a)),
     // A script's find bar (its tab in front): `find open TEXT…`, `find next|prev`, `find case on|off`,
     // `find all` (in all scripts), `find hit K` (goes there), `find close`; prints the tab's line.

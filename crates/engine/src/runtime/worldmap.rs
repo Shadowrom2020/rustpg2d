@@ -175,7 +175,8 @@ impl Game {
             return;
         }
         let (w, h) = (m.width, m.height);
-        let p = self.player.pos / self.ts();
+        // (What the one walked sees: a member walked alone explores too, `walking.rs`.)
+        let p = self.walked_body().pos / self.ts();
         let e = self.world.explored.entry(m.name.clone()).or_insert_with(|| crate::fog::Explored::new(w, h));
         if e.size() != (w, h) {
             *e = e.resized(w, h);
@@ -417,7 +418,7 @@ impl Game {
         let placed: Vec<(String, Vec2, u8)> = map
             .entities
             .iter()
-            .filter(|e| e.kind == crate::entity::EntityKind::Prop && !self.world.is_companion(&map.name, e.uid))
+            .filter(|e| e.kind == crate::entity::EntityKind::Prop && !self.world.with_party(&map.name, e.uid))
             .filter_map(|e| {
                 let st = self.world.entity_state(&map.name, e.uid);
                 st.map_or(e.active, |s| s.active).then(|| (e.def.clone(), st.map_or(vec2(e.x, e.y), |s| vec2(s.x, s.y)), crate::decor::facing_turn(st.map_or(e.facing, |s| s.facing))))

@@ -296,6 +296,11 @@ impl Game {
         self.clock_seen = None;
         self.slot = None;
         self.order = None;
+        self.walking = super::walking::Walking::Party;
+        // (Members picked on *Your party* join the game being started, not one started later; a question to one who
+        // waited is of the game left.)
+        self.party_start = None;
+        self.rejoin_ask = None;
         self.game_over = None;
         self.autosave_pending = false;
         self.prepare_world();
@@ -355,6 +360,23 @@ impl Game {
     /// first: those that hadn't noticed them are surprised); otherwise a swing at a gathering
     /// prop in reach (trees, veins). `aim` (world point) sets the direction.
     pub(super) fn attack_at(&mut self, aim: Option<Vec2>) {
+        // A member walked alone (`walking.rs`): a hostile character near it and in its sight starts a fight (the party
+        // strikes first); else a swing at the tree or vein in front of it is a gathering hit with its own tool.
+        if let Some(i) = self.walked() {
+            let near = (0..self.loaded.entities.len()).any(|j| {
+                let e = &self.loaded.entities[j];
+                e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
+            });
+            let able = crate::srd::conditions::can_act(&self.loaded.entities[i].effects);
+            if near && self.combat.enabled() && able {
+                self.start_combat(true, true);
+            } else if able && !self.climbing() {
+                if let Some(f) = self.facing_entity().filter(|&f| self.gatherable(f).is_some()) {
+                    self.gather_hit(f);
+                }
+            }
+            return;
+        }
         // Both hands on the rungs.
         if !self.combat.enabled() || self.combat.cooldown > 0.0 || self.player_stunned() || self.climbing() || self.fight.is_some() {
             return;
@@ -372,7 +394,7 @@ impl Game {
         if self.hostile_in_sight(ATTACK_SIGHT) {
             // The attack waits, aimed at the enemy it was meant for, for the hero's first turn.
             let target = self.opening_target(aim, ATTACK_SIGHT);
-            self.opening = Some((super::turns::Aim::Attack, target));
+            self.opening = Some((super::turns::Aim::Attack, target, super::turns::Who::Player));
             if self.start_combat(true, true) {
                 return;
             }
@@ -418,11 +440,13 @@ impl Game {
         }
     }
 
-    /// A click on hostile character `i` starts a fight from here: near enough and in sight.
+    /// A click on hostile character `i` starts a fight from here: near enough to the walked one (the hero, or a member
+    /// walked alone) and in its sight.
     pub(super) fn starts_fight_with(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        e.body.pos.distance(self.player.pos) <= ATTACK_SIGHT * self.ts() && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
+        let me = self.walked_body();
+        let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
+        e.body.pos.distance(me.pos) <= ATTACK_SIGHT * self.ts() && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
     }
 
     /// The enemy an opening move outside a fight is meant for: the one nearest the aim (a
@@ -430,29 +454,33 @@ impl Game {
     /// in sight.
     pub(super) fn opening_target(&self, aim: Option<Vec2>, tiles: f32) -> Option<u32> {
         let ts = self.ts();
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        let ahead = vec2(self.player.facing.dir().0, self.player.facing.dir().1);
+        // (Measured from the one walked: a member walked alone opens the fight where it stands, 0.44.)
+        let me = self.walked_body();
+        let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
+        let ahead = vec2(me.facing.dir().0, me.facing.dir().1);
         let foes: Vec<(u32, Vec2)> = self
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0)))
+            .filter(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0)))
             .map(|e| (e.uid, e.body.pos))
             .collect();
         let score = |p: Vec2| match aim {
             Some(a) => p.distance(a),
             // (In front first: a foe behind counts as twice as far.)
-            None => p.distance(self.player.pos) * if (p - self.player.pos).dot(ahead) >= 0.0 { 1.0 } else { 2.0 },
+            None => p.distance(me.pos) * if (p - me.pos).dot(ahead) >= 0.0 { 1.0 } else { 2.0 },
         };
         foes.into_iter().min_by(|a, b| score(a.1).total_cmp(&score(b.1))).map(|(u, _)| u)
     }
 
-    /// A hostile character that can fight within `tiles` and in a clear line.
+    /// A hostile character that can fight within `tiles` of the one walked (the hero, a member walked alone) and in a
+    /// clear line.
     pub(super) fn hostile_in_sight(&self, tiles: f32) -> bool {
         let ts = self.ts();
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
+        let me = self.walked_body();
+        let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
         self.loaded.entities.iter().any(|e| {
-            e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
+            e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
         })
     }
 
@@ -527,7 +555,7 @@ impl Game {
         let (look, gear, pose, feet) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
+                (Some(e.appearance.clone()), self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
             }
             None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
             None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
@@ -621,6 +649,11 @@ impl Game {
         }
         // (Asleep from a poison: the hit wakes it.)
         self.wake_poisoned(super::turns::Who::Npc(uid));
+        // (A party member's temporary hit points go first, as the hero's, 0.44.)
+        let hit = self.soak_temp_hp(super::turns::Who::Npc(uid), hit);
+        if hit <= 0 {
+            return;
+        }
         let e = &mut self.loaded.entities[i];
         let before = e.hp;
         e.hp -= hit;
@@ -648,13 +681,13 @@ impl Game {
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
-        if killed && self.loaded.entities[i].companion.is_some() && self.companion_dead_at(i).is_none() {
+        if killed && self.loaded.entities[i].companion.is_some() {
             // (A companion: unconscious and its death saves, as in a fight; massive damage kills it.)
             let max = self.loaded.entities[i].max_hp;
             let who = super::turns::Who::Npc(uid);
             if crate::srd::combat::massive_damage(before, hit, max) {
                 self.loaded.entities[i].hp = 0;
-                self.knock_down(i);
+                self.member_dies(i, true);
             } else {
                 self.loaded.entities[i].hp = 0;
                 self.falls_outside_fight(who);
@@ -669,6 +702,10 @@ impl Game {
             let (hit, at) = (self.project.config.sfx.hit.clone(), self.loaded.entities[i].body.pos);
             self.sound_from(&hit, at);
             self.hp_dropped(i, before);
+            // (Hurt and sick, a party member as the hero: a contagion's fit.)
+            if self.loaded.entities.get(i).is_some_and(|e| e.companion.is_some()) {
+                self.disease_fit(super::turns::Who::Npc(uid), &[blow.damage_type]);
+            }
         }
     }
 
@@ -735,8 +772,8 @@ impl Game {
             self.revert_npc(i, 0);
         }
         if self.loaded.entities[i].companion.is_some() {
-            // Companions aren't defeated: they fall (and wait to be healed), or go home.
-            self.knock_down(i);
+            // A party member isn't defeated: it dies (a deadly fall takes its body and things with it).
+            self.member_dies(i, !gone);
             return;
         }
         if xp {
@@ -890,7 +927,7 @@ impl Game {
             self.falls_outside_fight(super::turns::Who::Player);
         } else {
             // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
-            self.disease_fit(&[damage_type]);
+            self.disease_fit(super::turns::Who::Player, &[damage_type]);
         }
     }
 
@@ -973,7 +1010,7 @@ impl Game {
         let (look, gear) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(&e.equipment, &e.carrying, None)))
+                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None)))
             }
             None => (self.player_appearance(), self.player_gear()),
         };
@@ -996,7 +1033,7 @@ impl Game {
         let (look, gear, len) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), e.strike_len)
+                (Some(e.appearance.clone()), self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None), e.strike_len)
             }
             None => (self.player_appearance(), self.player_gear(), self.combat.strike_len),
         };
@@ -1036,9 +1073,13 @@ impl Game {
             });
         }
         // Status effects: small colored squares over the head (lower for one lying down).
-        for e in self.loaded.entities.iter().filter(|e| e.active && !e.effects.is_empty()) {
+        for e in self.loaded.entities.iter().filter(|e| e.active) {
+            let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
+            if e.effects.is_empty() && !sick {
+                continue;
+            }
             let lying = crate::srd::conditions::rules(&e.effects).lying;
-            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, &e.effects));
+            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, &e.effects, sick));
         }
         for (pos, age) in &self.effects {
             self.upright(*pos, || {

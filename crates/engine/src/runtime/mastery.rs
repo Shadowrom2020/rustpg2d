@@ -80,11 +80,41 @@ impl Game {
         if !chosen.iter().chain(&held).any(|k| k == kind) {
             return None;
         }
-        let tactical = who == Who::Player && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster));
-        Some(match self.world.tactical_mastery {
+        let tactical = self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster));
+        Some(match self.tactical_of(who) {
             Some(m @ (Mastery::Push | Mastery::Sap | Mastery::Slow)) if tactical => m,
             _ => own,
         })
+    }
+
+    /// Tactical Master's choice of `who`: the hero's, a party member's own (0.44; `Companion::tactical_mastery`).
+    pub(super) fn tactical_of(&self, who: Who) -> Option<Mastery> {
+        match who {
+            Who::Player => self.world.tactical_mastery,
+            Who::Npc(uid) => self.member_save(uid).and_then(|k| self.world.companions[k].tactical_mastery),
+        }
+    }
+
+    /// Sets Tactical Master's choice of `who` (the hero's, a party member's).
+    pub(super) fn set_tactical(&mut self, who: Who, m: Option<Mastery>) {
+        match who {
+            Who::Player => self.world.tactical_mastery = m,
+            Who::Npc(uid) => {
+                if let Some(k) = self.member_save(uid) {
+                    self.world.companions[k].tactical_mastery = m;
+                }
+            }
+        }
+    }
+
+    /// The next of Tactical Master's choices after `m`: Push, Sap, Slow, then the weapon's own again.
+    pub(super) fn next_tactical(m: Option<Mastery>) -> Option<Mastery> {
+        match m {
+            None => Some(Mastery::Push),
+            Some(Mastery::Push) => Some(Mastery::Sap),
+            Some(Mastery::Sap) => Some(Mastery::Slow),
+            _ => None,
+        }
     }
 
     /// The kinds of weapons the project has that the hero may choose: (kind, its name, its mastery),
@@ -176,12 +206,7 @@ impl Game {
     pub(super) fn mastery_act(&mut self, act: &str) -> bool {
         let Some(what) = act.strip_prefix(ACT) else { return false };
         let result = if what == "tactical" {
-            self.world.tactical_mastery = match self.world.tactical_mastery {
-                None => Some(Mastery::Push),
-                Some(Mastery::Push) => Some(Mastery::Sap),
-                Some(Mastery::Sap) => Some(Mastery::Slow),
-                _ => None,
-            };
+            self.world.tactical_mastery = Self::next_tactical(self.world.tactical_mastery);
             Ok(())
         } else if self.world.masteries.iter().any(|k| k == what) {
             self.drop_mastery(what)
@@ -251,13 +276,14 @@ impl Game {
                 self.close_window();
                 if self.open_mastery_list() { Ok(()) } else { Err("No Weapon Mastery") }
             }
+            // (In a fight, on a party member's turn: that member's choice.)
             "tactical" => match (arg, Mastery::parse(arg)) {
                 ("off", _) => {
-                    self.world.tactical_mastery = None;
+                    self.set_tactical(self.acting(), None);
                     Ok(())
                 }
                 (_, Some(m @ (Mastery::Push | Mastery::Sap | Mastery::Slow))) => {
-                    self.world.tactical_mastery = Some(m);
+                    self.set_tactical(self.acting(), Some(m));
                     Ok(())
                 }
                 _ => Err("Push, Sap or Slow"),

@@ -23,16 +23,26 @@ listens on 127.0.0.1:PORT (start the editor with `mcp on PORT`).
 - with `--no-build`, the kit was built already (`--build-only` builds it and stops: `kit_build` answers when the build is
   taken, at most `RUSTPG_KIT_TIMEOUT` seconds, an hour by default; a reply that breaks off says to run again with `--no-build`);
 - with `--mesh DIR`, only the figures on mesh bodies `build.py --mesh --out DIR` built are applied (`apply_mesh`);
-- at the end the project's model files are stored tightly (`compact_models`: clips' keys the others give again left out, textures several
+- at the end the kit's model files are stored tightly (`compact_models` with `files`: clips' keys the others give again left out, textures several
   files carry alike shared as one picture under models/textures);
-- with `--library`, the models are also sent to the editor's asset library."""
+- with `--library`, the models are also sent to the editor's asset library.
+
+What is not the kit's is left as it was (`Keep`): the figures a piece also fits that the kit doesn't make (the goliaths, written by hand
+on the human's builds), the project's own model files (`compact_models` is given the kit's files only), the definitions files the kit
+doesn't write (the editor writes every one again when it saves). What it takes is written to a file before the build
+(`target/kit-keep/` in the repository), which a run with `--no-build` after a broken-off reply takes up, and removed when an apply ends."""
 import hashlib
 import http.client
 import json
 import os
 import re
+import shutil
 import sys
+import tempfile
 import urllib.request
+
+# (Lines are written as they are said, also into a file: a run that is broken off keeps its log.)
+sys.stdout.reconfigure(line_buffering=True)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -52,14 +62,14 @@ class Editor:
         self.post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "kit", "version": "1"}}})
         self.post({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
-    def post(self, body):
+    def post(self, body, timeout=600):
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if self.sid:
             h["Mcp-Session-Id"] = self.sid
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=h, method="POST")
         # (A reply cut off, or none: the caller says so plainly; an empty list is "nothing came back".)
         try:
-            with urllib.request.urlopen(req, timeout=600) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 self.sid = r.headers.get("Mcp-Session-Id") or self.sid
                 raw = r.read().decode(errors="replace")
         except (OSError, http.client.HTTPException) as e:
@@ -78,8 +88,8 @@ class Editor:
                 pass
         return msgs
 
-    def call(self, tool, **args):
-        for m in self.post({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": args}}):
+    def call(self, tool, timeout=600, **args):
+        for m in self.post({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": tool, "arguments": args}}, timeout):
             if "error" in m:
                 raise SystemExit(f"{tool}: {m['error']}")
             if "result" in m:
@@ -88,6 +98,136 @@ class Editor:
                     raise SystemExit(f"{tool} {args.get('def', {}).get('id', args.get('path', ''))}: {text}")
                 return text
         raise SystemExit(f"{tool}: the editor's reply was empty (the call may have run longer than its session)")
+
+
+def entries(text):
+    """A definitions file's entries: (id, text)."""
+    return [(re.search(r'id: "([^"]+)"', e).group(1), e) for e in re.split(r"(?m)^(?=    \(\n        id: )", text)[1:]]
+
+
+# The definitions files the kit writes (models; items' styles and models; the wares' props; the monsters' models; the races' bodies).
+KIT_DEFS = ("models", "items", "props", "characters", "races")
+
+
+class Keep:
+    """What of the project is not the kit's, taken before the kit is applied and put back after, so that applying an unchanged kit
+    changes nothing:
+    - the figures a kit piece fits that the kit doesn't make (`goliath`, `goliath_heavy`, `goliath_f`, `goliath_f_heavy`: the human's
+      strong and heavy builds drawn taller, written by hand in defs/models.ron, kit.py `RACE_BODY`): the kit writes a piece's `fits`
+      whole, so they are added to it again, after the kit's own (`fits`);
+    - a model of the project's own that names a shared picture on a file the kit writes again (the goliaths on `human_m_strong.glb`…)
+      lets go of it while `compact_models` runs: `compact_models` leaves out a file one of whose models names a picture, so the file
+      kept its picture inside and the kit's figures on it lost theirs (`texture`); it gets it back from `compact_models` with the rest,
+      and the project's own models' `texture` is put back as it was after it;
+    - the definitions files the kit doesn't write (`KIT_DEFS`): the editor writes every definitions file again when it saves.
+    (`compact_models` is given the kit's files only: the project's own model files and the pictures they share stay as they are.)
+
+    The snapshot is written to a file (`snapshot_path`) as soon as it is taken, before the build: a run whose `kit_build` reply broke
+    off leaves it there, and the run with `--no-build` takes it up (`Keep.load`); `done` removes it."""
+
+    def __init__(self, root, kit_files, taken=None):
+        self.root = root
+        self.kit_ids = {m[0] for m in kit.everything()[0]}
+        self.kit_files = set(kit_files)
+        if taken:
+            self.defs, self.models = taken["defs"], taken["models"]
+            return
+        self.defs = {}
+        for f in sorted(os.listdir(f"{root}/defs")):
+            if f.endswith(".ron") and f[:-4] not in KIT_DEFS:
+                self.defs[f] = open(f"{root}/defs/{f}", encoding="utf-8", newline="").read()
+        self.models = {}
+        for ident, e in entries(open(f"{root}/defs/models.ron").read()):
+            file = re.search(r'(?m)^        file: "([^"]*)"', e)
+            texture = re.search(r'(?m)^        texture: "([^"]*)"', e)
+            fits = re.search(r"fits: \[(.*?)\]", e, re.S)
+            self.models[ident] = dict(file=file.group(1) if file else "", texture=texture.group(1) if texture else "",
+                                      own_fits=[f for f in re.findall(r'"([^"]+)"', fits.group(1)) if f not in self.kit_ids] if fits else [])
+        path = snapshot_path(root)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".writing", "w", encoding="utf-8") as out:
+            json.dump(dict(root=root, defs=self.defs, models=self.models), out)
+        os.replace(path + ".writing", path)
+        print(f"what is not the kit's taken: {path}")
+
+    @classmethod
+    def load(cls, root, kit_files):
+        """The snapshot an earlier run of this project left (its `kit_build` reply broke off), or None."""
+        path = snapshot_path(root)
+        if not os.path.exists(path):
+            return None
+        taken = json.load(open(path, encoding="utf-8"))
+        print(f"what is not the kit's as an earlier run took it before its build: {path}")
+        return cls(root, kit_files, taken)
+
+    def fits(self, ident, want):
+        """`want` (a kit piece's fits) and the figures it fits that the kit doesn't make, after them."""
+        return want + [f for f in self.models.get(ident, {}).get("own_fits", []) if f not in want]
+
+    def give_fits(self, ed):
+        """The kit's pieces fit the figures the kit doesn't make again (what the kit wrote whole left them out)."""
+        n = 0
+        for ident, m in self.models.items():
+            if not m["own_fits"]:
+                continue
+            try:
+                have = json.loads(ed.call("get_def", kind="models", id=ident))
+            except (ValueError, SystemExit):
+                continue
+            if have.get("part") and self.fits(ident, have["part"].get("fits", [])) != have["part"].get("fits", []):
+                have["part"]["fits"] = self.fits(ident, have["part"].get("fits", []))
+                ed.call("upsert_def", kind="models", **{"def": have})
+                n += 1
+        print(f"{n} kit pieces fit the project's own figures again")
+
+    def compacted(self):
+        """The kit's model files the project holds: what `compact_models` is given."""
+        return sorted(f for f in self.kit_files if os.path.isfile(f"{self.root}/{f}"))
+
+    def before_compact(self, ed, written):
+        """A model of the project's own that names a picture on a file the kit wrote (`written`) lets go of it (`compact_models` names
+        it again, with every model on that file)."""
+        for ident, m in self.models.items():
+            if ident not in self.kit_ids and m["texture"] and m["file"] in written:
+                ed.call("upsert_def", kind="models", merge=True, **{"def": {"id": ident, "texture": ""}})
+
+    def after_compact(self, ed):
+        """The project's own models' pictures as they were."""
+        put = 0
+        for ident, m in self.models.items():
+            if ident in self.kit_ids:
+                continue
+            try:
+                have = json.loads(ed.call("get_def", kind="models", id=ident))
+            except (ValueError, SystemExit):
+                continue
+            if have.get("texture", "") != m["texture"]:
+                ed.call("upsert_def", kind="models", merge=True, **{"def": {"id": ident, "texture": m["texture"]}})
+                put += 1
+        print(f"the project's own models name their pictures as they did ({put} put back)")
+
+    def done(self):
+        """The definitions files the kit doesn't write, as they were (call it after the last write through the editor); the snapshot
+        file removed."""
+        put = 0
+        for f, b in self.defs.items():
+            path = f"{self.root}/defs/{f}"
+            if os.path.exists(path) and open(path, encoding="utf-8", newline="").read() != b:
+                open(path, "w", encoding="utf-8", newline="").write(b)
+                put += 1
+        print(f"{put} definitions files the kit doesn't write put back as they were")
+        path = snapshot_path(self.root)
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def snapshot_path(root):
+    """Where `Keep` writes what it took of project `root`: the repository's `target/kit-keep/` (git-ignored, and outside the project, so
+    no export or project file carries it), one file per project folder; beside the system's temporary files when the kit's sources are
+    not in a repository."""
+    repo = os.path.normpath(f"{HERE}/../../..")
+    base = f"{repo}/target" if os.path.exists(f"{repo}/Cargo.toml") else tempfile.gettempdir()
+    return f"{base}/kit-keep/{hashlib.sha256(os.path.realpath(root).encode()).hexdigest()[:16]}.json"
 
 
 def wear_of(entry):
@@ -161,6 +301,10 @@ def give_items(ed, root):
         has = re.search(r'model: Some\(\(\s*file: "([^"]*)",(.*?)\n        \)\),', entry, re.S)
         if has and has.group(1) == spec["file"] and f"size: {spec['size']}" in has.group(2) and (spec["hold"] == "Grip" or f"hold: {spec['hold']}" in has.group(2)):
             continue
+        # (A furniture item that has its prop's model keeps it as it is: the prop's model isn't the kit's, and its size may change
+        # later (the chair's in "People at work as content", 2026-12-09) while the item keeps the size it was played with.)
+        if has and has.group(1) == spec["file"] and want.startswith("prop:"):
+            continue
         ed.call("upsert_def", kind="items", merge=True, **{"def": {"id": ident, "model": spec}})
         n += 1
     print(f"{n} items got their model")
@@ -227,16 +371,31 @@ def set_races(ed):
             ed.call("upsert_def", kind="races", merge=True, **{"def": {"id": race, "bodies_male": kit.race_bodies(m), "bodies_female": kit.race_bodies(f)}})
 
 
-def apply_mesh(ed, root, built):
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def apply_mesh(ed, root, built, keep):
     """`--mesh DIR`: the figures on mesh bodies `build.py --mesh --out DIR` built, without the rest of the kit: their files into the project,
     their definitions (the bodies, builds and cast replace the kit's of the same ids), the kit's pieces' `fits` as the kit has them now,
-    and the files and definitions of what they replaced (DIR/gone.json) removed when nothing else names them."""
-    import shutil
+    and the files and definitions of what they replaced (DIR/gone.json) removed when nothing else names them. A file the project holds
+    already as this build made it (the manifest's `sha256`, or as `compact_models` stored it, `stored`) is left as it is. Returns the
+    files written."""
     defs = json.load(open(f"{built}/kit.json"))
+    files = json.load(open(f"{HERE}/manifest.json"))["files"]
+    written = set()
     for f in sorted(os.listdir(f"{built}/models")):
-        shutil.copyfile(f"{built}/models/{f}", f"{root}/models/{f}")
+        facts = files.get(f"models/{f}", {})
+        have = f"{root}/models/{f}"
+        if facts and sha(f"{built}/models/{f}") == facts["sha256"] and os.path.exists(have) and sha(have) == facts.get("stored", facts["sha256"]):
+            continue
+        shutil.copyfile(f"{built}/models/{f}", have)
+        written.add(f"models/{f}")
+    print(f"{len(written)} files of figures on mesh bodies written ({len(os.listdir(f'{built}/models')) - len(written)} the project has as built)")
     # (the pieces first: a figure's definition names them)
     for d in sorted(defs, key=lambda d: "part" not in d):
+        if "part" in d:
+            d = dict(d, part=dict(d["part"], fits=keep.fits(d["id"], d["part"].get("fits", []))))
         ed.call("upsert_def", kind="models", **{"def": d})
     print(f"{len(defs)} definitions of figures on mesh bodies and their pieces")
     # (the kit's pieces whose fits changed: those that no longer fit the figures on mesh bodies)
@@ -248,7 +407,7 @@ def apply_mesh(ed, root, built):
             have = json.loads(ed.call("get_def", kind="models", id=mid))
         except (ValueError, SystemExit):
             continue
-        want = d["part"].get("fits", [])
+        want = keep.fits(mid, d["part"].get("fits", []))
         if have.get("part") and have["part"].get("fits", []) != want:
             have["part"]["fits"] = want
             ed.call("upsert_def", kind="models", **{"def": have})
@@ -278,6 +437,7 @@ def apply_mesh(ed, root, built):
     print(f"removed {removed} files of models the mesh bodies replaced")
     # (a race's bodies may be new ids: the half-orcs')
     set_races(ed)
+    return written
 
 
 def main():
@@ -287,17 +447,27 @@ def main():
         args = [a for a in args if a != built]
         ed = Editor(args[0])
         root = re.search(r" at (.+?) \(engine build", ed.call("project_info")).group(1).strip()
-        apply_mesh(ed, root, built)
-        compact(ed)
+        keep = Keep(root, json.load(open(f"{HERE}/manifest.json"))["files"])
+        written = apply_mesh(ed, root, built, keep)
+        compact(ed, keep, written)
         if "--library" in sys.argv:
             defs = json.load(open(f"{built}/kit.json"))
             print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
+        keep.done()
         return
     if not args:
         raise SystemExit(__doc__)
     ed = Editor(args[0])
     info = ed.call("project_info")
     root = re.search(r" at (.+?) \(engine build", info)
+    # (what is not the kit's, as it is before: the kit's files are those of the manifest before the build and after it)
+    # (with --no-build, what an earlier run took before its build when its reply broke off: it is still in a file)
+    files = json.load(open(f"{HERE}/manifest.json"))["files"]
+    keep = None
+    if root and "--no-build" in sys.argv:
+        keep = Keep.load(root.group(1).strip(), files)
+    if root and not keep:
+        keep = Keep(root.group(1).strip(), files)
     # The editor builds the kit itself and takes everything in one go (or only the gear).
     if "--no-build" in sys.argv:
         # (`kit_build` answers once the build is taken into the project. Should its reply break off, the build goes on in the
@@ -305,11 +475,22 @@ def main():
         print("the kit was built before")
     else:
         try:
-            print((ed.call("kit_build", ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build")).splitlines()[0][:240])
+            # (waited for as long as the editor lets the build run, and a little more for taking it: what is not the kit's, `keep`, was
+            # taken before it and is put back after)
+            wait = int(os.environ.get("RUSTPG_KIT_TIMEOUT", 0) or 3600) + 600
+            print((ed.call("kit_build", wait, ids=list(gear.GEAR)) if "--gear-only" in sys.argv else ed.call("kit_build", wait)).splitlines()[0][:240])
         except SystemExit as e:
-            print(f"{e}\nthe build goes on in the editor: wait for it to say 'Saved definitions', then run again with --no-build")
-        if "--build-only" in sys.argv:
-            return
+            # (Nothing more now: the rest would be applied before the build is taken. The run with --no-build after it takes up what
+            # `keep` took before the build: it is in a file.)
+            raise SystemExit(f"{e}\nthe build may go on in the editor: wait for it to say 'Saved definitions', then run again with --no-build")
+    kit_files = json.load(open(f"{HERE}/manifest.json"))["files"]
+    if keep:
+        keep.kit_files |= set(kit_files)
+        keep.give_fits(ed)
+    if "--build-only" in sys.argv:
+        if keep:
+            keep.done()
+        return
     defs = [dict(id=m[0]) for m in kit.everything()[0]]
     give_wares(ed)
     if root and os.path.exists(f"{root.group(1).strip()}/defs/items.ron"):
@@ -365,8 +546,8 @@ def main():
                 ed.call("delete_def", kind="models", id=m, force=True)
             except SystemExit:
                 pass
-        keep = {kit.CREATURE_MODELS[m]["file"] for m in kit.CREATURE_MODELS if m in used}
-        files = {c["file"] for c in kit.CREATURE_MODELS.values()} - keep
+        kept = {kit.CREATURE_MODELS[m]["file"] for m in kit.CREATURE_MODELS if m in used}
+        files = {c["file"] for c in kit.CREATURE_MODELS.values()} - kept
         for f in files:
             path = f"{root.group(1).strip()}/models/{f}.glb"
             if os.path.exists(path):
@@ -383,16 +564,26 @@ def main():
     if root:
         prune(ed, root.group(1).strip())
     set_races(ed)
-    compact(ed)
+    # (`kit_build` wrote the kit's files: the project's own models on them let go of their pictures for compact_models, which names
+    # them again; on a file it didn't write, one that names its picture beside it, as well)
+    compact(ed, keep, set(kit_files))
     if "--library" in sys.argv:
         print(ed.call("library_send", assets=[{"kind": "models", "id": d["id"]} for d in defs], replace=True)[:200])
+    if keep:
+        keep.done()
 
 
-def compact(ed):
+def compact(ed, keep=None, written=()):
     """The model files stored tightly (`compact_models`): the clips' keys the keys round them give again left out, rotations as 16-bit
     numbers, and a texture several files carry alike (an outfit's painted body in every build) one picture under models/textures that
-    their definitions name (`texture`). The kit writes each file whole, with its picture inside; this runs after every build."""
-    print(ed.call("compact_models")[:240])
+    their definitions name (`texture`). The kit writes each file whole, with its picture inside; this runs after every build. What is
+    not the kit's (`keep`) is left as it was."""
+    if keep:
+        keep.before_compact(ed, written)
+    # (only the kit's files: the project's own stay as they are)
+    print((ed.call("compact_models", files=keep.compacted()) if keep else ed.call("compact_models"))[:240])
+    if keep:
+        keep.after_compact(ed)
     # (The manifest says what the build made and, as `stored`, what the project holds after that: the test compares the files
     # with it. The starter library's and the example's files are the same bytes.)
     info = ed.call("project_info")

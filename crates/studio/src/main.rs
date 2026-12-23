@@ -31,6 +31,7 @@ mod cleanupwin;
 mod defwin;
 mod dialogpreview;
 mod dragref;
+mod encounterblock;
 mod findsetting;
 mod form;
 mod gallery;

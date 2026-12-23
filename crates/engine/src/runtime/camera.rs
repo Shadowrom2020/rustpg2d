@@ -1,7 +1,8 @@
 //! *Camera*: pans and zooms the game camera to a tile, a character it then follows, or back to
 //! the player, over some seconds with an easing. The camera stays where an event put it while
 //! the event (or cut-scene) runs; once it is over and the last move has arrived, it glides back
-//! to the player. Not saved; a map change returns it at once.
+//! to the player. Not saved; a map change returns it at once. In a fight the camera goes to the party member whose
+//! turn the player plays, follows it through its turn and comes back to the hero after it (0.44).
 
 use gfx::prelude::*;
 
@@ -12,6 +13,8 @@ use super::Game;
 
 /// How long the camera takes to come back to the player by itself.
 const RETURN_SECONDS: f32 = 0.8;
+/// How long it takes to glide to the party member whose turn it is (and back to the hero after it).
+const TURN_SECONDS: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Aim {
@@ -30,11 +33,17 @@ pub(super) struct CamMove {
     t: f32,
     seconds: f32,
     easing: Easing,
+    /// A fight's move to whose turn it is ([`Game::turn_aim`]), not an event's: it follows the turns.
+    turn: bool,
 }
 
 impl Game {
     /// Where the camera looks when nothing moved it: just above the player's feet.
     fn player_focus(&self) -> Vec2 {
+        // (A member walked alone: on it, `walking.rs`.)
+        if let Some(p) = self.walked_focus() {
+            return p;
+        }
         // (At the bottom of a chasm halfway down to the hero: the hero drawn down there and the
         // chasm's opening both in view, however deep it is.)
         vec2(self.player.pos.x, self.player.pos.y - 8.0) + crate::decks::lift(-self.chasm_sink(super::turns::Who::Player) / 2.0)
@@ -88,20 +97,49 @@ impl Game {
 
     fn move_camera(&mut self, aim: Aim, seconds: f32, easing: Easing, zoom: f32) {
         let (from, from_zoom) = self.camera_focus();
-        self.cam = Some(CamMove { from, from_zoom, aim, zoom: if zoom > 0.0 { zoom.clamp(0.25, 4.0) } else { 1.0 }, t: 0.0, seconds: seconds.max(0.0), easing });
+        self.cam = Some(CamMove { from, from_zoom, aim, zoom: if zoom > 0.0 { zoom.clamp(0.25, 4.0) } else { 1.0 }, t: 0.0, seconds: seconds.max(0.0), easing, turn: false });
     }
 
-    /// Advances the move; hands the camera back to the player once the event that moved it is
-    /// over (and the move has arrived), and forgets it when it is back.
+    /// Where the camera rests when no event moves it: on the party member whose turn the player plays in a fight,
+    /// else on the hero.
+    fn turn_aim(&self) -> Aim {
+        self.played_member().map_or(Aim::Player, Aim::Entity)
+    }
+
+    /// A glide to `aim` that follows the fight's turns (`CamMove::turn`).
+    fn turn_camera(&mut self, aim: Aim, seconds: f32) {
+        self.move_camera(aim, seconds, Easing::InOut, 1.0);
+        if let Some(c) = &mut self.cam {
+            c.turn = true;
+        }
+    }
+
+    /// Advances the move; hands the camera back to the player (or the member whose turn it is) once the event that
+    /// moved it is over (and the move has arrived), and forgets it when it is back on the hero. In a fight it glides
+    /// to the party member whose turn the player plays and back to the hero after it.
     pub(super) fn update_camera(&mut self, dt: f32) {
-        let Some(c) = &mut self.cam else { return };
+        let want = self.turn_aim();
+        let Some(c) = &mut self.cam else {
+            if want != Aim::Player {
+                self.turn_camera(want, TURN_SECONDS);
+            }
+            return;
+        };
         c.t += dt;
         let arrived = c.t >= c.seconds;
         let home = c.aim == Aim::Player && (c.zoom - 1.0).abs() < 0.001;
-        if arrived && home {
+        if c.turn {
+            // (Whose turn changed: on to the next one; back on the hero: done.)
+            if c.aim != want {
+                self.turn_camera(want, TURN_SECONDS);
+            } else if arrived && home {
+                self.cam = None;
+            }
+        } else if arrived && home && want == Aim::Player {
             self.cam = None;
-        } else if arrived && !self.runner.busy() && !self.cutscene_active() {
-            self.move_camera(Aim::Player, RETURN_SECONDS, Easing::InOut, 1.0);
+        } else if arrived && !self.runner.busy() && !self.cutscene_active() && !(home && want == Aim::Player) {
+            let seconds = if want == Aim::Player { RETURN_SECONDS } else { TURN_SECONDS };
+            self.turn_camera(want, seconds);
         }
     }
 
@@ -110,7 +148,7 @@ impl Game {
         self.cam = None;
     }
 
-    /// For `status()`: `player`, `tile:X,Y`, `follow:NAME`, plus `@ZOOMx` when zoomed and `>`
+    /// For `status()`: `player` (`follow:NAME` while a member walks alone), `tile:X,Y`, `follow:NAME`, plus `@ZOOMx` when zoomed and `>`
     /// while moving.
     /// `view=` for `status`: `iso:ZOOM@x,y` (the isometric view's zoom and the tile in its middle),
     /// then ` view_size=closer|normal|wider:WxH` (the player's view size and the screen in pixels)
@@ -126,10 +164,12 @@ impl Game {
     }
 
     pub(super) fn camera_status(&self) -> String {
-        let Some(c) = &self.cam else { return "player".into() };
+        // (At the player's: the hero, or `follow:NAME` while a member walks alone, `walking.rs`.)
+        let player = || self.walked().map_or_else(|| "player".to_string(), |m| format!("follow:{}", self.loaded.entities[m].name));
+        let Some(c) = &self.cam else { return player() };
         let ts = self.ts();
         let what = match c.aim {
-            Aim::Player => "player".to_string(),
+            Aim::Player => player(),
             Aim::Point(p) => format!("tile:{},{}", (p.x / ts).floor(), (p.y / ts).floor()),
             Aim::Entity(uid) => format!("follow:{}", self.loaded.entities.iter().find(|e| e.uid == uid).map_or(uid.to_string(), |e| if e.name.is_empty() { uid.to_string() } else { e.name.clone() })),
         };

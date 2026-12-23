@@ -360,9 +360,9 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
     let s = match name {
         "Flag" => return said(format!("the flag {} is set", f.text("name")), format!("the flag {} is not set", f.text("name"))),
         "Var" => format!("{} {} {}", f.text("name"), compare(f.text("op")), f.num("value")),
-        "HasItem" => return said(format!("the hero has {}", f.count_of(RefKind::Item, "item")), format!("the hero doesn't have {}", f.count_of(RefKind::Item, "item"))),
+        "HasItem" => return said(format!("the speaker has {}", f.count_of(RefKind::Item, "item")), format!("the speaker doesn't have {}", f.count_of(RefKind::Item, "item"))),
         "Script" => format!("{}() says yes", f.text("function")),
-        "PlayerHp" => format!("the hero's hit points {} {}", compare(f.text("op")), f.num("value")),
+        "PlayerHp" => format!("the speaker's hit points {} {}", compare(f.text("op")), f.num("value")),
         "PropState" => return said(format!("{} is in the state {}", f.who("target"), f.text("state")), format!("{} is not in the state {}", f.who("target"), f.text("state"))),
         "Quest" => {
             let quest = f.def(RefKind::Quest, "quest");
@@ -377,22 +377,22 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
             }
         }
         "TimeBetween" => format!("it is between {} and {}", clock(f.num("from")), clock(f.num("to"))),
-        "Level" => format!("the hero's level {} {}", compare(f.text("op")), f.num("value")),
-        "KnowsSpell" => format!("the hero knows {}", f.def(RefKind::Spell, "spell")),
+        "Level" => format!("the speaker's level {} {}", compare(f.text("op")), f.num("value")),
+        "KnowsSpell" => format!("the speaker knows {}", f.def(RefKind::Spell, "spell")),
         "Defeated" => format!("{} defeated {} {}", f.def(RefKind::Character, "character"), compare(f.text("op")), f.num("count")),
         "Timer" => format!("the timer {} {} {} s", f.text("name"), compare(f.text("op")), f.num("seconds")),
         "TextVar" => format!("the text {} is {}", f.text("name"), quote(f.text("value"), 30)),
-        "Money" => format!("the hero's coins {} {}", compare(f.text("op")), rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
+        "Money" => format!("the party's coins {} {}", compare(f.text("op")), rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero has a magical contagion".into(),
-        "HasFeat" => format!("the hero has the feat {}", f.def(RefKind::Feat, "feat")),
+        "HasFeat" => format!("the speaker has the feat {}", f.def(RefKind::Feat, "feat")),
         "Alignment" => {
             let (law, morality) = alignment_test(data);
             let test = rustpg_engine::alignment::test_text(&law, &morality);
-            return said(format!("the hero is {test}"), format!("the hero is not {test}"));
+            return said(format!("the speaker is {test}"), format!("the speaker is not {test}"));
         }
-        "Worships" if f.text("god").is_empty() => return said("the hero worships a god".into(), "the hero worships no god".into()),
-        "Worships" => return said(format!("the hero worships {}", f.def(RefKind::God, "god")), format!("the hero doesn't worship {}", f.def(RefKind::God, "god"))),
+        "Worships" if f.text("god").is_empty() => return said("the speaker worships a god".into(), "the speaker worships no god".into()),
+        "Worships" => return said(format!("the speaker worships {}", f.def(RefKind::God, "god")), format!("the speaker doesn't worship {}", f.def(RefKind::God, "god"))),
         other => {
             let plain = f.plain();
             if plain.is_empty() {
@@ -447,7 +447,7 @@ fn action_line(a: &Value, names: Names) -> String {
         "SetVar" => format!("Add {} to {}", f.num("value"), f.text("name")),
         "GiveMoney" => format!("Give {}", rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
         "TakeMoney" => format!("Take {}", rustpg_engine::srd::equipment::format_cp(f.num("cp") as u32, ["gp", "sp", "cp"])),
-        "Heal" => format!("Heal the hero by {}", f.num("amount")),
+        "Heal" => format!("Heal the speaker by {}", f.num("amount")),
         "HealCharacter" => format!("Heal {} by {}", f.who("target"), f.num("amount")),
         "GiveXp" if f.text("target").is_empty() => format!("Give {} XP", f.num("amount")),
         "GiveXp" => format!("Give {} XP to {}", f.num("amount"), f.who("target")),
@@ -532,9 +532,9 @@ fn action_line(a: &Value, names: Names) -> String {
             "Ring2" => format!("{} puts on {} as the second ring", f.who("target"), f.def(RefKind::Item, "item")),
             slot => format!("{} puts on {} ({})", f.who("target"), f.def(RefKind::Item, "item"), slot.to_lowercase()),
         },
-        "LearnSpell" => format!("The hero learns {}", f.def(RefKind::Spell, "spell")),
+        "LearnSpell" => format!("The speaker learns {}", f.def(RefKind::Spell, "spell")),
         "TeachSpell" => format!("{} learns {}", f.who("target"), f.def(RefKind::Spell, "spell")),
-        "CastSpell" => format!("The hero casts {}", f.def(RefKind::Spell, "spell")),
+        "CastSpell" => format!("The speaker casts {}", f.def(RefKind::Spell, "spell")),
         "SetTime" => format!("Set the time to {}", clock(f.num("hour"))),
         "Sleep" => format!("Sleep {} hours", f.num("hours")),
         "Roll" => format!("Roll {} into {}", f.text("dice"), if f.text("var").is_empty() { "?" } else { f.text("var") }),

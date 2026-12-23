@@ -114,7 +114,10 @@ impl Game {
             let d = feet.distance(pos);
             d <= range && (d <= range * 0.5 || self.line_clear(eye, mid))
         };
-        self.notices_hero(i, sight) || self.companion_targets().into_iter().any(|(c, mid)| notices(self.loaded.entities[c].body.pos, mid, sight * ts))
+        // (The member the keys walk sneaks and is seen by the light where it stands, as the hero: `stealth.rs`.)
+        let walked = self.walked();
+        self.notices_hero(i, sight)
+            || self.companion_targets().into_iter().any(|(c, mid)| if Some(c) == walked { self.notices_one(i, sight, super::turns::Who::Npc(self.loaded.entities[c].uid)) } else { notices(self.loaded.entities[c].body.pos, mid, sight * ts) })
     }
 
     /// Characters `i` and `j` are on the same side (the same kind or the same faction).
@@ -283,9 +286,11 @@ impl Game {
             if self.notices_hero(i, sight) {
                 seen.push((Foe::Player, self.player.pos, player_mid));
             }
+            let walked = self.walked();
             for &c in &look.party {
                 let Some((feet, mid)) = self.companion_target(c) else { continue };
-                if notices(feet, mid) {
+                let noticed = if Some(c) == walked { self.notices_one(i, sight, super::turns::Who::Npc(self.loaded.entities[c].uid)) } else { notices(feet, mid) };
+                if noticed {
                     seen.push((Foe::Companion(self.loaded.entities[c].uid), feet, mid));
                 }
             }

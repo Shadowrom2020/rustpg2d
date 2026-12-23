@@ -141,7 +141,7 @@ fn friend_chat() {
     if get_var(key) == day() + 1 { return; }
     set_var(key, day() + 1);
     if friend_add(name, 2) {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -194,7 +194,7 @@ fn quest_thanks() {
     let name = self_name();
     if name.len() == 0 { return; }
     if friend_add(name, 10) && name in friend_tastes() {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -216,7 +216,7 @@ fn give_gift() {
     let points = 3;
     if item in t.loved {
         points = 15;
-        say(friend_speaker(), "Oh! I love this! Thank you so much, {player}!");
+        say(friend_speaker(), "Oh! I love this! Thank you so much, {speaker}!");
         emote("self", "love");
     } else if item in t.liked {
         points = 8;
@@ -230,7 +230,7 @@ fn give_gift() {
         say(friend_speaker(), "For me? Thank you.");
     }
     if friend_add(name, points) {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }

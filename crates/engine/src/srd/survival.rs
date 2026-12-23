@@ -18,10 +18,14 @@ pub enum Load {
 impl Load {
     /// The step of `weight` lb for a STR score (SRD 5.2.1, *Carrying Capacity*, a Medium or Small creature).
     pub fn of(weight: f32, strength: i32) -> Load {
-        let s = strength.max(0) as f32;
-        if weight > s * 30.0 {
+        Load::within(weight, capacity(strength))
+    }
+
+    /// The step of `weight` lb against a carrying capacity of `capacity` lb: over it dragging, over twice it no moving.
+    pub fn within(weight: f32, capacity: f32) -> Load {
+        if weight > capacity * 2.0 {
             Load::Over
-        } else if weight > s * 15.0 {
+        } else if weight > capacity {
             Load::Dragging
         } else {
             Load::Light
@@ -50,6 +54,20 @@ impl Load {
 /// The hero's carrying capacity in pounds (STR × 15).
 pub fn capacity(strength: i32) -> f32 {
     strength.max(0) as f32 * 15.0
+}
+
+/// A creature's carrying capacity in pounds by its STR and size (SRD 5.2.1, *Carrying Capacity*: STR × 15 for a Small
+/// or Medium creature, half that for a Tiny one, twice for Large, four times for Huge, eight times for Gargantuan).
+pub fn capacity_sized(strength: i32, size: super::Size) -> f32 {
+    use super::Size;
+    let times = match size {
+        Size::Tiny => 0.5,
+        Size::Small | Size::Medium => 1.0,
+        Size::Large => 2.0,
+        Size::Huge => 4.0,
+        Size::Gargantuan => 8.0,
+    };
+    capacity(strength) * times
 }
 
 /// Food, water and the march of the current day (`WorldState::survival`, saved).
@@ -184,6 +202,10 @@ mod tests {
         let load = |w| Load::of(w, 16);
         assert_eq!([load(80.0), load(161.0), load(240.0), load(241.0), load(480.0), load(481.0)], [Load::Light, Load::Light, Load::Light, Load::Dragging, Load::Dragging, Load::Over]);
         assert_eq!([Load::Light, Load::Dragging, Load::Over].map(|l| l.speed(30)), [30, 5, 0]);
+        // By size: a Large creature carries twice, a Tiny one half.
+        use crate::srd::Size;
+        assert_eq!([Size::Tiny, Size::Small, Size::Medium, Size::Large, Size::Huge, Size::Gargantuan].map(|s| capacity_sized(10, s)), [75.0, 150.0, 150.0, 300.0, 600.0, 1200.0]);
+        assert_eq!([Load::within(300.0, 300.0), Load::within(301.0, 300.0), Load::within(601.0, 300.0)], [Load::Light, Load::Dragging, Load::Over]);
     }
 
     #[test]

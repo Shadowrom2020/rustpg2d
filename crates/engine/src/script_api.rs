@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.42";
+pub const API_VERSION: &str = "0.44";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -235,17 +235,18 @@ pub const API: &[ApiFn] = api! {
     "set_var"(name: Var, value: Num) "Sets a variable (immediately)";
     "queue_set_var"(name: Var, value: Num) "Sets a variable after the actions queued before it (e.g. after a dialog) (queued)";
     "add_var"(name: Var, amount: Num) "Adds to a variable (immediately)";
-    "item_count"(item: Item) -> Num "How many of an item the player has";
-    "has_item"(item: Item) -> Bool "Whether the player has the item";
-    "give_item"(item: Item, count: Num) => Num "Gives items to the player; returns how many didn't fit";
-    "take_item"(item: Item, count: Num) => Num "Takes items from the player; returns how many were taken";
+    "item_count"(item: Item) -> Num "How many of an item the player has; in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.44"] "item_count"(item: Item, target: Target) -> Num "How many of an item one of the party has, in their bag and worn or held: \"player\" = the hero, a party member's name, \"self\" on the member's own triggers, e.g. item_count(\"rope\", \"dagny\"); -1 when that is no party member on this map";
+    "has_item"(item: Item) -> Bool "Whether the player has the item; in an event a party member set off: that member's (speaker(), 0.44)";
+    "give_item"(item: Item, count: Num) => Num "Gives items to the player (coins: the party's purse); returns how many didn't fit; in an event a party member set off: that member's (speaker(), 0.44)";
+    "take_item"(item: Item, count: Num) => Num "Takes items from the player; returns how many were taken; in an event a party member set off: that member's (speaker(), 0.44)";
     "current_map"() -> Text "Name of the current map";
     "set_home"(map: Map, owned: Bool) "Makes a map the player's home (true) or no longer (false): furniture items can be placed there. Saved (immediately)";
     "is_home"(map: Map) -> Bool "Whether a map is one of the player's homes";
-    "player_hp"() -> Num "The player's hit points";
+    "player_hp"() -> Num "The player's hit points; in an event a party member set off: that member's (speaker(), 0.44)";
     "player_name"() -> Text "The player's name";
-    "player_sex"() -> Text "\"male\" or \"female\"";
-    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser, e.g. \"elf\"), \"\" without one";
+    "player_sex"() -> Text "\"male\" or \"female\"; in an event a party member set off: that member's (its definition's sex, else by its look; 0.44)";
+    "player_race"() -> Text "The player's race id (Characters \u{203A} Races in the Project browser, e.g. \"elf\"), \"\" without one; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "knows_language"(language: Text) -> Bool "Whether the hero speaks a language (\"dwarvish\", \"elvish\"…): their race's, the creator's picks and their background's";
     [since "0.28"] "has_resistance"(damage: Text) -> Bool "Whether the hero resists a damage type (\"fire\", \"poison\"…): their race's, a dragonborn's ancestry";
     [since "0.28"] "background"() -> Text "The hero's background id (Characters \u{203A} Backgrounds in the Project browser), \"\" without one";
@@ -261,8 +262,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "plugin_key_label"(name: Text) -> Text "What a plugin's key is called now, as the player bound it (\"N\", \"Alt+Q\"), for a hint such as \"Press N\"; \"\" when it has no key";
     "set_faction"(target: Target, faction: Faction) "A character on this map (\"self\", a name) or \"player\" joins a faction; \"\" = back to its own (the placed character's, its definition's, its race's). Saved; who attacks whom changes at once (queued)";
     "faction_of"(target: Target) -> Text "The faction id a character belongs to now: \"player\", \"self\" (also SELF) or a name on this map; \"\" = none";
-    "is_female"() -> Bool "Whether the player character is female";
-    "is_male"() -> Bool "Whether the player character is male";
+    "is_female"() -> Bool "Whether the player character is female; in an event a party member set off: whether that member is (0.44)";
+    "is_male"() -> Bool "Whether the player character is male; in an event a party member set off: whether that member is (0.44)";
     "hour"() -> Num "Time of day in hours (0..24, e.g. 13.5 = half past one in the afternoon)";
     "day"() -> Num "The in-game day (0 on the first day; sleeping and midnight move it on), e.g. for things that happen once a day";
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
@@ -271,9 +272,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
-    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a magical contagion (Rules \u{203A} Contagions in the Project browser): its saving throw, then its onset; nothing while the hero is immune to it (queued)";
-    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's magical contagion (\"\" = every one); its exhaustion stays (queued)";
-    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the magical contagion, incubating or sick (\"\" = any) (immediately)";
+    [since "0.32"] "infect"(disease: Disease) "Exposes the hero to a magical contagion (Rules \u{203A} Contagions in the Project browser): its saving throw, then its onset; nothing while the hero is immune to it; in an event a party member set off: that member, with its own save (0.44) (queued)";
+    [since "0.32"] "cure_disease"(disease: Disease) "Ends the hero's magical contagion (\"\" = every one); its exhaustion stays; in an event a party member set off: that member's (0.44) (queued)";
+    [since "0.32"] "has_disease"(disease: Disease) -> Bool "Whether the hero has the magical contagion, incubating or sick (\"\" = any); in an event a party member set off: whether that member has it (0.44) (immediately)";
     [since "0.42"] "curse"(target: Target, name: Text) "Curses \"player\", \"self\" or a character with a curse of that name (SRD 5.2.1, Curses) until magic ends it: Remove Curse, Greater Restoration, remove_curse(); what it does is up to the game's events (queued)";
     [since "0.42"] "curse"(target: Target, name: Text, seconds: Num) "Like curse(), for seconds (0 = until magic ends it) (queued)";
     [since "0.42"] "remove_curse"(target: Target) "Ends every curse on \"player\", \"self\" or a character, as Remove Curse does; the hero's attunement to cursed magic items ends with it (queued)";
@@ -286,24 +287,24 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "damage_prop"(target: Target, amount: Num) "Damages a prop with object statistics past its threshold; at 0 hit points it breaks (queued)";
     [since "0.32"] "damage_prop"(target: Target, amount: Num, damage_type: Text) "Like damage_prop(), of a damage type (\"fire\"; poison and psychic do nothing to objects) (queued)";
     [since "0.32"] "search_roll"() -> Num "The total of the hero's last search (the action bar's Search: Perception), -1 before the first; *Search found* compares it";
-    [since "0.32"] "passive"(what: Skill) -> Num "The hero's passive check: 10 + the bonus, +5 with advantage, -5 with disadvantage (dim light for Perception), 0 when looking in darkness; -1 for an unknown name (immediately)";
+    [since "0.32"] "passive"(what: Skill) -> Num "The passive check of the hero (of the party member who leads, outside fights): 10 + the bonus, +5 with advantage, -5 with disadvantage (dim light for Perception), 0 when looking in darkness; -1 for an unknown name (immediately); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.32"] "group_check"(what: Skill, dc: Num) => Bool "A group check: the hero and every companion on the map roll against the DC; true when at least half succeed (immediately)";
-    [since "0.32"] "contest"(what: Skill, name: Text) => Bool "A contest: the hero's check against the same check of a character on the map (by name; \"self\" = the script's owner) with a stat block; true when the hero's total is higher (immediately)";
+    [since "0.32"] "contest"(what: Skill, name: Text) => Bool "A contest: the hero's check against the same check of a character on the map (by name; \"self\" = the script's owner) with a stat block; true when the hero's total (outside fights the leader's) is higher (immediately)";
     [since "0.32"] "contest"(what: Skill, name: Text, against: Skill) => Bool "Like contest(), the character rolling another check: contest(\"stealth\", \"Guard\", \"perception\") (immediately)";
-    [since "0.28"] "check"(what: Skill, dc: Num) => Bool "An ability check of the hero against a DC: a skill (\"persuasion\"), an ability (\"str\") or ability:tool (\"dex:thieves-tools\"); true on a success. Rolled at once, shown on screen and in the roll log; Check passed conditions see it (immediately)";
+    [since "0.28"] "check"(what: Skill, dc: Num) => Bool "An ability check of the hero (outside fights of the party member who leads: leader()) against a DC: a skill (\"persuasion\"), an ability (\"str\") or ability:tool (\"dex:thieves-tools\"); true on a success. Rolled at once, shown on screen and in the roll log; Check passed conditions see it (immediately); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "check"(what: Skill, dc: Num, mode: Text) => Bool "Like check(); mode \"advantage\" or \"disadvantage\" rolls two d20s and keeps the higher or lower (immediately)";
     [since "0.28"] "save"(ability: Text, dc: Num) => Bool "A saving throw of the hero (\"dex\", \"wis\", ...) against a DC; true on a success (immediately)";
     [since "0.28"] "save"(ability: Text, dc: Num, mode: Text) => Bool "Like save(); mode \"advantage\" or \"disadvantage\" (immediately)";
-    [since "0.28"] "modifier"(what: Skill) -> Num "The hero's bonus: an ability's modifier (\"str\"), a skill's or ability:tool's check bonus with proficiency, or a saving throw's (\"save:dex\")";
-    [since "0.28"] "ability"(ability: Text) -> Num "The hero's ability score: \"str\", \"dex\", \"con\", \"int\", \"wis\" or \"cha\" (1 to 30)";
+    [since "0.28"] "modifier"(what: Skill) -> Num "The hero's bonus: an ability's modifier (\"str\"), a skill's or ability:tool's check bonus with proficiency (outside fights the leader's), or a saving throw's (\"save:dex\"); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.28"] "ability"(ability: Text) -> Num "The hero's ability score: \"str\", \"dex\", \"con\", \"int\", \"wis\" or \"cha\" (1 to 30); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "set_ability"(ability: Text, score: Num) "Sets one of the hero's ability scores (1 to 30) (immediately)";
     [since "0.28"] "proficiency"() -> Num "The hero's proficiency bonus by level (+2 at levels 1-4 up to +6 at 17-20)";
-    [since "0.28"] "is_proficient"(what: Skill) -> Bool "Whether the hero is proficient in a skill (\"stealth\"), a tool (\"thieves-tools\") or a saving throw (\"save:dex\")";
+    [since "0.28"] "is_proficient"(what: Skill) -> Bool "Whether the hero is proficient in a skill (\"stealth\"), a tool (\"thieves-tools\") or a saving throw (\"save:dex\"); skills and tools outside fights: the leader; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "set_proficient"(what: Skill, on: Bool) "Makes the hero proficient in a skill, tool or saving throw, or takes it away (immediately)";
     [since "0.28"] "armor_class"() -> Num "The hero's armor class by the SRD: the body armor's (10 + the DEX modifier without), a shield's bonus, unarmored defense, magic";
     [since "0.28"] "hit_dice"() -> Num "The hit dice the hero has left (one per level; spent and regained by resting)";
     [since "0.28"] "npc_stat"(target: Target, field: Text) -> Num "A value of a character's SRD stat block: \"str\" to \"cha\", \"ac\", \"hp\", \"speed\" (feet), \"darkvision\" (feet) or \"xp\"; target \"self\" (also SELF) or a name on this map; -1 without a stat block";
-    "knows_spell"(spell: Spell) -> Bool "Whether the hero knows the spell (a cantrip or a known spell, the spellbook's) or has it prepared";
+    "knows_spell"(spell: Spell) -> Bool "Whether the hero knows the spell (a cantrip or a known spell, the spellbook's) or has it prepared; in an event a party member set off: that member's (speaker(), 0.44)";
     "learn_spell"(spell: Spell) "Teaches the hero a spell: only when their class's spell list has it (the SRD's rule; a wizard adds it to the spellbook) (queued)";
     [since "0.31"] "money"() -> Num "The hero's money in copper pieces: every coin carried by its worth (gp 100, sp 10, cp 1, ep 50, pp 1000)";
     [since "0.31"] "give_money"(cp: Num) "Gives the hero money in the fewest gold, silver and copper pieces, e.g. give_money(250) = 2 gp 5 sp";
@@ -311,6 +312,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "eat"(days: Num) "The hero eats this many days' worth of food (a ration = 1, a meal = 0.5): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "drink"(days: Num) "The hero drinks this many days' worth of water (a waterskin = 0.5, a well = 1): what Food and water counts when the project's rules turn it on (queued)";
     [since "0.32"] "carried_weight"() -> Num "Pounds the hero carries: the bag and what they wear and hold (the purse weighs nothing)";
+    [since "0.44"] "carried_weight"(target: Target) -> Num "Pounds one of the party carries, their own bag and gear: \"player\" = the hero, a party member's name, \"self\" on the member's own triggers; -1 when that is no party member on this map";
+    [since "0.44"] "carrying_capacity"() -> Num "The hero's carrying capacity in pounds (15 lb a point of STR): over it they move at 5 ft, over twice it not at all";
+    [since "0.44"] "carrying_capacity"(target: Target) -> Num "One of the party's carrying capacity in pounds, by their own STR and size (Tiny half, Large twice…): \"player\" = the hero, a party member's name, \"self\"; -1 when that is no party member on this map";
     [since "0.32"] "fall"(feet: Num) "The hero falls this many feet (a trapdoor, a collapsing floor): 1d6 bludgeoning per 10 ft (at most 20d6) into the roll log, prone for a moment; they stay where they are (queued)";
     [since "0.42"] "in_chasm"(target: Target) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map lies at the bottom of a chasm (a ground material with a depth) it fell into";
     [since "0.42"] "is_chasm"(x: Num, y: Num) -> Bool "Whether tile (x, y) of this map is a chasm: a ground material with a depth (not where a deck such as a bridge carries walkers over it, nor where the collision layer paints the tile walkable)";
@@ -322,16 +326,16 @@ pub const API: &[ApiFn] = api! {
     [since "0.30"] "prepare_spell"(spell: Spell) => Bool "Prepares a spell for the hero (a preparing caster: cleric, druid, paladin, wizard), as far as their count allows; false when it can't";
     [since "0.30"] "is_prepared"(spell: Spell) -> Bool "Whether the hero has a spell prepared";
     [since "0.30"] "concentrating"() -> Text "The id of the spell the hero concentrates on, \"\" when none";
-    [since "0.30"] "cast_spell"(spell: Spell) "The hero casts a spell outside a fight on themselves, with a slot (queued)";
-    [since "0.30"] "cast_spell"(spell: Spell, target: Target, free: Bool) "The hero casts a spell on a target (\"player\" or a character on this map), free = without a slot (queued)";
+    [since "0.30"] "cast_spell"(spell: Spell) "The hero casts a spell outside a fight on themselves, with a slot; in an event a party member set off, that member casts it on itself (queued)";
+    [since "0.30"] "cast_spell"(spell: Spell, target: Target, free: Bool) "The hero (in an event a party member set off: that member) casts a spell on a target (\"\" = the caster, \"player\" = the hero, or a character on this map), free = without a slot (queued)";
     "xp"() -> Num "All the experience points the player has gained (experience and levels)";
-    "level"() -> Num "The player's level (1 = the first)";
+    "level"() -> Num "The player's level (1 = the first); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.42"] "xp"(target: Target) -> Num "A party member's experience points, by its name: xp(\"dagny\") (\"player\" = the hero's); -1 when no party member has that name";
     [since "0.42"] "xp_for_level"(level: Num) -> Num "The least experience a character of that level (1-20) has, by the SRD's table: xp_for_level(3) = 900";
     [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num) "A condition on \"player\" or a character (by its name, else the first of that character definition): \"poisoned\", \"prone\", \"stunned\", \"exhaustion\" (one level)… for seconds (0 = until removed or a rest) (queued)";
     [since "0.28"] "apply_condition"(target: Target, condition: Effect, seconds: Num, options: Opts) "Like apply_condition(); options #{ save: \"con\", dc: 12 (a saving throw keeps it off), damage: \"1d4\", type: \"poison\" (damage every round = 6 s; type \"heal\" = healing), level: 2 (exhaustion levels) }; condition \"\" = only the damage or healing (queued)";
     [since "0.28"] "remove_condition"(target: Target, condition: Effect) "Ends a condition on \"player\" or a character (found as by apply_condition) (all levels of exhaustion); \"\" or \"all\" = every condition and ongoing damage (queued)";
-    [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any)";
+    [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
     [since "0.28"] "srd_attribution"() -> Text "The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (its checkbox on the Rules page), else \"\": for credits a script shows";
     [since "0.28"] "exhaustion"() -> Num "The hero's level of exhaustion (0-6)";
@@ -339,31 +343,31 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately)";
     [since "0.42"] "has_heroic_inspiration"() -> Bool "Whether the hero holds Heroic Inspiration";
     [since "0.42"] "take_heroic_inspiration"() -> Bool "Takes the hero's Heroic Inspiration away unspent; whether there was one (immediately)";
-    [since "0.28"] "short_rest"() "Opens the rest window: the hero spends hit dice (d10 + CON each), an hour passes (queued)";
-    [since "0.28"] "long_rest"() "A long rest of 8 hours: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
+    [since "0.28"] "short_rest"() "Opens the rest window: the hero and the party members spend hit dice (each its die + CON), an hour passes (queued)";
+    [since "0.28"] "long_rest"() "A long rest of 8 hours for the whole party: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
     [since "0.28"] "long_rest"(hours: Num) "Like long_rest(), for some hours (queued)";
     [since "0.29"] "start_combat"() "Starts a turn-based fight with the hostile characters within 12 tiles of the player; their allies and the party join (queued)";
     [since "0.29"] "in_combat"() -> Bool "Whether a turn-based fight is going on";
     [since "0.29"] "combat_round"() -> Num "The round of the fight going on (1 = the first; 0 = no fight)";
-    [since "0.30"] "class"() -> Text "The hero's (first) class id (Characters \u{203A} Classes in the Project browser), \"\" without one; classes() lists all";
-    [since "0.30"] "subclass"() -> Text "The hero's subclass id (\"champion\", \"thief\"), \"\" before they chose one";
-    [since "0.30"] "class_level"() -> Num "The hero's level in their (first) class (0 without a class); with several classes level() is the character level";
-    [since "0.42"] "class_level"(class: Class) -> Num "The hero's level in one of their classes, e.g. class_level(\"wizard\") (0: not one of theirs; multiclassing)";
-    [since "0.42"] "classes"() -> List "The hero's classes as their ids, the first one first (several after multiclassing; empty without a class)";
+    [since "0.30"] "class"() -> Text "The hero's (first) class id (Characters \u{203A} Classes in the Project browser), \"\" without one; classes() lists all; in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.30"] "subclass"() -> Text "The hero's subclass id (\"champion\", \"thief\"), \"\" before they chose one; in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.30"] "class_level"() -> Num "The hero's level in their (first) class (0 without a class); with several classes level() is the character level; in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "class_level"(class: Class) -> Num "The hero's level in one of their classes, e.g. class_level(\"wizard\") (0: not one of theirs; multiclassing); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "classes"() -> List "The hero's classes as their ids, the first one first (several after multiclassing; empty without a class); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.30"] "resource"(resource: Text) -> Num "Uses left of one of the hero's class resources, e.g. resource(\"rage\"), resource(\"ki\"), resource(\"lay-on-hands\") (its hit points); 0 without it. A short or long rest gives them back";
     [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (a subclass's); a feat taken there is has_feat()";
     [since "0.42"] "give_feat"(feat: Feat) "The hero takes a feat (SRD 5.2.1), whatever its prerequisite asks; one it has already only when the feat is repeatable. What it asks to choose takes the first options (queued)";
-    [since "0.42"] "has_feat"(feat: Feat) -> Bool "Whether the hero has taken a feat, at a level-up, in the creator or given, e.g. has_feat(\"alert\")";
-    [since "0.42"] "feats"() -> List "The feats the hero has taken, as their ids (a repeatable one as often as taken)";
-    [since "0.42"] "alignment"() -> Text "The hero's alignment as words: \"lawful good\", \"neutral\", \"chaotic evil\"; \"\" when the hero has none (the creator's step switched off)";
-    [since "0.42"] "alignment_law"() -> Text "The hero's alignment on the law axis: \"lawful\", \"neutral\" or \"chaotic\" (\"\" = none)";
-    [since "0.42"] "alignment_morality"() -> Text "The hero's alignment on the morality axis: \"good\", \"neutral\" or \"evil\" (\"\" = none)";
-    [since "0.42"] "alignment_is"(test: Text) -> Bool "Whether the hero's alignment passes a test as the condition Alignment is... does, in words: alignment_is(\"lawful good\"), alignment_is(\"any good\"), alignment_is(\"chaotic\"), alignment_is(\"lawful or neutral good\"); !alignment_is(\"evil\") = not evil. A hero without an alignment passes none";
+    [since "0.42"] "has_feat"(feat: Feat) -> Bool "Whether the hero has taken a feat, at a level-up, in the creator or given, e.g. has_feat(\"alert\"); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "feats"() -> List "The feats the hero has taken, as their ids (a repeatable one as often as taken); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "alignment"() -> Text "The hero's alignment as words: \"lawful good\", \"neutral\", \"chaotic evil\"; \"\" when the hero has none (the creator's step switched off); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "alignment_law"() -> Text "The hero's alignment on the law axis: \"lawful\", \"neutral\" or \"chaotic\" (\"\" = none); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "alignment_morality"() -> Text "The hero's alignment on the morality axis: \"good\", \"neutral\" or \"evil\" (\"\" = none); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "alignment_is"(test: Text) -> Bool "Whether the hero's alignment passes a test as the condition Alignment is... does, in words: alignment_is(\"lawful good\"), alignment_is(\"any good\"), alignment_is(\"chaotic\"), alignment_is(\"lawful or neutral good\"); !alignment_is(\"evil\") = not evil. A hero without an alignment passes none; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.42"] "set_alignment"(alignment: Text) "Sets the hero's alignment: set_alignment(\"chaotic good\"), set_alignment(\"neutral\"); \"\" = none (queued)";
     [since "0.42"] "set_alignment_law"(law: Text) "Moves the hero's alignment on the law axis only: \"lawful\", \"neutral\" or \"chaotic\" (queued)";
     [since "0.42"] "set_alignment_morality"(morality: Text) "Moves the hero's alignment on the morality axis only: \"good\", \"neutral\" or \"evil\" (queued)";
-    [since "0.42"] "god"() -> Text "The id of the god the hero worships (\"\" = none)";
-    [since "0.42"] "worships"(god: God) -> Bool "Whether the hero worships this god; worships(\"\") = any god";
+    [since "0.42"] "god"() -> Text "The id of the god the hero worships (\"\" = none); in an event a party member set off: that member's (speaker(), 0.44)";
+    [since "0.42"] "worships"(god: God) -> Bool "Whether the hero worships this god; worships(\"\") = any god; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.42"] "set_god"(god: God) "The hero worships this god from now on; \"\" = none (queued)";
     [since "0.42"] "god_alignment"(god: God) -> Text "A god's alignment as words (\"lawful good\"; \"\" for an unknown god or one without): a temple compares it with alignment()";
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
@@ -397,7 +401,7 @@ pub const API: &[ApiFn] = api! {
     "equip"(target: Target, item: Item) "Puts an item into its slot on a character (clothing, armor, weapon, left hand); what it wore there is carried instead. The player takes it from the inventory (queued)";
     [since "0.36"] "equip"(target: Target, item: Item, slot: Text) "Like equip(), into a slot: \"weapon\", \"offhand\" (the left hand: a shield, a light, or a light melee weapon for fighting with two), \"ring2\", \"head\"… as unequip() names them. A slot that doesn't take the item puts nothing on; the log says why, e.g. equip(\"player\", \"dagger\", \"offhand\") (queued)";
     "unequip"(target: Target, slot: Text) "Takes off what a character wears in \"clothing\", \"head\", \"body\", \"weapon\", \"offhand\" or \"tool\" (into its carried items) (queued)";
-    "give_item_to"(target: Target, item: Item, count: Num) "Adds items to what a character carries (dropped when it is defeated) (queued)";
+    "give_item_to"(target: Target, item: Item, count: Num) "Adds items to what a character carries (dropped when it is defeated); a party member's bag takes what fits, the rest falls at its feet (queued)";
     "take_item_from"(target: Target, item: Item, count: Num) "Takes items from what a character carries (queued)";
     "teach_spell"(target: Target, spell: Spell) "Teaches a party member a spell, when its class's list has it; it casts it in fights when the player plays its turns (queued)";
     "npc_knows_spell"(target: Target, spell: Spell) -> Bool "Whether a character on the map has learned a spell (teach_spell, or a scroll given to a companion)";
@@ -452,7 +456,7 @@ pub const API: &[ApiFn] = api! {
     "show_ui"() "Shows the HUD again after hide_ui() or H (queued)";
     "player_x"() -> Num "The player's x position in tiles (fractional; the feet)";
     "player_y"() -> Num "The player's y position in tiles (fractional; the feet)";
-    "player_max_hp"() -> Num "The player's maximum hit points";
+    "player_max_hp"() -> Num "The player's maximum hit points; in an event a party member set off: that member's (speaker(), 0.44)";
     "player_facing"() -> Text "Where the player looks: \"up\", \"down\", \"left\" or \"right\"";
     "aim"(function: Func) "Magic targeting: the player's next click calls function(x, y) with the target in tiles; in a spell's script the spell is paid then (queued)";
     "fly"(texture: Texture, x: Num, y: Num, function: Func) "A sprite sheet's frames, animated, fly from the player to tile x, y, then calls function(x, y) (queued)";
@@ -461,7 +465,7 @@ pub const API: &[ApiFn] = api! {
     "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
     "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every character within radius tiles of tile x, y (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
-    "text"(text: Line) -> Text "Fills in {player}, {sir|madam} and {variable} placeholders";
+    "text"(text: Line) -> Text "Fills in {player}, {speaker}, {sir|madam}, {speaker:sir|madam} and {variable} placeholders";
     "random"(n: Num) => Num "Random integer from 0 to n-1";
     "say"(text: Line) "Shows a dialog (queued)";
     "say"(speaker: Line, text: Line) "Shows a dialog with a speaker name (queued)";
@@ -521,7 +525,7 @@ pub const API: &[ApiFn] = api! {
     "self_name"() -> Text "The name of the placed character or prop whose trigger runs the script (\"\" if it has none)";
     [since "0.36"] "self_text"() -> Text "What the placed prop or character whose trigger runs the script says where it stands: its Text in the map's Inspector (a sign's words; \"\" if it has none). A definition's event reads it, so one sign definition says something else at every place: if self_text() != \"\" { say(self_text()); }";
     "is_consumable"(item: Item) -> Bool "Whether an item is used up when used (the game already took one when a 'Use item' trigger reacted to it)";
-    [since "0.31"] "attuned"(item: Item) -> Bool "Whether the hero is attuned to the magic item";
+    [since "0.31"] "attuned"(item: Item) -> Bool "Whether the hero is attuned to the magic item; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three; a cursed item curses them";
     [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned or its curse binds them";
     [since "0.31"] "item_charges"(item: Item) -> Num "The charges left on the hero's first stack of a magic item (worn first, then the bag); -1 when they don't have it or it has no charges";
@@ -560,6 +564,29 @@ pub const API: &[ApiFn] = api! {
     "stop_following"(target: Target) "The companion leaves: stays on its own map, else goes back home (queued)";
     "is_companion"(name: Text) -> Bool "Whether the character with that name follows the player";
     "companion_count"() -> Num "How many companions follow the player";
+    [since "0.44"] "join_party"(target: Target) "The character joins the party, as follow() does: not when the party is full. One not on this map comes from wherever it is: a character waiting (wait_at), a member the player made, or one placed on another map, by name or definition id (queued, saved)";
+    [since "0.44"] "leave_party"(target: Target) "The party member leaves, as stop_following() does: stays on its own map, else goes back home (queued)";
+    [since "0.44"] "wait_at"(target: Target, map: Map, spawn: Text) "A character who isn't in the party waits from now on at a spawn point of a map (for a character's *Left the party*: a member who leaves picks a tavern and waits there): by name (a ready-made character, a member the player made, one waiting already) or \"self\"; its placement stays away and its schedule off until it joins again; join_party(name) asks it from any map (queued, saved)";
+    [since "0.44"] "wait_at"(target: Target, map: Map) "wait_at() at the map's first spawn point";
+    [since "0.44"] "is_own_member"(name: Text) -> Bool "Whether the character with that name is a party member the player made on the step *Your party* (in the party or not)";
+    [since "0.44"] "waiting_members"() -> List "The characters waiting for the party away from their place: an array of #{ name, map, at, own } (at = the spawn point, \"\" = where it left; own = a member the player made)";
+    [since "0.44"] "party_size"() -> Num "How many characters the party holds now, the hero included";
+    [since "0.44"] "party_max"() -> Num "The most the party holds, the hero included (the setting *The party's size*)";
+    [since "0.44"] "party_full"() -> Bool "Whether the party is full: nobody more can join";
+    [since "0.44"] "leader"() -> Text "The name of the one who leads the party: \"player\" for the hero, else the member's; outside fights the ability checks made for the party are the leader's";
+    [since "0.44"] "set_leader"(target: Target) "Makes a party member lead (by name; \"self\" = the script's owner), or the hero (\"player\"): not one who is down (immediately, saved)";
+    [since "0.44"] "walk_alone"(target: Target) "Outside fights the keys and clicks walk one of the party alone, the others wait where they stand: a party member by name (\"self\" = the script's owner), or the hero (\"player\"); not one who is down. A map change ends it (not saved)";
+    [since "0.44"] "walk_together"() "The whole party walks again: the hero ahead, the members following (after walk_alone)";
+    [since "0.44"] "walking"() -> Text "Who walks: \"party\" while the whole party does, \"player\" while the hero walks alone, else the name of the party member walked alone";
+    [since "0.44"] "speaker"() -> Text "Who set the running event off: the name of the party member who talked, used or opened something or walked into the zone, \"player\" for the hero (and for an event nobody in particular set off: a timer, a map's start). has_item(), give_item(), knows_spell(), level(), check()… then mean that one";
+    [since "0.44"] "set_formation"(id: Text) -> Bool "The formation the party walks in outside fights: \"columns\" (two columns), \"wedge\", \"file\" (single file), \"diamond\", or the player's own \"own1\" / \"own2\"; the leader walks in front, the formation turns with the way it walks (saved). False for an unknown id";
+    [since "0.44"] "formation"() -> Text "The id of the formation the party walks in (\"columns\" unless another was chosen)";
+    [since "0.44"] "set_own_formation"(n: Num, slots: List) -> Bool "Sets the player's own formation 1 or 2: slots as [[column, row], ...], one per party member in the party's order (the leader's first, then the hero unless it leads, then the members as they joined), columns -3 to 3 across (+ = to the right of the way the leader walks), rows 0 to 7 back; no two on one tile, nobody in front of the leader's (saved). False, and why on the log, when they don't fit";
+    [since "0.44"] "is_dead"(name: Text) -> Bool "Whether the party member with that name died (it is no member any more; magic or revive() brings it back)";
+    [since "0.44"] "dead_members"() -> List "The names of the party members who died, the first to die first: for n in dead_members() { ... }";
+    [since "0.44"] "revive"(name: Text) -> Bool "Brings a dead party member back with 1 hit point, without its body (a temple's service): where its body lies on this map, else beside the hero; it joins the party again if there is room. False when nobody of that name is dead (queued, saved)";
+    [since "0.44"] "revive"(name: Text, hp: Num) -> Bool "revive() with this many hit points (0 = all)";
+    [since "0.44"] "has_body"(name: Text) -> Bool "Whether a dead party member's body is at hand: carried by the hero or a party member, or lying on this map";
     "stop_schedule"(target: Target) "The character stops following its daily schedule and stays where it is (queued, saved)";
     "follow_schedule"(target: Target) "The character follows its daily schedule again (queued)";
     "start_quest"(quest: Quest) "Starts a quest (queued)";
@@ -744,6 +771,7 @@ mod tests {
             ("set_map_weather", 0, IdKind::Map),
             ("set_map_wind", 0, IdKind::Map),
             ("teleport", 1, IdKind::Spawn),
+            ("wait_at", 1, IdKind::Map),
             ("disable_spawners", 0, IdKind::Map),
             ("enable_spawners", 0, IdKind::Map),
             ("play_sound", 0, IdKind::Sound),

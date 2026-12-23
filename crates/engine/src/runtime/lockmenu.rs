@@ -121,12 +121,13 @@ impl Game {
         false
     }
 
-    /// What the hero can try on the lock of entity `i` now (without *Leave it*): its key when
+    /// What the one who acts can try on the lock of entity `i` now (without *Leave it*): its key when
     /// carried, picking with thieves' tools, Knock when prepared with a slot left, forcing; picking
     /// and forcing not while a failed try still holds the lock.
     fn lock_choices(&self, i: usize, lock: &LockSpec) -> Vec<LockChoice> {
         let mut out = Vec::new();
-        if !lock.key.is_empty() && self.world.item_count(&lock.key) > 0 {
+        // (The key the one who acts carries: the hero's, or the member's own, 0.44.)
+        if !lock.key.is_empty() && self.carried_count(self.actor(), &lock.key) > 0 {
             out.push(LockChoice::Key(lock.key.clone()));
         }
         let jammed = self.lock_jammed(i);
@@ -143,22 +144,23 @@ impl Game {
         out
     }
 
-    /// A spell that opens locks the hero can cast now outside a fight (prepared or known, a slot
-    /// left, or a ritual it may cast as one): its id and the slot it would take (0: none).
+    /// A spell that opens locks the one who acts ([`Game::actor`]: the hero, a member walked alone) can cast now outside
+    /// a fight (prepared or known, a slot left, or a ritual it may cast as one): its id and the slot it would take (0:
+    /// none).
     fn knock_ready(&self) -> Option<(String, u32)> {
-        use super::turns::Who;
+        let who = self.actor();
         let opens = |d: &crate::skills::SpellDef| d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Unlock));
         self.project.db.spells.iter().filter(|d| opens(d)).find_map(|d| {
-            if d.ritual && self.ritual_ready(Who::Player, &d.id) {
+            if d.ritual && self.ritual_ready(who, &d.id) {
                 return Some((d.id.clone(), 0));
             }
-            if !self.can_cast(Who::Player, &d.id) {
+            if !self.can_cast(who, &d.id) {
                 return None;
             }
             if d.level == 0 {
                 return Some((d.id.clone(), 0));
             }
-            self.lowest_slot(Who::Player, d.level).map(|s| (d.id.clone(), s))
+            self.lowest_slot(who, d.level).map(|s| (d.id.clone(), s))
         })
     }
 

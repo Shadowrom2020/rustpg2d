@@ -68,9 +68,15 @@ pub struct ProjectConfig {
     /// a spell (joy). Needs those emotions in an *Emotions* sprite sheet.
     #[serde(default = "yes")]
     pub auto_emotions: bool,
-    /// What happens to a companion at 0 HP.
-    #[serde(default)]
-    pub companion_down: DownRule,
+    /// How many characters the party holds at most, the hero included (4: the hero and three
+    /// companions; 1: the hero alone, nobody can join). A character asked to join a full party
+    /// doesn't: the game says so, and `party_full()` tells a script beforehand.
+    #[serde(default = "default_party_size", skip_serializing_if = "is_default_party_size")]
+    pub party_size: u32,
+    /// Building the party (0.44): the step *Your party* after the character creator, where the player picks
+    /// ready-made characters and makes members of their own (off by default).
+    #[serde(default, skip_serializing_if = "PartyBuilding::is_default")]
+    pub party_building: PartyBuilding,
     /// How long a defeated character's corpse lies where it fell, holding its loot, in minutes of
     /// game time (it also goes when the hero leaves the map). What it still holds
     /// then lies on the ground. 0 = no corpses: the loot falls to the ground at once.
@@ -182,39 +188,23 @@ fn default_language() -> String {
     "en".into()
 }
 
-/// What happens to a companion knocked down to 0 HP (`ProjectConfig::companion_down`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-pub enum DownRule {
-    /// It lies where it fell until healed (a potion, a spell, `heal_character`).
-    #[default]
-    StaysDown,
-    /// It lies there, then gets up with 1 HP after this many seconds (healing gets it up sooner).
-    GetsUp { seconds: f32 },
-    /// It goes back to where it is placed at once, healed (as before 0.6).
-    GoesHome,
-    /// Fallen in a fight it is dead: it lies there, healing doesn't help, only a spell that brings
-    /// back the dead does (Revivify within a minute, Raise Dead, Resurrection).
-    Dead,
-}
-
-impl DownRule {
-    pub fn label(&self) -> &'static str {
-        match self {
-            DownRule::StaysDown => "Stays down until healed",
-            DownRule::GetsUp { .. } => "Gets up after a while",
-            DownRule::GoesHome => "Goes home",
-            DownRule::Dead => "Dead (revival spells)",
-        }
-    }
-}
-
 fn yes() -> bool {
     true
 }
 
 fn default_day_minutes() -> f32 {
     24.0
+}
+
+/// The party's size when a project doesn't say ([`ProjectConfig::party_size`]): the hero and three others.
+pub const DEFAULT_PARTY_SIZE: u32 = 4;
+
+fn default_party_size() -> u32 {
+    DEFAULT_PARTY_SIZE
+}
+
+fn is_default_party_size(n: &u32) -> bool {
+    *n == DEFAULT_PARTY_SIZE
 }
 
 fn default_corpse_minutes() -> u32 {
@@ -226,6 +216,35 @@ fn default_ground_loot_hours() -> u32 {
 }
 pub fn default_start_hour() -> f32 {
     8.0
+}
+
+/// Building the party at a new game's start (0.44, [`ProjectConfig::party_building`]): a step *Your party* after
+/// the character creator (at the start of a new game when the creator is off), where the player chooses the
+/// party's members up to its size (`ProjectConfig::party_size`, the hero included), or goes on alone.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct PartyBuilding {
+    /// The step *Your party* is shown at a new game's start. It shows only when it has something to offer: the
+    /// ready-made characters below, or members of the player's own.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub enabled: bool,
+    /// The ready-made characters the step offers: character definitions, each placed once somewhere in the game
+    /// (on any map). One the player picks joins the party at the start, from wherever it stands; one not picked
+    /// stays where it is placed and can be asked to join later like anyone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ready_made: Vec<String>,
+    /// The player may make members of their own on the step: the character creator runs again for each one (its
+    /// class's equipment instead of the store). A member of the player's own who leaves the party waits where it
+    /// left, unless a script sends it elsewhere (`wait_at`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub own_members: bool,
+}
+
+impl PartyBuilding {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 /// The character creator: the player chooses a name, sex and look before a new game, then (with
@@ -406,7 +425,8 @@ impl ProjectConfig {
             progression: Default::default(),
             dialog_portraits: true,
             auto_emotions: true,
-            companion_down: Default::default(),
+                party_size: DEFAULT_PARTY_SIZE,
+            party_building: Default::default(),
             corpse_minutes: default_corpse_minutes(),
             ground_loot_hours: default_ground_loot_hours(),
             player_portrait: Default::default(),

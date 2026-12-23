@@ -55,7 +55,12 @@ round ([Time of day](#time-of-day)).
   than half of it; when the hero strikes first, also those the hero sees). The others go on with
   what they were doing and join when they notice the party. *Start fight* / `start_combat()` takes
   every hostile character near. The companions and characters of factions hostile to the enemies
-  (the village guards against bandits) fight on the player's side.
+  (the village guards against bandits) fight on the player's side. **Every party member on the map**
+  who is up joins the hero's fight, however far it stands, also one told to *Stay* (since 0.44: the
+  party tells each other as a free action); it rolls initiative as the others and walks towards the
+  fight on its turn (the camera goes to it). Summoned creatures and the characters of friendly
+  factions join only within the 12 tiles. A far member is judged for **surprise** as the rule judges
+  every member: when monsters ambush the party, one that can't see any of them is surprised.
 - **Surprise** (the SRD's rule: a creature that notices no threat): when the player strikes first
   **while sneaking**, the hero's Stealth roll (made when the sneaking began) and the companions'
   count, and each enemy whose passive Perception is below every roll is surprised: it rolls its
@@ -216,17 +221,31 @@ round ([Time of day](#time-of-day)).
   failed save; massive damage kills at once. Foes that notice the party meanwhile join, and it is a
   fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
-  stable (or dead), the fight is lost: the *defeated* menu. A companion that dies follows the
-  project's rule for companions at 0 HP (lies there, goes home, gets up).
+  stable (or dead), the fight is lost: the *defeated* menu. A party member that dies is dead by the
+  rules (since 0.44 the only way; the setting *Companions at 0 HP* is gone): see
+  [Death in the party](#death-in-the-party).
 - **Conditions in full:** a frightened creature can't move closer to the source of its fear while
   it can see it (the move overlay leaves those tiles out), and its disadvantage counts only then; a
   charmed one can't attack its charmer or aim a harmful spell at it; a caster that can't act
   (incapacitated, stunned, paralyzed, unconscious) loses its concentration. A **stunned** fighter
   the player plays can still walk (SRD 5.2.1), though it takes no action.
-- **The party:** the player plays the hero's and every companion's turns. The orders menu (B)
-  hands a companion to the AI (*AI fights*) or back (*I command*). Characters on the player's side
-  that aren't companions (the guards) always fight on their own.
-- **The AI** goes for the nearest foe it can reach (those with Multiattack for the most hurt),
+- **The party:** the player plays the hero's and every party member's turns (since 0.44 always: the
+  orders *AI fights* / *I command* are gone). On a member's turn the camera glides to it and follows it,
+  its row under the hero's frame is lit, the line above the action bar starts with its name and its box
+  in the turn order is marked; foes are seen as it sees them (one in the dark beyond its darkvision is
+  faded with a "?"); its items are used from its own bag (C / I or a click on its row opens its window in a fight:
+  double-click or Enter uses one, a potion as its Bonus Action, a scroll aimed as its spell, anything else
+  its Utilize action; first aid with Help uses a healer's kit it carries). After the fight the camera is
+  back on the hero. A member who is down rolls its death saves as the hero does. What the hero has a member
+  has of its own (since 0.44): its **reactions** ask the player as the hero's do, the window titled with its
+  name ([Reactions](#reactions)); its bow shoots **its own ammunition** (its Ammunition slot's, then its bag's,
+  as the hero's rule) and refuses without; its **race's traits** are its definition's race's (darkvision, size,
+  speed, resistances, skills, Breath Weapon and the other racial actions in its Class window, a dragonborn's
+  ancestry chosen among its class choices); it holds its own **Heroic Inspiration** and a fighter its own
+  **Tactical Master** property (a row of its Class window: each pick the next one); a druid takes a beast's
+  shape by its own **Wild Shape** ([Shapes and summons](#shapes-and-summons)). Summoned creatures and
+  characters on the player's side that aren't companions (the guards) fight on their own.
+- **The AI** (enemies, summoned creatures, other allies) goes for the nearest foe it can reach (those with Multiattack for the most hurt),
   walks into reach or, with a ranged attack, to a spot within its range with a line to its target,
   and attacks. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
   only when no foe can be reached in melee this turn; otherwise it walks up and strikes. A throw
@@ -485,17 +504,208 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
   2/3*), then the race's traits the hero has and the feats taken (the background's Origin feat, a
   human's *Versatile* one, those of level-ups, fighting styles).
 
+**The party** is the hero and the companions who joined (summoned creatures are no members). How many
+it holds at most, the hero included, is the game's setting *The party's size* on the *Hero & party* page (4 by
+default: the hero and three others; 1: nobody can join). A character asked to join a full party doesn't: nothing
+changes and the game says "The party is full: … can't join." A script asks first with `party_full()`, and reads
+`party_size()` and `party_max()` ([Scripting](08-scripting.md)). **Joining at the hero's level** (since 0.44): with
+experience and levels on, a member with a class who joins below the hero's level is given exactly the least experience
+of the hero's level, not more, before its *Joined the party* event runs; the levels this gives wait in the level-up
+window as any member's. A member at or above the hero's level keeps what it has. A character whose schedule brought it
+to another map (one in the tavern in the morning) joins there too, getting up at once from the seat or bed it
+uses there or leaving its work; when it leaves the party it goes on with its day from
+where it stands, or goes home and turns up at its schedule's stops again.
+
+**The leader** (since 0.44): the hero leads the party unless the player chooses another member: *Make leader* in the
+member's window (right-click its row on the HUD, or *Gear* in the orders menu); *Take the lead back* in the same window
+gives the lead to the hero again. The leader matters outside fights (in fights every member acts on its own turn): it
+walks in front, and **the checks nobody in particular makes are the leader's**, with its stat block, and the *Rolls*
+page names it ("Dagny: Athletics"): the *Ability check* action and `check()`, contests and passive checks asked by a
+condition or a script (a dialog's, an event's). **What someone does is rolled by the one who does it** (since 0.44):
+the one who acts — the member walked alone, else the leader, who walks in front — climbs (a wall's hold, out of a
+chasm), picks and forces locks, disarms and notices traps, searches (the action bar's Search) and hides (*Sneak*'s
+Stealth roll) with its own stat block, by the light where it stands and seen with its own eyes (darkvision); party
+members within 6 tiles of it who know the skill help, the hero among them. So while the whole party walks, the leader
+does all of these; while one of the party walks alone, that one does. What stays everyone's own: saving throws (a
+trap's, a disease's, a chasm's edge), crafting and group checks (everyone rolls). A member who leads and leaves the party, dies or goes down hands the lead back to
+the hero. Dialogs may name the leader with `{leader}` (as a speaker, it shows the leader's portrait); `{player}` stays
+the hero. Scripts read and set it with `leader()` and `set_leader()`; `status` prints `leader=`.
+
+**Walking alone** (since 0.44): outside fights the player can walk one party member alone, to scout ahead, fetch
+something or open a door while the others wait. A **left click** on a member's row on the HUD picks it (the hero has a
+row of their own above the members', shown while the party has members; clicking it walks the hero alone), or the key
+**Z** (*Walk alone: next*) steps through the members and then the hero. The walked one's row is lit and the others,
+the hero included, stay where they are (a member told to stay keeps its post). Clicking the walked one's row again, or
+**R** (*Walk as a party*), brings back the whole party: the members follow again. Both keys can be changed on the
+Options key page. The walked one moves by the keys and by clicks as the hero does, at its own speed and load, opening
+doors on the way, and the camera, the light and what is seen follow it. It is the one who acts: E and right clicks
+talk with characters, open doors, chests and corpses (their things go straight into its own bag, as much as fits; what
+doesn't stays), pick up what lies about, step into zones, spring traps (it is their victim and makes their saves) and
+falls into drops. It does in the world what the hero does: it climbs ladders, ropes and walls (a wall's hold is its own
+Athletics), jumps pits and chasms by its own Strength (a running jump; the jump offered when a click's only way is
+across), sits on chairs and benches, stands at counters and lies down in beds (a bed's sleep is the party's night, as
+the hero's; a movement key, E or an attack gets it up again), chops and mines with its own tool into its own bag (E, a
+swing or a right click; the hero's tool doesn't help it), plants its own seeds and harvests into its own bag, and
+fishes with its own rod (put into its Tool slot from its bag; the catch is its). Locks and traps take its own key and
+thieves' tools (the hero's stay with the hero: give them over in the member's window), and it rolls the checks itself
+(see *The leader* above). Its torch or lantern lights as the hero's does, and the darkness is seen with its eyes: a
+hero's darkvision doesn't brighten the scene while a member without it walks alone. It coats its own weapon with an
+injury poison of its bag. Messages name it ("Milo picks the lock.", "Milo spots a trap.", "Milo climbs out."), and
+its axe or pick is in its hand while it strikes. Sneaking is still the whole party's (*Sneak* on or off for everyone; the Stealth roll is
+the one who acts', and enemies notice the walked member by the light where it stands, as the hero); a shop it opens
+trades from its own bag with the party's purse, and it crafts from its own bag (below). The walked one is also **the one who acts** with spells and items (since
+0.44; so is a member who leads the party's walk): the action bar's *Cast*, *Class* and *Use* lists are its own spells,
+class features and bag, and the character window's *Sheet* and *Spells* tabs show its own sheet, spells, slots and
+prepared spells (its name heads the Spells tab); a spell it casts spends its own slot, its Light glows around it, and a
+healing spell or item asks whom to heal with the hero among them. A **map exit** brings
+the whole party along and ends walking alone; a fight starts as any fight (every member joins) and walking alone goes
+on after it; a walked member who goes down or dies hands it back to the party. Walking alone is never saved: a game
+loaded walks as the whole party.
+
+**Whoever speaks** (since 0.44): a talk, a zone, a chest or an item's use is the business of the one who set it off,
+the walked member or the leader (so with a member made leader and the whole party walking, the leader speaks). A
+dialog's conditions read the speaker (its bag, class, spells, level, alignment, hit points), what the dialog gives or
+takes goes into or out of its bag, its *Ability check* is the speaker's roll, and a member who answers a question is
+named before the answers ("Fenwick:"). The party's money, quests, flags and reputation stay the party's. So a quest item
+in the hero's bag counts when the hero (or the party with the hero leading) talks, not when a member talks alone: give
+it over in the member's window first ([Events › Whoever speaks](07-events.md#whoever-speaks)).
+
+Scripts use `walk_alone(target)`, `walk_together()` and `walking()`
+([Scripting](08-scripting.md)); `status` prints `walking=`.
+
+**Formations** (since 0.44): while the whole party walks outside fights, the members walk in a formation behind the
+leader, who walks in front: **Two columns** (the default), a **Wedge** (a V with the leader at its tip), a **Single
+file** or a **Diamond**, each laid out for every size of party, and two **own formations** of the player's. The key
+**Y** (*Next formation*, changeable on the Options key page) steps to the next one and says its name. The order is the
+party's: the leader first, then the hero unless a member leads, then the members in the order they joined (summoned
+creatures last). The formation turns with the way the leader walks (eight ways: once it has walked about two tiles in
+a new direction, so it doesn't swing round at every small turn; standing still keeps it), one tile from slot to slot.
+Each member keeps its own speed and load, hurrying when it has fallen behind. In **narrow places** (a door, a
+corridor, a pier one tile wide) a member whose slot is behind a wall, or the straight way to it from the leader is, files in
+behind the leader along the tiles the leader walked, everyone after it in the order too, and they spread into the
+formation again once there is room; one that finds no way to its slot files in for a moment as well. The party walks
+through one another (and through the hero), so nobody blocks the leader's way back through a passage. Arriving on a
+map, after a fall or a portal on the same map, the party stands in its formation where the ground is free. The
+formation only sets the walking order: a **fight** starts where everyone stands, and afterwards the party walks on and
+falls into its formation by walking. A member told to stay, or down, keeps no slot. When a **member leads** (see *The
+leader*), it is that member the keys and clicks move while the whole party walks: it walks in front, the camera is on
+it, it acts (talking, doors, chests: into its own bag, as when it walks alone), its zones, traps and map exits count
+for the party, and the hero follows in its slot like any member; ladders, jumps and furniture are left to the hero
+then too. Choosing another leader re-forms the party behind it. Scripts use `set_formation()`, `formation()` and
+`set_own_formation()` ([Scripting](08-scripting.md)); `status` prints `formation=`.
+
+**The formation window** (since 0.44; the key **G**, *Formation window* on the Options key page, or *Formation...* in
+the orders menu; outside fights) chooses the formation and edits the own two. At the top a row of six buttons, one per
+formation, each drawn as a small pattern of dots for the party's size (the leader's dot bright; the two own ones carry
+their numbers; pointing at one shows its name); a click chooses it, as `set_formation()` does. Below, the grid of
+tiles a formation stands on (seven columns, −3 to 3 across the way the party walks, eight rows back from the front,
+the front at the top under an arrow) with every party member's portrait on its slot, in the party's order (the leader
+on slot 0, its tile framed brightly); beside it the formation's name, the party in its order and, for an own
+formation, *Reset*. The **predefined** formations are shown as they are and can't be dragged. An **own** formation is
+edited by dragging: a portrait dropped on a free tile moves that member's slot, one dropped on another portrait swaps
+the two slots; a move that would put one of the party in front of the leader's row is refused (*Nobody may stand in
+front of the leader.*), and the tile under a dragged portrait is framed bright where it may go, red where it may not.
+An own formation keeps a slot for each of up to eight characters: with a smaller party the slots past it are kept
+(not shown; one in front of the leader's row after a move is put behind it). *Reset* gives an own formation its first
+shape back (two columns, the wedge). Changes count at once and are saved with the game. The window pauses the game
+as a member's window does; Tab or the arrow keys step through the formations; Esc, G, the close button or a click
+outside close it. `status` prints `formwin=` (the testing chapter).
+
+**Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
+own load (see *Carrying* under *Survival and travel*). Its window (right-click its row on the HUD, or *Gear* in the orders
+menu) shows its gear, its bag and, on the right, the hero's inventory; clicking a stack hands it over or takes it
+back, dragging puts it into a slot. With a third member in the party a row of names above the right-hand panel
+switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
+another in one click, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
+"Inventory full"). A member is a character of its own: **Enter on an item of its bag uses it** as the hero uses the
+inventory (outside fights too, since 0.44): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
+lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
+bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
+front of it while it is walked alone, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The
+gear column has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
+inventory (the project's *Inventory size*), and a backpack it wears adds its slots, as the hero's does; taking it off
+(or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). Items given by an item a
+member uses (*Give item*, *Take item*, the *Has item* condition of its triggers) mean that member's bag. The row offers the hero and every other member with the party; a member who is down can still be
+handed to (its pack is reached), a dead one is not (taking from a fallen member's body is a later part). Scripts move
+items with `take_item_from` and `give_item_to`, and read `item_count(item, who)`, `carried_weight(who)` and
+`carrying_capacity(who)` ([Scripting](08-scripting.md)); `status` prints `loads=`.
+
 **Party members** have a class too: a character's *Class* and *level* in its form, or given when it joins (*Set class*, `set_class("finn", "ranger", level())`). A party
 member with a class fights with a stat block made from it: its ability scores, the class's hit
 points at its level, armor class from its equipment or the class's unarmored defense, attacks with
 its weapon (proficiency + modifier, its fighting style, extra attacks). It gets its share of the XP,
-levels with its own hit point rolls, and its choices open the level-up window in turn. In the
-example, **Dagny** (the old gate guard: her own definition, `dagny`, makes her a level 1 human fighter in the fighter's standard
-kit as the character creator gives it to a new hero, chainmail and greatsword worn, a flail, eight javelins and a
-dungeoneer's pack in her bag; her *Joined the party* event gives her the experience she lacks for the hero's level,
-so she arrives at it and makes her level-up choices in the level-up window, then levels with the shared experience:
-[Scripting](08-scripting.md) shows the script) and **Old Finn** (the fisher, a ranger with his old hunting bow) join
-when asked; Finn arrives at the hero's level too.
+levels with its own hit point rolls, and its choices open the level-up window in turn. The
+example has nobody to take along yet (Dagny, Old Finn and the gate guard only talk; its party members come in a later part).
+
+
+### Building the party
+
+*Settings › Hero & party › Building the party* (since 0.44, off by default) adds the step **Your party** after the
+character creator (or, without the creator, after *New game*). It shows only when the party holds more than the hero
+(*The party's size*) and there is something to choose: a ready-made character, or members the player makes.
+
+- **Ready-made characters offered** lists characters by id. Each must be placed on exactly one map (the project check
+  says when one is placed nowhere or more than once). The page shows each as a card: its portrait (else its figure),
+  name, race, class and level, and its description (as much as fits). A click or Enter picks a card and drops it
+  again. A character the player doesn't pick stays where it is placed and can still be asked to join in play.
+- **Players make their own members** (off by default) adds *Create a member*: the character creator again, for the
+  new member, with every step the hero gets (since 0.44.0 also *Alignment and god* and *Starting equipment*): the
+  member keeps all of it as the hero does, its background, alignment and god, its feats with what they give, the
+  cantrips and spells it picked, and what its starting store bought goes into its own bag (its class's starting gold
+  is its budget there; what it doesn't spend, and its background's gold when taken instead of the equipment, goes into
+  the hero's purse, the party's: a member has no purse of its own). *Add to the party* on its last step brings it back
+  to the page; Esc on its first step returns without a member. A member made this way needs a name no other member or
+  character of the party has, and *Remove* takes it off the page again.
+
+The player picks up to the party's size, the hero included: fewer, mixed, or nobody (*Begin* alone). *Back* returns
+to the creator's last step. When the game begins, each picked character joins from wherever it is placed, on any map:
+its placement stays away while it is in the party, it joins at the hero's level, stands in the formation beside the
+hero and its *Joined the party* event runs. These joins at the start are **quiet** (since 0.44.0): no "joins you"
+toasts and no other notices of the game; the *Joined the party* events and the hook `party_join` still run, the hook
+with `start` true, so a script can stay quiet too (the example's party says its join line only when `start` is
+false). A join later in play shows its toast as ever. A member the player made has no placement: the game keeps it in
+the save as a character of its own, which fights, levels, carries its bag and is shown in every party window as any
+other.
+
+**Spells of a ready-made member.** A character's *Class* names the spells it starts with in its *Picks*: `cantrips`
+and `spells` (since 0.44.0, as the player character's do with the creator off). It gets them quietly when it joins:
+the cantrips, and the spells of a class that learns them (a wizard's spellbook), are known; a class that prepares its
+spells (bard, cleric, druid, paladin, ranger, sorcerer, warlock) has the others prepared, as many as it prepares at
+its level. A spell its class's list lacks, one of a level it has no slots for yet, or one more than it prepares is
+left out (the game's log says so). The level-up window then asks no spells for the levels it joins at.
+
+**Waiting.** A member who leaves the party waits somewhere. A ready-made one goes home (to its placement or its
+schedule) unless a script says otherwise; a member the player made waits where it left (the save keeps the spot).
+`wait_at(name, map, spawn)` sends anyone who isn't in the party to wait at a spawn point, e.g. in its *Left the party*
+event, and `join_party(name)` asks a waiting or placed character from any map ([Scripting](08-scripting.md)). Talked
+to while waiting, a character without talk of its own asks "Shall I join you again?". Members the player made have
+no events of their own: the script hooks `party_join`, `party_leave` and `waiting_talk` (*Scripts & plugins*) are
+called for every member, with `own` saying whether the player made it; `is_own_member(name)` and
+`waiting_members()` read them. `status` prints `waiting=`.
+
+**The example's party.** The example game shows how to use all of it (it is not library content: the twelve are the
+example's own, and the starter library has none of them). *Building the party* is on, with members of the player's own
+allowed and the party's size at 4. The step offers **twelve ready-made characters, one per class**, each a level 1
+character with the class's standard gear worn and carried, its level 1 choices already made in its definition (so no
+level-up window opens when it joins at level 1) and a look of its own: Urzha (orc barbarian), Corwin (human bard),
+Edda (dwarf cleric of Brookwen), Linden (elf druid), Gunnar (human fighter), Suri (human monk), Aldric (dragonborn
+paladin), Tess (elf ranger), Milo (halfling rogue), Zara (tiefling sorcerer), Morrow (human warlock) and Fenwick (gnome
+wizard). Six stand in the Copper Kettle (Emberbrook) and six in the Drowned Anchor (Brindle Cove), and a character
+not picked can be asked to join by talking to it: it answers in its own voice, and with a full party it says so.
+Talking to one in the party offers to send it away.
+
+A member who leaves picks **one of the two taverns at random**, says which ("You will find me at the Copper Kettle
+in Emberbrook.") and waits at a free spawn point `wait_1` ... `wait_8` of that tavern's map; asked again there it
+joins again. That is a script, not the engine: `scripts/party.rhai` holds it. The placed characters' triggers *Interact*,
+*Joined the party* and *Left the party* call `party_talk`, `party_joined` and `party_left`, which find the lines of the
+character in `party_voice` by its placed name (`self_name()`), and `party_left` calls `wait_at` with the first
+`wait_N` that no entry of `waiting_members()` holds. A caster's cantrips and spells are in its definition (*Class ›
+Picks*: `cantrips`, `spells`), given when it joins. Its join line comes from the hook `party_join` (function
+`party_join_line`, for the definitions `party_…`), which says nothing for the members picked at the start (`start`);
+`party_joined` is left empty for what a member should do when it joins. The hooks `party_leave` and `waiting_talk`
+(functions `party_leave_own`, `party_waiting_own`) do for members the player made what `party_left` and `party_talk` do
+for the twelve. Copy the file and change what you like:
+the taverns, one home for everyone, other lines.
 
 
 ### Multiclassing
@@ -600,13 +810,27 @@ from a grapple.
 ![The short rest's window: spending hit dice](../images/game-rest.webp)
 
 - A **short rest** (R on the character sheet, the *Short rest* action or `short_rest()`) opens a
-  window where the hero spends **hit dice**: each heals d10 + the CON modifier (rolled into the roll
-  log); *Done* lets an hour pass. Not with enemies nearby or in a fight.
+  window where the party spends **hit dice**: a row for the hero and one for each party member on its feet (since
+  0.44), each with its hit points and its hit dice left; Enter or a click on a row spends one of that one's dice, which
+  heals its die + its CON modifier (rolled into the roll log, a member's under its name). *Done* lets an hour pass. Not
+  with enemies nearby or in a fight.
+- **Hit dice:** one per level, of the class's size (a d10 for a hero without a class); several classes keep theirs
+  apart and the largest is spent first. A party member has its own (since 0.44): its class's die for each of its
+  levels; a member without a class takes the hit dice of its stat block (`2d8+2`: two d8), else a d8 for each level of
+  its definition. Hit points never come back by themselves: only rests, hit dice, healing and magic bring them back
+  (party members regained a hit point every 4 seconds with no enemy near, and the hero one every 4 seconds sitting, until
+  0.44; neither was an SRD rule).
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
   before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
   the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). With *Food and water* on, exhaustion goes down only when the
-  hero ate and drank something that day (or the day that just ended, for a sleep past midnight).
+  hero ate and drank something that day (or the day that just ended, for a sleep past midnight). Every **party
+  member** rests the same way (since 0.44): full hit points, all its hit dice back, its temporary hit points gone, one
+  level of exhaustion less (after its own food and water that day), its conditions' hours run on. A member down at 0 hit
+  points gets nothing from it (a long rest needs a hit point to start), but comes to on its own after its hours.
+- **A member's state is kept** (since 0.44): its conditions (poisoned, exhaustion…), its temporary hit points and the
+  poison on its weapon stay with it when the party changes maps and in saved games, and their durations go on where
+  they were (before, a map change or a loaded game ended them).
 - **One long rest in 24 hours** (since 0.32): a long rest that starts less than 16 hours after the
   last one ended passes the time but gives nothing ("You rested less than a day ago."). Short rests
   have no limit. Rests are time that passes at once and can't begin with enemies near, so nothing
@@ -630,6 +854,8 @@ The SRD's *Using Ability Scores* away from fights (since 0.32):
   succeeding is a success.
 - **Contests** (*Contest*, `contest()`): the hero's check against a character's; the higher total
   wins, a tie keeps things as they are (the hero doesn't win).
+- **The leader** (since 0.44): when a party member [leads](#classes-and-levels), these checks are theirs instead of
+  the hero's (saving throws stay everyone's own).
 
 `status` prints `senses=light:bright|dim|dark[:darkvision] help:SKILL=NAME,…`.
 
@@ -646,8 +872,16 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     to move."). The SRD 5.1's *variant encumbrance* (slower from STR × 5 lb) is gone since 0.42: the
     SRD 5.2.1 has no such rule.
   - The speed counts in fights (the sheet's *Speed*) and outside them (walking slows down the same).
-    Companions and other characters carry without limits.
-- **Food and water** (option). Each day the hero needs a day's food and a day's water: the *Eat /
+  - **Each party member carries for themselves** (since 0.44): a member's own bag and gear against its own
+    capacity, STR × 15 from its stat block (a member with a class: as its levels raised it), by the SRD 5.2.1 half
+    for a Tiny creature, twice for Large, four times for Huge, eight times for Gargantuan. Over it the member drags
+    its load at 5 ft (in fights its speed; outside them it walks that slowly and stays behind instead of catching up
+    by itself), over twice it it can't move ("… carries too much to move."). What a member carries never counts for
+    the hero, nor the hero's for a member. The member's window shows *Carried* under its bag and under the
+    right-hand panel (the hero's, or the member's shown there), in the sheet's colours (gold once over the
+    capacity). Other characters carry without limits.
+- **Food and water** (option). Each day the hero, and each party member on its own (since 0.44), needs a day's food
+  and a day's water: the *Eat /
   drink* action ([Events](07-events.md)) and `eat(days)` / `drink(days)` count them. In the starter
   library a ration is a day of food, bread, meals and pies half a day, an apple a quarter (soups and
   stews add a quarter day of water); a full *Waterskin* is half a day of water and leaves an *Empty
@@ -659,7 +893,11 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
     add a level each (any food ends the count);
   - **water** (*Dehydration*): less than half a day's water adds a level of exhaustion, no saving
     throw ("You are parched."); half a day or more is enough.
-  - The sheet shows *Food / water today*; a sleep over several days counts each.
+  - The sheet shows *Food / water today* (a member's own while it acts); a sleep over several days counts each.
+  - **Party members** count their own day: a member eats and drinks what it uses from its own bag (Enter on a ration in
+    its window, or the action bar's *Use* while it is the one who acts), goes hungry and thirsty on its own ("Fen goes
+    hungry.", "Fen is parched."), makes its own saving throw and gets its own exhaustion. The day it joins counts as fed.
+    Nobody shares by themselves: a member without food needs some handed over in its window.
 - **Travel pace** (SRD 5.2.1, *Travel Pace*). Running is the *fast* pace: disadvantage on the hero's
   Wisdom (Perception or Survival) and Dexterity (Stealth) checks, so −5 to the passive Perception (the
   sheet, and when monsters jump the hero: [surprise](#health-and-combat)). Walking is the *normal* pace:
@@ -668,11 +906,11 @@ forced march are options of the *Rules* page (*Survival and travel*), off in the
   combat](#health-and-combat)). Standing still is no pace.
 - **Forced march** (option). Game hours spent walking (out of fights) since the last long rest count
   as the day's march; past 8 hours each further hour calls for a CON saving throw, DC 10 + 1 per hour
-  past 8, and a failure adds a level of exhaustion ("The march wears you out."). A long rest starts
-  the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
+  past 8, and a failure adds a level of exhaustion ("The march wears you out."); each party member saves for itself
+  (since 0.44, "The march wears Fen out."). A long rest starts the count again. With a day of 24 minutes (*Day length*) an hour is a minute of walking.
 
 `status` prints `survival=` (`food:1.00 water:0.50 unfed:0 march:3.2h`, the parts whose option is on;
-`-` with both off) and `load=` (`42/240`, `:dragging`, `:over`).
+`-` with both off), `membersurvival=` (the same for each party member, `fen:food:1.00 …`) and `load=` (`42/240`, `:dragging`, `:over`).
 
 ## Rules (SRD 5.2.1)
 
@@ -759,7 +997,10 @@ story: the *Heroic inspiration* action ([Events](07-events.md#actions)) or the s
 `give_heroic_inspiration()` ([Scripting](08-scripting.md)); `has_heroic_inspiration()` asks for it and
 `take_heroic_inspiration()` takes it away. It **rerolls the hero's first failed d20 test**: an ability
 check, a saving throw, an attack roll that misses or a death saving throw; the new roll counts ("…
-(heroic inspiration)" in the *Rolls* page and the fight log, a toast says so). Companions don't hold it.
+(heroic inspiration)" in the *Rolls* page and the fight log, a toast says so). Each party member holds its
+own (since 0.44): a member whose race gives it at a long rest (a human's *Resourceful*) gains it then, and it
+rerolls that member's own failed attack roll, check, saving throw or death save; the action and the script
+functions give the hero's only.
 
 *Options › Gameplay › Heroic Inspiration*: **Auto** (the default) spends it on the first failed test;
 **Keep it** keeps it until the player arms it: in a fight the class window (the action bar's *Class*)
@@ -768,7 +1009,8 @@ too (for a check or a saving throw there; *Class* shows while the hero holds one
 actions); the next failed test after that uses it (it stays armed, also after the fight, until it is
 spent). The status frame shows the badge `INS` while it is held (`INS*`
 armed with *Keep it*), the character window the row *Heroic Inspiration* (No / Yes / Armed). It is
-kept in the save game. `status` prints `inspiration=none|held|armed`.
+kept in the save game. `status` prints `inspiration=none|held|armed`. With *Keep it* a member's is armed in its
+Class window on its turn; `companions=` shows `:inspiration` (held) or `:inspiration_armed`.
 
 ### Feats
 
@@ -1032,10 +1274,16 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   countered") and the foe keeps its slot, on a success it goes on (since 0.42; before, a check by the
   slot's level); the hero is asked in the Reaction window, monsters with it in their spells
   counter a spell of 1st level or higher).
-- **Life and death** (a spell part *Revive*): the fallen party member nearest the caster (within
-  two tiles) gets up: one only down, or one dead (the project's *Companions at 0 HP* = *Dead*) for
-  at most the spell's time: *Revivify* a minute (with 1 hit point), *Raise Dead* ten days (1 hit
-  point), *Resurrection* a century (all hit points). In a fight it is back in the order.
+- **Life and death** (a spell part *Revive*, since 0.44 on a body): in a fight it is cast at the square
+  where a dead party member's body lies (or one next to it); outside fights it takes the body nearest
+  the caster (within two tiles), else a body the caster carries in its bag. A member only down there
+  gets up instead. The dead one comes back if it died at most the spell's time ago: *Revivify* a
+  minute (with 1 hit point; a minute of **real play**: 60 seconds outside fights, ten rounds in one,
+  whatever the clock does: every limit of a minute or less counts so), *Raise Dead* ten days (1 hit
+  point), *Resurrection* a century (all hit points), each in game time. A spell part with **Works
+  without the body** (*True Resurrection*) needs none: with no body at hand the caster chooses among
+  the dead party members, and the one chosen stands beside them. In a fight it is back in the order
+  ([Death in the party](#death-in-the-party)).
 - **Costly components**: a spell whose material component is worth 10 gp or more needs it as items
   in the caster's bag, and casting uses them up (the definition's *costly* items; cheaper
   components are the component pouch's or the focus's): *Revivify* 3 diamonds, *Raise Dead* 5,
@@ -1150,7 +1398,9 @@ Items](05-database.md#items)).
   from the first fight. After a long rest a barbarian or a fighter can give up one chosen kind, a
   paladin, ranger or rogue all of them. Party members with such a class use the property of the
   weapon they hold; monsters use none. A fighter's **Tactical Master** (level 9) chooses Push, Sap or
-  Slow in the same list: every attack with a weapon it masters uses that property instead. The fight
+  Slow in the same list: every attack with a weapon it masters uses that property instead (a party member's,
+  since 0.44, in its Class window on its turn: the row *Tactical Master* picks the next property, or the
+  weapon's own again). The fight
   log says each time a property acts:
 
   | Property | In a fight |
@@ -1194,7 +1444,11 @@ Items](05-database.md#items)).
   one item as before. Each list of the trade window has **filter tabs** (*All*, *Weapons* with
   ammunition, *Armor* with shields, *Tools*, *Gear* (adventuring gear, food, a project's own
   things), *Magic*), worked out from what the items are (the SRD categories the editor's item
-  lists filter by); a list whose items all fall under one tab has none. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
+  lists filter by); a list whose items all fall under one tab has none. **Whose bag** (since 0.44): the shop trades
+  from the bag of the one who opened it, the member walked alone or leading included (the right-hand list says whose:
+  *Your items*, *Fenwick's items*), and the party's purse pays and is paid; a click on that title passes the trading to
+  the next of the party standing within 6 tiles of the merchant (the hero among them). What a member buys must fit in
+  its bag. Condition: *Has money*; actions: *Give money*, *Take money*; scripts:
   `money()`, `give_money`, `take_money`, `format_money`; developer console: `money CP`, `pay CP`.
 
 ![Tilda's shop: prices in gold, silver and copper, a mortar and pestle selected, the purse at the bottom right](../images/game-shop-coins.webp)
@@ -1289,7 +1543,7 @@ Use, Cast, Class, Search, Rest, Sneak, Party):
   total). In the example a night search can still find the lost coins by the forest plaza, and the
   mine's lower chamber hides a stash (DC 15).
 - **Rest**: *Short rest* (the hit dice window) or **Make camp**: a long rest anywhere, the night's
-  sleep of 8 hours, with the **camp item** in the bag (the *Rules* page's *Camp item*, the
+  sleep of 8 hours, with the **camp item** in the bag of anyone in the party (since 0.44; the *Rules* page's *Camp item*, the
   SRD's `bedroll` by default, by item id or SRD id; empty = nothing needed), no enemies near and no
   fight. The long rest's rules apply (one in 24 hours, food and water), and the map's *Woke up*
   triggers fire as after a bed.
@@ -1343,6 +1597,60 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
 - **Containers** (chests, barrels: *Lootable container* props) open a window next to the inventory:
   take what you want, or store things. Their contents are saved.
 
+## Death in the party
+
+Since 0.44 a party member dies by the rules, as the hero does: three failed death saves (damage while
+down counts as a failure), massive damage, a deadly fall, *Power Word Kill*. A member who is down but
+not dead is stable or gets up as before ([Health and combat](#health-and-combat)). The dead hero is game
+over, as ever.
+
+- **Dead** it is no party member any more: it doesn't count for the party's size, shares no experience,
+  can't lead (the hero leads again) and is not sent home by a map change. Who it was is kept in the save
+  (its class, level, experience and choices, its spells), for the magic that brings it back.
+- **Its body** lies where it died as a [corpse](#corpses-and-loot) holding its bag, its gear and the body
+  itself. Its things are looted as any corpse's. The body is a slot of its own in the loot window
+  (*Take all* leaves it): taken, it goes into the hero's bag as **NAME's body** (with an icon of a shrouded body; NAME as players read it), an item that weighs
+  what the character weighs (its definition's *Body weight*, else by its size: Tiny 8 lb, Small 60, Medium
+  150, Large 500, Huge 4,000, Gargantuan 20,000) and what the body still holds. It counts in the load of
+  whoever carries it, goes from member to member in their windows, is never sold, and doesn't decay.
+  Dropped from the bag it lies there again as the body, on any map, with what it held.
+- **A body that lies decays** as any corpse: when the hero leaves its map, or after *Corpses lie for*
+  of game time (counted only while it lies). What it still held then lies on the ground; the member stays
+  dead, its body lost.
+- **Brought back** by a spell on its body ([Spellcasting](#spellcasting), *Life and death*), or without one by *True
+  Resurrection* or a script's `revive(name)` (a temple's service): with its level, experience and choices;
+  what the body still held is its own again (what it wore, worn), what was taken stays with whoever has it.
+  It joins the party again if there is room; in a full party it stays where it stands on its own map, or
+  heads home from elsewhere, and can be asked to join as before.
+- **Scripts:** `is_dead(name)`, `dead_members()`, `revive(name[, hp])` and `has_body(name)`
+  ([Scripting](08-scripting.md)); `status` prints `dead=` ([Testing](17-testing.md)).
+- **Temples** (example content, not engine rules): in the example, **Brother Ansel** in Emberbrook's chapel
+  and **Sister Nerys** in Brindle Cove's *Temple of the Tide Mother* (its door on the harbour map, the interior
+  the map `tide_temple`) raise a fallen member for **600 gp**. Their talk offers it only while someone is dead
+  (*A companion of mine has fallen.*): the priest names the fee, asks whom when several are dead, takes the
+  coins and calls the member back at full health; the party must **bring the body**, carried by someone of the
+  party or laid down on the priest's map. Without it the priest says he can do nothing and that only the
+  mightiest magic could, and with too little money he asks to be paid first. A creator scripts such a
+  service on any priest with the same few functions; both example priests share one script, `raise_fallen(priest)`
+  in `scripts/faith.rhai`, of which this is the short form (money is counted in copper):
+
+```rust
+fn raise_service(priest) {
+    let fallen = dead_members();
+    if fallen.len() == 0 { return; }
+    let name = fallen[0];
+    if !has_body(name) {
+        say(priest, "Bring me the body, and I can help.");
+    } else if take_money(60000) {          // 600 gp, in copper
+        play_sound("magic_heal");
+        revive(name, 0);                   // 0 = all hit points
+        say(priest, "It is done.");
+    } else {
+        say(priest, "The offering is 600 gold pieces.");
+    }
+}
+```
+
 ## Corpses and loot
 
 A defeated character stays where it fell and holds its loot; nothing is scattered on the ground
@@ -1361,7 +1669,8 @@ at once (since 0.38).
   hours; 0 = it stays), except **quest items** (*Quest item* on the item's form), which stay until
   taken. Items the player dropped or a creator placed on a map are never touched. A knocked-out
   foe is no corpse: its loot falls to the ground beside it, left behind as a corpse's is.
-- **Not corpses:** a knocked-out creature, a downed companion, a summoned creature (it vanishes).
+- **Not corpses:** a knocked-out creature, a downed companion, a summoned creature (it vanishes). A
+  party member who died is one, and holds its body too ([Death in the party](#death-in-the-party)).
 - **Saved** with the map: corpses, what they hold and the time they have left. A player who comes
   back after the time finds the loot on the ground, a day later only the quest items.
 - **Events and scripts:** a character's *Looted* trigger (its definition's or the placed one's)
@@ -1407,7 +1716,9 @@ comes along when you add the fisher or the baker from the asset library.
 The **Open crafting** action (station, window title), typically on a workbench prop's *Interact*
 trigger, or `open_crafting(station)` opens the crafting window with that station's recipes. It lists
 each recipe with its ingredients and what the player has of each (red where short) and a *Make*
-button.
+button. Since 0.44 the one who opened it crafts (a member walked alone or leading the party's walk: its name heads the
+window): the ingredients and tools come from its bag and what it wears, its proficiency and check count, and what it
+makes goes into its bag.
 
 The example has an alchemy table (potions, the herbal remedy; needs a mortar), a smelter (ingots;
 needs tongs), an anvil (swords, helmets, chainmail, arrows, the woodcutter's axe; needs a hammer and
@@ -1546,6 +1857,13 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the
   on the rim square it fell from (or the nearest free one); a failure leaves it down there, unhurt
   ("slips back"), to try again next turn. Monsters and AI companions try on each of their turns,
   and outside a fight every six seconds.
+- **A comrade's rope** (0.44): while someone of the party stands above within 30 ft (9 m, six tiles), able to act, with a **rope** in
+  its own bag,
+  the hero or a party member climbing out rolls the check **with advantage** (the menu says *Climb out (DC 10, with
+  advantage)*, the log "Lin's rope: advantage"). A rope is any item whose SRD index (the definition's *SRD* field) is
+  `rope`, `rope-hempen-50-feet`, `rope-silk-50-feet` or `rope-of-climbing`. The climber's own rope doesn't help (nobody
+  above fastens it), so a lone hero gets nothing from it, nor do monsters. In the example, Tilda's shop in the village
+  sells hempen rope.
 - **Jumping across** is the hero's choice: a click (left or right) on the far side of a narrow chasm,
   when there is no way round or the way round is at least twice as long and five tiles longer, opens
   a small menu beside the hero, clear of the landing spot and of the HUD (the minimap, the hero's
@@ -1740,15 +2058,17 @@ the **Reaction** window opens over the action bar: the reactions that fit (*Shie
 your next turn: the hit misses") and *No reaction*. Arrows or the mouse choose, E or a click
 takes it; Esc or a click outside is *No reaction*. Shield and Parry are only offered when they
 turn the hit into a miss, so the window never asks for nothing; a natural 20 can't be parried.
-*Options › Gameplay › Reactions* switches from *Ask* to *Auto*: the game then takes the first
-reaction that fits by rule, as it always does for companions and monsters. While the window is
+**Party members are asked too** (since 0.44): a member's reaction opens the same window, titled
+*Reaction: NAME*, and spends that member's reaction, slot or use. *Options › Gameplay › Reactions*
+switches from *Ask* to *Auto* for the whole party: the game then takes the first
+reaction that fits by rule, as it always does for summoned creatures and monsters. While the window is
 open, other reactions in the same moment are decided by rule; spell attacks don't wait for an
 answer (the rule decides).
 
 The starter library has the spells *Shield* and *Hellish Rebuke*; Parry comes from the stat
 blocks' reaction texts (nothing to set up). The window also offers a smite spell after a melee hit
 (*Shining Smite*, since 0.42: a bonus action, not a reaction, but asked in the same moment). `status`
-prints `react=` (the reactions asked now, `shield|pass`, `smite_spell|pass`, `-` when none); autoplay `turn pick K` answers the window on any fighter's turn.
+prints `react=` (the reactions asked now, `shield|pass`, `smite_spell|pass`, with `@NAME` after them when a party member is asked: `shield|pass@lin`; `-` when none); autoplay `turn menu` reads and `turn pick K` answers the window on any fighter's turn.
 
 ### Shapes and summons
 
@@ -1764,6 +2084,14 @@ spells don't. By the SRD 5.2.1 taking the shape gives **temporary hit points** e
 level (since 0.42; before, the beast's hit points stood in for the hero's). It lasts half the druid
 level in hours. Using Wild Shape again leaves the shape (a bonus action in a fight); at 0 hit points
 the shape ends and the hero falls as in their own. The look is the beast's character's.
+
+A **party member** with Wild Shape takes a shape on its turn the same way (since 0.44): its Class window's
+*Wild Shape*, the beasts the party knows, its own uses, its druid level's temporary hit points and hours. It
+stays the same member: its place in the turn order, its row, its bag and gear (not shown on the beast), its
+leadership; it plays the beast's stat block (attacks, speed, AC, senses, its own INT, WIS and CHA, no spells),
+turns back with Wild Shape again (a bonus action), when its time is over (outside fights too) or at 0 hit
+points (it falls as itself), and before it leaves the party. Its shape is saved with it and goes along to
+other maps. `shape=` lists it as `NAME>wolf:HP/MAX:SECONDSs`.
 
 **Temporary hit points** (SRD 5.2.1; Wild Shape, *False Life*, *Heroism*, a feature such as the
 ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up
@@ -1807,15 +2135,21 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
 - **Catching**: a monster's attack with a contagion (a failed save against its bite), *Expose to
   contagion* or `infect()`: a Constitution save against the contagion's DC (or none), then it
   incubates until its onset (Cackle Fever and Sewer Plague 1d4 days, Sight Rot and the rat's at
-  once). A hero immune to it (Cackle Fever: a year after it ended) doesn't catch it. Only the hero
-  catches contagions, and they don't spread from the hero to others.
-- **Sick**: "You feel sick: Sewer Plague." The HUD shows the badge `CTG` while it lasts. Its exhaustion comes (and long rests don't take it
+  once). One immune to it (Cackle Fever: a year after it ended) doesn't catch it. Every member of
+  the party catches contagions as the hero does (since 0.44): a bite that hits a member, *Expose
+  to contagion* and `infect()` in an event or script a member set off (the one who speaks, see
+  *The party*) reach that member, who saves with their own Constitution. Characters outside the
+  party don't catch them, and contagions don't spread from one sick character to others.
+- **Sick**: "You feel sick: Sewer Plague." ("Edda feels sick: Sewer Plague." for a member). The
+  HUD shows the badge `CTG` while it lasts (a member: over their head, and a *Contagion* row in
+  their window). Its exhaustion comes (and long rests don't take it
   while it lasts), natural healing stops or halves (no hit points from long rests, half from hit
   dice, or only magic heals), the hit point maximum drops every 24 hours (the rat's: 1d6; at 0 the
-  hero dies), a condition lasts until it ends (Sight Rot: blinded), or hurting the hero brings a fit
+  hero dies, a member dies as in a fight), a condition lasts until it ends (Sight Rot: blinded), or hurting the sick one brings a fit
   (Cackle Fever, while the hero has exhaustion: damage other than psychic asks for a CON 13 save,
   else 1d10 psychic and incapacitated for a minute).
-- **Fighting it**: a save against its DC after each long rest, or daily at dawn (Sewer Plague).
+- **Fighting it**: a save against its DC after each long rest, or daily at dawn (Sewer Plague),
+  each sick member with their own roll (a member away from the party's map catches up when met again).
   Cackle Fever and Rat-Bite Fever end after three successful saves; Sewer Plague gives a level of
   exhaustion on a failure and takes one on a success, and ends when none is left; Sight Rot has no
   saves: magic that ends its blindness (*Heal*, *Lesser Restoration*) ends it.
@@ -1823,12 +2157,13 @@ and the game's own Rat-Bite Fever (the SRD 5.1's diseased giant rat's; the rat l
   conditions it ends one contagion), *End contagion* and `cure_disease()`; the condition ends, the
   lost hit point maximum comes back, the exhaustion stays for rests. In the example a diseased
   giant rat lives in the mine's rat nest, and Brother Ansel (the chapel's priest, at the graves in
-  the afternoon) heals a sick hero for 25 gold.
+  the afternoon) heals the sick one who talks to him for 25 gold.
 - Text only: Sight Rot's Herbalism Kit ointment (a game's events can give it), contagions
   spreading by touch, Cackle Fever's laughter ending early on a save (it lasts its minute).
 
 `status` prints `diseases=` (`id:onset@HOURS` while it incubates, `id:sick:DC/SUCCESSES/-HP` when
-sick, `-` without).
+sick, `-` without), and `memberdiseases=` the same for each member who has one
+(`NAME[id:…,…];…`, `-` when none has).
 
 ## Curses
 
@@ -1933,7 +2268,9 @@ The example's and the starter library's chairs (`chair`, `chair_up`, `chair_left
 are drawn for the sitting characters: the seat at the height of their thighs,
 the back right behind them (from the side too), and facing up the back drawn over the sitter.
 
-E at the furniture sits the player down: HP comes back (1 every 4 s). At a bed
+E at the furniture sits the player down (a party member walked alone sits down too). Sitting heals nothing: no rule
+of the SRD 5.2.1 does (until 0.44 the hero got a hit point back every 4 seconds; hit points come back by rests, hit dice
+and healing only). At a bed
 it asks "Sleep for 8 hours, until 22:00?" (lying down at 14:00): the screen fades, 8 hours pass
 from the moment the bed asked (the hero wakes at exactly the time the question named, however long it stood open), and the sleep is a [long rest](#rests) (HP and spell slots,
 class resources, hit dice, exhaustion, timed conditions), the same one as the *Long rest* action
@@ -1965,7 +2302,8 @@ E at placed furniture asks first: **Use** / **Pick up** / **Leave it** for props
 (sit on a chair, sleep in a bed, open a chest), **Pick up** / **Leave it** for the others. Picking
 it up gives the item back; a chest with something in it has to be emptied first. Placed furniture is
 an ordinary prop otherwise: its states, a chest's contents and its triggers work as on a prop placed
-in the editor, and it stays where it was put, in save games too.
+in the editor, and it stays where it was put, in save games too. The home is the player's: placing furniture from the
+inventory, picking it up and the question asked first are the hero's, also while a member walks alone (since 0.44).
 
 Props that **lie flat on the ground** (rugs, a prop's form) are drawn under everything and are
 judged by their picture: a rug may go under a table, a chair or the player, but not onto another
@@ -2071,7 +2409,8 @@ spawn point. On the way the hours count as on foot:
 - With **food and water** on, at each midnight on the road the party eats and drinks from the bag
   what the day lacks (items whose use gives food or water: rations, a full waterskin, bread; what
   their use gives back, the empty waterskin, goes into the bag), before the day's count is made: a
-  long road needs provisions.
+  long road needs provisions. Each party member eats from its own bag (since 0.44); one whose bag has nothing goes
+  hungry (give it provisions in its window before setting out).
 
 A game saved during a journey goes on with it when it is loaded.
 

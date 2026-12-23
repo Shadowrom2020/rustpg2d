@@ -86,6 +86,10 @@ impl Game {
             let uid = raw[i + 5..].split('}').next().and_then(|n| n.parse::<u32>().ok());
             return uid.filter(|u| is_char(*u)).map(Speaker::Entity);
         }
+        // (`{leader}`: the one who leads the party, the hero unless a member does.)
+        if raw.trim() == "{leader}" {
+            return Some(self.leader_uid().filter(|u| is_char(*u)).map_or(Speaker::Player, Speaker::Entity));
+        }
         if raw.trim() == "{player}" || name.eq_ignore_ascii_case(self.world.player_name.trim()) {
             return Some(Speaker::Player);
         }
@@ -153,6 +157,18 @@ impl Game {
             }
         }
         if let Some(a) = self.speaker_look(&s) {
+            self.draw_bust(&a, r);
+        }
+    }
+
+    /// The hero's portrait as a member's (the formation window): the drawn one, else head and shoulders.
+    pub(super) fn draw_hero_portrait(&self, r: Rect) {
+        if let Some(p) = self.portrait_image(&Speaker::Player) {
+            if self.assets.draw_picture_fit(&p, r) {
+                return;
+            }
+        }
+        if let Some(a) = self.speaker_look(&Speaker::Player) {
             self.draw_bust(&a, r);
         }
     }

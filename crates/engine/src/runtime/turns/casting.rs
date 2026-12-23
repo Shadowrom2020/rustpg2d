@@ -588,11 +588,9 @@ impl Game {
                             // (One line to translate: a language puts the condition where it goes.)
                             self.fight_log(crate::lang::tr_ui("{}: no longer {}").replacen("{}", &tname, 1).replacen("{}", &crate::lang::tr_ui(c.name()), 1));
                             // (Sight Rot ends with its blindness: Heal, Lesser Restoration.)
-                            if t == Who::Player {
-                                self.condition_ended_by_magic(c);
-                            }
-                        } else if *contagion && t == Who::Player {
-                            self.cure_one_disease();
+                            self.condition_ended_by_magic(t, c);
+                        } else if *contagion {
+                            self.cure_one_disease(t);
                         }
                     }
                     SpellPart::Buff { buff, on_caster } => {
@@ -717,8 +715,10 @@ impl Game {
                 }
                 SpellPart::Light { radius } => {
                     let secs = if d.duration_rounds == 0 { 3600.0 } else { d.duration_rounds as f32 * conditions::ROUND };
-                    if caster == Who::Player {
-                        self.player_light_for(*radius, secs, crate::events::spell_light_color(), false);
+                    // (The hero's, or a party member's: carried where it goes, 0.44.)
+                    let member = matches!(caster, Who::Npc(uid) if self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()));
+                    if caster == Who::Player || member {
+                        self.carried_light_for(caster, *radius, secs, crate::events::spell_light_color(), false);
                     } else {
                         let p = self.who_pos(caster);
                         self.light_at(p, *radius, secs, crate::events::spell_light_color(), false);
@@ -726,7 +726,7 @@ impl Game {
                 }
                 SpellPart::Unlock => self.knock(),
                 SpellPart::Teleport => self.teleport(caster, d, point),
-                SpellPart::Revive { within_hours, full } => self.revive_fallen(caster, *within_hours, *full),
+                SpellPart::Revive { within_hours, full, without_body } => self.revive_spell(caster, *within_hours, *full, *without_body, point),
                 SpellPart::RevealTraps => {
                     let n = self.reveal_traps(d.range.tiles().max(1));
                     let line = format!("{}: {n}", crate::lang::tr_ui("Traps found"));
@@ -974,10 +974,11 @@ impl Game {
         }
     }
 
-    /// A scroll read in a fight: the spell aims like *Cast* (the action; no slot).
-    pub(in crate::runtime) fn scroll_in_fight(&mut self, spell: &str) -> bool {
+    /// A scroll read in a fight by `who` (the hero, or the party member whose turn the player plays, from its own bag):
+    /// the spell aims like *Cast* (the action; no slot).
+    pub(in crate::runtime) fn scroll_in_fight(&mut self, who: Who, spell: &str) -> bool {
         let Some(c) = &self.fight else { return false };
-        if c.current().who != Who::Player || c.current().ai || c.turn.action {
+        if c.current().who != who || c.current().ai || c.turn.action {
             self.ui.toast(crate::lang::tr_ui("Action used").into_owned());
             return false;
         }
@@ -1024,15 +1025,26 @@ impl Game {
         }
         self.cast_spell_in_fight(id, slot, at, scroll.is_some())?;
         if scroll.is_some() {
-            if let Some(item) = self.project.db.items.iter().find(|i| i.teaches == id && self.world.item_count(&i.id) > 0).map(|i| i.id.clone()) {
-                self.world.take_item(&item, 1);
-            }
-            if let Some(c) = &mut self.fight {
-                c.scroll = None;
+            self.use_up_scroll(me, id);
+        }
+        Ok(())
+    }
+
+    /// The scroll of spell `id` that `who` read is used up (from the hero's inventory, a party member's own bag) once
+    /// the spell is cast.
+    pub(super) fn use_up_scroll(&mut self, who: Who, id: &str) {
+        let carried = self.carried_ids(who);
+        if let Some(item) = self.project.db.items.iter().find(|i| i.teaches == id && i.consumable && carried.contains(&i.id)).map(|i| i.id.clone()) {
+            match self.who_index(who) {
+                None => {
+                    self.world.take_item(&item, 1);
+                }
+                Some(i) => self.npc_give(i, &item, -1),
             }
         }
-        let _ = me;
-        Ok(())
+        if let Some(c) = &mut self.fight {
+            c.scroll = None;
+        }
     }
 
     /// A spell from an item picked in the Cast window (`Combat::item_cast`, when it is `id`): no
@@ -1684,44 +1696,6 @@ impl Game {
         let name = self.who_name(by);
         self.fight_log(format!("{name}: {} ({n})", crate::lang::tr_ui("Warding Bond")));
         self.combat_damage(by, n, None, false, None);
-    }
-
-    /// A revival spell: the fallen party member nearest `caster` within reach (2 tiles) is back:
-    /// one dead for at most `within` hours or only down, with 1 hit point or all.
-    fn revive_fallen(&mut self, caster: Who, within: f32, full: bool) {
-        let now = self.world.game_hours();
-        let at = self.who_pos(caster);
-        let ts = self.ts();
-        let near = self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active && e.companion.as_ref().is_some_and(|l| l.down.is_some())).map(|(i, e)| (i, e.body.pos.distance(at))).filter(|(_, d)| *d <= 2.5 * ts).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
-        let Some(i) = near else {
-            let line = crate::lang::tr_ui("No one fallen within reach").into_owned();
-            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
-            return;
-        };
-        let name = self.display_name(i);
-        if let Some(t) = self.companion_dead_at(i) {
-            if now - t > within as f64 {
-                let line = format!("{name}: {}", crate::lang::tr_ui("dead too long for this spell"));
-                if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
-                return;
-            }
-        }
-        let uid = self.loaded.entities[i].uid;
-        let max = self.loaded.entities[i].max_hp;
-        self.companion_raised(i);
-        self.loaded.entities[i].hp = if full { max } else { 1 };
-        // (In a fight it is back in the order.)
-        if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::Npc(uid))) {
-            f.out = false;
-            f.down = false;
-            f.saves = Default::default();
-        }
-        if let Some(l) = self.who_conditions_mut(Who::Npc(uid)) {
-            conditions::remove(l, Condition::Unconscious);
-        }
-        self.companion_healed(i);
-        let line = format!("{name} {}", crate::lang::tr_ui("is back among the living"));
-        if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
     }
 
     /// What `caster`'s features add to spell `d`'s damage (Agonizing Blast, Empowered Evocation).

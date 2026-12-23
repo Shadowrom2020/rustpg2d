@@ -594,6 +594,17 @@ impl Renamer<'_> {
         }
     }
 
+    /// The spells a class's choices name (`cantrips`, `spells`: a character definition's spells to start with).
+    fn spell_picks(&mut self, picks: &mut std::collections::BTreeMap<String, Vec<String>>) {
+        for (k, v) in picks.iter_mut() {
+            if k == "cantrips" || k == "spells" {
+                for id in v.iter_mut() {
+                    self.fix(RefKind::Spell, id);
+                }
+            }
+        }
+    }
+
     /// A feat's effects: their animations and what they name.
     fn feat(&mut self, d: &mut crate::feats::FeatDef) {
         for e in &mut d.effects {
@@ -854,6 +865,9 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
     }
     r.fix(RefKind::Character, &mut config.player);
     r.fix(RefKind::Character, &mut config.creation.store);
+    for c in &mut config.party_building.ready_made {
+        r.fix(RefKind::Character, c);
+    }
     let cc = &mut config.creation;
     for s in [&mut cc.body_male, &mut cc.body_female] {
         r.fix(RefKind::Model, s);
@@ -912,6 +926,7 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         if let Some(hc) = &mut c.class {
             r.fix(RefKind::Class, &mut hc.class);
             r.feat_picks(&mut hc.picks);
+            r.spell_picks(&mut hc.picks);
         }
     }
     // The title screen's map, pictures and music.
@@ -1270,9 +1285,10 @@ pub fn refs_of_character(d: &crate::defs::CharacterDef) -> Vec<(RefKind, String)
     r.look(&mut d.appearance);
     r.gear(&mut d.equipment, &mut d.inventory);
     r.stat_diseases(&mut d.stats);
-    // (The feats its class's choices took.)
+    // (The feats its class's choices took, the spells they name.)
     if let Some(hc) = &mut d.class {
         r.feat_picks(&mut hc.picks);
+        r.spell_picks(&mut hc.picks);
     }
     r.found.unwrap_or_default()
 }
@@ -1498,7 +1514,8 @@ mod tests {
         progression: Default::default(),
         dialog_portraits: true,
         auto_emotions: true,
-        companion_down: Default::default(),
+        party_size: 4,
+        party_building: Default::default(),
         corpse_minutes: 90,
         ground_loot_hours: 24,
         factions: Default::default(),

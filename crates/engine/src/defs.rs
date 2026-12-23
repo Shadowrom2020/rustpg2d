@@ -2605,6 +2605,11 @@ pub struct CharacterDef {
     /// Its race (`races::RaceDef`; "" = none): for conditions, scripts and factions.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub race: String,
+    /// Its sex (0.44), for the texts that address it when it speaks for the party (`{speaker:sir|madam}`) and the
+    /// *Player sex* condition read for it. Empty = by its look: female when its model is a female body (a race's
+    /// female bodies, a model marked female), else male.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sex: Option<crate::state::Sex>,
     /// Its faction (`ProjectConfig::factions`; "" = its race's).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub faction: String,
@@ -2673,15 +2678,22 @@ pub struct CharacterDef {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<crate::srd::StatBlock>,
     /// A party member's class (with its subclass and choices): as a companion it levels with the
-    /// hero and fights with its class features (`None` = none, its stat block alone). The
-    /// player's character with the character creator off: the hero's class at a new game (the
-    /// choices `cantrips` and `spells` are spells it knows).
+    /// hero and fights with its class features (`None` = none, its stat block alone). The choices
+    /// `cantrips` and `spells` name the spells it starts with: a party member gets them when it
+    /// joins (cantrips and a wizard's spellbook known, the spells of a class that prepares them
+    /// prepared; one its class can't have at its level is left out). The player's character with
+    /// the character creator off: the hero's class at a new game (`cantrips` and `spells` are
+    /// spells it knows).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
     /// The level it joins at (with a class; 0 = 1); the player's character's with the character
     /// creator off: the hero's level at a new game.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,
+    /// What its body weighs in pounds when someone carries it (a party member who died); 0 = by its stat block's
+    /// size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub weight: f32,
 }
 
 /// `CharacterDef::combatant`: `true` / `false`, or the hit points files before 0.42 wrote as
@@ -2711,6 +2723,7 @@ impl Default for CharacterDef {
             id: String::new(),
             name: String::new(),
             race: String::new(),
+            sex: None,
             faction: String::new(),
             speed: default_speed(),
             hitbox: default_box(),
@@ -2731,6 +2744,7 @@ impl Default for CharacterDef {
             stats: None,
             class: None,
             level: 0,
+            weight: 0.0,
         }
     }
 }
@@ -3177,6 +3191,16 @@ impl Database {
             return c.faction.clone();
         }
         self.race(&c.race).map(|r| r.faction.clone()).unwrap_or_default()
+    }
+
+    /// A character's sex: its own, else by its look (a race's female body or a model marked female: female).
+    pub fn character_sex(&self, c: &CharacterDef) -> crate::state::Sex {
+        if let Some(s) = c.sex {
+            return s;
+        }
+        let body = c.appearance.model.as_str();
+        let female = !body.is_empty() && (self.races.iter().any(|r| r.bodies_female.iter().any(|b| b == body)) || self.models.iter().any(|m| m.id == body && m.female));
+        if female { crate::state::Sex::Female } else { crate::state::Sex::Male }
     }
 
     /// The race whose bodies include `body` (the first one).

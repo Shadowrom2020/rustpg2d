@@ -579,6 +579,10 @@ impl Game {
         if !self.project.config.rules.food_water {
             return;
         }
+        // (Each party member eats from its own bag, 0.44: what one lacks no other hands over by itself.)
+        for (i, k) in self.members_here() {
+            self.member_meals(i, k);
+        }
         for _ in 0..8 {
             let s = &self.world.survival;
             let (need_food, need_water) = (s.food < 1.0, s.water < 1.0);
@@ -608,6 +612,48 @@ impl Game {
                 self.world.give_item(&item, count);
             }
             self.nourish(f, w);
+        }
+    }
+
+    /// Party member `i` (save index `k`) eats and drinks from its own bag what its day lacks, as the hero's
+    /// [`Game::travel_meals`].
+    fn member_meals(&mut self, i: usize, k: usize) {
+        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        for _ in 0..8 {
+            let s = &self.world.companions[k].survival;
+            let (need_food, need_water) = (s.food < 1.0, s.water < 1.0);
+            if !need_food && !need_water {
+                return;
+            }
+            let db = &self.project.db;
+            let pick = self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).find(|id| {
+                let (f, w) = nourishment(db, id);
+                (need_food && f > 0.0) || (need_water && w > 0.0)
+            });
+            let Some(id) = pick else { return };
+            let (f, w) = nourishment(db, &id);
+            let mut left = Vec::new();
+            for t in db.item(&id).map(|d| d.on_use.as_slice()).unwrap_or_default() {
+                crate::events::walk_actions(&t.actions, &mut |a| {
+                    if let crate::events::Action::GiveItem { item, count } = a {
+                        left.push((item.clone(), *count));
+                    }
+                });
+            }
+            if db.item(&id).is_some_and(|d| d.consumable) {
+                self.bag_take(who, &id, 1);
+            }
+            // (What the use leaves stays in its bag, quietly as the hero's: an empty waterskin.)
+            if !left.is_empty() {
+                let mut bag = self.member_bag(i);
+                for (item, count) in left {
+                    bag.add(&item, count);
+                }
+                self.set_member_bag(i, &bag);
+            }
+            let s = &mut self.world.companions[k].survival;
+            s.food += f;
+            s.water += w;
         }
     }
 

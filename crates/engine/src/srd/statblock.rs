@@ -266,6 +266,18 @@ impl Size {
             Size::Gargantuan => 3.0,
         }
     }
+
+    /// What a body of this size weighs in pounds (a dead party member carried, 0.44; `CharacterDef::weight` overrides it).
+    pub fn body_weight(self) -> f32 {
+        match self {
+            Size::Tiny => 8.0,
+            Size::Small => 60.0,
+            Size::Medium => 150.0,
+            Size::Large => 500.0,
+            Size::Huge => 4000.0,
+            Size::Gargantuan => 20000.0,
+        }
+    }
 }
 
 /// Speeds besides walking (feet; 0 = none).

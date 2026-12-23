@@ -12,7 +12,7 @@ fn ansel_blessing() {
             return;
         } else {
             set_var("ansel_blessing_day", (day() + 1));
-            say("Brother Ansel", "You are hurt, {player}. Be still - the light mends what it can.");
+            say("Brother Ansel", "You are hurt, {speaker}. Be still - the light mends what it can.");
             cast_spell("cure-wounds", "player", true);
         }
     }

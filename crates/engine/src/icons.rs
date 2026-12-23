@@ -27,6 +27,10 @@ pub fn max_side(kind: RefKind) -> u32 {
     if kind == RefKind::Prop { PROP_MAX_SIDE } else { MAX_SIDE }
 }
 
+/// The icon of a dead party member's body as an item (the engine draws it: [`crate::render::icons`]); no file is named
+/// so, and [`files`] leaves it out.
+pub const BODY_ICON: &str = "\0body";
+
 /// The side of a new blank icon ([`blank_png`]).
 pub const NEW_SIDE: u32 = 32;
 
@@ -137,7 +141,7 @@ pub fn named(db: &Database) -> Vec<(String, RefKind, String)> {
 /// order of their names: what the game packs. Props' pictures are left out (the game shows props
 /// on the map only).
 pub fn files(db: &Database, config: &ProjectConfig) -> Vec<String> {
-    let mut all: std::collections::BTreeSet<String> = named(db).into_iter().filter(|(_, k, _)| *k != RefKind::Prop).map(|(f, ..)| f).collect();
+    let mut all: std::collections::BTreeSet<String> = named(db).into_iter().filter(|(f, k, _)| *k != RefKind::Prop && f != BODY_ICON).map(|(f, ..)| f).collect();
     if !config.player_portrait.is_empty() {
         all.insert(config.player_portrait.clone());
     }

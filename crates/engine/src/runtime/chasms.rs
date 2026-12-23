@@ -30,6 +30,9 @@ use crate::srd::DamageType;
 /// *Difficulty Class* table: easy), and of a deeper one (medium). The maintainer's numbers
 /// (2026-12-18).
 pub const CLIMB_DC_LOW: i32 = 10;
+/// How far from the one in the chasm a comrade's rope still helps: 30 ft (9 m, six tiles), whatever the rope's length
+/// (the maintainer, 2026-12-22: within the rope's reach and at most 9 m; every SRD rope is 50 ft or longer).
+pub const ROPE_REACH_FT: i32 = 30;
 pub const CLIMB_DC_HIGH: i32 = 15;
 /// The deepest chasm (feet) climbed out of at [`CLIMB_DC_LOW`].
 pub const CLIMB_LOW_FT: u32 = 20;
@@ -105,7 +108,11 @@ pub(super) enum Offer {
     /// In a fight: the move along `path`, a jump over a chasm in it, landing on `land`.
     FightMove { path: Vec<TilePos>, land: TilePos, feet: u32 },
     /// At the bottom: climbing out against `dc` (0: no roll, a climber or a flier).
-    Climb { dc: i32 },
+    Climb {
+        dc: i32,
+        /// A comrade above holds a rope: the check has advantage.
+        rope: bool,
+    },
 }
 
 /// The open menu.
@@ -243,8 +250,9 @@ impl Game {
         if saved {
             let secs = if self.fight.is_some() { 0.0 } else { PRONE_SECS };
             self.prone(who, secs);
-            if self.fight.is_none() && who == Who::Player {
-                self.ui.toast(crate::lang::tr_ui("You catch the edge.").into_owned());
+            // (A party member's in its name, 0.44.)
+            if self.fight.is_none() && self.chasm_said_to(who) {
+                self.ui.toast(self.said_of(who, "You catch the edge.", "{} catches the edge."));
             }
             self.chasms.last = format!("caught:{}:dc{dc}", self.who_key(who));
             return;
@@ -256,10 +264,53 @@ impl Game {
     /// A check or saving throw of `who`'s (`dex`, `athletics`) against `dc`: through the fight's
     /// rolls (the hero's into the roll log); a character without a stat block rolls a plain d20.
     fn chasm_roll(&mut self, who: Who, what: &str, dc: i32, save: bool) -> bool {
-        match self.who_check(who, what, dc, save) {
+        self.chasm_roll_with(who, what, dc, save, crate::srd::Mode::Normal)
+    }
+
+    /// [`Self::chasm_roll`] with advantage or disadvantage from outside (a comrade's rope).
+    fn chasm_roll_with(&mut self, who: Who, what: &str, dc: i32, save: bool, extra: crate::srd::Mode) -> bool {
+        match self.who_check_with(who, what, dc, save, extra) {
             Some(r) => r.success == Some(true),
-            None => crate::srd::dice::die(20) as i32 >= dc,
+            None => {
+                let d = crate::srd::dice::die(20) as i32;
+                let d = if extra == crate::srd::Mode::Advantage { d.max(crate::srd::dice::die(20) as i32) } else { d };
+                d >= dc
+            }
         }
+    }
+
+    /// Whether `who` is of the party: the hero, or a member who joined (a summoned creature is none).
+    fn of_the_party(&self, who: Who) -> bool {
+        match self.who_index(who) {
+            None => true,
+            Some(i) => self.loaded.entities[i].companion.is_some() && self.loaded.entities[i].summon.is_none(),
+        }
+    }
+
+    /// Whether `who` carries a rope in its bag (an item whose SRD index is one of [`crate::srd::equipment::ROPES`]).
+    fn holds_rope(&self, who: Who) -> bool {
+        let rope = |id: &str| self.project.db.item(id).is_some_and(|d| crate::srd::equipment::ROPES.contains(&d.srd.as_str()));
+        match self.who_index(who) {
+            None => self.world.inventory.slots.iter().flatten().any(|s| rope(&s.item)),
+            Some(i) => self.loaded.entities[i].inventory.iter().any(|s| rope(&s.item)),
+        }
+    }
+
+    /// The comrade who lets a rope down to `who` at the bottom of a chasm (0.44): one of the party on this map within
+    /// [`ROPE_REACH_FT`], not down there too, up and able to act, with a rope in its bag. `who` must be of the party; its own rope doesn't
+    /// count (nobody above fastens it), so a lone hero gets none.
+    pub(super) fn rope_above(&self, who: Who) -> Option<Who> {
+        if !self.of_the_party(who) {
+            return None;
+        }
+        // (Within the rope's reach, [`ROPE_REACH_FT`]: tiles counted as a fight counts them, 5 ft each.)
+        let at = self.who_tile(who);
+        let near = |t: (i32, i32)| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 5 <= ROPE_REACH_FT;
+        let members = self.loaded.entities.iter().filter(|e| e.active && e.summon.is_none() && e.companion.as_ref().is_some_and(|c| c.down.is_none())).map(|e| Who::Npc(e.uid));
+        std::iter::once(Who::Player)
+            .chain(members)
+            .filter(|&w| w != who)
+            .find(|&w| !self.in_chasm(w) && self.who_hp(w).0 > 0 && conditions::can_act(self.who_conditions(w)) && self.holds_rope(w) && near(self.who_tile(w)))
     }
 
     /// `who` Prone for `secs` (0: until it stands up, a fight's way).
@@ -367,8 +418,8 @@ impl Game {
             let secs = if self.fight.is_some() { 0.0 } else { PRONE_SECS };
             self.prone(who, secs);
         }
-        // (The hero outside a fight: what can be done down there, at once.)
-        if who == Who::Player && self.fight.is_none() && self.game_over.is_none() && self.in_chasm(who) {
+        // (The one who acts outside a fight, the hero or a member walked alone: what can be done down there, at once.)
+        if who == self.actor() && self.fight.is_none() && self.game_over.is_none() && self.in_chasm(who) {
             self.offer_climb();
         }
     }
@@ -461,15 +512,28 @@ impl Game {
         let name = self.who_name(who);
         let free = self.who_flies(who) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
         let dc = climb_dc(feet);
-        let ok = free || self.chasm_roll(who, "athletics", dc, false);
-        // (The check's DC in the log line; a climber or a flier rolls none.)
-        let rolled = if free { String::new() } else { format!(" ({} {dc})", crate::lang::tr_ui("DC")) };
+        // (A comrade above with a rope: the check with advantage, 0.44.)
+        let rope = if free { None } else { self.rope_above(who) };
+        let mode = if rope.is_some() { crate::srd::Mode::Advantage } else { crate::srd::Mode::Normal };
+        let ok = free || self.chasm_roll_with(who, "athletics", dc, false, mode);
+        // (The check's DC in the log line, and whose rope helped; a climber or a flier rolls none.)
+        let helped = rope.map(|w| crate::lang::tr_ui("{}'s rope: advantage").replacen("{}", &self.who_name(w), 1));
+        let rolled = match &helped {
+            _ if free => String::new(),
+            Some(h) => format!(" ({} {dc}; {h})", crate::lang::tr_ui("DC")),
+            None => format!(" ({} {dc})", crate::lang::tr_ui("DC")),
+        };
+        let toast = |said: String| match &helped {
+            Some(h) => format!("{said} ({h})"),
+            None => said,
+        };
+        let roped = if rope.is_some() { ":rope" } else { "" };
         if !ok {
             self.fight_log(format!("{name} {}{rolled}", crate::lang::tr_ui("slips back")));
-            if self.fight.is_none() && who == Who::Player {
-                self.ui.toast(crate::lang::tr_ui("You slip back.").into_owned());
+            if self.fight.is_none() && self.chasm_said_to(who) {
+                self.ui.toast(toast(self.said_of(who, "You slip back.", "{} slips back.")));
             }
-            self.chasms.last = format!("slipped:{}:dc{dc}", self.who_key(who));
+            self.chasms.last = format!("slipped:{}:dc{dc}{roped}", self.who_key(who));
             return Ok(false);
         }
         let to = self.rim_spot(who, rim);
@@ -490,21 +554,31 @@ impl Game {
                 e.body.move_target = None;
                 e.home = p;
                 self.occupy(i);
+                // (The member walked alone: the zones are where it stands now.)
+                if self.walked() == Some(i) {
+                    self.zones_inside = self.zones_at(p);
+                }
             }
         }
         self.set_chasm_rim(who, None);
-        if who == Who::Player {
+        if who == self.actor() {
             self.chasms.stayed = false;
         }
         if let Some(l) = self.who_conditions_mut(who) {
             conditions::remove(l, Condition::Prone);
         }
         self.fight_log(format!("{name} {}{rolled}", crate::lang::tr_ui("climbs out")));
-        if self.fight.is_none() && who == Who::Player {
-            self.ui.toast(crate::lang::tr_ui("You climb out.").into_owned());
+        if self.fight.is_none() && self.chasm_said_to(who) {
+            self.ui.toast(toast(self.said_of(who, "You climb out.", "{} climbs out.")));
         }
-        self.chasms.last = format!("climbed:{}:dc{}", self.who_key(who), if free { 0 } else { dc });
+        self.chasms.last = format!("climbed:{}:dc{}{roped}", self.who_key(who), if free { 0 } else { dc });
         Ok(true)
+    }
+
+    /// Whether a toast tells what `who` does at a chasm outside fights: the hero, or a party member (0.44; others only
+    /// write in the fight's log).
+    fn chasm_said_to(&self, who: Who) -> bool {
+        who == Who::Player || self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()))
     }
 
     /// Where `who` climbing out stands: its rim tile, else the free ground tile nearest it.
@@ -548,7 +622,7 @@ impl Game {
         let Some(who) = (match &self.fight {
             Some(c) if !c.current().ai => Some(c.current().who),
             Some(_) => None,
-            None => Some(Who::Player),
+            None => Some(self.actor()),
         }) else {
             return;
         };
@@ -561,9 +635,11 @@ impl Game {
             }
             self.chasms.offered = Some((c.round, c.current));
         }
-        let free = self.who_flies(who) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
+        // (As `climb_out`: a flier, a creature with a climbing speed and Spider Climb need no check.)
+        let free = self.who_flies(who) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
         let dc = if free { 0 } else { climb_dc(self.chasm_below(self.who_tile(who)).map_or(0, |c| c.feet())) };
-        self.open_chasm_menu(Offer::Climb { dc });
+        let rope = !free && self.rope_above(who).is_some();
+        self.open_chasm_menu(Offer::Climb { dc, rope });
     }
 
     /// The player's turn in a fight with the hero (or whom they play) at the bottom: the climb is
@@ -591,18 +667,20 @@ impl Game {
         }
         self.update_leap();
         if self.fight.is_none() && self.game_over.is_none() {
+            // (The one who acts climbs: the hero, a member walked alone.)
+            let me = self.actor();
             if let Some(t) = &mut self.chasms.climbing {
                 *t -= dt;
                 if *t <= 0.0 {
                     self.chasms.climbing = None;
-                    if self.climb_out(Who::Player) == Ok(false) {
+                    if self.climb_out(me) == Ok(false) {
                         self.offer_climb();
                     }
                 }
             }
-            // (The hero down there with the menu shut, not by *Stay*: offered again (a loaded game), once
+            // (The one who acts down there with the menu shut, not by *Stay*: offered again (a loaded game), once
             // no event's actions or window hold the game.)
-            if self.in_chasm(Who::Player) && !self.chasms.stayed && self.chasms.climbing.is_none() && self.chasms.menu.is_none() && matches!(self.fade, super::Fade::None) && !self.runner.busy() && !self.modal() {
+            if self.in_chasm(me) && !self.chasms.stayed && self.chasms.climbing.is_none() && self.chasms.menu.is_none() && matches!(self.fade, super::Fade::None) && !self.runner.busy() && !self.modal() {
                 self.offer_climb();
             }
             self.chasms.tick += dt;
@@ -623,7 +701,8 @@ impl Game {
                 continue;
             }
             self.chasm_turn_burns(who);
-            if who != Who::Player && self.who_hp(who).0 > 0 && self.in_chasm(who) && conditions::can_act(self.who_conditions(who)) {
+            // (Characters try by themselves; the member walked alone is the player's to climb, as the hero.)
+            if who != Who::Player && who != self.actor() && self.who_hp(who).0 > 0 && self.in_chasm(who) && conditions::can_act(self.who_conditions(who)) {
                 let _ = self.climb_out(who);
             }
         }
@@ -670,34 +749,36 @@ impl Game {
         t
     }
 
-    /// A leap under way: at the edge the jump starts; landed, the walk on to the goal.
+    /// A leap under way (the one walked: the hero, a member walked alone): at the edge the jump starts; landed, the walk
+    /// on to the goal.
     fn update_leap(&mut self) {
         let Some(l) = self.chasms.leap.clone() else { return };
-        if self.fight.is_some() || self.in_chasm(Who::Player) {
+        let (who, walker) = (self.actor(), self.walked_walker());
+        if self.fight.is_some() || self.in_chasm(who) {
             self.chasms.leap = None;
             return;
         }
         // (Its route still running, the jump not begun or not landed yet.)
-        if self.hero_jumping() || self.order.is_some() || self.route_running(super::routes::Walker::Player) {
+        if self.route_jumping(walker) || self.order.is_some() || self.route_running(walker) {
             return;
         }
         if !l.jumped {
-            let here = self.player_tile();
+            let here = self.walked_tile();
             if here != l.edge {
                 // (Stopped on the way: the leap is off.)
                 self.chasms.leap = None;
                 return;
             }
             let (dx, dy) = (l.land.0 - here.0, l.land.1 - here.1);
-            self.start_route("player", None, &[crate::routes::RouteStep::Through { on: true }, crate::routes::RouteStep::Jump { dx, dy }], false, false, false);
-            self.chasms.last = format!("jump:{}:{},{}>{},{}", self.who_key(Who::Player), here.0, here.1, l.land.0, l.land.1);
+            self.start_route_for(walker, &[crate::routes::RouteStep::Through { on: true }, crate::routes::RouteStep::Jump { dx, dy }], false, false, false);
+            self.chasms.last = format!("jump:{}:{},{}>{},{}", self.who_key(who), here.0, here.1, l.land.0, l.land.1);
             if let Some(m) = self.chasms.leap.as_mut() {
                 m.jumped = true;
             }
             return;
         }
         self.chasms.leap = None;
-        if l.goal != self.player_tile() {
+        if l.goal != self.walked_tile() {
             self.hero_walk_to(l.goal);
         }
     }
@@ -707,7 +788,7 @@ impl Game {
         let Some(mut m) = self.chasms.menu.clone() else { return false };
         // (What it offered is no more: the climb with the hero out, a fight's move off its turn.)
         let gone = match &m.offer {
-            Offer::Climb { .. } => !self.fight.as_ref().map_or(self.in_chasm(Who::Player), |c| self.in_chasm(c.current().who) && !c.current().ai),
+            Offer::Climb { .. } => !self.fight.as_ref().map_or(self.in_chasm(self.actor()), |c| self.in_chasm(c.current().who) && !c.current().ai),
             Offer::FightMove { .. } => self.fight.as_ref().is_none_or(|c| c.current().ai),
             Offer::Leap { .. } => self.fight.is_some(),
         };
@@ -777,8 +858,9 @@ impl Game {
     fn chasm_label(&self, m: &ChasmMenu) -> String {
         match &m.offer {
             Offer::Leap { feet, .. } | Offer::FightMove { feet, .. } => format!("Jump across ({})", crate::lang::feet(*feet as f32)),
-            Offer::Climb { dc: 0 } => "Climb out".into(),
-            Offer::Climb { dc } => format!("Climb out (DC {dc})"),
+            Offer::Climb { dc: 0, .. } => "Climb out".into(),
+            Offer::Climb { dc, rope: true } => format!("Climb out (DC {dc}, with advantage)"),
+            Offer::Climb { dc, rope: false } => format!("Climb out (DC {dc})"),
         }
     }
 
@@ -797,7 +879,7 @@ impl Game {
         // (Beside the creature it is about, as drawn (at the bottom: down there), keeping the
         // landing of a jump in sight too.)
         let ts = self.ts();
-        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        let who = self.fight.as_ref().map_or(self.actor(), |c| c.current().who);
         let mut keep = vec![self.who_screen_rect(who)];
         if let Offer::Leap { leap: Leap { land, .. }, .. } | Offer::FightMove { land, .. } = &m.offer {
             let c = self.seen_on_screen(feet_spot(*land, ts) - vec2(0.0, ts * 0.5));
@@ -874,7 +956,7 @@ impl Game {
         let what = match &m.offer {
             Offer::Leap { feet, leap, .. } => format!("jump:{feet}ft@{},{}", leap.land.0, leap.land.1),
             Offer::FightMove { feet, land, .. } => format!("jump:{feet}ft@{},{}", land.0, land.1),
-            Offer::Climb { dc } => format!("climb:dc{dc}"),
+            Offer::Climb { dc, rope } => format!("climb:dc{dc}{}", if *rope { ":rope" } else { "" }),
         };
         let first = if matches!(m.offer, Offer::Climb { .. }) { "climb" } else { "jump" };
         format!("{what}>{}", if m.sel == 0 { first } else { "stay" })

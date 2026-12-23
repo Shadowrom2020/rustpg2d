@@ -60,6 +60,8 @@ pub const TOOLS: &[(&str, Does)] = &[
     ("remove_entity", Commands(&["map.delete"])),
     ("add_zone", Commands(&["map.zone"])),
     ("update_zone", Commands(&["map.set"])),
+    ("encounter_difficulty", Own("reads: Workspace::encounter_facts (encounter.rs, the zone Inspector's difficulty for the party)")),
+    ("scale_encounter", Own("Workspace::encounter_scaling / scale_encounter (encounter.rs, the zone Inspector's Scale to the party)")),
     ("remove_zone", Commands(&["map.delete"])),
     ("link_maps", Commands(&["map.link"])),
     ("set_triggers", Commands(&["map.set", "map.settings"])),

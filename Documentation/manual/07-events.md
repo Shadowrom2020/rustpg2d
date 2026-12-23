@@ -25,6 +25,25 @@ The editor offers only the events that can reach a trigger where it is. A placed
 definition's triggers first, then its own. Edit them in the map's Inspector (placed things, zones,
 the map itself with nothing selected) or in a definition's form (its *Events*).
 
+### Whoever speaks
+
+Since 0.44 an event is read as **the one who set it off**, the *speaker*: the party member who talks to someone,
+walks into a zone, opens, unlocks, searches or loots something, springs or disarms a trap, or uses an item, when the
+player walks that member alone or it leads the party's walk (*Make leader*); else the hero. The conditions and actions
+marked *the speaker's* below read and change that one: its bag, hit points, class, spells, alignment, checks. What
+belongs to the party stays the party's (money, quests, flags, variables, reputation, experience), and so does what only
+the hero has (god). A member's sex and contagions are its own (*since 0.44*: *Player sex*, *Has contagion*, *Expose to
+contagion* and *End contagion* read and change the member who speaks). Events nobody in particular sets off (the clock, a
+map entered, a fight's start, a character's defeat) are the hero's. In a text `{speaker}` is the speaker's name and
+`{speaker:sir|madam}` the first word for a male speaker, the second for a female one (`{player}` and `{sir|madam}`
+stay the hero's: greet the one in front of you with `{speaker}`, speak of the hero with `{player}`), and when
+a member asks a question the dialog box says its name before the answers. A quest's offer and its *Talk* steps are talks too: a
+step's conditions (*carrying the flour*) and what it gives or takes are the speaker's. A script run by the event reads
+the speaker too: `speaker()` and [Scripting › Whoever speaks](08-scripting.md#whoever-speaks).
+
+So a quest item in the hero's bag isn't found when a member talks: walk the whole party (the hero leading), or let
+the event check the party (a *Script* condition with `item_count(item, "player")`).
+
 ### The event sheet
 
 Wherever there are triggers, the editor shows them as an **event sheet**: each trigger a block of
@@ -119,30 +138,30 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 |---|---|
 | **Flag set** | A flag (yes / no) was set |
 | **Variable** | A variable (a whole number) compared with a value |
-| **Has item** | The player carries at least so many of an item |
-| **Player HP** | The player's HP compared with a value |
+| **Has item** | The speaker carries at least so many of an item, in its bag or worn (coins: the party's purse; *the speaker's* since 0.44) |
+| **Player HP** | The speaker's HP compared with a value (*the speaker's* since 0.44) |
 | **Prop state** | A prop is in a state (*open*, *lit*…) |
 | **Quest** | Not started, active, completed, failed, at a stage, at a stage or later |
 | **Timer** | A timer's seconds left compared with a value (a timer that isn't running has 0: *> 0* = running) |
 | **Text variable** | A text variable equals a text (*any case*: "Rosehill" = "rosehill"; an empty text = the variable is empty) |
-| **Player sex** | Male or female |
-| **Player race** | The player's race, e.g. goblin; a race holds for its subraces too (a project's own: the SRD 5.2.1's species have none) |
+| **Player sex** | Male or female: the speaker's (*since 0.44*; a member's is its definition's *Sex*, else by its body) |
+| **Player race** | The speaker's race (*since 0.44*), e.g. goblin; a race holds for its subraces too (a project's own: the SRD 5.2.1's species have none) |
 | **Has money** | The hero's money (every coin carried, in copper pieces: 1 gp = 100) compared with an amount (*≥ 500* = at least 5 gp). Pair it with *Take money*: the example's Greta and the stone house do |
-| **Is attuned** | The hero is attuned to a magic item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
+| **Is attuned** | The speaker (*since 0.44*) is attuned to a magic item ([Gameplay › Magic items](09-gameplay.md#magic-items)) |
 | **Was knocked out** | A fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)) |
-| **Has class** | The hero's class or subclass ( *fighter*, *champion*; empty = any class) at a level compared with a number (*≥ 3*); false without a class. With several classes (multiclassing) any of them counts, at the hero's level in it; empty compares the character level |
-| **Has feat** | The hero has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
-| **Alignment is** | The hero's [alignment](09-gameplay.md#alignment-and-gods) passes a test: ticked law words (lawful, neutral, chaotic) and morality words (good, neutral, evil), none ticked on an axis = any. *Lawful* + *good* = lawful good; *good* alone = any good; *lawful* and *neutral* + *good* = lawful or neutral good; negated *evil* = not evil. A hero without an alignment passes none (nothing ticked: has one at all). `alignment_is("any good")` in scripts. *Since 0.42* |
-| **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (*Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
+| **Has class** | The speaker's (*since 0.44*) class or subclass ( *fighter*, *champion*; empty = any class) at a level compared with a number (*≥ 3*); false without a class. With several classes (multiclassing) any of them counts, at the hero's level in it; empty compares the character level |
+| **Has feat** | The speaker (*since 0.44*) has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
+| **Alignment is** | The speaker's (*since 0.44*) [alignment](09-gameplay.md#alignment-and-gods) passes a test: ticked law words (lawful, neutral, chaotic) and morality words (good, neutral, evil), none ticked on an axis = any. *Lawful* + *good* = lawful good; *good* alone = any good; *lawful* and *neutral* + *good* = lawful or neutral good; negated *evil* = not evil. A hero without an alignment passes none (nothing ticked: has one at all). `alignment_is("any good")` in scripts. *Since 0.42* |
+| **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (a party member who speaks worships none: false, *since 0.44*; *Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
-| **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`). Until 0.27 *Skill level* |
+| **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`; skills and tools outside fights: the party member who leads; a member who speaks: its own, *since 0.44*). Until 0.27 *Skill level* |
 | **Check passed** | The last ability check or saving throw (an *Ability check* action, a lock, crafting, `check()` in a script) succeeded, by at least a number (0 = just succeeded) |
-| **Has contagion** | The hero has the [magical contagion](09-gameplay.md#magical-contagions), incubating or sick (empty = any): a healer's offer, a worried villager. Until 0.42 *Has disease*. *Since 0.32* |
+| **Has contagion** | The speaker (*since 0.44*) has the [magical contagion](09-gameplay.md#magical-contagions), incubating or sick (empty = any): a healer's offer, a worried villager. Until 0.42 *Has disease*. *Since 0.32* |
 | **Search found** | The hero's last search (a Perception roll) reached a DC: for *Searched* triggers (`search_roll()` in scripts). *Since 0.32* |
-| **Passive check** | The hero's passive check of a skill, ability or ability:tool (10 + the bonus, +5 with advantage, −5 with disadvantage: dim light for Perception; 0 looking in darkness) is at least a DC: something noticed without rolling, e.g. on a zone's *Enter* ([Gameplay › Checks outside fights](09-gameplay.md#checks-outside-fights)). *Since 0.32* |
-| **Knows spell**, **Player level** | Character progress |
-| **Player has condition** | Poisoned, prone, exhausted… (or any condition); until 0.27 *Player has effect* |
+| **Passive check** | The passive check (the hero's, outside fights the leader's; a member who speaks: its own, *since 0.44*) of a skill, ability or ability:tool (10 + the bonus, +5 with advantage, −5 with disadvantage: dim light for Perception; 0 looking in darkness) is at least a DC: something noticed without rolling, e.g. on a zone's *Enter* ([Gameplay › Checks outside fights](09-gameplay.md#checks-outside-fights)). *Since 0.32* |
+| **Knows spell**, **Player level** | Character progress (*the speaker's* since 0.44) |
+| **Player has condition** | Poisoned, prone, exhausted… (or any condition) of the speaker (since 0.44); until 0.27 *Player has effect* |
 | **Defeated count** | How many of a character kind the player has defeated (the bestiary's count) |
 | **Pose** | A character is sitting, lying, at furniture or on its feet |
 | **Script** | A script function returning yes / no |
@@ -177,7 +196,9 @@ across map changes and in save games.
 **Game state**
 - **Set flag**, **Set variable** (= or +=), **Give item**, **Take item**, **Heal player** (negative
   hurts), **Heal character**, **Give experience**, **Quest** (start, advance, set stage, complete,
-  fail), **Unlock achievement**, **Autosave**.
+  fail), **Unlock achievement**, **Autosave**. *Give item* and *Take item* are *the speaker's* (since 0.44): a member who talks, uses
+  an item (unpacking a pack in its window)… gets the items in its own bag and gives them from it (coins still go to
+  and come from the party's purse; what doesn't fit is lost, as for the hero, and a message says so). *Heal player* heals the speaker.
 - **Give money**, **Take money** (gp / sp / cp): the hero's coins, with change in the fewest gold,
   silver and copper pieces and a toast ("Got 2 gp 5 sp", "Paid 5 sp"). *Take money* takes nothing
   when the hero has less: check *Has money* first. The project needs coins (items with a *Coin
@@ -290,11 +311,13 @@ across map changes and in save games.
   (both with a damage type: fire, cold…), **Heal area**, **Aim (then run script)**.
 
 **Rules (SRD 5.2.1)**
-- **Ability check**: rolls a check of the hero against a DC (5 very easy, 10 easy, 15 medium, 20
+- **Ability check**: rolls a check of the speaker (*since 0.44*: a member who talks rolls its own; nobody in particular:
+  outside fights the party member who leads) against a DC (5 very easy, 10 easy, 15 medium, 20
   hard): a skill (`persuasion`), an ability (`str`) or ability:tool (`dex:thieves-tools`), normal or
   with advantage / disadvantage, and runs its **On a success** or **On a failure** actions. The
   result shows on screen, goes into the journal's *Rolls* page, and *Check passed* sees it later.
-- **Saving throw**: the same with an ability's saving throw (`dex`, `wis`…).
+- **Saving throw**: the same with an ability's saving throw (`dex`, `wis`…): the speaker's (the hero's when nobody in
+  particular set the event off).
 - **Damage prop** (a prop, damage, type): damages a prop with object statistics past its damage
   threshold (poison and psychic do nothing); at 0 hit points it breaks: its lock is gone, it
   disappears or takes its broken state, its *Defeated* triggers fire (a collapsing barricade, a
@@ -322,11 +345,11 @@ across map changes and in save games.
   *None* as the condition = only the per-round part or the boon. The character is found by its
   placed name, else as the first on the map of the character definition of that id (one placed
   without a name, as a spawner's). Until 0.27 *Apply effect*.
-- **Expose to contagion** (a contagion, *its saving throw* or none): the hero meets a
+- **Expose to contagion** (a contagion, *its saving throw* or none): the speaker (*since 0.44*; else the hero) meets a
   [magical contagion](09-gameplay.md#magical-contagions): a dirty well, a sick villager's cough; it
-  waits for its onset (nothing while the hero is immune to it). `infect()` in scripts. Until 0.42
+  waits for its onset (nothing while that one is immune to it). `infect()` in scripts. Until 0.42
   *Expose to disease*. *Since 0.32*
-- **End contagion** (a contagion, empty = every one): ends the hero's contagion; its exhaustion stays
+- **End contagion** (a contagion, empty = every one): ends the speaker's (*since 0.44*; else the hero's) contagion; its exhaustion stays
   for rests to take away. A healer, a remedy. `cure_disease()` in scripts. Until 0.42 *Cure
   disease*. *Since 0.32*
 - **Expose to poison** (a character or the player, an item with a *Poison* section): its
@@ -343,7 +366,7 @@ across map changes and in save games.
 - **Short rest**: opens the rest window, where the hero spends hit dice; an hour passes.
 - **Long rest** (hours, 8): like sleeping without a bed: full HP, all the hit dice back, one level of
   exhaustion less (SRD 5.2.1); conditions with a duration shorter than the rest are over ([Gameplay › Rests](09-gameplay.md#rests)).
-- **Heroic inspiration** (since 0.42): the hero gains [Heroic Inspiration](09-gameplay.md#heroic-inspiration) (SRD 5.2.1;
+- **Heroic inspiration** (since 0.42): the speaker (*since 0.44*: a member who talks) gains [Heroic Inspiration](09-gameplay.md#heroic-inspiration) (SRD 5.2.1;
   one at a time: nothing when the hero has it already). A reward for something heroic; `give_heroic_inspiration()` in a script.
 - **Give feat** (since 0.42): the hero takes a [feat](09-gameplay.md#feats) (SRD 5.2.1), whatever its prerequisite asks; one
   it has already only when the feat is repeatable. What it asks to choose takes the first options. `give_feat("alert")` in a script.
@@ -367,10 +390,10 @@ hero notices some lost gold pieces in the grass, at night (dim light) they walk 
 lower chamber hides a miner's stash behind a loose stone (*Searched*, *Search found* 15).
 
 **Magic**
-- **Learn spell** (only when the hero's class lists the spell), **Teach spell** (a party member
+- **Learn spell** (only when the speaker's class lists the spell; *the speaker's* since 0.44), **Teach spell** (a party member
   whose class lists it).
-- **Cast spell** (spell, target, free): the hero casts a spell outside a fight on *player* or a
-  character on this map; with a slot unless *free* (a scroll, the story's casting: a priest's
+- **Cast spell** (spell, target, free): the speaker (*since 0.44*; else the hero) casts a spell outside a fight on
+  *player* (the hero), a character on this map or, with no target, itself; with a slot unless *free* (a scroll, the story's casting: a priest's
   blessing). Story-only spells act only this way.
 
 AI agents get every event, condition and action with its fields as JSON ([below](#the-json-form-ai-agents-hand-written-files)).
@@ -383,7 +406,7 @@ AI agents get every event, condition and action with its fields as JSON ([below]
   another trigger of the same moment that checks that flag: give such triggers conditions that
   exclude each other (*Flag set* on one, *not Flag set* on the other).
 - **once** makes a trigger run a single time per save game.
-- Texts may use `{player}` (the player's name), `{sir|madam}` (by the player's sex),
+- Texts may use `{player}` (the player's name), `{leader}` (the name of the one who leads the party: the hero unless a member leads; as a speaker, their portrait), `{sir|madam}` (by the player's sex), `{speaker}` and `{speaker:sir|madam}` (the speaker's name and the word by its sex, *since 0.44*),
   `{variable}` (a variable's value) and `{key:interact}` (the key of an action, as the player
   set it: "E"; any action id such as `attack`, `journal`, `map`
   works, `interact` is the same as `confirm`). In a speaker, `{self}` is the owner's name. Item

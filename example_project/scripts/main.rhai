@@ -20,7 +20,8 @@
 //               fail_quest(id) (queued); quest_stage(id) (-1 = not started) quest_active(id)
 //               quest_done(id)
 // Player:       player_name() player_sex() ("male"/"female") is_female() is_male()
-//               text("...") fills in placeholders: {player} {sir|madam} {variable}
+//               text("...") fills in placeholders: {player} {sir|madam} {variable}; {speaker} and
+//               {speaker:sir|madam} for whoever talks (a party member who talks, else the hero)
 // Rules (SRD 5.2.1): check("persuasion", 12) save("dex", 14) roll("2d6") modifier("str") is_proficient(id); spells: knows_spell(id)
 //               slots_left(level) cast_spell(id, target, free) learn_spell(id) damage_around(dmg, radius)
 //               player_light(radius, seconds, #{ color: [r, g, b], flicker })
@@ -45,7 +46,7 @@ fn mira_talk() {
     let n = get_var("mira_talks");
     if n == 1 {
         // Placeholders instead of "..." + player_name() + "...": the whole text can be translated.
-        say("Mira", "Hi! I'm Mira. {player}, right? Have you met Elder Rowan by the well?");
+        say("Mira", "Hi! I'm Mira. {speaker}, right? Have you met Elder Rowan by the well?");
     } else if n == 2 {
         // A Dexterity (Sleight of Hand) check (the SRD rules; Gloves of Thievery add 5): her pebble trick.
         say("Mira", "Can you make my pebble vanish? Grown-ups never can!");
@@ -56,7 +57,7 @@ fn mira_talk() {
             say("The pebble drops from your fingers and bounces at Mira's feet. She giggles.");
         }
     } else if flag("shrine_lit") {
-        // Scripts can check the player's sex too (or use "{hero|heroine}" in the text).
+        // Scripts can check the sex of whoever talks too (or use "{speaker:hero|heroine}" in the text).
         if is_female() {
             say("Mira", "You lit the shrine? When I grow up I want to be a heroine like you!");
         } else {
@@ -167,75 +168,22 @@ fn crier_talk() {
     }
 }
 
-// Once the player took on the elder's quest, the guard offers to come along: follow(target)
-// makes a character a companion (it follows from map to map and fights by the player's side),
-// stop_following(target) sends it home; is_companion(name) tells.
+// The gate guard: ordinary talk before, during and after the elder's quest. Off duty he stands
+// by the barracks door, beside it so the door stays free.
 fn guard_talk() {
-    if is_companion("guard") {
-        // Orders (also from the orders menu, B): order(name, "attack" | "defend" | "passive" |
-        // "stay" | "follow"); order_of(name) / is_staying(name) tell what it does now.
-        let wait = if is_staying("guard") { "Come along again" } else { "Wait here" };
-        let fight = if order_of("guard") == "passive" { "Fight with me again" } else { "Stay out of fights" };
-        choice("What is it, {player}?", [wait, fight, "Let me see your gear", "Go back to your post", "Nothing"], "guard_cmd");
-        then_call("guard_orders");
-    } else if flag("shrine_lit") {
+    if flag("shrine_lit") {
         emote("guard", "joy");
-        say("Guard", "The lights are gone - I can finally take a rest. Thank you, {player}!");
+        say("Guard", "The lights are gone - I can finally take a rest. Thank you, {speaker}!");
         guard_rest();
     } else if flag("quest_accepted") {
         say("Guard", "Whisperwood, is it? You shouldn't go alone - the giant rats grow bolder every day.");
-        choice("Take the guard along?", ["Come with me", "I'll manage"], "guard_join");
-        then_call("guard_answer");
     } else {
-        say("Guard", "Halt! Oh, it's you, {player}. Careful in Whisperwood, {sir|ma'am} - strange lights out there.");
+        say("Guard", "Halt! Oh, it's you, {speaker}. Careful in Whisperwood, {speaker:sir|ma'am} - strange lights out there.");
     }
 }
 
-fn guard_orders() {
-    let cmd = get_var("guard_cmd");
-    if cmd == 0 {
-        if is_staying("guard") {
-            say("Guard", "Right behind you.");
-            order("guard", "follow");
-        } else {
-            say("Guard", "I'll hold this spot.");
-            order("guard", "stay");
-        }
-    } else if cmd == 1 {
-        if order_of("guard") == "passive" {
-            say("Guard", "Finally! Let them come.");
-            order("guard", "attack");
-        } else {
-            say("Guard", "I'll keep my spear down, then.");
-            order("guard", "passive");
-        }
-    } else if cmd == 2 {
-        // open_companion(name): the companion's window (gear, bag) after the dialog.
-        open_companion("guard");
-    } else if cmd == 3 {
-        say("Guard", "Back to the road, then. Good luck, {player}!");
-        stop_following("guard");
-        if flag("shrine_lit") {
-            guard_rest();
-        } else {
-            patrol("guard");
-        }
-    }
-}
-
-// Off duty: by the barracks door, beside it so the door stays free.
 fn guard_rest() {
     patrol("guard", [[72, 27]]);
-}
-
-fn guard_answer() {
-    if get_var("guard_join") == 0 {
-        say("Guard", "Lead the way, {player}!");
-        // Party members with a casting class learn the spells of scrolls and books handed to
-        // them when their class's list has them (the SRD's rule); the guard is a fighter.
-        say("Guard", "And if you find a scroll, keep it for someone who can read it. I trust my spear.");
-        follow("guard");
-    }
 }
 
 // (The purse goes into a text variable for the {purse} placeholder: a text glued together here
@@ -293,7 +241,7 @@ fn herbalist_talk() {
     if quest_done("elven_trust") {
         say("Elven Herbalist", "Welcome back, friend of the elves. Have a look at my herbs.");
     } else if !quest_active("elven_trust") && standing("elves") <= -20 {
-        say("Elven Herbalist", "You are no friend of my people, {player}. Still, a healer turns nobody away.");
+        say("Elven Herbalist", "You are no friend of my people, {speaker}. Still, a healer turns nobody away.");
     }
 }
 
@@ -500,7 +448,7 @@ fn friend_chat() {
     if get_var(key) == day() + 1 { return; }
     set_var(key, day() + 1);
     if friend_add(name, 2) {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -511,7 +459,7 @@ fn quest_thanks() {
     let name = self_name();
     if name.len() == 0 { return; }
     if friend_add(name, 10) && name in friend_tastes() {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -533,7 +481,7 @@ fn give_gift() {
     let points = 3;
     if item in t.loved {
         points = 15;
-        say(friend_speaker(), "Oh! I love this! Thank you so much, {player}!");
+        say(friend_speaker(), "Oh! I love this! Thank you so much, {speaker}!");
         emote("self", "love");
     } else if item in t.liked {
         points = 8;
@@ -547,7 +495,7 @@ fn give_gift() {
         say(friend_speaker(), "For me? Thank you.");
     }
     if friend_add(name, points) {
-        say(friend_speaker(), "You're a true friend, {player}. Here, I want you to have this.");
+        say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
 }
@@ -639,22 +587,12 @@ fn swiftness_drink() {
     remove_condition("player", "restrained");
 }
 
-// Dagny and Old Finn join the party when asked. Party members with a class share the XP and
-// level up with the hero: Dagny's definition makes her a level 1 fighter in the class's standard gear,
-// and her own *Joined the party* event (dagny_joined) brings her to the hero's level; set_class(name,
-// class, level) makes Finn a ranger at the hero's level (his choices, a fighting style and the
-// archetype, wait in the level-up window).
-//
 // Dagny's day (her schedule in the village): asleep in her room at the Copper Kettle from sunset
 // (19:30) for eight hours, at the well at 03:30, drilling with her greatsword behind the houses
 // from 04:15, breakfast in the tavern at 06:30, Brom's grindstone at 09:00, a look at the east gate
 // she used to guard at 10:30, the bench in the market square at 12:30, an ale in the tavern from 17:00.
 // What she says follows the place and the hour.
 fn dagny_talk() {
-    if is_companion("dagny") {
-        party_menu("dagny", "Dagny");
-        return;
-    }
     let h = hour();
     if current_map() == "tavern" {
         if h < 12.0 {
@@ -673,106 +611,29 @@ fn dagny_talk() {
     } else if h >= 12.5 && h < 17.0 {
         say("Dagny", "Strap's gone again. Everything wears through if you wait long enough.");
     } else {
-        say("Dagny", "Walk with me or out of my way, {player}.");
+        say("Dagny", "Walk with me or out of my way, {speaker}.");
     }
-    set_text("party_who", "dagny");
-    choice("Ask Dagny to come along?", ["Come with me", "Carry on"], "party_join");
-    then_call("party_answer");
 }
 
-// Woken in her bed (her *Interact* while she lies): no talk of coming along before morning.
+// Woken in her bed (her *Interact* while she lies): nothing before morning.
 fn dagny_woken() {
     say("Dagny", "Mmh... sun's down. Whatever it is, it keeps till morning.");
 }
 
-// Dagny's *Joined the party* event: she gains just the experience she lacks to stand at the hero's
-// level, never more. The pattern to copy for any party member: xp_for_level(level()) is the least
-// experience of the hero's level, xp("dagny") hers; give_xp(amount, "dagny") gives it to her alone
-// (the amount first, who gets it last), and her new levels' choices wait in the level-up window.
-fn dagny_joined() {
-    let lacking = xp_for_level(level()) - xp("dagny");
-    if lacking > 0 {
-        give_xp(lacking, "dagny");
-    }
-    say("Dagny", "Good. I was starting to rust.");
-}
-
-// Her *Left the party* event: a word on parting; her schedule takes her back to the stop of the hour.
-fn dagny_left() {
-    say("Dagny", "Fair enough. You know where to find me.");
-}
-
 fn finn_talk() {
-    if is_companion("finn") {
-        party_menu("finn", "Finn");
-        return;
-    }
     if hour() >= 10.0 && hour() < 14.0 {
         say("Finn", "Sixty years I've fished this pond. The big trout still laughs at me.");
     } else {
         say("Finn", "Shh, they're biting. Come by my stall tomorrow morning - fresh trout, caught today.");
     }
-    set_text("party_who", "finn");
-    choice("What brings you here, {player}?", ["Let me see your fish", "Come along with me", "Nothing"], "finn_ask");
+    choice("What brings you here, {speaker}?", ["Let me see your fish", "Nothing"], "finn_ask");
     then_call("finn_answer");
 }
 
 // (His stall opens from here: the fisher's shop doesn't open on every talk.)
 fn finn_answer() {
-    let ask = get_var("finn_ask");
-    if ask == 0 {
+    if get_var("finn_ask") == 0 {
         open_shop("finn");
-    } else if ask == 1 {
-        set_var("party_join", 0);
-        party_answer();
-    }
-}
-
-fn party_answer() {
-    if get_var("party_join") != 0 {
-        return;
-    }
-    let who = get_text("party_who");
-    if who == "dagny" {
-        // (In the tavern she is a visitor from the village, who can't join from there: she says so.)
-        if current_map() == "tavern" {
-            say("Dagny", "Let me finish this first. Ask me again outside.");
-            return;
-        }
-        // (Her *Joined the party* event says her line and brings her to the hero's level.)
-        follow("dagny");
-    } else if who == "finn" {
-        say("Finn", "My eyes are old, but my arrows aren't. I'll come.");
-        // (His old hunting bow and leather coat come down from the wall.)
-        equip("finn", "bow");
-        equip("finn", "leather_armor");
-        give_item_to("finn", "arrows", 20);
-        follow("finn");
-        set_class("finn", "ranger", level());
-    }
-}
-
-// What a party member is told: wait or come along, its gear, going home.
-fn party_menu(who, name) {
-    set_text("party_who", who);
-    let wait = if is_staying(who) { "Come along again" } else { "Wait here" };
-    choice("What is it, {player}?", [wait, "Let me see your gear", "Go home", "Nothing"], "party_cmd");
-    then_call("party_orders");
-}
-
-fn party_orders() {
-    let who = get_text("party_who");
-    let cmd = get_var("party_cmd");
-    if cmd == 0 {
-        if is_staying(who) {
-            order(who, "follow");
-        } else {
-            order(who, "stay");
-        }
-    } else if cmd == 1 {
-        open_companion(who);
-    } else if cmd == 2 {
-        stop_following(who);
     }
 }
 

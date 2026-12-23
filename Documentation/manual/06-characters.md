@@ -44,7 +44,7 @@ of the smoothed voxel figures before; their shade baked into the model's vertex 
 townspeople, guards, bandits, goblins, the brute (the ogre zombie's and some fiends' figure) and skeletons (the troll and the ogre are textured models of their own). The kit also builds the 20 item
 models they hold and carry (weapons, shields, tools, lights, backpacks). The 9 animals were
 modelled with Meshy from hand-drawn pictures of earlier versions. The kit's figures, their
-pieces, the item models they hold and wear and the pixel dialog portraits are **placeholders**,
+pieces and the item models they hold and wear are **placeholders**,
 replaced in a later release: the look the figures will be replaced by is that of the four **demo
 figures** below, and the Library tab marks every placeholder with the word *Placeholder*. A game
 replaces them with its own today: a figure imported (*New…* › *3D model* › *from a file*, below) or
@@ -112,7 +112,8 @@ sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swi
 its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
 **damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
 a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
-side keep their distance) and **chains close round** (a skirt's ring), with its **colliders**
+side keep their distance) and **chains close round** (a skirt's ring: on a figure on its feet the legs are always
+inside it, so a leg striding out past the hem takes the cloth along instead of coming through it), with its **colliders**
 (a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
 starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
 robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose
@@ -528,7 +529,7 @@ starts with the SRD's commoner).
 |---|---|
 | **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: villagers, animals; on the player's character off means a game without fights); **Hostile**; **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
-| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level |
+| **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level; its **Body weight** in pounds, what its body weighs when it is carried as a party member who died (0 = by its size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000; since 0.44, [Gameplay › Death in the party](09-gameplay.md#death-in-the-party)) |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
 | **Events** | Events every copy runs ([Events](07-events.md)) |
 
@@ -731,8 +732,7 @@ the houses where nobody watches (a *Work* stop at a wooden post, with the two-ha
 the same stool every day, a round past Brom's grindstone and the east gate, the bench on the market
 square in the afternoon, an ale in the tavern from five and bed at half past seven. What she says
 follows the stop and the hour (her placed character's *Interact* events: `dagny_talk`, and
-`dagny_woken` when she lies in bed), and at every stop she can be asked to come along; in the
-tavern she says to ask her again outside.
+`dagny_woken` when she lies in bed).
 
 ## Activities
 
@@ -831,42 +831,54 @@ in save games. Prices can change with the *buy* and *sell* [script hooks](08-scr
 The **Companion** action (or `follow(target)` in a script) makes a placed, friendly character follow
 the player:
 
-- Companions walk behind the player, find their way around obstacles, catch up after teleports and
-  come along to every map.
+- Companions walk behind the party's leader in the party's formation (since 0.44: [Gameplay › Formations](09-gameplay.md)),
+  find their way around obstacles, file in at doors and in corridors, catch up after teleports and come along to every
+  map.
 - They fight beside the player in [turn-based fights](09-gameplay.md#health-and-combat): the player
-  plays their turns, or the AI when it was told so; they regain HP slowly when nothing hunts them.
+  plays every party member's turns (since 0.44; summoned creatures fight on their own). Like the hero they heal by
+  rests and their own hit dice, healing and magic (since 0.44; before, they regained HP slowly when nothing hunted
+  them), and keep their conditions from map to map ([Gameplay › Rests](09-gameplay.md#rests)).
 - Talking to a companion runs its own triggers, e.g. a dialog with orders.
-- **Orders** (B): *I command* (the default: the player plays its turns in fights), *AI
-  fights* (the AI plays them), *Stay here* (wait on the spot, back at the post after a fight),
-  *Follow me* and *Gear…*. The *Companion order* action and `order(name, …)` also know *passive*
-  (an AI-played companion only dodges in fights).
-- **Gear**: clicking a companion's row in the HUD, *Gear…* in the orders menu, or `open_companion`
+- **Orders** (B): *Stay here* (wait on the spot, back at the post after a fight), *Follow me*,
+  *Gear…* and *Formation…* (the formation window, see *Formations* in [Gameplay](09-gameplay.md)). (The orders *AI fights* / *I command* are gone since 0.44: the player plays every member's
+  turns.) The *Companion order* action and `order(name, …)` also know *passive* (a companion that
+  backs away from enemies outside fights).
+- **Gear**: right-clicking a companion's row in the HUD (a left click walks it alone, see *Walking alone* in [Gameplay](09-gameplay.md)), *Gear…* in the orders menu, or `open_companion`
   opens the companion window: its equipment, its bag and your inventory. Hand items over, equip
   them, take them back. Unless the definition says *Can't be given gear*.
-- **Characters use what they carry**: companions, other friendly characters and enemies drink a
-  healing potion when their health is critical, a cure when poisoned or burning, a buff in a fight.
-  A bow you gave a companion shoots arrows from its bag.
+- **Characters use what they carry**: other friendly characters, summoned creatures and enemies drink a
+  healing potion when their health is critical, a cure when poisoned or burning, a buff in a fight. Party
+  members don't by themselves (since 0.44): on a member's turn in a fight the player uses its items from
+  its own bag (C / I or a click on its row opens its window; double-click or Enter uses one).
+  A bow you gave a companion shoots arrows from its own Ammunition slot, then its bag, and refuses
+  without (since 0.44, as the hero's).
+- **Its race** is its definition's *Race* (since 0.44): its traits act for it as the hero's do
+  (darkvision, size, speed, resistances, skills, racial actions such as a dragonborn's Breath Weapon, a
+  human's Heroic Inspiration at a long rest); a choice the race asks for (a dragonborn's ancestry) is
+  read from its class choices. Its ability scores stay its stat block's.
 - **Healing**: items and *Heal* spells set to *Use on: Player or companion* ask whom to heal; the
   *Heal character* action and `heal_character(name, amount)` heal any character.
 - **Spells**: a party member with a casting class has spell slots and spells like the hero (its
-  level-ups choose them); a scroll or spell book you hand it in the companion window teaches it the
+  level-ups choose them; the spells it starts with are its definition's *Class › Picks* `cantrips`
+  and `spells`, given when it joins, since 0.44.0); a scroll or spell book you hand it in the companion window teaches it the
   spell when its class lists it (the *Teach spell* action / `teach_spell` too). It casts in fights
   when you play its turns (its AI off; the AI's casting is 0.32). Its window lists its spells.
 - **At 0 HP** in a fight a companion falls unconscious and rolls death saving throws like the hero;
   when the fight is won it gets up with 1 HP. Outside fights too (since 0.42): damage that drops it to
   0 HP there opens the party's turns without foes, where it rolls its saves and can be helped
-  ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Dead (three failures, or massive damage), it
-  is **knocked down**: it lies where it fell, enemies leave it alone, and any heal gets it back up. Leaving the map with a downed companion asks whether to leave it behind
-  (it then limps home). *Companions at 0 HP* on the *Hero & party* page can instead let it get up by
-  itself after some seconds, send it home at once, or make it **dead**: only a spell that brings
-  back the dead helps then (Revivify within a minute, Raise Dead within ten days, Resurrection;
-  see the manual's *Life and death*), and healing does nothing.
+  ([Gameplay › Health and combat](09-gameplay.md#health-and-combat)). Stable, it lies where it fell until healed or
+  its hours are over; leaving the map with a downed companion asks whether to leave it behind (it then limps home).
+  **Dead** (three failures, massive damage; since 0.44 the only rule, the setting *Companions at 0 HP* is gone) it is
+  no member any more: its body lies there holding its things, can be carried (its weight: the definition's **Body
+  weight** on the *Rules* section, 0 = by its size) and laid down elsewhere, and only magic that brings back the dead
+  helps (Revivify within a minute of play, Raise Dead within ten days, Resurrection, True Resurrection even without
+  the body; a script's `revive(name)`): [Gameplay › Death in the party](09-gameplay.md#death-in-the-party).
 - **Dismissed** (`stop_following`, or the action with *leaves*), a companion stays where it is on its
   own map or goes home from elsewhere.
 
 Companions, their HP, items, orders and who plays their turns are kept in save games. The player's attacks never hit
-companions or other friendly characters. In the example, the town guard offers to come along once
-you took on the elder's quest.
+companions or other friendly characters. The example has no companion yet: its villagers, the town guard
+and Dagny among them, only talk.
 
 ## Dialog portraits and moods
 
@@ -883,7 +895,8 @@ picture in: [Database › Icons](05-database.md#icons)), a placed character's ow
 Inspector, and the player's (*Player portrait* on the *Hero & party* page).
 
 **Moods** are more portraits by name ("worried", "angry") in the character's *Moods* list, each a
-picture file too (the starter library's `icons/portraits/elder_worried.png`). A single
+picture file too (the starter library's `icons/portraits/elder_worried.png`, the elder's own automatic
+portrait with drawn brows and a drop of sweat). A single
 line can use one (`say("Elder Rowan", "...", #{ mood: "worried" })`), or the **Set mood** action /
 `mood(name, mood)` changes it until the event ends. *Dialog portraits* on the *Look & feel* page turns
 portraits off.
@@ -906,7 +919,8 @@ come from depends on the character creator (*Hero & party*):
     race gives: traits, speed, darkvision, languages, resistances, proficiencies; its sex and body
     are the form's look;
   - its **Class** with *Subclass* and *Picks* (the choices of its levels; the picks `cantrips` and
-    `spells` are spells the hero knows, a wizard's spellbook) and its **Level** (with that level's
+    `spells` are spells the hero knows, a wizard's spellbook; a party member's are the spells it gets
+    when it joins, [Gameplay › Building the party](09-gameplay.md#building-the-party)) and its **Level** (with that level's
     experience); a level whose choices the form doesn't make (a subclass not picked, spells not
     listed) waits for the level-up window;
   - of its **Stat block**: the **ability scores** as written (final: the race's increases aren't
@@ -933,6 +947,9 @@ The **character creator** (*Character creator* on the *Hero & party* page)
 lets players create their hero after *New game*, step by step in the order of an SRD 5.2.1 hero.
 A step the project has nothing for is skipped, and *Step 2 of 6* at the top says where the player
 is. *Next* goes on, *Back* (or Esc) goes back, and *Start adventure* on the last step makes the hero.
+With *Building the party* on (since 0.44), the last step's button is *Next* and leads to the step *Your party*,
+where the player picks ready-made characters and may run the creator again for members of their own
+([Gameplay › Building the party](09-gameplay.md#building-the-party)).
 
 1. **Who**: a **name** (with a default), **Male / Female** (or fixed, if the project says *Always
    male* / *Always female*), a **race** when the project has several playable races
@@ -1315,13 +1332,16 @@ italics are the controls' names.)
 
 Any **character** can have a class and a level (*Class* in its form, with the subclass, or *(chosen
 in play)*): as a party member it then fights with the class's numbers and levels with the hero
-([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). The example's Dagny has hers in her definition (a level 1 human fighter, see below) and catches up to the hero's level when she joins (her *Joined the party* event, `give_xp`); Finn gets his when he joins
-(`set_class`), at the hero's level.
+([Gameplay › Classes and levels](09-gameplay.md#classes-and-levels)). A script gives one with `set_class`, at the hero's level.
 
 **Addressing the player**: in dialog, choice and quest texts, `{player}` becomes the player's name
 and `{sir|madam}` the first word for a male player and the second for a female one (any pair works:
-`{brother|sister}`). The **Player sex** condition and the scripts `player_name()`, `player_sex()`,
-`is_female()`, `is_male()` and `text("…")` do the same in logic.
+`{brother|sister}`). `{speaker}` is the name of the one who talks (a party member, else the hero) and
+`{speaker:sir|madam}` the word by that one's sex (*since 0.44*): greetings use them, so a guard says "ma'am" to Edda
+and "sir" to a male hero. A character's **Sex** (*Basics*; empty = by its look: female when its model is one of a
+race's female bodies or marked female) is the one read when it speaks for the party; the creator sets it for the
+members made there. The **Player sex** condition and the scripts `player_sex()`, `is_female()` and `is_male()` read
+the speaker's too, `player_name()` and `text("…")` the hero's name.
 
 ## Gods and pantheons
 

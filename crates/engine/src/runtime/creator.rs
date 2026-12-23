@@ -56,6 +56,10 @@ use crate::srd::abilities::{self, Ability, AbilityMethod};
 use crate::srd::Abilities;
 use crate::state::Sex;
 
+/// The key prefix under which a member the player made keeps the creator's feats among its class's choices
+/// (`origin-feat-0`, `origin-feat-1`: the background's Origin feat, a race's).
+const OWN_FEAT_PICKS: &str = "origin-feat-";
+
 const W: f32 = 860.0;
 const H: f32 = 640.0;
 const MAX_NAME: usize = 16;
@@ -229,6 +233,16 @@ pub(super) struct Creator {
     scroll: usize,
     /// A line under the page (a pick that isn't possible) and how long it stays.
     message: Option<(String, f32)>,
+    /// Run again on the step *Your party* for a member the player makes (0.44, `party_builder.rs`): the hero's pages
+    /// (its store fills the member's bag), a name of its own, and its end adds the member.
+    for_member: bool,
+}
+
+impl Creator {
+    /// The name typed so far (the step *Your party* shows the hero's).
+    pub(super) fn name(&self) -> &str {
+        self.name.trim()
+    }
 }
 
 struct Layout {
@@ -1182,8 +1196,19 @@ impl Game {
             store_tab: StoreTab::All,
             scroll: 0,
             message: None,
+            for_member: false,
         });
         self.suggest_build();
+    }
+
+    /// Opens the creator again for a party member the player makes on the step *Your party* (0.44): the same pages,
+    /// no name yet.
+    pub(super) fn open_member_creator(&mut self) {
+        self.open_creator();
+        if let Some(c) = &mut self.creator {
+            c.for_member = true;
+            c.name.clear();
+        }
     }
 
     /// The chosen class's build (`ClassDef::build`) as the body of both sexes, the race's first
@@ -1467,6 +1492,16 @@ impl Game {
     /// Why the page can't be left forward yet (the spells not all picked, no god for a class
     /// that must have one).
     fn creator_page_missing(&self, c: &Creator) -> Option<String> {
+        // A member needs a name of its own: scripts and the party's windows know it by it.
+        if c.for_member && c.page == Page::Who {
+            let name = c.name.trim();
+            if name.is_empty() {
+                return Some(crate::lang::tr_ui("Give the new member a name.").into_owned());
+            }
+            if self.party_name_taken(name) {
+                return Some(crate::lang::tr_ui("{} is taken: choose another name.").replacen("{}", name, 1));
+            }
+        }
         if c.page == Page::Beliefs {
             let must = self.creator_class(c).is_some_and(|cl| self.must_have_god(&cl.id));
             return (must && self.creator_god(c).is_none()).then(|| crate::lang::tr_ui("Your class needs a god: choose one.").into_owned());
@@ -1495,7 +1530,16 @@ impl Game {
         let pages = self.creator_pages(c);
         let at = pages.iter().position(|p| *p == c.page).unwrap_or(0);
         let Some(next) = pages.get(at + 1).copied() else {
-            self.start_created();
+            // (A member made on *Your party* joins the list there; the hero goes on to *Your party* when the game has
+            // the step, else into the game.)
+            if c.for_member {
+                self.member_created();
+            } else if self.party_step() {
+                let hero = self.creator.take();
+                self.open_party_builder(hero);
+            } else {
+                self.start_created();
+            }
             return;
         };
         let class = c.class;
@@ -1536,6 +1580,7 @@ impl Game {
                 c.scroll = 0;
                 c.message = None;
             }
+            // (The first page: a member's creator goes back to *Your party*, the hero's to the title screen.)
             None => self.creator = None,
         }
     }
@@ -1557,7 +1602,7 @@ impl Game {
         out
     }
 
-    fn start_created(&mut self) {
+    pub(super) fn start_created(&mut self) {
         let Some(c) = self.creator.take() else { return };
         let appearance = self.chosen_appearance(&c);
         let race = self.creator_race(&c).map(|r| r.id.clone()).unwrap_or_default();
@@ -1585,6 +1630,141 @@ impl Game {
         self.world.alignment = alignment;
         self.world.god = god;
         self.close_title();
+    }
+
+    /// A member made on *Your party* (0.44): what the game keeps of the creator's choices (`state::OwnMember`, its uid
+    /// given when it joins), everything the hero keeps: its definition with the race, the scores with the background's
+    /// increase, the proficiencies, the languages and the defenses of the race and the background, the alignment (its
+    /// stat block's), the class with level 1's picks and spells, the race's choices and the feats (the background's
+    /// Origin feat and a race's, among the class's choices: their benefits count as a member's feats do), the look, the
+    /// name, and what it carries: the store's purchases (else the class's equipment) and the background's equipment
+    /// (the armor, a weapon and a shield worn, the clothes the player character wears); its background and god; and the
+    /// gold it brings to the hero's purse (what the store left, the background's gold).
+    fn creator_member_def(&self, c: &Creator) -> super::party_builder::OwnMade {
+        let db = &self.project.db;
+        let hero = self.creator_hero(c);
+        let mut abilities = hero.abilities;
+        let race = self.creator_race(c);
+        let cl = self.creator_class(c);
+        let feats = self.creator_feats(c);
+        // (Without a class there are no class choices to keep the feats in: their increases go on the scores.)
+        if cl.is_none() {
+            for f in &feats {
+                crate::feats::raise(db, &mut abilities, &f.as_picks());
+            }
+        }
+        let mut proficiencies: Vec<String> = hero.proficiencies.iter().cloned().collect();
+        for s in self.creator_class_skills(c) {
+            if !proficiencies.contains(&s) {
+                proficiencies.push(s);
+            }
+        }
+        // What it carries: the store's purchases (else the class's equipment), the class's kit order first; and the
+        // background's equipment, unless its gold was chosen.
+        let background = self.creator_background(c);
+        let background_gold = c.bg_gold && background.is_some_and(|b| b.gold > 0);
+        let store = !self.creator_store_all(c).is_empty();
+        let mut gear: Vec<(String, u32)> = Vec::new();
+        let mut add = |item: &str, n: u32| match gear.iter_mut().find(|(i, _)| i == item) {
+            Some((_, k)) => *k += n,
+            None => gear.push((item.to_string(), n)),
+        };
+        if store {
+            let kit: Vec<String> = cl.map(|cl| cl.equipment.iter().map(|s| s.item.clone()).collect()).unwrap_or_default();
+            let mut bought: Vec<(&String, &u32)> = c.cart.iter().collect();
+            bought.sort_by_key(|(i, _)| kit.iter().position(|k| k == *i).unwrap_or(usize::MAX));
+            for (i, n) in bought.into_iter().filter(|(_, n)| **n > 0) {
+                add(i, *n);
+            }
+        } else {
+            for s in cl.into_iter().flat_map(|cl| cl.equipment.iter()).filter(|s| !s.item.is_empty() && s.count > 0) {
+                add(&s.item, s.count);
+            }
+        }
+        if !background_gold {
+            for s in background.into_iter().flat_map(|b| b.equipment.iter()).filter(|s| !s.item.is_empty() && s.count > 0) {
+                add(&s.item, s.count);
+            }
+        }
+        let mut gold = if store {
+            let (budget, spent) = self.creator_purse(c);
+            budget.saturating_sub(spent)
+        } else {
+            0
+        };
+        if background_gold {
+            gold += background.map_or(0, |b| b.gold * 100);
+        }
+        let ids: Vec<&str> = gear.iter().map(|(i, _)| i.as_str()).collect();
+        let (armor, weapon, shield) = super::races::starting_wear(db, &ids);
+        let player = db.character(&self.project.config.player);
+        let mut equipment = crate::state::Equipment { clothing: player.and_then(|p| p.equipment.clothing.clone()), ..Default::default() };
+        let mut worn = |id: Option<String>, slot: &mut Option<crate::inventory::ItemStack>| {
+            if let Some(id) = id {
+                *slot = Some(crate::inventory::ItemStack::new(&id, 1));
+                if let Some((_, n)) = gear.iter_mut().find(|(i, _)| *i == id) {
+                    *n -= 1;
+                }
+            }
+        };
+        worn(armor, &mut equipment.body);
+        worn(weapon, &mut equipment.weapon);
+        worn(shield, &mut equipment.offhand);
+        let inventory: Vec<crate::inventory::ItemStack> = gear.iter().filter(|(_, n)| *n > 0).map(|(i, n)| crate::inventory::ItemStack::new(i, *n)).collect();
+        // Hit points at level 1 (the class's hit die and CON; the game counts them again by the class).
+        let hp = (cl.map_or(8, |cl| cl.hit_die.max(1) as i32) + abilities.modifier(Ability::Con)).max(1);
+        let stats = crate::srd::StatBlock {
+            name: c.name.trim().to_string(),
+            abilities,
+            hp,
+            ac: 10 + abilities.modifier(Ability::Dex),
+            speed_ft: 30,
+            darkvision_ft: race.as_ref().map_or(0, |r| r.darkvision_ft),
+            proficiencies,
+            languages: hero.languages.iter().cloned().collect::<Vec<_>>().join(", "),
+            resistances: hero.resistances.iter().cloned().collect(),
+            alignment: self.creator_alignment(c),
+            creature_type: "humanoid".into(),
+            ..Default::default()
+        };
+        // Its class's choices: level 1's picks and spells, the race's choices (a lineage, an ancestry: a member's race
+        // finds them there) and the feats (each under a key of its own: a feat's increase is bounded by its own maximum).
+        let class = cl.map(|cl| {
+            let mut picks = self.creator_level_picks(c);
+            for (k, v) in self.creator_choices(c) {
+                if k != crate::backgrounds::ABILITY_POINTS && k != crate::races::CHOSEN_LANGUAGES && !v.is_empty() {
+                    picks.entry(k).or_insert(v);
+                }
+            }
+            for (n, f) in feats.iter().enumerate() {
+                picks.insert(format!("{}{n}", OWN_FEAT_PICKS), f.as_picks());
+            }
+            HeroClass { class: cl.id.clone(), picks, ..Default::default() }
+        });
+        let def = crate::defs::CharacterDef {
+            name: c.name.trim().to_string(),
+            race: race.as_ref().map(|r| r.id.clone()).unwrap_or_default(),
+            sex: Some(c.sex),
+            speed: player.map_or(crate::defs::CharacterDef::default().speed, |p| p.speed),
+            hitbox: player.map_or(crate::defs::CharacterDef::default().hitbox, |p| p.hitbox),
+            combatant: true,
+            appearance: self.chosen_appearance(c),
+            equipment,
+            inventory,
+            stats: Some(stats),
+            class,
+            level: 1,
+            ..Default::default()
+        };
+        let member = crate::state::OwnMember { uid: 0, def, background: background.map(|b| b.id.clone()).unwrap_or_default(), god: self.creator_god(c).map(|g| g.id.clone()).unwrap_or_default() };
+        super::party_builder::OwnMade { member, gold }
+    }
+
+    /// The member made in the creator joins the list on *Your party* (the creator closes).
+    fn member_created(&mut self) {
+        let Some(c) = self.creator.take() else { return };
+        let made = self.creator_member_def(&c);
+        self.add_own_member(made);
     }
 
     /// The panel.
@@ -1982,7 +2162,7 @@ impl Game {
             },
             self.creator_god(c).map_or("-", |g| g.id.as_str()),
             c.message.as_ref().map_or(String::new(), |(m, _)| format!(" msg:{m}"))
-        ))
+        ) + if c.for_member { " for:member" } else { "" })
     }
 
     /// The page's title: the background page says what the project has of it.
@@ -1992,6 +2172,7 @@ impl Game {
             Page::Background if self.creator_methods().is_empty() => "Background",
             Page::Beliefs if self.project.db.gods.is_empty() => "Alignment",
             Page::Beliefs if !self.project.config.creation.alignment => "God",
+            Page::Who if c.for_member => "Create a party member",
             p => p.title(),
         }
     }
@@ -2027,8 +2208,16 @@ impl Game {
             Page::Beliefs => self.draw_creator_beliefs(c, &choice_rows, &l, sel, m),
             Page::Store => self.draw_creator_store(c, &choice_rows, &l, sel, m),
         }
-        let last = at + 1 >= pages.len();
-        button(l.start, if last { "Start adventure" } else { "Next" }, sel == Some(Row::Start), false, l.start.contains(m));
+        // (The hero's last page goes on to *Your party* when the game has it; a member's adds it to the party.)
+        let last = at + 1 >= pages.len() && (c.for_member || !self.party_step());
+        let go = if !last {
+            "Next"
+        } else if c.for_member {
+            "Add to the party"
+        } else {
+            "Start adventure"
+        };
+        button(l.start, go, sel == Some(Row::Start), false, l.start.contains(m));
         button(l.back, "Back", sel == Some(Row::Back), false, l.back.contains(m));
         if let Some((msg, _)) = &c.message {
             draw_plain(&fit_plain(msg, 18.0, p.right() - l.back.right() - 40.0), l.back.right() + 20.0, l.back.y + 27.0, 18.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.5, 0.5, 1.0)));

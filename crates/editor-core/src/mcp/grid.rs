@@ -128,9 +128,10 @@ pub fn zone_kind(k: &ZoneKind) -> String {
         ZoneKind::Transition { target_map, target_zone } => format!("transition -> {target_map}/{target_zone}"),
         ZoneKind::FishingSpot { rod } => format!("fishing spot (rod {})", if rod.is_empty() { "none" } else { rod }),
         ZoneKind::Ambience { sound, volume, fade } => format!("ambience {sound} {volume:.2} (fades over {fade} tiles)"),
-        ZoneKind::Encounter { monsters, difficulty, respawn } => {
+        ZoneKind::Encounter { monsters, difficulty, respawn, level } => {
             let list: Vec<String> = monsters.iter().map(|m| format!("{} x{}", m.character, m.count)).collect();
-            format!("encounter {} [{}] ({respawn:?})", difficulty.id(), list.join(", "))
+            let meant = if *level > 0 { format!(" for level {level} (encounter_difficulty rates it)") } else { String::new() };
+            format!("encounter {} [{}] ({respawn:?}){meant}", difficulty.id(), list.join(", "))
         }
         ZoneKind::WorldExit { world, place } => format!("world exit -> {world}/{place}"),
         ZoneKind::Trap { trap } => format!("trap {} (find DC {}, disarm DC {})", if trap.preset.is_empty() { "custom" } else { trap.preset.as_str() }, trap.detect_dc, trap.disarm_dc),

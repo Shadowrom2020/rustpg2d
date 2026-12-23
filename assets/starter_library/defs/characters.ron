@@ -83,7 +83,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/elder.png",
         moods: {
             "worried": "icons/portraits/elder_worried.png",
         },
@@ -970,7 +969,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/baker.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1119,7 +1117,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/innkeeper.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1304,7 +1301,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/herbalist.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1410,7 +1406,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/priest.png",
         stats: Some((
             template: "priest",
             name: "Priest",
@@ -1616,7 +1611,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/miller.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -1757,7 +1751,6 @@
             weapon: None,
             offhand: None,
         ),
-        portrait: "icons/portraits/fisher.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -2025,7 +2018,6 @@
             )),
             offhand: None,
         ),
-        portrait: "icons/portraits/blacksmith.png",
         stats: Some((
             template: "commoner",
             name: "Commoner",
@@ -38680,5 +38672,185 @@
             },
         )),
         level: 1,
+    ),
+    (
+        id: "tide_priestess",
+        name: "Tide Priestess",
+        race: "human",
+        speed: 60.0,
+        hitbox: (20.0, 12.0),
+        behavior: Static,
+        combatant: false,
+        hostile: false,
+        triggers: [
+            (
+                on: Interact,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "friend_chat",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: UseItem(
+                    item: "",
+                ),
+                conditions: [
+                    (
+                        cond: Script(
+                            function: "friend_takes_gifts",
+                        ),
+                        negate: false,
+                    ),
+                ],
+                actions: [
+                    RunScript(
+                        function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        shop: None,
+        appearance: (
+            model: "villager_f",
+            colors: {
+                "clothing": (70, 120, 150),
+                "hair": (196, 200, 206),
+                "skin": (222, 170, 132),
+            },
+            parts: {
+                "hair": "human_f_hair_long",
+            },
+        ),
+        equipment: (
+            clothing: Some((
+                item: "priest_robe",
+                count: 1,
+            )),
+            head: None,
+            body: None,
+            weapon: None,
+            offhand: None,
+        ),
+        stats: Some((
+            template: "priest",
+            name: "Priest",
+            abilities: (16, 10, 12, 13, 16, 13),
+            ac: 13,
+            hp: 38,
+            hit_dice: "7d8+7",
+            speed_ft: 30,
+            darkvision_ft: 0,
+            proficiencies: [
+                "medicine",
+                "perception",
+                "religion",
+            ],
+            languages: "Common plus one other language",
+            alignment: Neutral,
+            cr: "2",
+            xp: 450,
+            attacks: [
+                (
+                    name: "Mace",
+                    bonus: 5,
+                    dice: "1d6+3",
+                    damage_type: Some(Bludgeoning),
+                    reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d4",
+                            damage_type: Some(Radiant),
+                        ),
+                    ],
+                ),
+                (
+                    name: "Radiant Flame",
+                    bonus: 5,
+                    dice: "2d10",
+                    damage_type: Some(Radiant),
+                    range_ft: 60,
+                    long_ft: 60,
+                ),
+            ],
+            multiattack: 2,
+            creature_type: "humanoid (cleric)",
+            senses: "Passive Perception 15",
+            features: [
+                (
+                    kind: Action,
+                    name: "Multiattack",
+                    text: "The priest makes two attacks, using Mace or Radiant Flame in any combination.",
+                ),
+                (
+                    kind: Action,
+                    name: "Mace",
+                    text: "Melee Attack Roll: +5, reach 5 ft. Hit: 6 (1d6 + 3) Bludgeoning damage plus 5 (2d4) Radiant damage.",
+                ),
+                (
+                    kind: Action,
+                    name: "Radiant Flame",
+                    text: "Ranged Attack Roll: +5, range 60 ft. Hit: 11 (2d10) Radiant damage.",
+                ),
+                (
+                    kind: Action,
+                    name: "Spellcasting",
+                    text: "The priest casts one of the following spells, using Wisdom as the spellcasting ability (spell save DC 13): At Will: Light, Thaumaturgy 1/Day: Spirit Guardians",
+                ),
+                (
+                    kind: BonusAction,
+                    name: "Divine Aid (3/Day)",
+                    text: "The priest casts Bless, Dispel Magic, Healing Word, or Lesser Restoration, using the same spellcasting ability as Spellcasting.",
+                ),
+            ],
+            spellcasting: Some((
+                level: 5,
+                ability: Wis,
+                dc: 13,
+                attack: 5,
+                slots: [
+                    4,
+                    3,
+                    2,
+                ],
+                spells: [
+                    (
+                        spell: "light",
+                        level: 0,
+                        innate: true,
+                    ),
+                    (
+                        spell: "spirit-guardians",
+                        level: 3,
+                        innate: true,
+                        per_day: 1,
+                    ),
+                ],
+            )),
+            initiative: Some(0),
+            gear: [
+                "Chain Shirt",
+                "Holy Symbol",
+                "Mace",
+            ],
+        )),
+        class: Some((
+            class: "cleric",
+            subclass: "life",
+            picks: {
+                "cleric-ability-score-improvement-1": [
+                    "feat:ability-score-improvement",
+                    "ability:wis",
+                    "ability:wis",
+                ],
+                "divine-order": [
+                    "divine-order-thaumaturge",
+                ],
+            },
+        )),
+        level: 5,
     ),
 ]

@@ -86,12 +86,16 @@ impl Game {
         self.fight.as_mut()?.fighter_mut(who).map(|f| &mut f.fx)
     }
 
-    /// Someone's temporary hit points: the hero's are kept (`WorldState::temp_hp`: until used up
-    /// or a long rest), a character's are its fighter's.
+    /// Someone's temporary hit points: the hero's and a party member's are kept (`WorldState::temp_hp`,
+    /// `Companion::temp_hp`: until used up or a long rest, also outside fights and across maps, 0.44), any other
+    /// character's are its fighter's.
     pub(in crate::runtime) fn temp_hp_of(&self, who: Who) -> i32 {
         match who {
             Who::Player => self.world.temp_hp,
-            w => self.fx(w).temp_hp,
+            Who::Npc(uid) => match self.member_save_index(uid) {
+                Some(k) => self.world.companions[k].temp_hp,
+                None => self.fx(who).temp_hp,
+            },
         }
     }
 
@@ -99,11 +103,14 @@ impl Game {
     pub(in crate::runtime) fn gain_temp_hp(&mut self, who: Who, n: i32) {
         match who {
             Who::Player => self.world.temp_hp = self.world.temp_hp.max(n),
-            w => {
-                if let Some(x) = self.fx_mut(w) {
-                    x.temp_hp = x.temp_hp.max(n);
+            Who::Npc(uid) => match self.member_save_index(uid) {
+                Some(k) => self.world.companions[k].temp_hp = self.world.companions[k].temp_hp.max(n),
+                None => {
+                    if let Some(x) = self.fx_mut(who) {
+                        x.temp_hp = x.temp_hp.max(n);
+                    }
                 }
-            }
+            },
         }
     }
 
@@ -112,9 +119,14 @@ impl Game {
         if n <= 0 {
             return n;
         }
-        let temp = match who {
-            Who::Player => &mut self.world.temp_hp,
-            w => match self.fx_mut(w) {
+        let member = match who {
+            Who::Npc(uid) => self.member_save_index(uid),
+            Who::Player => None,
+        };
+        let temp = match (who, member) {
+            (Who::Player, _) => &mut self.world.temp_hp,
+            (_, Some(k)) => &mut self.world.companions[k].temp_hp,
+            (w, None) => match self.fx_mut(w) {
                 Some(x) => &mut x.temp_hp,
                 None => return n,
             },
@@ -155,7 +167,7 @@ impl Game {
     }
 
     /// The saved entry of party member `uid` (its index in `world.companions`).
-    fn member_save(&self, uid: u32) -> Option<usize> {
+    pub(in crate::runtime) fn member_save(&self, uid: u32) -> Option<usize> {
         let l = self.loaded.entities.iter().find(|e| e.uid == uid)?.companion.as_ref()?;
         self.world.companions.iter().position(|c| c.uid == l.uid && c.map == l.map)
     }
@@ -168,7 +180,7 @@ impl Game {
         Some(((max - spent).max(0), max))
     }
 
-    pub(super) fn who_abilities(&self, who: Who) -> crate::srd::Abilities {
+    pub(in crate::runtime) fn who_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who {
             Who::Player => self.world.abilities,
             w => self.who_block(w).map(|b| b.abilities).unwrap_or_default(),
@@ -279,12 +291,13 @@ impl Game {
     pub(super) fn class_act_ready(&self, who: Who, a: &ClassAct) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Err("No fight") };
         let t = &c.turn;
-        // Wild Shape: the hero's only; in the shape it leaves it (a bonus action).
+        // Wild Shape: the hero's and a party member's the player plays (0.44); in the shape it leaves it (a bonus action).
         if matches!(a.effect, ActEffect::Shape { .. }) {
-            if who != Who::Player {
-                return Err("Only the hero takes shapes");
+            let member = self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai) && self.loaded.entities[i].shape.is_none());
+            if who != Who::Player && !member {
+                return Err("Only the party takes shapes");
             }
-            if self.world.shape.is_some() {
+            if self.in_own_shape(who) {
                 return if t.bonus { Err("Bonus action used") } else { Ok(()) };
             }
         }
@@ -367,8 +380,8 @@ impl Game {
         match &a.effect {
             // (The beast is chosen in a window: the use and the action are spent then.)
             ActEffect::Shape { .. } => {
-                let back = self.world.shape.is_some();
-                self.wild_shape(&a)?;
+                let back = self.in_own_shape(me.who);
+                self.wild_shape(me.who, &a)?;
                 if back {
                     if let Some(c) = &mut self.fight {
                         c.turn.bonus = true;
@@ -630,15 +643,23 @@ impl Game {
     }
 
     /// A dragonborn's breath as a save action (SRD 5.2.1): its ancestry's damage type, a 15 ft
-    /// cone or a 30 ft line, the dice of its level, a DEX save against 8 + CON + proficiency.
+    /// cone or a 30 ft line, the dice of its level, a DEX save against 8 + CON + proficiency. The
+    /// breather's own: the hero's race, ancestry and level, a party member's (its definition's race,
+    /// the ancestry among its class's choices, its level), never the hero's for a member.
     fn breath_action(&self, who: Who, by_level: &[(u32, String)], line: bool) -> Option<crate::srd::StatAction> {
         use crate::skills::{Area, Shape};
         use crate::srd::DamageType as D;
-        let race = self.project.db.race_full(&self.world.player_race)?;
+        let (race, choices, level) = match who {
+            Who::Player => (self.world.player_race.clone(), self.world.choices.clone(), self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level())),
+            Who::Npc(uid) => {
+                let (race, picks) = self.member_race(uid)?;
+                (race.id.clone(), picks, self.who_traits(who).map_or(1, |t| t.level))
+            }
+        };
+        let race = self.project.db.race_full(&race)?;
         let choice = race.choices.iter().find(|c| c.kind == crate::races::ChoiceKind::Ancestry)?;
-        let pick = self.world.choices.get(&choice.id)?.first()?;
+        let pick = choices.get(&choice.id)?.first()?;
         let t = choice.grants.get(pick).and_then(|t| D::parse(t))?;
-        let level = self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level());
         let dice = crate::skills::dice_at(by_level, level)?.to_string();
         let (area, save) = if line { (Area { shape: Shape::Line, feet: 30 }, Ability::Dex) } else { (Area { shape: Shape::Cone, feet: 15 }, Ability::Dex) };
         let dc = 8 + self.who_mod(who, Ability::Con) + crate::srd::abilities::proficiency_bonus(level);
@@ -670,14 +691,15 @@ impl Game {
         }
     }
 
-    /// The hero's class actions for the action bar outside fights, with why one can't be used now.
-    pub(in crate::runtime) fn class_acts_outside(&self) -> Vec<(ClassAct, Option<&'static str>)> {
-        self.class_acts(Who::Player)
+    /// The class actions of `who` (the hero, a party member who acts: [`Game::actor`]) for the action bar outside
+    /// fights, with why one can't be used now.
+    pub(in crate::runtime) fn class_acts_outside(&self, who: Who) -> Vec<(ClassAct, Option<&'static str>)> {
+        self.class_acts(who)
             .into_iter()
             .map(|a| {
                 let why = if !Self::works_outside(&a.effect) {
                     Some("Only in a fight")
-                } else if !a.resource.is_empty() && self.uses(Who::Player, &a.resource).is_none_or(|(left, _)| left < a.spend.max(1) as i32) {
+                } else if !a.resource.is_empty() && self.uses(who, &a.resource).is_none_or(|(left, _)| left < a.spend.max(1) as i32) {
                     Some("No uses left")
                 } else {
                     None
@@ -687,16 +709,20 @@ impl Game {
             .collect()
     }
 
-    /// Uses the hero's class action `id` outside a fight (the action bar, a favorite): a use of
-    /// its resource, no action. Lay on Hands with companions around asks whom first.
-    pub(in crate::runtime) fn use_class_act_outside(&mut self, id: &str) -> Result<(), &'static str> {
+    /// `who` uses its class action `id` outside a fight (the action bar, a favorite): a use of its resource, no
+    /// action. Lay on Hands with companions around asks whom first (the hero among them when a member lays hands).
+    pub(in crate::runtime) fn use_class_act_outside(&mut self, who: Who, id: &str) -> Result<(), &'static str> {
         if self.fight.is_some() {
             return Err("In a fight: use the action bar");
         }
-        let (a, why) = self.class_acts_outside().into_iter().find(|(a, _)| a.id == id).ok_or("No such class action")?;
+        let (a, why) = self.class_acts_outside(who).into_iter().find(|(a, _)| a.id == id).ok_or("No such class action")?;
         // (Wild Shape: leaving the shape needs no use.)
-        if matches!(a.effect, ActEffect::Shape { .. }) && self.world.shape.is_some() {
-            return self.wild_shape(&a);
+        let shaped = match who {
+            Who::Player => self.world.shape.is_some(),
+            Who::Npc(_) => self.member_shape(who).is_some(),
+        };
+        if matches!(a.effect, ActEffect::Shape { .. }) && shaped {
+            return self.wild_shape(who, &a);
         }
         if let Some(why) = why {
             return Err(why);
@@ -705,25 +731,28 @@ impl Game {
         let act_name = crate::lang::tr(&a.name);
         match &a.effect {
             ActEffect::HealPool => {
-                if self.start_heal_pick(crate::runtime::healing::HealSource::ClassAct(id.to_string())) {
+                if self.start_heal_pick_by(who, crate::runtime::healing::HealSource::ClassAct(id.to_string())) {
                     return Ok(());
                 }
-                return self.class_heal_outside(id, Who::Player);
+                return self.class_heal_outside(id, who, who);
             }
             ActEffect::Heal { dice, per_level } => {
-                if self.hp() >= self.player_max_hp() {
+                let (hp, max) = self.who_hp(who);
+                if hp >= max {
                     return Err("Not hurt");
                 }
                 let n = roll_or_zero(dice) + per_level * level;
-                self.combat_heal(Who::Player, n);
+                self.combat_heal(who, n);
                 self.ui.toast(format!("{act_name} +{n}"));
             }
             ActEffect::HealAllies { feet, per_level } => {
                 let mut pool = per_level * level;
                 let ts = self.ts();
                 let reach = *feet as f32 / 5.0 * ts;
+                let at = self.who_pos(who);
                 let mut allies = vec![Who::Player];
-                allies.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && e.body.pos.distance(self.player.pos) <= reach).map(|e| Who::Npc(e.uid)));
+                allies.retain(|w| self.who_pos(*w).distance(at) <= reach);
+                allies.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && e.body.pos.distance(at) <= reach).map(|e| Who::Npc(e.uid)));
                 allies.sort_by_key(|w| self.who_hp(*w).0);
                 let mut healed = 0;
                 for w in allies {
@@ -741,38 +770,40 @@ impl Game {
                 self.ui.toast(format!("{act_name} +{healed}"));
             }
             // (The beast is chosen in the action bar's list: the use is spent then.)
-            ActEffect::Shape { .. } => return self.wild_shape(&a),
+            ActEffect::Shape { .. } => return self.wild_shape(who, &a),
             ActEffect::Boon { buff, rounds } => {
-                conditions::apply_buff(&mut self.world.effects, buff.clone(), (*rounds).max(1) as f32 * conditions::ROUND, &a.id);
+                if let Some(l) = self.who_conditions_mut(who) {
+                    conditions::apply_buff(l, buff.clone(), (*rounds).max(1) as f32 * conditions::ROUND, &a.id);
+                }
                 self.ui.toast(act_name.to_string());
             }
             ActEffect::Script { function } => {
                 self.sync_script_player();
-                let t = self.player_tile();
-                let args = vec![rhai::Dynamic::from("player".to_string()), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5)];
+                let t = self.who_tile(who);
+                let key = if who == Who::Player { "player".to_string() } else { self.who_key(who) };
+                let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5)];
                 let actions = self.scripts.call_args(&mut self.world, function, args, None);
                 self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
             }
             _ => return Err("Only in a fight"),
         }
         if !a.resource.is_empty() {
-            self.spend(Who::Player, &a.resource, a.spend.max(1) as i32);
+            self.spend(who, &a.resource, a.spend.max(1) as i32);
         }
         Ok(())
     }
 
-    /// Lay on Hands outside a fight on `target` (the hero or a companion): as much as it lacks,
-    /// from the pool.
-    pub(in crate::runtime) fn class_heal_outside(&mut self, id: &str, target: Who) -> Result<(), &'static str> {
-        let a = self.class_acts(Who::Player).into_iter().find(|a| a.id == id).ok_or("No such class action")?;
+    /// Lay on Hands of `by` outside a fight on `target` (the hero or a companion): as much as it lacks, from the pool.
+    pub(in crate::runtime) fn class_heal_outside(&mut self, id: &str, by: Who, target: Who) -> Result<(), &'static str> {
+        let a = self.class_acts(by).into_iter().find(|a| a.id == id).ok_or("No such class action")?;
         let (hp, max) = self.who_hp(target);
-        let pool = self.uses(Who::Player, &a.resource).map_or(0, |u| u.0);
+        let pool = self.uses(by, &a.resource).map_or(0, |u| u.0);
         let n = (max - hp).clamp(0, pool);
         if n == 0 {
             return Err(if pool == 0 { "No uses left" } else { "Not hurt" });
         }
         self.combat_heal(target, n);
-        self.spend(Who::Player, &a.resource, n);
+        self.spend(by, &a.resource, n);
         self.ui.toast(format!("{} > {} +{n}", crate::lang::tr(&a.name), self.who_name(target)));
         Ok(())
     }
@@ -1117,10 +1148,10 @@ impl Game {
                 }
                 None => (false, String::new()),
             };
-            // A diseased bite: a failed save (or the hit, without one) infects the hero.
-            if !r.disease.is_empty() && !saved && target == Who::Player {
+            // A diseased bite: a failed save (or the hit, without one) infects the hero or a party member (0.44).
+            if !r.disease.is_empty() && !saved {
                 if let Some(def) = self.project.db.disease(&r.disease).cloned() {
-                    self.catch_disease(&def);
+                    self.catch_disease(target, &def);
                 }
                 if r.save.is_some() && r.dice.is_empty() && r.condition.is_none() {
                     self.fight_log(format!("{tname}: {save_text}"));

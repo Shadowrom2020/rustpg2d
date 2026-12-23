@@ -91,10 +91,10 @@ impl Game {
         let defs: Vec<VisitorDef> = self.visitor_defs().iter().filter(|v| v.home != map && v.inst.schedule.iter().any(|s| s.map == map)).cloned().collect();
         let mut out = Vec::new();
         for (k, v) in defs.into_iter().enumerate() {
-            // Companions follow the player instead; a stopped schedule keeps it at home; a hidden
+            // Companions follow the player instead (and who waits for the party stands where it waits); a stopped schedule keeps it at home; a hidden
             // character (placed inactive, or switched off) doesn't visit either.
             let st = self.world.entity_state(&v.home, v.inst.uid);
-            if self.world.is_companion(&v.home, v.inst.uid) || !visits(st, v.inst.active) {
+            if self.world.with_party(&v.home, v.inst.uid) || self.world.waits_away(&v.home, v.inst.uid) || !visits(st, v.inst.active) {
                 continue;
             }
             let mut rt = self.build_placed(&v.home, &v.inst);
@@ -104,6 +104,30 @@ impl Game {
             out.push(rt);
         }
         out
+    }
+
+    /// Character `i`, placed on `home` as `uid` and just out of the party on this other map, is a visitor here again
+    /// when its schedule has stops on this map (and it would visit): it goes on from where it stands to the stop of
+    /// the hour (or out through the door to it). False, nothing changed, when its schedule doesn't bring it here.
+    pub(super) fn visitor_again(&mut self, i: usize, home: &str, uid: u32) -> bool {
+        let here = self.loaded.map.name.clone();
+        let Some(v) = self.visitor_defs().iter().find(|v| v.home == home && v.inst.uid == uid && v.inst.schedule.iter().any(|s| s.map == here)).cloned() else { return false };
+        if !visits(self.world.entity_state(home, uid), v.inst.active) {
+            return false;
+        }
+        let (pos, facing) = (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.facing);
+        let mut rt = self.build_placed(home, &v.inst);
+        // (A uid of its own among the visitors here: those of the next visit are counted again when the map is entered.)
+        rt.uid = self.loaded.entities.iter().filter(|e| (VISITOR_UID_BASE..crate::state::FURNITURE_UID_BASE).contains(&e.uid)).map(|e| e.uid + 1).max().unwrap_or(VISITOR_UID_BASE);
+        rt.patrol = None;
+        rt.visitor = Some(Box::new(Visitor { map: home.to_string(), uid, triggers: v.inst.triggers.clone() }));
+        (rt.body.pos, rt.body.facing, rt.home, rt.active, rt.away) = (pos, facing, pos, !rt.hidden, false);
+        if let Some(s) = &mut rt.schedule {
+            (s.current, s.arrived, s.elsewhere) = (None, false, false);
+        }
+        self.loaded.entities[i] = rt;
+        self.occupy(i);
+        true
     }
 
     /// Puts character `i` at its current stop right away (entering a map), or out of sight

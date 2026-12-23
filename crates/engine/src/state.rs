@@ -337,6 +337,30 @@ pub struct WorldState {
     /// lies on the ground (`dropped`, as left-behind loot).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub corpses: BTreeMap<String, Vec<Corpse>>,
+    /// The party members who died (0.44), in the order they died: no members any more (the party's size, the
+    /// experience, the lead), but who they were is kept, for the magic that brings them back, with or without their body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dead: Vec<DeadMember>,
+    /// Characters waiting for the party away from where they are placed (0.44): sent by a script (`wait_at`), or a
+    /// member of the player's own who left the party where it stood. Each stands there (its schedule off) until it
+    /// joins again.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub waiting: Vec<Waiting>,
+    /// The party members the player made on the step *Your party* (0.44): each a character definition of the
+    /// game's own, placed nowhere (its key is `@own:N`, [`OWN_MAP`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub own_members: Vec<OwnMember>,
+    /// `wait_at(target, map, spawn)` of scripts: the game sends the character there once the script is done; not saved.
+    #[serde(skip)]
+    pub wait_asks: Vec<WaitAsk>,
+    /// Seconds of play as the short limits of revival magic count them (Revivify's minute, 0.44): the real seconds
+    /// played outside fights, six a round in one.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub play_clock: f64,
+    /// `revive(name, hp)` of scripts: the dead members' names and hit points (0 = all) the game brings back once the
+    /// script is done; not saved.
+    #[serde(skip)]
+    pub revive_asks: Vec<(String, i32)>,
     /// The places of world maps discovered in play, by world map (places known from the start
     /// aren't listed).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -576,6 +600,30 @@ pub struct WorldState {
     /// Characters following the player, in the order they joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<Companion>,
+    /// The party member who leads outside fights (0.44): its key `map:uid` (where it is placed, as
+    /// [`WorldState::member_key`] writes it); "" = the hero. A member who leaves the party, dies or goes down hands
+    /// the lead back to the hero.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub leader: String,
+    /// The party's formation (0.44): the one it walks in and the player's two own ones (`formation.rs`).
+    #[serde(default, skip_serializing_if = "crate::formation::PartyFormation::is_default")]
+    pub formation: crate::formation::PartyFormation,
+    /// The leader's name, stat block and conditions for the checks made for the party ([`WorldState::lead_check`]):
+    /// set by the game every frame outside fights while a member who leads is on the map, else `None` (the hero's
+    /// own); not saved.
+    #[serde(skip)]
+    pub leading: Option<Leading>,
+    /// A script asked to walk one of the party alone (`walk_alone(name)`: "player" = the hero) or the whole party
+    /// again (`walk_together()`: ""): the game takes it in its next frame (`runtime/walking.rs`); not saved.
+    #[serde(skip)]
+    pub walk_request: Option<String>,
+    /// The name of the party member who set the running event off, as players read it (`{speaker}`, 0.44): the game
+    /// sets it for each action it runs; "" = the hero (or nobody in particular). Not saved.
+    #[serde(skip)]
+    pub speaker: String,
+    /// That member's sex (`{speaker:sir|madam}`); None = the hero's. Not saved.
+    #[serde(skip)]
+    pub speaker_sex: Option<Sex>,
     /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
     /// variables (a text variable wins over a number variable of the same name).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -602,6 +650,17 @@ pub struct WorldState {
     pub npc_spells: BTreeMap<String, Vec<String>>,
 }
 
+/// The party member who leads, as the checks made for the party need it (`WorldState::leading`).
+#[derive(Clone, Debug, Default)]
+pub struct Leading {
+    /// The name the roll log says ("Dagny: Persuasion").
+    pub name: String,
+    /// Its scores, proficiencies and level.
+    pub block: crate::srd::StatBlock,
+    /// Its conditions (poisoned, frightened…: disadvantage, as on the hero's checks).
+    pub effects: Vec<crate::srd::ActiveCondition>,
+}
+
 /// A placed character that follows the player from map to map. Its look, items and triggers
 /// come from where it is placed (`map`, `uid`); dismissed, it goes back there.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -624,9 +683,6 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// In fights the AI plays its turns (else the player does).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub ai: bool,
     /// A party member with a class: its class (choices), experience, level and HP rolls (as the
     /// hero's; `None` = its definition's class at its level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -659,12 +715,47 @@ pub struct Companion {
     /// The magic items it is attuned to (item ids, at most three).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attuned: Vec<String>,
-    /// Dead since this game hour (`DownRule::Dead`; revival spells bring it back).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dead_at: Option<f64>,
     /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_at: Option<f64>,
+    /// In a beast's shape by its Wild Shape (0.44), as the hero's `WorldState::shape`: the same party member (its
+    /// place, bag, gear and turns) played with the beast's stat block; `abilities` are its own INT, WIS and CHA kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<HeroShape>,
+    /// It holds Heroic Inspiration (SRD 5.2.1, as the hero's `WorldState::heroic_inspiration`; a human's at a long
+    /// rest), and the player armed it (the option *Keep it*; with *Auto* it is spent by itself).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration_armed: bool,
+    /// Tactical Master: the property its attacks use instead of their weapon's mastery (Push, Sap or Slow), as the
+    /// hero's `WorldState::tactical_mastery`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tactical_mastery: Option<crate::defs::Mastery>,
+    /// The hit dice it spent since its last long rest, by their sides (d10 -> 2), as the hero's `hit_dice_spent`
+    /// (0.44): short rests spend them, a long rest gives them all back.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub hit_dice_spent: BTreeMap<u32, u32>,
+    /// Its temporary hit points (SRD 5.2.1, as the hero's `WorldState::temp_hp`): lost before hit points, gone after a
+    /// long rest.
+    #[serde(default, skip_serializing_if = "is_zero_i32")]
+    pub temp_hp: i32,
+    /// Its conditions (poisoned, exhaustion…) and ongoing damage or healing, as the hero's `WorldState::effects`,
+    /// carried from map to map and saved (0.44; before, a map change or a loaded game ended them).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effects: Vec<crate::srd::ActiveCondition>,
+    /// The poison on its weapon or ammunition, as the hero's `WorldState::coating`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coating: Option<crate::srd::poisons::Coating>,
+    /// Its own food and water of the day and its march (the survival rules, as the hero's `WorldState::survival`).
+    #[serde(default, skip_serializing_if = "is_default_survival")]
+    pub survival: crate::srd::survival::Survival,
+    /// The magical contagions it caught (incubating or sick), as the hero's `WorldState::diseases` (0.44).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub diseases: Vec<crate::diseases::ActiveDisease>,
+    /// Contagions it can't catch again until then (id: game hours), as the hero's `WorldState::immune_until`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub immune_until: BTreeMap<String, f64>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -870,7 +961,117 @@ pub struct Corpse {
     /// What it wore when it fell (drawn on it while the corpse still holds it).
     #[serde(skip_serializing_if = "Equipment::is_empty")]
     pub worn: Equipment,
+    /// A dead party member's body (0.44): its key in [`WorldState::dead`] ("" = anyone else's corpse). The corpse
+    /// holds the body itself as an item ([`body_item`]): taken, the body is carried.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub member: String,
 }
+
+/// The map name of the members the player made (`WorldState::own_members`): they are placed nowhere, and their key
+/// is `@own:N` as a placed member's is `map:uid`.
+pub const OWN_MAP: &str = "@own";
+
+/// The id of the character definition of the player's own member `uid` (the game's own, in no project's files).
+pub fn own_def_id(uid: u32) -> String {
+    format!("_own_member_{uid}")
+}
+
+/// A character waiting for the party away from its place (`WorldState::waiting`, 0.44).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Waiting {
+    /// Where it is placed and its uid there ([`OWN_MAP`] for a member the player made).
+    pub map: String,
+    pub uid: u32,
+    /// Its name (scripts address it by name).
+    pub name: String,
+    /// The map it waits on, and the spawn point there ("" = at `pos`).
+    pub at_map: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub spawn: String,
+    /// Where it stands (world pixels), when it waits where it left rather than at a spawn point.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pos: Option<[f32; 2]>,
+}
+
+/// A party member the player made (`WorldState::own_members`, 0.44): its definition, made from the creator's choices
+/// (its alignment is its stat block's, its feats are among its class's choices), and what else the creator chose that
+/// a definition doesn't hold.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct OwnMember {
+    pub uid: u32,
+    pub def: crate::defs::CharacterDef,
+    /// Its background (`backgrounds::BackgroundDef`; "" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub background: String,
+    /// The god it worships (`gods::GodDef`; "" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub god: String,
+}
+
+/// A script's `wait_at` (`WorldState::wait_asks`): who (a name, "self" with the script's owner) and where.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WaitAsk {
+    pub target: String,
+    pub owner: Option<u32>,
+    pub map: String,
+    pub spawn: String,
+}
+
+/// A party member who died (`WorldState::dead`, 0.44): its record as a member (class, level, experience, choices,
+/// spells), when it died, what its body weighs, and what the body holds while someone carries it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct DeadMember {
+    /// Who it was: its record as it was a member (its key is `map:uid`, [`WorldState::member_key`]).
+    pub member: Companion,
+    /// Its definition (its look and size).
+    pub def: String,
+    /// The name players read (its shown name as it died; the record's `name` is the one scripts use).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub shown: String,
+    /// When it died: game hours ([`WorldState::total_hours`]) and seconds of play ([`WorldState::play_clock`]).
+    pub at: f64,
+    pub play_at: f64,
+    /// Pounds the body weighs (its definition's own weight, else by its size).
+    pub weight: f32,
+    /// Game hours its body has lain on the ground so far (a corpse's time runs only while it lies).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub lain: f64,
+    /// While the body is carried: what it still held (it lies with it again when laid down) and which of it it wore.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub things: Vec<ItemStack>,
+    #[serde(skip_serializing_if = "Equipment::is_empty")]
+    pub worn: Equipment,
+    /// The map it died on and its runtime uid there, while its corpse is the one it left there (brought back on that
+    /// map it is that entity again, in a fight it fell in too); not saved.
+    #[serde(skip)]
+    pub rt: Option<(String, u32)>,
+}
+
+impl DeadMember {
+    /// Its key: where it is placed (`map:uid`).
+    pub fn key(&self) -> String {
+        WorldState::member_key(&self.member.map, self.member.uid)
+    }
+}
+
+/// The id of the item a dead member's body is while it is carried (an item the game makes, in no project's
+/// definitions): `body:` and the member's key.
+pub fn body_item(key: &str) -> String {
+    format!("{BODY_PREFIX}{key}")
+}
+
+/// The member's key of a body item's id (None: no body).
+pub fn body_of(item: &str) -> Option<&str> {
+    item.strip_prefix(BODY_PREFIX)
+}
+
+const BODY_PREFIX: &str = "body:";
 
 /// The player character's sex (for dialogs, conditions and scripts).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -970,6 +1171,35 @@ impl WorldState {
     /// The placed character `uid` of `map` follows the player.
     pub fn is_companion(&self, map: &str, uid: u32) -> bool {
         self.companions.iter().any(|c| c.uid == uid && c.map == map)
+    }
+
+    /// The placed character `uid` of `map` is no longer where it is placed: it follows the player, or it died as a
+    /// party member (0.44: it stays away until it is brought back).
+    pub fn with_party(&self, map: &str, uid: u32) -> bool {
+        self.is_companion(map, uid) || self.dead.iter().any(|d| d.member.uid == uid && d.member.map == map)
+    }
+
+    /// The placed character `uid` of `map` waits for the party somewhere else than where it is placed (0.44, `wait_at`).
+    pub fn waits_away(&self, map: &str, uid: u32) -> bool {
+        self.waiting.iter().any(|w| w.map == map && w.uid == uid)
+    }
+
+    /// The waiting character of that name (scripts' names, any case).
+    pub fn waiting_named(&self, name: &str) -> Option<&Waiting> {
+        let name = name.trim();
+        self.waiting.iter().find(|w| !name.is_empty() && w.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The member the player made of that name (any case).
+    pub fn own_named(&self, name: &str) -> Option<&OwnMember> {
+        let name = name.trim();
+        self.own_members.iter().find(|m| !name.is_empty() && m.def.name.eq_ignore_ascii_case(name))
+    }
+
+    /// The dead party member of that name (scripts' names, any case).
+    pub fn dead_named(&self, name: &str) -> Option<&DeadMember> {
+        let name = name.trim();
+        self.dead.iter().find(|d| !name.is_empty() && d.member.name.eq_ignore_ascii_case(name))
     }
 
     /// The spells the character placed as `uid` on `map` has learned.
@@ -1185,14 +1415,21 @@ impl WorldState {
     /// whether it fails on its own (blinded or in darkness and looking, stunned and dodging); who
     /// helps.
     fn check_terms(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode) -> (crate::srd::Mode, bool, Option<String>) {
+        self.terms_of(spec, mode, &self.effects, None)
+    }
+
+    /// [`WorldState::check_terms`] for the hero (`lead` None) or the member who leads (its `effects` and name; the
+    /// hero's armor training doesn't count for it, and it doesn't help itself).
+    pub fn terms_of(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode, effects: &[crate::srd::ActiveCondition], lead: Option<&str>) -> (crate::srd::Mode, bool, Option<String>) {
+        let hero = lead.is_none();
         use crate::srd::check::Sight;
         let save = spec.save;
-        let rules = crate::srd::conditions::rules(&self.effects);
+        let rules = crate::srd::conditions::rules(effects);
         let dex = spec.ability == crate::srd::Ability::Dex;
         let mut disadvantage = if save { rules.save_disadvantage || (dex && rules.dex_save_disadvantage) } else { rules.check_disadvantage };
         // Armor: untrained gives disadvantage on STR and DEX; some armor on Stealth.
         let str_dex = dex || spec.ability == crate::srd::Ability::Str;
-        disadvantage |= (self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth");
+        disadvantage |= hero && ((self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth"));
         // Looking in dim light (lightly obscured): disadvantage; in darkness the check fails.
         let sight = !save && crate::srd::conditions::needs_sight(&spec.proficiency);
         disadvantage |= sight && self.training.sight == Sight::Dim;
@@ -1203,6 +1440,9 @@ impl WorldState {
         }
         // A companion who knows the skill helps (working together): advantage.
         let helper = if save || spec.proficiency.is_empty() { None } else { self.training.help.get(&spec.proficiency).cloned() };
+        // (Nobody helps themselves: the helpers of the frame before the lead changed may still name the one rolling.)
+        let me = lead.unwrap_or(self.player_name.as_str());
+        let helper = helper.filter(|h| h != me);
         if helper.is_some() {
             mode = mode.combine(crate::srd::Mode::Advantage);
         }
@@ -1242,12 +1482,148 @@ impl WorldState {
             eprintln!("[rules] contest: '{theirs}' is no check");
             return false;
         };
-        let Some(ours) = self.check(what, them.total as i32 + 1, crate::srd::Mode::Normal, false) else { return false };
+        let Some(ours) = self.lead_check(what, them.total as i32 + 1, crate::srd::Mode::Normal) else { return false };
         them.dc = 0;
         them.success = None;
         self.log_roll(them);
         // (`success` is false too when the check fails on its own: looking in darkness.)
         ours.success == Some(true)
+    }
+
+    /// The key a party member is known by (`leader`, the level-up window's `who`): where it is placed.
+    pub fn member_key(map: &str, uid: u32) -> String {
+        format!("{map}:{uid}")
+    }
+
+    /// The name of the one who leads, as scripts address it: "player" for the hero, else the member's.
+    pub fn leader_name(&self) -> String {
+        self.companions.iter().find(|c| !self.leader.is_empty() && Self::member_key(&c.map, c.uid) == self.leader).map_or_else(|| "player".to_string(), |c| c.name.clone())
+    }
+
+    /// The leader's name as players read it (`{leader}`): the hero's, else the leading member's.
+    pub fn leader_shown(&self) -> String {
+        if self.leader.is_empty() {
+            return self.player_name.clone();
+        }
+        match &self.leading {
+            Some(l) => l.name.clone(),
+            None => self.leader_name(),
+        }
+    }
+
+    /// The hero leads (again).
+    pub fn hero_leads(&mut self) {
+        self.leader.clear();
+        self.leading = None;
+    }
+
+    /// The scores, proficiencies and level of the member who leads, for a roll.
+    fn lead_roller<'a>(lead: &'a Leading, profs: &'a BTreeSet<String>) -> crate::srd::check::Roller<'a> {
+        crate::srd::check::Roller { abilities: &lead.block.abilities, proficiencies: profs, level: lead.block.proficiency_level(), training: None }
+    }
+
+    fn lead_profs(lead: &Leading) -> BTreeSet<String> {
+        lead.block.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()
+    }
+
+    /// The leader's roll of `spec` against `dc` (0: none): its conditions, the light, the travel pace and a helper
+    /// (the hero or another member) as on the hero's checks; the line names it. Not logged.
+    fn lead_roll(&self, lead: &Leading, spec: &crate::srd::Spec, dc: i32, mode: crate::srd::Mode) -> crate::srd::RollRecord {
+        let (mode, fails, helper) = self.terms_of(spec, mode, &lead.effects, Some(&lead.name));
+        let pen = crate::srd::conditions::d20_penalty(&lead.effects);
+        let profs = Self::lead_profs(lead);
+        let mut rec = spec.roll(&Self::lead_roller(lead, &profs), dc + pen, mode);
+        if pen != 0 {
+            (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
+        }
+        rec.label = format!("{}: {}", lead.name, rec.label);
+        if let Some(h) = &helper {
+            rec.label = format!("{} ({h} helps)", rec.label);
+        }
+        if fails {
+            rec.success = Some(false);
+            rec.dice = "fails (condition)".into();
+            rec.natural = 0;
+            rec.total = 0;
+        }
+        rec
+    }
+
+    /// An ability check made for the party outside fights (a dialog's, a script's, a lock's, a trap's, a search's):
+    /// the leader's (its stat block; the roll log names it) when a member leads, else the hero's
+    /// ([`WorldState::check`]). Saving throws stay everyone's own.
+    pub fn lead_check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode) -> Option<crate::srd::RollRecord> {
+        let Some(lead) = self.leading.clone() else { return self.check(what, dc, mode, false) };
+        self.check_as(&lead, what, dc, mode, false)
+    }
+
+    /// A check (`save`: a saving throw) of `what` made by party member `lead` (its stat block, its conditions; the roll
+    /// log names it), as [`WorldState::lead_check`] makes the leader's: an event a member set off (0.44).
+    pub fn check_as(&mut self, lead: &Leading, what: &str, dc: i32, mode: crate::srd::Mode, save: bool) -> Option<crate::srd::RollRecord> {
+        let Some(spec) = crate::srd::Spec::parse(what, save) else {
+            eprintln!("[rules] '{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
+            return None;
+        };
+        let rec = self.lead_roll(lead, &spec, dc, mode);
+        self.last_check = Some(rec.clone());
+        self.log_roll(rec.clone());
+        Some(rec)
+    }
+
+    /// [`WorldState::roll_check`] by the one who leads (a search).
+    pub fn lead_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
+        let Some(lead) = self.leading.clone() else { return self.roll_check(what) };
+        let spec = crate::srd::Spec::parse(what, false)?;
+        let mut rec = self.lead_roll(&lead, &spec, 0, crate::srd::Mode::Normal);
+        rec.success = None;
+        self.log_roll(rec.clone());
+        Some(rec)
+    }
+
+    /// [`WorldState::passive`] of the one who leads.
+    pub fn lead_passive(&self, what: &str) -> Option<i64> {
+        let Some(lead) = &self.leading else { return self.passive(what) };
+        self.passive_as(lead, what)
+    }
+
+    /// [`WorldState::passive`] of party member `lead`.
+    pub fn passive_as(&self, lead: &Leading, what: &str) -> Option<i64> {
+        let spec = crate::srd::Spec::parse(what, false)?;
+        let (mode, fails, _) = self.terms_of(&spec, crate::srd::Mode::Normal, &lead.effects, Some(&lead.name));
+        if fails {
+            return Some(0);
+        }
+        let profs = Self::lead_profs(lead);
+        Some(crate::srd::check::passive_value(spec.modifier(&Self::lead_roller(lead, &profs)), mode))
+    }
+
+    /// [`WorldState::check_bonus`] of the one who leads (an ability check's; saving throws are the hero's).
+    pub fn lead_bonus(&self, what: &str, save: bool) -> Option<i64> {
+        match &self.leading {
+            Some(lead) if !save => Self::bonus_as(lead, what, false),
+            _ => self.check_bonus(what, save),
+        }
+    }
+
+    /// [`WorldState::check_bonus`] of party member `lead` (`save`: its saving throw's).
+    pub fn bonus_as(lead: &Leading, what: &str, save: bool) -> Option<i64> {
+        let spec = crate::srd::Spec::parse(what, save)?;
+        let profs = Self::lead_profs(lead);
+        Some(spec.modifier(&Self::lead_roller(lead, &profs)))
+    }
+
+    /// [`WorldState::is_proficient`] of the one who leads (skills and tools; saving throws are the hero's).
+    pub fn lead_proficient(&self, what: &str) -> bool {
+        let id = crate::srd::abilities::proficiency_id(what);
+        match &self.leading {
+            Some(lead) if !id.starts_with("save:") => Self::lead_profs(lead).contains(&id),
+            _ => self.is_proficient(what),
+        }
+    }
+
+    /// [`WorldState::is_proficient`] of party member `lead` (skills, tools and saving throws its stat block lists).
+    pub fn proficient_as(lead: &Leading, what: &str) -> bool {
+        Self::lead_profs(lead).contains(&crate::srd::abilities::proficiency_id(what))
     }
 
     /// Rolls the hero's check of `what` without a DC (a search): the conditions, light and help
@@ -1319,7 +1695,10 @@ impl WorldState {
     }
 
     /// Fills in text placeholders (dialogs, choices, quest texts):
-    /// `{player}` = the player's name, `{his|her}` = the first word for a male player, the
+    /// `{player}` = the player's name, `{leader}` = the name of the one who leads the party (the hero's unless a
+    /// member leads), `{speaker}` = the name of whoever set the event off (a party member who talks, else the hero's),
+    /// `{speaker:sir|madam}` = the first word when that one is male, the second when female (0.44),
+    /// `{his|her}` = the first word for a male player, the
     /// second for a female one, `{name}` = the value of variable `name`, `{key:confirm}` = the key
     /// of an action (any action id; `interact` = confirm), `{item:coin}` = how
     /// many of an item the player has. Anything else in
@@ -1342,12 +1721,21 @@ impl WorldState {
             let ident = !inner.is_empty() && inner.chars().all(|c| c.is_alphanumeric() || c == '_');
             if inner == "player" {
                 out.push_str(&self.player_name);
+            } else if inner == "speaker" {
+                // (Who set the event off: a party member, else the hero.)
+                out.push_str(if self.speaker.is_empty() { &self.player_name } else { &self.speaker });
+            } else if inner == "leader" {
+                out.push_str(&self.leader_shown());
             } else if let Some(item) = inner.strip_prefix("item:") {
                 // {item:coin}: how many the player has.
                 out.push_str(&self.inventory.count(item.trim()).to_string());
             } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::hints::key_text) {
                 // {key:confirm}: the key ("E") for it.
                 out.push_str(&key);
+            } else if let Some(pair) = inner.strip_prefix("speaker:").filter(|p| p.contains('|') && !p.contains('{')) {
+                // {speaker:sir|madam}: by the sex of whoever set the event off (a party member, else the hero).
+                let (m, f) = pair.split_once('|').unwrap_or((pair, ""));
+                out.push_str(if self.speaker_sex.unwrap_or(self.player_sex) == Sex::Female { f } else { m });
             } else if inner.contains('|') && !inner.contains('{') {
                 let mut parts = inner.splitn(2, '|');
                 let (m, f) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
@@ -1599,6 +1987,25 @@ impl WorldState {
 
 #[cfg(test)]
 mod tests {
+
+    /// `{speaker}` is the party member who set the event off, else the hero's name; `{player}` stays the hero's.
+    #[test]
+    fn speaker_is_who_set_the_event_off() {
+        let mut w = WorldState { player_name: "Alex".into(), ..Default::default() };
+        assert_eq!(w.expand_text("{speaker} and {player}"), "Alex and Alex");
+        w.speaker = "Fenwick".into();
+        assert_eq!(w.expand_text("{speaker} and {player}"), "Fenwick and Alex");
+    }
+
+    /// `{speaker:sir|madam}` follows the speaker's sex, `{sir|madam}` stays the hero's.
+    #[test]
+    fn speaker_words_follow_the_speakers_sex() {
+        let mut w = WorldState { player_name: "Alex".into(), player_sex: Sex::Male, ..Default::default() };
+        assert_eq!(w.expand_text("{speaker:sir|madam}, {sir|madam}"), "sir, sir");
+        w.speaker = "Edda".into();
+        w.speaker_sex = Some(Sex::Female);
+        assert_eq!(w.expand_text("Halt, {speaker}! {speaker:sir|ma'am}, {sir|madam}"), "Halt, Edda! ma'am, sir");
+    }
 
     /// The smallest save this version reads (`tests/fixtures/saves/minimal.ron`: its layout and
     /// only the fields without a default) loads with everything else from the defaults; written
@@ -1963,7 +2370,7 @@ mod tests {
         assert!(!old.contains("companions"));
         assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { ai: false, map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
+        w.companions.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));

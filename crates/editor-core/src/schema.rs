@@ -76,6 +76,7 @@ const LEFT_OUT_DEFAULTS: &[(&str, &str, Defaulted)] = &[
     ("ProjectConfig", "eight_facings", Defaulted::Bool(true)),
     ("CharacterCreation", "alignment", Defaulted::Bool(true)),
     ("ProjectConfig", "shadow_softness", Defaulted::Float(1.0)),
+    ("ProjectConfig", "party_size", Defaulted::Int(4)),
     ("TextureDef", "scale", Defaulted::Int(1)),
     ("TextureRef", "w", Defaulted::Int(1)),
     ("TextureRef", "h", Defaulted::Int(1)),
@@ -651,6 +652,7 @@ const LABELS: &[(&str, &str)] = &[
     ("CharacterDef.speed", "Walking speed outside fights"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
+    ("CharacterDef.weight", "Body weight"),
     // (A quest in the words of the manual's quest chapter, 05-database.md.)
     ("QuestDef.giver_name", "Shown as"),
     ("QuestDef.requires", "Offered when"),
@@ -693,7 +695,11 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.player_portrait", "The player's portrait"),
     ("ProjectConfig.creation", "Character creator"),
     ("ProjectConfig.inventory_size", "Bag slots"),
-    ("ProjectConfig.companion_down", "A companion at 0 hit points"),
+    ("ProjectConfig.party_size", "The party's size"),
+    ("ProjectConfig.party_building", "Building the party"),
+    ("PartyBuilding.enabled", "Show the step Your party"),
+    ("PartyBuilding.ready_made", "Ready-made characters offered"),
+    ("PartyBuilding.own_members", "Players make their own members"),
     ("ProjectConfig.progression", "Experience and levels"),
     ("ProjectConfig.rules", "The SRD's options"),
     ("ProjectConfig.skills", "Magic"),
@@ -724,6 +730,7 @@ const LABELS: &[(&str, &str)] = &[
     ("Trigger.once", "Only once"),
     // Spawner and encounter zones.
     ("Respawn.After.minutes", "Back after (minutes of game time)"),
+    ("ZoneKind.Encounter.level", "Meant for level"),
     // World maps: what happens on the way.
     ("WorldMapDef.terrains", "Terrains"),
     ("Terrain.terrain", "Terrain (empty: every other)"),
@@ -885,9 +892,9 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "CharacterDef",
         &[
-            ("Basics", "id name description race faction behavior combatant hostile speed"),
+            ("Basics", "id name description race sex faction behavior combatant hostile speed"),
             ("Look", "appearance portrait moods light hitbox"),
-            ("Rules", "stats class level"),
+            ("Rules", "stats class level weight"),
             ("Gear", "equipment inventory gear_locked loot shop"),
             ("Events", "triggers"),
         ],
@@ -985,7 +992,7 @@ const SECTIONS: &[(&str, Sections)] = &[
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
     ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
-    ("Hero & party", "The player's character, the character creator, the bag, companions, levels.", "player player_portrait creation inventory_size companion_down progression"),
+    ("Hero & party", "The player's character, the character creator, the bag, the party's size and how it is built, companions, levels.", "player player_portrait creation inventory_size party_size party_building progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
@@ -1147,6 +1154,7 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("NineSlice.texture", &[Texture]),
         ("NodeKind.Call.function", &[VisualScript]),
         ("ParallaxLayer.texture", &[Texture]),
+        ("PartyBuilding.ready_made", &[Character]),
         ("Place.map", &[Map]),
         ("Passage.vehicle", &[Vehicle]),
         ("ProjectConfig.battle_music", &[Sound]),
@@ -1280,7 +1288,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Speeds.fly", "ft", 0.0, f64::NAN), ("Speeds.swim", "ft", 0.0, f64::NAN), ("Speeds.climb", "ft", 0.0, f64::NAN), ("Speeds.burrow", "ft", 0.0, f64::NAN),
     // Money and weight.
     ("*.cost_cp", "cp", 0.0, f64::NAN), ("*.coin_cp", "cp", 0.0, f64::NAN), ("*.cp", "cp", 0.0, f64::NAN),
-    ("ItemDef.weight", "lb", 0.0, f64::NAN),
+    ("ItemDef.weight", "lb", 0.0, f64::NAN), ("CharacterDef.weight", "lb", 0.0, f64::NAN),
     // Time.
     ("*.seconds", "s", 0.0, f64::NAN), ("PatrolRoute.pause", "s", 0.0, f64::NAN),
     ("SoundDef.loop_from", "s", 0.0, f64::NAN), ("SoundDef.loop_to", "s", 0.0, f64::NAN),
@@ -1332,9 +1340,9 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
     ("Buff.AbilityScore.score", "", 1.0, 30.0), ("FeatureEffect.AbilityScore.score", "", 1.0, 30.0),
     ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
-    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
+    ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("ZoneKind.Encounter.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
     // The rest.
-    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN),
+    ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN), ("ProjectConfig.party_size", "characters", 1.0, 8.0),
     ("ItemDef.bag_slots", "slots", 0.0, f64::NAN), ("ContainerSpec.size", "slots", 0.0, f64::NAN),
     ("ScatterDef.density", "per tile", 0.0, f64::NAN),
     // World maps: points on the world's picture.

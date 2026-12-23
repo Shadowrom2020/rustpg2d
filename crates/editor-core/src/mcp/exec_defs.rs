@@ -1339,7 +1339,7 @@ impl Workspace {
         }
         // The template over the current project (saved first): texts written since the file was
         // made become keys, existing translations are kept.
-        self.save_all();
+        self.save_all()?;
         let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
         let (mut file, _) = rustpg_engine::lang::template(&self.project, &code, existing);
         let mut unknown = Vec::new();
@@ -1503,7 +1503,7 @@ impl Workspace {
             return Err("give at least one asset".into());
         }
         // Unsaved definitions would be sent as they are in memory, files from disk: save first.
-        self.save_all();
+        self.save_all()?;
         let msg = self.project_to_library(&assets, p.replace.unwrap_or(false), p.drop_script_triggers.unwrap_or(false), p.replace_dependencies.unwrap_or(false)).map_err(|e| format!("{e:#}"))?;
         text(msg)
     }

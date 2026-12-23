@@ -546,7 +546,7 @@ impl Workspace {
                 doc.clear_history();
             }
         }
-        self.save_defs();
+        errors.extend(self.save_defs().err());
         // The scripts.
         let mut scripts: Vec<String> = Vec::new();
         for f in self.project.script_files() {

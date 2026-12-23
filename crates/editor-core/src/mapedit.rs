@@ -300,11 +300,11 @@ impl Workspace {
             }
         }
         self.load_doc(map);
-        self.save_map();
+        let saved = self.save_map();
         if !self.maps.iter().any(|m| m == name) {
             // (Its file couldn't be written: the status says why.)
             self.close_map(name);
-            return Err(self.status.0.clone());
+            return Err(saved.err().unwrap_or_else(|| self.status.0.clone()));
         }
         self.search_stale = true;
         Ok(format!("Made the map {name} ({width} x {height} tiles{})", fill.map_or(String::new(), |f| format!(", its ground {f}"))))
@@ -1973,7 +1973,7 @@ mod map_tests {
         ws.create_map("yard", 12, 10, None).unwrap();
         let ts = ws.ts();
         let uid = ws.place_entity(EntityKind::Character, &id, gfx::math::vec2(5.5 * ts, 4.0 * ts)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         let (map, at, tile) = ws.placed_one(EntityKind::Character, &id).expect("placed on yard");
         assert_eq!((map.as_str(), at), ("yard", uid));
         assert_eq!(tile, (5, 4), "south of it, where nothing stands: {tile:?}");
@@ -1998,7 +1998,7 @@ mod map_tests {
         ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (1, 1, 1, 2)).unwrap();
         ws.open_map("cave");
         ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "back".into() }, (2, 2, 1, 1)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         assert!(ws.run_line("map.delete_map start force").unwrap_err().contains("start map"));
         assert!(ws.delete_map("nowhere", false).unwrap_err().contains("not a map"));

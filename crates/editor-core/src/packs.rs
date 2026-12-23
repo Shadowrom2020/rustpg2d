@@ -849,7 +849,7 @@ mod tests {
         crate::files::create_project(&src).unwrap();
         let mut ws = Workspace::new(src.clone(), crate::Gpu::No).unwrap();
         ws.make_def(RefKind::Item, "Lamp", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         std::fs::write(dir.join("history.ron"), "").unwrap();
         let starter = |version: &str| {
             let pack = packs::starter_from_dir(&src, &dir.join("history.ron"), version).unwrap();
@@ -869,7 +869,7 @@ mod tests {
         assert_eq!(starter_news(&lib_dir, "1.0"), None, "nothing to say: it is the editor's");
         // The editor's starter gains a candle: opening the library doesn't bring it.
         ws.make_def(RefKind::Item, "Candle", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let two = starter("1.1");
         let lib = crate::starter::open_library_with(&lib_dir, &two).unwrap();
         assert!(lib.db.item("candle").is_none(), "new starter assets come only with the update");
@@ -896,7 +896,7 @@ mod tests {
         assert!(rustpg_engine::project::made_before_041(&old));
         let items = std::fs::read(old.join("defs/items.ron")).unwrap();
         ws.make_def(RefKind::Item, "Torch", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let three = starter("1.2");
         let lib = crate::starter::open_library_with(&old, &three).unwrap();
         assert!(read_record(&old).is_empty() && !history_path(&old, packs::STARTER_ID).exists(), "the starter is offered as not installed");
@@ -1070,7 +1070,7 @@ mod tests {
         assert_eq!(other.add_pack_credits(), 1);
         assert!(other.project.config.credits.ends_with("Market things by Anna") && other.credits_missing().is_empty() && other.add_pack_credits() == 0);
         // Saved and read again, the project still knows; with the pack's assets deleted it forgets.
-        other.save_all();
+        other.save_all().unwrap();
         let meta = crate::meta::Meta::load(&game);
         assert!(meta.packs.contains_key("market-things") && meta.assets.values().any(|m| m.origin.is_some()));
         ws.lib.lib = other.lib.lib.take();

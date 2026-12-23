@@ -178,12 +178,12 @@ impl Workspace {
         db.upsert(TextureDef::new(id, &rel, fw, fh));
         db.reindex();
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.reload_assets();
         if let Some(job) = self.art.job(job) {
             job.locked().applied = Some(id.to_string());
         }
-        let msg = format!("Added {added}");
+        let msg = crate::workspace::and_saved(format!("Added {added}"), saved);
         self.set_status(msg.clone());
         Ok(msg)
     }
@@ -234,12 +234,12 @@ impl Workspace {
         }
         db.reindex();
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.icons_written();
         if let Some(job) = self.art.job(j.id) {
             job.locked().applied = Some(id.to_string());
         }
-        let msg = format!("Added {}", added.join(", "));
+        let msg = crate::workspace::and_saved(format!("Added {}", added.join(", ")), saved);
         self.set_status(msg.clone());
         Ok(msg)
     }
@@ -261,6 +261,7 @@ impl Workspace {
             Ok(rel)
         };
         let mut added = Vec::new();
+        let mut saved = Ok(());
         match j.req.kind {
             ArtKind::Gear3d => {
                 let rel = write(self, id, &file("model.glb")?)?;
@@ -310,14 +311,14 @@ impl Workspace {
                 }
                 db.reindex();
                 self.defs_dirty = true;
-                self.save_defs();
+                saved = self.save_defs();
                 self.reload_assets();
             }
         }
         if let Some(job) = self.art.job(j.id) {
             job.locked().applied = Some(id.to_string());
         }
-        let msg = added.join("; ");
+        let msg = crate::workspace::and_saved(added.join("; "), saved);
         self.set_status(msg.clone());
         Ok(msg)
     }

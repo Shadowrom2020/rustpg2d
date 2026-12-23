@@ -387,7 +387,7 @@ impl Workspace {
             // (The step wrote the definitions too: they are written as they are now again.)
             Some(Extra::Written(_)) => {
                 self.restore_defs(&mut step.part);
-                self.save_defs();
+                failed.extend(self.save_defs().err());
                 "a change written across the project".to_string()
             }
             Some(Extra::Rename { kind, old, new }) => {

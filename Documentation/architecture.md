@@ -3292,7 +3292,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 |---|---|---|---|---|
 | A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | now |
 | A2 | The editor writes many project files in place, not whole or not at all | S | low | now |
-| A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | |
+| A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | now |
 | A4 | The hero and a party member are two kinds of thing | L | high | |
 | A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
 | A6 | Readers for formats that are refused anyway | S | low | |
@@ -3355,6 +3355,8 @@ write was not measured; `RUSTPG_PERF=1` prints `after_write_save`.)
 *Change:* `write_ron` compares the text with the file and leaves an equal one alone; `save_defs` is a loop over a table of (name,
 reader, writer) that `load` uses too, and both `save_*` return a `Result`. *Risk:* a new list needs one line instead of three;
 `every_command` and the project tests catch a forgotten one.
+*Resolved (2026-12-23):* `write_ron` leaves a file that holds its text already alone; `Project::save_defs` is one list of the definitions' names (`load`
+keeps its own), writes what it can and names what failed; `Workspace::save_defs`, `save_map` and `save_all` return a `Result` their callers pass on.
 
 **A4. The hero and a party member are two kinds of thing.**
 *What:* `turns::Who` is `Player` or `Npc(uid)`. `Who::Player` stands on 377 lines in 53 engine files, and 183 functions branch on it

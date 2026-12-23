@@ -91,21 +91,23 @@ impl Workspace {
 
     /// What a plugin's arrival or leaving changes around it: its scripts are the game's now
     /// (or no longer), and the settings are written (its files are in the project already).
-    fn plugins_changed(&mut self) {
+    fn plugins_changed(&mut self) -> Result<(), String> {
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.refresh_refs();
         self.problems.stale = true;
         self.scripts_rev += 1;
+        saved
     }
 
     fn plugin_installed(&mut self, done: plugins::Installed) -> String {
-        self.plugins_changed();
-        match done.replaced {
+        let saved = self.plugins_changed();
+        let said = match done.replaced {
             Some(old) if old != done.version => format!("{} {} replaces {old}; its place, on or off and its values stay", done.name, done.version),
             Some(_) => format!("{} {} is in the project again as it came", done.name, done.version),
             None => format!("{} {} is in the project, switched on", done.name, done.version),
-        }
+        };
+        crate::workspace::and_saved(said, saved)
     }
 
     /// Adds the library's plugin `id` to the project (a newer version replaces the one there).
@@ -165,11 +167,12 @@ impl Workspace {
         let kept = self.keep_plugin_aside(id)?;
         self.begin(&format!("Remove the plugin {id}"));
         plugins::remove(&mut self.project, id).map_err(|e| format!("{e:#}"))?;
-        self.plugins_changed();
-        Ok(match kept {
+        let saved = self.plugins_changed();
+        let said = match kept {
             Some(to) => format!("{id} is out of the project; its files are kept in {}", to.strip_prefix(&self.project.root).unwrap_or(&to).display().to_string().replace('\\', "/")),
             None => format!("{id} is out of the project"),
-        })
+        };
+        Ok(crate::workspace::and_saved(said, saved))
     }
 
     fn plugin_ref(&mut self, id: &str) -> Result<&mut plugins::PluginRef, String> {
@@ -431,7 +434,7 @@ mod tests {
         assert!(ws.plugin_keys("minimap")[0].off());
         assert!(rustpg_engine::plugins::game_keys(&ws.project).iter().all(|k| k.plugin != "minimap"), "a binding turned off isn't the game's");
         // Saved with the project's settings; undone as a step; the plugin's own key isn't kept as the project's.
-        ws.save_defs();
+        ws.save_defs().unwrap();
         assert_eq!(rustpg_engine::project::Project::load(&dir).unwrap().config.plugins[0].keys.get("toggle").map(String::as_str), Some("off"));
         ws.undo().unwrap();
         assert!(!ws.plugin_keys("minimap")[0].off());

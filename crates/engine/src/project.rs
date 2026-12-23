@@ -610,9 +610,13 @@ pub fn ron_text<T: Serialize>(value: &T) -> Result<String> {
     Ok(ron::ser::to_string_pretty(value, cfg)?)
 }
 
+/// Writes `value` as a RON file, whole or not at all; a file that holds just that already isn't touched (it keeps its time).
 pub fn write_ron<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     // LF on every platform: projects look the same written on Windows (git, diffs).
     let s = ron_text(value)?;
+    if crate::sys::read(path).is_ok_and(|old| old == s.as_bytes()) {
+        return Ok(());
+    }
     crate::sys::write(path, s.as_bytes()).with_context(|| format!("writing {}", path.display()))
 }
 
@@ -703,78 +707,36 @@ impl Project {
         write_ron(&self.root.join("project.ron"), &self.config)
     }
 
+    /// Writes the definition lists that changed (a file that holds its list already isn't touched) and the visual scripts'
+    /// code. One that can't be written keeps none of the others from it: the error names each file and why.
     pub fn save_defs(&self) -> Result<()> {
-        let d = |n: &str| self.root.join("defs").join(format!("{n}.ron"));
-        write_ron(&d(DEFS[0]), &self.db.textures)?;
-        write_ron(&d(DEFS[1]), &self.db.items)?;
-        write_ron(&d(DEFS[2]), &self.db.props)?;
-        write_ron(&d(DEFS[3]), &self.db.characters)?;
-        write_ron(&d(DEFS[4]), &self.db.sounds)?;
-        write_ron(&d(DEFS[5]), &self.db.quests)?;
-        // Only projects that have structures get the file (older editors ignore it anyway).
-        if !self.db.structures.is_empty() || d(DEFS[6]).exists() {
-            write_ron(&d(DEFS[6]), &self.db.structures)?;
+        let mut failed: Vec<String> = Vec::new();
+        // (The first six are in every project; another list gets its file once there is something in it.)
+        macro_rules! lists {
+            ($($list:ident)*) => {
+                [$((stringify!($list), &|path: &Path, always: bool| {
+                    if always || !self.db.$list.is_empty() || path.exists() { write_ron(path, &self.db.$list) } else { Ok(()) }
+                }),)*]
+            };
         }
-        if !self.db.spells.is_empty() || d(DEFS[7]).exists() {
-            write_ron(&d(DEFS[7]), &self.db.spells)?;
+        /// Writes one list to its file (`true`: also an empty one that has none yet).
+        type Write<'a> = &'a dyn Fn(&Path, bool) -> Result<()>;
+        let lists: [(&str, Write); DEFS.len()] = lists![
+            textures items props characters sounds quests structures spells recipes achievements races models materials scatter fonts skins
+            common_events backgrounds classes diseases cutscenes animations visual_scripts world_maps vehicles feats gods
+        ];
+        for (k, (name, write)) in lists.iter().enumerate() {
+            if let Err(e) = write(&self.root.join("defs").join(format!("{name}.ron")), k < 6) {
+                failed.push(format!("{e:#}"));
+            }
         }
-        if !self.db.recipes.is_empty() || d(DEFS[8]).exists() {
-            write_ron(&d(DEFS[8]), &self.db.recipes)?;
+        if !self.db.visual_scripts.is_empty() || self.root.join("defs/visual_scripts.ron").exists() {
+            if let Err(e) = self.write_visual_scripts() {
+                failed.push(format!("{e:#}"));
+            }
         }
-        if !self.db.achievements.is_empty() || d(DEFS[9]).exists() {
-            write_ron(&d(DEFS[9]), &self.db.achievements)?;
-        }
-        if !self.db.races.is_empty() || d(DEFS[10]).exists() {
-            write_ron(&d(DEFS[10]), &self.db.races)?;
-        }
-        if !self.db.models.is_empty() || d(DEFS[11]).exists() {
-            write_ron(&d(DEFS[11]), &self.db.models)?;
-        }
-        if !self.db.materials.is_empty() || d(DEFS[12]).exists() {
-            write_ron(&d(DEFS[12]), &self.db.materials)?;
-        }
-        if !self.db.scatter.is_empty() || d(DEFS[13]).exists() {
-            write_ron(&d(DEFS[13]), &self.db.scatter)?;
-        }
-        if !self.db.fonts.is_empty() || d(DEFS[14]).exists() {
-            write_ron(&d(DEFS[14]), &self.db.fonts)?;
-        }
-        if !self.db.skins.is_empty() || d(DEFS[15]).exists() {
-            write_ron(&d(DEFS[15]), &self.db.skins)?;
-        }
-        if !self.db.common_events.is_empty() || d(DEFS[16]).exists() {
-            write_ron(&d(DEFS[16]), &self.db.common_events)?;
-        }
-        if !self.db.backgrounds.is_empty() || d(DEFS[17]).exists() {
-            write_ron(&d(DEFS[17]), &self.db.backgrounds)?;
-        }
-        if !self.db.classes.is_empty() || d(DEFS[18]).exists() {
-            write_ron(&d(DEFS[18]), &self.db.classes)?;
-        }
-        if !self.db.diseases.is_empty() || d(DEFS[19]).exists() {
-            write_ron(&d(DEFS[19]), &self.db.diseases)?;
-        }
-        if !self.db.cutscenes.is_empty() || d(DEFS[20]).exists() {
-            write_ron(&d(DEFS[20]), &self.db.cutscenes)?;
-        }
-        if !self.db.animations.is_empty() || d(DEFS[21]).exists() {
-            write_ron(&d(DEFS[21]), &self.db.animations)?;
-        }
-        if !self.db.visual_scripts.is_empty() || d(DEFS[22]).exists() {
-            write_ron(&d(DEFS[22]), &self.db.visual_scripts)?;
-            self.write_visual_scripts()?;
-        }
-        if !self.db.world_maps.is_empty() || d(DEFS[23]).exists() {
-            write_ron(&d(DEFS[23]), &self.db.world_maps)?;
-        }
-        if !self.db.vehicles.is_empty() || d(DEFS[24]).exists() {
-            write_ron(&d(DEFS[24]), &self.db.vehicles)?;
-        }
-        if !self.db.feats.is_empty() || d(DEFS[25]).exists() {
-            write_ron(&d(DEFS[25]), &self.db.feats)?;
-        }
-        if !self.db.gods.is_empty() || d(DEFS[26]).exists() {
-            write_ron(&d(DEFS[26]), &self.db.gods)?;
+        if !failed.is_empty() {
+            anyhow::bail!("{}", failed.join("; "));
         }
         Ok(())
     }
@@ -878,6 +840,47 @@ mod tests {
         // A whole healthy file parses in one go (nothing reported).
         let ok: Vec<crate::defs::ItemDef> = parse_list(Some(r#"[(id: "a", name: "A", icon: "icons/items/s_0.png")]"#.into()), "items", &mut |_| panic!("healthy")).unwrap();
         assert_eq!(ok.len(), 1);
+    }
+
+    /// Saving the definitions writes the lists that changed and leaves the other files alone; a list that can't be written is
+    /// said, its file as it was, and the others are written.
+    #[test]
+    fn only_changed_lists_are_written_and_a_failure_is_said() {
+        let root = std::env::temp_dir().join(format!("rustpg_save_defs_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut p = Project { root: root.clone(), config: ProjectConfig::new("x"), db: Database::default() };
+        p.db.items.push(crate::defs::ItemDef::fresh("sword"));
+        p.db.achievements.push(Default::default());
+        p.save_defs().unwrap();
+        p.save_config().unwrap();
+        let file = |n: &str| root.join("defs").join(format!("{n}.ron"));
+        // (Which lists have a file: every list of `DEFS` by its own name, once it isn't empty.)
+        let written: Vec<&str> = DEFS.into_iter().filter(|n| file(n).exists()).collect();
+        assert_eq!(written, ["textures", "items", "props", "characters", "sounds", "quests", "achievements"]);
+        // Every file made old: only what is written again gets a time of now.
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        let age = |path: &Path| std::fs::File::options().write(true).open(path).unwrap().set_modified(old).unwrap();
+        let is_old = |path: &Path| std::fs::metadata(path).unwrap().modified().unwrap() == old;
+        for n in &written {
+            age(&file(n));
+        }
+        age(&root.join("project.ron"));
+        p.db.items.push(crate::defs::ItemDef::fresh("shield"));
+        p.save_defs().unwrap();
+        p.save_config().unwrap();
+        let fresh: Vec<&str> = written.iter().copied().filter(|n| !is_old(&file(n))).collect();
+        assert_eq!(fresh, ["items"], "only the list that changed");
+        assert!(is_old(&root.join("project.ron")), "the settings didn't change");
+        assert_eq!(Project::load(&root).unwrap().db.items.len(), 2);
+        // A folder stands where the file beside items.ron goes: said, the file whole as it was, the quests written.
+        std::fs::create_dir(root.join("defs/items.ron.tmp")).unwrap();
+        p.db.items.clear();
+        p.db.quests.push(Default::default());
+        let said = format!("{:#}", p.save_defs().unwrap_err());
+        assert!(said.contains("items.ron") && !said.contains("quests.ron"), "{said}");
+        let back = Project::load(&root).unwrap().db;
+        assert_eq!((back.items.len(), back.quests.len()), (2, 1));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Eight facings are on by default, and the default isn't written.

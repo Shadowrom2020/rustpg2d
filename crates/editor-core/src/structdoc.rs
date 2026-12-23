@@ -384,7 +384,7 @@ mod tests {
         assert_eq!(ws.project.db.structure(&id).unwrap(), &now);
         assert_eq!(doc(&ws, &name).map.entities.len(), now.entities.len());
         // Saving writes the definitions and no map file for it.
-        ws.save_all();
+        ws.save_all().unwrap();
         assert!(!ws.is_dirty());
         assert!(!ws.project.map_path(&name).exists() && !ws.maps.contains(&name));
         let saved = rustpg_engine::project::Project::load(&dir).unwrap();

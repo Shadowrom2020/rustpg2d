@@ -496,7 +496,7 @@ mod tests {
         ws.project.config.player = player.clone();
         ws.project.db.reindex();
         ws.defs_dirty = true;
-        ws.save_defs();
+        ws.save_defs().unwrap();
         std::fs::write(dir.join("scripts").join("deal.rhai"), "fn deal() { change_standing(\"bandits\", 10); }\n").unwrap();
         assert_eq!(ws.player_faction(), "bandits");
         assert!(ws.factions_status().contains("player=bandits"), "{}", ws.factions_status());
@@ -543,7 +543,7 @@ mod tests {
         ws.hook_remove(2).unwrap();
         assert_eq!(ws.project.config.hooks.len(), 2);
         // Saved and read back: off stays off.
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let back = rustpg_engine::project::Project::load(&dir).unwrap();
         assert!(!back.config.hooks[0].enabled && back.config.hooks[1].enabled);
         let _ = std::fs::remove_dir_all(&dir);

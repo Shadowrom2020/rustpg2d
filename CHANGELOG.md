@@ -20,6 +20,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   files, a rename's changes and their undo, and what goes into the asset library are written beside the old file and take
   its place when they are complete. A full disk or a crash leaves the old file as it was; until now it could leave a cut
   one. An undo that can't write a file back says so, and *Store model files tightly* names the model files it could not read.
+- **A failed save is said:** when a map, a list of definitions or the project's settings can't be written, the message
+  names the file and why, also when a rename, a plugin, a new model or an agent's tool was what saved; until now the
+  next message ("Renamed …", "Saved definitions") covered it. What could not be saved stays unsaved, and *Play* and
+  the export don't start without it.
+
+### Changed
+- **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it
+  wrote all 27 lists at each save. Version control and backups see only the files that really changed.
 
 ## 0.44.0-beta.1 — 2026-12-23
 

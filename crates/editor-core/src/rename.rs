@@ -191,7 +191,7 @@ impl Workspace {
                 doc.clear_history();
             }
         }
-        self.save_defs();
+        errors.extend(self.save_defs().err());
         if matches!(kind, RefKind::Material | RefKind::Texture | RefKind::Sound) {
             self.reload_assets();
         }
@@ -334,7 +334,7 @@ mod tests {
         ws.open_map("start");
         let ts = ws.ts();
         ws.place_entity(EntityKind::Item, "sword", gfx::prelude::vec2(3.5 * ts, 3.5 * ts)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         // (The map isn't open: it is renamed on disk.)
         ws.close_map("start");

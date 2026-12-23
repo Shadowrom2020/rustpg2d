@@ -118,7 +118,7 @@ impl Workspace {
         }
         // (`RUSTPG_PERF`: what a write tool costs after its change, `[perf] editor step=after_write_PART`.)
         let mut watch = rustpg_engine::perf::Watch::start();
-        self.save_all();
+        let saved = self.save_all();
         watch.step("editor", "after_write_save", "");
         self.refresh_refs();
         watch.step("editor", "after_write_refs", "");
@@ -126,8 +126,8 @@ impl Workspace {
         self.watch_resnapshot();
         watch.step("editor", "after_write_watch", "");
         let mut out = done;
-        if self.doc.as_ref().is_some_and(|d| d.is_dirty()) || self.defs_dirty {
-            out.push_str("\nWarning: saving failed, see the editor's status line.");
+        if let Err(e) = saved {
+            out.push_str(&format!("\nWarning: not everything could be saved: {e}"));
         }
         let check = self.project_check();
         watch.step("editor", "after_write_check", "");
@@ -312,8 +312,9 @@ impl Workspace {
     pub(crate) fn mcp_save(&mut self) -> Result<Reply, String> {
         self.mcp_writable()?;
         let before = (self.open_maps().iter().any(|d| d.is_dirty()), self.defs_dirty, false);
-        self.save_all();
+        let saved = self.save_all();
         self.watch_resnapshot();
+        saved?;
         let mut done = Vec::new();
         if before.0 {
             done.push("map");
@@ -324,12 +325,7 @@ impl Workspace {
         if before.2 {
             done.push("pixel art");
         }
-        let still = self.doc.as_ref().is_some_and(|d| d.is_dirty()) || self.defs_dirty;
-        text(format!(
-            "Saved: {}.{}",
-            if done.is_empty() { "nothing was unsaved".to_string() } else { done.join(", ") },
-            if still { " Something could not be saved: see the editor's status line." } else { "" }
-        ))
+        text(format!("Saved: {}.", if done.is_empty() { "nothing was unsaved".to_string() } else { done.join(", ") }))
     }
 
     pub(crate) fn mcp_undo(&mut self, p: UndoParams, redo: bool) -> Result<Reply, String> {

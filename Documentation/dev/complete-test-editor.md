@@ -128,6 +128,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 11, picture only): `tab kind:model`. **Happened:** many cards read `Slim`,
   `Strong`, `Heavy` with nothing to tell them apart without opening or hovering.
 - **Picture:** `E13-model-cards.png`.
+- **Fixed** 2026-12-23: cards whose name several have show the id under it.
 
 ### E14. The test setup takes a party member that does not exist (low)
 

@@ -445,9 +445,15 @@ pub fn has_pictures(kind: RefKind) -> bool {
 
 /// A card to click: a picture with a name under it.
 pub fn card(ui: &mut egui::Ui, name: &str, id: &str, selected: bool, mark: Option<egui::Color32>, thumb: impl FnOnce() -> Option<Thumb>) -> egui::Response {
+    card_with_id(ui, name, id, false, selected, mark, thumb)
+}
+
+/// [`card`], with the id under the name when `with_id` (several have that name): the bodies of
+/// the figures are all called *Slim*, *Strong* or *Heavy*.
+pub fn card_with_id(ui: &mut egui::Ui, name: &str, id: &str, with_id: bool, selected: bool, mark: Option<egui::Color32>, thumb: impl FnOnce() -> Option<Thumb>) -> egui::Response {
     let size = egui::vec2(104.0, 112.0);
     let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, if with_id { format!("{name}  ({id})") } else { name.to_string() }));
     if !ui.is_rect_visible(rect) {
         return response;
     }
@@ -471,11 +477,18 @@ pub fn card(ui: &mut egui::Ui, name: &str, id: &str, selected: bool, mark: Optio
     if let Some(color) = mark {
         ui.painter().circle_filled(rect.right_top() + egui::vec2(-10.0, 10.0), 4.0, color);
     }
-    let font = egui::TextStyle::Small.resolve(ui.style());
-    let galley = ui.painter().layout(name.to_string(), font, ui.visuals().text_color(), rect.width() - 8.0);
     // (One line: a long name is cut at the card's edge.)
-    let pos = egui::pos2(rect.center().x - galley.size().x.min(rect.width() - 8.0) / 2.0, rect.max.y - 22.0);
-    ui.painter().with_clip_rect(egui::Rect::from_min_max(egui::pos2(rect.min.x + 4.0, rect.max.y - 24.0), egui::pos2(rect.max.x - 4.0, rect.max.y - 8.0))).galley(pos, galley, ui.visuals().text_color());
+    let line = |text: &str, up: f32, color: egui::Color32| {
+        let galley = ui.painter().layout(text.to_string(), egui::TextStyle::Small.resolve(ui.style()), color, rect.width() - 8.0);
+        let pos = egui::pos2(rect.center().x - galley.size().x.min(rect.width() - 8.0) / 2.0, rect.max.y - up);
+        ui.painter().with_clip_rect(egui::Rect::from_min_max(egui::pos2(rect.min.x + 4.0, pos.y - 2.0), egui::pos2(rect.max.x - 4.0, pos.y + 14.0))).galley(pos, galley, color);
+    };
+    if with_id {
+        line(name, 26.0, ui.visuals().text_color());
+        line(id, 14.0, ui.visuals().weak_text_color());
+    } else {
+        line(name, 22.0, ui.visuals().text_color());
+    }
     response.on_hover_text(if name == id { name.to_string() } else { format!("{name}  ({id})") })
 }
 
@@ -519,5 +532,22 @@ mod tests {
         assert!(known(&id));
         drop(r);
         assert!(!known(&id), "a map tab's picture was given back");
+    }
+
+    /// Cards of things with one name say their ids too (E13 of the editor's complete test).
+    #[test]
+    fn a_card_of_a_shared_name_says_its_id() {
+        use egui_kittest::kittest::Queryable;
+        let mut h = egui_kittest::Harness::new_ui(|ui| {
+            ui.horizontal(|ui| {
+                card_with_id(ui, "Slim", "hero", true, false, None, || None);
+                card_with_id(ui, "Slim", "elf_f", true, false, None, || None);
+                card(ui, "Sword", "sword", false, None, || None);
+            });
+        });
+        h.run();
+        h.get_by_label("Slim  (hero)");
+        h.get_by_label("Slim  (elf_f)");
+        h.get_by_label("Sword");
     }
 }

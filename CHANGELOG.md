@@ -45,6 +45,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The History names the definition** a tag, a folder, a favourite, notes or a deletion was of (*Potion of Healing:
   tag "walk"*, *Apple: deleted*).
 - **The Overview in a narrow window:** what a tour is about goes on in a new line; it was cut off.
+- **Cards of the same name:** 3D models called *Slim*, *Strong* or *Heavy* (and anything else several share a name of)
+  show their ids under the name.
 
 ### Changed
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it

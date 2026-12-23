@@ -5580,11 +5580,14 @@ impl Viewer<'_> {
             }
         } else if let Some(rs) = self.rs {
             let order: Vec<String> = rows.iter().map(|(id, _)| id.clone()).collect();
+            // (A name several have doesn't say which one it is: those cards show their ids too.)
+            let mut named: std::collections::HashMap<&str, usize> = Default::default();
+            all.iter().for_each(|(_, name)| *named.entry(name.as_str()).or_default() += 1);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
                 for (id, name) in &rows {
                     let mark = marks.color(ui, kind, id);
-                    let r = crate::thumbs::card(ui, name, id, chosen.contains(id), mark, || self.thumbs.of(self.ws, rs, kind, id));
+                    let r = crate::thumbs::card_with_id(ui, name, id, named.get(name.as_str()).is_some_and(|n| *n > 1), chosen.contains(id), mark, || self.thumbs.of(self.ws, rs, kind, id));
                     // Ctrl+click chooses (several at once), Shift+click all from the one before; a plain click opens.
                     if r.clicked() && ui.input(|i| i.modifiers.command || i.modifiers.shift) {
                         let on = !chosen.contains(id);

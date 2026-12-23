@@ -1,0 +1,12 @@
+# The hero's fall and what follows: nobody does anything in the orc camp's fight (every turn ended by hand) until the
+# party is down and the defeated menu is shown; its first entry loads the last save.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@at wilds 551 558
+@timeout 290
+seed 9; wait 1; press f9; wait 5; turn fast
+click 557 558; wait 3; status; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3; turn end; wait 1.5; status; turn menu; turn pick 1; wait 0.3
+wait 4; status; shot {shots}/defeated.png
+press e; wait 4; status; shot {shots}/after.png
+quit
+@expect * menu=defeated

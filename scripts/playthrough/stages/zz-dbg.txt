@@ -1,6 +1,0 @@
-@args --dev --no-title --map house --spawn entrance
-@from 17-leveled
-@timeout 100
-seed 9; wait 1; press f9; wait 4
-partyrow edda right; wait 2; status; press escape; wait 1; status; partyrow fenwick right; wait 2; status; press escape; wait 1; partyrow fenwick right; wait 2; status; shot {shots}/a.png
-quit

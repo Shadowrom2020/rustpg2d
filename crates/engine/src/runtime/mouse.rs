@@ -785,7 +785,8 @@ impl Game {
         let Some(mut order) = self.order.take() else { return Vec2::ZERO };
         let dir = self.steer(&mut order, dt);
         if let Some(dir) = dir {
-            if self.order.is_none() {
+            // (The strike that started a fight ends the order: `start_combat`.)
+            if self.order.is_none() && self.fight.is_none() {
                 self.order = Some(order);
             }
             dir

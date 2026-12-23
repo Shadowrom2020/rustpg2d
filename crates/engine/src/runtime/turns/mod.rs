@@ -612,6 +612,8 @@ impl Game {
         }
         self.player.move_target = None;
         self.player.moving = false;
+        // (What was clicked before the fight is forgotten: a talk or a walk pending would be carried out after it.)
+        self.order = None;
         // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight. At the bottom of a
         // chasm: on its tile there.)
         let at_bottom = self.in_chasm(Who::Player);

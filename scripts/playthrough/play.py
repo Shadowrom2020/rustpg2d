@@ -79,6 +79,9 @@ def run(work, path):
     if st["fresh"]:
         shutil.rmtree(settings)
         os.makedirs(settings)
+    # A stage starts from its own save alone: what earlier runs saved (autosaves) would change what Continue and the load menu offer.
+    shutil.rmtree(os.path.join(proj, "saves"), ignore_errors=True)
+    os.makedirs(os.path.join(proj, "saves"))
     quick = os.path.join(proj, "saves", "quick.ron")
     if st["frm"]:
         src = os.path.join(work, "saves", st["frm"] + ".ron")
@@ -88,8 +91,6 @@ def run(work, path):
             print(f"FAIL {name}: no save '{st['frm']}' (run the stage that writes it first)")
             return 0, 1
         shutil.copyfile(src, quick)
-    elif os.path.exists(quick):
-        os.remove(quick)
     before = os.stat(quick).st_mtime_ns if os.path.exists(quick) else None
     script = "; ".join(st["cmds"]).replace("{shots}", shots).replace("{work}", work)
     env = dict(os.environ)

@@ -503,6 +503,7 @@ impl Game {
             let who = self.who_name(c.current().who);
             let t = format!("{who}...");
             let tw = measure_plain(&t, 20.0).width;
+            skin::toast_box(Rect::new((screen_width() - tw) / 2.0 - 12.0, screen_height() - 44.0, tw + 24.0, 28.0), 1.0);
             let d = draw_plain(&t, (screen_width() - tw) / 2.0, screen_height() - 24.0, 20.0, skin::highlight());
             self.hud_text((screen_width() - tw) / 2.0, screen_height() - 24.0, d);
             // (The Reaction window asks on others' turns.)
@@ -541,29 +542,30 @@ impl Game {
             crate::lang::tr_ui("Reaction"),
             pip(reacted)
         );
-        let ew = measure_plain(&econ, 18.0).width;
-        let d = draw_plain(&econ, (screen_width() - ew) / 2.0, top, 18.0, skin::highlight());
-        self.hud_text((screen_width() - ew) / 2.0, top, d);
+        // (On a box of the skin's: read over any ground, sand too. The line of the spell or the class action aimed above it.)
+        let line = |t: &str, y: f32, color: Color| {
+            let w = measure_plain(t, 18.0).width;
+            let x = (screen_width() - w) / 2.0;
+            skin::toast_box(Rect::new(x - 12.0, y - 19.0, w + 24.0, 26.0), 1.0);
+            self.hud_text(x, y, draw_plain(t, x, y, 18.0, color));
+        };
+        line(&econ, top, skin::highlight());
         if let Aim::Cast(s, slot) = &c.aim {
             let name = self.spell_aim_line(s, *slot);
-            let nw = measure_plain(&name, 18.0).width;
-            let d = draw_plain(&name, (screen_width() - nw) / 2.0, top - 20.0, 18.0, skin::normal());
-            self.hud_text((screen_width() - nw) / 2.0, top - 20.0, d);
+            line(&name, top - 27.0, skin::normal());
         }
         // The class action chosen: its name, cost, uses left, and why not when it can't be used.
         if let Aim::Feature(id) = &c.aim {
             if let Some(a) = self.class_acts(me.who).into_iter().find(|a| a.id == *id) {
-                let mut line = format!("{} ({})", crate::lang::tr(&a.name), crate::lang::tr_ui(a.cost.label()));
+                let mut act = format!("{} ({})", crate::lang::tr(&a.name), crate::lang::tr_ui(a.cost.label()));
                 if let Some((left, max)) = (!a.resource.is_empty()).then(|| self.uses(me.who, &a.resource)).flatten() {
-                    line += &format!("  {left}/{max}");
+                    act += &format!("  {left}/{max}");
                 }
                 let ready = self.class_act_ready(me.who, &a);
                 if let Err(why) = ready {
-                    line += &format!("  - {}", crate::lang::tr_ui(why));
+                    act += &format!("  - {}", crate::lang::tr_ui(why));
                 }
-                let nw = measure_plain(&line, 18.0).width;
-                let d = draw_plain(&line, (screen_width() - nw) / 2.0, top - 20.0, 18.0, if ready.is_ok() { skin::normal() } else { skin::disabled() });
-                self.hud_text((screen_width() - nw) / 2.0, top - 20.0, d);
+                line(&act, top - 27.0, if ready.is_ok() { skin::normal() } else { skin::disabled() });
             }
         }
         self.draw_fight_menu();

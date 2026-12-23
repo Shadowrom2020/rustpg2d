@@ -126,15 +126,17 @@ class Script:
             self.words.append(w)
         return self
 
-    def check(self, name, words, has=(), hasnt=(), match=None):
+    def check(self, name, words, has=(), hasnt=(), match=None, known=None):
         """Runs `words` and expects in what they printed every text of `has`, none of `hasnt`,
-        and the regular expression `match`."""
+        and the regular expression `match`. `known="E3"`: the expectation is what should happen and
+        finding E3 of Documentation/dev/complete-test-editor.md says it doesn't yet: a miss is
+        printed as KNOWN and counted apart, not as a failure."""
         self.n += 1
         a, b = f"begin-{self.n}", f"end-{self.n}"
         self.words.append(f"where {a}")
         self.words.extend([words] if isinstance(words, str) else words)
         self.words.append(f"where {b}")
-        self.checks.append((name, a, b, [has] if isinstance(has, str) else list(has), [hasnt] if isinstance(hasnt, str) else list(hasnt), match))
+        self.checks.append((name, a, b, [has] if isinstance(has, str) else list(has), [hasnt] if isinstance(hasnt, str) else list(hasnt), match, known))
         return self
 
     def shot(self, name, wait=0.6):
@@ -162,7 +164,7 @@ class Script:
         t = time.time()
         code, self.output = run_process(args, env, self.timeout, log, work.path)
         took = time.time() - t
-        for name, a, b, has, hasnt, match in self.checks:
+        for name, a, b, has, hasnt, match, known in self.checks:
             seg = self.segment(a, b)
             if seg is None:
                 self.stage.fail(name, f"the run ended before this check (exit {code}, {log})")
@@ -172,9 +174,12 @@ class Script:
             there = [h for h in hasnt if h in seg]
             if missing or there or (match and not re.search(match, seg)):
                 why = (f"no {missing}" if missing else f"has {there}" if there else f"no match for {match}")
-                self.stage.fail(name, f"{why} in: {seg.strip()[:600]}")
+                if known:
+                    self.stage.known_one(known, name, why)
+                else:
+                    self.stage.fail(name, f"{why} in: {seg.strip()[:600]}")
             else:
-                self.stage.ok(name)
+                self.stage.ok(name + (f" ({known} no longer happens)" if known else ""))
         panics = [l for l in self.output.splitlines() if "panicked at" in l]
         if code != 0 or panics:
             self.stage.fail(f"{self.name}: the editor runs and quits", f"exit {code} after {took:.0f} s {panics[:2]} ({log})")
@@ -192,7 +197,7 @@ class Stage:
         self.work, self.name = work, name
         self.pictures = work.dir("pictures", name)
         self.logs = work.dir("logs", name)
-        self.passed, self.failed = 0, 0
+        self.passed, self.failed, self.known = 0, 0, 0
         self.extra_env = {}
 
     def ok(self, name):
@@ -202,6 +207,10 @@ class Stage:
     def fail(self, name, why):
         self.failed += 1
         print(f"FAIL {self.name}: {name}: {why}", flush=True)
+
+    def known_one(self, finding, name, why):
+        self.known += 1
+        print(f"KNOWN {self.name}: {finding} {name}: {why}", flush=True)
 
     def note(self, text):
         print(f"NOTE {self.name}: {text}", flush=True)
@@ -251,7 +260,7 @@ def main(argv):
     stages = sorted(f for f in os.listdir(os.path.join(HERE, "stages")) if f.endswith(".py"))
     if argv[1:]:
         stages = [f for f in stages if any(f.startswith(p) for p in argv[1:])]
-    passed = failed = 0
+    passed = failed = known = 0
     began = time.time()
     display = Display().__enter__()
     for f in stages:
@@ -263,11 +272,12 @@ def main(argv):
             load(os.path.join(HERE, "stages", f)).stage(st)
         except Exception as e:  # a stage that breaks must not end the walk
             st.fail("the stage's own code", repr(e))
-        print(f"STAGE {name}: {st.passed} passed, {st.failed} failed, {time.time() - t:.0f} s", flush=True)
+        print(f"STAGE {name}: {st.passed} passed, {st.failed} failed, {st.known} known findings, {time.time() - t:.0f} s", flush=True)
         passed += st.passed
         failed += st.failed
+        known += st.known
     display.__exit__()
-    print(f"editor walk: {len(stages)} stages, {passed} passed, {failed} failed, {time.time() - began:.0f} s (pictures and logs in {work.path})")
+    print(f"editor walk: {len(stages)} stages, {passed} passed, {failed} failed, {known} known findings, {time.time() - began:.0f} s (pictures and logs in {work.path})")
     return 1 if failed else 0
 
 

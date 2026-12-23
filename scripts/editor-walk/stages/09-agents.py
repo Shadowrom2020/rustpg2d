@@ -72,7 +72,7 @@ def stop(p):
             p.wait()
 
 
-def client(t, name, args, box, log, timeout=900, known=None):
+def client(t, name, args, box, log, timeout=900):
     env = t.work.env(box)
     env["BIN"] = BIN
     with open(log, "w") as out:
@@ -86,13 +86,6 @@ def client(t, name, args, box, log, timeout=900, known=None):
         out = f.read()
     fails = [l for l in out.splitlines() if l.startswith("FAIL")]
     passes = sum(l.startswith("PASS") for l in out.splitlines())
-    if known:
-        finding, text = known
-        theirs = [l for l in fails if text in l]
-        if theirs:
-            t.known_one(finding, name, theirs[0][:200])
-            fails = [l for l in fails if l not in theirs]
-            code = 0 if not fails and code == 1 else code
     t.expect(f"{name}: {passes} PASS, {len(fails)} FAIL", code == 0 and not fails and passes > 0, f"exit {code} {fails[:4]} ({log})")
     return out
 
@@ -108,7 +101,7 @@ def stage(t):
     project = t.example("smoke")
     p = server(t, "smoke-box", project, PORT + 1)
     try:
-        client(t, "mcp_smoke headless on the example", [os.path.join(BIN, "examples", "mcp_smoke"), str(PORT + 1), "headless"], "smoke-box", os.path.join(t.logs, "mcp_smoke.log"), known=("E8", "library_add of everything the filters pick"))
+        client(t, "mcp_smoke headless on the example", [os.path.join(BIN, "examples", "mcp_smoke"), str(PORT + 1), "headless"], "smoke-box", os.path.join(t.logs, "mcp_smoke.log"))
     finally:
         stop(p)
 

@@ -2,8 +2,8 @@
 
 Part 2 of *The complete test* (ROADMAP.md, *0.45.0: A firm base*): the editor tried on purpose,
 2026-12-23, on `develop` at `c39b7848`. The walk that does it runs again:
-`scripts/editor-walk/run.sh WORK` (see `scripts/editor-walk/README.md`). No finding is fixed here;
-no Rust code and no content was changed.
+`scripts/editor-walk/run.sh WORK` (see `scripts/editor-walk/README.md`). The findings
+below were as described on that day; all were fixed on 2026-12-23, each says how.
 
 Run on: Linux, the NVIDIA card, the editor's windows on a headless `mutter` (Wayland) the walk
 starts itself. The pictures of the findings are kept in
@@ -13,7 +13,7 @@ starts itself. The pictures of the findings are kept in
 
 Severity: **high** = work can go to the wrong place or be lost; **medium** = says something wrong or
 says nothing where the creator needs it; **low** = looks wrong, unhelpful, or a gap in the script.
-Each has a check in the walk (stage given) that prints `KNOWN` while it is there, unless said.
+Each has a check in the walk (stage given), unless said: since the fix a `FAIL` there says it is back.
 
 ### E1. A transition whose first side was undone leaves the editor on the wrong map (high)
 
@@ -236,7 +236,7 @@ example defines none). Table view: item, character, spell, sound.
 | Terrain (brush, line, rectangle, circle, ellipse, fill, erase, pick) | 04 | smooth and Water's way: run, not checked for an effect |
 | Place (character, prop, item, structure, scatter, along a line, search) | 04 | |
 | Build (walls, door in a wall, room, round room, house, round house, roof, window, save as structure, level) | 04 | the level: only that the tool takes a room's floor; no new map was checked |
-| Zones (all eleven kinds, round, move) | 04 | two kinds through the panel (E2) |
+| Zones (all eleven kinds, round, move) | 04 | two kinds also through the panel |
 | Collision; what is shown; view and zoom; Outliner; Inspector; *Try it*; `mapshot` | 04, 05 | |
 | New map, resize, delete with undo, the refusals | 04 | |
 
@@ -270,7 +270,7 @@ Whether undo restores the files byte for byte is checked by the test, not by the
 
 ### The agent server
 
-`mcp_build ... walk` (81 PASS) and `mcp_smoke` on the example (29 PASS, E8), without a window.
+`mcp_build ... walk` (81 PASS) and `mcp_smoke` on the example (30 PASS), without a window.
 The server has 87 tools, the manual's chapter names the same 87. The examples call 45; stage 09
 calls the other 42 once each: add_trigger, art_apply, art_jobs, art_redo, art_result, art_settings,
 clear_region, compact_models, def_template, delete_def, delete_file, delete_map, edit_frames,
@@ -287,7 +287,7 @@ run; `delete_def`, `delete_file`, `remove_zone`). The art tools ran against the 
 |---|---|
 | Linux folder, zip | built (2928 files, 496 MB), the exported game started twice (title; a map), quit, pictures |
 | Flatpak bundle | built; not installed or run |
-| AppImage | not built: its runtime is a download, which the walk blocks; the page's refusal is checked (E16) |
+| AppImage | not built: its runtime is a download, which the walk blocks; that the export is said as failed is checked (E16) |
 | Windows, macOS | only that the page says the runner is missing; not exported |
 | Cancel | run |
 

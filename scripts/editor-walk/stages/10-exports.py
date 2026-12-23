@@ -66,7 +66,7 @@ def stage(t):
     a.do("tab publish", "wait 1", "publish name Walk Game", f"publish out {t.fresh('out-appimage')}", "publish linux on", "publish zip off", "publish windows off", "publish macos off", "publish flatpak off", "publish appimage on", "wait 1")
     a.check("AppImage without its runtime: said why", ["publish check", "publish go", "publish wait", "wait 2", "status", "toasts"], match=r"could not download the AppImage runtime|result=done")
     a.shot("appimage", 1.0)
-    a.check("an export whose AppImage failed is not said to be done", "status", has="result=failed", known="E16")
+    a.check("an export whose AppImage failed is not said to be done", "status", has="result=failed")
     a.run()
 
     if shutil.which("flatpak"):

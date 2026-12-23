@@ -834,7 +834,7 @@ impl Game {
     }
 
     /// Everyone but the hero who concentrates on a spell (runtime uids).
-    fn npcs_concentrating(&self) -> Vec<u32> {
+    pub(super) fn npcs_concentrating(&self) -> Vec<u32> {
         let members = self.world.companions.iter().filter(|c| c.concentration.is_some()).map(super::companions::member_uid);
         members.chain(self.skills.npc_concentration.keys().copied()).collect()
     }

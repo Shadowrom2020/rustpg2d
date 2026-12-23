@@ -941,7 +941,13 @@ impl Game {
             }
         }
         for f in &c.order {
+        // (What holds until someone's next turn, Shield's armour, has no turn left to end on; a spell still concentrated on
+        // keeps its time.)
+        let held: Vec<String> = std::iter::once(Who::Player).chain(self.npcs_concentrating().into_iter().map(Who::Npc)).filter_map(|w| self.concentration_of(w)).collect();
             // (A knocked-out foe stays unconscious where it lies.)
+            if let Some(list) = self.who_conditions_mut(f.who) {
+                list.retain(|a| a.remaining.is_none_or(|t| t > conditions::ROUND) || held.contains(&a.source));
+            }
             if self.who_index(f.who).is_some_and(|i| self.loaded.entities[i].knocked_out) {
                 continue;
             }

@@ -141,6 +141,8 @@ pub struct MergeReport {
     pub replaced: Vec<AssetRef>,
     /// Script functions whose existing code was replaced ([`Bundle::replace_into`]).
     pub scripts_replaced: Vec<String>,
+    /// Already present with other content: the target's own version was kept ([`Bundle::add_missing`]).
+    pub kept_own: Vec<AssetRef>,
     /// What the assets sent need and the target had already: its own versions were kept
     /// ([`Bundle::leave_theirs`]).
     pub kept_theirs: Vec<AssetRef>,
@@ -178,11 +180,16 @@ impl MergeReport {
         if !self.scripts_kept.is_empty() {
             s += &format!(", kept the existing (different) script functions {}", self.scripts_kept.join(", "));
         }
+        // (Named when few, as the added are.)
+        let few = |all: &[AssetRef]| {
+            let list: Vec<&str> = all.iter().take(8).map(|a| a.1.as_str()).collect();
+            format!("{}{}", list.join(", "), if all.len() > 8 { format!(" and {} more", all.len() - 8) } else { String::new() })
+        };
+        if !self.kept_own.is_empty() {
+            s += &format!(", there with other content and kept as it was: {}", few(&self.kept_own));
+        }
         if !self.kept_theirs.is_empty() {
-            // (Named when few, as the added are.)
-            let list: Vec<&str> = self.kept_theirs.iter().take(8).map(|a| a.1.as_str()).collect();
-            let more = if self.kept_theirs.len() > 8 { format!(" and {} more", self.kept_theirs.len() - 8) } else { String::new() };
-            s += &format!(", what they need kept as it was there: {}{more}", list.join(", "));
+            s += &format!(", what they need kept as it was there: {}", few(&self.kept_theirs));
         }
         if !self.lang.is_empty() {
             s += &format!(", their translations into {}", self.lang.join(", "));
@@ -752,6 +759,12 @@ impl Bundle {
             crate::render::shared::forget(&p);
             restored.push(rel);
         }
+        // What is there already stays as it is, and is told: the same as here, or not.
+        let same_files = |a: &AssetRef| crate::starter_update::own_files(&self.db, a).iter().all(|f| self.files.get(f).is_none_or(|b| std::fs::read(root.join(f)).is_ok_and(|old| old == *b)));
+        let (mut existing, mut kept_own) = (Vec::new(), Vec::new());
+        for a in all_assets(&self.db).into_iter().filter(|a| exists(db, a) && !upgraded.contains(a)) {
+            if self.same_as(db, &a) && same_files(&a) { existing.push(a) } else { kept_own.push(a) }
+        }
         let new = |k: RefKind, id: &str| !exists(db, &(k, id.to_string()));
         self.db.textures.retain(|d| new(RefKind::Texture, &d.id));
         self.db.sounds.retain(|d| new(RefKind::Sound, &d.id));
@@ -773,6 +786,11 @@ impl Bundle {
         self.files.retain(|rel, _| used.contains(rel));
         self.prune_lang();
         let mut report = self.merge_into(db, root)?;
+        // (Kinds that aren't left out above were counted by the merge.)
+        existing.retain(|a| !report.existing.contains(a));
+        kept_own.retain(|a| !report.renamed.iter().any(|(k, old, _)| *k == a.0 && *old == a.1));
+        report.existing.extend(existing);
+        report.kept_own = kept_own;
         report.upgraded = upgraded;
         report.files.extend(restored);
         Ok(report)
@@ -1312,8 +1330,20 @@ mod tests {
         // A library that has the item but not its file (made by 0.18.0) gets the file.
         let dest = tmp("item_models_dest");
         let mut d = Database { items: b.db.items.clone(), ..Default::default() };
-        let r = b.add_missing(&mut d, &dest).unwrap();
+        let r = b.clone().add_missing(&mut d, &dest).unwrap();
         assert!(dest.join("models/sword.glb").exists() && r.files.contains(&"models/sword.glb".to_string()));
+        // What was there already is counted, and what is there with other content is named.
+        let sword: AssetRef = (RefKind::Item, "sword".into());
+        assert!(r.added.is_empty() && r.existing == [sword.clone()] && r.kept_own.is_empty(), "{r:?}");
+        assert_eq!(r.summary(), "0 added, 1 already present");
+        std::fs::write(dest.join("models/sword.glb"), b"mine").unwrap();
+        let r = b.clone().add_missing(&mut d, &dest).unwrap();
+        assert!(r.existing.is_empty() && r.kept_own == [sword.clone()], "{r:?}");
+        std::fs::write(dest.join("models/sword.glb"), b"glb").unwrap();
+        d.items[0].name = "My sword".into();
+        let r = b.add_missing(&mut d, &dest).unwrap();
+        assert_eq!((r.kept_own.as_slice(), d.items[0].name.as_str()), ([sword].as_slice(), "My sword"));
+        assert_eq!(r.summary(), "0 added, 0 already present, there with other content and kept as it was: sword");
         for p in [root, dest] {
             let _ = std::fs::remove_dir_all(p);
         }

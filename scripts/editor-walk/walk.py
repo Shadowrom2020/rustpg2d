@@ -4,6 +4,8 @@
 and print PASS / FAIL lines read from what the script printed. See README.md beside this file.
 
     run.sh WORK [stage-prefix...]      the stages (all, or those whose file name starts so)
+                                       (a stage that passed leaves its pictures and logs;
+                                       WALK_KEEP=1 keeps its projects too)
     walk.py --try WORK PROJECT WORDS   one script on a scratch project, its output (for writing stages);
                                        PROJECT = example | new | empty | a path | none
 """
@@ -64,6 +66,14 @@ class Work:
             if real == os.path.join(ROOT, no) or real.startswith(os.path.join(ROOT, no) + os.sep):
                 raise SystemExit(f"WORK may not be inside {no}")
         os.makedirs(self.path, exist_ok=True)
+        # The boxes handed out since a stage began.
+        self.boxes = set()
+
+    def clear(self, name, boxes):
+        """Removes a stage's folder and the boxes (home, settings, library) its runs used: copies
+        of the example fill a disk. Pictures and logs lie elsewhere and stay."""
+        for n in {name, *boxes} - {"pictures", "logs"}:
+            shutil.rmtree(os.path.join(self.path, n), ignore_errors=True)
 
     def dir(self, *names):
         p = os.path.join(self.path, *names)
@@ -72,6 +82,7 @@ class Work:
 
     def env(self, box):
         """The environment of a run: everything of the editor's and the user's inside `box`."""
+        self.boxes.add(box)
         e = dict(os.environ)
         home = self.dir(box, "home")
         e.update(HOME=home, XDG_CONFIG_HOME=os.path.join(home, ".config"), XDG_DATA_HOME=os.path.join(home, ".local/share"),
@@ -266,6 +277,7 @@ def main(argv):
     for f in stages:
         name = f[:-3]
         shutil.rmtree(os.path.join(work.path, name), ignore_errors=True)
+        work.boxes.clear()
         st = Stage(work, name)
         t = time.time()
         try:
@@ -273,6 +285,8 @@ def main(argv):
         except Exception as e:  # a stage that breaks must not end the walk
             st.fail("the stage's own code", repr(e))
         print(f"STAGE {name}: {st.passed} passed, {st.failed} failed, {st.known} known findings, {time.time() - t:.0f} s", flush=True)
+        if not st.failed and os.environ.get("WALK_KEEP") != "1":
+            work.clear(name, work.boxes)
         passed += st.passed
         failed += st.failed
         known += st.known

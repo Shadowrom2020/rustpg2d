@@ -1,0 +1,33 @@
+# Every house of the village and the village itself. Each map is teleported to from a fresh game (console, --dev): a look and status, not a walk through its exits.
+@args --dev --no-title --map house --spawn entrance
+@timeout 250
+seed 9; wait 2; settime 11
+console teleport("village", "start"); waitmap village 60; wait 3; status; shot {shots}/01-village-start.png
+console teleport("house", "entrance"); waitmap house 60; wait 3; status; shot {shots}/02-house-entrance.png
+console teleport("shop", "entrance"); waitmap shop 60; wait 3; status; shot {shots}/03-shop-entrance.png
+console teleport("bakery", "entrance"); waitmap bakery 60; wait 3; status; shot {shots}/04-bakery-entrance.png
+console teleport("smithy", "entrance"); waitmap smithy 60; wait 3; status; shot {shots}/05-smithy-entrance.png
+console teleport("apothecary", "entrance"); waitmap apothecary 60; wait 3; status; shot {shots}/06-apothecary-entrance.png
+console teleport("chapel", "entrance"); waitmap chapel 60; wait 3; status; shot {shots}/07-chapel-entrance.png
+console teleport("home_mira", "entrance"); waitmap home_mira 60; wait 3; status; shot {shots}/08-home_mira-entrance.png
+console teleport("mill", "entrance"); waitmap mill 60; wait 3; status; shot {shots}/09-mill-entrance.png
+console teleport("crier_cottage", "entrance"); waitmap crier_cottage 60; wait 3; status; shot {shots}/10-crier_cottage-entrance.png
+console teleport("finn_cottage", "entrance"); waitmap finn_cottage 60; wait 3; status; shot {shots}/11-finn_cottage-entrance.png
+console teleport("stone_house", "entrance"); waitmap stone_house 60; wait 3; status; shot {shots}/12-stone_house-entrance.png
+console teleport("farmhouse", "entrance"); waitmap farmhouse 60; wait 3; status; shot {shots}/13-farmhouse-entrance.png
+console teleport("farmhouse_cellar", "from_farmhouse"); waitmap farmhouse_cellar 60; wait 3; status; shot {shots}/14-farmhouse_cellar-from_farmhouse.png
+quit
+@expect 1 map=village 
+@expect 2 map=house 
+@expect 3 map=shop 
+@expect 4 map=bakery 
+@expect 5 map=smithy 
+@expect 6 map=apothecary 
+@expect 7 map=chapel 
+@expect 8 map=home_mira 
+@expect 9 map=mill 
+@expect 10 map=crier_cottage 
+@expect 11 map=finn_cottage 
+@expect 12 map=stone_house 
+@expect 13 map=farmhouse 
+@expect 14 map=farmhouse_cellar 

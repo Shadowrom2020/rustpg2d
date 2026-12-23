@@ -168,12 +168,15 @@ impl Game {
         self.hud_buttons().into_iter().find(|(b, _)| *b == want).map(|(_, r)| r.center())
     }
 
+    /// Whether the character window reaches down over the action bar: it isn't drawn then, its cut labels would stick out below.
+    fn window_over_bar(&self) -> bool {
+        self.win_tab().is_some() && self.window_rect().bottom() > self.bar_top()
+    }
+
     /// The action bar and the HUD's buttons, while no window is open: not while a dialog is up
     /// or the interface is hidden, the bar not in a cut-scene either.
     pub(super) fn draw_bar_and_buttons(&self) {
-        // (Nor under a character window that reaches down over it: cut labels would stick out below.)
-        let under = self.win_tab().is_some() && self.window_rect().bottom() > self.bar_top();
-        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() && !under {
+        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() && !self.window_over_bar() {
             self.draw_action_bar();
         }
         if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {
@@ -840,7 +843,9 @@ impl Game {
             }
             return;
         }
-        self.draw_action_bar();
+        if !self.window_over_bar() {
+            self.draw_action_bar();
+        }
         let layout = self.layout();
         let hover = layout.hit(m);
         let dragging = self.inv.drag.dragging();

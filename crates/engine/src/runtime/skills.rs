@@ -36,7 +36,8 @@ pub(super) struct Skills {
     pub(super) light_on: Option<u32>,
     /// Magic targeting: waiting for the player to click a target.
     aiming: Option<Aim>,
-    /// Party members concentrating on a spell: uid -> (its effects' source, seconds left).
+    /// Characters who are no party member concentrating on a spell: uid -> (its effects' source, seconds left). Not
+    /// saved; a member's is in its record (`Companion::concentration`).
     pub(super) npc_concentration: HashMap<u32, (String, f32)>,
     /// Monsters' spellcasting used today (by map and uid): slots spent by level, innate spells'
     /// uses. Not saved; dawn gives them back.
@@ -122,7 +123,7 @@ impl Game {
         self.drop_concentration_when_incapacitated();
     }
 
-    /// A new game or a loaded one: no glow, no aiming, no party member concentrating.
+    /// A new game or a loaded one: no glow, no aiming, no foe concentrating.
     pub(super) fn init_skills(&mut self, _new_game: bool) {
         self.skills.light = None;
         self.skills.light_on = None;

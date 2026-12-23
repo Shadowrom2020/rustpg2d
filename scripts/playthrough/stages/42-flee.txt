@@ -1,0 +1,11 @@
+# Fleeing: a road fight on the way to the harbour, the hero walks into the western World exit zone and the party is back
+# where it started from.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 200
+seed 9; wait 1; press f9; wait 4; encounters always; settime 9; console teleport("village", "signpost_square"); wait 3; console travel_to("emberbrook_region", "harbour"); wait 6; status; shot {shots}/fight.png
+turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitturn 30; turn move 1 9; wait 6; status; shot {shots}/fled.png
+wait 4; status; shot {shots}/back.png
+quit
+@expect * map=wayside
+@expect 3 map=village

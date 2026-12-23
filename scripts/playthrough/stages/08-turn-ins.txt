@@ -9,7 +9,7 @@ settime 8; console teleport("village", "signpost_square"); wait 2; talkto elder;
 answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status
 # Again from the west side of him: the well lies between him and the signpost. The offering is offered now.
 click 32 22; wait 5; talkto elder; wait 6; status; shot {shots}/elder-offer.png
-answer; wait 2.5; answer; wait 2.5; press e; wait 2.5; press e; wait 2.5; status
+answer; wait 2.5; answer; wait 2.5; press e; wait 2.5; press e; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status
 console teleport("shop", "entrance"); waitmap shop; wait 2
 talkto tilda; wait 5; status; shot {shots}/tilda-reward.png
 answer; wait 2.5; answer; wait 2.5; status; shot {shots}/tilda-haggle.png

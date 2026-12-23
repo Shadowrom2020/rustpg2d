@@ -521,7 +521,7 @@ impl Workspace {
             }
             other => return Err(format!("unknown op \"{other}\": copy_row, clear_row, duplicate, nudge or replace_color")),
         };
-        std::fs::write(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
+        crate::files::write_file(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
         rustpg_engine::render::shared::forget(&path);
         self.reload_assets();
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
@@ -1242,7 +1242,7 @@ impl Workspace {
         }
         std::fs::create_dir_all(self.project.scripts_dir()).map_err(|e| e.to_string())?;
         let existed = path.exists();
-        std::fs::write(&path, &p.text).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        crate::files::write_file(&path, &p.text).map_err(|e| format!("writing {}: {e}", path.display()))?;
         if open {
             self.db.script_text = p.text.clone();
             self.db.script_saved = p.text.clone();
@@ -1339,7 +1339,7 @@ impl Workspace {
         }
         // The template over the current project (saved first): texts written since the file was
         // made become keys, existing translations are kept.
-        self.save_all();
+        self.save_all()?;
         let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
         let (mut file, _) = rustpg_engine::lang::template(&self.project, &code, existing);
         let mut unknown = Vec::new();
@@ -1503,7 +1503,7 @@ impl Workspace {
             return Err("give at least one asset".into());
         }
         // Unsaved definitions would be sent as they are in memory, files from disk: save first.
-        self.save_all();
+        self.save_all()?;
         let msg = self.project_to_library(&assets, p.replace.unwrap_or(false), p.drop_script_triggers.unwrap_or(false), p.replace_dependencies.unwrap_or(false)).map_err(|e| format!("{e:#}"))?;
         text(msg)
     }
@@ -1565,7 +1565,7 @@ impl Workspace {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        crate::files::write_file(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
         rustpg_engine::render::shared::forget(&path);
         let db = &self.project.db;
         let users: Vec<String> = db

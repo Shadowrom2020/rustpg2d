@@ -169,7 +169,7 @@ pub(crate) fn backup_touched(root: &Path, files: &[String], dirs: &[String], wha
         "What {what} overwrote or deleted in the asset library\n{}\nas it was before. To undo it, copy everything in this folder (but this README.txt) back into that folder, replacing what is there. What it added stays there, unused.\n",
         root.display()
     );
-    std::fs::write(to.join("README.txt"), readme).map_err(|e| format!("writing the backup's README.txt: {e}"))?;
+    crate::files::write_file(to.join("README.txt"), readme).map_err(|e| format!("writing the backup's README.txt: {e}"))?;
     Ok(to)
 }
 
@@ -237,7 +237,7 @@ pub(crate) fn installed_at(root: &Path) -> Vec<Installed> {
 
 fn write_record(root: &Path, list: &[Installed]) -> Result<(), String> {
     let text = rustpg_engine::project::ron_text(&list.to_vec()).map_err(|e| format!("{e:#}"))?;
-    std::fs::write(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
+    crate::files::write_file(root.join(RECORD), text).map_err(|e| format!("writing {RECORD}: {e}"))
 }
 
 /// Where the starter library came from when the editor filled the library with it.
@@ -506,7 +506,7 @@ fn record_installed(root: &Path, pack: &Pack, assets: Vec<(String, String)>, sou
         for (rel, b) in &p.files {
             let file = dir.join(rel);
             std::fs::create_dir_all(file.parent().unwrap_or(&dir)).map_err(|e| e.to_string())?;
-            std::fs::write(&file, b).map_err(|e| format!("writing {}: {e}", file.display()))?;
+            crate::files::write_file(&file, b).map_err(|e| format!("writing {}: {e}", file.display()))?;
         }
     }
     // (Its history is taken out of its folder before the folder's pictures are swapped.)
@@ -516,9 +516,9 @@ fn record_installed(root: &Path, pack: &Pack, assets: Vec<(String, String)>, sou
     let _ = std::fs::remove_dir_all(&pics);
     std::fs::create_dir_all(&pics).map_err(|e| e.to_string())?;
     for (name, b) in &pack.previews {
-        std::fs::write(pics.join(name), b).map_err(|e| format!("writing the preview {name}: {e}"))?;
+        crate::files::write_file(pics.join(name), b).map_err(|e| format!("writing the preview {name}: {e}"))?;
     }
-    std::fs::write(history_path(root, &pack.manifest.id), history.to_ron().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing the pack's history: {e}"))?;
+    crate::files::write_file(history_path(root, &pack.manifest.id), history.to_ron().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing the pack's history: {e}"))?;
     let mut manifest = pack.manifest.clone();
     manifest.previews = pack.previews.iter().map(|(n, _)| n.clone()).collect();
     let mut list = read_record(root);
@@ -687,7 +687,7 @@ impl Workspace {
                     if have != *new {
                         let to = aside.join(&rel);
                         std::fs::create_dir_all(to.parent().unwrap_or(&aside)).map_err(|e| e.to_string())?;
-                        std::fs::write(&to, have).map_err(|e| format!("keeping {rel}: {e}"))?;
+                        crate::files::write_file(&to, have).map_err(|e| format!("keeping {rel}: {e}"))?;
                         kept_files += 1;
                     }
                 }
@@ -817,15 +817,15 @@ impl Workspace {
         Pack::from_bytes(&bytes).map_err(|e| format!("the pack that was written can't be read again: {e:#}"))?;
         std::fs::create_dir_all(out).map_err(|e| format!("making {}: {e}", out.display()))?;
         let file = out.join(pack.manifest.file_name());
-        std::fs::write(&file, &bytes).map_err(|e| format!("writing {}: {e}", file.display()))?;
-        std::fs::write(&history_file, history_text).map_err(|e| format!("writing {}: {e}", history_file.display()))?;
+        crate::files::write_file(&file, &bytes).map_err(|e| format!("writing {}: {e}", file.display()))?;
+        crate::files::write_file(&history_file, history_text).map_err(|e| format!("writing {}: {e}", history_file.display()))?;
         let index_file = out.join(packs::INDEX_FILE);
         let mut index = match std::fs::read_to_string(&index_file) {
             Ok(text) => SourceIndex::from_text(&text).map_err(|e| format!("{}: {e:#}", index_file.display()))?,
             Err(_) => SourceIndex { title: if manifest.author.is_empty() { "Packs".into() } else { format!("{}'s packs", manifest.author) }, ..Default::default() },
         };
         index.put(IndexEntry::of(&pack, &bytes));
-        std::fs::write(&index_file, index.to_text().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing {}: {e}", index_file.display()))?;
+        crate::files::write_file(&index_file, index.to_text().map_err(|e| format!("{e:#}"))?).map_err(|e| format!("writing {}: {e}", index_file.display()))?;
         self.set_status(format!("Shared {} {} as {} ({} bytes), listed in {}", pack.manifest.title, pack.manifest.version, file.display(), bytes.len(), index_file.display()));
         Ok(file)
     }
@@ -849,7 +849,7 @@ mod tests {
         crate::files::create_project(&src).unwrap();
         let mut ws = Workspace::new(src.clone(), crate::Gpu::No).unwrap();
         ws.make_def(RefKind::Item, "Lamp", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         std::fs::write(dir.join("history.ron"), "").unwrap();
         let starter = |version: &str| {
             let pack = packs::starter_from_dir(&src, &dir.join("history.ron"), version).unwrap();
@@ -869,7 +869,7 @@ mod tests {
         assert_eq!(starter_news(&lib_dir, "1.0"), None, "nothing to say: it is the editor's");
         // The editor's starter gains a candle: opening the library doesn't bring it.
         ws.make_def(RefKind::Item, "Candle", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let two = starter("1.1");
         let lib = crate::starter::open_library_with(&lib_dir, &two).unwrap();
         assert!(lib.db.item("candle").is_none(), "new starter assets come only with the update");
@@ -896,7 +896,7 @@ mod tests {
         assert!(rustpg_engine::project::made_before_041(&old));
         let items = std::fs::read(old.join("defs/items.ron")).unwrap();
         ws.make_def(RefKind::Item, "Torch", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let three = starter("1.2");
         let lib = crate::starter::open_library_with(&old, &three).unwrap();
         assert!(read_record(&old).is_empty() && !history_path(&old, packs::STARTER_ID).exists(), "the starter is offered as not installed");
@@ -1070,7 +1070,7 @@ mod tests {
         assert_eq!(other.add_pack_credits(), 1);
         assert!(other.project.config.credits.ends_with("Market things by Anna") && other.credits_missing().is_empty() && other.add_pack_credits() == 0);
         // Saved and read again, the project still knows; with the pack's assets deleted it forgets.
-        other.save_all();
+        other.save_all().unwrap();
         let meta = crate::meta::Meta::load(&game);
         assert!(meta.packs.contains_key("market-things") && meta.assets.values().any(|m| m.origin.is_some()));
         ws.lib.lib = other.lib.lib.take();

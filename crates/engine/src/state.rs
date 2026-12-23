@@ -616,6 +616,9 @@ pub struct WorldState {
     /// Characters following the player, in the order they joined.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub companions: Vec<Companion>,
+    /// The number the next member who joins is given ([`Companion::number`], 0.45).
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub next_member: u32,
     /// The party member who leads outside fights (0.44): its key `map:uid` (where it is placed, as
     /// [`WorldState::member_key`] writes it); "" = the hero. A member who leaves the party, dies or goes down hands
     /// the lead back to the hero.
@@ -772,6 +775,14 @@ pub struct Companion {
     /// Contagions it can't catch again until then (id: game hours), as the hero's `WorldState::immune_until`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub immune_until: BTreeMap<String, f64>,
+    /// Its own number (0.45), given as it joins and to nobody else after it: the game knows it by it on every map, in the
+    /// party and brought back from the dead. None: not given yet (a save from before; [`WorldState::number_members`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    /// The spell it concentrates on (its effects' source `spell@uid`) and the seconds left, as the hero's
+    /// `WorldState::concentration` (0.45; before, loading ended it while the spell went on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub concentration: Option<(String, f32)>,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -1509,6 +1520,23 @@ impl WorldState {
     /// The key a party member is known by (`leader`, the level-up window's `who`): where it is placed.
     pub fn member_key(map: &str, uid: u32) -> String {
         format!("{map}:{uid}")
+    }
+
+    /// Gives the members (the dead ones too) who have none yet a number of their own, one no member had before
+    /// ([`Companion::number`]).
+    pub fn number_members(&mut self) {
+        let all = self.companions.iter_mut().chain(self.dead.iter_mut().map(|d| &mut d.member));
+        let mut without = Vec::new();
+        for c in all {
+            match c.number {
+                Some(n) => self.next_member = self.next_member.max(n + 1),
+                None => without.push(c),
+            }
+        }
+        for c in without {
+            c.number = Some(self.next_member);
+            self.next_member += 1;
+        }
     }
 
     /// The name of the one who leads, as scripts address it: "player" for the hero, else the member's.
@@ -2377,6 +2405,25 @@ mod tests {
         let text = ron::to_string(&off).unwrap();
         assert_eq!(ron::from_str::<EntityState>(&text).unwrap(), off);
         assert!(!ron::to_string(&old).unwrap().contains("schedule_off"), "only written when stopped");
+    }
+
+    /// Members get numbers nobody had before: those of a save without them in their order, the dead ones too, one who
+    /// joins after another left a new one.
+    #[test]
+    fn members_are_numbered_once() {
+        let member = |uid: u32| Companion { map: "village".into(), uid, ..Default::default() };
+        let mut w = WorldState { companions: vec![member(1), member(2)], ..Default::default() };
+        w.dead.push(DeadMember { member: member(3), ..Default::default() });
+        w.number_members();
+        assert_eq!(w.companions.iter().map(|c| c.number).collect::<Vec<_>>(), [Some(0), Some(1)]);
+        assert_eq!((w.dead[0].member.number, w.next_member), (Some(2), 3));
+        w.companions.remove(1);
+        w.companions.push(member(2));
+        w.companions[1].concentration = Some(("bless@1342177283".into(), 30.0));
+        w.number_members();
+        assert_eq!((w.companions[0].number, w.companions[1].number, w.next_member), (Some(0), Some(3), 4));
+        let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
+        assert_eq!((back.companions, back.next_member), (w.companions, 4));
     }
 
     #[test]

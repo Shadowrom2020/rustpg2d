@@ -1,0 +1,21 @@
+# Save game: two named saves, one overwritten; a chosen slot loaded from the list; a save deleted; the two quit questions.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@settings fresh
+@timeout 200
+seed 9; wait 1; press f9; wait 8; console give_money(111); wait 2
+press escape; wait 1; press down; press down; press e; wait 1; press e; wait 1; type  one; press enter; wait 90; status
+console give_money(1000); wait 2; press escape; wait 1; press down; press down; press e; wait 1; press e; wait 1; type  two; press enter; wait 2; status
+press escape; wait 1; press down; press down; press e; wait 1; press down; press e; wait 1; status; shot {shots}/overwrite.png; press e; wait 2; status
+press escape; wait 1; press down; press down; press down; press e; wait 1; status; shot {shots}/load-list.png; press down; press e; wait 8; status
+press escape; wait 1; press down; press down; press down; press e; wait 1; press down; press del; wait 1; status; shot {shots}/delete.png; press e; wait 1; status; shot {shots}/deleted.png; press escape; wait 1; press escape; wait 1; status
+press escape; wait 1; press up; press e; wait 1; status; shot {shots}/quit-question.png; press escape; wait 1; status
+close; wait 1; status; shot {shots}/close-question.png; press escape; wait 1; status
+quit
+@expect 1 money=55761
+@expect 2 money=56761
+@expect 3 menu=confirmoverwrite
+@expect 6 money=55761
+@expect * menu=confirmdelete
+@expect * menu=confirmquit
+@expect * menu=confirmclose

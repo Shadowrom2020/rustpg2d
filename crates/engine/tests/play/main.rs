@@ -71,6 +71,7 @@ mod own_language;
 mod party;
 mod party_builder;
 mod party_carry;
+mod party_concentration;
 mod party_death;
 mod party_ends;
 mod party_fights;

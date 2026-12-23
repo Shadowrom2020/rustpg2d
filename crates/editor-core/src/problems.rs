@@ -1970,7 +1970,7 @@ mod tests {
                 doc.mark_changed();
             }
         }
-        ws.save_all();
+        ws.save_all().unwrap();
         std::fs::create_dir_all(ws.project.scripts_dir()).unwrap();
         std::fs::write(ws.project.scripts_dir().join("main.rhai"), "fn feast() {\n    give_item(\"moon_stew\", 1);\n}\n").unwrap();
         ws.refresh_refs();
@@ -2119,7 +2119,7 @@ mod tests {
         let map = &mut ws.doc.as_mut().unwrap().map;
         let exit = map.alloc_uid();
         map.zones.push(rustpg_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "atlas".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(says(&ws, "opens world map \"atlas\", which doesn't exist"), "{:?}", lines(&ws));
         for z in &mut ws.doc.as_mut().unwrap().map.zones {
@@ -2127,7 +2127,7 @@ mod tests {
                 z.kind = ZoneKind::WorldExit { world: "region".into(), place: "nowhere".into() };
             }
         }
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(says(&ws, "puts the party at place \"nowhere\", which world map region doesn't have"), "{:?}", lines(&ws));
         assert!(!says(&ws, "nothing opens it") && !says(&ws, "map harbour: can't be reached"), "{:?}", lines(&ws));
@@ -2161,7 +2161,7 @@ mod tests {
         map.entities.push(rustpg_engine::entity::EntityInstance::new(uid, EntityKind::Prop, "plank_bridge", 11.5 * 32.0, 9.0 * 32.0));
         map.set_collision(11, 6, rustpg_engine::map::CollisionOverride::Walkable);
         map.set_collision(3, 6, rustpg_engine::map::CollisionOverride::Walkable);
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_refs();
         ws.refresh_problems();
         let lines = |ws: &Workspace| ws.problems.list.iter().map(|p| p.line()).collect::<Vec<_>>();
@@ -2171,7 +2171,7 @@ mod tests {
         assert!(!says(&ws, "is walked on, but"), "the bridge carries walkers over the chasm: {:?}", lines(&ws));
         let map = &mut ws.doc.as_mut().unwrap().map;
         map.set_collision(3, 6, rustpg_engine::map::CollisionOverride::Auto);
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(!says(&ws, "painted Walkable, but no bridge"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
@@ -2254,7 +2254,7 @@ mod tests {
         let map = &mut ws.doc.as_mut().unwrap().map;
         let exit = map.alloc_uid();
         map.zones.push(rustpg_engine::map::Zone { uid: exit, name: "road_out".into(), x: 1, y: 1, w: 1, h: 1, kind: ZoneKind::WorldExit { world: "region".into(), place: "home".into() }, triggers: vec![], loot: None, shape: Default::default() });
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.history_frame(None);
         ws.refresh_refs();
         ws.refresh_problems();
@@ -2281,7 +2281,7 @@ mod tests {
             let uid = map.alloc_uid();
             map.zones.push(rustpg_engine::map::Zone { uid, name: name.into(), x, y: 5, w, h: w, kind, triggers: vec![], loot: None, shape: Default::default() });
         }
-        ws.save_map();
+        ws.save_map().unwrap();
         ws.refresh_problems();
         assert!(!says(&ws, "battle map ambush has no") && !says(&ws, "\"foes\" for the monsters") && !says(&ws, "zone road_on"), "{:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);

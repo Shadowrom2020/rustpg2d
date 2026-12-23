@@ -5,6 +5,7 @@ A stage file is a list of autoplay commands (one or more a line, joined with "; 
 and directives:
   @args ...          the game's arguments after the project folder (default: --no-title --map house --spawn entrance)
   @from NAME         copy WORK/saves/NAME.ron (else saves/NAME.ron beside this script) to saves/quick.ron
+  @at MAP X Y        stand the hero on tile X,Y of MAP in the copied save (a place no spawn point names)
   @save NAME         keep saves/quick.ron afterwards as WORK/saves/NAME.ron (the script presses f5)
   @expect N TEXT     the Nth [autoplay] status line of this run holds TEXT (N = * means any line)
   @reject N TEXT     ... does not hold TEXT
@@ -24,7 +25,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 
 def parse(path):
     st = dict(args="--no-title --map house --spawn entrance", frm=None, save=None, expect=[], reject=[], log=[], nolog=[],
-              errok=[], env={}, fresh=False, timeout=150, cmds=[])
+              errok=[], env={}, fresh=False, timeout=150, cmds=[], at=None)
     for raw in open(path, encoding="utf-8"):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -35,6 +36,8 @@ def parse(path):
                 st["args"] = rest
             elif key == "from":
                 st["frm"] = rest
+            elif key == "at":
+                st["at"] = rest.split()
             elif key == "save":
                 st["save"] = rest
             elif key in ("expect", "reject"):
@@ -91,6 +94,12 @@ def run(work, path):
             print(f"FAIL {name}: no save '{st['frm']}' (run the stage that writes it first)")
             return 0, 1
         shutil.copyfile(src, quick)
+        if st["at"]:
+            m, x, y = st["at"]
+            text = open(quick, encoding="utf-8").read()
+            text = re.sub(r'current_map: "[^"]*"', f'current_map: "{m}"', text, count=1)
+            text = re.sub(r'player_pos: \([^)]*\)', f'player_pos: ({int(x) * 32 + 16}.0, {int(y) * 32 + 16}.0)', text, count=1)
+            open(quick, "w", encoding="utf-8").write(text)
     before = os.stat(quick).st_mtime_ns if os.path.exists(quick) else None
     script = "; ".join(st["cmds"]).replace("{shots}", shots).replace("{work}", work)
     env = dict(os.environ)

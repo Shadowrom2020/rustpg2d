@@ -262,7 +262,7 @@ impl Workspace {
             self.project.config.languages.push(code.clone());
             self.defs_dirty = true;
         }
-        self.save_all();
+        self.save_all()?;
         let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
         let (mut file, unused) = rustpg_engine::lang::template(&self.project, &code, existing);
         // (What the asset library has translated of the assets the project took from it.)

@@ -1789,6 +1789,7 @@ impl Game {
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         let mut out = self.build_map_entities(map);
         part(&mut watch, "entities_placed");
+        self.world.number_members();
         out.extend(self.build_companions());
         part(&mut watch, "entities_companions");
         out.extend(self.build_visitors(&map.name));

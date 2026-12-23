@@ -1,0 +1,10 @@
+# Friend of the Elves turned in to the herbalist: the standing with the elves rises.
+@args --dev --no-title --map house --spawn entrance
+@from 33-wolves
+@at wilds 512 510
+@save 34-elves
+@timeout 290
+seed 9; wait 1; press f9; wait 6; settime 11; wait 2; status; talkto wild_herbalist; wait 25; status; shot {shots}/turnin.png
+answer; wait 3; answer; wait 3; answer; wait 3; status; shot {shots}/thanks.png
+press f5; wait 1; quit
+@expect * elven_trust:0:Completed

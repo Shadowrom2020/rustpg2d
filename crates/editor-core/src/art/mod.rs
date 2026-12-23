@@ -427,7 +427,7 @@ pub fn save_key(key: &str) -> Result<()> {
         return Ok(());
     }
     std::fs::create_dir_all(p.parent().unwrap())?;
-    std::fs::write(&p, key.trim())?;
+    std::fs::write(&p, key.trim())?; // (Plain: the editor's own settings.)
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -574,7 +574,7 @@ fn step3d(job: &Arc<Mutex<Job>>, k: usize, key: &str, req: &ArtRequest, refs: &R
     };
     if let Some(dir) = fake_dir() {
         // Keeps what would have been sent (tests look at the views and the icon).
-        std::fs::write(dir.join(format!("sent_{name}.json")), serde_json::to_vec_pretty(&serde_json::json!({ "path": path, "body": body }))?)?;
+        std::fs::write(dir.join(format!("sent_{name}.json")), serde_json::to_vec_pretty(&serde_json::json!({ "path": path, "body": body }))?)?; // (Plain: a test's scratch file.)
         std::thread::sleep(std::time::Duration::from_millis(300));
         let bytes = std::fs::read(dir.join(file))?;
         let credits = req.step_cost(name, 0);

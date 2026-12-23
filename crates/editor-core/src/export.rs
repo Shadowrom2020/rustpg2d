@@ -336,7 +336,7 @@ impl Workspace {
             Some(file) => {
                 let bytes = std::fs::read(file).map_err(|e| format!("{} can't be read: {e}", file.display()))?;
                 let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|_| format!("{} isn't a PNG picture", file.display()))?;
-                std::fs::write(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
+                crate::files::write_file(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
                 format!("The game's icon is {} ({}x{}), kept in the project as {}", file.display(), img.w, img.h, rustpg_engine::icon::ICON_FILE)
             }
             None => {
@@ -520,7 +520,7 @@ mod tests {
         let mut q = rustpg_engine::quest::QuestDef { id: "errand".into(), title: "An errand".into(), ..Default::default() };
         q.description = "Bring the elder her basket.".into();
         ws.project.db.quests.push(q);
-        ws.save_defs();
+        ws.save_defs().unwrap();
         ws.add_language("de").unwrap();
         std::fs::create_dir_all(dir.join("textures")).unwrap();
         std::fs::write(dir.join("textures").join("stray.png"), vec![0u8; 2048]).unwrap();

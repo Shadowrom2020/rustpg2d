@@ -16,9 +16,9 @@ scratch `HOME`, `RUSTPG_SETTINGS_DIR`, `RUSTPG_MUTE=1`, `RUSTPG_OFFSCREEN=1280x7
 frame step. A stage starts from its own save alone (`saves/` of the copy is emptied first), so it
 can be run again by itself once the stages it starts from have run.
 
-A whole run takes a few minutes; a stage 2 to 25 seconds on the machine it was written on (debug
+A whole run takes several minutes; a stage 2 to 60 seconds on the machine it was written on (debug
 build, the graphics card). The directives of a stage file (`@from`, `@save`, `@expect` …) are
-described at the top of `play.py`. Most stages use `--dev` and the console (teleport, XP, money,
+described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied save on a tile). Most stages use `--dev` and the console (teleport, XP, money,
 `heal_character`), so they check what happens at a place, not every walk to it.
 
 | Stage | Starts from | Covers |
@@ -45,3 +45,18 @@ described at the top of `play.py`. Most stages use `--dev` and the console (tele
 | 23, 24-options | 17 | every option changed once, read back after a restart |
 | 25-title-and-menus | 17 | title entries (load, achievements, credits, continue), save, load, village life, achievements, photo mode |
 | 26-lang-* | 17 | title, inventory, shop, dialog box, choice and fight HUD in each of the nine languages |
+| 27-offering | 10 | the honey offering made at the shrine and told to the elder |
+| 28-home | 17 | Home in Emberbrook: the house bought, named, unlocked and cleared, a chair placed |
+| 29-remedy, 30-bread | 28, 29 | Herbal Remedy (herbs, alchemy, Pip) and Festival Bread (flour, the oven) completed |
+| 31-rumours | 30 | Tavern Rumours: a round, Brom, the mine, the locket |
+| 32-elves, 33-wolves, 34-elves-done | 31 on | Friend of the Elves: the herbalist, a wolf pack, the pelts turned in |
+| 35-shops-more | 34 | every shop 04 left out, bought from and sold to; the rowing boat bought |
+| 36-spider-lair, 37-orc-camp | 17 | the spider lair, the orc camp |
+| 38-level5, 39-reaction | 17, 38 | level 5 for all four; a reaction taken by hand |
+| 40 to 43 | 38 or 06 | the hero's death and Continue; knock out; fleeing; a fight across the ravine |
+| 44-ship-fight | 38 | a fight on the passage to Gull Isle |
+| 45-crafting, 46-long-rest, 47-home-bed | 38, 45, 28 | every crafting station; camp, inn and own bed |
+| 48-gather-farm-fish, 49-vehicles-climbing | 38 | mining, felling, farming, fishing; boat, horse, stairs, rope |
+| 50 to 52 | 38 | stealth, traps, locks; a contagion; the ravine and the rope |
+| 53-saves, 54-controls, 55-option-choices | 38 | save slots, delete, quit questions; rebinding and resets; every choice of the options |
+| 56-member-alone, 57-own-member | 38, new | a member walked alone; a self-made member |

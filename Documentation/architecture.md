@@ -490,7 +490,7 @@ come from its level table (`spellcasting.spell_slots_level_N`), spent ones live 
 `WorldState::slots_spent` / `Companion::slots_spent` (rests reset them), known spells in
 `WorldState::spells` / `Companion::spells`, prepared ones in `prepared` (empty = the first ones it
 may prepare). `runtime/spells.rs` answers who casts what (`cast_options`: spell and slot pairs),
-concentration (the hero's in `WorldState::concentration`, party members' in `Skills`), scrolls and
+concentration (the hero's in `WorldState::concentration`, party members' in their `state::Companion`, both saved; a foe's in `Skills`), scrolls and
 casting outside fights; `runtime/turns/casting.rs` resolves a cast in or out of a fight
 (`resolve_spell`: attack or save, then the parts per target). What a spell leaves on a creature is an
 `ActiveCondition` with the spell as its `source` (`spell@caster`), either a condition or a
@@ -2856,7 +2856,8 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - `status` prints frame timing (`fps=`, `frame_ms=`, `update_ms=`, `draw_ms=`), the last flush's
   draw calls, passes and CPU time (`gpu=`) and the number of path searches (`astar=`) since the
   previous `status`; `RUSTPG_PERF=1` logs them every second.
-- Files are written whole or not at all (`sys::write`: temporary file + rename). A definition
+- Files are written whole or not at all (`sys::write`: temporary file + rename; the editor's `files::write_file` over
+  `sys::write_synced` puts it on the disk first). A definition
   entry or a map object that can't be read is left out with a log line, and the editor backs the
   file up before it could save without it and says what was left out in a bar until it is
   dismissed (`Workspace.notices`).
@@ -3289,16 +3290,16 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 
 | Id | Finding | Size | Risk | Mark |
 |---|---|---|---|---|
-| A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | |
-| A2 | The editor writes many project files in place, not whole or not at all | S | low | |
-| A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | |
+| A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | now |
+| A2 | The editor writes many project files in place, not whole or not at all | S | low | now |
+| A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | now |
 | A4 | The hero and a party member are two kinds of thing | L | high | |
 | A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
 | A6 | Readers for formats that are refused anyway | S | low | |
 | A7 | A mistyped or unknown field is ignored silently | S to M | low | |
 | A8 | `runtime/mod.rs` holds nine jobs | M | low | |
 | A9 | The editor's tools live in the engine crate | M | low | |
-| A10 | CI runs no test of the party | S | low | |
+| A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
 | A12 | The play tests each load the whole example | M | medium | |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
@@ -3328,6 +3329,8 @@ who joins gets the old number and with it the concentration. Read, not reproduce
 *Change:* a number of its own in `Companion`, given on joining and never used again; the concentration saved there beside
 `spent` and `slots_spent`. *Risk:* saves gain fields (defaulted). A play test beside `party_state`: cast, save, load, dismiss
 another member, change the map. It is also the first step of A4.
+*Resolved (2026-12-23):* reproduced, both parts, and fixed: `Companion::number` (from `WorldState::next_member`) makes a member's runtime
+uid on every map, `Companion::concentration` is saved, summoned creatures have uids of their own; play tests `party_concentration`.
 
 **A2. The editor writes many project files in place.**
 *What:* `sys::write` (engine) writes beside the file and renames, so a file is whole or untouched. `editor-core` has 38 plain
@@ -3339,6 +3342,8 @@ without a word (`let Ok(bytes) = … else { continue }`).
 *Change:* one function `Workspace::write_file(rel, bytes)` that writes whole, calls `render::shared::forget` (22 calls in
 `editor-core` do that by hand) and tells the file watcher; plain writes only for scratch files. *Risk:* small; the
 crate's tests cover the callers. A test could refuse new `fs::write` calls outside a list.
+*Resolved (2026-12-23):* `files::write_file` (over `sys::write_synced`: a hidden file beside it, on the disk before the rename) writes every project
+file of `editor-core` and `studio`, `sys::write` those of `engine/src/library.rs` and `plugins.rs`; the test `project_files_are_written_whole` refuses new plain writes.
 
 **A3. Saving definitions writes all 27 lists, and says nothing to its caller when it fails.**
 *What:* `Project::save_defs` (`engine/src/project.rs`) is one hand-written `write_ron` per entry of `DEFS`, by index, with no look at
@@ -3350,6 +3355,8 @@ write was not measured; `RUSTPG_PERF=1` prints `after_write_save`.)
 *Change:* `write_ron` compares the text with the file and leaves an equal one alone; `save_defs` is a loop over a table of (name,
 reader, writer) that `load` uses too, and both `save_*` return a `Result`. *Risk:* a new list needs one line instead of three;
 `every_command` and the project tests catch a forgotten one.
+*Resolved (2026-12-23):* `write_ron` leaves a file that holds its text already alone; `Project::save_defs` is one list of the definitions' names (`load`
+keeps its own), writes what it can and names what failed; `Workspace::save_defs`, `save_map` and `save_all` return a `Result` their callers pass on.
 
 **A4. The hero and a party member are two kinds of thing.**
 *What:* `turns::Who` is `Player` or `Npc(uid)`. `Who::Player` stands on 377 lines in 53 engine files, and 183 functions branch on it
@@ -3449,6 +3456,9 @@ the compiler finds them.
 *Costs today:* 0.44's own system can break on `develop` unseen when that step is skipped or cut short.
 *Change:* add `party_state`, one test of `party_fights` and one full fight to the list; measure the minutes. *Risk:* CI time and memory (the
 runner's 16 GB, AGENTS.md); smaller with A12.
+*Resolved (2026-12-23):* three tests of the party joined the list (eleven of 195 now): `party_join::joining_and_leaving_…`, a member in a fight
+(`party_fights::a_companion_goes_by_her_name_…`) and a party saved and loaded (`party_concentration::a_member_still_concentrates_…`); alone
+they take 1.1 to 1.6 seconds each with a graphics card, their time on CI's software renderer is not measured yet.
 
 **A11. Nineteen modal screens are a chain of early returns.**
 *What:* `Game::update` asks photo mode, creator, party builder, picture, minigame, sleep, heal pick, orders, lock menu, chasm menu,
@@ -3620,7 +3630,7 @@ To be mended with *Documents kept true and short*; nothing below was changed now
   `companion_magic.rs`, `turns/ai_cast.rs`, `render/weather.rs`, `render/fish.rs`, `item_category.rs`, `script_api.rs`, `imageio.rs`;
   `gfx`'s `color.rs`, `conf.rs`, `logging.rs`, `prelude.rs`. (Some may be described without their file's name.)
 
-`AGENTS.md`, `scripts/ci/play-tests.txt` and `scripts/ci/engine-tests.sh`: 97 play tests; there are 193. `AGENTS.md`: the map's `Core3`
+`AGENTS.md`, `scripts/ci/play-tests.txt` and `scripts/ci/engine-tests.sh`: 97 play tests; there are 193 (put right with A10: 195). `AGENTS.md`: the map's `Core3`
 rule and the version rules agree with the code. `CLAUDE.md`: nothing untrue found in what was compared (the formats' numbers, the
 module names, the tables of `schema.rs`); its commands were not run. `ROADMAP.md`, this item: `runtime/mod.rs` has 6,736 lines,
 not 6,640.

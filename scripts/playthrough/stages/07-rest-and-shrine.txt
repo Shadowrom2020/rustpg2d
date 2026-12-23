@@ -5,8 +5,9 @@
 @timeout 200
 seed 3; wait 1; press f9; wait 4; status; shot {shots}/loaded.png
 bar rest; wait 1; barpick 0; wait 1; status; shot {shots}/rest-window.png
-press down; wait 1; press enter; wait 1; status; shot {shots}/after-die.png
-press escape; wait 1
+# Who is selected depends on who came out of the fight hurt (fights don't repeat, finding G17): spend that die, then click Done.
+press enter; wait 1; status; shot {shots}/after-die.png
+clickpx 438 459; wait 1
 console teleport("forest", "signpost_whisperwood"); waitmap forest; wait 2
 talkto shrine; wait 6; status; shot {shots}/at-shrine.png
 wait 6; status; shot {shots}/cutscene.png

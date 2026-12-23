@@ -57,6 +57,22 @@ pub fn write(path: &Path, data: &[u8]) -> io::Result<()> {
     })
 }
 
+/// [`write`] for files somebody made by hand (the editor's: project files, scripts, pictures, models): what was written is
+/// on the disk before it takes the old file's place, so a power cut leaves the old file or the new one too. The file beside
+/// it is a hidden one (`.<name>.writing`), which no listing and no pack of the project picks up. Slower than [`write`].
+pub fn write_synced(path: &Path, data: &[u8]) -> io::Result<()> {
+    use std::io::Write;
+    let name = path.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
+    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        std::fs::create_dir_all(dir)?;
+    }
+    let tmp = path.with_file_name(format!(".{}.writing", name.to_string_lossy()));
+    let written = std::fs::File::create(&tmp).and_then(|mut f| f.write_all(data).and_then(|_| f.sync_all()));
+    written.and_then(|_| std::fs::rename(&tmp, path)).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
 /// `<file>.tmp` next to the file: the real extension stays inside the name, so listings of
 /// `*.ron` / `*.map` (the editor's file watcher, exports) never pick it up.
 fn tmp_path(path: &Path) -> PathBuf {
@@ -167,6 +183,15 @@ mod tests {
         assert_eq!(read_to_string(&f).unwrap(), "(x: 1)");
         assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()]);
         assert!(files_in(&dir).unwrap().is_empty(), "files only, not folders");
+        // The editor's way: its folder made, nothing left beside it, a failure leaves what was there.
+        let g = dir.join("textures/a.png");
+        write_synced(&g, b"one").unwrap();
+        write_synced(&g, b"two").unwrap();
+        assert_eq!(read(&g).unwrap(), b"two");
+        assert_eq!(files_in(&dir.join("textures")).unwrap(), vec![g.clone()]);
+        std::fs::create_dir_all(dir.join("textures/.a.png.writing")).unwrap();
+        assert!(write_synced(&g, b"three").is_err(), "the file beside it can't be made");
+        assert_eq!(read(&g).unwrap(), b"two");
         remove_file(&f).unwrap();
         assert!(!exists(&f));
         assert!(unix_now() > 1_700_000_000);

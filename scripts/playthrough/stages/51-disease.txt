@@ -1,0 +1,14 @@
+# The game's own contagion (nothing in the example inflicts or heals it, so the console exposes the hero and a member):
+# caught, the badge, a long rest's save, ended by cure_disease().
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 200
+seed 4; wait 1; press f9; wait 4
+console infect("rat_bite_fever"); wait 0.5; console infect("rat_bite_fever"); wait 0.5; console infect("rat_bite_fever"); wait 0.5; console infect("rat_bite_fever"); wait 0.5; console infect("rat_bite_fever"); wait 0.5; console infect("rat_bite_fever"); wait 2; status; shot {shots}/sick.png
+press c; wait 1; wintab sheet; wait 1; status; shot {shots}/sheet.png; press escape; wait 1
+console give_item("bedroll", 1); console teleport("forest", "signpost_mine"); waitmap forest; wait 4; answer; wait 1; answer; wait 1; bar rest; wait 1; barpick 1; wait 12; status; shot {shots}/rested.png
+console cure_disease("rat_bite_fever"); wait 2; status; shot {shots}/cured.png
+quit
+@expect 1 rat_bite_fever:sick
+@expect * :long:
+@expect * diseases=-

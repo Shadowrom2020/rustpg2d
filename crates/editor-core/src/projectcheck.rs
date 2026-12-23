@@ -145,13 +145,13 @@ mod tests {
         ws.run_line(&format!("map.delete z{uid}")).unwrap();
         assert!(ws.doc.as_ref().unwrap().is_dirty());
         assert_eq!(said(&ws.project_check()), fresh(&ws));
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.watch_resnapshot();
         let now = said(&ws.project_check());
         assert_eq!(now, fresh(&ws));
         assert!(now.1.iter().any(|w| w.contains("no spawn point")), "{now:?}");
         let runs = ws.problems.check_memo.runs;
-        ws.save_all();
+        ws.save_all().unwrap();
         assert_eq!(said(&ws.project_check()), fresh(&ws));
         assert_eq!(ws.problems.check_memo.runs, runs, "the open start map as saved: no second check");
 

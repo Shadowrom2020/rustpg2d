@@ -618,7 +618,7 @@ mod tests {
         assert_eq!(ws.clear_view_marks("start", true), 1);
         assert!(Meta::load(&dir).of(RefKind::Map, "start").is_none(), "nothing left noted for the map");
         // The map's file knows nothing of it.
-        ws.save_all();
+        ws.save_all().unwrap();
         let bytes = std::fs::read(ws.project.map_path("start")).unwrap();
         assert!(!bytes.windows(6).any(|w| w == b"hidden") && !bytes.windows(6).any(|w| w == b"locked"));
         let _ = std::fs::remove_dir_all(&dir);

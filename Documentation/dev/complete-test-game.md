@@ -4,7 +4,7 @@ Part 1 of the roadmap item *The complete test* (0.45.0): the example played by s
 (`scripts/playthrough/`, its README says how). Run on 2026-12-23 on the debug build of the branch
 as made from `develop` (after 0.44.0-beta.1), Linux, the graphics card, off screen at 1280 x 720.
 The first pass (stages 01 to 26) ran whole with 255 checks passed, 0 failed, 261 s; the second (27 to
-57) added what it had left out. A whole run of all stages from a fresh copy: RUNLINE.
+57) added what it had left out. A whole run of all stages from a fresh copy: 65 stages, 475 checks passed, 0 failed, 644 s (twice before that run, a few stages failed on where villagers stood, since changed).
 
 A passing stage says that its `status` checks held, not that nothing is wrong: several findings
 below show up in runs that pass. The pictures were looked at, mostly as contact sheets at a third

@@ -37,6 +37,7 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Reproduce** (stage 04): `mapzone Fishing spot`, then drag.
 - **Expected:** the Fishing spot kind. **Happened:** `"Fishing" is not a kind of zone` (quotes do not
   help); the same for *World exit*. The walk clicks the panel's button instead.
+- **Fixed** 2026-12-23: `mapzone` takes every word up to an ending `round` as the kind.
 
 ### E3. The Project browser's filter has no name (low, hook needed, accessibility)
 

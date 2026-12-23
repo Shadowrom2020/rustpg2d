@@ -776,6 +776,17 @@ fn outliner_group(ui: &mut egui::Ui, id: &str, title: &str, default_open: bool, 
     }
 }
 
+/// The kind of zone a script calls `said`, as its file names it: `Fishing spot` (the panel's
+/// words, in any case) is `FishingSpot`. What is no kind stays as it is, and is said when a zone
+/// is drawn.
+pub fn zone_kind_named(said: &str) -> String {
+    match schema::zone().at("/kind").map(|n| n.shape()) {
+        Some(Shape::Choice(variants)) => variants.iter().find(|v| v.name == said || schema::variant_label(v.name).eq_ignore_ascii_case(said)).map(|v| v.name.to_string()),
+        _ => None,
+    }
+    .unwrap_or_else(|| said.to_string())
+}
+
 impl MapView {
     /// `map=… tool=… sel=… zoom=… at=X,Y … parallax=on|off:N` for the script's `status` (`at`:
     /// the tile in the middle of the view; `parallax`: whether the map's N parallax layers are
@@ -4547,6 +4558,13 @@ mod ui_tests {
 
     /// A transition drawn on another map waits for its other side: this map's Zones tool is
     /// readied for it once (Transition picked), and another tool picked after stays.
+    /// The script's `mapzone` takes the panel's names, also those of two words (E2 of the
+    /// editor's complete test).
+    #[test]
+    fn a_kind_of_zone_is_named_as_the_panel_names_it() {
+        assert_eq!(["Trigger", "Fishing spot", "world exit", "FishingSpot", "Nothing such"].map(zone_kind_named), ["Trigger", "FishingSpot", "WorldExit", "FishingSpot", "Nothing such"]);
+    }
+
     #[test]
     fn a_waiting_transition_readies_the_zones_tool_of_another_map() {
         let mut h = village("link");

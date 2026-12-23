@@ -545,8 +545,13 @@ impl Studio {
                         view.ground_ring = cmd.iter().any(|a| a == "ring");
                     }
                     "mapzone" => {
-                        view.zone_kind = arg(1).to_string();
-                        view.zone_round = arg(2) == "round";
+                        // (A kind of two words needs no quotes: `mapzone Fishing spot round`.)
+                        let mut words = &cmd[1..];
+                        view.zone_round = words.len() > 1 && words.last().is_some_and(|w| w == "round");
+                        if view.zone_round {
+                            words = &words[..words.len() - 1];
+                        }
+                        view.zone_kind = mapview::zone_kind_named(&words.join(" "));
                         view.tool = mapview::Tool::Zones;
                     }
                     "mapbuild" => {

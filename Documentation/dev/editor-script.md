@@ -211,7 +211,7 @@ nothing.
   them (Esc), `mapalong back` takes the last one back (Backspace). The `[mapview]` status line says
   `along=on:STEP|on:own|off`, then `:cornersN` while corners are set.
 - `maprelease` the button a `mapdrag … hold` left down goes up where the pointer is.
-- `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
+- `mapzone KIND [round]` the Zones tool's kind (as the panel writes it, also of two words: `mapzone Fishing spot round`), and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
 - `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill|water] [WIDTH] [square] [snap] [ring]` the
   Terrain tool (`ring`: circles and ellipses as a band WIDTH tiles wide; `smooth` rounds whatever is

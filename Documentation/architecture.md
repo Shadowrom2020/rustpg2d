@@ -3299,7 +3299,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A7 | A mistyped or unknown field is ignored silently | S to M | low | |
 | A8 | `runtime/mod.rs` holds nine jobs | M | low | |
 | A9 | The editor's tools live in the engine crate | M | low | |
-| A10 | CI runs no test of the party | S | low | |
+| A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
 | A12 | The play tests each load the whole example | M | medium | |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
@@ -3456,6 +3456,9 @@ the compiler finds them.
 *Costs today:* 0.44's own system can break on `develop` unseen when that step is skipped or cut short.
 *Change:* add `party_state`, one test of `party_fights` and one full fight to the list; measure the minutes. *Risk:* CI time and memory (the
 runner's 16 GB, AGENTS.md); smaller with A12.
+*Resolved (2026-12-23):* three tests of the party joined the list (eleven of 195 now): `party_join::joining_and_leaving_…`, a member in a fight
+(`party_fights::a_companion_goes_by_her_name_…`) and a party saved and loaded (`party_concentration::a_member_still_concentrates_…`); alone
+they take 1.1 to 1.6 seconds each with a graphics card, their time on CI's software renderer is not measured yet.
 
 **A11. Nineteen modal screens are a chain of early returns.**
 *What:* `Game::update` asks photo mode, creator, party builder, picture, minigame, sleep, heal pick, orders, lock menu, chasm menu,
@@ -3627,7 +3630,7 @@ To be mended with *Documents kept true and short*; nothing below was changed now
   `companion_magic.rs`, `turns/ai_cast.rs`, `render/weather.rs`, `render/fish.rs`, `item_category.rs`, `script_api.rs`, `imageio.rs`;
   `gfx`'s `color.rs`, `conf.rs`, `logging.rs`, `prelude.rs`. (Some may be described without their file's name.)
 
-`AGENTS.md`, `scripts/ci/play-tests.txt` and `scripts/ci/engine-tests.sh`: 97 play tests; there are 193. `AGENTS.md`: the map's `Core3`
+`AGENTS.md`, `scripts/ci/play-tests.txt` and `scripts/ci/engine-tests.sh`: 97 play tests; there are 193 (put right with A10: 195). `AGENTS.md`: the map's `Core3`
 rule and the version rules agree with the code. `CLAUDE.md`: nothing untrue found in what was compared (the formats' numbers, the
 module names, the tables of `schema.rs`); its commands were not run. `ROADMAP.md`, this item: `runtime/mod.rs` has 6,736 lines,
 not 6,640.

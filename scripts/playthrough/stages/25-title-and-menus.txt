@@ -16,3 +16,4 @@ press escape; wait 1; status
 press down; press down; press down; press down; press down; press down; press e; wait 2; status; shot {shots}/achievements.png; press escape; wait 1; press escape; wait 1
 press p; wait 2; status; shot {shots}/photo.png; press e; wait 1; status; press escape; wait 1; status
 quit
+@expect * photo_last=

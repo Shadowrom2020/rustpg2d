@@ -85,15 +85,27 @@ impl Workspace {
     /// `models/textures/<digest>.jpg|png`, which their models name as their `texture`, and leaves
     /// the files. Saves; returns what it saved.
     pub fn compact_models(&mut self) -> Result<String, String> {
+        self.compact_model_files(None)
+    }
+
+    /// [`Self::compact_models`] on the model files `only` names (project paths, `models/x.glb`) and no others: only they are
+    /// tightened, only their models are pointed at their pictures again, and only they share a texture with each other (the
+    /// agent tool's `files`: the figure kit compacts the files it wrote and leaves the project's own as they are). `None` = every
+    /// model file of the project. A path no model or item names is left out (the reply's count of files says it).
+    pub fn compact_model_files(&mut self, only: Option<&[String]>) -> Result<String, String> {
         let db = &self.project.db;
         let mut files: Vec<String> = db.models.iter().flat_map(|m| std::iter::once(m.file.clone()).chain(m.clip_paths().cloned())).collect();
         files.extend(db.items.iter().filter_map(|i| i.model.as_ref()).map(|m| m.file.clone()));
         files.retain(|f| !f.is_empty() && !f.starts_with('@'));
+        if let Some(only) = only {
+            files.retain(|f| only.contains(f));
+        }
+        let taken = |f: &str| only.is_none_or(|o| o.iter().any(|x| x == f));
         files.sort();
         files.dedup();
         let root = self.project.root.clone();
         let size = |f: &str| std::fs::metadata(root.join(f)).map_or(0, |m| m.len());
-        let before: u64 = files.iter().map(|f| size(f)).sum::<u64>() + self.project.db.models.iter().filter(|m| !m.texture.is_empty()).map(|m| m.texture.clone()).collect::<std::collections::BTreeSet<_>>().iter().map(|f| size(f)).sum::<u64>();
+        let before: u64 = files.iter().map(|f| size(f)).sum::<u64>() + self.project.db.models.iter().filter(|m| !m.texture.is_empty() && taken(&m.file)).map(|m| m.texture.clone()).collect::<std::collections::BTreeSet<_>>().iter().map(|f| size(f)).sum::<u64>();
         let write = |rel: &str, bytes: &[u8]| -> Result<(), String> {
             let path = root.join(rel);
             std::fs::write(&path, bytes).map_err(|e| format!("{rel}: {e}"))?;
@@ -117,7 +129,7 @@ impl Workspace {
         let mut named = 0;
         for i in 0..self.project.db.models.len() {
             let m = &self.project.db.models[i];
-            if !m.texture.is_empty() || m.file.is_empty() || m.file.starts_with('@') {
+            if !m.texture.is_empty() || m.file.is_empty() || m.file.starts_with('@') || !taken(&m.file) {
                 continue;
             }
             let Ok(bytes) = std::fs::read(root.join(&m.file)) else { continue };
@@ -136,7 +148,7 @@ impl Workspace {
         model_files.dedup();
         for f in model_files {
             // (A file one of whose models names a texture already keeps what it has.)
-            if f.is_empty() || f.starts_with('@') || self.project.db.models.iter().any(|m| &m.file == f && !m.texture.is_empty()) {
+            if f.is_empty() || f.starts_with('@') || !taken(f) || self.project.db.models.iter().any(|m| &m.file == f && !m.texture.is_empty()) {
                 continue;
             }
             let Ok(bytes) = std::fs::read(root.join(f)) else { continue };
@@ -172,7 +184,7 @@ impl Workspace {
             self.defs_dirty = true;
             self.save_defs();
         }
-        let pictures: std::collections::BTreeSet<String> = self.project.db.models.iter().filter(|m| !m.texture.is_empty()).map(|m| m.texture.clone()).collect();
+        let pictures: std::collections::BTreeSet<String> = self.project.db.models.iter().filter(|m| !m.texture.is_empty() && taken(&m.file)).map(|m| m.texture.clone()).collect();
         let after: u64 = files.iter().map(|f| size(f)).sum::<u64>() + pictures.iter().map(|f| size(f)).sum::<u64>();
         self.reload_assets();
         Ok(format!(
@@ -866,6 +878,33 @@ mod tests {
         assert_eq!(ws.project.db.model("robe").unwrap().texture, texture);
         assert_eq!(std::fs::read(dir.join("models/anvil_a.glb")).unwrap(), small);
         assert_eq!(std::fs::read(dir.join("models/human_m_clips.glb")).unwrap(), body, "clips are tightened once");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Limited to some files, compacting reads and writes only those: of two model files painted alike and a third alike outside
+    /// the list, the two share their picture, the third keeps its bytes and its definition.
+    #[test]
+    fn compact_models_of_some_files_leaves_the_others() {
+        use rustpg_engine::defs::ModelDef;
+        let dir = std::env::temp_dir().join(format!("rustpg-compact-some-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let lib = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/starter_library/models/");
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        std::fs::create_dir_all(dir.join("models")).unwrap();
+        let anvil = std::fs::read(format!("{lib}anvil_3d.glb")).unwrap();
+        for n in ["a", "b", "own"] {
+            std::fs::write(dir.join(format!("models/anvil_{n}.glb")), &anvil).unwrap();
+            ws.project.db.models.push(ModelDef::new(&format!("anvil_{n}"), &format!("models/anvil_{n}.glb")));
+        }
+        let own = ws.project.db.model("anvil_own").unwrap().clone();
+        let said = ws.compact_model_files(Some(&["models/anvil_a.glb".into(), "models/anvil_b.glb".into()])).unwrap();
+        assert!(said.starts_with("2 model files") && said.contains("1 texture shared by 2 models"), "{said}");
+        assert!(ws.project.db.model("anvil_a").unwrap().texture.starts_with("models/textures/"));
+        assert_eq!(std::fs::read(dir.join("models/anvil_own.glb")).unwrap(), anvil, "the file left out keeps its bytes");
+        assert_eq!(ws.project.db.model("anvil_own").unwrap(), &own, "and its definition");
+        assert_eq!(std::fs::read_dir(dir.join("models/textures")).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(dir);
     }
 

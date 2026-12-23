@@ -1874,7 +1874,9 @@ kept times share their time accessor): a joint of the starter's figures moves by
 goes. `model::compact` (imports) tightens the same way and no longer re-encodes a texture that is small enough. The command
 `assets.compact_models` (agent tool `compact_models`, run by the kit's `apply.py` after every build) tightens every model,
 clip and item file of a project and moves a texture that several model files carry byte for byte into one shared picture
-(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. On the
+(`model::inner_texture`, `texture_outside`); a file one of whose models already names a texture is left as it is. The agent tool's
+`files` (`Workspace::compact_model_files`) limits all of it to the files named: `apply.py` gives it the kit's, so a project's own
+model files are not touched. On the
 kit's figures (2026-12-13) that took the starter library's model files from 572 MB to 415 MB plus 9 MB of shared pictures (the outfits of the three
 builds of a body each carried the body's painted 1024 px texture; the clip files' keys were sampled every frame).
 **Builds by bone scaling** (`ModelDef::bone_scales`) are kept

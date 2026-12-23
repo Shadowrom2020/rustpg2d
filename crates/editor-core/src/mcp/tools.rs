@@ -291,6 +291,13 @@ pub struct ModelCheckParams {
     pub model: String,
 }
 
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct CompactModelsParams {
+    /// Only these model files (project paths, e.g. "models/kit_robe_m.glb"): only they are stored tightly and only they share a texture with each other; nothing else of the project is changed. Omit for every model file of the project.
+    #[serde(default)]
+    pub files: Option<Vec<String>>,
+}
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct KitBuildParams {
     /// The kit models to build (their ids); none = the whole kit.
@@ -977,9 +984,6 @@ plain(ed) {
     /// Every map: size, materials, decoration, entity and zone counts, spawn zones and transitions to other maps.
     #[tool(annotations(read_only_hint = true))]
     list_maps: ListMaps => ed.mcp_list_maps();
-    /// Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share (`texture`). Rewrites the files at once (undo doesn't bring them back) and saves; says what it saved.
-    #[tool]
-    compact_models: CompactModels => ed.mcp_compact_models();
     /// A picture (PNG) of the whole editor window as the person sees it.
     #[tool(annotations(read_only_hint = true))]
     screenshot_editor: ScreenshotEditor => Ok(Reply::Shot(ShotSpec { rect: None, zoom: None, grid: None, collision: None, zones: None, text: "The editor window.".into() }));
@@ -1030,6 +1034,9 @@ with_params {
     /// Checks a 3D model before it is used: its vertices and triangles against what the engine draws in one piece, its colours and colour features, its bones, hands and animations, its finest detail against a pixel of the drawn figure, and for a piece the bones the figures it fits lack. Lines starting with "!" are problems.
     #[tool(annotations(read_only_hint = true))]
     model_check: ModelCheck(p: ModelCheckParams) => ed.mcp_model_check(p);
+    /// Makes the project's 3D model files smaller without changing how anything looks: animation keys the keys round them give again are left out and rotations kept as 16-bit numbers, and a texture several model files carry alike goes into one picture under models/textures that their models share (`texture`). `files` limits it to those model files (the others are not read for change or rewritten). Rewrites the files at once (undo doesn't bring them back) and saves; says what it saved.
+    #[tool]
+    compact_models: CompactModels(p: CompactModelsParams) => ed.mcp_compact_models(p);
     /// Builds models of the figure kit (the scripted figures, sculpted in voxels and smoothed: bodies, outfits, hair, headwear; sources in scripts/art/kit of the R(ust)PG repository) and puts them into the project: the files under models/ and their definitions. Needs the kit's sources (the editor started in the repository, or RUSTPG_KIT), python3 with numpy and Blender for the smoothing (about eight seconds a model: name the ids you changed). The build runs beside the editor for at most an hour (RUSTPG_KIT_TIMEOUT seconds); the call answers when it is done. Saves.
     #[tool]
     kit_build: KitBuild(p: KitBuildParams) => ed.mcp_kit_build(p);

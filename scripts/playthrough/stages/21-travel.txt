@@ -1,0 +1,20 @@
+# The map screen, a journey on foot with a road encounter, and a passage to the isle with an encounter on the ship (AI plays all).
+@args --dev --no-title --map house --spawn entrance
+@from 17-leveled
+@save 21-isle
+@timeout 290
+seed 9; wait 1; press f9; wait 4; console money 100000; encounters always; settime 9
+console teleport("village", "signpost_square"); wait 3; press m; wait 2; status; shot {shots}/map.png
+press escape; wait 1; console travel_to("emberbrook_region", "harbour"); wait 6; status; shot {shots}/road-fight.png
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 120; wait 4; status; shot {shots}/cleared.png
+# The World exit zone at the road's east end takes the journey on.
+click 20 9; wait 5; click 27 9; wait 9; status; shot {shots}/storm.png
+press e; wait 3; status; shot {shots}/storm-choice.png; press e; wait 3; press e; wait 12; status; shot {shots}/arrived.png
+settime 9; console travel_to("emberbrook_region", "isle"); wait 8; status; shot {shots}/sea.png
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 120; wait 4; status; shot {shots}/deck-cleared.png
+click 12 15; wait 20; status; shot {shots}/isle.png
+press f5; wait 1; quit
+@expect * map=wayside
+@expect * map=harbour
+@expect * stop=event:storm
+@expect * map=gull_isle

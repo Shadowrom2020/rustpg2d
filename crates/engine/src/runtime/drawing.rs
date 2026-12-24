@@ -702,14 +702,14 @@ impl Game {
                     // (The hero's cloth swings on from frame to frame.)
                     let _who = render::sway::owner(PLAYER_SWAY);
                     let anim = self.player_anim();
-                    let mut tint = Self::effect_tint(&self.world.effects).unwrap_or(WHITE);
-                    tint.a *= Self::effect_alpha(&self.world.effects);
+                    let mut tint = Self::effect_tint(&self.world.hero.effects).unwrap_or(WHITE);
+                    tint.a *= Self::effect_alpha(&self.world.hero.effects);
                     let gear = self.player_gear();
                     // Fallen: its `die` clip, else (prone or unconscious) on its side; defeated
                     // without the clip it stands as before.
-                    let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
+                    let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
                     // (Held standing until the blow that fells the hero lands: `shown.rs`; prone, they keep hold of what is in their hands.)
-                    let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.effects, self.hp());
+                    let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.hero.effects, self.hp());
                     let held = self.held(turns::Who::Player);
                     // (Standing up again: the fall played back, `bodies.rs`.)
                     let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player.facing, t, self.player.pos, tint, lying));

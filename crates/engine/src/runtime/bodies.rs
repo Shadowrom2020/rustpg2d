@@ -135,7 +135,7 @@ impl Game {
 
     /// Whether the hero lies on the ground now: prone or unconscious, or defeated.
     fn player_down(&self) -> bool {
-        self.game_over.is_some() || (!self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying)
+        self.game_over.is_some() || (!self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying)
     }
 
     /// A figure defeated just now: its body plays the `die` clip (true), or, without one, it is
@@ -316,7 +316,7 @@ impl Game {
         };
         let mut out: Vec<String> = Vec::new();
         if let (Some(f), Some(a)) = (self.player_fall, self.player_appearance()) {
-            let lying = !self.world.effects.is_empty() && crate::srd::conditions::rules(&self.world.effects).lying;
+            let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
             out.push(format!("player:{}", state(f, self.die_len(&a), self.game_over.is_some(), lying)));
         } else if let Some((t, _)) = self.player_rise {
             out.push(format!("player:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));

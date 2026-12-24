@@ -2,7 +2,7 @@
 
 The notes on `RUSTPG_AUTOPLAY` that CLAUDE.md used to hold, moved here whole. The complete list
 of commands and `status` fields is the manual's `Documentation/manual/17-testing.md` (the test
-`autoplay_docs_are_complete` keeps it complete against `crates/game/src/main.rs`); what follows
+`autoplay_docs_are_complete` keeps it complete against the table in `crates/game/src/words.rs`); what follows
 adds what sessions verifying features use most, with the code that answers each field.
 
 - **Game:** `RUSTPG_AUTOPLAY="wait 1; press e; hold right 0.5; rclick 6 3; type Name; shop buy 0; close; status; shot /path/a.png; quit" target/debug/rustpg-game <project> [--no-title] [--map M --spawn S | --pos X,Y]` (`--pos` is in pixels: tile × 32 + 16). A start with `--map` fires the map's *Map enter* triggers: the example's village then plays its intro (`cutscene=intro`), which walks the hero in from the west edge whatever `--pos` said and waits at its lines, so `--map village --pos X,Y` on a new game never stands at X,Y (its two arrival triggers ask `intro_due()`, a new game's first hour: a hero who comes later, by a travel spell, isn't walked in). To stand at a place in the village, load a crafted save (`saves/quick.ron`, `press f9`: loading fires no *Map enter* trigger) as the smoke run does.

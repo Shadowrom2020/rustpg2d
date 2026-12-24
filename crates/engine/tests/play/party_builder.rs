@@ -252,7 +252,7 @@ fn three_ready_made_members_join_from_where_they_are_placed() {
     // Each at the hero's level, its *Joined the party* once.
     let level = game.world.player_level();
     for c in &game.world.companions {
-        assert_eq!(c.level, level, "{} at the hero's level", c.name);
+        assert_eq!(c.sheet.level, level, "{} at the hero's level", c.name);
     }
     assert_eq!(var(&game, "joined"), 3, "*Joined the party* fired for each");
     // All on the start map beside the hero, in the formation (two columns: nobody further than three tiles).
@@ -570,11 +570,11 @@ fn a_ready_made_casters_spells_come_from_its_definition() {
     // The wizard knows its cantrips and its spellbook's six; the cleric's spell and the level 3 one are left out.
     let fenwick = member(&game, "fenwick");
     assert_eq!(sorted(&fenwick.spells), ids(&["fire-bolt", "light", "ray-of-frost", "magic-missile", "shield", "mage-armor", "sleep", "detect-magic", "burning-hands"]), "the wizard's spellbook");
-    assert!(fenwick.prepared.is_empty(), "a wizard prepares from its spellbook itself: {:?}", fenwick.prepared);
+    assert!(fenwick.sheet.prepared.is_empty(), "a wizard prepares from its spellbook itself: {:?}", fenwick.sheet.prepared);
     // The bard knows its cantrips and has its four spells prepared (a bard prepares four at level 1).
     let corwin = member(&game, "corwin");
     assert_eq!(sorted(&corwin.spells), ids(&["vicious-mockery", "dancing-lights"]));
-    assert_eq!(sorted(&corwin.prepared), ids(&["healing-word", "cure-wounds", "thunderwave", "faerie-fire"]), "the bard's prepared spells");
+    assert_eq!(sorted(&corwin.sheet.prepared), ids(&["healing-word", "cure-wounds", "thunderwave", "faerie-fire"]), "the bard's prepared spells");
     // The cleric's cantrips (its prepared spells left to it).
     let edda = member(&game, "edda");
     assert_eq!(sorted(&edda.spells), ids(&["sacred-flame", "guidance", "spare-the-dying"]));
@@ -764,7 +764,7 @@ fn the_picked_members_join_quietly_at_a_new_games_start() {
     assert!(field(&game, "cutscene") == "-" && field(&game, "dialog") == "false", "the intro is over: {}", game.status());
     frames(&mut game, 60);
     assert!(!said(&game, "Mind the verses") && !said(&game, "Brookwen guide us"), "no join line: {:?}", game.world.dialog_log);
-    assert_eq!(member(&game, "corwin").prepared.len(), 4, "Corwin's spells, quietly");
+    assert_eq!(member(&game, "corwin").sheet.prepared.len(), 4, "Corwin's spells, quietly");
 
     // Later in play a join shows everything: Corwin sent away (his lines), asked back from afar (by the name he is
     // placed under).

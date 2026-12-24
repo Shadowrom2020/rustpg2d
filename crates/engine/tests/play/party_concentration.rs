@@ -50,9 +50,9 @@ fn room(tmp: &Scratch) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "concroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 1;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 1;
     join(&mut game, "kit");
     join(&mut game, "fen");
     game
@@ -95,7 +95,7 @@ fn cast(game: &mut Game, spell: &str) {
 /// The sources (`SPELL@UID`) of the effects on Fenwick (his record has them once the game is saved).
 fn sources(game: &mut Game) -> Vec<String> {
     game.save_game("look").expect("saved");
-    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member").effects.iter().map(|a| a.source.clone()).filter(|s| s.contains('@')).collect()
+    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member").sheet.effects.iter().map(|a| a.source.clone()).filter(|s| s.contains('@')).collect()
 }
 
 /// The same after `map` was entered.
@@ -154,9 +154,9 @@ fn a_member_stays_the_same_when_another_leaves_and_the_map_changes() {
     assert_eq!(now.len(), 1, "the first spell ended: {now:?}");
     assert_eq!(first[0].split('@').nth(1), now[0].split('@').nth(1), "the same runtime uid: {first:?} {now:?}");
     // Fenwick leaves: what his spell gave anyone (here the hero, put on by hand) ends with his concentration.
-    let effect = game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick").effects[0].clone();
-    game.world.effects.push(effect);
+    let effect = game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick").sheet.effects[0].clone();
+    game.world.hero.effects.push(effect);
     game.console_command(r#"stop_following("fen")"#);
     assert!(until(&mut game, 30, |g| !g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick leaves: {}", game.status());
-    assert!(!game.world.effects.iter().any(|e| e.source.starts_with("blur@")), "his spell ended: {:?}", game.world.effects);
+    assert!(!game.world.hero.effects.iter().any(|e| e.source.starts_with("blur@")), "his spell ended: {:?}", game.world.hero.effects);
 }

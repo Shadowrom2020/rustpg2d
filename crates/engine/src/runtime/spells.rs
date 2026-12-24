@@ -225,17 +225,11 @@ impl Game {
     }
 
     fn pact_spent_of(&self, who: Who) -> u32 {
-        match who {
-            Who::Player => self.world.pact_spent,
-            Who::Npc(uid) => self.member_save_index(uid).map_or(0, |k| self.world.companions[k].pact_spent),
-        }
+        self.sheet(who).map_or(0, |s| s.pact_spent)
     }
 
     pub(super) fn slots_spent_of(&self, who: Who) -> [u32; 9] {
-        let mut spent = match who {
-            Who::Player => self.world.slots_spent,
-            Who::Npc(uid) => self.member_save_index(uid).map_or([0; 9], |k| self.world.companions[k].slots_spent),
-        };
+        let mut spent = self.sheet(who).map_or([0; 9], |s| s.slots_spent);
         if let Some((level, _)) = self.pact_apart(who) {
             spent[level as usize - 1] += self.pact_spent_of(who);
         }
@@ -262,18 +256,10 @@ impl Game {
         let k = level as usize - 1;
         // (A Pact Magic slot of that level first: it comes back after a short rest.)
         let pact = self.pact_apart(who).is_some_and(|(at, n)| at == level && self.pact_spent_of(who) < n);
-        match who {
-            Who::Player if pact => self.world.pact_spent += 1,
-            Who::Player => self.world.slots_spent[k] += 1,
-            Who::Npc(uid) => {
-                if let Some(i) = self.member_save_index(uid) {
-                    if pact {
-                        self.world.companions[i].pact_spent += 1;
-                    } else {
-                        self.world.companions[i].slots_spent[k] += 1;
-                    }
-                }
-            }
+        match self.sheet_mut(who) {
+            Some(s) if pact => s.pact_spent += 1,
+            Some(s) => s.slots_spent[k] += 1,
+            None => {}
         }
     }
 
@@ -297,28 +283,16 @@ impl Game {
             let c = g.casting_classes(who);
             !c.is_empty() && c.iter().all(|x| x.1.kind == CasterKind::Pact)
         };
-        if long || pact(self, Who::Player) {
-            self.world.slots_spent = [0; 9];
+        for who in self.who_rests(long) {
+            let all = long || pact(self, who);
+            let Some(s) = self.sheet_mut(who) else { continue };
+            if all {
+                s.slots_spent = [0; 9];
+            }
+            s.pact_spent = 0;
         }
-        self.world.pact_spent = 0;
         if long {
             self.renew_prepare_swaps(true);
-        }
-        let members: Vec<(u32, usize)> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).filter_map(|e| Some((e.uid, self.member_save_index(e.uid)?))).collect();
-        let on_map: Vec<usize> = members.iter().map(|m| m.1).collect();
-        for (uid, k) in members {
-            if long || pact(self, Who::Npc(uid)) {
-                self.world.companions[k].slots_spent = [0; 9];
-            }
-            self.world.companions[k].pact_spent = 0;
-        }
-        if long {
-            for (k, c) in self.world.companions.iter_mut().enumerate() {
-                if !on_map.contains(&k) {
-                    c.slots_spent = [0; 9];
-                    c.pact_spent = 0;
-                }
-            }
         }
     }
 
@@ -352,10 +326,7 @@ impl Game {
     }
 
     fn prepared_list(&self, who: Who) -> Vec<String> {
-        match who {
-            Who::Player => self.world.prepared.clone(),
-            Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].prepared.clone()),
-        }
+        self.sheet(who).map_or(Vec::new(), |s| s.prepared.clone())
     }
 
     /// Whether `spell` is on one of the caster's class lists.
@@ -529,36 +500,32 @@ impl Game {
             return;
         }
         let k = level as usize - 1;
-        match who {
-            Who::Player => self.world.slots_spent[k] = self.world.slots_spent[k].saturating_sub(1),
-            Who::Npc(uid) => {
-                if let Some(i) = self.member_save_index(uid) {
-                    self.world.companions[i].slots_spent[k] = self.world.companions[i].slots_spent[k].saturating_sub(1);
-                }
-            }
+        if let Some(s) = self.sheet_mut(who) {
+            s.slots_spent[k] = s.slots_spent[k].saturating_sub(1);
         }
     }
 
-    /// Arcane / Natural Recovery at a short rest: spent slots back worth half the class level
+    /// Arcane / Natural Recovery of `who` at a short rest: spent slots back worth half the class level
     /// (rounded up), highest first, none of 6th level or higher; once per its resource's rest.
-    pub(super) fn slot_recovery(&mut self) {
+    pub(super) fn slot_recovery(&mut self, who: Who) {
         // (Half the level of the class it comes from: a wizard's, a druid's.)
-        let Some((res, level)) = self.who_traits(Who::Player).and_then(|t| t.rider_at(|e| if let crate::classes::FeatureEffect::SlotRecovery { resource } = e { Some(resource.clone()) } else { None })) else { return };
-        if self.uses(Who::Player, &res).is_none_or(|u| u.0 < 1) {
+        let Some((res, level)) = self.who_traits(who).and_then(|t| t.rider_at(|e| if let crate::classes::FeatureEffect::SlotRecovery { resource } = e { Some(resource.clone()) } else { None })) else { return };
+        if self.uses(who, &res).is_none_or(|u| u.0 < 1) {
             return;
         }
         let mut budget = level.max(1).div_ceil(2);
         let mut back = 0;
         for level in (1..=5u32).rev() {
-            while level <= budget && self.world.slots_spent[level as usize - 1] > 0 {
-                self.recover_slot(Who::Player, level);
+            while level <= budget && self.sheet(who).is_some_and(|s| s.slots_spent[level as usize - 1] > 0) {
+                self.recover_slot(who, level);
                 budget -= level;
                 back += 1;
             }
         }
         if back > 0 {
-            self.pay_class_resource(Who::Player, &res);
-            self.ui.toast(format!("{} +{back}", crate::lang::tr_ui("Spell slots back")));
+            self.pay_class_resource(who, &res);
+            let name = if who == Who::Player { String::new() } else { format!("{}: ", self.who_name(who)) };
+            self.ui.toast(format!("{name}{} +{back}", crate::lang::tr_ui("Spell slots back")));
         }
     }
 
@@ -616,13 +583,8 @@ impl Game {
             }
             list.retain(|x| x != id);
         }
-        match who {
-            Who::Player => self.world.prepared = list,
-            Who::Npc(uid) => {
-                if let Some(k) = self.member_save_index(uid) {
-                    self.world.companions[k].prepared = list;
-                }
-            }
+        if let Some(s) = self.sheet_mut(who) {
+            s.prepared = list;
         }
         Ok(())
     }
@@ -690,7 +652,7 @@ impl Game {
             }
         }
         self.add_known(who, &known);
-        self.world.companions[k].prepared = prepared;
+        self.world.companions[k].sheet.prepared = prepared;
     }
 
     /// What a caster can cast now, with the slot levels it can use: cantrips (slot 0), its
@@ -811,12 +773,9 @@ impl Game {
 
     /// The spell `who` concentrates on (its effects' source `spell@caster`).
     pub(super) fn concentration_of(&self, who: Who) -> Option<String> {
-        match who {
-            Who::Player => self.world.concentration.as_ref(),
-            Who::Npc(uid) => match self.member_of_uid(uid) {
-                Some(k) => self.world.companions[k].concentration.as_ref(),
-                None => self.skills.npc_concentration.get(&uid),
-            },
+        match self.sheet(who) {
+            Some(s) => s.concentration.as_ref(),
+            None => self.skills.npc_concentration.get(&who.uid()?),
         }
         .map(|c| c.0.clone())
     }
@@ -824,46 +783,37 @@ impl Game {
     /// `who`'s concentration (its effects' source, the seconds left): the world's for the hero, its record's for a
     /// party member (both saved), the running game's for anyone else.
     pub(super) fn concentration_mut(&mut self, who: Who) -> Option<&mut (String, f32)> {
-        match who {
-            Who::Player => self.world.concentration.as_mut(),
-            Who::Npc(uid) => match self.member_of_uid(uid) {
-                Some(k) => self.world.companions[k].concentration.as_mut(),
-                None => self.skills.npc_concentration.get_mut(&uid),
-            },
+        if self.sheet(who).is_some() {
+            return self.sheet_mut(who)?.concentration.as_mut();
         }
+        self.skills.npc_concentration.get_mut(&who.uid()?)
     }
 
-    /// Everyone but the hero who concentrates on a spell (runtime uids).
-    pub(super) fn npcs_concentrating(&self) -> Vec<u32> {
-        let members = self.world.companions.iter().filter(|c| c.concentration.is_some()).map(super::companions::member_uid);
-        members.chain(self.skills.npc_concentration.keys().copied()).collect()
+    /// Everyone who concentrates on a spell, the hero first.
+    pub(super) fn concentrating(&self) -> Vec<Who> {
+        let hero = self.world.hero.concentration.as_ref().map(|_| Who::Player);
+        let members = self.world.companions.iter().filter(|c| c.sheet.concentration.is_some()).map(super::companions::member_uid);
+        hero.into_iter().chain(members.chain(self.skills.npc_concentration.keys().copied()).map(Who::Npc)).collect()
     }
 
     /// Starts concentrating on a spell (the old one ends) for `seconds`.
     pub(super) fn begin_concentration(&mut self, who: Who, source: &str, seconds: f32) {
         self.end_concentration(who);
         let on = (source.to_string(), seconds);
-        match who {
-            Who::Player => self.world.concentration = Some(on),
-            Who::Npc(uid) => match self.member_of_uid(uid) {
-                Some(k) => self.world.companions[k].concentration = Some(on),
-                None => {
-                    self.skills.npc_concentration.insert(uid, on);
-                }
-            },
+        if let Some(s) = self.sheet_mut(who) {
+            s.concentration = Some(on);
+        } else if let Some(uid) = who.uid() {
+            self.skills.npc_concentration.insert(uid, on);
         }
     }
 
     /// Ends `who`'s concentration: what the spell gave anyone ends with it.
     pub(super) fn end_concentration(&mut self, who: Who) {
-        let source = match who {
-            Who::Player => self.world.concentration.take(),
-            Who::Npc(uid) => match self.member_of_uid(uid) {
-                Some(k) => self.world.companions[k].concentration.take(),
-                None => self.skills.npc_concentration.remove(&uid),
-            },
+        let held = match self.sheet_mut(who) {
+            Some(s) => s.concentration.take(),
+            None => who.uid().and_then(|uid| self.skills.npc_concentration.remove(&uid)),
         };
-        if let Some((source, _)) = source {
+        if let Some((source, _)) = held {
             self.end_spell_of(&source);
         }
     }
@@ -880,9 +830,9 @@ impl Game {
                 _ => None,
             })
         };
-        let mut falls: Vec<(Who, String)> = fall_of(&self.world.effects).map(|f| (Who::Player, f)).into_iter().collect();
+        let mut falls: Vec<(Who, String)> = fall_of(&self.world.hero.effects).map(|f| (Who::Player, f)).into_iter().collect();
         falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(&e.effects).map(|f| (Who::Npc(e.uid), f))));
-        crate::srd::conditions::remove_source(&mut self.world.effects, source);
+        crate::srd::conditions::remove_source(&mut self.world.hero.effects, source);
         for e in &mut self.loaded.entities {
             crate::srd::conditions::remove_source(&mut e.effects, source);
         }
@@ -897,36 +847,27 @@ impl Game {
 
     /// Concentration's time runs (outside fights by the clock, in fights by rounds).
     pub(super) fn tick_concentration(&mut self, dt: f32) {
-        if let Some((_, t)) = &mut self.world.concentration {
-            *t -= dt;
-            if *t <= 0.0 {
-                self.end_concentration(Who::Player);
-            }
-        }
         let mut over = Vec::new();
-        for uid in self.npcs_concentrating() {
-            if let Some((_, t)) = self.concentration_mut(Who::Npc(uid)) {
+        for who in self.concentrating() {
+            if let Some((_, t)) = self.concentration_mut(who) {
                 *t -= dt;
                 if *t <= 0.0 {
-                    over.push(uid);
+                    over.push(who);
                 }
             }
         }
-        for uid in over {
-            self.end_concentration(Who::Npc(uid));
+        for who in over {
+            self.end_concentration(who);
         }
     }
 
     /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its
     /// concentration.
     pub(super) fn drop_concentration_when_incapacitated(&mut self) {
-        if self.world.concentration.is_some() && !crate::srd::conditions::can_act(&self.world.effects) {
-            self.end_concentration(Who::Player);
-        }
-        let mut out = self.npcs_concentrating();
-        out.retain(|uid| self.loaded.entities.iter().find(|e| e.uid == *uid).is_some_and(|e| !crate::srd::conditions::can_act(&e.effects)));
-        for uid in out {
-            self.end_concentration(Who::Npc(uid));
+        let mut out = self.concentrating();
+        out.retain(|who| !crate::srd::conditions::can_act(self.who_conditions(*who)));
+        for who in out {
+            self.end_concentration(who);
         }
     }
 
@@ -1198,14 +1139,14 @@ impl Game {
         let (max, left) = (self.slot_max(Who::Player), self.slots_left(Who::Player));
         let slots: Vec<String> = (0..9).filter(|k| max[*k] > 0).map(|k| format!("{}:{}/{}", k + 1, left[k], max[k])).collect();
         // (Pact Magic apart: its level, left / all.)
-        let pact = self.pact_apart(Who::Player).map_or("-".to_string(), |(l, n)| format!("{l}:{}/{n}", n.saturating_sub(self.world.pact_spent)));
+        let pact = self.pact_apart(Who::Player).map_or("-".to_string(), |(l, n)| format!("{l}:{}/{n}", n.saturating_sub(self.world.hero.pact_spent)));
         format!(
             "slots={} pact={pact} prepared={:?} prepare_max={} swaps={} concentration={} dc={} spell_attack={:+}",
             if slots.is_empty() { "-".to_string() } else { slots.join(",") },
             self.prepared_of(Who::Player),
             self.prepare_max(Who::Player),
             self.prepare_swaps(),
-            self.world.concentration.as_ref().map_or("-".to_string(), |c| format!("{}:{:.0}", c.0.split('@').next().unwrap_or(""), c.1)),
+            self.world.hero.concentration.as_ref().map_or("-".to_string(), |c| format!("{}:{:.0}", c.0.split('@').next().unwrap_or(""), c.1)),
             self.spell_dc(Who::Player),
             self.spell_attack_bonus(Who::Player)
         )

@@ -200,7 +200,7 @@ fn contagions_run_their_course_and_end() {
     assert!(!game.hud_badges().iter().any(|b| b == "CTG"), "no badge while it incubates: {:?}", game.hud_badges());
     game.world.advance_hours(onset as f32 + 0.5);
     assert!(until(&mut game, 60, |g| field(g, "diseases") == "cackle_fever:sick:13/0/-0"), "sick: {}", field(&game, "diseases"));
-    assert_eq!(conditions::exhaustion(&game.world.effects), 1, "the fever's Exhaustion level");
+    assert_eq!(conditions::exhaustion(&game.world.hero.effects), 1, "the fever's Exhaustion level");
     // (The HUD shows it as a badge beside the conditions' once it shows.)
     assert!(game.hud_badges().iter().any(|b| b == "CTG"), "the contagion's badge: {:?}", game.hud_badges());
     // Fought off: three successful saves after long rests (Constitution 30), then immune for a year.
@@ -211,12 +211,12 @@ fn contagions_run_their_course_and_end() {
         game.console_command("long_rest()");
         let want = format!("cackle_fever:sick:13/{n}/-0");
         assert!(until(&mut game, 400, |g| field(g, "diseases") == want), "after rest {n}: {}", field(&game, "diseases"));
-        assert_eq!(conditions::exhaustion(&game.world.effects), 1, "rests don't take the fever's exhaustion");
+        assert_eq!(conditions::exhaustion(&game.world.hero.effects), 1, "rests don't take the fever's exhaustion");
     }
     game.world.advance_hours(16.0);
     game.console_command("long_rest()");
     assert!(until(&mut game, 400, |g| field(g, "diseases") == "-"), "three successes end it: {}", field(&game, "diseases"));
-    assert!(game.world.immune_until.contains_key("cackle_fever"), "immune afterwards");
+    assert!(game.world.hero.immune_until.contains_key("cackle_fever"), "immune afterwards");
     assert!(!game.hud_badges().iter().any(|b| b == "CTG"), "its badge goes with it: {:?}", game.hud_badges());
     con(&mut game, 1);
     for _ in 0..10 {
@@ -226,7 +226,7 @@ fn contagions_run_their_course_and_end() {
     assert_eq!(field(&game, "diseases"), "-", "not caught again within the year");
     game.world.advance_hours(16.0);
     game.console_command("long_rest()");
-    assert!(until(&mut game, 400, |g| conditions::exhaustion(&g.world.effects) == 0), "the exhaustion goes with a rest once it ended");
+    assert!(until(&mut game, 400, |g| conditions::exhaustion(&g.world.hero.effects) == 0), "the exhaustion goes with a rest once it ended");
 
     // Sewer Plague: its saves come daily at dawn; a success takes its exhaustion level and ends it.
     for _ in 0..60 {
@@ -239,11 +239,11 @@ fn contagions_run_their_course_and_end() {
     let onset: f64 = field(&game, "diseases").trim_start_matches("sewer_plague:onset@").parse().expect("Sewer Plague incubates");
     game.world.advance_hours(onset as f32 + 0.5);
     assert!(until(&mut game, 60, |g| field(g, "diseases") == "sewer_plague:sick:11/0/-0"), "sick: {}", field(&game, "diseases"));
-    assert_eq!(conditions::exhaustion(&game.world.effects), 1);
+    assert_eq!(conditions::exhaustion(&game.world.hero.effects), 1);
     con(&mut game, 30);
     game.world.advance_hours(24.0);
     assert!(until(&mut game, 60, |g| field(g, "diseases") == "-"), "the save at dawn ends it: {}", field(&game, "diseases"));
-    assert_eq!(conditions::exhaustion(&game.world.effects), 0, "its level taken by the success");
+    assert_eq!(conditions::exhaustion(&game.world.hero.effects), 0, "its level taken by the success");
 
     // Sight Rot: blinded at once until magic that ends blindness ends the contagion.
     con(&mut game, 1);
@@ -255,7 +255,7 @@ fn contagions_run_their_course_and_end() {
         frames(&mut game, 3);
     }
     assert_eq!(field(&game, "diseases"), "sight_rot:sick:15/0/-0");
-    assert!(conditions::has(&game.world.effects, Condition::Blinded), "blinded");
+    assert!(conditions::has(&game.world.hero.effects, Condition::Blinded), "blinded");
     con(&mut game, 30);
     game.world.advance_hours(16.0);
     game.console_command("long_rest()");
@@ -263,7 +263,7 @@ fn contagions_run_their_course_and_end() {
     assert_eq!(field(&game, "diseases"), "sight_rot:sick:15/0/-0", "no saves end it");
     assert_eq!(game.cast_out_of_fight("lesser-restoration", None, true), Ok(()));
     assert!(until(&mut game, 60, |g| field(g, "diseases") == "-"), "Lesser Restoration ends it: {}", field(&game, "diseases"));
-    assert!(!conditions::has(&game.world.effects, Condition::Blinded), "and the blindness");
+    assert!(!conditions::has(&game.world.hero.effects, Condition::Blinded), "and the blindness");
 }
 
 #[test]
@@ -323,12 +323,12 @@ fn traps_follow_the_heros_level_and_a_harmless_fall_leaves_the_hero_standing() {
     let pit = hide(TrapSpec::preset("hidden_pit").unwrap());
     let darts = hide(TrapSpec::preset("poison_darts").unwrap());
     let mut game = room(&tmp, false, vec![("step", 5, 6, step), ("pit", 8, 3, pit), ("darts", 11, 9, darts)]);
-    game.world.level = 5;
+    game.world.hero.level = 5;
     frames(&mut game, 2);
     // A 5 ft drop: no damage, so no prone (SRD 5.2.1, *Falling*).
     walk_to(&mut game, 5, 6);
     assert_eq!(field(&game, "fall"), "5ft:0");
-    assert!(!conditions::has(&game.world.effects, Condition::Prone), "a harmless fall leaves the hero standing");
+    assert!(!conditions::has(&game.world.hero.effects, Condition::Prone), "a harmless fall leaves the hero standing");
     // The hidden pit at level 5: 30 ft (its table), 3d6 and prone.
     walk_to(&mut game, 8, 4);
     let pos = game.tile_to_screen(8.0, 3.0);
@@ -339,7 +339,7 @@ fn traps_follow_the_heros_level_and_a_harmless_fall_leaves_the_hero_standing() {
     inject_mouse(None);
     // (Prone for a moment on landing: looked at as the fall happens.)
     assert!(until(&mut game, 300, |g| field(g, "fall") != "5ft:0"), "the pit: {}", field(&game, "fall"));
-    assert!(conditions::has(&game.world.effects, Condition::Prone), "prone after a fall that hurt");
+    assert!(conditions::has(&game.world.hero.effects, Condition::Prone), "prone after a fall that hurt");
     let fall = field(&game, "fall");
     let dmg: i32 = fall.strip_prefix("30ft:").and_then(|d| d.parse().ok()).unwrap_or_else(|| panic!("a 30 ft fall at level 5: {fall}"));
     assert!((3..=18).contains(&dmg), "3d6: {dmg}");

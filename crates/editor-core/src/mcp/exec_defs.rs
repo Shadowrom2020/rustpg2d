@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::workspace::Workspace;
+use crate::{schema, unknownfields};
 
 use super::exec::{page, suggestions, text, Reply};
 use super::exec_maps::parse_ref_kind;
@@ -826,6 +827,7 @@ impl Workspace {
     pub(crate) fn mcp_upsert_def(&mut self, p: UpsertDefParams) -> Result<Reply, String> {
         self.mcp_writable()?;
         let kind = parse_def_kind(&p.kind)?;
+        let unknown = schema::of_kind(kind).map(|n| unknownfields::warnings(n, &p.def)).unwrap_or_default();
         let mut copy = self.project.db.clone();
         let db = &mut copy;
         let (id, replaced) = on_defs!(db, kind, upsert(p.def, p.merge.unwrap_or(false)))?;
@@ -838,7 +840,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknown.as_str())
     }
 
     /// `edit_world_map`: the world map document's changes (`worldedit.rs`), in order, each a step.
@@ -848,6 +850,7 @@ impl Workspace {
         self.world_def(w)?;
         let mut said = Vec::new();
         for (k, c) in p.changes.into_iter().enumerate() {
+            let mut unknown = String::new();
             let need = |v: Option<String>, what: &str| v.filter(|s| !s.is_empty()).ok_or_else(|| format!("change {}: {} needs `{what}`", k + 1, c.what));
             let xy = || c.x.zip(c.y).ok_or_else(|| format!("change {}: {} needs `x` and `y`", k + 1, c.what));
             let point = || c.point.and_then(|n| n.checked_sub(1)).ok_or_else(|| format!("change {}: {} needs `point` (counted from 1)", k + 1, c.what));
@@ -873,15 +876,19 @@ impl Workspace {
                     };
                     let pointer = need(c.pointer.clone(), "pointer")?;
                     let value = c.value.clone().unwrap_or(Value::Null);
+                    if let Some(n) = schema::of_kind(RefKind::WorldMap) {
+                        let list = if c.place.is_some() { "places" } else { "routes" };
+                        unknown = unknownfields::warnings(n, &unknownfields::at_pointer(&format!("/{list}/0{pointer}"), value.clone()));
+                    }
                     crate::worldedit::set(self, &[w.to_string(), thing, pointer, value.to_string()])
                 }
                 other => Err(format!("change {}: no change \"{other}\" (place_add, place_move, place_remove, place_rename, route_add, route_remove, route_rename, point_add, point_move, point_remove, set)", k + 1)),
             };
             self.history_frame(None);
             match done {
-                Ok(s) => said.push(s),
+                Ok(s) => said.push(s + unknown.as_str()),
                 Err(e) => {
-                    said.push(format!("Stopped at change {}: {e}", k + 1));
+                    said.push(format!("Stopped at change {}: {e}{unknown}", k + 1));
                     break;
                 }
             }

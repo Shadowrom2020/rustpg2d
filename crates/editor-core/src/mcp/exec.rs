@@ -374,7 +374,7 @@ impl Workspace {
         };
         self.project.config = new;
         self.defs_dirty = true;
-        self.mcp_after_write(format!("Project settings changed: {}.", if changed.is_empty() { "nothing differs".to_string() } else { changed.join(", ") }))
+        self.mcp_after_write(format!("Project settings changed: {}.{}", if changed.is_empty() { "nothing differs".to_string() } else { changed.join(", ") }, crate::unknownfields::warnings(crate::schema::project(), &p.patch)))
     }
 
     /// The map `name`: the open document's, or one the editor has open behind it (with unsaved

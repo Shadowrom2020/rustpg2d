@@ -49,8 +49,8 @@ impl Game {
             }
         }
         if let Some(spec) = self.effect_hook("player", spec) {
-            conditions::apply(&mut self.world.effects, &spec);
-            if conditions::rules(&self.world.effects).dead {
+            conditions::apply(&mut self.world.hero.effects, &spec);
+            if conditions::rules(&self.world.hero.effects).dead {
                 self.world.player_hp = Some(0);
                 self.player_defeated();
             }
@@ -59,7 +59,7 @@ impl Game {
 
     /// The hero at exhaustion 6 dies (SRD 5.2.1), whatever gave the levels; once a frame.
     pub(super) fn exhaustion_death_check(&mut self) {
-        if self.game_over.is_none() && self.world.player_hp != Some(0) && conditions::rules(&self.world.effects).dead {
+        if self.game_over.is_none() && self.world.player_hp != Some(0) && conditions::rules(&self.world.hero.effects).dead {
             self.world.player_hp = Some(0);
             self.player_defeated();
         }
@@ -129,7 +129,7 @@ impl Game {
     pub(super) fn cure_effect(&mut self, target: &str, owner: Option<u32>, kind: Option<Condition>) {
         let kind = kind.unwrap_or(Condition::Any);
         if target == "player" {
-            conditions::remove(&mut self.world.effects, kind);
+            conditions::remove(&mut self.world.hero.effects, kind);
         } else if let Some(i) = self.character_index(target, owner) {
             conditions::remove(&mut self.loaded.entities[i].effects, kind);
         } else {
@@ -140,8 +140,8 @@ impl Game {
     /// Once per frame (not while the game is frozen): conditions run down; ongoing damage hurts
     /// (through resistances) and ongoing healing heals, once a round.
     pub(super) fn tick_effects(&mut self, dt: f32) {
-        if !self.world.effects.is_empty() {
-            for (amount, kind) in conditions::tick(&mut self.world.effects, dt) {
+        if !self.world.hero.effects.is_empty() {
+            for (amount, kind) in conditions::tick(&mut self.world.hero.effects, dt) {
                 match kind {
                     Some(t) => {
                         let n = self.player_defenses().apply(amount, Some(t));
@@ -215,7 +215,7 @@ impl Game {
     /// The hero can't act (incapacitated, stunned, paralyzed, petrified, unconscious): no moving,
     /// attacking or using things.
     pub(super) fn player_stunned(&self) -> bool {
-        !conditions::can_act(&self.world.effects)
+        !conditions::can_act(&self.world.hero.effects)
     }
 
     /// Movement speed factor of character `i` (0 = it can't move).
@@ -287,7 +287,7 @@ impl Game {
     /// A blinded hero sees only a small circle around them (screen space, over the world): a
     /// mesh from clear in the middle to black, then black to beyond the screen's corners.
     pub(super) fn draw_blinded(&self) {
-        if self.world.effects.is_empty() || !conditions::has(&self.world.effects, Condition::Blinded) || self.on_title() {
+        if self.world.hero.effects.is_empty() || !conditions::has(&self.world.hero.effects, Condition::Blinded) || self.on_title() {
             return;
         }
         let c = self.above(self.player.pos, self.player.hitbox.y);
@@ -353,15 +353,15 @@ impl Game {
     /// The badges of the HUD's row: the conditions', a magical contagion's once it shows (its
     /// onset past), then Heroic Inspiration's (gold; `INS*` while armed by hand).
     pub(super) fn effect_badges(&self) -> Vec<(String, [u8; 3])> {
-        let mut out: Vec<(String, [u8; 3])> = self.world.effects.iter().map(|a| (self.badge_shown(a), a.color())).collect();
+        let mut out: Vec<(String, [u8; 3])> = self.world.hero.effects.iter().map(|a| (self.badge_shown(a), a.color())).collect();
         // (A spell's boons side by side read the same, Holy Aura's two `HOL`: once.)
         out.dedup();
-        for _ in self.world.diseases.iter().filter(|d| d.sick) {
+        for _ in self.world.hero.diseases.iter().filter(|d| d.sick) {
             out.push((crate::lang::badge("CTG", "CTG"), CONTAGION_COLOR));
         }
         if self.world.heroic_inspiration {
             let word = crate::lang::badge("INS", "INS");
-            let armed = self.settings.keep_inspiration && self.world.inspiration_armed;
+            let armed = self.settings.keep_inspiration && self.world.hero.inspiration_armed;
             out.push((if armed { format!("{word}*") } else { word }, [230, 190, 70]));
         }
         out
@@ -408,6 +408,6 @@ impl Game {
             .filter(|e| e.active && !e.effects.is_empty())
             .map(|e| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, conditions::describe(&e.effects).join("+")))
             .collect();
-        format!("effects={:?} npc_effects={:?}", conditions::describe(&self.world.effects), npcs)
+        format!("effects={:?} npc_effects={:?}", conditions::describe(&self.world.hero.effects), npcs)
     }
 }

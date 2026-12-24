@@ -23,20 +23,17 @@ impl Game {
         }
     }
 
-    /// Ends every curse on `who` (and the hero's attunement to cursed items): how many ended.
+    /// Ends every curse on `who` (and its attunement to cursed items): how many ended.
     pub(super) fn lift_curses(&mut self, who: Who) -> usize {
         let Some(l) = self.who_conditions_mut(who) else { return 0 };
         let before = l.len();
         l.retain(|a| !matches!(a.buff, Some(Buff::Curse { .. })));
         let n = before - l.len();
-        if who == Who::Player {
-            let cursed: Vec<String> = self.world.attuned.iter().filter(|a| self.item_is_cursed(a)).cloned().collect();
-            for item in &cursed {
-                self.end_attunement(item);
-            }
-            if n > 0 {
-                self.ui.toast(crate::lang::tr_ui("The curse is lifted.").into_owned());
-            }
+        for item in self.attuned_of(who).iter().filter(|a| self.item_is_cursed(a)).cloned().collect::<Vec<_>>() {
+            self.end_attunement(who, &item);
+        }
+        if who == Who::Player && n > 0 {
+            self.ui.toast(crate::lang::tr_ui("The curse is lifted.").into_owned());
         }
         n
     }
@@ -51,19 +48,14 @@ impl Game {
             .collect()
     }
 
-    /// Whether the hero has curse `name` ("" = any curse).
-    pub(super) fn has_curse(&self, name: &str) -> bool {
-        self.curses_of(Who::Player).iter().any(|c| name.is_empty() || c == name)
-    }
-
     /// Whether item `item` bears a curse.
     fn item_is_cursed(&self, item: &str) -> bool {
         self.project.db.item(item).and_then(|d| d.magic.as_ref()).is_some_and(|m| m.cursed)
     }
 
-    /// The hero is attuned to cursed item `item` and its curse holds them to it.
-    pub(super) fn cursed_item_holds(&self, item: &str) -> bool {
-        self.item_is_cursed(item) && self.has_curse(item)
+    /// `who` is attuned to cursed item `item` and its curse holds them to it.
+    pub(super) fn cursed_item_holds(&self, who: Who, item: &str) -> bool {
+        self.item_is_cursed(item) && self.curses_of(who).iter().any(|c| c == item)
     }
 
     /// A curse's name as shown: a cursed item's name, else the name itself (translated).

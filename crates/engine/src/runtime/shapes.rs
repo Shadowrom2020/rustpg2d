@@ -1,6 +1,6 @@
 //! Shapes and summons (the SRD's Wild Shape, *Polymorph*, *Find Familiar*, *Conjure Animals*).
 //!
-//! **Shapes.** The hero in a beast's shape (`WorldState::shape`) plays with the beast's stat block:
+//! **Shapes.** The hero in a beast's shape (`CharacterState::shape`) plays with the beast's stat block:
 //! its AC, speeds, size, attacks and senses, its STR, DEX and CON (Polymorph: all six scores); no
 //! spells. In Wild Shape (SRD 5.2.1) the hero keeps their own hit points and gains temporary ones
 //! equal to the druid level; Polymorph gives the beast's hit points (the hero's own come back when
@@ -10,7 +10,7 @@
 //! the old one (`RtEntity::shape`) until it ends. Shapes end with their time, the spell's
 //! concentration, 0 hit points, or (the hero's Wild Shape) using it again as a bonus action. A party member's Wild
 //! Shape (0.44) is the hero's way, not a new entity: it stays the same party member (its turns, row, bag, gear and
-//! leadership), its shape saved with it (`Companion::shape`), its fights played with the beast's stat block
+//! leadership), its shape saved with it (`CharacterState::shape`), its fights played with the beast's stat block
 //! ([`Game::member_form_block`]) and drawn as the beast; it ends with its time, at 0 hit points, by using Wild Shape
 //! again, and before it leaves the party.
 //!
@@ -143,7 +143,7 @@ impl Game {
     /// The hero's shape's stat block (with the hero's ability scores of now: the beast's STR, DEX
     /// and CON were taken over).
     pub(super) fn hero_form_block(&self) -> Option<StatBlock> {
-        let s = self.world.shape.as_ref()?;
+        let s = self.world.hero.shape.as_ref()?;
         let mut b = self.project.db.character(&s.form).and_then(|c| c.stats.clone())?;
         b.abilities = self.world.abilities;
         Some(b)
@@ -153,7 +153,7 @@ impl Game {
     /// that many temporary ones (Wild Shape), else with the beast's hit points (Polymorph).
     pub(super) fn shape_hero(&mut self, form: &str, source: &str, seconds: f32, keep_mind: bool, temp_hp: Option<i32>) {
         let Some(b) = self.project.db.character(form).and_then(|c| c.stats.clone()) else { return };
-        if self.world.shape.is_some() {
+        if self.world.hero.shape.is_some() {
             self.revert_hero();
         }
         let own = self.world.abilities;
@@ -166,7 +166,7 @@ impl Game {
         let hero_hp = self.hp();
         self.world.abilities = scores;
         let own_hp = temp_hp.is_some();
-        self.world.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
+        self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
         match temp_hp {
             Some(n) => self.gain_temp_hp(Who::Player, n),
             None => self.world.player_hp = Some(b.hp.max(1)),
@@ -181,7 +181,7 @@ impl Game {
 
     /// The hero's own shape is back (its hit points and scores). Returns its hit points.
     pub(super) fn revert_hero(&mut self) -> i32 {
-        let Some(s) = self.world.shape.take() else { return self.hp() };
+        let Some(s) = self.world.hero.shape.take() else { return self.hp() };
         self.world.abilities = s.abilities;
         // (Wild Shape kept the hero's own hit points: they stay as they are.)
         let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
@@ -197,15 +197,15 @@ impl Game {
     /// left). A shape on the hero's own hit points (Wild Shape) ends when they drop to 0, the
     /// damage unchanged.
     pub(super) fn shape_takes(&mut self, before: i32, n: i32) -> (i32, i32) {
-        if self.world.shape.is_none() || before - n > 0 {
+        if self.world.hero.shape.is_none() || before - n > 0 {
             return (before, n);
         }
-        if self.world.shape.as_ref().is_some_and(|s| s.own_hp) {
+        if self.world.hero.shape.as_ref().is_some_and(|s| s.own_hp) {
             self.revert_hero();
             return (before, n);
         }
         let over = n - before;
-        let source = self.world.shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
+        let source = self.world.hero.shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
         let hp = self.revert_hero();
         self.spell_over(&source);
         (hp, over)
@@ -222,17 +222,17 @@ impl Game {
 
     // ------------------------------------------------------------------ party members
 
-    /// The beast's shape party member `who` is in (its Wild Shape, 0.44; saved with it in `Companion::shape`).
+    /// The beast's shape party member `who` is in (its Wild Shape, 0.44; saved with it in `CharacterState::shape`).
     pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
         let Who::Npc(uid) = who else { return None };
-        let k = self.member_save(uid)?;
-        self.world.companions[k].shape.as_ref()
+        let k = self.member_save_index(uid)?;
+        self.world.companions[k].sheet.shape.as_ref()
     }
 
     /// Whether `who` is in a beast's shape it took itself or was given: the hero's, a party member's Wild Shape.
     pub(super) fn in_own_shape(&self, who: Who) -> bool {
         match who {
-            Who::Player => self.world.shape.is_some(),
+            Who::Player => self.world.hero.shape.is_some(),
             w => self.member_shape(w).is_some(),
         }
     }
@@ -267,9 +267,9 @@ impl Game {
         if self.member_shape(who).is_some() {
             self.revert_member(uid);
         }
-        let (Some(k), Some(i)) = (self.member_save(uid), self.who_index(who)) else { return };
+        let (Some(k), Some(i)) = (self.member_save_index(uid), self.who_index(who)) else { return };
         let hp = self.loaded.entities[i].hp;
-        self.world.companions[k].shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
+        self.world.companions[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
         if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
             put_on_look(&mut self.loaded.entities[i], look);
         }
@@ -284,8 +284,8 @@ impl Game {
     /// Party member `uid` is itself again (its Wild Shape over): its own model; its hit points stay as they are.
     pub(super) fn revert_member(&mut self, uid: u32) {
         let who = Who::Npc(uid);
-        let Some(k) = self.member_save(uid) else { return };
-        if self.world.companions[k].shape.take().is_none() {
+        let Some(k) = self.member_save_index(uid) else { return };
+        if self.world.companions[k].sheet.shape.take().is_none() {
             return;
         }
         let Some(i) = self.who_index(who) else { return };
@@ -435,7 +435,7 @@ impl Game {
     pub(super) fn wild_shape(&mut self, who: Who, act: &crate::classes::ClassAct) -> Result<(), &'static str> {
         let crate::classes::ActEffect::Shape { max_cr, fly_from, swim_from, hours_per_level } = &act.effect else { return Err("No such class action") };
         match who {
-            Who::Player if self.world.shape.is_some() => {
+            Who::Player if self.world.hero.shape.is_some() => {
                 self.revert_hero();
                 return Ok(());
             }
@@ -600,7 +600,7 @@ impl Game {
 
     /// What a spell's source (`polymorph@player`) keeps going ends with it (concentration).
     pub(super) fn end_shapes_of(&mut self, source: &str) {
-        if self.world.shape.as_ref().is_some_and(|s| s.source == source) {
+        if self.world.hero.shape.as_ref().is_some_and(|s| s.source == source) {
             self.revert_hero();
         }
         let members: Vec<u32> = self.loaded.entities.iter().filter(|e| self.member_shape(Who::Npc(e.uid)).is_some_and(|s| s.source == source)).map(|e| e.uid).collect();
@@ -625,7 +625,7 @@ impl Game {
     pub(super) fn tick_shapes(&mut self, dt: f32, only: Option<Who>) {
         let mine = |w: Who| only.is_none_or(|o| o == w);
         if mine(Who::Player) {
-            let over = self.world.shape.as_mut().is_some_and(|s| {
+            let over = self.world.hero.shape.as_mut().is_some_and(|s| {
                 if s.seconds <= 0.0 {
                     return false;
                 }
@@ -651,9 +651,9 @@ impl Game {
             if shape_over {
                 self.revert_npc(i, 0);
             }
-            // (A party member's Wild Shape: its time is kept with it, `Companion::shape`.)
-            if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save(self.loaded.entities[i].uid)).flatten() {
-                let over = self.world.companions[k].shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
+            // (A party member's Wild Shape: its time is kept with it, `CharacterState::shape`.)
+            if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save_index(self.loaded.entities[i].uid)).flatten() {
+                let over = self.world.companions[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
                     s.seconds -= dt;
                     s.seconds <= 0.0
                 });
@@ -693,7 +693,7 @@ impl Game {
     /// (`Orc Warrior>frog:1/1`); `summons=` the summoned creatures (`owl:1/1:-`).
     pub(super) fn shapes_status(&self) -> String {
         let mut out = Vec::new();
-        if let Some(s) = &self.world.shape {
+        if let Some(s) = &self.world.hero.shape {
             out.push(format!("player>{}:{}/{}:{:.0}s", s.form, self.hp(), self.player_max_hp(), s.seconds));
         }
         for e in &self.loaded.entities {
@@ -727,12 +727,12 @@ mod tests {
 
     #[test]
     fn a_shape_is_saved_and_old_saves_have_none() {
-        let w = WorldState { shape: Some(HeroShape { form: "wolf".into(), source: "wild-shape".into(), max_hp: 11, hero_hp: 30, seconds: 3600.0, ..Default::default() }), ..Default::default() };
+        let w = WorldState { hero: crate::character::CharacterState { shape: Some(HeroShape { form: "wolf".into(), source: "wild-shape".into(), max_hp: 11, hero_hp: 30, seconds: 3600.0, ..Default::default() }), ..Default::default() }, ..Default::default() };
         let text = w.to_ron().unwrap();
         let back = WorldState::from_ron(&text).unwrap();
-        assert_eq!(back.shape, w.shape);
+        assert_eq!(back.hero.shape, w.hero.shape);
         let plain = WorldState::default().to_ron().unwrap();
-        assert!(!plain.contains("shape") && WorldState::from_ron(&plain).unwrap().shape.is_none());
+        assert!(!plain.contains("shape") && WorldState::from_ron(&plain).unwrap().hero.shape.is_none());
     }
 
     #[test]

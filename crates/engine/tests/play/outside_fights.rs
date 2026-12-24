@@ -278,7 +278,7 @@ fn brom_beside_the_fallen_hero(tmp: &Scratch, ai: bool) -> Game {
     if ai {
         assert_eq!(game.turn_command("ai Brom on"), "ok");
     }
-    game.world.temp_hp = 0;
+    game.world.hero.temp_hp = 0;
     game.console_command("hurt 3");
     frames(&mut game, 2);
     assert_eq!(field(&game, "hp"), "Some(0)", "0 hit points: {}", game.status());

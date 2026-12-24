@@ -314,11 +314,11 @@ impl Game {
             "hurt" if num(1).is_some() => {
                 let n = (num(1).unwrap_or(1) as i32).max(1);
                 self.hurt_player(n);
-                self.dev.print(format!("hurt {n}: hp {} temp {}", self.hp(), self.world.temp_hp));
+                self.dev.print(format!("hurt {n}: hp {} temp {}", self.hp(), self.world.hero.temp_hp));
             }
             "xp" if num(1).is_some() => {
                 self.give_xp(num(1).unwrap_or(0));
-                self.dev.print(format!("xp {}", self.world.xp));
+                self.dev.print(format!("xp {}", self.world.hero.xp));
             }
             _ => {
                 self.sync_script_player();

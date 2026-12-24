@@ -46,10 +46,10 @@ fn room(tmp: &Scratch) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "fullroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 1;
-    game.world.prepared = vec!["bless".into()];
+    game.world.hero.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 1;
+    game.world.hero.prepared = vec!["bless".into()];
     game.world.hero_own.max_hp = 40;
     game.world.player_hp = Some(40);
     game.console_command(r#"join_party("fen")"#);
@@ -113,8 +113,8 @@ fn a_member_walked_alone_casts_its_own_spells() {
     assert!(skills_part(&game, "spellbook").starts_with("player["), "the hero's spells: {}", skills_part(&game, "spellbook"));
     // (Mage Armor prepared: his definition prepares four others of his spellbook.)
     for c in game.world.companions.iter_mut().filter(|c| c.name == "fen") {
-        if !c.prepared.iter().any(|p| p == "mage-armor") {
-            c.prepared.push("mage-armor".into());
+        if !c.sheet.prepared.iter().any(|p| p == "mage-armor") {
+            c.sheet.prepared.push("mage-armor".into());
         }
     }
     game.walk_alone("fen").expect("Fenwick walks alone");
@@ -126,11 +126,11 @@ fn a_member_walked_alone_casts_its_own_spells() {
     let list = bar_list(&game);
     assert!(list.contains("Mage Armor") && !list.contains("Bless"), "Fenwick's spells, not the hero's: {list}");
     let k = list.split("open=cast[").nth(1).unwrap_or_default().split('|').position(|r| r.contains("Mage Armor")).unwrap_or_else(|| panic!("a Mage Armor row: {list}"));
-    let hero_slots = game.world.slots_spent;
+    let hero_slots = game.world.hero.slots_spent;
     assert!(game.bar_pick_row(k), "Mage Armor picked: {list}");
     frames(&mut game, 5);
-    assert_eq!(fen(&game).slots_spent[0], 1, "Fenwick's level 1 slot is spent: {:?}", fen(&game).slots_spent);
-    assert_eq!(game.world.slots_spent, hero_slots, "the hero's slots stay");
+    assert_eq!(fen(&game).sheet.slots_spent[0], 1, "Fenwick's level 1 slot is spent: {:?}", fen(&game).sheet.slots_spent);
+    assert_eq!(game.world.hero.slots_spent, hero_slots, "the hero's slots stay");
     assert!(field(&game, "npc_effects").contains("mage"), "Fenwick wears Mage Armor: {}", field(&game, "npc_effects"));
     assert!(skills_part(&game, "spellbook").ends_with("1:1/2"), "his slots in the tab: {}", skills_part(&game, "spellbook"));
 

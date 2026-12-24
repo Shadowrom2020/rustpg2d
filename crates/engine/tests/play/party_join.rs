@@ -43,10 +43,10 @@ fn room(tmp: &Scratch) -> Game {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "joinroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
-    game.world.xp = 900;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
+    game.world.hero.xp = 900;
     game
 }
 
@@ -73,7 +73,7 @@ fn joining_and_leaving_fire_once_each_and_give_xp_levels_the_member() {
     // Its level and experience count from the join, at the hero's level (0.44: a level 1 member joining the level 3
     // hero is given exactly the least experience of level 3): xp("kit") reads them.
     let k = kit(&game).expect("Kit is a party member");
-    assert_eq!((k.level, k.xp), (3, 900), "a level 1 member joins at the hero's level 3");
+    assert_eq!((k.sheet.level, k.sheet.xp), (3, 900), "a level 1 member joins at the hero's level 3");
     game.console_command(r#"set_var("kit_xp", xp("kit")); set_var("nobody_xp", xp("nobody")); set_var("l3", xp_for_level(3))"#);
     frames(&mut game, 2);
     assert_eq!((var(&game, "kit_xp"), var(&game, "nobody_xp"), var(&game, "l3")), (900, -1, 900));
@@ -82,9 +82,9 @@ fn joining_and_leaving_fire_once_each_and_give_xp_levels_the_member() {
     assert!(waiting.contains(&3), "Kit's level 3 waits: {waiting:?}");
     // give_xp(amount, target): Kit to level 4, the hero's experience as it was.
     game.console_command(r#"give_xp(xp_for_level(4) - xp("kit"), "kit")"#);
-    assert!(until(&mut game, 30, |g| kit(g).is_some_and(|k| k.level == 4)), "Kit at level 4: {:?}", kit(&game).map(|k| (k.level, k.xp)));
-    assert_eq!(kit(&game).unwrap().xp, 2700);
-    assert_eq!((game.world.xp, game.world.level), (900, 3), "the hero's experience is untouched");
+    assert!(until(&mut game, 30, |g| kit(g).is_some_and(|k| k.sheet.level == 4)), "Kit at level 4: {:?}", kit(&game).map(|k| (k.sheet.level, k.sheet.xp)));
+    assert_eq!(kit(&game).unwrap().sheet.xp, 2700);
+    assert_eq!((game.world.hero.xp, game.world.hero.level), (900, 3), "the hero's experience is untouched");
     // (Her choices made with the first options, as the window's Done: the window open would hold the events back.)
     while !game.world.levelups.is_empty() {
         let who = game.world.levelups[0].who.clone();
@@ -93,7 +93,7 @@ fn joining_and_leaving_fire_once_each_and_give_xp_levels_the_member() {
     // Someone who is no party member gets nothing.
     game.console_command(r#"give_xp(500, "nobody")"#);
     frames(&mut game, 5);
-    assert_eq!((game.world.xp, kit(&game).unwrap().xp), (900, 2700));
+    assert_eq!((game.world.hero.xp, kit(&game).unwrap().sheet.xp), (900, 2700));
     // Saved and loaded with the party together: nothing fires.
     game.save_game("joined").expect("saved");
     game.load_game("joined").expect("loaded");

@@ -190,9 +190,9 @@ impl Game {
                 return self.finish_defined_hero(d.stats.as_ref().map(|b| b.hp));
             };
             let level = d.level.max(1);
-            self.world.level = level;
-            self.world.xp = self.world.xp.max(self.project.config.progression.xp_for_level(level));
-            self.world.class = Some(crate::classes::HeroClass { class: hc.class.clone(), subclass: hc.subclass.clone(), ..Default::default() });
+            self.world.hero.level = level;
+            self.world.hero.xp = self.world.hero.xp.max(self.project.config.progression.xp_for_level(level));
+            self.world.hero.class = Some(crate::classes::HeroClass { class: hc.class.clone(), subclass: hc.subclass.clone(), ..Default::default() });
             // (A new hero chooses its first prepared spells freely.)
             self.world.prepare_swaps = crate::classes::ANY_SWAPS;
             // The choices it makes (subclass, features, ability scores, spells), then the levels
@@ -231,7 +231,7 @@ impl Game {
     pub(super) fn darkvision_ft(&self) -> u32 {
         // (Or from an item: Goggles of Night; or a spell: Darkvision.)
         let items = self.hero_traits().map_or(0, |t| t.darkvision_ft);
-        let spell = crate::srd::conditions::buffs(&self.world.effects)
+        let spell = crate::srd::conditions::buffs(&self.world.hero.effects)
             .filter_map(|b| if let crate::srd::conditions::Buff::Sense { sense: crate::srd::conditions::Sense::Darkvision, feet } = b { Some(*feet) } else { None })
             .max()
             .unwrap_or(0);
@@ -283,7 +283,7 @@ impl Game {
             self.player_max_hp(),
             self.hit_dice_left(),
             w.player_level(),
-            crate::srd::conditions::describe(&w.effects).join("+")
+            crate::srd::conditions::describe(&w.hero.effects).join("+")
         )
     }
 }

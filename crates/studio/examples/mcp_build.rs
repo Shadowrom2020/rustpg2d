@@ -34,7 +34,7 @@
 
 mod common;
 
-use common::{call, call_again, colours, is_error, pngs, text, Checks};
+use common::{call, call_again, colours, is_error, pngs, text, Checks, SAID_UNKNOWN};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -271,6 +271,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let r = call_again(&client, "problems", json!({"severity": "error"})).await?;
     c.check("problems: no errors", text(&r).starts_with("No problems found"), text(&r).replace('\n', " | "));
     let r = call_again(&client, "problems", json!({})).await?;
+    let unknown = SAID_UNKNOWN.lock().unwrap().clone();
+    c.check("no unknown fields: in the replies and the project check", unknown.is_empty(), unknown.join(" | "));
     println!("     (the project check: {})", text(&r).replace('\n', " | ").chars().take(400).collect::<String>());
     for (map, w, h) in [("glen", 32, 22), ("grove", 24, 18)] {
         let r = call_again(&client, "screenshot_map", json!({"map": map, "x": 0, "y": 0, "w": w, "h": h})).await?;

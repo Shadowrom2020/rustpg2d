@@ -485,7 +485,7 @@ on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
   Reactions: Auto*, and for party members, critical hits are smitten. (The spell's 1d8 more against
   Fiends and Undead is its text: the library's spell doesn't roll it.)
 - **Spell features**: *Arcane Recovery* / *Natural Recovery* (a short rest gives back spent slots
-  worth half the level, rounded up, none of 6th level or higher; once a long rest); *Agonizing
+  worth half the level, rounded up, none of 6th level or higher; once a long rest; party members too since 0.45); *Agonizing
   Blast* (CHA on Eldritch Blast's damage), *Devil's Sight* (darkvision 120 ft), *Witch Sight*
   (truesight 30 ft), *Pact of the Chain* (Find Familiar always prepared), *Empowered Evocation*,
   *Sculpt Spells* (up to 1 + the spell's level of the allies in its area, the nearest to the caster: they take
@@ -1478,8 +1478,8 @@ up to triggers and scripts.
 - **Attunement**: an item that requires it works only while its wearer is attuned to it. Select it
   in the character window and press **T** (*Take all*'s key): attuning
   takes an hour (the SRD's short rest with the item), only outside fights, at most **three** items
-  at a time, and only for those the item names (*by a wizard*, *by a spellcaster*). T again ends
-  it at once. Attuned items have a gold dot; the Sheet tab lists the magic items at work.
+  at a time, and only for those the item names (*by a wizard*, *by a spellcaster*, *by a dwarf*). T again ends
+  it at once. A party member attunes the same way: T on its gear in its own window. Attuned items have a gold dot; the Sheet tab lists the magic items at work.
 - **What they do**, while worn or held (and attuned when they need it):
   - a **+1 to +3** on attack and damage rolls (weapons, the ammunition a shot takes: put magic
     arrows into the *Ammunition* slot to shoot them) or on armor class
@@ -2178,8 +2178,8 @@ A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that onl
   `remove_curse()` ends it ("The curse is lifted."), or for the seconds it was given. What a curse
   does is the game's: its events ask `has_curse("name")` (a *Script* condition) and act.
   `curse(target, name)` in scripts gives one; *Lift curse* is the action that ends them.
-- **Cursed magic items**: a magic item marked *Cursed* (*Magic item › Cursed*) curses the hero who
-  attunes to it, with the item's id as the curse's name. While the curse lasts the attunement can't
+- **Cursed magic items**: a magic item marked *Cursed* (*Magic item › Cursed*) curses the hero or the
+  party member (since 0.45) who attunes to it, with the item's id as the curse's name. While the curse lasts the attunement can't
   be ended ("A curse binds you to it."); ending the curse ends the attunement too. The starter
   library's cursed items are the SRD's: Armor of Vulnerability, Berserker Axe, Demon Armor and
   Shield of Missile Attraction; what their curses do beyond binding the hero (the berserker's rage,

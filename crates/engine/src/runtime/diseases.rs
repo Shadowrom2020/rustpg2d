@@ -4,15 +4,13 @@
 //! blocks or halves natural healing, takes hit point maximum every 24 hours, throws a fit when the
 //! one who has it is hurt, and is fought off by saves after long rests or daily at dawn until it ends, or
 //! something ends it (*Cure contagion*, `cure_disease()`, a Cure spell part, magic that ends its
-//! condition). The hero's are `WorldState::diseases`, a member's its record's (`Companion::diseases`); a member's run
+//! condition). The hero's and a member's are their `CharacterState::diseases`; a member's run
 //! while it is on the map with the hero (one left elsewhere catches up when it is back).
-
-use std::collections::BTreeMap;
 
 use super::turns::Who;
 use super::Game;
 use crate::diseases::{dawn_of, ActiveDisease, Course, DiseaseDef, RestOutcome};
-use crate::srd::conditions::{self, ActiveCondition, Condition, ConditionSpec};
+use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::DamageType;
 
 impl Game {
@@ -22,49 +20,13 @@ impl Game {
 
     /// The contagions `who` has: the hero's, a party member's (here); none for anyone else.
     pub(super) fn diseases_of(&self, who: Who) -> &[ActiveDisease] {
-        match who {
-            Who::Player => &self.world.diseases,
-            Who::Npc(uid) => self.member_save_index(uid).map_or(&[][..], |k| &self.world.companions[k].diseases),
-        }
-    }
-
-    fn diseases_mut(&mut self, who: Who) -> Option<&mut Vec<ActiveDisease>> {
-        match who {
-            Who::Player => Some(&mut self.world.diseases),
-            Who::Npc(uid) => {
-                let k = self.member_save_index(uid)?;
-                Some(&mut self.world.companions[k].diseases)
-            }
-        }
-    }
-
-    fn immunities_mut(&mut self, who: Who) -> Option<&mut BTreeMap<String, f64>> {
-        match who {
-            Who::Player => Some(&mut self.world.immune_until),
-            Who::Npc(uid) => {
-                let k = self.member_save_index(uid)?;
-                Some(&mut self.world.companions[k].immune_until)
-            }
-        }
-    }
-
-    /// Whether `who` catches contagions: the hero and the party's members (on this map), no one else.
-    fn catches(&self, who: Who) -> bool {
-        match who {
-            Who::Player => true,
-            Who::Npc(uid) => self.member_save_index(uid).is_some(),
-        }
+        self.sheet(who).map_or(&[][..], |s| &s.diseases)
     }
 
     /// A party member's name in the toasts (None: the hero).
     fn patient_name(&self, who: Who) -> Option<String> {
         let Who::Npc(uid) = who else { return None };
         self.uid_index(uid).map(|i| self.display_name(i))
-    }
-
-    /// The conditions of `who` a contagion gives and takes.
-    fn patient_effects_mut(&mut self, who: Who) -> Option<&mut Vec<ActiveCondition>> {
-        self.who_conditions_mut(who)
     }
 
     fn patient_effect(&mut self, who: Who, spec: &ConditionSpec) {
@@ -89,13 +51,14 @@ impl Game {
     }
 
     /// `who` meets contagion `id`: its saving throw (when `save` and it has a DC), then it
-    /// waits for its onset. Nothing when it has it already or is immune to it, or is no one who catches contagions.
+    /// waits for its onset. Nothing when it has it already or is immune to it, or isn't in the party (only the hero and
+    /// the members catch contagions).
     pub(super) fn expose_disease(&mut self, who: Who, id: &str, save: bool) {
         let Some(def) = self.disease_def(id) else {
             eprintln!("[events] Expose to contagion: no contagion '{id}'");
             return;
         };
-        if !self.catches(who) || self.diseases_of(who).iter().any(|d| d.id == id) || self.immune_to(who, id) {
+        if self.sheet(who).is_none() || self.diseases_of(who).iter().any(|d| d.id == id) || self.immune_to(who, id) {
             return;
         }
         if save && def.dc > 0 && self.disease_save(who, &def, def.dc) {
@@ -106,22 +69,18 @@ impl Game {
 
     /// Whether `who` can't catch contagion `id` now (it ended not long ago: Cackle Fever's year).
     fn immune_to(&self, who: Who, id: &str) -> bool {
-        let until = match who {
-            Who::Player => self.world.immune_until.get(id),
-            Who::Npc(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].immune_until.get(id)),
-        };
-        until.is_some_and(|t| self.world.total_hours() < *t)
+        self.sheet(who).and_then(|s| s.immune_until.get(id)).is_some_and(|t| self.world.total_hours() < *t)
     }
 
     /// `who` has caught `def` (a failed save): it waits for its onset.
     pub(super) fn catch_disease(&mut self, who: Who, def: &DiseaseDef) {
-        if !self.catches(who) || self.diseases_of(who).iter().any(|d| d.id == def.id) || self.immune_to(who, &def.id) {
+        if self.sheet(who).is_none() || self.diseases_of(who).iter().any(|d| d.id == def.id) || self.immune_to(who, &def.id) {
             return;
         }
         let rolled = if def.onset.is_empty() { 0 } else { crate::srd::Expr::parse(&def.onset).map(|e| e.roll(&crate::srd::dice::NoMods).total as i32).unwrap_or(0) };
         let onset = self.world.total_hours() + def.onset_hours(rolled);
-        if let Some(list) = self.diseases_mut(who) {
-            list.push(ActiveDisease::new(def, onset));
+        if let Some(s) = self.sheet_mut(who) {
+            s.diseases.push(ActiveDisease::new(def, onset));
         }
         // (No onset: the effects show at once.)
         self.update_diseases_of(who);
@@ -131,17 +90,17 @@ impl Game {
     /// go; its exhaustion stays for rests to take away. One that grants immunity can't be caught
     /// again for its days.
     pub(super) fn cure_disease(&mut self, who: Who, id: &str) -> bool {
-        let Some(list) = self.diseases_mut(who) else { return false };
-        let (gone, kept): (Vec<ActiveDisease>, Vec<ActiveDisease>) = std::mem::take(list).into_iter().partition(|d| id.is_empty() || d.id == id);
-        *list = kept;
+        let Some(s) = self.sheet_mut(who) else { return false };
+        let (gone, kept): (Vec<ActiveDisease>, Vec<ActiveDisease>) = std::mem::take(&mut s.diseases).into_iter().partition(|d| id.is_empty() || d.id == id);
+        s.diseases = kept;
         let now = self.world.total_hours();
         let name = self.patient_name(who);
         for a in &gone {
             self.end_symptoms(who, a);
             let Some(def) = self.disease_def(&a.id) else { continue };
             if def.immunity_days > 0 && a.sick {
-                if let Some(m) = self.immunities_mut(who) {
-                    m.insert(def.id.clone(), now + def.immunity_days as f64 * 24.0);
+                if let Some(s) = self.sheet_mut(who) {
+                    s.immune_until.insert(def.id.clone(), now + def.immunity_days as f64 * 24.0);
                 }
             }
             if a.sick {
@@ -174,7 +133,7 @@ impl Game {
     fn end_symptoms(&mut self, who: Who, a: &ActiveDisease) {
         let Some(def) = self.disease_def(&a.id) else { return };
         if let Some(c) = def.condition.filter(|_| a.sick) {
-            if let Some(l) = self.patient_effects_mut(who) {
+            if let Some(l) = self.who_conditions_mut(who) {
                 conditions::remove(l, c);
             }
         }
@@ -207,7 +166,7 @@ impl Game {
             let Some(a) = self.diseases_of(who).get(k).cloned() else { return };
             let Some(def) = self.disease_def(&a.id) else { continue };
             if !a.sick && now >= a.onset_at {
-                if let Some(d) = self.diseases_mut(who).and_then(|l| l.get_mut(k)) {
+                if let Some(d) = self.sheet_mut(who).and_then(|s| s.diseases.get_mut(k)) {
                     d.sick = true;
                     d.last_loss = Some(now);
                     d.last_dawn = Some(dawn_of(now));
@@ -230,7 +189,7 @@ impl Game {
                 let dawn = dawn_of(now);
                 let last = a.last_dawn.unwrap_or(dawn);
                 if dawn > last {
-                    if let Some(d) = self.diseases_mut(who).and_then(|l| l.get_mut(k)) {
+                    if let Some(d) = self.sheet_mut(who).and_then(|s| s.diseases.get_mut(k)) {
                         d.last_dawn = Some(dawn);
                     }
                     for _ in 0..(dawn - last).min(30) {
@@ -248,14 +207,14 @@ impl Game {
                 let lost = crate::srd::Expr::parse(&def.max_hp_loss).map(|e| e.roll(&crate::srd::dice::NoMods).total as i32).unwrap_or(0).max(1);
                 let disease = crate::lang::tr(&def.name);
                 // (The hero's whole maximum before this loss: `player_max_hp` counts the losses.)
-                let raw = if who == Who::Player { self.player_max_hp() + self.disease_hp_lost() } else { 0 };
-                if let Some(d) = self.diseases_mut(who).and_then(|l| l.get_mut(k)) {
+                let raw = if who == Who::Player { self.player_max_hp() + self.disease_hp_lost(who) } else { 0 };
+                if let Some(d) = self.sheet_mut(who).and_then(|s| s.diseases.get_mut(k)) {
                     d.hp_lost += lost;
                     d.last_loss = d.last_loss.map(|t| t + 24.0);
                 }
                 match who {
                     Who::Player => {
-                        let left = raw - self.disease_hp_lost();
+                        let left = raw - self.disease_hp_lost(who);
                         self.ui.toast(crate::lang::tr_ui("{} weakens you: -{} hit point maximum.").replacen("{}", &disease, 1).replacen("{}", &lost.to_string(), 1));
                         if left <= 0 {
                             self.world.player_hp = Some(0);
@@ -307,11 +266,11 @@ impl Game {
         match out {
             RestOutcome::Cured => {
                 if exhaustion {
-                    if let Some(l) = self.patient_effects_mut(who) {
+                    if let Some(l) = self.who_conditions_mut(who) {
                         conditions::lower_exhaustion(l, 1);
                     }
                 }
-                if let Some(d) = self.diseases_mut(who).and_then(|l| l.get_mut(k)) {
+                if let Some(d) = self.sheet_mut(who).and_then(|s| s.diseases.get_mut(k)) {
                     *d = a;
                 }
                 self.cure_disease(who, &def.id);
@@ -319,7 +278,7 @@ impl Game {
             }
             RestOutcome::Better => {
                 if exhaustion {
-                    if let Some(l) = self.patient_effects_mut(who) {
+                    if let Some(l) = self.who_conditions_mut(who) {
                         conditions::lower_exhaustion(l, 1);
                     }
                 }
@@ -333,7 +292,7 @@ impl Game {
             }
             RestOutcome::Stays => {}
         }
-        if let Some(d) = self.diseases_mut(who).and_then(|l| l.get_mut(k)) {
+        if let Some(d) = self.sheet_mut(who).and_then(|s| s.diseases.get_mut(k)) {
             *d = a;
         }
     }
@@ -372,14 +331,9 @@ impl Game {
         }
     }
 
-    /// The hit point maximum the hero's contagions took.
-    pub(super) fn disease_hp_lost(&self) -> i32 {
-        self.world.diseases.iter().map(|d| d.hp_lost).sum()
-    }
-
-    /// The hit point maximum party member `uid`'s contagions took (its record's).
-    pub(super) fn member_disease_hp_lost(&self, uid: u32) -> i32 {
-        self.diseases_of(Who::Npc(uid)).iter().map(|d| d.hp_lost).sum()
+    /// The hit point maximum `who`'s contagions took.
+    pub(super) fn disease_hp_lost(&self, who: Who) -> i32 {
+        self.diseases_of(who).iter().map(|d| d.hp_lost).sum()
     }
 
     /// `who` was hurt by damage of `kinds`: a contagion's fit (Cackle Fever's laughter) unless a
@@ -418,11 +372,7 @@ impl Game {
                     }
                 }
             }
-            let up = match who {
-                Who::Player => self.hp() > 0,
-                Who::Npc(uid) => self.uid_index(uid).is_some_and(|i| self.loaded.entities[i].hp > 0),
-            };
-            if let Some(c) = w.condition.filter(|_| up) {
+            if let Some(c) = w.condition.filter(|_| self.who_hp(who).0 > 0) {
                 self.patient_effect(who, &ConditionSpec::new(c, w.seconds));
             }
             self.in_disease_fit = false;

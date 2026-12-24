@@ -24,6 +24,7 @@ struct Store {
     zone: Value,
     trigger: Value,
     map_settings: Value,
+    map_file: Value,
 }
 
 /// A schema as the forms read it: a plain value that may be left out (`"type": ["string",
@@ -143,6 +144,7 @@ fn store() -> &'static Store {
             zone: read(schema::zone().to_value()),
             trigger: read(schema::trigger().to_value()),
             map_settings: read(schema::map_settings().to_value()),
+            map_file: read(schema::map_file().to_value()),
         }
     })
 }
@@ -174,6 +176,11 @@ pub fn zone() -> Node<'static> {
 /// A map's settings.
 pub fn map_settings() -> Node<'static> {
     root(&store().map_settings)
+}
+
+/// The objects and settings of a map as its file holds them.
+pub fn map_file() -> Node<'static> {
+    root(&store().map_file)
 }
 
 /// A trigger.

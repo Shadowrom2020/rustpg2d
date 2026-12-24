@@ -211,6 +211,34 @@ fn different_things_have_different_icons() {
     }
 }
 
+/// Nothing in the example project and the starter library has a field the game doesn't know (`unknownfields.rs`): a mistyped
+/// one there would be ignored in silence, and a field said to be unknown that isn't would be a false alarm for every project.
+#[test]
+fn the_example_and_the_starter_have_no_unknown_fields() {
+    use rustpg_editor_core::unknownfields::{in_definitions, in_map, in_settings, ron_value};
+    use rustpg_engine::refactor::RefKind;
+    let repo = repo();
+    for dir in [repo.join("example_project"), repo.join(rustpg_editor_core::repo_mode::STARTER)] {
+        let settings = std::fs::read_to_string(dir.join("project.ron")).unwrap();
+        assert!(ron_value(&settings).is_some(), "{}: project.ron isn't read", dir.display());
+        let mut found = in_settings(&settings);
+        let mut read = 0;
+        for kind in RefKind::DEFS {
+            let Ok(text) = std::fs::read_to_string(dir.join(format!("defs/{}.ron", kind.file().unwrap()))) else { continue };
+            assert!(ron_value(&text).is_some(), "{}: the {} aren't read", dir.display(), kind.name());
+            found.extend(in_definitions(kind, &text));
+            read += 1;
+        }
+        assert!(read > 10, "{}: {read} files of definitions", dir.display());
+        for f in std::fs::read_dir(dir.join("maps")).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.is_file()) {
+            let (map, meta) = rustpg_engine::map::io::load_with_meta(&f, &mut |w| panic!("{}: {w}", f.display())).unwrap();
+            assert!(ron_value(&meta).is_some(), "{}: its objects aren't read", f.display());
+            found.extend(in_map(&map.name, &meta));
+        }
+        assert!(found.is_empty(), "{}:\n{}", dir.display(), found.iter().map(|f| format!("{}: {}", f.place, f.unknown.said())).collect::<Vec<_>>().join("\n"));
+    }
+}
+
 /// The workspace map sessions read (`Documentation/dev/workspace-map.md`, which CLAUDE.md points
 /// to) names source files that are there: every Rust file it mentions (alone, or with folders
 /// before it) is a file of some crate. A module renamed or removed fails here until the map says so.

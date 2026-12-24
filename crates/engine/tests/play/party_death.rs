@@ -76,9 +76,9 @@ fn room_with(tmp: &Scratch, foe: bool) -> Game {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "deathroom" && !g.fading()), "the test room: {}", game.status());
     hero_ready(&mut game);
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     game.world.spells = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
-    game.world.prepared = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.console_command(r#"give_item("diamond", 20); give_item("component-pouch", 1)"#);
     for name in ["kit", "lin"] {
         game.console_command(&format!(r#"join_party("{name}")"#));
@@ -90,9 +90,9 @@ fn room_with(tmp: &Scratch, foe: bool) -> Game {
 
 /// The hero as the test wants them (again after loading): a cleric of level 9, STR 16, hit points to spare.
 fn hero_ready(game: &mut Game) {
-    game.world.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 9;
+    game.world.hero.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 9;
     game.world.abilities = Abilities([16, 12, 14, 12, 18, 12]);
     game.world.ability_base = None;
     game.world.hero_own.max_hp = 500;
@@ -315,7 +315,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     frames(&mut game, 2);
     assert_eq!(var(&game, "body"), 0);
     // (A fresh 5th-level slot: a cleric of level 9 has one.)
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     assert_eq!(game.cast_out_of_fight("raise-dead", None, false), Ok(()));
     frames(&mut game, 2);
     assert!(game.status().contains("No one fallen within reach"), "Raise Dead needs the body: {}", game.status());
@@ -350,9 +350,9 @@ fn true_resurrection_needs_no_body() {
     }
     let tmp = Scratch::new("party_death_true");
     let mut game = room(&tmp);
-    game.world.level = 17;
+    game.world.hero.level = 17;
     game.world.spells = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
-    game.world.prepared = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.console_command(r#"give_item("flawless-diamond", 1)"#);
     frames(&mut game, 2);
     // Both dead at once (massive damage), their bodies gone with the hero's leaving the map and coming back.

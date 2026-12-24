@@ -584,7 +584,7 @@ impl Game {
             self.member_meals(i, k);
         }
         for _ in 0..8 {
-            let s = &self.world.survival;
+            let s = &self.world.hero.survival;
             let (need_food, need_water) = (s.food < 1.0, s.water < 1.0);
             if !need_food && !need_water {
                 return;
@@ -620,7 +620,7 @@ impl Game {
     fn member_meals(&mut self, i: usize, k: usize) {
         let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
         for _ in 0..8 {
-            let s = &self.world.companions[k].survival;
+            let s = &self.world.companions[k].sheet.survival;
             let (need_food, need_water) = (s.food < 1.0, s.water < 1.0);
             if !need_food && !need_water {
                 return;
@@ -651,7 +651,7 @@ impl Game {
                 }
                 self.set_member_bag(i, &bag);
             }
-            let s = &mut self.world.companions[k].survival;
+            let s = &mut self.world.companions[k].sheet.survival;
             s.food += f;
             s.water += w;
         }

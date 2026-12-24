@@ -43,7 +43,7 @@ impl Game {
 
     /// Party member `uid`'s hit dice left by their sides (the largest first).
     pub(super) fn member_hit_dice_left(&self, uid: u32) -> Vec<(u32, u32)> {
-        let spent = self.member_save_index(uid).map(|k| self.world.companions[k].hit_dice_spent.clone()).unwrap_or_default();
+        let spent = self.member_save_index(uid).map(|k| self.world.companions[k].sheet.hit_dice_spent.clone()).unwrap_or_default();
         self.member_hit_dice_pool(uid).into_iter().map(|(d, n)| (d, n.saturating_sub(spent.get(&d).copied().unwrap_or(0)))).collect()
     }
 
@@ -78,7 +78,7 @@ impl Game {
         }
         let die = self.member_hit_dice_left(uid).into_iter().find(|d| d.1 > 0)?.0;
         let k = self.member_save_index(uid)?;
-        *self.world.companions[k].hit_dice_spent.entry(die).or_default() += 1;
+        *self.world.companions[k].sheet.hit_dice_spent.entry(die).or_default() += 1;
         let con = self.who_mod(Who::Npc(uid), Ability::Con);
         let expr = format!("1d{die}{con:+}");
         let rolled = crate::srd::Expr::parse(&expr).map(|e| e.roll(&crate::srd::dice::NoMods)).ok()?;
@@ -110,8 +110,8 @@ impl Game {
             // (Its contagions, as the hero's: one can keep its exhaustion, or its natural healing away.)
             let (keeps, blocks) = (self.disease_keeps_exhaustion(Who::Npc(uid)), self.disease_blocks_rest_healing(Who::Npc(uid)));
             let c = &mut self.world.companions[k];
-            let fed = c.survival.fed();
-            c.survival.rested();
+            let fed = c.sheet.survival.fed();
+            c.sheet.survival.rested();
             let e = &mut self.loaded.entities[i];
             crate::srd::conditions::pass_hours(&mut e.effects, hours);
             let down = e.hp <= 0 || e.companion.as_ref().is_some_and(|l| l.down.is_some());
@@ -125,29 +125,29 @@ impl Game {
                 e.hp = e.max_hp;
             }
             let c = &mut self.world.companions[k];
-            c.temp_hp = 0;
-            c.hit_dice_spent.clear();
+            c.sheet.temp_hp = 0;
+            c.sheet.hit_dice_spent.clear();
             self.sync_companion_hp(i);
         }
         let on_map: Vec<usize> = here.iter().map(|m| m.1).collect();
         let db = &self.project.db;
         for (_, c) in self.world.companions.iter_mut().enumerate().filter(|(k, _)| !on_map.contains(k)) {
             // (Its contagions, as the hero's.)
-            let sick: Vec<&crate::diseases::DiseaseDef> = c.diseases.iter().filter(|d| d.sick).filter_map(|d| db.disease(&d.id)).collect();
+            let sick: Vec<&crate::diseases::DiseaseDef> = c.sheet.diseases.iter().filter(|d| d.sick).filter_map(|d| db.disease(&d.id)).collect();
             let (keeps, blocks) = (sick.iter().any(|d| d.keeps_exhaustion), sick.iter().any(|d| d.no_natural_healing || d.no_rest_healing));
-            let fed = c.survival.fed();
-            c.survival.rested();
-            crate::srd::conditions::pass_hours(&mut c.effects, hours);
+            let fed = c.sheet.survival.fed();
+            c.sheet.survival.rested();
+            crate::srd::conditions::pass_hours(&mut c.sheet.effects, hours);
             if c.down.is_some() || c.hp == Some(0) {
                 continue;
             }
             if (!food || fed) && !keeps {
-                crate::srd::conditions::lower_exhaustion(&mut c.effects, 1);
+                crate::srd::conditions::lower_exhaustion(&mut c.sheet.effects, 1);
             }
             if heal && !blocks {
                 c.hp = None;
             }
-            (c.temp_hp, c.hit_dice_spent) = (0, Default::default());
+            (c.sheet.temp_hp, c.sheet.hit_dice_spent) = (0, Default::default());
         }
     }
 
@@ -159,7 +159,7 @@ impl Game {
             self.nourish(food, water);
             return;
         };
-        let s = &mut self.world.companions[k].survival;
+        let s = &mut self.world.companions[k].sheet.survival;
         s.food += food.max(0.0);
         s.water += water.max(0.0);
     }
@@ -171,7 +171,7 @@ impl Game {
         let today = self.world.day;
         let on = self.project.config.rules.food_water && !self.on_title();
         for (i, k) in self.members_here() {
-            let s = &mut self.world.companions[k].survival;
+            let s = &mut self.world.companions[k].sheet.survival;
             let Some(mut day) = s.day.filter(|_| on) else {
                 if on {
                     (s.food, s.water) = (s.food.max(1.0), s.water.max(1.0));
@@ -186,7 +186,7 @@ impl Game {
             let name = self.display_name(i);
             while day < today && self.game_over.is_none() && self.loaded.entities[i].hp > 0 {
                 day += 1;
-                let end = self.world.companions[k].survival.end_day();
+                let end = self.world.companions[k].sheet.survival.end_day();
                 let mut levels = end.exhaustion;
                 if end.food_save && !self.who_check(Who::Npc(uid), "con", 10, true).is_some_and(|r| r.success == Some(true)) {
                     levels += 1;
@@ -200,9 +200,9 @@ impl Game {
                 if levels > 0 {
                     self.member_exhaustion(i, levels);
                 }
-                self.world.companions[k].survival.day = Some(day);
+                self.world.companions[k].sheet.survival.day = Some(day);
             }
-            self.world.companions[k].survival.day = Some(today.max(day));
+            self.world.companions[k].sheet.survival.day = Some(today.max(day));
         }
     }
 
@@ -213,9 +213,9 @@ impl Game {
             if self.loaded.entities[i].hp <= 0 {
                 continue;
             }
-            self.world.companions[k].survival.march += hours;
+            self.world.companions[k].sheet.survival.march += hours;
             let uid = self.loaded.entities[i].uid;
-            for dc in self.world.companions[k].survival.march_saves_due() {
+            for dc in self.world.companions[k].sheet.survival.march_saves_due() {
                 if !self.who_check(Who::Npc(uid), "con", dc, true).is_some_and(|r| r.success == Some(true)) {
                     let name = self.display_name(i);
                     self.ui.toast(crate::lang::tr_ui("The march wears {} out.").replacen("{}", &name, 1));
@@ -244,7 +244,7 @@ impl Game {
             .into_iter()
             .map(|(i, k)| {
                 let e = &self.loaded.entities[i];
-                let s = &self.world.companions[k].survival;
+                let s = &self.world.companions[k].sheet.survival;
                 let mut parts = Vec::new();
                 if r.food_water {
                     parts.push(format!("food:{:.2} water:{:.2} unfed:{}", s.food, s.water, s.unfed));
@@ -288,15 +288,15 @@ mod tests {
     #[test]
     fn a_members_own_state_is_saved() {
         use crate::srd::{conditions, Condition, ConditionSpec};
-        let mut c = crate::state::Companion { map: "village".into(), uid: 7, name: "fen".into(), temp_hp: 5, ..Default::default() };
-        c.hit_dice_spent.insert(6, 1);
-        conditions::apply(&mut c.effects, &ConditionSpec::new(Condition::Poisoned, 30.0));
-        c.coating = Some(crate::srd::poisons::Coating { poison: "poison-basic-vial".into(), ..Default::default() });
-        c.survival.food = 0.5;
+        let mut c = crate::state::Companion { map: "village".into(), uid: 7, name: "fen".into(), sheet: crate::character::CharacterState { temp_hp: 5, ..Default::default() }, ..Default::default() };
+        c.sheet.hit_dice_spent.insert(6, 1);
+        conditions::apply(&mut c.sheet.effects, &ConditionSpec::new(Condition::Poisoned, 30.0));
+        c.sheet.coating = Some(crate::srd::poisons::Coating { poison: "poison-basic-vial".into(), ..Default::default() });
+        c.sheet.survival.food = 0.5;
         let text = ron::to_string(&c).unwrap();
         let back: crate::state::Companion = ron::from_str(&text).unwrap();
         assert_eq!(back, c, "{text}");
         let old: crate::state::Companion = ron::from_str("(map: \"village\", uid: 7)").unwrap();
-        assert!(old.hit_dice_spent.is_empty() && old.effects.is_empty() && old.coating.is_none() && old.temp_hp == 0 && old.survival == Default::default());
+        assert!(old.sheet.hit_dice_spent.is_empty() && old.sheet.effects.is_empty() && old.sheet.coating.is_none() && old.sheet.temp_hp == 0 && old.sheet.survival == Default::default());
     }
 }

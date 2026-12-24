@@ -140,7 +140,7 @@ pub(super) struct RtEntity {
     pub(super) act_land: Option<Vec2>,
     /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
     pub(super) npc_seat: Option<furniture::NpcSeat>,
-    /// The poison a party member coated its weapon or ammunition with (0.44: the hero's is `WorldState::coating`).
+    /// The poison a party member coated its weapon or ammunition with (0.44: the hero's is `CharacterState::coating`).
     /// Not saved.
     pub(super) coating: Option<crate::srd::poisons::Coating>,
     /// A visitor from another map (its schedule brought it here).

@@ -51,10 +51,10 @@ fn room(tmp: &Scratch, size: u32) -> Game {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "partyroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
-    game.world.xp = 900;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
+    game.world.hero.xp = 900;
     game
 }
 
@@ -149,8 +149,8 @@ fn a_member_joins_at_the_heros_level() {
     game.console_command(r#"join_party("kit")"#);
     assert!(until(&mut game, 30, |g| member(g, "kit").is_some()), "Kit joins: {}", game.status());
     let k = member(&game, "kit").expect("Kit joins");
-    assert_eq!((k.level, k.xp), (3, least), "Kit at the hero's level");
-    assert_eq!((game.world.level, game.world.xp), (3, 900), "the hero's experience is untouched");
+    assert_eq!((k.sheet.level, k.sheet.xp), (3, least), "Kit at the hero's level");
+    assert_eq!((game.world.hero.level, game.world.hero.xp), (3, 900), "the hero's experience is untouched");
     // Her levels' choices wait in the level-up window (a fighter's level 3: the subclass).
     let waiting: Vec<u32> = game.world.levelups.iter().filter(|p| p.who != "player").map(|p| p.level).collect();
     assert!(waiting.contains(&3), "Kit's level 3 waits: {waiting:?}");
@@ -161,7 +161,7 @@ fn a_member_joins_at_the_heros_level() {
     // Bo (level 5) above the hero's level keeps his own.
     ask(&mut game, "bo");
     let b = member(&game, "bo").expect("Bo joins");
-    assert_eq!((b.level, b.xp), (5, rustpg_engine::progression::Progression::default().xp_for_level(5)), "Bo keeps level 5");
+    assert_eq!((b.sheet.level, b.sheet.xp), (5, rustpg_engine::progression::Progression::default().xp_for_level(5)), "Bo keeps level 5");
 }
 
 /// The test world for a visitor: `vee` (the definition `guard_f`, no class) is placed on `home` and spends the whole day

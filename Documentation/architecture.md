@@ -37,7 +37,8 @@ under *Known gaps* (§8).
 | `crates/editor-core` | ~31 000 | the editor without a UI: the workspace, commands, the one undo history, the field schema, the agent (MCP) server |
 | `crates/studio` | ~26 000 | the editor (package and binary `rustpg-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
 | `crates/packaging` | ~500 | AppImage and Flatpak bundles from an `AppSpec` |
-| `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / release-notes`, `cargo xtask-dist` |
+| `crates/checkout`, `crates/checkout-filled` | ~400 (0.45) | the example's files that are the starter library's, put in place (no dependencies); the dev-dependency whose build script does it for tests |
+| `crates/xtask` | ~800 | `cargo xtask check-version / check-branch / fill-example / release-notes`, `cargo xtask-dist` |
 
 Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100), clippy with
 `-D warnings`. The stack, as `Cargo.toml` and `Cargo.lock` have it:
@@ -2569,6 +2570,19 @@ set applied (`starter::open_library`), which would bring back deleted assets. `R
 turns it off. Started without a project, the window opens the checkout's `example_project` in
 repository mode, else the home screen (`repo_mode::project_to_open`).
 
+**The example's files that are the library's** (`crates/checkout`, 0.45): git keeps the 3,115 models, pictures and sounds the
+example shares with the starter library only in `assets/starter_library/`. `example_project/.gitignore` lists them, so one file says
+what is filled in and what git must not take, and `rustpg_checkout::fill` puts them in place as hard links (copies where there are
+none). The game and the editor call it when the folder they open is a checkout's example (`fill_opened`; any other project costs a
+look for the list), the scripts through `scripts/fill-example.sh`, `xtask dist` before it packages (the packages hold real files, not
+the list), and the tests by the dev-dependency `rustpg-checkout-filled`, whose build script cargo runs again when a file is missing
+or changed. What was filled in is noted in `.example_filled` (git-ignored: size, time, path): a file still as it was put follows the
+library after a `git pull`, a file changed in the example is left alone and named. A write must never go *through* a link: the engine's
+and the editor's writers rename a new file over the old one (test `writing_a_linked_file_leaves_the_librarys_alone`), and text
+(definitions, scripts, translations), which people edit in place, is never on the list. A program that opens a linked picture and writes
+into it changes the library's file with it; `git status` shows that. `cargo xtask fill-example --list` writes the list
+again after a change of either side; `the_example_lists_what_it_has_from_the_starter_library` says when that is due.
+
 **The agent server** (`mcp/`) is an MCP server (rmcp, Streamable HTTP on `127.0.0.1:7743/mcp` by
 default) on a tokio thread of its own (`server.rs`). Tool calls travel to the main thread as
 `AgentRequest`s and are executed against the workspace between frames (`Workspace::mcp_drain`: up
@@ -3333,7 +3347,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A21 | Three functions that are lists written as code | S to M | low | now |
 | A22 | The figure kit has no dry run | M | low | now |
 | A23 | Old names inside the formats | S | low | |
-| A24 | The example and the starter library are the same files twice | M | medium | |
+| A24 | The example and the starter library are the same files twice | M | medium | now |
 | A25 | This document is history and description in one | M | none | |
 | A26 | The engine is one crate | L | medium | |
 
@@ -3685,6 +3699,10 @@ stores such a file once, a checkout twice. All files of the checkout come to 1.3
 *Change:* the example keeps its maps, story and `defs`, and a small list of the library assets it uses; the repository mode and the
 packaging fill in the files (hard links in a checkout). *Risk:* medium: the example is opened as a plain folder by tests, tools and CI; every
 one of them needs the filling step.
+*Resolved (2026-12-24):* `crates/checkout` fills 3,115 files (489 MB) that git no longer has in the example from the list
+`example_project/.gitignore`: §5, *The example's files that are the library's*. The files of a checkout take 829 MB on the disk
+where they took 1,318 MB (hard links counted once). The 18 text files both have (definitions, a script, the plugins, the sounds' credits) stay in both.
+`starter_library_has_every_example_asset` stays for the definitions.
 
 **A25. This document is history and description in one.**
 *What:* 3,531 lines before this review. §4 explains many systems by the order in which they came to be, §8 keeps measurements of

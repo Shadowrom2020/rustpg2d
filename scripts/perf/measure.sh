@@ -30,6 +30,8 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 PROJECT=${1:?usage: measure.sh PROJECT OUT.md}
 OUT=${2:?usage: measure.sh PROJECT OUT.md}
 PROJECT=$(cd "$PROJECT" && pwd)
+# (Git has most of the example's files in the starter library only.)
+if [ "$PROJECT" = "$ROOT/example_project" ]; then "$ROOT/scripts/fill-example.sh" || exit 1; fi
 BIN=$(cd "${BIN:-$ROOT/target/debug}" && pwd)
 RUNS=${RUNS:-3}
 RENDERER=${RENDERER:-gpu}

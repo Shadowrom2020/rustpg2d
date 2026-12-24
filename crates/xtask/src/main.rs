@@ -8,6 +8,9 @@
 //!   above the newest `v*` tag that matches Cargo.toml and the CHANGELOG.
 //! - `check-branch HEAD BASE` — the branch model: which branches may open pull requests into
 //!   `master` (AGENTS.md).
+//! - `fill-example [ROOT]` — puts the starter library's files the example project uses in place (`crates/checkout`); the
+//!   game, the editor, the tests and the scripts do it by themselves. `--list` writes the list of them again
+//!   (`example_project/.gitignore`) after the example or the library changed.
 //! - `release-notes X.Y.Z` — prints that version's CHANGELOG section (the GitHub Release text; shortened when
 //!   longer than GitHub takes).
 //!
@@ -37,15 +40,42 @@ fn main() {
             (Some(h), Some(b)) => check_branch(h, b).map(|m| println!("{m}")),
             _ => Err(anyhow::anyhow!("usage: check-branch HEAD BASE")),
         },
+        Some("fill-example") => fill_example(&args[1..]),
         Some("release-notes") => {
             args.get(1).context("usage: release-notes X.Y.Z").and_then(|v| release_notes(&read(&root().join("CHANGELOG.md"))?, v)).map(|n| print!("{n}"))
         }
-        _ => Err(anyhow::anyhow!("tasks: dist, starter-pack, check-version, check-branch, release-notes (see crates/xtask/src/main.rs)")),
+        _ => Err(anyhow::anyhow!("tasks: dist, starter-pack, check-version, check-branch, fill-example, release-notes (see crates/xtask/src/main.rs)")),
     };
     if let Err(e) = res {
         eprintln!("error: {e:#}");
         std::process::exit(1);
     }
+}
+
+/// `xtask fill-example [--list] [ROOT]`: the example project of the checkout at ROOT (default: this one) filled from its
+/// starter library; `--list` writes the list first. An error when the library lacks a listed file.
+fn fill_example(args: &[String]) -> Result<()> {
+    let repo = args.iter().find(|a| !a.starts_with("--")).map_or_else(root, PathBuf::from);
+    if args.iter().any(|a| a == "--list") {
+        let (joined, left) = rustpg_checkout::update_list(&repo)?;
+        for f in &joined {
+            println!("+ {f} (git rm --cached example_project/{f} when git has it)");
+        }
+        for f in &left {
+            println!("- {f} (the example's own now: git add it)");
+        }
+        println!("{} files joined the list, {} left it", joined.len(), left.len());
+    }
+    let filled = rustpg_checkout::fill(&repo)?;
+    println!("{}", filled.said());
+    // (A file changed in the example is there: said, no reason to stop a script. One the library lacks may be nowhere.)
+    for p in filled.problems() {
+        println!("{p}");
+    }
+    if !filled.missing.is_empty() {
+        bail!("{} listed files are not in the starter library", filled.missing.len());
+    }
+    Ok(())
 }
 
 /// The workspace root.

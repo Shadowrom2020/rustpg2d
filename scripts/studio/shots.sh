@@ -6,6 +6,8 @@
 BIN=$1; OUT=$2; REPO=${3:-$(pwd)}
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/shots.XXXXXX")
 mkdir -p "$OUT" "$WORK/settings"
+# (A checkout of a version before 0.45 has the example whole and no such script.)
+if [ -x "$REPO/scripts/fill-example.sh" ]; then "$REPO/scripts/fill-example.sh" || exit 1; fi
 cp -r "$REPO/example_project" "$WORK/proj" && rm -rf "$WORK/proj/saves"
 export RUSTPG_MUTE=1 RUSTPG_FIXED_STEP=0.016666668 RUSTPG_SETTINGS_DIR="$WORK/settings" RUSTPG_PHOTOS_DIR="$WORK/photos"
 run() { # NAME SCRIPT ARGS…

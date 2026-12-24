@@ -1,5 +1,9 @@
 //! R(ust)PG engine: tile maps, entities, events, scripting, rendering and the game runtime.
 
+// (Fills example_project before the tests, which read it, are built.)
+#[cfg(test)]
+use rustpg_checkout_filled as _;
+
 pub mod achievements;
 pub mod alignment;
 pub mod backgrounds;

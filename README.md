@@ -218,6 +218,10 @@ cargo run -p rustpg-game                        # play the example
 cargo build --release --workspace                 # release builds, used by exports
 ```
 
+Most of the example's models, pictures and sounds are the starter library's, and git keeps them only there
+(`assets/starter_library/`). The game, the editor and the tests put them into `example_project/` by themselves (hard
+links); before you use the folder in another way, copy it for example, run `cargo xtask fill-example`.
+
 The editor's exports use the game runner of the machine it runs on and look for the others next to
 themselves or in `target/`. Build the ones you need:
 

@@ -220,6 +220,8 @@ impl Workspace {
     /// of). Projects of versions before 0.41.0 are refused (`project::refuse_older`).
     pub fn new(root: PathBuf, gpu: Gpu) -> Result<Workspace> {
         rustpg_engine::project::refuse_older(&root)?;
+        // (A checkout's example_project has most of its files in the starter library; every other project is left alone.)
+        rustpg_checkout::fill_opened(&root, "editor");
         let (project, warnings) = Project::load_with_warnings(&root)?;
         let mut ws = Workspace::with_project(project, true, gpu);
         ws.note_defs_warnings(warnings);

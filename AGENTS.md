@@ -183,7 +183,7 @@ wgpu and winit get only patch updates (the engine draws on egui-wgpu's device) a
 with egui by hand.
 
 `cargo xtask` (crates/xtask) runs the same tasks locally: `check-version BRANCH`,
-`check-branch HEAD BASE`, `release-notes X.Y.Z` (no engine: builds in seconds), and
+`check-branch HEAD BASE`, `fill-example [--list]`, `release-notes X.Y.Z` (no engine: builds in seconds), and
 `cargo xtask-dist [--out DIR]` (xtask with the `dist` feature; needs `cargo build --release`
 first; refuses binaries that need glibc > 2.35).
 
@@ -201,7 +201,9 @@ cargo test --workspace                       # every test, the 203 play tests to
 - `example_project/` and the editor's starter asset library (`assets/starter_library/`)
   are plain files, edited with the editor (or through its AI agent server). An asset the example
   gains or changes goes to the starter library too (*Send to library*, or `library_send` with
-  `replace`); the tests check that both agree (`starter_library_has_every_example_asset` and `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`) and that the German translation is complete.
+  `replace`); the models, pictures and sounds both have are in git only once, in the library, and are put into the example from the
+  list `example_project/.gitignore` (by the game, the editor, the tests and the scripts themselves, or `cargo xtask fill-example`;
+  `--list` writes the list again: test `the_example_lists_what_it_has_from_the_starter_library`); the tests check that both agree (`starter_library_has_every_example_asset` and `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`) and that the German translation is complete.
   Never delete or commit `example_project/saves/` (it is ignored; it may hold the user's saves).
 - Build the game in release mode (`cargo build --release --workspace`) before testing
   the editor's *Publishing* page or `cargo xtask-dist`.

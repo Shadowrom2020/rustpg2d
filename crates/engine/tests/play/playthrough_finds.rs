@@ -38,7 +38,7 @@ fn room(tmp: &Scratch, cast: Cast, more: &str) -> Game {
     }
     rustpg_engine::map::io::save(&m, &root.join("maps/findroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = format!("(version: 4, place: (map: \"findroom\", pos: (112.0, 208.0), facing: Right), clock: (day: 1, hour: 12.0{more}), story: (flags: [\"intro_seen\"]))");
+    let text = format!("(version: 4, place: (map: \"findroom\", pos: (112.0, 208.0), facing: Right), clock: (day: 1, hour: 12.0), story: (flags: [\"intro_seen\"]){more})");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -205,7 +205,7 @@ fn a_feats_spells_are_cast_outside_fights() {
         return;
     }
     let tmp = Scratch::new("finds-feat");
-    let hero = ", player_race: \"human\", abilities: (15, 13, 14, 10, 13, 10), hero: (hp: Some(3), class: Some((class: \"fighter\", picks: {\"fighter-fighting-style\": [\"feat:archery\"]}))), feats: [(id: \"magic-initiate\", picks: [\"list:cleric\", \"casting:wis\", \"spell:light\", \"spell:sacred-flame\", \"spell:cure-wounds\"])]";
+    let hero = ", person: (race: \"human\", abilities: (15, 13, 14, 10, 13, 10), feats: [(id: \"magic-initiate\", picks: [\"list:cleric\", \"casting:wis\", \"spell:light\", \"spell:sacred-flame\", \"spell:cure-wounds\"])]), hero: (hp: Some(3), class: Some((class: \"fighter\", picks: {\"fighter-fighting-style\": [\"feat:archery\"]})))";
     let mut game = room(&tmp, &[], hero);
     frames(&mut game, 5);
     assert!(game.bar_pick_entry("class"), "{}", game.status());

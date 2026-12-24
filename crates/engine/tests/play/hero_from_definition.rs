@@ -134,11 +134,11 @@ fn the_hero_is_made_from_its_definition_without_the_creator() {
     // A save from before (without the hero's own numbers) still loads: the rules' hit points.
     let saves = tmp.join("proj/saves");
     let text = std::fs::read_to_string(saves.join("hero.ron")).unwrap();
-    assert!(text.contains("hero_own:"), "the save keeps the hero's own numbers");
-    let start = text.find("    hero_own: (").unwrap();
-    let end = start + text[start..].find("\n    ),\n").unwrap() + "\n    ),\n".len();
+    assert!(text.contains("\n        own: ("), "the save keeps the hero's own numbers");
+    let start = text.find("        own: (").unwrap();
+    let end = start + text[start..].find("\n        ),\n").unwrap() + "\n        ),\n".len();
     let old = format!("{}{}", &text[..start], &text[end..]);
-    WorldState::from_ron(&old).expect("a save without hero_own reads");
+    WorldState::from_ron(&old).expect("a save without the hero's own numbers reads");
     std::fs::write(saves.join("old.ron"), old).unwrap();
     game_off.load_game("old").expect("the old save loads");
     frames(&mut game_off, 30);

@@ -24,6 +24,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Damage outside fights counts what a fight's does:** a party member's resistances from its race, class and items, and
   resistances a spell gives (the hero's too); a member's *Death Ward* and *Relentless Endurance* keep it on 1 hit point,
   its *Wild Shape* ends at 0, and a summoned creature at 0 vanishes.
+- **Only an attack is a critical hit on the helpless:** a trap, a fall, a poison, an area's or a script's damage outside a
+  fight did twice its damage to a paralyzed or unconscious character. It does it once now, as in a fight (SRD 5.2.1: an
+  attack roll that hits from within 5 feet is critical, nothing else). The script hook `damage` gets `crit` true only for
+  attacks.
 - **A party member's rules that only the hero had:**
   - *Arcane Recovery* and *Natural Recovery* give a wizard or druid of the party spent slots back at a short rest, as they
     do the hero; until now its use was never spent and no slot came back.

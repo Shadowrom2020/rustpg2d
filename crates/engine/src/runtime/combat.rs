@@ -87,12 +87,13 @@ pub(super) struct Impact {
     pub at: Vec2,
 }
 
-/// Who dealt a hit, for its feedback (hit-stop, the number's color).
+/// What dealt damage outside an attack roll: a trap, a fall, a poison, an area. Never critical (SRD 5.2.1, *Critical
+/// Hits*: only an attack roll is, one that hits a paralyzed or unconscious creature from within 5 feet always; attacks
+/// are rolled in fights only, [`Game::make_attack`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Blow {
     /// The player's own hit (weapon or spell; not a companion's).
     pub by_player: bool,
-    pub crit: bool,
     /// Another character's hit (not the player's side): a kill gives no experience and isn't
     /// the player's in the bestiary.
     pub by_npc: bool,
@@ -101,7 +102,7 @@ pub(super) struct Blow {
     pub attacker: Option<Vec2>,
     /// Its damage type (resistances; `None` = untyped).
     pub damage_type: Option<crate::srd::DamageType>,
-    /// Ongoing damage (a poison's, a burn's round), no hit: never critical, and whoever takes it goes on walking.
+    /// Ongoing damage (a poison's, a burn's round), no hit: whoever takes it goes on walking.
     pub ongoing: bool,
 }
 
@@ -606,29 +607,21 @@ impl Game {
         self.strike_entity(i, dmg, Blow::default());
     }
 
-    /// [`Self::damage_entity`] with what dealt the blow: the player's own hits pause the world a
-    /// moment (longer for a critical hit or a kill), critical ones shake it a little. Outside a fight
-    /// the fight's rules hold (SRD 5.2.1): the damage after resistances, no flat armour, no knockback; a
-    /// companion at 0 HP falls unconscious and rolls death saves ([`Game::falls_outside_fight`]).
+    /// [`Self::damage_entity`] with what dealt the damage. Outside a fight
+    /// the fight's rules hold (SRD 5.2.1): the damage after resistances, no flat armour, no knockback, never doubled
+    /// on a helpless target (no attack roll hit it); a companion at 0 HP falls unconscious and rolls death saves ([`Game::falls_outside_fight`]).
     pub(super) fn strike_entity(&mut self, i: usize, dmg: i32, blow: Blow) {
         // In a fight: the turns' damage (death saves, the order).
         let uid = self.loaded.entities[i].uid;
         if self.fighting(uid) {
             let by = blow.by_player.then_some(Who::HERO);
-            self.combat_damage(Who::of(uid), dmg, blow.damage_type, blow.crit, by);
+            self.combat_damage(Who::of(uid), dmg, blow.damage_type, false, by);
             return;
         }
         let ts = self.ts();
-        // Its damage type against its stat block's resistances (immune: nothing), and a helpless
-        // target (paralyzed, unconscious) takes a critical hit.
+        // Its damage type against its stat block's resistances (immune: nothing).
         let defenses = self.fight_defenses(Who::of(uid));
         let e = &self.loaded.entities[i];
-        let mut blow = blow;
-        let mut dmg = dmg;
-        if !blow.ongoing && !self.effects_of(e).is_empty() && crate::srd::conditions::rules(self.effects_of(e)).hits_crit && !blow.crit {
-            dmg *= 2;
-            blow.crit = true;
-        }
         let typed = defenses.apply(dmg, blow.damage_type);
         if typed <= 0 && dmg > 0 {
             return;
@@ -638,7 +631,7 @@ impl Game {
         if self.hooked("damage") {
             let (name, def) = (e.name.clone(), e.def.clone());
             let attacker = if blow.by_player { "player" } else { "" };
-            let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (hit as i64).into()), ("crit", blow.crit.into())]));
+            let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (hit as i64).into()), ("crit", false.into())]));
             hit = hooks::int(&m, "amount", hit as i64).clamp(0, i32::MAX as i64) as i32;
             if hit == 0 || i >= self.loaded.entities.len() {
                 return;
@@ -665,18 +658,9 @@ impl Game {
         if !blow.ongoing {
             e.body.move_target = None;
         }
-        let kind = if e.companion.is_some() {
-            NumberKind::Hurt
-        } else if blow.crit {
-            NumberKind::Crit
-        } else {
-            NumberKind::Hit
-        };
+        let kind = if e.companion.is_some() { NumberKind::Hurt } else { NumberKind::Hit };
         let (head, killed) = ((e.body.pos, ts * 1.1), e.hp <= 0);
         self.damage_number(head, hit, kind);
-        if blow.by_player && blow.crit {
-            self.shake_screen(0.12, 0.6);
-        }
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }

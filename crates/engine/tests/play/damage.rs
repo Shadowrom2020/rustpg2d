@@ -1,0 +1,182 @@
+//! The SRD 5.2.1's rules about damage, the same in a fight and outside one (0.45), on a scratch copy of the example in a
+//! test room: only an attack roll is a critical hit on a paralyzed or unconscious creature, one from within 5 feet; a
+//! trap, a fall, a poison or an area does its damage once, whoever takes it.
+
+use rustpg_engine::classes::HeroClass;
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::gfx::prelude::KeyCode;
+use rustpg_engine::map::{Map, Zone, ZoneKind, ZoneShape};
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::inject;
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::srd::traps::TrapSpec;
+use rustpg_engine::srd::{Abilities, StatBlock};
+
+use crate::common::{field, frames, until, Scratch};
+
+/// The test room `hurtroom` (16 x 12 tiles of grass): the hero at 3,6, a wizard of level 5 with 100 hit points; Brom, a
+/// guard, at 4,7 and Fenwick, the example's gnome wizard, at 2,7 (joined with [`join`]); far off the goblins Gob (12,3)
+/// and Nab (12,9), both with 300 hit points, an armour class of 1, abilities of 1 and no wish to look for a fight; and a trap
+/// zone at 6,1 (2 x 2) that does 6 damage, never noticed.
+fn room(tmp: &Scratch) -> Game {
+    let root = tmp.join("proj");
+    crate::common::example_copy(&root);
+    rustpg_engine::srd::dice::seed(11);
+    let mut m = Map::new("hurtroom", 16, 12);
+    let grass = m.material_value("grass").unwrap();
+    m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
+    for (def, name, x, y) in [("guard", "Brom", 4, 7), ("party_wizard", "fen", 2, 7), ("goblin", "Gob", 12, 3), ("goblin", "Nab", 12, 9)] {
+        let uid = m.alloc_uid();
+        let mut e = EntityInstance::new(uid, EntityKind::Character, def, x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
+        e.name = name.into();
+        m.entities.push(e);
+    }
+    let uid = m.alloc_uid();
+    let trap = TrapSpec { detect_dc: 60, damage: "6".into(), ..Default::default() };
+    m.zones.push(Zone { uid, name: "spikes".into(), x: 6, y: 1, w: 2, h: 2, kind: ZoneKind::Trap { trap }, triggers: vec![], loot: None, shape: ZoneShape::Rectangle });
+    rustpg_engine::map::io::save(&m, &root.join("maps/hurtroom.map")).unwrap();
+    std::fs::create_dir_all(root.join("saves")).unwrap();
+    let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
+    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"hurtroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    std::fs::write(root.join("saves/start.ron"), text).unwrap();
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.creation.enabled = false;
+    project.config.party_size = 4;
+    project.config.day_minutes = 0.0;
+    for c in project.db.characters.iter_mut() {
+        match c.id.as_str() {
+            "party_wizard" => c.triggers.clear(),
+            "guard" => {
+                c.triggers.clear();
+                c.class = None;
+                let s = c.stats.get_or_insert_with(StatBlock::default);
+                (s.hp, s.resistances) = (60, Vec::new());
+            }
+            "goblin" => {
+                let s = c.stats.get_or_insert_with(StatBlock::default);
+                (s.abilities, s.ac, s.hp) = (Abilities([1; 6]), 1, 300);
+            }
+            _ => {}
+        }
+    }
+    project.db.reindex();
+    let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
+    assert!(until(&mut game, 200, |g| field(g, "map") == "hurtroom" && !g.fading()), "the test room: {}", game.status());
+    game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 5;
+    game.world.abilities = Abilities([16, 12, 10, 20, 10, 20]);
+    game.world.spells = ["fire-bolt".to_string()].into();
+    game.world.hero_own.max_hp = 100;
+    game.world.player_hp = Some(100);
+    // (Nobody notices anybody: a fight starts only when a test says so.)
+    for foe in ["Gob", "Nab"] {
+        game.console_command(&format!(r#"apply_condition("{foe}", "paralyzed", 0)"#));
+    }
+    frames(&mut game, 3);
+    game
+}
+
+/// `name` joins, its joining line read away.
+fn join(game: &mut Game, name: &str) {
+    game.console_command(&format!(r#"join_party("{name}")"#));
+    assert!(until(game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+    frames(game, 4);
+    for _ in 0..6 {
+        if field(game, "dialog") != "true" {
+            break;
+        }
+        inject(&[KeyCode::E], &[KeyCode::E]);
+        frames(game, 1);
+        inject(&[], &[]);
+        frames(game, 12);
+    }
+    assert_eq!(field(game, "dialog"), "false", "the joining line is closed: {}", game.status());
+}
+
+/// The status's `NAME=[…]` whole (its entries hold spaces).
+fn list(game: &Game, name: &str) -> String {
+    let status = game.status();
+    status.split(&format!(" {name}=[")).nth(1).and_then(|s| s.split(']').next()).unwrap_or_default().to_string()
+}
+
+/// A character's hit points as `companions=` or `foes=` says them (-1: not in it).
+fn hp(game: &Game, name: &str) -> i32 {
+    let all = format!("{} {}", list(game, "companions"), list(game, "foes")).replace('"', " ").replace(',', " ");
+    all.split_whitespace().find_map(|s| s.strip_prefix(&format!("{name}:"))).and_then(|s| s.split('/').next()).and_then(|n| n.parse().ok()).unwrap_or(-1)
+}
+
+/// The log's lines (newest last) and the last attack roll.
+fn attacked(game: &mut Game, line: &str) -> (String, rustpg_engine::srd::RollRecord) {
+    let before = game.world.rolls.len();
+    for _ in 0..5 {
+        assert!(until(game, 20_000, |g| field(g, "combat").split(':').nth(1) == Some("player") && field(g, "react") == "-" && g.heros_turn()), "the hero's turn: {}", field(game, "combat"));
+        assert_eq!(game.turn_command(line), "ok", "{line}: {}", game.status());
+        frames(game, 6);
+        let log = game.turn_command("log 40");
+        let roll = game.world.rolls.iter().rev().find(|r| r.id == "attack").cloned().unwrap_or_else(|| panic!("an attack roll after {before}: {log}"));
+        game.turn_command("end");
+        frames(game, 2);
+        // (A natural 1 misses, a natural 20 is critical by itself: rolled again.)
+        if roll.natural == 0 {
+            return (log.split(" | ").filter(|l| l.contains("critical hit") || l.contains(": hit") || l.contains(" hit")).last().unwrap_or_default().to_string(), roll);
+        }
+    }
+    panic!("{line}: no plain roll in five");
+}
+
+/// Outside a fight a paralyzed creature takes an area's, a trap's and a script's damage once.
+#[test]
+fn damage_that_is_no_attack_is_not_doubled_on_the_helpless() {
+    if !crate::common::start("damage::damage_that_is_no_attack_is_not_doubled_on_the_helpless", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_helpless");
+    let mut game = room(&tmp);
+    assert!(list(&game, "npc_effects").contains("Gob:paralyzed"), "Gob is paralyzed: {}", list(&game, "npc_effects"));
+    let whole = hp(&game, "Gob");
+    game.console_command("damage_area(12, 3, 2, 10)");
+    frames(&mut game, 1);
+    assert_eq!(field(&game, "combat"), "off", "outside a fight");
+    assert_eq!(hp(&game, "Gob"), whole - 10, "an area's damage once: {}", game.status());
+    game.console_command(r#"heal_character("Gob", -7)"#);
+    frames(&mut game, 1);
+    assert_eq!(hp(&game, "Gob"), whole - 17, "a script's damage once: {}", game.status());
+    // A party member, unconscious when the trap goes off under it.
+    join(&mut game, "Brom");
+    let whole = hp(&game, "Brom");
+    game.walk_alone("Brom").expect("Brom walks alone");
+    game.console_command(r#"place("Brom", 5, 4)"#);
+    frames(&mut game, 2);
+    inject(&[KeyCode::Right], &[]);
+    let sprung = until(&mut game, 200, |g| hp(g, "Brom") < whole);
+    inject(&[], &[]);
+    assert!(sprung, "the trap springs on Brom: {}", game.status());
+    assert_eq!(hp(&game, "Brom"), whole - 6, "a trap's damage: {}", game.status());
+}
+
+/// In a fight: an area's damage once too; an attack that hits a paralyzed creature is a critical hit from within 5 feet,
+/// a spell's as a weapon's, and an ordinary one from farther off.
+#[test]
+fn only_an_attack_from_beside_the_helpless_is_a_critical_hit() {
+    if !crate::common::start("damage::only_an_attack_from_beside_the_helpless_is_a_critical_hit", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_critical");
+    let mut game = room(&tmp);
+    game.console_command(r#"place("Gob", 4, 6)"#);
+    frames(&mut game, 2);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    game.turn_command("fast on");
+    let whole = hp(&game, "Gob");
+    game.console_command("damage_area(4, 6, 2, 10)");
+    frames(&mut game, 2);
+    assert_eq!(hp(&game, "Gob"), whole - 10, "an area's damage once: {}", game.status());
+    let (near, roll) = attacked(&mut game, "attack Gob strike");
+    assert!(near.contains("critical hit"), "a blow from beside it: {near} / {roll:?}");
+    let (near, roll) = attacked(&mut game, "cast fire-bolt Gob");
+    assert!(near.contains("critical hit"), "a spell attack from beside it: {near} / {roll:?}");
+    let (far, roll) = attacked(&mut game, "cast fire-bolt Nab");
+    assert!(far.contains("hit") && !far.contains("critical"), "a spell attack from afar: {far} / {roll:?}");
+}

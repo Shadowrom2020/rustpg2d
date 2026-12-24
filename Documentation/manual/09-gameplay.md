@@ -767,13 +767,13 @@ The SRD's **conditions** on the hero and on characters (until 0.27 they were sta
 | **Grappled** | Speed 0; disadvantage on attacks against anyone but the grappler. Ends when the grappler lets go or isn't next to it any more, and when the fight ends |
 | **Incapacitated** | No actions, bonus actions or reactions; can't speak; concentration ends; disadvantage on initiative |
 | **Invisible** | Drawn faint; enemies notice an invisible hero only up close; advantage on initiative |
-| **Paralyzed** | Incapacitated and can't move; STR and DEX saving throws fail; hits against it are critical |
+| **Paralyzed** | Incapacitated and can't move; STR and DEX saving throws fail; an attack that hits it from within 5 ft is critical (other damage, a trap's or an area's, never) |
 | **Petrified** | Like paralyzed, grey, and resistant to all damage |
 | **Poisoned** | Disadvantage on attack rolls and ability checks |
 | **Prone** | Lies on the ground and crawls at half speed; attacks against it from within 5 ft have advantage, from farther disadvantage. In a fight it stands up at the start of its turn (half its speed); when the fight ends (also by leaving the map), everyone in it stands up |
 | **Restrained** | Speed 0; disadvantage on DEX saving throws. A net's or a monster's hold ends when the fight does (a spell's with the spell) |
 | **Stunned** | Incapacitated (it can still move, SRD 5.2.1); STR and DEX saving throws fail; attacks against it have advantage |
-| **Unconscious** | Lies on the ground, incapacitated; STR and DEX saving throws fail; hits against it are critical |
+| **Unconscious** | Lies on the ground, incapacitated; STR and DEX saving throws fail; an attack that hits it from within 5 ft is critical |
 | **Exhaustion** | Six levels (SRD 5.2.1): each level takes 2 off every d20 test (attack rolls, ability checks, saving throws, initiative, death saves) and 5 ft off the speed; level 6 is death (also a character's, and a Berserker's Frenzy that brings one there). A long rest takes one level off |
 
 The character window's *Sheet* lists the hero's conditions first under *Features and traits*; the one

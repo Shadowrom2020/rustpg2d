@@ -34,7 +34,7 @@ fn default_root() -> (PathBuf, bool) {
 }
 
 /// The game's usage (`--help`).
-const USAGE: &str = "usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--dev] [--lang CODE]\n       rustpg-game --help | --version | --engine-build";
+const USAGE: &str = "usage: rustpg-game [PROJECT_DIR] [--map NAME] [--spawn NAME] [--pos X,Y] [--no-title] [--cutscene ID|FUNCTION [--cutscene-at SECS]] [--load SAVE_FILE] [--saves DIR] [--dev] [--lang CODE]\n       rustpg-game --help | --version | --engine-build";
 
 /// What `--help` / `-h` (the usage) and `--version` / `-V` print; None for any other start.
 fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
@@ -42,7 +42,7 @@ fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             // (A value that happens to look like one is a value.)
-            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" => {
+            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" | "--saves" => {
                 args.next();
             }
             "-h" | "--help" => return Some(USAGE.to_string()),
@@ -53,9 +53,12 @@ fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
     None
 }
 
-/// Where the game named `name` in `root` keeps its save games: a released one in the user's data folder (it may lie in a
-/// read-only folder), any other in the project.
+/// Where the game named `name` in `root` keeps its save games: in the folder `--saves` names (the editor's, for a project
+/// file), a released one in the user's data folder (it may lie in a read-only folder), any other in the project.
 fn saves_dir(root: &std::path::Path, name: &str) -> PathBuf {
+    if let Some(dir) = saves_arg(std::env::args().skip(1)) {
+        return dir;
+    }
     let released = root_arg().is_none() && default_root().1;
     released.then(|| paths::user_saves_dir(name)).flatten().unwrap_or_else(|| root.join("saves"))
 }
@@ -74,12 +77,27 @@ fn begin_log(root: &std::path::Path, name: &str) {
     }
 }
 
+/// The folder `--saves DIR` names, if any.
+fn saves_arg(args: impl Iterator<Item = String>) -> Option<PathBuf> {
+    let mut args = args;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--saves" => return args.next().filter(|d| !d.is_empty()).map(PathBuf::from),
+            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" => {
+                args.next();
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
 /// The project folder given on the command line, if any.
 fn root_arg() -> Option<PathBuf> {
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         match a.as_str() {
-            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" => {
+            "--map" | "--spawn" | "--pos" | "--cutscene" | "--cutscene-at" | "--lang" | "--load" | "--saves" => {
                 args.next();
             }
             s if s.starts_with('-') => {}
@@ -105,6 +123,10 @@ fn parse_args() -> Result<(PathBuf, StartOptions)> {
             "--spawn" => start.spawn = Some(value()?),
             "--cutscene" => start.cutscene = Some(value()?),
             "--load" => start.load = Some(PathBuf::from(value()?)),
+            // (Read by `saves_dir`, before the window opens.)
+            "--saves" => {
+                value()?;
+            }
             "--cutscene-at" => start.cutscene_at = value()?.trim().parse().context("--cutscene-at expects seconds")?,
             "--pos" => {
                 let v = value()?;
@@ -246,10 +268,7 @@ async fn game_main() {
             rustpg_engine::say!(Game, "--dev is only for play-tests from the editor");
             start.dev = false;
         }
-        // A released game may live in a read-only folder: keep saves in the user's data folder.
-        if root_arg().is_none() && default_root().1 {
-            rustpg_engine::project::set_saves_dir(saves_dir(&project.root, &project.config.name));
-        }
+        rustpg_engine::project::set_saves_dir(&project.root, saves_dir(&project.root, &project.config.name));
         Game::new(project, start)
     })();
     let mut game = match result {
@@ -593,5 +612,15 @@ mod help_tests {
         assert_eq!(said(&["game", "-h"]).as_deref(), Some(super::USAGE));
         assert_eq!(said(&["--version"]), Some(format!("rustpg-game {}", env!("CARGO_PKG_VERSION"))));
         assert_eq!(said(&["game", "--map", "village"]), None);
+        assert_eq!(said(&["game", "--saves", "-h"]), None, "a value is a value");
+    }
+
+    /// `--saves DIR` (the editor's, for a project file): the folder; a value of another option is none.
+    #[test]
+    fn the_saves_folder_is_taken_from_the_command_line() {
+        let saves = |args: &[&str]| super::saves_arg(args.iter().map(|a| a.to_string()));
+        assert_eq!(saves(&["game", "--dev", "--saves", "/data/my saves", "--no-title"]), Some("/data/my saves".into()));
+        assert_eq!(saves(&["game", "--map", "--saves"]), None);
+        assert_eq!(saves(&["game"]), None);
     }
 }

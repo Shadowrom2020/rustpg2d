@@ -100,6 +100,7 @@ pub fn create_project_file(path: &Path) -> Result<PathBuf> {
     // The working copy's folder name isn't the game's.
     let mut p = Project::load(&pf.work)?;
     p.config.name = path.file_stem().map_or("New project".into(), |n| n.to_string_lossy().into_owned());
+    p.config.id = crate::playsaves::new_id(&p.config.name);
     p.save_config()?;
     pf.sync_now()?;
     Ok(pf.path.clone())

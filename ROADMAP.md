@@ -399,7 +399,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **So far (2026-12-24).** The complete test's findings are mended. Mended since (2026-12-24): nothing is left beside a file
   that couldn't be written (`sys::write`), the *Generate art* key's file is private from the start, *Keep* keeps every kind,
-  typing a save's name replaces the one offered, a packed game's window title, the title screen's events after a *Wait*, the
+  typing a save's name replaces the one offered, a packed game's window title,
+  the saves of play-tests kept outside the `.rpgproject` file (the maintainer's decision: a folder of the project's own in the user's data place, `playsaves.rs`), the title screen's events after a *Wait*, the
   manual on a member's temporary hit points. Open, found since (the grouping is a proposal):
 
   *Plainly faults (to be fixed):*
@@ -407,11 +408,6 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   - Poison damage outside fights ignores a party member's resistances from buffs (`poison_damage`).
 
   *Choices for the maintainer:*
-  - The `.rpgproject` file packs the working copy's `saves/` (all but the log): the saves made in the Play tab go wherever the
-    file goes, and every one of them has the whole file written again. Leaving them out loses them when the file is moved,
-    renamed or opened on another computer (the working copy is found by the file's path) or replaced from outside. The ways:
-    leave them out and carry `saves/` over inside this computer's working copies; keep them as they are and leave them out only
-    of a copy made for others; keep it all.
   - The figure cards of the character workshop show no ids.
   - A scroll hint touches the scroll bar (seen; not checked again).
   - Warding Bond stays when its caster is at 0 hit points or more than 60 ft away (the damage is no longer shared at 0).

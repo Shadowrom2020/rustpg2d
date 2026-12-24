@@ -116,7 +116,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_LOG=0|PATH` (the game's log, by default `log.txt` beside its saves: `<project>/saves/`, so the real `example_project` gets one there); `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_LOG=0|PATH` (the game's log, by default `log.txt` beside its saves: `<project>/saves/`, so the real `example_project` gets one there; a `.rpgproject`'s play-tests save and log outside the file, in `<data>/rustpg/games/<project id>/saves`, `playsaves.rs`); `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
   `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user
@@ -449,7 +449,7 @@ mode: …`).
 Use the session scratchpad for everything temporary: run `scripts/fill-example.sh` (git has only a part of the example's
 files, a fresh worktree too), copy `example_project` (minus `saves/`) there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
 `RUSTPG_EDITOR_CONFIG=<scratch>/cfg RUSTPG_LIBRARY=<scratch>/lib` (project files' working copies then go to
-`<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
+`<scratch>/cfg/work`, their play-tests' saves to `<scratch>/cfg/games/<project id>/saves`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
 - **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor -p xtask`

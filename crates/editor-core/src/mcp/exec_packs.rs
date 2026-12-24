@@ -3,8 +3,8 @@
 //! shared as a pack, sources added and removed, an installed pack's assets taken into the
 //! project. Over `packs.rs`, as the Library tab's packs and the `packs.*` commands.
 
-use rustpg_engine::library::AssetRef;
-use rustpg_engine::packs::PackManifest;
+use rustpg_content::library::AssetRef;
+use rustpg_content::packs::PackManifest;
 
 use crate::packs::{self, Preview, SameId};
 use crate::workspace::Workspace;
@@ -176,7 +176,7 @@ impl Workspace {
         let folder = std::path::PathBuf::from(&p.folder);
         let file = self.share_pack(&manifest, &assets, &plugins, Vec::new(), &folder)?;
         let size = std::fs::metadata(&file).map_or(0, |m| m.len());
-        text(format!("Shared {} {} (id {}) as {} ({size} bytes), listed in {}. Add the folder as a source (pack_source_add) to install from it.", manifest.title, manifest.version, manifest.id, file.display(), folder.join(rustpg_engine::packs::INDEX_FILE).display()))
+        text(format!("Shared {} {} (id {}) as {} ({size} bytes), listed in {}. Add the folder as a source (pack_source_add) to install from it.", manifest.title, manifest.version, manifest.id, file.display(), folder.join(rustpg_content::packs::INDEX_FILE).display()))
     }
 
     pub(crate) fn mcp_pack_source_add(&mut self, p: PackSourceParams) -> Result<Reply, String> {

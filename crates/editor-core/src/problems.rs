@@ -1671,7 +1671,7 @@ impl Workspace {
         }
     }
 
-    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg_engine::release::Check) {
+    fn project_problems(&self, out: &mut Vec<Problem>, check: rustpg_content::release::Check) {
         // SRD content wants its attribution in the credits (the licence, CC BY 4.0).
         if !self.project.config.srd {
             let srd = rustpg_engine::srd::rules::srd_content(&self.project.db);

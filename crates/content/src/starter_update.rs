@@ -17,11 +17,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::defs::Database;
 use crate::library::{all_assets, dependents, exists, kind_label, remove_assets, script_roots, AssetRef, Bundle, LibraryFiles, Translations, KINDS};
-use crate::project::Project;
-use crate::refactor::RefKind;
-use crate::script_refs::ScriptFn;
+use rustpg_engine::defs::Database;
+use rustpg_engine::project::Project;
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::script_refs::ScriptFn;
 
 /// 64-bit FNV-1a.
 pub fn fnv(bytes: &[u8]) -> u64 {
@@ -31,15 +31,15 @@ pub fn fnv(bytes: &[u8]) -> u64 {
 /// Fingerprint of a definition: its RON text as today's structures write it (older files read
 /// into the same structures compare fairly).
 pub fn def_fingerprint(db: &Database, a: &AssetRef) -> Option<u64> {
-    let text = crate::with_def_kind!(a.0, |T| db.get::<T>(&a.1).and_then(|d| ron::to_string(d).ok()), else => None)?;
+    let text = rustpg_engine::with_def_kind!(a.0, |T| db.get::<T>(&a.1).and_then(|d| ron::to_string(d).ok()), else => None)?;
     Some(fnv(text.as_bytes()))
 }
 
 /// The files an asset owns (a sheet's image, a material's texture, a sound's file, a model's
 /// files, an item's own 3D model, a definition's icons, a prop's picture): together, what [`crate::library::asset_files`] lists.
 pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
-    // (Its icon, a character's portraits, a weapon's shot: [`crate::icons::files_of`].)
-    let icons = crate::icons::files_of(db, a.0, &a.1);
+    // (Its icon, a character's portraits, a weapon's shot: [`rustpg_engine::icons::files_of`].)
+    let icons = rustpg_engine::icons::files_of(db, a.0, &a.1);
     let f = match a.0 {
         RefKind::Texture => db.texture(&a.1).map(|d| d.image.clone()),
         // (An item's 3D model is a file of the item's own, not a model definition.)
@@ -62,7 +62,7 @@ pub fn own_files(db: &Database, a: &AssetRef) -> Vec<String> {
     f.into_iter().filter(|f| !f.is_empty()).collect()
 }
 
-/// Fingerprints of the translations of an asset's own texts ([`crate::lang::asset_texts`]) in
+/// Fingerprints of the translations of an asset's own texts ([`rustpg_engine::lang::asset_texts`]) in
 /// `lang`, by language: of the texts translated there (a language with none of them has none).
 pub fn lang_fingerprints(db: &Database, a: &AssetRef, lang: &Translations) -> BTreeMap<String, u64> {
     if lang.is_empty() {
@@ -70,7 +70,7 @@ pub fn lang_fingerprints(db: &Database, a: &AssetRef, lang: &Translations) -> BT
     }
     let mut one = Database::default();
     one.copy_from(db, a.0, &a.1);
-    let texts = crate::lang::asset_texts(&one, std::iter::empty());
+    let texts = rustpg_engine::lang::asset_texts(&one, std::iter::empty());
     let mut out = BTreeMap::new();
     for (code, t) in lang {
         let mut text = String::new();
@@ -90,7 +90,7 @@ pub fn lang_fingerprints(db: &Database, a: &AssetRef, lang: &Translations) -> BT
 pub fn lang_of(root: &Path) -> Translations {
     let mut out = Translations::new();
     for code in crate::library::lang_files(root) {
-        if let Some(f) = crate::lang::load_file(root, &code) {
+        if let Some(f) = rustpg_engine::lang::load_file(root, &code) {
             out.insert(code, f.texts);
         }
     }
@@ -135,7 +135,7 @@ impl StarterHistory {
     }
 
     pub fn to_ron(&self) -> Result<String> {
-        crate::project::ron_text(self)
+        rustpg_engine::project::ron_text(self)
     }
 
     /// Adds every asset and script function of a starter set.
@@ -449,7 +449,7 @@ fn subset(starter: &Bundle, wanted: &BTreeSet<AssetRef>) -> Bundle {
     let files = all_assets(&db).iter().flat_map(|a| own_files(&db, a)).filter_map(|f| starter.files.get(&f).map(|b| (f, b.clone()))).collect();
     let fns: Vec<ScriptFn> = starter.scripts.iter().map(|(name, text)| ScriptFn { name: name.clone(), params: Vec::new(), text: text.clone(), at: 0 }).collect();
     let roots: Vec<String> = all_assets(&db).iter().flat_map(|a| script_roots(&db, a)).collect();
-    let needed = crate::script_refs::needed_functions(&fns, &roots);
+    let needed = rustpg_engine::script_refs::needed_functions(&fns, &roots);
     let scripts = starter.scripts.iter().filter(|(n, _)| needed.contains(*n)).map(|(n, t)| (n.clone(), t.clone())).collect();
     let mut b = Bundle { name: starter.name.clone(), tile_size: starter.tile_size, db, files, scripts, lang: starter.lang.clone(), every_language: false };
     b.prune_lang();
@@ -520,10 +520,10 @@ pub fn label(a: &AssetRef) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, Ranged, TextureDef, Weapon};
-    use crate::events::{Action, Trigger, TriggerOn};
-    use crate::imageio::Rgba;
-    use crate::project::ProjectConfig;
+    use rustpg_engine::defs::{ItemDef, Ranged, TextureDef, Weapon};
+    use rustpg_engine::events::{Action, Trigger, TriggerOn};
+    use rustpg_engine::imageio::Rgba;
+    use rustpg_engine::project::ProjectConfig;
 
     fn png(c: [u8; 4]) -> Vec<u8> {
         let mut img = Rgba::new(32, 16);
@@ -537,7 +537,7 @@ mod tests {
 
     fn starter(colour: [u8; 4], items: Vec<ItemDef>, script: &str) -> Bundle {
         let db = Database { textures: vec![TextureDef { id: "items".into(), image: "textures/items.png".into(), frame_w: 16, frame_h: 16, ..Default::default() }], items, ..Default::default() };
-        Bundle { name: "starter".into(), tile_size: crate::project::TILE_SIZE, db, files: [("textures/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
+        Bundle { name: "starter".into(), tile_size: rustpg_engine::project::TILE_SIZE, db, files: [("textures/items.png".to_string(), png(colour))].into(), scripts: [("arrows_used".to_string(), format!("fn arrows_used() {{ say(\"{script}\"); }}"))].into(), ..Default::default() }
     }
 
     fn arrows(name: &str) -> ItemDef {
@@ -605,7 +605,7 @@ mod tests {
 
     #[test]
     fn an_items_own_model_file_comes_and_goes_with_the_item() {
-        use crate::defs::ItemModel;
+        use rustpg_engine::defs::ItemModel;
         let a = |k: RefKind, id: &str| (k, id.to_string());
         let sword = |name: &str| ItemDef { model: Some(ItemModel::new("models/sword.glb")), ..item("sword", name) };
         let with = |name: &str, model: &[u8]| {
@@ -756,19 +756,19 @@ mod tests {
         let mut lib = Project { root: root.clone(), config: ProjectConfig::new("Asset library"), db: Database::default() };
         v1.clone().merge_into(&mut lib.db, &root).unwrap();
         // The creator translated the gem differently.
-        let mine = crate::lang::LangFile { name: "Deutsch".into(), texts: de(&[("Gem", "Juwel")]).remove("de").unwrap(), ..Default::default() };
-        crate::project::write_ron(&root.join("lang/de.ron"), &mine).unwrap();
+        let mine = rustpg_engine::lang::LangFile { name: "Deutsch".into(), texts: de(&[("Gem", "Juwel")]).remove("de").unwrap(), ..Default::default() };
+        rustpg_engine::project::write_ron(&root.join("lang/de.ron"), &mine).unwrap();
         let plan = plan(&lib, &v2, &history);
         assert_eq!((plan.updated.clone(), plan.edited.clone()), (vec![a("bow")], vec![a("gem")]));
         let report = apply_in_place(&mut lib, &v2, &plan, &history, &[], &[], true).unwrap();
         assert_eq!(report.lang, ["de"]);
-        let got = crate::lang::load_file(&root, "de").unwrap().texts;
+        let got = rustpg_engine::lang::load_file(&root, "de").unwrap().texts;
         assert_eq!((got["Bow"].as_str(), got["Gem"].as_str()), ("Bogen", "Juwel"), "the creator's translation stays");
         assert!(plan_is_settled(&lib, &v2, &history, &[a("gem")]));
         // Taken after all: the starter's translation replaces theirs.
         let plan = super::plan(&lib, &v2, &history);
         apply_in_place(&mut lib, &v2, &plan, &history, &[a("gem")], &[], true).unwrap();
-        assert_eq!(crate::lang::load_file(&root, "de").unwrap().texts["Gem"], "Edelstein");
+        assert_eq!(rustpg_engine::lang::load_file(&root, "de").unwrap().texts["Gem"], "Edelstein");
         assert!(super::plan(&lib, &v2, &history).is_empty());
         let _ = std::fs::remove_dir_all(root.parent().unwrap());
     }

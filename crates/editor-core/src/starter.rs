@@ -23,8 +23,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use anyhow::{bail, Context, Result};
-use rustpg_engine::library;
-use rustpg_engine::packs::{self, Pack, PackManifest};
+use rustpg_content::library;
+use rustpg_content::packs::{self, Pack, PackManifest};
 use rustpg_engine::project::Project;
 
 /// The folder the starter library is made from, in the source tree.
@@ -304,7 +304,7 @@ fn download(version: &str, progress: &dyn Fn(u64, u64)) -> Result<Vec<u8>> {
         }
     };
     let sums = get(&format!("{base}/SHA256SUMS"))?.body_mut().with_config().limit(1 << 20).read_to_string().context("reading SHA256SUMS")?;
-    let Some(want) = rustpg_engine::starter_pack::sum_for(&sums, &name) else { bail!("SHA256SUMS of R(ust)PG {version} lists no {name}") };
+    let Some(want) = rustpg_content::starter_pack::sum_for(&sums, &name) else { bail!("SHA256SUMS of R(ust)PG {version} lists no {name}") };
     let mut resp = get(&format!("{base}/{name}"))?;
     let total = resp.headers().get("content-length").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok()).unwrap_or(0u64);
     let mut reader = resp.body_mut().with_config().limit(1 << 30).reader();
@@ -341,7 +341,7 @@ mod tests {
 
     #[test]
     fn starter_history_covers_the_starter() {
-        use rustpg_engine::starter_update::StarterHistory;
+        use rustpg_content::starter_update::StarterHistory;
         let s = current().expect("the starter library (the source folder)");
         let h = StarterHistory::parse(s.pack.history.as_deref().unwrap_or_default()).unwrap();
         let missing = h.missing(&s.pack.assets);
@@ -352,8 +352,8 @@ mod tests {
     fn every_file_of_the_starter_belongs_to_an_asset() {
         // An update writes an asset's own files: a file an asset uses without owning it
         // would never reach a library that takes the starter as a pack.
-        use rustpg_engine::library::{all_assets, asset_files};
-        use rustpg_engine::starter_update::own_files;
+        use rustpg_content::library::{all_assets, asset_files};
+        use rustpg_content::starter_update::own_files;
         let s = current().expect("the starter library (the source folder)");
         let b = &s.pack.assets;
         let owned: std::collections::BTreeSet<String> = all_assets(&b.db).iter().flat_map(|a| own_files(&b.db, a)).collect();

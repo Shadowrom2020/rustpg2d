@@ -154,7 +154,7 @@ pub fn library_of(lib: Option<&rustpg_engine::project::Project>) {
         return;
     }
     LIBRARY_KEY.with(|k| k.set(key));
-    set_library(Some(std::rc::Rc::new(rustpg_engine::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&lib.db, *k))).collect())));
+    set_library(Some(std::rc::Rc::new(rustpg_content::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&lib.db, *k))).collect())));
 }
 
 /// Draws `f` one step further into the value (`key` a field's name, an entry's number).
@@ -829,7 +829,7 @@ fn pick(ui: &mut egui::Ui, cx: &mut Cx, kinds: &[RefKind], placed: bool, styles:
         l.borrow().as_ref().map_or(Vec::new(), |lib| {
             kinds
                 .iter()
-                .filter(|k| k.is_def() && rustpg_engine::library::KINDS.contains(k))
+                .filter(|k| k.is_def() && rustpg_content::library::KINDS.contains(k))
                 .filter_map(|k| {
                     let have = cx.ids(*k);
                     let offered: Vec<(String, String)> = lib.iter().find(|(lk, _)| lk == k)?.1.iter().filter(|(id, _)| !have.iter().any(|(h, _)| h == id)).cloned().collect();

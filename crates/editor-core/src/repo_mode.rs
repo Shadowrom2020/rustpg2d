@@ -69,7 +69,7 @@ pub fn is_example(path: &Path) -> bool {
 
 /// Whether the asset library in use is the repository's starter library.
 pub fn library_is_starter() -> bool {
-    root().is_some_and(|r| same(&rustpg_engine::library::library_dir(), &r.join(STARTER)))
+    root().is_some_and(|r| same(&rustpg_content::library::library_dir(), &r.join(STARTER)))
 }
 
 /// Whether `dir` is the editor's own starter library source: the folder the starter set is

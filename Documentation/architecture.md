@@ -31,7 +31,8 @@ under *Known gaps* (§8).
 | Crate | Lines (0.36) | Role |
 |---|---|---|
 | `crates/gfx` | ~5 300 | the platform layer: device, draw list, textures and screens, WGSL materials, cameras, shapes, text, input, the window loop, sound |
-| `crates/engine` | ~94 000 | library shared by game and editor: definitions, maps, save games, the runtime (`runtime/`), rendering, scripting, library bundles and packs, exports |
+| `crates/engine` | ~94 000 | library shared by game and editor: definitions, maps, save games, the runtime (`runtime/`), rendering, scripting |
+| `crates/content` | ~5 000 (0.45) | what the editor and the toolkit's tasks do with a project's content and the game does not: the asset library's bundles, packs, updates, unused assets, exports (0.45: until then in the engine) |
 | `crates/game` | ~700 | the game binary: command line, window, the `RUSTPG_AUTOPLAY` runner |
 | `crates/editor-core` | ~31 000 | the editor without a UI: the workspace, commands, the one undo history, the field schema, the agent (MCP) server |
 | `crates/studio` | ~26 000 | the editor (package and binary `rustpg-editor`): the eframe window, its tabs, forms, map view and the game in a tab |
@@ -246,10 +247,10 @@ member has stays with `WorldState` or `Companion`. The bag and the gear are in i
 
 **Settings** (`settings.rs`): per user and game, `~/.config/rustpg/<game>/settings.ron`
 (`RUSTPG_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
-slug (`release::slug`: `r-ust-pg2d-example` for a name with brackets), which stays as it is because
+slug (`paths::slug`: `r-ust-pg2d-example` for a name with brackets), which stays as it is because
 players' settings folders are named by it.
 
-**Asset library** (`library.rs`): a project folder without maps at
+**Asset library** (`content/src/library.rs`; this and the next blocks, down to the exported games, are the crate `rustpg-content`): a project folder without maps at
 `~/.local/share/rustpg/library` (`RUSTPG_LIBRARY` overrides). The editor's starter set is the
 committed folder `assets/starter_library/`. Releases publish it as a pack,
 `rustpg-starter-library-X.Y.Z.rpgpack` (`packs::starter_from_dir`: id `rustpg2d.starter`, its
@@ -273,7 +274,7 @@ and retired ones, and backs the library folder up first. An item's own 3D model 
 item's files (`starter_update::own_files`), and a file missing from a library counts as untouched,
 so the next update brings it back.
 
-**Packs** (`packs.rs`, 0.36) are the one file format shared work travels in: a `.rpgpack` is a zip
+**Packs** (`content/src/packs.rs`, 0.36) are the one file format shared work travels in: a `.rpgpack` is a zip
 of `pack.ron` (`PackManifest`: id, title, author, version, licence, what it needs), `assets/` (a
 `Bundle`: definitions, their files and script functions), `plugins/<id>/`, `previews/` and an
 optional `history.ron`; a plugin shared alone (`Pack::of_plugin`) and the starter library are packs
@@ -319,7 +320,7 @@ canvas does (the palette from the API table grouped by the manual's sections, re
 checks, adding, copying, grouping into a function), and `studio/src/nodesview.rs` draws it on an
 `egui::Scene`.
 
-**Unused assets** (`unused.rs`): models, textures, sounds, materials and fonts count as used when their
+**Unused assets** (`content/src/unused.rs`): models, textures, sounds, materials and fonts count as used when their
 id appears as a string in the other definition lists (each `defs/` list serialized as RON), the
 project config, a map's `Meta` (plus its materials and decoration props) or, as a substring, in a
 script or plugin file; used assets add their own strings until nothing changes (rig templates,
@@ -329,10 +330,10 @@ reference walker (a test fails when a `DEFS` list has no text). `release::game_f
 unused out of exports; editor-core's `cleanup.rs` deletes them after a backup (the *Clean up
 unused files* window, `studio/src/cleanupwin.rs`).
 
-**Exported games** (`release.rs`) carry the project's files as `data.pack` (`pack.rs`), or loose in
+**Exported games** (`content/src/release.rs`) carry the project's files as `data.pack` (the engine's `pack.rs`), or loose in
 a `data` folder when the export says so. The pack is a header, a postcard index (path,
 offset, length) and the files, XOR-scrambled with a position-keyed SplitMix64 stream (against
-casual eyes, not protection). `release::bundled_root` opens it, reads only the index and
+casual eyes, not protection). `paths::bundled_root` opens it, reads only the index and
 mounts it in `sys` as the `data` folder: `sys::read` / `exists` / `files_in` serve paths under it
 from the pack (reading a file by seeking) and fall back to the disk, so the rest of the engine
 doesn't know whether a game is packed. Plugin files use the same format, read whole
@@ -2214,7 +2215,8 @@ wilds the arrival is the western edge (3,508) with the arrival camp; a fast-trav
 
 ## 5. The editor (`crates/editor-core`, `crates/studio`)
 
-**Three layers.** The engine holds the data, the game and the renderer. `crates/editor-core` is
+**Three layers.** The engine holds the data, the game and the renderer (beside it `crates/content`: the asset library,
+packs, unused assets and exports, which the game never needs). `crates/editor-core` is
 everything the editor knows and does without a UI (it does not depend on egui): the workspace, the
 commands, the one history, the field schema, search, problems, renames, the project file, packs,
 the agent server. `crates/studio` is the window (package and binary `rustpg-editor`): an eframe
@@ -2395,7 +2397,11 @@ process. File dialogs (`pick.rs`, rfd) run beside the window, which keeps drawin
 taken by a key in a later frame. The pages' and workshops' state is one struct, `Pages`
 (`Shell::pages`), which `Viewer` borrows whole; their script words are a table of their own
 (`words.rs`). Both are shaped so that two branches adding a page each don't meet (§8, *Where
-branches meet*).
+branches meet*). `shell.rs` keeps the window itself (`Shell`, `ui`, `run`, the tabs, `Ask`); the menu bar, the palette, leaving a
+project, the layouts and the older pages' words are `impl Shell` blocks in files of their own (`menus.rs`, `palette.rs`, `leaving.rs`,
+`layouts.rs`, `pagewords.rs`), and the Project browser, the Overview, the home screen, Problems, History, a kind's page, the settings' pages and a
+definition's tab are `impl Viewer` blocks in theirs (`browser.rs`, `overview.rs`, `homepage.rs`, `problemspage.rs`, `historypage.rs`,
+`kindpage.rs`, `settingspage.rs`, `definitionpage.rs`): they draw with nearly everything `Viewer` lends.
 
 **Maps in the editor.** A map's tab is a `MapView` (`mapview.rs`: its camera, tool and selection;
 two tabs of two maps each have their own); the map pressed on becomes the workspace's `doc`, the one
@@ -3312,11 +3318,11 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A6 | Readers for formats that are refused anyway | S | low | |
 | A7 | A mistyped or unknown field is ignored silently | S to M | low | now |
 | A8 | `runtime/mod.rs` holds nine jobs | M | low | now |
-| A9 | The editor's tools live in the engine crate | M | low | |
+| A9 | The editor's tools live in the engine crate | M | low | now |
 | A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
 | A12 | The play tests each load the whole example | M | medium | now |
-| A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
+| A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | now |
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
 | A16 | The other large files | M | low | |
@@ -3357,7 +3363,7 @@ without a word (`let Ok(bytes) = … else { continue }`).
 `editor-core` do that by hand) and tells the file watcher; plain writes only for scratch files. *Risk:* small; the
 crate's tests cover the callers. A test could refuse new `fs::write` calls outside a list.
 *Resolved (2026-12-23):* `files::write_file` (over `sys::write_synced`: a hidden file beside it, on the disk before the rename) writes every project
-file of `editor-core` and `studio`, `sys::write` those of `engine/src/library.rs` and `plugins.rs`; the test `project_files_are_written_whole` refuses new plain writes.
+file of `editor-core` and `studio`, `sys::write` those of `content/src/library.rs` (the engine's until A9) and the engine's `plugins.rs`; the test `project_files_are_written_whole` refuses new plain writes.
 
 **A3. Saving definitions writes all 27 lists, and says nothing to its caller when it fails.**
 *What:* `Project::save_defs` (`engine/src/project.rs`) is one hand-written `write_ron` per entry of `DEFS`, by index, with no look at
@@ -3506,6 +3512,17 @@ definitions take `RefKind` and `unique_id` from `refactor`; `plugins.rs` writes 
 *Change:* a crate `crates/content` between `engine` and `editor-core` (whoever needs it without the editor: `xtask`'s starter pack). `RefKind`
 stays in the engine, the three functions of `release` go to `paths.rs`, plugin packing goes with `packs`. *Risk:* imports only;
 the compiler finds them.
+*Resolved (2026-12-24):* the crate `crates/content` (`rustpg-content`, 5,056 lines): `library.rs`, `packs.rs`, `starter_pack.rs`, `starter_update.rs`,
+`unused.rs`, `release.rs`, `macsign.rs`, as they were and with their tests, and `plugins.rs` with a plugin's packing (`pack`, `from_file`). `editor-core`,
+`studio` and `xtask`'s `dist` depend on it, the engine does not (nor on `zip` any more), and `packaging` needs none of it. To the engine's `paths.rs` went `slug`,
+`bundled_root`, `user_saves_dir` and `DATA_DIR`; the build's fingerprint (`ENGINE_BUILD_TAG`) stayed, so a change to the library no longer makes a game binary old.
+Two of the nine stayed: `refactor.rs`, because the text above missed two threads: every definition names what it refers to with its walk (`Def::refs`, `refs_of_*`),
+and the game asks the same walk for the texture detail (`textures_named`, `render/texturedetail.rs`); and `structure.rs`, though no runtime code calls it yet: it is methods of the
+engine's `StructureDef`, which another crate can't add without a trait made for that, and *Dungeons generated from structures* (ROADMAP.md, *Backlog*) would call it in play.
+`engine/src` went from 151,696 lines of Rust to 146,677. Measured with `cargo build --timings -j 6 -p rustpg-game` after `touch crates/engine/src/lib.rs`, the engine's unit, three
+builds each on a machine doing other work too: incremental 7.6, 6.9, 6.8 seconds before, 5.8, 5.0 after (its first had to build everything and is left out); without
+incremental compilation (`CARGO_INCREMENTAL=0`) 153, 165, 164 before, 128, 116, 144 after. 3 % fewer lines do not explain all of that: part of it is the machine's load.
+What is certain: a change to the library, packs or exports no longer compiles the engine or the game.
 
 **A10. CI runs no test of the party.**
 *What:* `crates/engine/tests/play` has 193 tests; `scripts/ci/play-tests.txt` names eight for CI: the only fight is
@@ -3547,6 +3564,14 @@ sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are
 (`menus`, `menu_body`, `crumbs`), `palette.rs`, `leaving.rs` and `layouts.rs` as further `impl Shell` files; the tests with
 their pages. Left: the struct, `ui`, `run`, tabs and `Ask`, about 2,500 lines. *Risk:* low; the kept pictures `screen_*.png` and the UI
 tests cover these very pages.
+*Resolved (2026-12-24):* moves only, every line as it was: `shell.rs` went from 7,217 lines (6,144 without tests) to 3,425 (2,941).
+As `impl Viewer` blocks: `browser.rs` (422 lines), `overview.rs` (262), `homepage.rs` (301, with `Home`), `problemspage.rs` (258), `historypage.rs` (28),
+`kindpage.rs` (463), `settingspage.rs` (97) and `definitionpage.rs` (493: the definition's tab and those built on it, a cut-scene, a structure, a
+visual script, a world map). Not page structs: the larger ones draw with seven to ten of the things `Viewer` borrows and they call each other, so a
+struct would only take them all as arguments; none has state for `Pages`. As `impl Shell` blocks: `menus.rs` (445), `palette.rs` (145),
+`leaving.rs` (406), `layouts.rs` (226) and `pagewords.rs` (447: what the script's words of the older pages do). Eight files took their tests
+along. Left in `shell.rs` beside the struct, `ui`, `run`, tabs and `Ask`: the windows torn off, starting the game, the *New…* gallery's
+window, the Play, script and map tabs.
 
 **A14. About 1,900 lines of shader code are Rust strings.**
 *What:* WGSL in raw strings: `render/scene3d.rs` 845 lines, `render/water.rs` 511, `render/ground.rs` 389,
@@ -3721,7 +3746,7 @@ not 6,640.
 |---|---|
 | `gfx` | the window, the card, sound, input. No word of the game. Its context stays one per thread. |
 | `engine` | definitions, maps, saves, events, scripts, the SRD's rules; `render`; `runtime`. One crate, unless a measurement says otherwise (A26). |
-| `content` (new) | what is done to a project from outside: library, packs, renames, unused things, exports, signing (A9) |
+| `content` | what is done to a project from outside: library, packs, unused things, exports, signing (A9; renames stayed in the engine, whose definitions name their references with the same walk) |
 | `game` | starts the engine; autoplay |
 | `editor-core` | `Workspace`: every change a command or a tool makes, one step of the history each; the agent server |
 | `studio` | draws `editor-core`'s state and sends it commands |

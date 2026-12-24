@@ -42,8 +42,9 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `tests/every_command.rs` (`UNDONE`, `UNCHANGED` or `NOT_RUN`), or those tests fail. Started in the repository's root without `RUSTPG_REPO=0` it is in repository mode:
   `--headless example_project` edits the real example and `library_send` the real starter
   library (see *Example content*).
-- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: dock,
-  Project browser, command palette, Go to anything, Problems, History, Overview) and the game in
+- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: the window, its dock
+  and tabs; `menus.rs`, `palette.rs`, `leaving.rs`, `layouts.rs` are more of `impl Shell`; `browser.rs`, `overview.rs`, `homepage.rs`,
+  `problemspage.rs`, `historypage.rs`, `kindpage.rs`, `settingspage.rs`, `definitionpage.rs` are pages as `impl Viewer`) and the game in
   a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
   (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
@@ -65,7 +66,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   read them. The editor's tables are in `schema.rs`: `LABELS`, `SECTIONS` (a new field of a
   definition needs its section: test `every_field_has_its_section`), `REFERENCES` (a new field
   holding an id: test `references_agree_with_renames` prints the line to add; it must also be
-  followed in `refactor.rs`, or go to `NOT_FOLLOWED`), `FILES` (the fields that name a file of the project: a form puts *Browse…* beside them), `NAMES` (flags, variables, script
+  followed in the engine's `refactor.rs`, or go to `NOT_FOLLOWED`), `FILES` (the fields that name a file of the project: a form puts *Browse…* beside them), `NAMES` (flags, variables, script
   functions… offered where typed; a field naming a flag or variable must be there: the Flags and
   variables page and its rename find them through it), `PAGES` (the settings' pages: a new field of `ProjectConfig`
   needs its page, test `every_setting_is_on_one_page`), `UNITS` (a number's unit and range: test
@@ -183,7 +184,8 @@ pieces work together (the runtime's frame, the data model, formats and compatibi
 caveats). Keep both current when the code's layout or its architecture changes (a new module: its
 line in the map; the test `the_workspace_map_names_real_files` fails when a file the map names is
 gone). The crates: `crates/engine` (the game and everything shared), `crates/gfx` (the platform
-layer), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
+layer), `crates/content` (what is done to a project's content outside the game: the asset library, packs,
+unused assets, exports; the engine must not depend on it), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
 `crates/studio` (the editor's window, binary `rustpg-editor`), `crates/game` (the game binary and
 its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_library/` and
 `example_project/`; the figure kit and rig scripts in `scripts/art/`.
@@ -272,8 +274,8 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
 3. **Wiring** in `crates/studio/src/shell.rs`: a field of `Pages` in its alphabetical place
    (`Viewer` borrows `Pages` whole: nothing else to add for it; `Shell` and `Viewer` keep only
    what belongs to the window and the editor), and the call where it is shown, as
-   `self.pages.<name>` (`Viewer::definition` for a definition's tab, `Viewer::settings` for a
-   settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
+   `self.pages.<name>` (`Viewer::definition` in `definitionpage.rs` for a definition's tab, `Viewer::settings` in
+   `settingspage.rs` for a settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
    the window goes through the `Ask` enum (handled in `Shell::ui`).
 4. **Script word**: `mod <name>;` in its alphabetical place in `crates/studio/src/main.rs`; in
    the page's own file `pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) ->
@@ -337,7 +339,7 @@ assert_eq!(h.state().ws.plugins_status(), "…");
    editor or its AI agent server (`write_script` + `check_script`, `upsert_def`, `write_asset`,
    `capture_structure`, map and trigger tools). Hang script functions on assets (an item's, prop's
    or character's definition triggers, a skill / spell *Script* effect): the library carries the
-   functions an asset needs (`library.rs`, `Bundle::collect_with_scripts` into
+   functions an asset needs (`crates/content/src/library.rs`, `Bundle::collect_with_scripts` into
    `scripts/library.rhai`), so a feature travels as assets. Story-specific logic of the example
    (quest steps, dialogs) goes on placed entities, zones and map triggers instead, so the
    definitions stay reusable.
@@ -377,7 +379,7 @@ itself is still built as content on top of it. The checklist below is for that c
   test), a label in `LABELS` when the field's name doesn't say it, and its line in `REFERENCES`
   (an id), `FILES` (a file) or `NAMES` (a flag, a variable) as it holds one. Then renames in
   `refactor.rs`, and dependencies in `refs_of_*` so library export carries what it needs.
-- **New defs file:** `project.rs` (`DEFS`, load, save), `release.rs` (exported files),
+- **New defs file:** `project.rs` (`DEFS`, load, save); in `crates/content/src`: `release.rs` (exported files),
   `library.rs` (`Database` literals).
 - **Player-facing text:** run it through `WorldState::expand_text` (`{player}`,
   `{sir|madam}`, `{var}`) like dialogs, choices and quest texts.

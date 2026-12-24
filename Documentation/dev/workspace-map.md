@@ -40,13 +40,49 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
                         tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte)
 crates/studio/src/      the editor (package and binary rustpg-editor): main.rs (the eframe window, the RUSTPG_STUDIO_SCRIPT
-                        runner `run_script` / `word`; `--headless [PROJECT] --mcp PORT` = the agent server without a window), words.rs (the script's words: one table, a word a line in alphabetical order; `Run::Page` = a page's or workshop's, answered with a line, `Run::Window` = the window's own), windowwords.rs (what the window's own words do: a function each), shell.rs (dock, browser, palettes, tabs; `Pages` = the project's pages and workshops, borrowed whole by `Viewer`), form.rs (forms from the
+                        runner `run_script` / `word`; `--headless [PROJECT] --mcp PORT` = the agent server without a window), words.rs (the script's words: one table, a word a line in alphabetical order; `Run::Page` = a page's or workshop's, answered with a line, `Run::Window` = the window's own), windowwords.rs (what the window's own words do: a function each), shell.rs (the window: `Shell`, its `ui` and `run`, the dock's tabs, the windows torn off, `Ask` = what a tab wants from the window; `Pages` = the project's pages and workshops, borrowed whole by `Viewer`),
+                        menus.rs (`impl Shell`: the menu bar from the command list, *More*, the *Window* menu; the breadcrumbs `crumbs`; `name_menu` = a small menu a tag or folder is taken from),
+                        palette.rs (`impl Shell`: the command palette and *Go to anything*),
+                        leaving.rs (`impl Shell`: a project opened, made, closed, the editor quit: unsaved changes asked about, the clean-up offered; `Leaving`),
+                        layouts.rs (`impl Shell`: the layouts restored, chosen, kept; over layout.rs),
+                        pagewords.rs (`impl Shell`: what the older pages' and workshops' script words do; a new page keeps its `script_word` in its own file),
+                        browser.rs (`impl Viewer`: the Project browser, `GROUPS`, the creator's folders, drops from the Library tab),
+                        overview.rs (`impl Viewer`: the Overview, the news banner),
+                        homepage.rs (`impl Viewer`: the home screen, `Home` = what is typed on it, *Learn*),
+                        problemspage.rs (`impl Viewer`: the Problems panel and its fixes),
+                        historypage.rs (`impl Viewer`: the History panel),
+                        kindpage.rs (`impl Viewer`: everything of a kind as cards, a list or a table),
+                        settingspage.rs (`impl Viewer`: a page of the game's settings),
+                        definitionpage.rs (`impl Viewer`: a definition's tab: form, buttons, tags and notes, *Try it*; the tabs of a cut-scene's timeline, a structure, a visual script, a world map),
+                        form.rs (forms from the
                         field schema; a tab narrower than `form::NARROW_BELOW` (640) draws its form narrow: `is_narrow` / `set_narrow`), thumbs.rs (pictures of assets from the engine's textures), gallery.rs (New…),
                         sheet.rs (the event sheet: every list of triggers / conditions / actions in a form as When / If / Do rows), scriptedit.rs (a script's tab), namespage.rs (Flags and variables), publish.rs (Publishing), timeline.rs (a cut-scene's timeline, in its tab), nodesview.rs (a visual script's canvas, in its tab), artshop.rs (a sound played, its waveform with loop points and volume, and a sprite sheet cut into frames, at the top of their tabs; `SoundStage::listen` = play / loop / stop only, for the Library tab), encounterblock.rs (an encounter zone's difficulty in the map's Inspector: the party's size and level asked *what if*, the budgets, *Scale to the party* = Propose, Apply as one step; script word `encounter`), iconblock.rs (a definition's icon at the top of its tab: the picture, *Draw…* = the pixel editor on its file (kept in `Pages::pixels` under `icon:KIND:ID`), *Browse…*, *From library…*; script word `icon`), pixeledit.rs (the pixel editor under a sprite sheet's picture, at the top of a ground material's tab and on an icon's file (`PixelEdit::of_file`): the canvas, tools, colours, the wheel zooming at the pointer, *On the ground*), modelshop.rs (the model workshop at the top of a 3D model's tab: the model playing its animations, the check's problems, each animation's clip picked, rig templates, the skeleton from the front / side / top with joints dragged, *Mirror*, *Where the blow lands*, *Colours on the model*), animshop.rs (an animation's stage at the top of its tab: a straw dummy with the animation drawn as the game draws it, a strip of time), itemshop.rs (the item workshop at the top of an item's tab: its 3D model in the hero's hand, where and how it is held, its icon rendered), charshop.rs (the character workshop at the top of a character's tab: the figure animated, its model, pieces and colours picked, *Start from…* the project's or the library's characters (`LibPictures`), the whole character's cards), spellshop.rs (a spell's area at the top of its tab: the tiles it covers on the isometric grid, the caster, the aim), propshop.rs (the prop workshop at the top of a prop's tab: the prop on a stage, its hitbox, use spot and light dragged, someone using it, a building's ridge, eaves and openings dragged), librarypage.rs (the Library tab: pictures, filters by pack / licence / tag, an asset's detail, drags onto maps and the browser), tourpanel.rs (a tour being followed: its window, the frame around the control to use; a control a tour points at calls `tourpanel::mark(ui, "tool:Terrain", rect)` (one scrolled out of view says nothing), in a form `mark_here` under the scope the Inspector sets (`thing:add:event`); every tab marks `tab:NAME` while it is drawn), helpview.rs (the Help tab: the manual's chapters, search, links, *What's new*, a field asked about; `Shell::help_topic` = what F1 opens), pluginspage.rs (plugins at the top of the Scripts & plugins page), cleanupwin.rs (the *Clean up unused files* window), defwin.rs (*Delete…* and *Rename…* of a definition or a map as windows: where a used one is used (a map's: `Workspace::map_usages`), a new name and under *More* a new id), setupwin.rs (*Test setup…*: what a test-play starts with, as a form), logpage.rs (the Log tab: `Shell::log` newest first, a filter, *Copy*, paths said as `~`), langpage.rs (translations at the top of the Languages page: the languages, a language's table, the language play-tests start in), agentspage.rs (the AI agents page: the agent server started and stopped, the set-up for an agent's program copied, the calls), packspage.rs (packs on the Library tab: a pack shown before it is installed, the installed ones, sources read beside the editor, the job line with *Stop*; the *Share…* window), gamepages.rs (the settings pages' own blocks: *Where the game starts*, the factions' table, the hooks; script words `factions`, `hooks`, `start`), statblock.rs (a stat block's editor in the forms: template, abilities, attacks / actions / traits as cards), classlevels.rs (a class's levels as a table: features, numbers, spell slots, *New feature…*), classfeatures.rs (a class's Features list saying whose each is (`whose`, `uses`), filtered by it, *Delete* for an unused one; a new feature's id `fresh_id`, the *New feature…* menu), subclasses.rs (a class's subclasses, each with its levels as a table: features by name, *Edit* in place, *Take out*, *New feature…*, levels added), dialogpreview.rs (the line of talk being written, drawn by a silent game's `Game::draw_dialog_preview`: asked for by the sheet, painted by the shell after the dock), artpage.rs (the Generate art page: the form, the account, the jobs; a UI test must never click *Draw it*), pick.rs (the system's file dialogs: `pick::browse` = a *Browse…* button, the answer taken by its `Key` in a later frame; `answer_next` for tests), labels.rs (the script's controls by name: an egui plugin keeping each frame's AccessKit nodes, their places from `read_response`; `clickon`, `where`, `labels`),
                         mapview.rs (a map's tab: view, tools, Outliner, Inspector; buildtool.rs = the Build tool's panel) over scene.rs (a map drawn as the game does),
                         windows.rs (tabs torn off into windows of the system: `Windows`, `Torn` with a dock of its own drawn as an immediate egui viewport; `take_floating` turns egui_dock's floating windows into them; `put_back`, `pinned_left`), dragref.rs (assets dragged from the browser onto a form's reference field; `released::<T>(resp, accept)` = a drop zone's payload, only of its type; `carry` = a drop let go over another window handed to it), pictures.rs (the home screen's pictures of the projects, `<config>/pictures`), layout.rs also: presets, windows and pins in the kept text, a layout per project (`EditorSettings.layouts`, `layout_presets`, `recent_docs`, and the pickers' *Last used*: `EditorSettings.recent_picks` by project and kind, `form::note_pick`),
                         worldview.rs (every map and the ways between them, the world maps' places and the maps they lead to; `Canvas` = a pan and zoom shared with the world map document), worlddoc.rs (a world map's tab: its picture with places added, dragged and routes drawn through points, the Outliner and the selected one's form, its own form while nothing is selected; script words `worldmap`, `worldclick`, `worlddrag`), graphview.rs (a map's events graph in its tab `graph:MAP`: cards on an egui Scene, a click = `Ask::GoTo`; `on_screen` maps a card's place to the window for tests),
                         nav.rs (back and forward: the documents looked at), toasts.rs (toasts with Undo: `toasts::say` / `refuse` for buttons that change much; commands get theirs in `Shell::run`), prefs.rs (the Preferences tab: theme, size of everything; `prefs::dark()` / `ok_color` for colours that follow the theme), keys.rs (`Keymap` = every shortcut through one lookup, `KeySheet` = the shortcut sheet with rebinding; `Shell::invoke` does a command as its menu entry), layout.rs (the dock's arrangement kept in the editor's settings), titlepreview.rs (the title screen as the game draws it on the Title & menus page), findsetting.rs (the search at the top of the settings pages), questshop.rs (the quest designer at the top of a quest's tab), bulkbar.rs (the bar of a kind's table while rows are chosen), golden.rs + snapshots.rs (tests only: kept pictures compared, the main screens drawn), play.rs (the game in a panel: its bar = `Bar`, the State panel = `StatePanel`, both tested without a GPU, the *Console* and *Script errors* panels, the Inspect click's menu (*Its place on MAP* / *Its definition*), *Run in the game*); examples/mcp_smoke.rs
+crates/content/src/      what the editor and the toolkit's tasks do with a project's content and the game does not (package rustpg-content,
+                        0.45: until then in the engine; the engine must not depend on it):
+  library.rs            asset library + .rpgpack bundles (open_library only opens or makes an empty one: nothing comes
+                        in by itself; a model's files, its clips and its
+                        colour masks with it, are `ModelDef::files` / `files_mut` in defs.rs)
+  packs.rs              packs (0.36): the one file format (`.rpgpack`, a zip: pack.ron = PackManifest, assets/ = a
+                        Bundle, plugins/, previews/, history.ron; FORMAT, 2 since 0.42); check_is_pack refuses older packs and
+                        0.35's files with the one message; SourceIndex / IndexEntry =
+                        what a source offers (size and SHA-256 checked); starter_from_dir = the starter library's
+                        folder as the pack `rustpg2d.starter` (`starter_file_name`: rustpg-starter-library-X.Y.Z.rpgpack)
+  plugins.rs            a plugin as a pack of its own (pack) and the plugins of a shared pack (from_file); the rest is the engine's plugins.rs
+  starter_update.rs     a pack's update asset by asset (StarterHistory, plan, apply, backup)
+  starter_pack.rs       a folder's files and checksums for the starter pack
+  unused.rs             unused assets: models / textures / sounds / materials / fonts nothing names (other defs, config,
+                        maps' Meta as RON strings, script + plugin text as substrings; used assets add theirs until
+                        stable; playable models, pieces fitting used bodies, mannequin, emotions textures by rule; rig_*
+                        = tools) + stray files in asset folders; slim (release::game_files: exports leave them out),
+                        delete (backup first); the editor's cleanup.rs / cleanupwin.rs (Assets menu, when a project is left)
+  release.rs            standalone game export (Platform:
+                        Linux / Windows / MacOS = <Name>.app, data in Contents/Resources;
+                        packed = data.pack, else a loose data folder), check, runner_build (the engine build in a runner's bytes)
+  macsign.rs            ad-hoc signing of exported macOS apps (CodeResources + code directories, no Mac needed)
 crates/engine/src/      library: everything shared by game and editor
   defs.rs               Database: textures (TextureDef, TextureRef), items, props (+states, container, lock, anim),
                         characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron
@@ -400,11 +436,6 @@ crates/engine/src/      library: everything shared by game and editor
                         (maps, journeys), scenes.rs (cut-scenes, camera, fades, pictures), windows.rs (script windows, the HUD),
                         system.rs (sounds, music, saves, plugins), quests.rs, time.rs (clock, weather), rules.rs (checks, damage, conditions), spells.rs,
                         levels.rs (experience, classes, feats)
-  unused.rs             unused assets: models / textures / sounds / materials / fonts nothing names (other defs, config,
-                        maps' Meta as RON strings, script + plugin text as substrings; used assets add theirs until
-                        stable; playable models, pieces fitting used bodies, mannequin, emotions textures by rule; rig_*
-                        = tools) + stray files in asset folders; slim (release::game_files: exports leave them out),
-                        delete (backup first); the editor's cleanup.rs / cleanupwin.rs (Assets menu, when a project is left)
   script_refs.rs        ids inside scripts: string arguments of API calls (API_IDS), used for
                         renames (rename_in_script) and the editor's script check
   runtime/              Game: mod.rs (the struct, `new`, the frame's order: `frame`, `step`, `update`), and its jobs beside it:
@@ -530,27 +561,15 @@ crates/engine/src/      library: everything shared by game and editor
                         Game::supports = what stands on a block or 3D prop, drawn right after it (after_holders): on the stub of a cut
                         block, or gone with it when its model reaches below the block's top (a window, Models::lowest; the pointer
                         skips it); status on_top= PROP@X,Y>UNDER:stub|hidden|ALPHA)
-  packs.rs              packs (0.36): the one file format (`.rpgpack`, a zip: pack.ron = PackManifest, assets/ = a
-                        Bundle, plugins/, previews/, history.ron; FORMAT, 2 since 0.42); check_is_pack refuses older packs and
-                        0.35's files with the one message; SourceIndex / IndexEntry =
-                        what a source offers (size and SHA-256 checked); starter_from_dir = the starter library's
-                        folder as the pack `rustpg2d.starter` (`starter_file_name`: rustpg-starter-library-X.Y.Z.rpgpack)
   icons.rs              a definition's icon is a picture file of its own (0.42): place(kind, id) = icons/<kind>/<id>.png,
                         named / files / files_of / for_each_mut = every icon file the definitions name (items' icons
                         and shots, spells, achievements, characters' portraits and moods, vehicles, props' pictures:
                         icons/props/, only the editor's; `files`, what the game packs, leaves them out), MAX_SIDE 64,
-                        PROP_MAX_SIDE 256 (max_side); library.rs asset_files carries them, unused.rs ASSET_DIRS counts `icons/`
-  library.rs            asset library + .rpgpack bundles (open_library only opens or makes an empty one: nothing comes
-                        in by itself; a model's files, its clips and its
-                        colour masks with it, are `ModelDef::files` / `files_mut` in defs.rs); refactor.rs = id renames / refs_of_*;
-                        starter_update.rs = a pack's update asset by asset (StarterHistory, plan, apply, backup);
-                        starter_pack.rs = a folder's files and checksums for the starter pack
-  release.rs            standalone game export (Platform:
-                        Linux / Windows / MacOS = <Name>.app, data in Contents/Resources;
-                        packed = data.pack, else a loose data folder; bundled_root mounts the pack);
-                        pack.rs = the data.pack format (scrambled index + files; Pack reads by seek);
-                        macsign.rs = ad-hoc signing of exported macOS apps (CodeResources + code
-                        directories, no Mac needed); hash.rs = SHA-256 / SHA-1 / Base64
+                        PROP_MAX_SIDE 256 (max_side); content's library.rs asset_files carries them, unused.rs ASSET_DIRS counts `icons/`
+  refactor.rs           RefKind, unique_id, id renames (rename_in_db / rename_in_map) and refs_of_* (what a definition refers to,
+                        `Def::refs`): one walk over every reference; textures_named = the same walk for the game's texture detail
+  pack.rs               the data.pack format of exported games (scrambled index + files; Pack reads by seek);
+                        hash.rs = SHA-256 / SHA-1 / Base64
   lang.rs               languages: lang/<code>.ron (texts = content, ui = runtime texts; built-in runtime texts in
                         engine/lang/<code>.ron: de, fr, es, pt-br, it, pl, ru, ja, zh-hans; builtin_ui), tr (content, used by expand_text + translate_db), tr_ui (runtime
                         texts, `{}` templates), content_texts / template (translation templates);
@@ -563,7 +582,8 @@ crates/engine/src/      library: everything shared by game and editor
                         icon.png, the editor renders the player model's bust when there is no
                         portrait: editor-core's Workspace::model_icon)
   paths.rs              per-user folders per platform (XDG / %APPDATA%, %LOCALAPPDATA%, %USERPROFILE% /
-                        ~/Library/Application Support, ~/Library/Caches); under_test() = a cargo test binary's own home
+                        ~/Library/Application Support, ~/Library/Caches); under_test() = a cargo test binary's own home;
+                        a released game's: bundled_root (data/ beside the executable, or data.pack mounted), user_saves_dir, slug
   glibc_compat.rs       math functions newer glibc re-versioned, defined in the engine so the game
                         and editor binaries need only glibc 2.34 even when built on a rolling
                         release (check: `readelf -V target/release/rustpg-game`, weak needs don't count)
@@ -596,7 +616,7 @@ assets/starter_library/ the editor's starter asset library: a library folder (pr
                         scripts/library.rhai) = the example's assets + extras; beside it starter_history.ron
                         (every version shipped since 0.41.0: the `starter_history` example adds the working tree's). Not built into
                         the editor: releases ship it as the pack rustpg-starter-library-X.Y.Z.rpgpack
-                        (engine packs::starter_from_dir, written by `xtask dist` / `xtask starter-pack`), editor-core's
+                        (rustpg-content's packs::starter_from_dir, written by `xtask dist` / `xtask starter-pack`), editor-core's
                         starter.rs finds it (RUSTPG_STARTER_PACK=<file>|installed, repository
                         folder, the installed pack `<data>/rustpg/starter/starter-library.rpgpack`,
                         a dev build's source folder), fills a new library with it once, and

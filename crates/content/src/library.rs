@@ -20,11 +20,11 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::defs::*;
-use crate::imageio::Rgba;
-use crate::project::{Project, ProjectConfig, TILE_SIZE};
-use crate::refactor::{self, RefKind};
-use crate::script_refs::ScriptFn;
+use rustpg_engine::defs::*;
+use rustpg_engine::imageio::Rgba;
+use rustpg_engine::project::{Project, ProjectConfig, TILE_SIZE};
+use rustpg_engine::refactor::{self, RefKind};
+use rustpg_engine::script_refs::ScriptFn;
 
 pub const PACK_EXT: &str = "rpgpack";
 const PACK_VERSION: u32 = 1;
@@ -57,37 +57,37 @@ struct Manifest {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     structures: Vec<StructureDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    spells: Vec<crate::skills::SpellDef>,
+    spells: Vec<rustpg_engine::skills::SpellDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    recipes: Vec<crate::crafting::RecipeDef>,
+    recipes: Vec<rustpg_engine::crafting::RecipeDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    races: Vec<crate::races::RaceDef>,
+    races: Vec<rustpg_engine::races::RaceDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    models: Vec<crate::defs::ModelDef>,
+    models: Vec<rustpg_engine::defs::ModelDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    materials: Vec<crate::ground::MaterialDef>,
+    materials: Vec<rustpg_engine::ground::MaterialDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    scatter: Vec<crate::decor::ScatterDef>,
+    scatter: Vec<rustpg_engine::decor::ScatterDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    fonts: Vec<crate::fonts::FontDef>,
+    fonts: Vec<rustpg_engine::fonts::FontDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    skins: Vec<crate::skin::SkinDef>,
+    skins: Vec<rustpg_engine::skin::SkinDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    common_events: Vec<crate::common_events::CommonEventDef>,
+    common_events: Vec<rustpg_engine::common_events::CommonEventDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    backgrounds: Vec<crate::backgrounds::BackgroundDef>,
+    backgrounds: Vec<rustpg_engine::backgrounds::BackgroundDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    classes: Vec<crate::classes::ClassDef>,
+    classes: Vec<rustpg_engine::classes::ClassDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    diseases: Vec<crate::diseases::DiseaseDef>,
+    diseases: Vec<rustpg_engine::diseases::DiseaseDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    animations: Vec<crate::animations::AnimationDef>,
+    animations: Vec<rustpg_engine::animations::AnimationDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    visual_scripts: Vec<crate::visual::VisualScript>,
+    visual_scripts: Vec<rustpg_engine::visual::VisualScript>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    vehicles: Vec<crate::vehicles::VehicleDef>,
+    vehicles: Vec<rustpg_engine::vehicles::VehicleDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    feats: Vec<crate::feats::FeatDef>,
+    feats: Vec<rustpg_engine::feats::FeatDef>,
     /// Script functions by name (their whole source text).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     scripts: BTreeMap<String, String>,
@@ -110,7 +110,7 @@ pub struct Bundle {
     pub files: BTreeMap<String, Vec<u8>>,
     /// Script functions the assets need, by name (whole source text).
     pub scripts: BTreeMap<String, String>,
-    /// (0.39) The translations of the assets' texts ([`crate::lang::asset_texts`]) the store they
+    /// (0.39) The translations of the assets' texts ([`rustpg_engine::lang::asset_texts`]) the store they
     /// came from has, by language (only texts translated there): merged into the target's
     /// `lang/<code>.ron` with the assets ([`Bundle::merge_lang`]).
     pub lang: Translations,
@@ -247,9 +247,9 @@ pub const LIBRARY_SCRIPT: &str = "library.rhai";
 /// Script functions an asset calls itself: a skill's or spell's *Script* effect and the
 /// functions its triggers run (*Run script* actions, *Script* conditions, *Aim* / *Fly*).
 pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
-    use crate::events::{Action, Cond, Trigger};
+    use rustpg_engine::events::{Action, Cond, Trigger};
     fn actions(acts: &[Action], out: &mut Vec<String>) {
-        crate::events::walk_actions(acts, &mut |a| match a {
+        rustpg_engine::events::walk_actions(acts, &mut |a| match a {
             Action::RunScript { function } | Action::Aim { function } | Action::Fly { function, .. } | Action::Cutscene { function } => out.push(function.clone()),
             Action::If { conditions, .. } => out.extend(conditions.iter().filter_map(|c| match &c.cond {
                 Cond::Script { function } => Some(function.clone()),
@@ -287,8 +287,8 @@ pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
         RefKind::VisualScript => {
             if let Some(v) = db.visual_scripts.iter().find(|v| v.id == id) {
                 for n in &v.nodes {
-                    if let crate::visual::NodeKind::Call { function, .. } = &n.kind {
-                        if !crate::script_api::API.iter().any(|f| f.name == function.as_str()) && !db.visual_scripts.iter().any(|w| &w.id == function) {
+                    if let rustpg_engine::visual::NodeKind::Call { function, .. } = &n.kind {
+                        if !rustpg_engine::script_api::API.iter().any(|f| f.name == function.as_str()) && !db.visual_scripts.iter().any(|w| &w.id == function) {
                             out.push(function.clone());
                         }
                     }
@@ -306,15 +306,15 @@ pub fn script_roots(db: &Database, a: &AssetRef) -> Vec<String> {
 /// The functions of every `*.rhai` file in `<root>/scripts` (files in name order).
 pub fn read_scripts(root: &Path) -> Vec<ScriptFn> {
     // (Not the visual scripts' Rhai: they travel as visual scripts and are written where they land.)
-    let generated = root.join(crate::visual::FILE);
-    crate::project::script_files_in(&root.join("scripts")).iter().filter(|f| **f != generated).filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|src| crate::script_refs::functions(&src)).collect()
+    let generated = root.join(rustpg_engine::visual::FILE);
+    rustpg_engine::project::script_files_in(&root.join("scripts")).iter().filter(|f| **f != generated).filter_map(|f| std::fs::read_to_string(f).ok()).flat_map(|src| rustpg_engine::script_refs::functions(&src)).collect()
 }
 
 /// Assets that script functions refer to by id (textures, sounds, items, skills, spells).
 pub fn script_asset_refs<'a>(texts: impl IntoIterator<Item = &'a str>) -> Vec<AssetRef> {
     let mut out: Vec<AssetRef> = texts
         .into_iter()
-        .flat_map(crate::script_refs::id_refs)
+        .flat_map(rustpg_engine::script_refs::id_refs)
         .filter_map(|(a, k)| k.ref_kind().filter(|k| KINDS.contains(k)).map(|k| (k, a.value)))
         .collect();
     out.sort();
@@ -335,7 +335,7 @@ fn with_suffix(path: &str, n: u32) -> String {
 }
 
 /// Paths inside a package must stay inside the project (the rule lives in `project.rs`).
-pub use crate::project::safe_rel;
+pub use rustpg_engine::project::safe_rel;
 
 impl Bundle {
     /// Collects `wanted` plus everything they depend on from a project-like store.
@@ -391,9 +391,9 @@ impl Bundle {
     }
 
     /// The texts of the bundle's assets and script functions that translations hold
-    /// ([`crate::lang::asset_texts`]).
+    /// ([`rustpg_engine::lang::asset_texts`]).
     pub fn texts(&self) -> BTreeSet<String> {
-        crate::lang::asset_texts(&self.db, self.scripts.values().map(String::as_str))
+        rustpg_engine::lang::asset_texts(&self.db, self.scripts.values().map(String::as_str))
     }
 
     /// Takes the translations of its texts from the `lang/*.ron` files of the store at `root`.
@@ -401,7 +401,7 @@ impl Bundle {
         self.lang.clear();
         let texts = self.texts();
         for code in lang_files(root) {
-            let Some(file) = crate::lang::load_file(root, &code) else { continue };
+            let Some(file) = rustpg_engine::lang::load_file(root, &code) else { continue };
             let have: BTreeMap<String, String> = file.texts.into_iter().filter(|(k, v)| !v.is_empty() && texts.contains(k)).collect();
             if !have.is_empty() {
                 self.lang.insert(code, have);
@@ -431,17 +431,17 @@ impl Bundle {
                 continue;
             }
             let path = root.join("lang").join(format!("{code}.ron"));
-            let mut file = match crate::lang::load_file(root, code) {
+            let mut file = match rustpg_engine::lang::load_file(root, code) {
                 Some(f) => f,
                 // (A file that can't be read is left alone: nothing typed in it is lost.)
                 None if path.exists() => {
                     eprintln!("[library] {} can't be read: the translations into {code} are left out", path.display());
                     continue;
                 }
-                None => crate::lang::LangFile::default(),
+                None => rustpg_engine::lang::LangFile::default(),
             };
             if file.name.is_empty() {
-                file.name = crate::lang::language_name(code);
+                file.name = rustpg_engine::lang::language_name(code);
             }
             let mut changed = false;
             for (k, v) in texts {
@@ -452,7 +452,7 @@ impl Bundle {
                 }
             }
             if changed {
-                crate::project::write_ron(&path, &file)?;
+                rustpg_engine::project::write_ron(&path, &file)?;
                 written.push(code.clone());
             }
         }
@@ -503,7 +503,7 @@ impl Bundle {
                     wanted.push((RefKind::VisualScript, r.clone()));
                 }
             }
-            let needed = crate::script_refs::needed_functions(&fns, &roots);
+            let needed = rustpg_engine::script_refs::needed_functions(&fns, &roots);
             let chosen: Vec<ScriptFn> = fns.iter().filter(|f| needed.contains(&f.name)).cloned().collect();
             let next = collect_wanted(&wanted, &chosen)?;
             let done = all_assets(&next.db).len() == all_assets(&b.db).len() && next.scripts.len() == b.scripts.len();
@@ -516,7 +516,7 @@ impl Bundle {
 
     /// Removes the triggers of items (on use), props and characters that run a script function.
     pub fn drop_script_triggers(&mut self) {
-        let scripted = |t: &crate::events::Trigger| t.actions.iter().any(|a| matches!(a, crate::events::Action::RunScript { .. }));
+        let scripted = |t: &rustpg_engine::events::Trigger| t.actions.iter().any(|a| matches!(a, rustpg_engine::events::Action::RunScript { .. }));
         for d in &mut self.db.items {
             d.on_use.retain(|t| !scripted(t));
         }
@@ -543,9 +543,9 @@ impl Bundle {
         }
         let files_after = files_of(&self.db);
         self.files.retain(|rel, _| files_after.contains(rel) || !files_before.contains(rel));
-        let fns: Vec<ScriptFn> = self.scripts.values().flat_map(|t| crate::script_refs::functions(t)).collect();
+        let fns: Vec<ScriptFn> = self.scripts.values().flat_map(|t| rustpg_engine::script_refs::functions(t)).collect();
         let roots: Vec<String> = all_assets(&self.db).iter().flat_map(|a| script_roots(&self.db, a)).collect();
-        let needed = crate::script_refs::needed_functions(&fns, &roots);
+        let needed = rustpg_engine::script_refs::needed_functions(&fns, &roots);
         self.scripts.retain(|name, _| needed.contains(name));
         self.prune_lang();
         theirs
@@ -587,7 +587,7 @@ impl Bundle {
             scripts: self.scripts.clone(),
             lang: self.lang.clone(),
         };
-        crate::project::ron_text(&m)
+        rustpg_engine::project::ron_text(&m)
     }
 
     /// The bundle of a package's `manifest.ron` text and its files (by project-relative path).
@@ -616,7 +616,7 @@ impl Bundle {
             files.iter().find(|(p, _)| *p == rel).map(|(_, b)| String::from_utf8(b.to_vec()).with_context(|| format!("{rel} is not UTF-8"))).transpose()
         };
         let config: ProjectConfig = ron::from_str(&text("project.ron")?.context("the library has no project.ron")?).context("parsing project.ron")?;
-        let mut db = crate::project::parse_defs(|n| text(&format!("defs/{n}.ron")))?;
+        let mut db = rustpg_engine::project::parse_defs(|n| text(&format!("defs/{n}.ron")))?;
         db.quests.clear();
         db.achievements.clear();
         let wanted: BTreeSet<String> = files_of(&db).into_iter().collect();
@@ -636,7 +636,7 @@ impl Bundle {
         let mut rhai: Vec<&(&str, &[u8])> = files.iter().filter(|(p, _)| p.starts_with("scripts/") && p.ends_with(".rhai")).collect();
         rhai.sort_by_key(|(p, _)| *p);
         for (rel, _) in rhai {
-            for f in crate::script_refs::functions(&text(rel)?.unwrap_or_default()) {
+            for f in rustpg_engine::script_refs::functions(&text(rel)?.unwrap_or_default()) {
                 scripts.entry(f.name).or_insert(f.text);
             }
         }
@@ -644,7 +644,7 @@ impl Bundle {
         // The translations of its texts (`lang/<code>.ron`).
         for (rel, bytes) in files {
             let Some(code) = rel.strip_prefix("lang/").and_then(|r| r.strip_suffix(".ron")).filter(|c| !c.contains('/')) else { continue };
-            let file: crate::lang::LangFile = ron::from_str(std::str::from_utf8(bytes).with_context(|| format!("{rel} is not UTF-8"))?).with_context(|| format!("parsing {rel}"))?;
+            let file: rustpg_engine::lang::LangFile = ron::from_str(std::str::from_utf8(bytes).with_context(|| format!("{rel} is not UTF-8"))?).with_context(|| format!("parsing {rel}"))?;
             b.lang.insert(code.to_string(), file.texts);
         }
         b.prune_lang();
@@ -655,31 +655,31 @@ impl Bundle {
     pub fn to_files(&self) -> Result<Vec<(String, Vec<u8>)>> {
         let mut config = ProjectConfig::new(&self.name);
         config.tile_size = self.tile_size;
-        let mut out = vec![("project.ron".to_string(), crate::project::ron_text(&config)?.into_bytes())];
+        let mut out = vec![("project.ron".to_string(), rustpg_engine::project::ron_text(&config)?.into_bytes())];
         let db = &self.db;
         let defs: [(&str, String); 22] = [
-            ("textures", crate::project::ron_text(&db.textures)?),
-            ("items", crate::project::ron_text(&db.items)?),
-            ("props", crate::project::ron_text(&db.props)?),
-            ("characters", crate::project::ron_text(&db.characters)?),
-            ("sounds", crate::project::ron_text(&db.sounds)?),
-            ("structures", crate::project::ron_text(&db.structures)?),
-            ("spells", crate::project::ron_text(&db.spells)?),
-            ("recipes", crate::project::ron_text(&db.recipes)?),
-            ("races", crate::project::ron_text(&db.races)?),
-            ("models", crate::project::ron_text(&db.models)?),
-            ("materials", crate::project::ron_text(&db.materials)?),
-            ("scatter", crate::project::ron_text(&db.scatter)?),
-            ("fonts", crate::project::ron_text(&db.fonts)?),
-            ("skins", crate::project::ron_text(&db.skins)?),
-            ("common_events", crate::project::ron_text(&db.common_events)?),
-            ("backgrounds", crate::project::ron_text(&db.backgrounds)?),
-            ("classes", crate::project::ron_text(&db.classes)?),
-            ("diseases", crate::project::ron_text(&db.diseases)?),
-            ("animations", crate::project::ron_text(&db.animations)?),
-            ("visual_scripts", crate::project::ron_text(&db.visual_scripts)?),
-            ("vehicles", crate::project::ron_text(&db.vehicles)?),
-            ("feats", crate::project::ron_text(&db.feats)?),
+            ("textures", rustpg_engine::project::ron_text(&db.textures)?),
+            ("items", rustpg_engine::project::ron_text(&db.items)?),
+            ("props", rustpg_engine::project::ron_text(&db.props)?),
+            ("characters", rustpg_engine::project::ron_text(&db.characters)?),
+            ("sounds", rustpg_engine::project::ron_text(&db.sounds)?),
+            ("structures", rustpg_engine::project::ron_text(&db.structures)?),
+            ("spells", rustpg_engine::project::ron_text(&db.spells)?),
+            ("recipes", rustpg_engine::project::ron_text(&db.recipes)?),
+            ("races", rustpg_engine::project::ron_text(&db.races)?),
+            ("models", rustpg_engine::project::ron_text(&db.models)?),
+            ("materials", rustpg_engine::project::ron_text(&db.materials)?),
+            ("scatter", rustpg_engine::project::ron_text(&db.scatter)?),
+            ("fonts", rustpg_engine::project::ron_text(&db.fonts)?),
+            ("skins", rustpg_engine::project::ron_text(&db.skins)?),
+            ("common_events", rustpg_engine::project::ron_text(&db.common_events)?),
+            ("backgrounds", rustpg_engine::project::ron_text(&db.backgrounds)?),
+            ("classes", rustpg_engine::project::ron_text(&db.classes)?),
+            ("diseases", rustpg_engine::project::ron_text(&db.diseases)?),
+            ("animations", rustpg_engine::project::ron_text(&db.animations)?),
+            ("visual_scripts", rustpg_engine::project::ron_text(&db.visual_scripts)?),
+            ("vehicles", rustpg_engine::project::ron_text(&db.vehicles)?),
+            ("feats", rustpg_engine::project::ron_text(&db.feats)?),
         ];
         out.extend(defs.into_iter().map(|(n, t)| (format!("defs/{n}.ron"), t.into_bytes())));
         if !self.scripts.is_empty() {
@@ -690,8 +690,8 @@ impl Bundle {
             out.push((format!("scripts/{LIBRARY_SCRIPT}"), src.into_bytes()));
         }
         for (code, texts) in &self.lang {
-            let file = crate::lang::LangFile { name: crate::lang::language_name(code), texts: texts.clone(), ..Default::default() };
-            out.push((format!("lang/{code}.ron"), crate::project::ron_text(&file)?.into_bytes()));
+            let file = rustpg_engine::lang::LangFile { name: rustpg_engine::lang::language_name(code), texts: texts.clone(), ..Default::default() };
+            out.push((format!("lang/{code}.ron"), rustpg_engine::project::ron_text(&file)?.into_bytes()));
         }
         out.extend(self.files.iter().map(|(p, b)| (p.clone(), b.clone())));
         out.sort();
@@ -705,7 +705,7 @@ impl Bundle {
         refactor::rename_in_db(&mut self.db, &mut cfg, kind, old, new);
         // Ids passed to API calls in the bundle's script functions follow too.
         for text in self.scripts.values_mut() {
-            *text = crate::script_refs::rename_in_script(text, kind, old, new).0;
+            *text = rustpg_engine::script_refs::rename_in_script(text, kind, old, new).0;
         }
     }
 
@@ -731,8 +731,8 @@ impl Bundle {
             let path = root.join(&old_rel);
             let Ok(old_bytes) = std::fs::read(&path) else { continue };
             if extends(&old_bytes, new_bytes) {
-                crate::sys::write(&path, new_bytes).with_context(|| format!("writing {old_rel}"))?;
-                crate::render::shared::forget(&path);
+                rustpg_engine::sys::write(&path, new_bytes).with_context(|| format!("writing {old_rel}"))?;
+                rustpg_engine::render::shared::forget(&path);
                 upgraded.push(a);
             }
         }
@@ -755,8 +755,8 @@ impl Bundle {
             if let Some(dir) = p.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            crate::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
-            crate::render::shared::forget(&p);
+            rustpg_engine::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
+            rustpg_engine::render::shared::forget(&p);
             restored.push(rel);
         }
         // What is there already stays as it is, and is told: the same as here, or not.
@@ -812,8 +812,8 @@ impl Bundle {
                 if let Some(dir) = p.parent() {
                     std::fs::create_dir_all(dir)?;
                 }
-                crate::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
-                crate::render::shared::forget(&p);
+                rustpg_engine::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
+                rustpg_engine::render::shared::forget(&p);
                 report.files.push(rel.clone());
             }
         }
@@ -838,7 +838,7 @@ impl Bundle {
             let path = root.join("scripts").join(LIBRARY_SCRIPT);
             let old = std::fs::read_to_string(&path).ok();
             let mut src = old.clone().unwrap_or_else(|| LIBRARY_SCRIPT_HEADER.to_string());
-            let here = crate::script_refs::functions(&src);
+            let here = rustpg_engine::script_refs::functions(&src);
             let elsewhere: BTreeSet<String> = read_scripts(root).into_iter().map(|f| f.name).filter(|n| !here.iter().any(|h| h.name == *n)).collect();
             for (name, text) in &self.scripts {
                 match here.iter().find(|f| f.name == *name) {
@@ -857,7 +857,7 @@ impl Bundle {
             }
             if old.as_deref() != Some(src.as_str()) {
                 std::fs::create_dir_all(path.parent().unwrap())?;
-                crate::sys::write(&path, src.as_bytes()).with_context(|| format!("writing {}", path.display()))?;
+                rustpg_engine::sys::write(&path, src.as_bytes()).with_context(|| format!("writing {}", path.display()))?;
             }
         }
         report.lang = self.merge_lang(root, true)?;
@@ -882,8 +882,8 @@ impl Bundle {
                     if let Some(dir) = p.parent() {
                         std::fs::create_dir_all(dir)?;
                     }
-                    crate::sys::write(&p, bytes).with_context(|| format!("writing {target}"))?;
-                    crate::render::shared::forget(&p);
+                    rustpg_engine::sys::write(&p, bytes).with_context(|| format!("writing {target}"))?;
+                    rustpg_engine::render::shared::forget(&p);
                     report.files.push(target.clone());
                     break;
                 }
@@ -906,7 +906,7 @@ impl Bundle {
         self.db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
         self.db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
         self.db.models.iter_mut().for_each(|d| d.files_mut().for_each(&fix));
-        crate::icons::for_each_mut(&mut self.db, &mut |f| fix(f));
+        rustpg_engine::icons::for_each_mut(&mut self.db, &mut |f| fix(f));
 
         // 2. Ids: an id that exists with different content is renamed (and the rename is
         // followed by the bundle's references). Repeat until stable, since a rename can make
@@ -967,7 +967,7 @@ impl Bundle {
                 let mut src = std::fs::read_to_string(&path).unwrap_or_else(|_| LIBRARY_SCRIPT_HEADER.to_string());
                 src += &add;
                 std::fs::create_dir_all(path.parent().unwrap())?;
-                crate::sys::write(&path, src.as_bytes()).with_context(|| format!("writing {}", path.display()))?;
+                rustpg_engine::sys::write(&path, src.as_bytes()).with_context(|| format!("writing {}", path.display()))?;
             }
         }
         // 5. Translations of the texts: only where the target has none yet.
@@ -1017,7 +1017,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     for f in files_before.difference(&files_after) {
         if safe_rel(f) {
             let _ = std::fs::remove_file(project.root.join(f));
-            crate::render::shared::forget(&project.root.join(f));
+            rustpg_engine::render::shared::forget(&project.root.join(f));
         }
     }
     prune_library_script(project)?;
@@ -1029,8 +1029,8 @@ fn prune_library_script(project: &Project) -> Result<()> {
     let path = project.root.join("scripts").join(LIBRARY_SCRIPT);
     let Ok(src) = std::fs::read_to_string(&path) else { return Ok(()) };
     let roots: Vec<String> = all_assets(&project.db).iter().flat_map(|a| script_roots(&project.db, a)).collect();
-    let needed = crate::script_refs::needed_functions(&read_scripts(&project.root), &roots);
-    let fns = crate::script_refs::functions(&src);
+    let needed = rustpg_engine::script_refs::needed_functions(&read_scripts(&project.root), &roots);
+    let fns = rustpg_engine::script_refs::functions(&src);
     if fns.iter().all(|f| needed.contains(&f.name)) {
         return Ok(());
     }
@@ -1038,7 +1038,7 @@ fn prune_library_script(project: &Project) -> Result<()> {
     for f in fns.iter().filter(|f| needed.contains(&f.name)) {
         out += &format!("\n{}\n", f.text.trim_end());
     }
-    crate::sys::write(&path, out.as_bytes()).with_context(|| format!("writing {}", path.display()))
+    rustpg_engine::sys::write(&path, out.as_bytes()).with_context(|| format!("writing {}", path.display()))
 }
 
 /// Is `new` a larger version of image `old` that keeps all of `old`'s pixels in place?
@@ -1070,13 +1070,13 @@ fn files_of(db: &Database) -> BTreeSet<String> {
 
 /// Every file the assets of `db` use: sheet images, material textures, sound files,
 /// model files with their clip files and colour masks, items' 3D models, font files and their
-/// licences, the definitions' icons (portraits, vehicles' pictures, weapons' shots: [`crate::icons`]).
+/// licences, the definitions' icons (portraits, vehicles' pictures, weapons' shots: [`rustpg_engine::icons`]).
 pub fn asset_files(db: &Database) -> Vec<String> {
     let images = db.textures.iter().map(|d| d.image.clone()).chain(db.materials.iter().flat_map(|d| d.files().into_iter().cloned()));
     let models = db.models.iter().flat_map(|d| d.files().cloned());
     let items = db.items.iter().filter_map(|d| d.model.as_ref().map(|m| m.file.clone()));
     let fonts = db.fonts.iter().flat_map(|d| [d.file.clone(), d.license.clone()]).filter(|f| !f.is_empty());
-    let icons = crate::icons::named(db).into_iter().map(|(f, ..)| f);
+    let icons = rustpg_engine::icons::named(db).into_iter().map(|(f, ..)| f);
     images.chain(db.sounds.iter().map(|d| d.file.clone())).chain(models).chain(items).chain(fonts).chain(icons).collect()
 }
 
@@ -1087,8 +1087,8 @@ pub fn library_dir() -> PathBuf {
     if let Some(p) = std::env::var_os("RUSTPG_LIBRARY") {
         return PathBuf::from(p);
     }
-    let data = crate::paths::data_base().unwrap_or_else(|| PathBuf::from("."));
-    crate::paths::own_folder(&data).join("library")
+    let data = rustpg_engine::paths::data_base().unwrap_or_else(|| PathBuf::from("."));
+    rustpg_engine::paths::own_folder(&data).join("library")
 }
 
 /// The files of a library folder: paths relative to the folder (`/` separators) and contents
@@ -1149,20 +1149,20 @@ mod tests {
     /// generated Rhai), and the visual script brings the text function its call node calls.
     #[test]
     fn visual_scripts_travel_as_assets() {
-        use crate::visual::{Link, Node, NodeKind, VisualScript};
+        use rustpg_engine::visual::{Link, Node, NodeKind, VisualScript};
         let root = tmp("visual");
         std::fs::create_dir_all(root.join("scripts")).unwrap();
         std::fs::write(root.join("scripts/main.rhai"), "fn helper() {\n    say(\"hi\");\n}\n").unwrap();
         let mut vs = VisualScript::fresh("greet");
         vs.nodes.push(Node { id: 2, kind: NodeKind::Call { function: "helper".into(), arity: 0 }, pos: [0.0, 0.0], values: Default::default() });
         vs.links.push(Link { from: 1, out: "out".into(), to: 2, input: "in".into() });
-        let trigger = crate::events::Trigger { on: crate::events::TriggerOn::Interact, conditions: vec![], actions: vec![crate::events::Action::RunScript { function: "greet".into() }], once: false };
-        let c = crate::defs::CharacterDef { triggers: vec![trigger], ..crate::defs::CharacterDef::fresh("greeter") };
+        let trigger = rustpg_engine::events::Trigger { on: rustpg_engine::events::TriggerOn::Interact, conditions: vec![], actions: vec![rustpg_engine::events::Action::RunScript { function: "greet".into() }], once: false };
+        let c = rustpg_engine::defs::CharacterDef { triggers: vec![trigger], ..rustpg_engine::defs::CharacterDef::fresh("greeter") };
         let db = Database { characters: vec![c], visual_scripts: vec![vs], ..Default::default() };
-        let p = crate::project::Project { root: root.clone(), config: crate::project::ProjectConfig::new("T"), db: db.clone() };
+        let p = rustpg_engine::project::Project { root: root.clone(), config: rustpg_engine::project::ProjectConfig::new("T"), db: db.clone() };
         p.save_config().unwrap();
         p.save_defs().unwrap();
-        assert!(root.join(crate::visual::FILE).exists());
+        assert!(root.join(rustpg_engine::visual::FILE).exists());
         let b = Bundle::collect_for_library(&db, &root, 32, "", &[(RefKind::Character, "greeter".into())], false).unwrap();
         assert!(b.db.visual_scripts.iter().any(|v| v.id == "greet"), "the visual script comes along");
         assert!(b.scripts.contains_key("helper") && !b.scripts.contains_key("greet"), "its text function, not its Rhai: {:?}", b.scripts.keys().collect::<Vec<_>>());
@@ -1205,8 +1205,8 @@ mod tests {
         // The project changed the arrows, their picture and script; the bow is new to the store.
         let mut db2 = db.clone();
         db2.items[0].name = "Better arrows".into();
-        db2.items[0].on_use = vec![crate::events::Trigger { actions: vec![crate::events::Action::RunScript { function: "arrows_used".into() }], ..crate::events::Trigger::new(crate::events::TriggerOn::Interact) }];
-        db2.items[1].on_use = vec![crate::events::Trigger { actions: vec![crate::events::Action::RunScript { function: "story".into() }], ..crate::events::Trigger::new(crate::events::TriggerOn::Interact) }];
+        db2.items[0].on_use = vec![rustpg_engine::events::Trigger { actions: vec![rustpg_engine::events::Action::RunScript { function: "arrows_used".into() }], ..rustpg_engine::events::Trigger::new(rustpg_engine::events::TriggerOn::Interact) }];
+        db2.items[1].on_use = vec![rustpg_engine::events::Trigger { actions: vec![rustpg_engine::events::Action::RunScript { function: "story".into() }], ..rustpg_engine::events::Trigger::new(rustpg_engine::events::TriggerOn::Interact) }];
         lib.items.retain(|d| d.id != "bow");
         std::fs::write(root.join("textures/items.png"), png(32, 16, [0, 0, 255, 255])).unwrap();
         let b = Bundle::collect_for_library(&db2, &root, 32, "", &all_assets(&db2), false).unwrap();
@@ -1233,9 +1233,9 @@ mod tests {
     fn translations_travel_with_the_assets() {
         let (root, mut db) = source("lang");
         db.items[0].description = "Pointy sticks.".into();
-        let de = |pairs: &[(&str, &str)]| crate::lang::LangFile { name: "Deutsch".into(), texts: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
-        let write = |dir: &Path, code: &str, f: &crate::lang::LangFile| crate::project::write_ron(&dir.join("lang").join(format!("{code}.ron")), f).unwrap();
-        let read = |dir: &Path, code: &str| crate::lang::load_file(dir, code).map(|f| f.texts);
+        let de = |pairs: &[(&str, &str)]| rustpg_engine::lang::LangFile { name: "Deutsch".into(), texts: pairs.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(), ..Default::default() };
+        let write = |dir: &Path, code: &str, f: &rustpg_engine::lang::LangFile| rustpg_engine::project::write_ron(&dir.join("lang").join(format!("{code}.ron")), f).unwrap();
+        let read = |dir: &Path, code: &str| rustpg_engine::lang::load_file(dir, code).map(|f| f.texts);
         write(&root, "de", &de(&[("arrows", "Pfeile"), ("Pointy sticks.", "Spitze Stöcke."), ("bow", "Bogen"), ("Not ours", "Nicht unseres")]));
         write(&root, "fr", &de(&[("arrows", "Flèches")]));
         let b = Bundle::collect(&db, &root, 32, "", &[(RefKind::Item, "arrows".into())]).unwrap();
@@ -1324,7 +1324,7 @@ mod tests {
         let (root, mut db) = source("item_models");
         std::fs::create_dir_all(root.join("models")).unwrap();
         std::fs::write(root.join("models/sword.glb"), b"glb").unwrap();
-        db.items.push(crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), ..crate::defs::ItemDef::fresh("sword") });
+        db.items.push(rustpg_engine::defs::ItemDef { model: Some(rustpg_engine::defs::ItemModel::new("models/sword.glb")), ..rustpg_engine::defs::ItemDef::fresh("sword") });
         let b = Bundle::collect(&db, &root, 32, "x", &[(RefKind::Item, "sword".into())]).unwrap();
         assert!(b.files.contains_key("models/sword.glb"), "an item carries its 3D model");
         // A library that has the item but not its file (made by 0.18.0) gets the file.
@@ -1355,7 +1355,7 @@ mod tests {
         std::fs::create_dir_all(root.join("models")).unwrap();
         std::fs::write(root.join("models/hero.glb"), b"glb").unwrap();
         std::fs::write(root.join("models/hero_clips.glb"), b"clips").unwrap();
-        db.models.push(crate::defs::ModelDef { clip_files: vec!["models/hero_clips.glb".into()], ..crate::defs::ModelDef::new("hero_3d", "models/hero.glb") });
+        db.models.push(rustpg_engine::defs::ModelDef { clip_files: vec!["models/hero_clips.glb".into()], ..rustpg_engine::defs::ModelDef::new("hero_3d", "models/hero.glb") });
         let mut c = CharacterDef::fresh("knight");
         c.appearance.model = "hero_3d".into();
         db.characters.push(c);
@@ -1386,9 +1386,9 @@ mod tests {
         std::fs::create_dir_all(root.join("models")).unwrap();
         std::fs::write(root.join("models/hair.glb"), b"glb").unwrap();
         std::fs::write(root.join("models/hair_mask.png"), b"mask").unwrap();
-        let hair = crate::defs::ColorFeature { name: "hair".into(), shades: vec![], colors: vec![], default: None, mask: "models/hair_mask.png".into() };
-        let plain = crate::defs::ColorFeature { name: "skin".into(), shades: vec![[1, 2, 3]], colors: vec![], default: None, mask: String::new() };
-        db.models.push(crate::defs::ModelDef { features: vec![plain, hair], ..crate::defs::ModelDef::new("hair", "models/hair.glb") });
+        let hair = rustpg_engine::defs::ColorFeature { name: "hair".into(), shades: vec![], colors: vec![], default: None, mask: "models/hair_mask.png".into() };
+        let plain = rustpg_engine::defs::ColorFeature { name: "skin".into(), shades: vec![[1, 2, 3]], colors: vec![], default: None, mask: String::new() };
+        db.models.push(rustpg_engine::defs::ModelDef { features: vec![plain, hair], ..rustpg_engine::defs::ModelDef::new("hair", "models/hair.glb") });
         let m = (RefKind::Model, "hair".to_string());
         assert_eq!(crate::starter_update::own_files(&db, &m), ["models/hair.glb", "models/hair_mask.png"], "an empty mask is no file");
         assert!(asset_files(&db).contains(&"models/hair_mask.png".to_string()));
@@ -1413,7 +1413,7 @@ mod tests {
     #[test]
     fn recipes_bring_their_items() {
         let (root, mut db) = source("recipes");
-        db.recipes.push(crate::crafting::RecipeDef::new("fletch", "arrows", 10, vec![crate::inventory::ItemStack::new("bow", 1)], "bench"));
+        db.recipes.push(rustpg_engine::crafting::RecipeDef::new("fletch", "arrows", 10, vec![rustpg_engine::inventory::ItemStack::new("bow", 1)], "bench"));
         let r = (RefKind::Recipe, "fletch".to_string());
         let b = Bundle::collect(&db, &root, 32, "x", std::slice::from_ref(&r)).unwrap();
         assert!(b.db.item("arrows").is_some() && b.db.item("bow").is_some() && b.files.contains_key("icons/items/bow.png") && b.files.contains_key("icons/items/arrows.png"));
@@ -1431,7 +1431,7 @@ mod tests {
         let (root, mut db) = source("feat");
         std::fs::create_dir_all(root.join("icons/feats")).unwrap();
         std::fs::write(root.join("icons/feats/alert.png"), png(16, 16, [90, 170, 255, 255])).unwrap();
-        let alert = crate::feats::FeatDef { effects: vec![crate::classes::FeatureEffect::InitiativeProficiency], ..crate::feats::FeatDef::fresh("alert") };
+        let alert = rustpg_engine::feats::FeatDef { effects: vec![rustpg_engine::classes::FeatureEffect::InitiativeProficiency], ..rustpg_engine::feats::FeatDef::fresh("alert") };
         assert_eq!(alert.icon, "icons/feats/alert.png");
         db.feats.push(alert.clone());
         let b = Bundle::collect(&db, &root, 32, "x", &[(RefKind::Feat, "alert".to_string())]).unwrap();
@@ -1450,7 +1450,7 @@ mod tests {
 
     #[test]
     fn script_functions_travel_with_spells() {
-        use crate::skills::{SpellDef, SpellPart};
+        use rustpg_engine::skills::{SpellDef, SpellPart};
         let (root, mut db) = source("scripts");
         std::fs::write(root.join("textures/boom.png"), png(16, 16, [9, 9, 9, 255])).unwrap();
         std::fs::create_dir_all(root.join("icons/spells")).unwrap();
@@ -1468,7 +1468,7 @@ mod tests {
         let spell = (RefKind::Spell, "fireball".to_string());
         assert_eq!(script_roots(&db, &spell), ["cast_fireball"]);
         // The call graph follows calls and function names passed as strings, nothing else.
-        let needed = crate::script_refs::needed_functions(&fns, &script_roots(&db, &spell));
+        let needed = rustpg_engine::script_refs::needed_functions(&fns, &script_roots(&db, &spell));
         assert_eq!(needed.into_iter().collect::<Vec<_>>(), ["cast_fireball", "fireball_at", "helper"]);
 
         // Chosen functions travel with the bundle, and bring the sheet they use by id.
@@ -1598,5 +1598,14 @@ mod tests {
         assert!(!safe_rel("../x") && !safe_rel("/etc/x") && safe_rel("textures/a.png"));
         let _ = std::fs::remove_dir_all(root);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_characters_portraits_travel_as_files() {
+        let mut c: rustpg_engine::defs::CharacterDef = ron::from_str(r#"(id: "elder", name: "Elder")"#).unwrap();
+        c.portrait = "icons/portraits/elder.png".into();
+        c.moods.insert("worried".into(), "icons/portraits/elder_worried.png".into());
+        let db = Database { characters: vec![c], ..Default::default() };
+        assert_eq!(asset_files(&db).iter().filter(|f| f.starts_with("icons/")).count(), 2);
     }
 }

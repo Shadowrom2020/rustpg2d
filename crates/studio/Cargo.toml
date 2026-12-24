@@ -8,6 +8,7 @@ description = "The R(ust)PG editor: egui on wgpu over editor-core, with the game
 
 [dependencies]
 rustpg-engine.workspace = true
+rustpg-content.workspace = true
 editor-core.workspace = true
 gfx.workspace = true
 anyhow.workspace = true

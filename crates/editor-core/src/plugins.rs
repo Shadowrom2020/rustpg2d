@@ -127,7 +127,7 @@ impl Workspace {
     /// as; a pack holding several adds each).
     pub fn add_plugin_file(&mut self, file: &Path) -> Result<String, String> {
         let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-        let found = plugins::from_file(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
+        let found = rustpg_content::plugins::from_file(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
         if let Some((id, ..)) = found.iter().find(|(id, ..)| !plugins::valid_id(id)) {
             return Err(format!("\"{id}\" is no plugin's id"));
         }
@@ -149,7 +149,7 @@ impl Workspace {
         if !dir.is_dir() {
             return Ok(None);
         }
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let to = self.project.root.join("editor").join("backup").join(format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}")).join("plugins").join(id);
         for (rel, bytes) in rustpg_engine::pack::read_dir_files(&dir).map_err(|e| format!("{e:#}"))? {
             let p = to.join(&rel);
@@ -376,7 +376,7 @@ mod tests {
         assert!(ws.remove_plugin("calendar").is_err());
         // A plugin file brings one in too.
         let file = dir.join("hard_mode.rpgpack");
-        std::fs::write(&file, plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
+        std::fs::write(&file, rustpg_content::plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
         let said = ws.add_plugin_file(&file).unwrap();
         assert!(said.ends_with("switched on"), "{said}");
         assert!(ws.plugins().iter().any(|p| p.id == "hard_mode" && p.def.is_ok()));
@@ -384,7 +384,7 @@ mod tests {
         // A pack without a plugin brings none.
         let chest = dir.join("chest.rpgpack");
         ws.make_def(rustpg_engine::refactor::RefKind::Prop, "Chest", None).unwrap();
-        std::fs::write(&chest, ws.make_pack(&rustpg_engine::packs::PackManifest::new("Chest"), &[(rustpg_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
+        std::fs::write(&chest, ws.make_pack(&rustpg_content::packs::PackManifest::new("Chest"), &[(rustpg_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
         assert!(ws.add_plugin_file(&chest).unwrap_err().contains("holds no plugin"));
         let _ = std::fs::remove_dir_all(dir);
     }

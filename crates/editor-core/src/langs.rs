@@ -5,8 +5,8 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rustpg_content::library;
 use rustpg_engine::lang::{self, LangFile};
-use rustpg_engine::library;
 
 use crate::workspace::Workspace;
 

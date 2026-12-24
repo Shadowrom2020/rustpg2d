@@ -66,7 +66,7 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     ed.mcp_writable()?;
     ed.save_all()?;
     ed.watch_resnapshot();
-    let runner = rustpg_engine::release::Platform::host().game_runner();
+    let runner = rustpg_content::release::Platform::host().game_runner();
     let exe = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()).ok_or_else(|| format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg-game`"))?;
     let n = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
     let dir = std::env::temp_dir().join(format!("rustpg-mcp-{}-{n}", std::process::id()));

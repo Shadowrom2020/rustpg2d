@@ -6,9 +6,9 @@
 //! the history (`Extra::Written` puts the file back on undo); a deleted file is also copied into
 //! `editor/backup/<time>/` first, as `map.delete_map` does.
 
+use rustpg_content::unused::ASSET_DIRS;
 use rustpg_engine::defs::Def;
 use rustpg_engine::refactor::RefKind;
-use rustpg_engine::unused::ASSET_DIRS;
 use serde_json::Value;
 
 use crate::history::{Extra, Written};
@@ -158,7 +158,7 @@ impl Workspace {
             return Err(format!("{rel} is used by {}: delete or change those first, or delete it anyway with force", users.said(8)));
         }
         let bytes = std::fs::read(&path).map_err(|e| format!("{rel} can't be read: {e}"))?;
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join(&rel);
         std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {rel} can't be kept in {}: {e}", kept.display()))?;

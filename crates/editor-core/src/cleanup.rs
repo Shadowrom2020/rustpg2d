@@ -1,14 +1,14 @@
 //! Clean up unused files: the pictures, models, sounds, ground and fonts nothing in the game
 //! names, and files in the asset folders no definition names. What is ticked is deleted after
 //! a copy of it is put beside the project; what isn't is remembered as kept, so it isn't
-//! offered ticked again. What counts as unused is the engine's (`unused.rs`: the same list
+//! offered ticked again. What counts as unused is `rustpg-content`'s (`unused.rs`: the same list
 //! leaves the files out of an exported game).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use rustpg_content::unused::{self, Unused};
 use rustpg_engine::refactor::RefKind;
-use rustpg_engine::unused::{self, Unused};
 
 use crate::workspace::Workspace;
 

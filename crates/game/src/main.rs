@@ -11,8 +11,8 @@ use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 use gfx::prelude::*;
+use rustpg_engine::paths;
 use rustpg_engine::project::{Project, ProjectConfig};
-use rustpg_engine::release;
 use rustpg_engine::runtime::{Game, StartOptions};
 
 /// Output of automated runs and errors: the terminal.
@@ -26,7 +26,7 @@ mod words;
 
 /// Project folder and whether it is the bundle next to the executable.
 fn default_root() -> (PathBuf, bool) {
-    match release::bundled_root() {
+    match paths::bundled_root() {
         Some(r) => (r, true),
         None => (PathBuf::from("example_project"), false),
     }
@@ -213,7 +213,7 @@ async fn game_main() {
         }
         // A released game may live in a read-only folder: keep saves in the user's data folder.
         if root_arg().is_none() && default_root().1 {
-            if let Some(dir) = release::user_saves_dir(&project.config.name) {
+            if let Some(dir) = paths::user_saves_dir(&project.config.name) {
                 rustpg_engine::project::set_saves_dir(dir);
             }
         }

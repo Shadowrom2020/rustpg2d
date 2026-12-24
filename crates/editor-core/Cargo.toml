@@ -8,6 +8,8 @@ description = "Everything the R(ust)PG editor knows and does, without a UI: the 
 
 [dependencies]
 rustpg-engine = { workspace = true, features = ["schema"] }
+# The asset library, packs, unused assets and exported games.
+rustpg-content.workspace = true
 # AppImage and Flatpak bundles of an exported game (package.rs).
 rustpg-packaging.workspace = true
 gfx.workspace = true

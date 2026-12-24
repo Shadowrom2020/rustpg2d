@@ -2,17 +2,17 @@
 //! the packs that are installed, a selection of the project shared as a pack with its entry in
 //! a source's index, and sources read (a web address or a folder).
 //!
-//! The format is the engine's (`rustpg_engine::packs`). The library keeps what is installed
+//! The format is the engine's (`rustpg_content::packs`). The library keeps what is installed
 //! in `packs.ron` beside its definitions, and each pack's preview pictures under
 //! `packs/<id>/`.
 
 use std::path::{Path, PathBuf};
 
-use rustpg_engine::library::{self, AssetRef, Bundle};
-use rustpg_engine::packs::{self, IndexEntry, Need, Pack, PackManifest, SourceIndex};
+use rustpg_content::library::{self, AssetRef, Bundle};
+use rustpg_content::packs::{self, IndexEntry, Need, Pack, PackManifest, SourceIndex};
+use rustpg_content::starter_update::{self, StarterHistory, StarterUpdate};
 use rustpg_engine::project::Project;
 use rustpg_engine::refactor::RefKind;
-use rustpg_engine::starter_update::{self, StarterHistory, StarterUpdate};
 use serde::{Deserialize, Serialize};
 
 use crate::workspace::Workspace;
@@ -1216,7 +1216,7 @@ mod tests {
         // 3D models items have of their own (they were left out until 0.36).
         let lib = ws.lib.lib.as_ref().unwrap();
         assert!(lib.db.items.len() > 100 && lib.db.models.len() > 50);
-        let missing: Vec<String> = rustpg_engine::library::asset_files(&lib.db).into_iter().filter(|f| !lib.root.join(f).is_file()).collect();
+        let missing: Vec<String> = rustpg_content::library::asset_files(&lib.db).into_iter().filter(|f| !lib.root.join(f).is_file()).collect();
         assert!(missing.is_empty(), "the library lacks files its assets name: {missing:?}");
         assert!(lib.db.items.iter().any(|i| i.model.is_some()));
         // Looked at again, there is nothing more to take.

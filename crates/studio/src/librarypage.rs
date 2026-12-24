@@ -15,7 +15,7 @@ use eframe::egui_wgpu::RenderState;
 use editor_core::libfilter::{LibQuery, Offer};
 use editor_core::library::{LibAsset, LibDetail};
 use editor_core::Workspace;
-use rustpg_engine::library::{AssetRef, KINDS};
+use rustpg_content::library::{AssetRef, KINDS};
 use rustpg_engine::refactor::RefKind;
 
 #[derive(Default)]
@@ -1382,7 +1382,7 @@ mod ui_tests {
     /// of the creator's own is put on and taken off there.
     #[test]
     fn the_library_is_filtered_by_pack_licence_and_tag_and_an_asset_looked_at_closely() {
-        use rustpg_engine::packs::PackManifest;
+        use rustpg_content::packs::PackManifest;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let dir = std::env::temp_dir().join(format!("rustpg-library-filters-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

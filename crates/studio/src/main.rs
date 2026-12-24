@@ -22,6 +22,7 @@ mod agentspage;
 mod animshop;
 mod artpage;
 mod artshop;
+mod browser;
 mod buildtool;
 mod bulkbar;
 mod charshop;

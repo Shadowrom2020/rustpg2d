@@ -60,25 +60,13 @@ impl Game {
     /// map they belong to. Not on the title screen, nor while a window of its own is open (the
     /// inventory, the skills, a shop: they are drawn as before).
     pub(super) fn hud_under_fade(&self) -> bool {
-        self.fade_cover() > 0.0 && !self.on_title() && self.no_window_open() && !self.inv.is_open() && !self.skills_open()
-    }
-
-    /// Whether none of the game's own windows that take the place of the inventory is open (the
-    /// companion window, crafting, a shop, the journal, choosing whom to heal, the order menu).
-    fn no_window_open(&self) -> bool {
-        !(self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.heal_picking() || self.order_menu_open())
-    }
-
-    /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an
-    /// achievement's card) waits until it is closed.
-    pub(super) fn full_window_open(&self) -> bool {
-        self.menu_open() || self.world_map_open() || self.formation_win_open() || self.companion_win_open() || self.crafting_open() || self.shop_open() || self.journal_open() || self.inv.is_open() || self.skills_open()
+        self.fade_cover() > 0.0 && !self.on_title() && !self.screen_says(Rule::HudStays)
     }
 
     /// The HUD: the portrait and bars, the companions' rows, the clock and date, the script's
     /// HUD elements (the minimap among them), the timers (not while the interface is hidden),
     /// and, under a map change's black, the action bar and the buttons too
-    /// ([`Game::hud_under_fade`]; else the inventory's drawing draws them).
+    /// ([`Game::hud_under_fade`]; else [`Game::draw_screens`] draws them).
     fn draw_hud_layer(&self) {
         self.hud_right.set(0.0);
         if !self.ui_hidden {
@@ -848,7 +836,7 @@ impl Game {
             self.capture_photo();
             self.interface_on();
             set_default_camera();
-            self.draw_photo_hint();
+            self.draw_screens(Layer::Photo..=Layer::Photo);
             return;
         }
 
@@ -895,39 +883,12 @@ impl Game {
                 self.draw_hud_layer();
             }
             self.draw_fight_hud(&cam);
-            // (Under the windows an event on the way opens: a merchant's shop.)
-            self.draw_travel();
-            self.draw_minigame();
-            self.draw_sleep();
-            if self.formation_win_open() {
-                self.draw_formation_window();
-            } else if self.crafting_open() {
-                self.draw_crafting_ui();
-            } else if self.shop_open() {
-                self.draw_shop_ui();
-            } else if self.journal_open() {
-                self.draw_journal();
-            } else if !self.heal_picking() && !self.order_menu_open() {
-                // (While choosing whom to heal, the window steps aside for the map.)
-                self.draw_window_frame();
-                if self.skills_open() {
-                    self.draw_skills_ui();
-                } else {
-                    self.draw_inventory_ui();
-                }
-            }
-            self.draw_world_map();
-            self.draw_heal_pick();
-            self.draw_order_menu();
-            self.draw_lock_menu();
-            self.draw_chasm_menu();
-        }
-        if !self.on_title() {
+            self.draw_screens(Layer::Journey..=Layer::Choice);
             self.draw_aim_cursor();
         }
         self.draw_cutscene_bars();
         self.draw_fps();
-        self.draw_image();
+        self.draw_screens(Layer::Picture..=Layer::Picture);
         self.draw_captions();
         // (One stack at the top middle: shown timers, "Achievement unlocked", then the toasts.)
         for r in self.ui.draw_toasts(self.toasts_top()) {
@@ -935,29 +896,13 @@ impl Game {
         }
         // (Over the toasts: a level-up's "Level 5!" would cover its title.)
         if !self.on_title() {
-            self.draw_levelup();
+            self.draw_screens(Layer::LevelUp..=Layer::LevelUp);
         }
-        self.ui.draw_dialog();
-        self.draw_dialog_portrait();
-        for (id, r) in &self.ui.icon_spots {
-            if let Some(d) = self.project.db.item(id) {
-                self.assets.draw_icon_in(&d.icon, *r, WHITE);
-            }
-        }
+        self.draw_screens(Layer::Dialog..=Layer::Dialog);
         self.draw_game_over();
-        if self.creator.is_some() {
-            self.draw_creator();
-        } else if self.party_builder.is_some() {
-            self.draw_party_builder();
-        } else {
-            self.draw_menu();
-        }
-        self.draw_scroll_text();
-        self.draw_script_window();
-        self.draw_input_box();
-        self.draw_rest();
+        self.draw_screens(Layer::Front..=Layer::Ask);
         self.draw_achievement_toasts();
-        self.draw_console();
+        self.draw_screens(Layer::Console..=Layer::Console);
         if self.debug {
             let p = self.player().pos / ts;
             draw_text(

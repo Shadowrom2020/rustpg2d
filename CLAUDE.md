@@ -381,6 +381,12 @@ itself is still built as content on top of it. The checklist below is for that c
   test), a label in `LABELS` when the field's name doesn't say it, and its line in `REFERENCES`
   (an id), `FILES` (a file) or `NAMES` (a flag, a variable) as it holds one. Then renames in
   `refactor.rs`, and dependencies in `refs_of_*` so library export carries what it needs.
+- **New screen or window of the game:** one entry of the list in `runtime/screens.rs` (`screens!`, at the place where it is
+  to be asked for the keys): whether it is open, its update, its drawing and layer, whether plugins' keys count, and what it
+  holds back (`Rule`: the world, the running event, toasts, the HUD, Esc / M / P). The frame's update, the drawing, `modal`
+  and the other questions read that list: no second list is edited (only a window of play, `InPlay`, also has its call in
+  `Game::update`, among the others that hand the keys on). Then its lines in `runtime/screens_tests.rs` (how it is
+  opened, its place in the orders, its row of the table: the test prints it).
 - **New defs file:** `project.rs` (`DEFS`, load, save); in `crates/content/src`: `release.rs` (exported files),
   `library.rs` (`Database` literals).
 - **Player-facing text:** run it through `WorldState::expand_text` (`{player}`,

@@ -59,6 +59,25 @@ struct Kept(std::mem::ManuallyDrop<RefCell<FontSet>>);
 #[cfg(test)]
 static SETS_DROPPED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+#[cfg(test)]
+thread_local! {
+    /// The texts drawn on this thread since [`drawn`] was last asked.
+    static DRAWN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The texts drawn on this thread since this was last asked, in the order they were drawn (what lies over what:
+/// `screens_tests.rs`).
+#[cfg(test)]
+pub fn drawn() -> Vec<String> {
+    DRAWN.take()
+}
+
+/// Something without a text of its own (or drawn past this file) among them.
+#[cfg(test)]
+pub fn note_drawn(what: &str) {
+    DRAWN.with_borrow_mut(|d| d.push(what.to_string()));
+}
+
 impl std::ops::Deref for Kept {
     type Target = RefCell<FontSet>;
     fn deref(&self) -> &Self::Target {
@@ -293,6 +312,8 @@ pub fn measure_text(text: &str, _font: Option<&Font>, font_size: u16, font_scale
 
 /// Draws text that is already in the player's language (content, labels), at whole pixels.
 pub fn draw_plain(text: &str, x: f32, y: f32, font_size: f32, color: Color) -> TextDimensions {
+    #[cfg(test)]
+    note_drawn(text);
     // Whole pixels: at fractional positions the font's one-pixel details (umlaut dots) fade.
     let (x, y) = (x.round(), y.round());
     if !has_fonts() {

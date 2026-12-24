@@ -138,10 +138,6 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
     }
 
-    pub(super) fn inventory_open(&self) -> bool {
-        self.inv.is_open() || self.shop.is_open() || self.crafting.is_open() || self.journal.is_open() || self.skills_open() || self.formation_win_open()
-    }
-
     /// Whose bag may stand beside the member's: the hero's, then every other party member's on this map, in the party's
     /// order; not the dead (a dead member's body is looted, not handed to) nor summoned creatures.
     pub(super) fn bag_choices(&self) -> Vec<(Who, String)> {

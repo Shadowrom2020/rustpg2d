@@ -742,7 +742,7 @@ impl ActionHost for Game {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();
         }
-        self.ui.dialog_open() || !matches!(self.fade, Fade::None) || walking || self.minigame_open() || self.sleeping() || self.image_waiting() || self.input_open() || self.route_waiting() || self.scroll_open() || self.rest_open()
+        self.screen_says(Rule::EventWaits) || !matches!(self.fade, Fade::None) || walking || self.route_waiting()
     }
 
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool {

@@ -10,6 +10,7 @@
 //! place (`journey_delay`, `journey_turn_back`, `journey_detour`). A journey made with a vehicle
 //! rolls the vehicle's own table too, beside the route's or instead of it (`encounters_of`).
 
+use super::screens::Rule;
 use super::{Arrival, Game};
 use crate::entity::{EntityKind, Facing};
 use crate::events::runner::ActionCtx;
@@ -88,7 +89,7 @@ impl Game {
 
     /// Whether the event on the way still runs: its actions, a dialog, a shop, a window it opened.
     pub(super) fn road_event_busy(&self) -> bool {
-        self.runner.busy() || self.modal() || self.shop_open() || self.crafting_open() || self.image_waiting() || self.minigame_open()
+        self.runner.busy() || self.modal() || self.screen_says(Rule::RoadWaits)
     }
 
     /// The event on the way ended: the journey goes on.

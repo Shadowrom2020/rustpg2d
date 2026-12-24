@@ -3403,7 +3403,7 @@ the same things with the hero and with a member and compares their `status`. Ste
 
 *Steps 1, 2 and 3 done (2026-12-24);* 4 to 7 are open. The play test is `twins` (`tests/play/twins.rs`). Step 2: `character.rs`, 22 fields;
 other than planned the save kept its layout and `SAVE_VERSION` 3 (*Save games* above). Step 3: `Game::sheet` / `sheet_mut`
-(`runtime/companions.rs`) in the four files. The twin test found rules only the hero had, mended on the way: *Arcane Recovery* for a
+(`runtime/companions.rs`) in the four files. Rules only the hero had, mended on the way: *Arcane Recovery* for a
 member, a cursed item that curses and holds a member, an item only a race attunes to.
 Left as real differences:
 - a member's conditions and coating run on its `RtEntity` (`who_conditions`), the sheet's are the copy a save needs: step 7;

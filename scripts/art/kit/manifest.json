@@ -14422,6 +14422,8 @@
   "lowbeast_ao.py",
   "beasts.py",
   "bodies.py",
+  "reshape.py",
+  "tails.py",
   "meshbody.py",
   "meshclips.py",
   "meshfigures.py",
@@ -14456,5 +14458,5 @@
   "heads/hero.glb",
   "heads/heroine.glb"
  ],
- "sources": "1c3614d8bca3e3bdc2bad53aff5cc92d1257de825ba4c2e85bbbb5cb0cc0a7b1"
+ "sources": "865db1c61cbf516c25444fd65a858bb21d229ab6cf8e0488c445a093dd2abbd4"
 }

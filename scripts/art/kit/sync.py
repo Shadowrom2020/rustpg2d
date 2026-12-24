@@ -1,4 +1,4 @@
-"""sync.py [--built DIR] [--yes] [--all] [--example DIR] [--library DIR] [--work DIR] [--port N] [--editor EXE] [ID...]:
+"""sync.py [--built DIR] [--yes] [--all] [--jobs N] [--example DIR] [--library DIR] [--work DIR] [--port N] [--editor EXE] [ID...]:
 builds the figure kit and shows what putting it into the example project and the starter library would change; `--yes` does it.
 
 1. Builds everything (or only the IDs, as `build.py` takes them) into WORK/build, or takes the folder `--built DIR` (a `build.py
@@ -28,6 +28,8 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import apply  # noqa: E402  (its client of the agent server)
+import build as building  # noqa: E402  (`build` is this script's own step)
+import kitlib  # noqa: E402
 
 REPO = os.path.normpath(f"{HERE}/../../..")
 # What of a target is the creator's and the editor's own: neither copied, compared nor written.
@@ -83,16 +85,25 @@ def stage_kit(work, library):
     return kit
 
 
-def build(kit, out, ids):
+def build(kit, out, ids, jobs=None):
     """`build.py` of the staged kit into `out`; a full build's manifest is kept beside what it built."""
     shutil.rmtree(f"{out}/models", ignore_errors=True)
-    # (at most four Blender processes; the mesh bodies, numpy only and one process by default in `build.py`, four side by side too)
-    env = dict(os.environ, KIT_JOBS=str(min(4, int(os.environ.get("KIT_JOBS", 0) or 4))), KIT_MESH_JOBS=os.environ.get("KIT_MESH_JOBS", "4"))
+    # (`--jobs`, else $KIT_JOBS / $KIT_MESH_JOBS, else four Blender processes and four of the mesh bodies', numpy only, where
+    # `build.py` alone takes one)
+    env = dict(os.environ, KIT_JOBS=str(jobs or os.environ.get("KIT_JOBS") or 4), KIT_MESH_JOBS=str(jobs or os.environ.get("KIT_MESH_JOBS") or 4))
     print(f"building {' '.join(ids) if ids else 'the whole kit'} into {out}", flush=True)
     if subprocess.run([sys.executable, f"{kit}/build.py", "--out", out, *ids], env=env).returncode != 0:
         raise SystemExit("the build failed: nothing was compared or changed")
     if not ids:
         shutil.copyfile(f"{kit}/manifest.json", f"{out}/manifest.json")
+
+
+def taken(lib, entry, got):
+    """Whether the built file (`got`, its hash) is a fitted Meshy piece the build took from the library file `lib` as the manifest's
+    `entry` names it: the library's picture put back inside (`kitlib.embedded`), so never the bytes the entry's `sha256` names."""
+    if not (entry.get("hair") or entry.get("armour")) or not kitlib.stored_as(lib, entry):
+        return False
+    return sha(kitlib.embedded(lib) if lib.endswith(".glb") else lib) == got
 
 
 def stage_manifest(kit, built):
@@ -106,10 +117,14 @@ def stage_manifest(kit, built):
     if not any(rel.endswith(".glb") for rel in have):
         raise SystemExit(f"{built}/models has no model: nothing to compare (an unknown id?)")
     full = set((made or real)["files"]) <= have
+    if made and full and made["sources"] != building.source_hash():
+        raise SystemExit(f"{built} was built from other sources than the kit's are now: build it again")
     manifest = made if made and full else real
     for rel in sorted(have):
         got = sha(f"{built}/{rel}")
         entry = manifest["files"].get(rel, {})
+        if taken(f"{kit}/../../../assets/starter_library/{rel}", entry, got):
+            continue        # (a fitted file as the build takes it from the library: its entry names what the fitter made, `build.taken_facts`)
         if entry.get("sha256") != got:
             entry = {k: v for k, v in entry.items() if k != "stored"}
             entry["sha256"] = got
@@ -265,6 +280,7 @@ def take(work, targets, found):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("ids", nargs="*", metavar="ID", help="build only these (as build.py takes them)")
+    p.add_argument("--jobs", type=int, metavar="N", help="processes side by side while building (default 4; each takes a few GB)")
     p.add_argument("--built", metavar="DIR", help="take this build.py --out folder instead of building")
     p.add_argument("--yes", action="store_true", help="put the differences into both targets")
     p.add_argument("--all", action="store_true", help="list the unchanged assets too")
@@ -274,6 +290,7 @@ def main():
     p.add_argument("--port", type=int, default=7850)
     p.add_argument("--editor", default=f"{REPO}/target/debug/rustpg-editor")
     a = p.parse_args()
+    since = time.monotonic()
     if a.built and a.ids:
         p.error("--built takes a folder that is built already: name no IDs")
     targets = {n: os.path.realpath(getattr(a, n)) for n in TARGETS}
@@ -293,7 +310,7 @@ def main():
     kit = stage_kit(work, targets["library"])
     built = os.path.abspath(a.built) if a.built else f"{work}/build"
     if not a.built:
-        build(kit, built, a.ids)
+        build(kit, built, a.ids, a.jobs)
     elif not os.path.isfile(f"{built}/kit.json"):
         raise SystemExit(f"--built {built}: no kit.json there (a build.py --out folder)")
     full = stage_manifest(kit, built)
@@ -323,6 +340,7 @@ def main():
         print("only part of the kit was built: what is no longer built isn't looked for")
     total = (f"total: {counts['new']} new, {counts['changed']} changed, {counts['removed']} removed, {counts['unchanged']} unchanged; "
              f"{size(before)} -> {size(after)}")
+    total += f"\ntook {time.monotonic() - since:.0f} s"
     if not a.yes:
         print(total)
         return

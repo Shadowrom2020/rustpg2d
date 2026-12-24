@@ -701,8 +701,8 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         clips on rig/human.glb: Read, Sweep_<build>_<m|f>, Die_<build>_<m|f>[_front], Carry / Walk_carry,
                         Rest_spear / Walk_spear; `clips.py held` adds the last four to a Meshy figure's clip file), smooth.py (Blender: remesh,
                         smooth, decimate, the occlusion baked into vertex colours; build.py runs it in $KIT_JOBS processes with a
-                        cache by hash), look.py (close renders of kit files in Blender, for judging a look), build.py (--out DIR, --check; writes
-                        manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
+                        cache by hash), look.py (close renders of kit files in Blender, for judging a look), build.py (--out DIR, --check, --jobs N; ends with a report of
+                        its parts; writes manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
                         (through an editor's agent server: files, model defs, items' wear, every item's model by items.py, race bodies, the
                         monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
                         build, apply to the example (repository mode) and to the starter library (opened as a project),

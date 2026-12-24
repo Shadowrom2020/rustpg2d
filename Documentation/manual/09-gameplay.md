@@ -2109,7 +2109,7 @@ hero keeps theirs between fights (saved with the game); the HUD shows them after
 or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a
 foe that fails its WIS save becomes the weakest beast it may (an orc warrior an owl), an ally the
 strongest. The shape lasts while the caster concentrates, and at 0 hit points the creature is
-itself again (the rest of the damage carried over) and the spell ends.
+itself again (the rest of the damage carried over) and the spell ends, in a fight and outside one.
 
 **Summons** (a spell part *Summon*: a character and how many): the creatures appear at the aimed
 tile, or next to the caster, on its side. The party's are companions the AI plays (the orders

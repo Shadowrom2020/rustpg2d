@@ -1,6 +1,7 @@
 //! The SRD 5.2.1's rules about damage, the same in a fight and outside one (0.45), on a scratch copy of the example in a
 //! test room: only an attack roll is a critical hit on a paralyzed or unconscious creature, one from within 5 feet; a
-//! trap, a fall, a poison or an area does its damage once, whoever takes it.
+//! trap, a fall, a poison or an area does its damage once, whoever takes it. A character in a beast's shape is itself again
+//! at 0 hit points, the rest of the damage carried over.
 
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
@@ -179,4 +180,45 @@ fn only_an_attack_from_beside_the_helpless_is_a_critical_hit() {
     assert!(near.contains("critical hit"), "a spell attack from beside it: {near} / {roll:?}");
     let (far, roll) = attacked(&mut game, "cast fire-bolt Nab");
     assert!(far.contains("hit") && !far.contains("critical"), "a spell attack from afar: {far} / {roll:?}");
+}
+
+/// A character (a foe, a party member) in a beast's shape with the beast's hit points is itself again at 0, what was left of
+/// the damage taken by its own; one that took its hit points into the shape falls as itself.
+fn beasts_fall(game: &mut Game) {
+    for name in ["Gob", "Brom"] {
+        let whole = hp(game, name);
+        game.console_command(&format!(r#"change_shape("{name}", "giant-rat", false)"#));
+        frames(game, 2);
+        let beast = hp(game, name);
+        assert!(beast > 0 && beast < 20, "{name} is a rat with a rat's hit points: {beast} / {}", field(game, "shape"));
+        assert!(game.status().contains(">giant-rat"), "in its shape: {}", field(game, "shape"));
+        game.console_command(&format!(r#"heal_character("{name}", -{})"#, beast + 4));
+        frames(game, 2);
+        assert_eq!(hp(game, name), whole - 4, "{name} is itself, the rest carried over: {}", game.status());
+        assert_eq!(field(game, "shape"), "-", "no shape: {}", field(game, "shape"));
+    }
+}
+
+#[test]
+fn a_beasts_shape_ends_at_0_hit_points_outside_a_fight_as_in_one() {
+    if !crate::common::start("damage::a_beasts_shape_ends_at_0_hit_points_outside_a_fight_as_in_one", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_shape");
+    let mut game = room(&tmp);
+    join(&mut game, "Brom");
+    assert_eq!(field(&game, "combat"), "off", "outside a fight");
+    beasts_fall(&mut game);
+    assert_eq!(field(&game, "combat"), "off", "nobody fell: {}", game.status());
+    // Its own hit points in the shape: at 0 the goblin itself is defeated.
+    game.console_command(r#"change_shape("Nab", "giant-rat", true)"#);
+    frames(&mut game, 2);
+    game.console_command(r#"heal_character("Nab", -100)"#);
+    frames(&mut game, 2);
+    assert_eq!(hp(&game, "Nab"), -1, "defeated: {}", game.status());
+    assert_eq!(game.world.bestiary.get("goblin"), Some(&1), "as a goblin: {:?}", game.world.bestiary);
+    // The same in a fight.
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    beasts_fall(&mut game);
 }

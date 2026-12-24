@@ -944,13 +944,8 @@ impl Game {
                     let uid = e.uid;
                     self.revert_member(uid);
                 }
-                let e = &self.loaded.entities[i];
                 // (A character in a beast's shape: itself again, the rest carried over.)
-                if e.hp == 0 && e.shape.is_some() {
-                    let source = e.shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
-                    self.revert_npc(i, n - before);
-                    self.spell_over(&source);
-                }
+                let (before, n) = self.npc_shape_takes(i, before, n);
                 let e = &self.loaded.entities[i];
                 if e.hp == 0 {
                     let max = e.max_hp;

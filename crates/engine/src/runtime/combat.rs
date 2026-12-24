@@ -661,16 +661,20 @@ impl Game {
         let kind = if e.companion.is_some() { NumberKind::Hurt } else { NumberKind::Hit };
         let (head, killed) = ((e.body.pos, ts * 1.1), e.hp <= 0);
         self.damage_number(head, hit, kind);
+        let who = Who::of(uid);
+        // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
+        if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
+            self.loaded.entities[i].hp = 1;
+        }
+        // (A character in a beast's shape: itself again, the rest carried over, as in a fight.)
+        let (before, hit) = self.npc_shape_takes(i, before, hit);
+        let killed = self.loaded.entities[i].hp <= 0;
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
-        let who = Who::of(uid);
         if killed && self.loaded.entities[i].companion.is_some() && self.loaded.entities[i].summon.is_some() {
             // (A summoned creature of the party vanishes at 0 HP, as in a fight.)
             self.unsummon(i);
-        } else if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
-            // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
-            self.loaded.entities[i].hp = 1;
         } else if killed && self.loaded.entities[i].companion.is_some() {
             // (Its Wild Shape ends at 0 HP: it falls as itself.)
             if self.member_shape(who).is_some() {

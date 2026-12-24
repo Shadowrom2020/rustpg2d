@@ -28,6 +28,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   fight did twice its damage to a paralyzed or unconscious character. It does it once now, as in a fight (SRD 5.2.1: an
   attack roll that hits from within 5 feet is critical, nothing else). The script hook `damage` gets `crit` true only for
   attacks.
+- **A beast's shape ends at 0 hit points outside a fight too:** a character *Polymorph* or *Change shape* turned into a
+  beast with the beast's hit points died (a party member fell) as the beast when a trap, a burn or a script took them
+  outside a fight. It is itself again now and takes the rest of the damage, and the spell is over, as in a fight; only the
+  damage left over counts as massive damage, in a fight too.
 - **The editor without a window ends plainly on a project it can't open:** `rustpg-editor --headless PROJECT --mcp PORT`
   said why (made before 0.45.0, no project there) and then crashed (a segmentation fault). It says so and ends with exit
   code 1 now, no server started; a taken port does the same.

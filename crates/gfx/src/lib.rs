@@ -13,6 +13,10 @@
 //!   camera doesn't send them to the GPU.
 //! - Shaders are WGSL (see [`material`]).
 
+// (Fills example_project before the tests are built: audio.rs reads a sound of it.)
+#[cfg(test)]
+use rustpg_checkout_filled as _;
+
 pub mod audio;
 pub mod batch;
 pub mod camera;

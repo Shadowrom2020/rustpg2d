@@ -2,6 +2,10 @@
 //! project, its open maps, what changed), undo, the project file. The window (`crates/studio`),
 //! the editor script and the agent server work through it.
 
+// (Fills example_project before the tests, which read it, are built.)
+#[cfg(test)]
+use rustpg_checkout_filled as _;
+
 pub mod doc;
 pub mod encounter;
 pub mod along;

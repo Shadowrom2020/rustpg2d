@@ -66,6 +66,8 @@ class Work:
             if real == os.path.join(ROOT, no) or real.startswith(os.path.join(ROOT, no) + os.sep):
                 raise SystemExit(f"WORK may not be inside {no}")
         os.makedirs(self.path, exist_ok=True)
+        # (Git has most of the example's files in the starter library only.)
+        subprocess.run([os.path.join(ROOT, "scripts/fill-example.sh")], check=True)
         # The boxes handed out since a stage began.
         self.boxes = set()
 

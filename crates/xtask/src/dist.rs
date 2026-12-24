@@ -98,6 +98,12 @@ pub fn dist(args: &[String]) -> Result<()> {
         false
     };
     let example = root.join("example_project");
+    // Git has most of the example's files in the starter library only: the packages get them all.
+    let filled = rustpg_checkout::fill(&root)?;
+    if !filled.problems().is_empty() {
+        bail!("{}", filled.problems().join("\n"));
+    }
+    println!("{}", filled.said());
     let project = rustpg_engine::project::Project::load(&example).context("loading example_project")?;
     let icon = rustpg_packaging::hero_icon(&project).unwrap_or_else(rustpg_packaging::emblem).encode()?;
     let license = root.join("LICENSE");
@@ -134,12 +140,13 @@ pub fn dist(args: &[String]) -> Result<()> {
         spec.files.push(Entry { dest: "lib/rustpg/rustpg-game-macos".into(), src: Source::Path(mac_game.clone()), exec: false });
     }
     spec.files.push(Entry { dest: format!("share/licenses/{APP_ID}/LICENSE"), src: Source::Path(license.clone()), exec: false });
-    // The example project without the developer's save games.
+    // The example project without the developer's save games and the checkout's list of filled files.
     let before = spec.files.len();
     spec.add_dir(&example, "share/rustpg/example_project", &|_| false)?;
     let mut i = before;
     while i < spec.files.len() {
-        if spec.files[i].dest.starts_with("share/rustpg/example_project/saves/") {
+        let rel = spec.files[i].dest.trim_start_matches("share/rustpg/example_project/");
+        if rel.starts_with("saves/") || rel == rustpg_checkout::LIST {
             spec.files.remove(i);
         } else {
             i += 1;
@@ -280,7 +287,9 @@ fn example_files(example: &Path) -> Result<Vec<(String, PathBuf)>> {
                 }
             } else {
                 let rel = p.strip_prefix(example)?.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-                files.push((rel, p));
+                if rel != rustpg_checkout::LIST {
+                    files.push((rel, p));
+                }
             }
         }
     }

@@ -36,5 +36,7 @@ name = "schema"
 required-features = ["schema"]
 
 [dev-dependencies]
+# The tests read example_project: filled from the starter library before they are built.
+rustpg-checkout-filled.workspace = true
 # The script API table's return types are checked against Rhai's own signatures (tests only).
 rhai = { workspace = true, features = ["metadata"] }

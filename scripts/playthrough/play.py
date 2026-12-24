@@ -64,6 +64,7 @@ def parse(path):
 def copy_project(work):
     proj = os.path.join(work, "proj")
     if not os.path.isdir(proj):
+        subprocess.run([os.path.join(ROOT, "scripts/fill-example.sh")], check=True)
         shutil.copytree(os.path.join(ROOT, "example_project"), proj, ignore=lambda d, names: ["saves"] if d.endswith("example_project") else [])
     os.makedirs(os.path.join(proj, "saves"), exist_ok=True)
     return proj

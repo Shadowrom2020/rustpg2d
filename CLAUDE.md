@@ -187,7 +187,7 @@ gone). The crates: `crates/engine` (the game and everything shared), `crates/gfx
 layer), `crates/content` (what is done to a project's content outside the game: the asset library, packs,
 unused assets, exports; the engine must not depend on it), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
 `crates/studio` (the editor's window, binary `rustpg-editor`), `crates/game` (the game binary and
-its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_library/` and
+its autoplay), `crates/packaging`, `crates/checkout` (the example's files that are the starter library's, put in place), `crates/xtask`; content in `assets/starter_library/` and
 `example_project/`; the figure kit and rig scripts in `scripts/art/`.
 
 ## Coding guide
@@ -399,6 +399,13 @@ itself is still built as content on top of it. The checklist below is for that c
   must also be in the starter library, identical (test `starter_library_has_every_example_asset`, `crates/editor-core/tests/content.rs`):
   send new or changed ones with `library_send {assets, replace: true}`, adding
   `drop_script_triggers: true` for assets whose definition triggers run the example's story scripts.
+  The models, pictures and sounds both have are in git once, in the library: `example_project/.gitignore` lists them and
+  `rustpg_checkout::fill` (`crates/checkout`) puts them into the example as hard links, by itself when the game, the editor, a
+  test or a script of `scripts/` starts. After adding, sending or changing such a file: `cargo xtask fill-example --list`, then
+  `git add` / `git rm --cached` what it prints (test `the_example_lists_what_it_has_from_the_starter_library`; `git status` doesn't
+  show a changed listed file). A file is dropped from the example by taking its line out of the list. Never write *into* a file
+  there (PIL's `save`, `open(path, "w")`, `cp` over it): it may be a link, and the library's file would change with it; write
+  beside it and rename, or use the editor's tools, which do.
   Library-only assets: open the starter folder itself as a project (`RUSTPG_FOLDER_PROJECTS=1
   rustpg-editor assets/starter_library`, or `--headless assets/starter_library --mcp PORT`). Keep `lang/de.ron` complete and without leftovers
   (`translation_template de`, `write_translation`; tests in `lang.rs`). Existing entities keep
@@ -426,13 +433,13 @@ the real starter library. Test runs always pass a scratch project and set `RUSTP
 `RUSTPG_REPO=0`); in repository mode the editor says so when it starts (`[editor] repository
 mode: …`).
 
-Use the session scratchpad for everything temporary: copy `example_project` (minus `saves/`)
-there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
+Use the session scratchpad for everything temporary: run `scripts/fill-example.sh` (git has only a part of the example's
+files, a fresh worktree too), copy `example_project` (minus `saves/`) there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
 `RUSTPG_EDITOR_CONFIG=<scratch>/cfg RUSTPG_LIBRARY=<scratch>/lib` (project files' working copies then go to
 `<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
+- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor -p xtask`
   and `cargo build -p rustpg-editor --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a

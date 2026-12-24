@@ -3,6 +3,10 @@
 /crates/studio/tests/golden/*.new.png
 /crates/studio/tests/golden/*.diff.png
 example_project/saves/
+# (The files of example_project that are the starter library's are in example_project/.gitignore: the list they are filled in
+# from, `cargo xtask fill-example`; and what was filled in.)
+/.example_filled
+/.example_filled.writing-*
 # Opening the example without RUSTPG_FOLDER_PROJECTS=1 converts it into a project file beside it.
 /example_project.rpgproject
 /.example_project.rpgproject.writing

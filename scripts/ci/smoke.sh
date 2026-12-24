@@ -8,7 +8,7 @@
 # (crates/studio/examples/mcp_build.rs with `walk`), and the editor in a window opening a map.
 #
 # Needs target/debug/rustpg-game, rustpg-editor and examples/mcp_build:
-#   cargo build -p rustpg-game -p rustpg-editor && cargo build -p rustpg-editor --example mcp_build
+#   cargo build -p rustpg-game -p rustpg-editor -p xtask && cargo build -p rustpg-editor --example mcp_build
 #   scripts/ci/smoke.sh            # BIN=<dir> for other binaries, WORK=<dir> to keep the logs
 # Without a display (CI) every run goes through xvfb-run.
 set -uo pipefail
@@ -19,6 +19,7 @@ PORT=${PORT:-7743}
 FIXTURES=$ROOT/crates/engine/tests/fixtures
 rm -rf "$WORK"
 mkdir -p "$WORK/proj" "$WORK/home" "$WORK/settings" "$WORK/cfg" "$WORK/lib"
+"$ROOT/scripts/fill-example.sh" || exit 1
 (cd "$ROOT/example_project" && find . -path ./saves -prune -o -type f -print | cpio -pdm "$WORK/proj" 2>/dev/null)
 # (RUSTPG_REPO=0: started in the checkout, the editor would otherwise be in repository mode.)
 export RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR=$WORK/settings RUSTPG_EDITOR_CONFIG=$WORK/cfg RUSTPG_LIBRARY=$WORK/lib HOME=$WORK/home XDG_CONFIG_HOME=$WORK/home/.config XDG_DATA_HOME=$WORK/home/.local/share XDG_CACHE_HOME=$WORK/home/.cache RUSTPG_REPO=0

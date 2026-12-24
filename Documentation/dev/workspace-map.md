@@ -591,7 +591,11 @@ crates/game/src/main.rs game binary: CLI args, window, RUSTPG_AUTOPLAY script ru
 crates/packaging/       AppImage (pinned type2 runtime + squashfs via backhand) and Flatpak bundles
                         (flatpak CLI, or `flatpak-spawn --host` inside a sandbox) from an AppSpec;
                         glibc_needed (ELF version needs); re-exports the engine's icon.rs
-crates/xtask/           `cargo xtask check-version | check-branch | release-notes` (no engine, builds in
+crates/checkout/        a checkout made whole: src/lib.rs (fill = the starter library's files on the example's list,
+                        example_project/.gitignore, put in place as hard links; fill_opened for the game and the
+                        editor; update_list, shared; no dependencies)
+crates/checkout-filled/ the dev-dependency of crates whose tests read example_project: its build script fills it
+crates/xtask/           `cargo xtask check-version | check-branch | fill-example | release-notes` (no engine, builds in
                         seconds) and `cargo xtask-dist` (feature `dist`: toolkit AppImage + Flatpak, Windows
                         zip, macOS app folder + tar to sign on a Mac, the starter library as a pack
                         (rustpg-starter-library-X.Y.Z.rpgpack; also `xtask starter-pack [DIR]`) and `index.ron`
@@ -623,7 +627,9 @@ assets/starter_library/ the editor's starter asset library: a library folder (pr
                         the Library tab takes it as a pack (packspage.rs: *Take the one this editor has*,
                         or *Download it* from the release, checked against its SHA256SUMS)
 example_project/        the example game, plain project files (edit them through the editor / its
-                        AI agent server, see *Example content*)
+                        AI agent server, see *Example content*); its files that are the starter library's are not in
+                        git here but on the list .gitignore, and are filled in (crates/checkout, `cargo xtask fill-example`)
+scripts/fill-example.sh  the filling for scripts that copy or read example_project: call it first
 scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Noto Serif CJK (JP, SC, TC, KR)
                         from the official downloads: static instances, cut to the scripts and characters needed
 scripts/art/props/painted.py  3D models of the props that were painted pictures, from those pictures (pictures/

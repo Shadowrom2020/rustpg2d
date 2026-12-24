@@ -120,6 +120,51 @@ fn starter_library_has_every_example_asset() {
     assert!(wrong.is_empty(), "the starter library is out of date with the example project:\n{}", wrong.join("\n"));
 }
 
+/// The files of the example that are the starter library's are kept in git once, in the library, and are on the example's
+/// list (`example_project/.gitignore`, `rustpg_checkout`), which fills them in: every listed file is in the library and the
+/// same in the example, every file both have (but text) is on the list, and git has no listed file in the example.
+#[test]
+fn the_example_lists_what_it_has_from_the_starter_library() {
+    const MEND: &str = "`cargo xtask fill-example --list` writes the list again";
+    let repo = repo();
+    let filled = rustpg_checkout::fill(&repo).unwrap();
+    assert!(filled.problems().is_empty(), "{}", filled.problems().join("\n"));
+    let list = rustpg_checkout::listed(&repo).unwrap();
+    assert!(list.len() > 1000, "only {} files on the list", list.len());
+    assert!(list.windows(2).all(|w| w[0] < w[1]), "the list is not sorted, or has a file twice: {MEND}");
+    let shared = rustpg_checkout::shared(&repo).unwrap();
+    let missing: Vec<_> = shared.iter().filter(|f| list.binary_search(f).is_err()).collect();
+    assert!(missing.is_empty(), "the starter library has these files of the example too, and they are not on its list: {MEND} (then `git rm --cached` what git has)\n{missing:?}");
+    let more: Vec<_> = list.iter().filter(|f| shared.binary_search(f).is_err()).collect();
+    assert!(more.is_empty(), "these listed files may not be on the list: {MEND}\n{more:?}");
+    // (Outside a git checkout, a source archive, there is nothing to ask.)
+    let Ok(git) = std::process::Command::new("git").arg("-C").arg(&repo).args(["ls-files", "-z", "--", rustpg_checkout::EXAMPLE]).output() else { return };
+    let tracked = String::from_utf8_lossy(&git.stdout).into_owned();
+    let twice: Vec<_> = tracked.split('\0').filter_map(|f| f.strip_prefix("example_project/")).filter(|f| list.iter().any(|l| l == f)).collect();
+    assert!(twice.is_empty(), "git has these files in the example too, and they are the starter library's: `git rm --cached` them\n{twice:?}");
+}
+
+/// A file of the example that is a hard link to the starter library's: what the editor and the game write there (a picture
+/// or model, a definitions file, a map) takes the link's place and leaves the library's file alone.
+#[test]
+fn writing_a_linked_file_leaves_the_librarys_alone() {
+    type Writer = fn(&Path, &[u8]) -> std::io::Result<()>;
+    let writers: [(&str, Writer); 3] =
+        [("files::write_file", |p, b| rustpg_editor_core::files::write_file(p, b)), ("sys::write", rustpg_engine::sys::write), ("sys::write_synced", rustpg_engine::sys::write_synced)];
+    let dir = std::env::temp_dir().join(format!("rustpg-linked-{}", std::process::id()));
+    for (name, write) in writers {
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (library, example) = (dir.join("library.glb"), dir.join("example.glb"));
+        std::fs::write(&library, "the library's").unwrap();
+        std::fs::hard_link(&library, &example).unwrap();
+        write(&example, b"the example's own").unwrap();
+        assert_eq!(std::fs::read_to_string(&example).unwrap(), "the example's own", "{name}");
+        assert_eq!(std::fs::read_to_string(&library).unwrap(), "the library's", "{name} wrote through the link");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Buildings light their windows by themselves at night (`BuildingShape::lit_windows`): no map
 /// of the example and no structure of the example or the starter library has the hand-placed
 /// glow `window_glow` any more (it would glow twice, beside the window). The prop itself stays in

@@ -7,6 +7,7 @@ license.workspace = true
 description = "Everything the R(ust)PG editor knows and does, without a UI: the workspace (project, open maps, library), changes with one undo history, search, problems. The window, the editor script and the agent server work through it."
 
 [dependencies]
+rustpg-checkout.workspace = true
 rustpg-engine = { workspace = true, features = ["schema"] }
 # The asset library, packs, unused assets and exported games.
 rustpg-content.workspace = true
@@ -30,3 +31,7 @@ schemars = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 # The starter library's download and Generate art (Meshy) over HTTPS (rustls: no system TLS library).
 ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+
+[dev-dependencies]
+# The tests read example_project: filled from the starter library before they are built.
+rustpg-checkout-filled.workspace = true

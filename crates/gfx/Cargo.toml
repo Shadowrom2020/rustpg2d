@@ -28,3 +28,7 @@ quad-rand = "0.2"
 # Sound: the mixer, with WAV and Ogg Vorbis decoding (not its default features: the realtime
 # thread priority wants D-Bus).
 kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis", "wav", "pcm"] }
+
+[dev-dependencies]
+# The tests read example_project: filled from the starter library before they are built.
+rustpg-checkout-filled.workspace = true

@@ -204,6 +204,12 @@ pub struct PatrolState {
 /// this layout lacks has a default.
 pub const SAVE_VERSION: u32 = 4;
 
+/// Whether a save with a field nothing reads is refused: in the engine's own tests and with `RUSTPG_STRICT_SAVES=1` (the
+/// tests that play, scripted runs on saves written by hand). The game itself passes over such fields.
+fn strict_saves() -> bool {
+    cfg!(test) || std::env::var_os("RUSTPG_STRICT_SAVES").is_some_and(|v| v == "1")
+}
+
 /// What a roll rolled again by Heroic Inspiration says beside its label in the roll log ("Athletics (heroic inspiration)").
 pub const HEROIC_REROLL: &str = "heroic inspiration";
 
@@ -1510,7 +1516,8 @@ impl WorldState {
         crate::project::ron_text(self)
     }
     /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.45.0) is
-    /// refused with `project::MADE_BEFORE_045`.
+    /// refused with `project::MADE_BEFORE_045`. A field nothing reads is passed over (a newer version's, a mod's);
+    /// where saves are read strictly ([`strict_saves`]) it is an error that names it.
     pub fn from_ron(s: &str) -> anyhow::Result<Self> {
         /// The one field that says which layout it is (the rest is not read: an old save may not fit).
         #[derive(Deserialize)]
@@ -1522,6 +1529,12 @@ impl WorldState {
             anyhow::bail!(crate::project::MADE_BEFORE_045);
         }
         let mut w: WorldState = ron::from_str(s)?;
+        if strict_saves() {
+            let unknown = crate::strict::unknown_fields::<WorldState>(s)?;
+            if !unknown.is_empty() {
+                anyhow::bail!("the save has fields nothing reads (mistyped, or in the wrong part): {}", unknown.join(", "));
+            }
+        }
         let extra = w.story.dialog_log.len().saturating_sub(DIALOG_LOG_MAX);
         w.story.dialog_log.drain(..extra);
         Ok(w)
@@ -1565,10 +1578,19 @@ mod tests {
         let text = w.to_ron().unwrap();
         assert!(text.contains(&format!("version: {SAVE_VERSION}")));
         assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
+        // The other save kept there, a quick save of the whole game, has no field nothing reads either.
+        assert_eq!(WorldState::from_ron(include_str!("../tests/fixtures/saves/save-current.ron")).unwrap().story.vars.len(), 1);
         // Without the layout's number, or with an older one: a save of before 0.45.0, refused.
         for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,"), s.replace(&format!("version: {SAVE_VERSION},"), "version: 3,")] {
             assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         }
+    }
+
+    /// Read strictly (the tests' way), a mistyped field and one in the wrong part are refused by name.
+    #[test]
+    fn a_save_with_fields_nothing_reads_is_refused_in_tests() {
+        let e = WorldState::from_ron("(version: 4, place: (map: \"m\", pos: (0.0, 0.0), facing: Down), flags: [\"seen\"], hero: (helth: 3))").unwrap_err();
+        assert!(e.to_string().ends_with(": flags, hero.helth"), "{e}");
     }
 
     /// The save's layout: a part for each side of the adventure (a place, a clock, the hero…), in this order; what is not

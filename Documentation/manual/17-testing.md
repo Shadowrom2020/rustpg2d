@@ -366,7 +366,8 @@ measures ten seconds. `RUSTPG_VSYNC=0` lets frames come as fast as they can, and
 `RUSTPG_FIXED_STEP=0.0166667` makes every frame take that long whatever the real clock says, so
 a scripted run draws the same frames every time (for comparing pictures). `RUSTPG_OFFSCREEN=WxH`
 draws the game off screen at exactly W x H pixels, without a window (pictures of a window size the
-desktop can't open: `shot` works as usual; since 0.37). `RUSTPG_ARRIVAL_HOLD=SECONDS` keeps the
+desktop can't open: `shot` works as usual; since 0.37), and since 0.45 a scripted run of the editor
+(`RUSTPG_STUDIO_SCRIPT`) the same way. `RUSTPG_ARRIVAL_HOLD=SECONDS` keeps the
 screen black at least that long in every map change (as if the next map took that long to make
 ready), so a scripted run shows the loading sign (`loading_sign=`; since 0.41).
 `RUSTPG_TEXTURE_DETAIL=auto|full|half|quarter` sets the player's *Texture detail* for a run (Options ›
@@ -376,7 +377,8 @@ its pictures are the same every run. `RUSTPG_GFX_INFO=1` makes the game and the 
 draw with, as `[gfx]` lines on the terminal's error output: the graphics card, the backend (`Vulkan` on
 Linux and Windows, `Metal` on macOS: the only ones since 0.42; `WGPU_BACKEND` can't choose another, a
 name that leaves none gets the message that no graphics driver was found), its type and driver, and the
-device's limits. `RUSTPG_LOG=0` keeps the game from writing its log, `RUSTPG_LOG=PATH` writes it to another file: without it
+device's limits. `RUSTPG_STRICT_SAVES=1` refuses a save with a field nothing reads (mistyped, or in the wrong part) and
+names it, for saves written by hand for a test; without it the game passes over such fields (since 0.45). `RUSTPG_LOG=0` keeps the game from writing its log, `RUSTPG_LOG=PATH` writes it to another file: without it
 the game writes what it says into `log.txt` beside its save games (a project run from its folder: `<project>/saves/log.txt`),
 begun anew at each start: the game's name, the engine's version and build, the graphics card, then every message as it comes
 (so a crash leaves them) with its play time and place, and a crash's own message; at most 4 MB (since 0.45; the editor

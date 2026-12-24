@@ -538,7 +538,11 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   from them.
 
 - The editor shares loaded models, item models and texture pictures with its Play tab (`render::shared`, keyed by file stamps): code that
-  writes or deletes a project file the game loads calls `rustpg_engine::render::shared::forget(&path)` after the write.
+  writes or deletes a project file the game loads calls `rustpg_engine::sys::file_changed(&path)` after the write.
+- A game's language, fonts, skin, units, contrast, text size, key bindings, dice and 3D scene are its own (`runtime/look.rs`),
+  in the thread's place only while one of its functions runs: a new public function of `Game` that draws, says a text, asks for
+  a key or what the last frame drew, or rolls dice begins with `let _in = self.put_in_place();`. A test that calls such things
+  from outside holds `let _in = game.put_in_place();`, and seeds with `game.seed(N)` (or `dice::seed` before `Game::new`).
 - Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
   thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model/` asks for a model
   through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).

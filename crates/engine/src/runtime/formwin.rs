@@ -255,6 +255,7 @@ impl Game {
     /// Screen center of a formation button (automated play-throughs): its id (`columns`, `wedge`, `file`, `diamond`,
     /// `own1`, `own2`).
     pub fn formwin_button_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.form_win.as_ref()?;
         let k = form::IDS.iter().position(|i| i.eq_ignore_ascii_case(id.trim()))?;
         Some(layout(screen_width(), screen_height()).buttons[k].center())
@@ -262,6 +263,7 @@ impl Game {
 
     /// Screen center of grid tile `[column, row]` of the open window (automated play-throughs).
     pub fn formwin_tile_pos(&self, col: i32, row: i32) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.form_win.as_ref()?;
         (col.abs() <= form::COLS && (0..form::ROWS).contains(&row)).then(|| layout(screen_width(), screen_height()).tile_rect([col, row]).center())
     }
@@ -269,6 +271,7 @@ impl Game {
     /// The grid tile a member's portrait stands on in the open window: "player" (or "hero") the hero's, else a member's
     /// by name.
     pub fn formwin_member_tile(&self, name: &str) -> Option<(i32, i32)> {
+        let _in = self.put_in_place();
         self.form_win.as_ref()?;
         let hero = name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero");
         let members = self.formwin_members();
@@ -282,6 +285,7 @@ impl Game {
 
     /// Screen center of *Reset* (shown for an own formation) or of the close button: `reset` / `close`.
     pub fn formwin_control_pos(&self, which: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.form_win.as_ref()?;
         let l = layout(screen_width(), screen_height());
         match which {

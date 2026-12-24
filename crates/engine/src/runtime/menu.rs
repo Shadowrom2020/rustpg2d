@@ -530,6 +530,7 @@ impl Game {
 
     /// The scrolled list's counter as the open page shows it, "" without one (tests).
     pub fn menu_counted(&self) -> String {
+        let _in = self.put_in_place();
         self.menu_counter(self.rows().len()).unwrap_or_default()
     }
 
@@ -1149,6 +1150,7 @@ impl Game {
     /// The window's close button was clicked: asks whether to save first while a game is
     /// running; on the title / game over screen the game just exits.
     pub fn request_close(&mut self) {
+        let _in = self.put_in_place();
         if (self.menu.open && self.menu.title) || self.game_over.is_some() {
             self.menu.quit = true;
             return;
@@ -1444,6 +1446,7 @@ impl Game {
     /// Screen position of an Options row's "<" (`prev`), ">" (`next`) or the row itself
     /// (automated play-throughs); `None` unless the Options page is open.
     pub fn option_click_pos(&self, row: usize, part: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let opts = self.page_opts().filter(|o| self.menu.open && row < o.len())?;
         let (_, rects) = self.menu_layout(opts.len());
         let r = *rects.get(row.checked_sub(self.menu.scroll)?)?;

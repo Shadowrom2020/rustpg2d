@@ -350,6 +350,7 @@ impl Game {
     /// Screen center of a party row (automated play-throughs): "player" (or "hero") the hero's, else a member's by
     /// name.
     pub fn party_row_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let hero = name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero");
         self.party_rows()
             .into_iter()

@@ -312,6 +312,7 @@ impl Game {
 
     /// Starts a fade-out; the map switches when the screen is black.
     pub fn transition(&mut self, map: &str, arrival: Arrival) {
+        let _in = self.put_in_place();
         if matches!(self.fade, Fade::Out { .. }) || self.leaving.is_some() {
             return;
         }

@@ -145,6 +145,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   took the keyboard away from the text.
 
 ### Changed
+- **The title screen's and the dialog box's previews show beside a running game:** they no longer wait until the game in the
+  Play tab ends. Each game in the editor has its own skin, fonts, language, keys and dice.
 - **Breaking:** projects, project files, maps, save games and packs written before 0.45.0 no longer load: the editor and the game refuse them with
   one message (*This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.*) and leave
   the file as it is. There is no converter; such a project stays with the version that made it. The formats change once for all of

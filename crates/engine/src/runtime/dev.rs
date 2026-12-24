@@ -182,6 +182,7 @@ impl Game {
 
     /// Runs one console line (also the autoplay command `console LINE`).
     pub fn console_command(&mut self, line: &str) {
+        let _in = self.put_in_place();
         let line = line.trim();
         if !self.dev.on || line.is_empty() {
             return;
@@ -394,6 +395,7 @@ impl Game {
     /// scripts keep running), then those met while they were read and run (`file.rhai: … (line
     /// N, position M)`, `calling f(): … (line N, …)`).
     pub fn script_errors(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.dev.reload_errors.iter().chain(&self.scripts.errors).cloned().collect()
     }
 

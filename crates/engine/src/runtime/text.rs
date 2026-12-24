@@ -34,7 +34,7 @@ struct Face {
 
 /// The fonts the game draws with.
 #[derive(Default)]
-struct FontSet {
+pub(super) struct FontSet {
     faces: Vec<Face>,
     /// Per role (`Role::ALL` order): the faces tried in order; `gfx`'s ProggyClean comes after.
     chains: [Vec<usize>; 6],
@@ -47,7 +47,7 @@ thread_local! {
     static ROLE: Cell<Role> = const { Cell::new(Role::Ui) };
 }
 
-/// The thread's font set. The main thread's is never dropped: at exit its locals go after the
+/// The font set in place on the thread (a game's own while it runs, `look.rs`). The main thread's is never dropped: at exit its locals go after the
 /// window has closed (macroquad's graphics context then; freeing a font's texture crashed the game,
 /// and the system frees it anyway). Another thread's (a test's) goes with it: its textures held
 /// the graphics device until the process exited, where the NVIDIA driver, still compiling a
@@ -138,10 +138,9 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     SET.with(|s| *s.borrow_mut() = set);
 }
 
-/// Lets go of the fonts (their glyphs' pictures on the graphics device; [`super::release_graphics`]).
-/// Drawing text afterwards needs [`install`] again.
-pub(crate) fn release() {
-    SET.with(|s| *s.borrow_mut() = FontSet::default());
+/// Puts `fonts` in place on this thread and those that were there into `fonts`.
+pub(super) fn exchange(fonts: &mut FontSet) {
+    SET.with(|s| std::mem::swap(&mut *s.borrow_mut(), fonts));
 }
 
 /// The lettering of maps built into the engine: IM FELL English Italic by Igino Marini (SIL Open

@@ -180,6 +180,7 @@ impl Game {
 
     /// The rows of the open crafting window as they are called (tests).
     pub fn crafting_rows(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         let all = self.crafting_recipes();
         all.iter().map(|r| self.recipe_name(r, &all)).collect()
     }
@@ -282,6 +283,7 @@ impl Game {
 
     /// Screen position of recipe row `k`'s *Make* button (for automated play-throughs).
     pub fn crafting_button_pos(&self, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let vis = k.checked_sub(self.crafting.list.scroll).filter(|v| *v < ROWS)?;
         (k < self.crafting_recipes().len()).then(|| button_rect(row_rect(layout().list, vis)).center())
     }

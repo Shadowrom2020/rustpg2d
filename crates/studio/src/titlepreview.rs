@@ -3,9 +3,8 @@
 //! project's settings (unsaved ones too) half a second after the last change. It plays no
 //! sound and takes no keys; the pointer's hover reaches it, so the menu's highlight shows.
 //!
-//! The engine keeps the UI skin, the project's fonts and the language in globals that a game
-//! installs when it is made (`runtime::skin`, `runtime::text`, `lang`): a preview made while the
-//! Play tab's game runs would change that game's look. So the preview waits while one runs.
+//! Its look (skin, fonts, language), keys and dice are its own (the engine's `runtime::look`): the
+//! game in the Play tab may run beside it.
 
 use std::time::Instant;
 
@@ -65,12 +64,6 @@ impl Debounce {
     pub fn waiting(&self) -> bool {
         self.seen != self.built
     }
-
-    /// Made again with the next look, whatever changed (another project, the Play tab's game
-    /// that changed the engine's look).
-    pub fn forget(&mut self) {
-        self.built.clear();
-    }
 }
 
 #[derive(Default)]
@@ -93,18 +86,13 @@ pub struct TitlePreview {
     /// When it was last drawn (the page in view), and the size it was drawn at (points).
     drawn: Option<Instant>,
     shown: (f32, f32),
-    /// The Play tab's game held it back the last time it was looked at.
-    held_back: bool,
 }
 
 impl TitlePreview {
-    /// `shown|hidden|held|waiting WxH rebuilt=N live=L ms=M` for the script (`held`: a game runs
-    /// in the Play tab).
+    /// `shown|hidden|waiting WxH rebuilt=N live=L ms=M` for the script.
     pub fn status(&self) -> String {
         let state = if self.drawn.is_none_or(|t| t.elapsed().as_secs_f64() > 0.5) {
             "hidden"
-        } else if self.held_back {
-            "held"
         } else if self.debounce.waiting() || self.game.is_none() {
             "waiting"
         } else {
@@ -114,9 +102,8 @@ impl TitlePreview {
         format!("{state} {:.0}x{:.0} rebuilt={} live={} ms={:.0}{error}", self.shown.0, self.shown.1, self.rebuilt, self.live, self.last_ms)
     }
 
-    /// The preview with a line under it. `playing`: a game runs in the Play tab (true: the
-    /// preview waits, and `*stop` is set when *Stop that game* is clicked).
-    pub fn show(&mut self, ui: &mut egui::Ui, ws: &editor_core::Workspace, rs: Option<&eframe::egui_wgpu::RenderState>, playing: bool, stop: &mut bool) {
+    /// The preview with a line under it.
+    pub fn show(&mut self, ui: &mut egui::Ui, ws: &editor_core::Workspace, rs: Option<&eframe::egui_wgpu::RenderState>) {
         self.drawn = Some(Instant::now());
         let width = ui.available_width().clamp(200.0, 640.0);
         let size = egui::vec2(width, width * SIZE.1 as f32 / SIZE.0 as f32);
@@ -127,22 +114,6 @@ impl TitlePreview {
             self.drawn = Some(Instant::now());
             self.shown = (size.x, size.y);
         }
-        if playing {
-            if !self.held_back {
-                // (That game's look replaces the preview's: it is made again afterwards.)
-                self.held_back = true;
-                self.debounce.forget();
-            }
-            ui.horizontal_wrapped(|ui| {
-                ui.weak("The preview waits while the game runs in the Play tab (both would share the game's look, its fonts and language).");
-                if ui.button("Stop that game").on_hover_text("Ends the game in the Play tab; the preview shows here").clicked() {
-                    *stop = true;
-                }
-            });
-            ui.add_space(6.0);
-            return;
-        }
-        self.held_back = false;
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
         response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, "The title screen's preview"));
         let Some(rs) = rs else {
@@ -243,9 +214,6 @@ mod tests {
         assert!(!d.due("c", 4.1));
         assert!(!d.waiting());
         assert!(!d.due("c", 5.0));
-        // Forgotten (the Play tab's game ran): made at the next look.
-        d.forget();
-        assert!(d.due("c", 6.0));
     }
 
     #[test]

@@ -132,6 +132,7 @@ impl Game {
     /// has it (the strict SRD); a known caster or a wizard adds it to what it knows. Returns
     /// false if it can't be learned.
     pub fn learn_spell(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         let Some(d) = self.project.db.spell(id).cloned() else {
             eprintln!("[game] unknown spell '{id}'");
             return false;
@@ -154,6 +155,7 @@ impl Game {
     /// Casts a spell outside a fight (the Spells tab, the action bar's Cast, `cast_spell`); a heal with
     /// companions around asks whom first. Returns true when it was cast (or the choice opened).
     pub fn cast_spell(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         self.cast_spell_at(id, None)
     }
 
@@ -739,6 +741,7 @@ impl Game {
     /// a curse's ("Cursed: NAME"), else the boon's short badge. The one who acts: the hero, or a member walked alone
     /// (0.44: its own conditions, kept across maps and saves).
     pub fn sheet_conditions(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         // (The magical contagions whose effects show, by their names: the HUD has only their badge.)
         let sick = self.diseases_of(self.actor()).iter().filter(|d| d.sick).filter_map(|d| self.project.db.disease(&d.id));
         let sick: Vec<String> = sick.map(|d| crate::lang::tr_ui("Contagion: {}").replacen("{}", &crate::lang::tr(&d.name), 1)).collect();
@@ -759,6 +762,7 @@ impl Game {
     /// What the Spells tab offers for spell `id` beside *Cast*: *Prepare (P)* / *Unprepare (P)*,
     /// `None` for a spell always prepared (a subclass's, a feat's, a species') or one nothing prepares.
     pub fn spell_prepare_button(&self, id: &str) -> Option<&'static str> {
+        let _in = self.put_in_place();
         let who = self.actor();
         let level = self.project.db.spell(id)?.level;
         if self.prepare_max(who) == 0 || level == 0 || self.always_prepared(who).iter().any(|s| s == id) {
@@ -1101,11 +1105,13 @@ impl Game {
 
     /// The names of the character sheet's features and traits (for tests).
     pub fn sheet_feature_names(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.sheet_features().into_iter().map(|(name, _)| name).collect()
     }
 
     /// What the character sheet says of its feature, trait or feat of that name (for tests).
     pub fn sheet_feature_text(&self, name: &str) -> Option<String> {
+        let _in = self.put_in_place();
         self.sheet_features().into_iter().find_map(|(n, text)| (n == name).then_some(text))
     }
 
@@ -1120,6 +1126,7 @@ impl Game {
 
     /// For automated play-throughs.
     pub fn skills_status(&self) -> String {
+        let _in = self.put_in_place();
         // (The character window's Sheet / Spells selections: `listsel=feature:K/ROWS,spell:K/ROWS`.)
         format!(
             "spells={:?} {} spellbook={} light={} aiming={:?} listsel=feature:{}/{},spell:{}/{}",

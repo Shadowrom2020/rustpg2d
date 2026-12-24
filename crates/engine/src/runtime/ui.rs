@@ -155,6 +155,24 @@ thread_local! {
     static TEXT_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
 
+/// How the player of a game reads (Options › Accessibility).
+pub(super) struct Reading {
+    contrast: bool,
+    text_scale: f32,
+}
+
+impl Default for Reading {
+    fn default() -> Reading {
+        Reading { contrast: false, text_scale: 1.0 }
+    }
+}
+
+/// Puts `r` in place on this thread and what was there into `r` (`look.rs`).
+pub(super) fn exchange(r: &mut Reading) {
+    r.contrast = CONTRAST.replace(r.contrast);
+    r.text_scale = TEXT_SCALE.replace(r.text_scale);
+}
+
 /// Switches the high-contrast look of panels, toasts and captions.
 pub(super) fn set_contrast(on: bool) {
     CONTRAST.with(|c| c.set(on));

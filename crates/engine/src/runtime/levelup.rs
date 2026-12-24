@@ -587,6 +587,7 @@ impl Game {
     /// `levelup` alone takes the first options, as do the rows of features not given and those a
     /// feature given lacks values for.
     pub fn levelup_command(&mut self, line: &str) -> String {
+        let _in = self.put_in_place();
         let Some(p) = self.world.levelups.first().cloned() else { return "no level-up".into() };
         let mut chosen: std::collections::BTreeMap<String, Vec<String>> = Default::default();
         let words: Vec<&str> = line.split_whitespace().collect();
@@ -640,6 +641,7 @@ impl Game {
     /// The open level-up window's line about the level's features the game doesn't play out (None: it has none, or no
     /// window is open); for tests.
     pub fn levelup_story_line(&self) -> Option<String> {
+        let _in = self.put_in_place();
         self.levelup.as_ref()?;
         let (_, c, hc, level) = self.levelup_window_rows(self.world.levelups.first()?)?;
         story_line(&c, &level_features(&c, &hc, level))

@@ -407,9 +407,19 @@ struct Live {
     left: f32,
 }
 
+/// The swinging cloth of a game's figures, by owner and piece.
+#[derive(Default)]
+pub struct Cloth(HashMap<(u64, u64), Live>);
+
+/// Puts `c` in place on this thread and the cloth that was there into `c`: each game has its own
+/// (`runtime::look`), the hero of one is not the hero of another.
+pub fn exchange(c: &mut Cloth) {
+    LIVE.with_borrow_mut(|l| std::mem::swap(l, c));
+}
+
 thread_local! {
     static OWNER: Cell<Option<u64>> = const { Cell::new(None) };
-    static LIVE: RefCell<HashMap<(u64, u64), Live>> = RefCell::new(HashMap::new());
+    static LIVE: RefCell<Cloth> = RefCell::new(Cloth::default());
     static STEPS: Cell<u64> = const { Cell::new(0) };
 }
 
@@ -435,12 +445,12 @@ pub fn current_owner() -> Option<u64> {
 
 /// Forgets the chains of figures not drawn since `now - FORGET` (seconds of the frame clock).
 pub fn forget_old(now: f32) {
-    LIVE.with(|l| l.borrow_mut().retain(|_, s| now - s.time <= FORGET && s.time <= now));
+    LIVE.with(|l| l.borrow_mut().0.retain(|_, s| now - s.time <= FORGET && s.time <= now));
 }
 
 /// Figures whose chains are kept, and steps simulated in all (`status`).
 pub fn counts() -> (usize, u64) {
-    (LIVE.with(|l| l.borrow().len()), STEPS.with(|s| s.get()))
+    (LIVE.with(|l| l.borrow().0.len()), STEPS.with(|s| s.get()))
 }
 
 fn wrap(a: f32) -> f32 {
@@ -460,7 +470,7 @@ pub fn live_bones(owner: u64, piece: u64, pose: &PoseSway, m: Mat4, ground: f32,
     let points = LIVE.with(|l| {
         let mut l = l.borrow_mut();
         let fresh = |sim: Sim| Live { sim, kin: kin.clone(), caps: caps.clone(), yaw: pose.yaw, mirrored, time: now, left: 0.0 };
-        let s = l.entry((owner, piece)).or_insert_with(|| fresh(Sim::at(&map(&pose.settled()))));
+        let s = l.0.entry((owner, piece)).or_insert_with(|| fresh(Sim::at(&map(&pose.settled()))));
         let same_shape = s.kin.len() == kin.len() && s.kin.iter().zip(&kin).all(|(a, b)| a.len() == b.len());
         let jumped = !same_shape || s.kin.iter().zip(&kin).any(|(a, b)| a[0].distance(b[0]) > JUMP * height);
         if jumped || now - s.time > FORGET || now < s.time || s.mirrored != mirrored {

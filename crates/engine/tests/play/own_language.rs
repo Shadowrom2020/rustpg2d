@@ -20,6 +20,8 @@ fn a_game_written_in_german_has_german_menus() {
     project.config.language = "de".into();
     project.config.languages.clear();
     let mut game = Game::new(project, StartOptions { title: false, ..Default::default() }).expect("the game starts");
+    // (What the test asks the engine for itself, a text in its language, is this game's.)
+    let _in = game.put_in_place();
     frames(&mut game, 2);
     assert_eq!(field(&game, "lang"), "de");
     // The runtime's texts in the game's language, its units metric.

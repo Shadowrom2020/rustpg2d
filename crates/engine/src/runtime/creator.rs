@@ -965,6 +965,7 @@ impl Game {
 
     /// Screen position of the starter store's filter tab `id` (for automated play-throughs).
     pub fn creator_tab_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let c = self.creator.as_ref().filter(|c| c.page == Page::Store)?;
         self.creator_store_tab_rects(c).into_iter().find(|(t, _)| t.id() == id).map(|(_, r)| r.center())
     }
@@ -1901,6 +1902,7 @@ impl Game {
     /// Screen position of the background's increase of ability `id` (`str` …) on the creator's
     /// background page (for automated play-throughs): None when it can't take one.
     pub fn creator_increase_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let c = self.creator.as_ref().filter(|c| c.page == Page::Background)?;
         let a = Ability::parse(id)?;
         self.creator_background(c).filter(|b| b.ability_scores.iter().take(3).any(|x| *x == a))?;

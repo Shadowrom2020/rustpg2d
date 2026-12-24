@@ -511,6 +511,7 @@ impl Game {
 
     /// Autoplay `attune ITEM`, `unattune ITEM`, `use ITEM`, `equip ITEM`: what happened.
     pub fn item_command(&mut self, cmd: &str, item: &str) -> String {
+        let _in = self.put_in_place();
         match cmd {
             "attune" => match self.attune(Who::HERO, item) {
                 Ok(()) => "ok".into(),

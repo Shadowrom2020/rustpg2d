@@ -87,6 +87,7 @@ pub struct Pointed {
 impl Game {
     /// Debug description of the current order.
     pub fn order_debug(&self) -> String {
+        let _in = self.put_in_place();
         match &self.order {
             Some(o) => format!("{:?} path={} cd={:.2}", o.goal, o.path.len(), self.combat.cooldown),
             None => "none".into(),
@@ -332,7 +333,7 @@ impl Game {
     /// How surely screen point `s` is on character `i` as it was drawn last frame: 2 on the middle of the box round its
     /// pose, 1 on the box (its reach: an arm, a held weapon), 0 beside or above it. None when it wasn't drawn.
     fn on_figure(&self, i: usize, s: Vec2) -> Option<u8> {
-        let (lo, hi) = crate::render::scene3d::drawn_figure(self.loaded.entities[i].body.pos)?.0;
+        let (lo, hi) = self.figure_drawn(self.loaded.entities[i].body.pos)?.0;
         let v = self.view();
         let holds = |k: f32| {
             let (c, half) = ((lo + hi) / 2.0, (hi - lo) / 2.0 * vec3(k, 1.0, k));
@@ -351,7 +352,7 @@ impl Game {
     /// beside the upright box others are found in.
     fn lies_under(&self, i: usize, s: Vec2) -> bool {
         let e = &self.loaded.entities[i];
-        e.kind == EntityKind::Character && crate::render::scene3d::drawn_figure(e.body.pos).is_some_and(|(_, lying)| lying) && self.on_figure(i, s).is_some_and(|on| on > 0)
+        e.kind == EntityKind::Character && self.figure_drawn(e.body.pos).is_some_and(|(_, lying)| lying) && self.on_figure(i, s).is_some_and(|on| on > 0)
     }
 
     /// Which of two characters found under screen point `s` the pointer is really on (each is found in a tile-sized box,
@@ -380,6 +381,7 @@ impl Game {
     /// What stands under the pointer on the map being played: for an editor showing the game,
     /// where a click on a character or a prop opens what it is.
     pub fn thing_under_pointer(&self) -> Option<Pointed> {
+        let _in = self.put_in_place();
         let e = &self.loaded.entities[self.entity_under(self.mouse_world())?];
         Some(Pointed { map: self.loaded.map.name.clone(), kind: e.kind, def: e.def.clone(), name: e.name.clone(), uid: e.uid })
     }

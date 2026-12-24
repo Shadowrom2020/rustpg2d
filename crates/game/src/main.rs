@@ -246,6 +246,8 @@ async fn game_main() {
     rustpg_engine::perf::say(&format!("load loop_start ms={:.1}", rustpg_engine::perf::since_start_ms()));
     loop {
         if let Some(a) = &mut auto {
+            // (What the words ask the engine for beside the game's own functions is this game's.)
+            let _in = game.put_in_place();
             if !a.step(&game) {
                 break;
             }
@@ -278,11 +280,7 @@ async fn game_main() {
             for (cmd, id) in std::mem::take(&mut a.skill_cmds) {
                 match cmd.as_str() {
                     // (Both of the game's random numbers: the dice, and those of loot, where monsters stand, who wanders where.)
-                    "seed" => {
-                        let n = id.trim().parse().unwrap_or(1);
-                        rustpg_engine::srd::dice::seed(n);
-                        rustpg_engine::gfx::rand::srand(n);
-                    }
+                    "seed" => game.seed(id.trim().parse().unwrap_or(1)),
                     "call" => game.run_script(&id),
                     // encounters always|never|rolled: encounters on the way of a world map's journeys
                     "encounters" => game.set_road_encounters(match id.as_str() {

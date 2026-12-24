@@ -543,6 +543,7 @@ impl Game {
     /// Screen position of a map screen button ("close", "zoomin", "zoomout", "center") for
     /// automated play-throughs; `None` while the map screen is closed.
     pub fn world_map_button_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let b = match name {
             "close" => Button::Close,
             "zoomin" => Button::ZoomIn,

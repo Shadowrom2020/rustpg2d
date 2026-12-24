@@ -287,6 +287,8 @@ fn the_hero_and_a_member_do_the_same_things() {
     }
     let tmp = Scratch::new("twins");
     let Room { mut game, sick, well } = room(&tmp, "", &[]);
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     let g = &mut game;
     frames(g, 5);
     compare(g, "the start", Default::default(), &[]);
@@ -419,6 +421,8 @@ fn an_item_for_one_race_asks_for_the_race_of_whoever_attunes() {
     for (race, attuned) in [("elf", "test-ring"), ("", "")] {
         let tmp = Scratch::new("twinrace");
         let Room { mut game, .. } = room(&tmp, race, &["elf"]);
+        // (What the test asks the engine for itself, the dice above all, is this game's.)
+        let _in = game.put_in_place();
         let g = &mut game;
         frames(g, 5);
         each(g, 1, |g, who| {
@@ -504,6 +508,8 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
             m.entities.push(e);
         }
     });
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     let g = &mut game;
     frames(g, 5);
     let give = |g: &mut Game, item: &str, n: u32| {

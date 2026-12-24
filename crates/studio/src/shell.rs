@@ -2002,7 +2002,7 @@ impl Shell {
             let mut viewer = self.viewer(rs, &mut asks, None);
             DockArea::new(&mut dock).style(style.clone()).show_inside(ui, &mut viewer);
             // (A line of talk being written, in the game's own dialog box where the sheet asked.)
-            crate::dialogpreview::paint(&ctx, rs, &self.ws, self.play.is_some());
+            crate::dialogpreview::paint(&ctx, rs, &self.ws);
         }
         // A tab let go outside the main window: where it was let go (another window, or a new one).
         if let (Some((tab, None)), Some(at)) = (&dragged, released_outside(&ctx)) {
@@ -2064,7 +2064,7 @@ impl Shell {
                     let mut viewer = self.viewer(rs, &mut asks, Some(w.id));
                     DockArea::new(&mut w.dock).id(egui::Id::unique(("torn off dock", w.id))).style(style.clone()).show_inside(ui, &mut viewer);
                 });
-                crate::dialogpreview::paint(&wctx, rs, &self.ws, self.play.is_some());
+                crate::dialogpreview::paint(&wctx, rs, &self.ws);
                 if let (Some((tab, Some(from))), Some(at)) = (&dragged, released_outside(&wctx)) {
                     if *from == w.id {
                         dropped = Some((tab.clone(), Some(w.id), at));

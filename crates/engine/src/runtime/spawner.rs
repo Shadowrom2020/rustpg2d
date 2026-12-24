@@ -316,10 +316,11 @@ impl Game {
     /// and its head as they were drawn (someone lying in a bed is drawn off their tile) that lands on it; its tile when
     /// none does.
     pub fn talkto_point(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let (x, y) = self.named_entity_tile(name)?;
         let tile = self.tile_to_screen(x, y);
         let e = self.loaded.entities.iter().find(|e| e.active && e.name == name)?;
-        let drawn = crate::render::scene3d::drawn_figure(e.body.pos).map(|((lo, hi), _)| {
+        let drawn = self.figure_drawn(e.body.pos).map(|((lo, hi), _)| {
             let c = (lo + hi) / 2.0;
             [c.y, lo.y * 0.2 + hi.y * 0.8].map(|h| self.view().above(vec2(c.x, c.z), h * crate::render::iso::HEIGHT))
         });
@@ -329,6 +330,7 @@ impl Game {
     /// What a right-click at screen point `p` lands on when it isn't the character placed as `name` (autoplay `talkto`):
     /// something else, the interface, or nothing of the screen. None: on them.
     pub fn talkto_misses(&self, name: &str, p: Vec2) -> Option<String> {
+        let _in = self.put_in_place();
         if p.x < 0.0 || p.y < 0.0 || p.x > screen_width() || p.y > screen_height() {
             return Some("is off the screen".into());
         }

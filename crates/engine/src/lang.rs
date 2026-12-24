@@ -266,9 +266,23 @@ impl Translations {
 }
 
 thread_local! {
+    /// The language in place: the game's while it runs (`runtime::look`), else none (English).
     static CURRENT: RefCell<Option<Rc<Translations>>> = const { RefCell::new(None) };
     /// The units runtime texts show ([`set_units`]): metric when true.
     static METRIC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The language a game speaks and the units it shows.
+#[derive(Default)]
+pub struct Spoken {
+    texts: Option<Rc<Translations>>,
+    metric: bool,
+}
+
+/// Puts `s` in place on this thread and what was spoken there into `s`.
+pub fn exchange(s: &mut Spoken) {
+    CURRENT.with_borrow_mut(|c| std::mem::swap(c, &mut s.texts));
+    s.metric = METRIC.replace(s.metric);
 }
 
 /// Whether the language `code` shows metric units: what its file (`project`, a project's

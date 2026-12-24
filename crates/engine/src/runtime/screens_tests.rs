@@ -375,6 +375,7 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
     }
     gfx::time::set_fixed_step(Some(0.05));
     let mut g = room();
+    let _in = g.put_in_place();
     let g = &mut g;
     let every: Vec<&str> = ASKED.iter().chain(&IN_PLAY).copied().collect();
 

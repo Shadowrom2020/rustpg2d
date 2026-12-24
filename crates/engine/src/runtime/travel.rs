@@ -827,6 +827,7 @@ impl Game {
     /// The help line at the travel screen's foot: none while an event on the way runs (its dialog
     /// is over the screen, and the keys answer it).
     pub fn travel_hint(&self) -> Option<&'static str> {
+        let _in = self.put_in_place();
         if self.travel.as_ref().is_none_or(|t| t.cover != Cover::None) || self.road_event_running() {
             None
         } else if self.world.journey.is_some() {
@@ -1055,12 +1056,14 @@ impl Game {
 
     /// Screen position of a known place on the open travel screen (autoplay `travelclick ID`).
     pub fn travel_place_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.travel_places().into_iter().find(|(p, _)| p == id).map(|(_, at)| at)
     }
 
     /// Screen position of the travel screen's buttons, "travel" and "close", and of a way's row,
     /// "way:ID" (`way:foot`, `way:own:boat`, `way:passage:ship`) (autoplay `travelclick …`).
     pub fn travel_button_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.travel.as_ref()?;
         match name {
             "travel" => Some(travel_button_rect().center()),

@@ -235,6 +235,7 @@ impl Game {
     /// For automated play-throughs: is the minigame in state `what` right now? "bite" (fishing),
     /// "reel_low" (tension below 0.6).
     pub fn minigame_probe(&self, what: &str) -> bool {
+        let _in = self.put_in_place();
         let Some(m) = self.minigame.as_ref().filter(|m| m.done.is_none()) else { return false };
         match (&m.game, what) {
             (Kind::Fishing(f), "bite") => matches!(f.phase, FishPhase::Bite(_)),

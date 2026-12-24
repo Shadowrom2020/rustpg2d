@@ -615,9 +615,8 @@ the settings as they are, saved or not). What the title reads while it is drawn 
 the logo and its place, the entries, the menu's side and panel, the darkening, the game's name.
 Another background (a map, its tile or hour, a picture), skin or font makes the preview again half
 a second after the last change (on the example that takes one to three seconds in a debug build).
-It plays no sound and takes no keys; the pointer lights up the row under it. While a game runs in
-the Play tab the preview waits (both would share the game's look, fonts and language): *Stop that
-game* ends it.
+It plays no sound and takes no keys; the pointer lights up the row under it. It shows beside a game
+running in the Play tab too: each has its own look, fonts and language.
 
 - **Background**: *A map* (empty = the start map) with the tile the **camera** looks at, the
   **hour** it shows (the clock stands still there) and **Drift** (the camera wanders slowly), or *A

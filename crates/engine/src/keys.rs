@@ -521,9 +521,22 @@ impl Act {
     }
 }
 
-thread_local! {
+/// The keys of a game: the player's bindings and the plugins'.
+#[derive(Default)]
+pub struct Keys {
     /// Keys the player bound instead of the defaults (Options › Controls).
-    static BINDINGS: RefCell<std::collections::HashMap<Act, Vec<KeyCode>>> = RefCell::new(Default::default());
+    bound: std::collections::HashMap<Act, Vec<KeyCode>>,
+    plugins: PluginKeys,
+}
+
+thread_local! {
+    /// The keys in place: the game's while it runs (`runtime::look`), else the defaults.
+    static KEYS: RefCell<Keys> = RefCell::new(Keys::default());
+}
+
+/// Puts `k` in place on this thread and the keys that were there into `k`.
+pub fn exchange(k: &mut Keys) {
+    KEYS.with_borrow_mut(|now| std::mem::swap(now, k));
 }
 
 /// The keys that trigger `a` now.
@@ -533,7 +546,7 @@ pub fn keys_of(a: Act) -> Vec<KeyCode> {
 
 /// Runs `f` on the keys bound to `a` without copying them (every frame asks for many actions).
 fn with_keys<R>(a: Act, f: impl FnOnce(&[KeyCode]) -> R) -> R {
-    BINDINGS.with(|b| match b.borrow().get(&a) {
+    KEYS.with_borrow(|now| match now.bound.get(&a) {
         Some(k) => f(k),
         None => f(a.default_keys()),
     })
@@ -549,7 +562,7 @@ pub fn set_bindings(keys: &std::collections::BTreeMap<String, Vec<String>>) {
             Some((a, names.iter().filter_map(|n| key_from_name(n)).collect::<Vec<_>>()))
         })
         .collect();
-    BINDINGS.with(|b| *b.borrow_mut() = map);
+    KEYS.with_borrow_mut(|now| now.bound = map);
 }
 
 /// Key names for `settings.keys` from a binding table (only actions that differ from the defaults).
@@ -774,40 +787,36 @@ struct PluginKeys {
     place: u8,
 }
 
-thread_local! {
-    static PLUGIN_KEYS: RefCell<PluginKeys> = RefCell::new(PluginKeys::default());
-}
-
 /// The keys the game's plugins bind (when the game starts).
 pub fn set_plugin_keys(keys: &[crate::plugins::PluginKey]) {
-    PLUGIN_KEYS.with(|p| p.borrow_mut().keys = keys.iter().map(|k| (k.clone(), Chord::parse(&k.key))).collect());
+    KEYS.with_borrow_mut(|now| now.plugins.keys = keys.iter().map(|k| (k.clone(), Chord::parse(&k.key))).collect());
 }
 
 /// Applies the player's choices for plugins' keys (`settings.plugin_keys`: id -> chord, "" =
 /// none); unknown chords are ignored.
 pub fn set_plugin_bindings(chosen: &std::collections::BTreeMap<String, String>) {
     let map = chosen.iter().filter(|(_, c)| c.trim().is_empty() || Chord::parse(c).is_some()).map(|(id, c)| (id.clone(), Chord::parse(c))).collect();
-    PLUGIN_KEYS.with(|p| p.borrow_mut().chosen = map);
+    KEYS.with_borrow_mut(|now| now.plugins.chosen = map);
 }
 
 /// Where the player is now ([`place`]): plugins' keys count by it.
 pub fn set_plugin_place(at: u8) {
-    PLUGIN_KEYS.with(|p| p.borrow_mut().place = at);
+    KEYS.with_borrow_mut(|now| now.plugins.place = at);
 }
 
 pub fn plugin_place() -> u8 {
-    PLUGIN_KEYS.with(|p| p.borrow().place)
+    KEYS.with_borrow(|now| now.plugins.place)
 }
 
 /// The game's plugin keys, in order.
 pub fn plugin_keys() -> Vec<crate::plugins::PluginKey> {
-    PLUGIN_KEYS.with(|p| p.borrow().keys.iter().map(|(k, _)| k.clone()).collect())
+    KEYS.with_borrow(|now| now.plugins.keys.iter().map(|(k, _)| k.clone()).collect())
 }
 
 /// The key of a plugin's binding now (the player's choice, else the game's default).
 pub fn plugin_chord(id: &str) -> Option<Chord> {
-    PLUGIN_KEYS.with(|p| {
-        let p = p.borrow();
+    KEYS.with_borrow(|now| {
+        let p = &now.plugins;
         match p.chosen.get(id) {
             Some(c) => *c,
             None => p.keys.iter().find(|(k, _)| k.id() == id).and_then(|(_, c)| *c),
@@ -818,8 +827,8 @@ pub fn plugin_chord(id: &str) -> Option<Chord> {
 /// The player's choices for `settings.plugin_keys` from a table of id -> chord (only those that
 /// differ from the game's defaults).
 pub fn plugin_binding_names(table: &std::collections::BTreeMap<String, Option<Chord>>) -> std::collections::BTreeMap<String, String> {
-    PLUGIN_KEYS.with(|p| {
-        let p = p.borrow();
+    KEYS.with_borrow(|now| {
+        let p = &now.plugins;
         table
             .iter()
             .filter(|(id, c)| p.keys.iter().find(|(k, _)| &k.id() == *id).is_some_and(|(_, d)| d != *c))
@@ -836,9 +845,9 @@ fn resolve(p: &PluginKeys, name: &str) -> Option<usize> {
 
 /// `plugin_key_down(name)`: the binding's key is held and counts where the player is.
 pub fn plugin_key_down(name: &str) -> bool {
-    let found = PLUGIN_KEYS.with(|p| {
-        let p = p.borrow();
-        resolve(&p, name).map(|i| (p.keys[i].0.id(), p.keys[i].0.def.when, p.place))
+    let found = KEYS.with_borrow(|now| {
+        let p = &now.plugins;
+        resolve(p, name).map(|i| (p.keys[i].0.id(), p.keys[i].0.def.when, p.place))
     });
     found.is_some_and(|(id, when, at)| counts(when, at) && plugin_chord(&id).is_some_and(|c| c.down()))
 }
@@ -846,9 +855,9 @@ pub fn plugin_key_down(name: &str) -> bool {
 /// `plugin_key_label(name)`: what the binding's key is called now (`N`, `Alt+Q`); "" when it has
 /// none or there is no such binding.
 pub fn plugin_key_label(name: &str) -> String {
-    let id = PLUGIN_KEYS.with(|p| {
-        let p = p.borrow();
-        resolve(&p, name).map(|i| p.keys[i].0.id())
+    let id = KEYS.with_borrow(|now| {
+        let p = &now.plugins;
+        resolve(p, name).map(|i| p.keys[i].0.id())
     });
     id.and_then(|id| plugin_chord(&id)).map_or(String::new(), |c| c.label())
 }
@@ -880,7 +889,7 @@ fn clashes_with(
 /// What plugin key `id` clashes with now (the Controls page).
 pub fn plugin_conflicts(id: &str) -> Vec<Clash> {
     let Some(chord) = plugin_chord(id) else { return Vec::new() };
-    let keys = PLUGIN_KEYS.with(|p| p.borrow().keys.clone());
+    let keys = KEYS.with_borrow(|now| now.plugins.keys.clone());
     let Some(places) = keys.iter().find(|(k, _)| k.id() == id).map(|(k, _)| when_places(k.def.when)) else { return Vec::new() };
     clashes_with(id, chord, places, &keys, &keys_of, &|id, _| plugin_chord(id))
 }

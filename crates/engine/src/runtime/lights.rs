@@ -306,11 +306,13 @@ impl Game {
 
     /// Sets the time of day (automated play-throughs, debugging).
     pub fn set_hour(&mut self, hour: f32) {
+        let _in = self.put_in_place();
         self.world.hour = hour.rem_euclid(24.0);
     }
 
     /// "Hh:mm" of the in-game clock.
     pub fn clock_text(&self) -> String {
+        let _in = self.put_in_place();
         crate::entity::hour_text(self.world.hour)
     }
 

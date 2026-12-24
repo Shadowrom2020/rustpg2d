@@ -44,6 +44,7 @@ impl Game {
     /// Screen position of a HUD button ("window" - also "character", "bag", "skills" - or
     /// "map") for automated play-throughs.
     pub fn hud_button_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let want = if name == "map" { HudButton::Map } else { HudButton::Window };
         self.hud_buttons().into_iter().find(|(b, _)| *b == want).map(|(_, r)| r.center())
     }

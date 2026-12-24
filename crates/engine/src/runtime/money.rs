@@ -26,11 +26,13 @@ impl Game {
 
     /// Pays `cp` from the hero's coins (change back); false (nothing taken) when short.
     pub fn pay_cp(&mut self, cp: u32) -> bool {
+        let _in = self.put_in_place();
         self.world.pay_cp(cp)
     }
 
     /// Gives the hero `cp` in the fewest coins; returns what didn't fit (in cp).
     pub fn give_cp(&mut self, cp: u32) -> u32 {
+        let _in = self.put_in_place();
         self.world.give_cp(cp)
     }
 

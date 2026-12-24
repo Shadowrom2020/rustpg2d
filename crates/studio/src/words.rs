@@ -173,7 +173,7 @@ pub const WORDS: &[(&str, Run)] = &[
     // A cut-scene's timeline (its tab in front): `timeline time SECS`, `timeline cue TRACK CUE`,
     // `timeline add TRACK ACTION…`, `timeline play`; alone it prints where everyone is.
     ("timeline", Page(|s, _, a| s.timeline_word(a))),
-    // The title screen's preview on the Title & menus page: `shown|hidden|held|waiting WxH rebuilt=N ms=M`.
+    // The title screen's preview on the Title & menus page: `shown|hidden|waiting WxH rebuilt=N ms=M`.
     ("titlepreview", Page(|s, _, _| s.pages.title_preview.status())),
     ("toasts", Window(Studio::toasts_word)),
     // A guided tour: `tour start first-map|talking-character|a-quest`, `tour skip`, `tour end`; `tour` prints

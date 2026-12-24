@@ -18,7 +18,8 @@ use crate::lang::tr_ui;
 use super::hitpoints::record;
 use crate::state::{Companion, Order, WorldState};
 
-/// The party as it goes about: who is walked and how, and the questions about its members (who they are is `WorldState`'s).
+/// The party as it goes about: who is walked and how, and the questions about its members (who they are is
+/// `WorldState`'s).
 #[derive(Default)]
 pub(super) struct Party {
     /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
@@ -244,7 +245,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         // Where it is placed: here, or (a visitor its schedule brought here) on its home map, which keeps it as a member
         // (saves, going home, its schedule's stops when it leaves the party).
-        let (map, placed, triggers) = match &e.visitor {
+        let (map, placed, triggers) = match &e.routine.visitor {
             Some(v) => (v.map.clone(), v.uid, v.triggers.clone()),
             None => {
                 let Some(inst) = self.loaded.map.entity(e.uid) else {
@@ -267,11 +268,11 @@ impl Game {
         let own = e.shape.as_ref().filter(|s| !s.keep_hp).map_or(e, |s| &s.orig);
         member.sheet.hp = (own.own_hp < own.max_hp).then_some(own.own_hp);
         // (What it wears and carries goes with it into its sheet.)
-        (member.sheet.equipment, member.sheet.inventory) = e.things.clone().packed(&self.project);
+        (member.sheet.equipment, member.sheet.inventory) = e.person.things.clone().packed(&self.project);
         let e = &mut self.loaded.entities[i];
-        e.things = Default::default();
+        e.person.things = Default::default();
         // (And the conditions it is in.)
-        member.sheet.effects = std::mem::take(&mut e.own_effects);
+        member.sheet.effects = std::mem::take(&mut e.person.own_effects);
         if let Some(m) = self.world.npc_items.get_mut(&map) {
             m.remove(&placed);
         }
@@ -400,8 +401,8 @@ impl Game {
         if let Some(c) = &mut left {
             let things = crate::state::NpcItems::unpacked(&mut c.sheet);
             self.world.npc_items.entry(link.map.clone()).or_default().insert(link.uid, things.clone());
-            self.loaded.entities[i].things = things;
-            self.loaded.entities[i].own_effects = std::mem::take(&mut c.sheet.effects);
+            self.loaded.entities[i].person.things = things;
+            self.loaded.entities[i].person.own_effects = std::mem::take(&mut c.sheet.effects);
         }
         // (The spell it concentrated on ends: nobody holds it any more.)
         if let Some((source, _)) = left.and_then(|c| c.sheet.concentration) {
@@ -431,7 +432,7 @@ impl Game {
                 self.loaded.entities[i] = rt;
                 self.persist(i);
                 // A schedule takes it where the hour wants it.
-                if let Some(s) = &mut self.loaded.entities[i].schedule {
+                if let Some(s) = &mut self.loaded.entities[i].routine.schedule {
                     s.current = None;
                 }
                 self.ui.toast(tr_ui("{} stays here.").replacen("{}", &name, 1));
@@ -471,7 +472,7 @@ impl Game {
         e.body.moving = false;
         // (Who it is stays known, as a visitor's link: a script of its *Left the party* may send it to wait elsewhere,
         // `wait_at("self", …)`, a few frames later.)
-        e.visitor = Some(Box::new(super::schedule::Visitor { map: link.map.clone(), uid: link.uid, triggers: link.triggers.clone() }));
+        e.routine.visitor = Some(Box::new(super::schedule::Visitor { map: link.map.clone(), uid: link.uid, triggers: link.triggers.clone() }));
         self.toast_gone(&name, knocked_out);
         self.fire_left(i, Some(link), false);
     }
@@ -619,7 +620,7 @@ impl Game {
     fn get_up(&mut self, i: usize) {
         let name = self.display_name(i);
         let e = &mut self.loaded.entities[i];
-        e.invuln = 1.0;
+        e.fighter.invuln = 1.0;
         let uid = e.uid;
         if let Some(k) = self.member_of_uid(uid) {
             let c = &mut self.world.companions[k];
@@ -741,10 +742,10 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
     rt.uid = uid;
     rt.active = true;
     rt.away = false;
-    rt.patrol = None;
-    rt.schedule = None;
+    rt.routine.patrol = None;
+    rt.routine.schedule = None;
     // (A visitor no more: its schedule's stops wait until it leaves the party.)
-    rt.visitor = None;
+    rt.routine.visitor = None;
     rt.body.move_target = None;
     // The player walks through companions (they never block a corridor).
     rt.solid = false;
@@ -849,22 +850,22 @@ impl Game {
 
     /// A knocked-down companion: lying on its side where it fell, greyed.
     pub(super) fn draw_downed(&self, e: &RtEntity) -> bool {
-        if !e.appearance.has_look() {
+        if !e.person.appearance.has_look() {
             return false;
         }
         let grey = Color::new(0.62, 0.62, 0.7, 1.0);
         // Its `die` clip played as it fell, then its last frame (`bodies.rs`).
-        if self.die_len(&e.appearance).is_some() {
-            let gear = self.character_gear(self.shown_gear(e), &e.carrying, None);
-            return self.draw_fallen(&e.appearance, gear, false, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
+        if self.die_len(&e.person.appearance).is_some() {
+            let gear = self.character_gear(self.shown_gear(e), &e.person.carrying, None);
+            return self.draw_fallen(&e.person.appearance, gear, false, e.body.facing, e.lying.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
         }
-        let (_, fh) = self.character_frame_size(&e.appearance);
+        let (_, fh) = self.character_frame_size(&e.person.appearance);
         let u = self.u();
         draw_ellipse(e.body.pos.x, e.body.pos.y - 2.0 * u, fh * 0.45, 4.0 * u, 0.0, Color::new(0.0, 0.0, 0.0, 0.3));
         let center = e.body.pos - vec2(0.0, 6.0 * u);
-        match self.model_cell(&e.appearance, &super::paperdoll::Gear::default(), (Facing::Down, super::paperdoll::Anim::Idle(0))) {
+        match self.model_cell(&e.person.appearance, &super::paperdoll::Gear::default(), (Facing::Down, super::paperdoll::Anim::Idle(0))) {
             Some(cell) => {
-                self.assets.models.draw_rotated(&cell, center, -std::f32::consts::FRAC_PI_2, self.look_size(&e.appearance), grey);
+                self.assets.models.draw_rotated(&cell, center, -std::f32::consts::FRAC_PI_2, self.look_size(&e.person.appearance), grey);
                 true
             }
             None => false,

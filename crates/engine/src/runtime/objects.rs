@@ -12,6 +12,23 @@ use crate::entity::EntityKind;
 use crate::events::GameEvent;
 use crate::srd::objects::{Broken, ObjectStats};
 
+/// What only a prop with something to it has: what grows or was gathered on it, its lock, its damage (`RtEntity::prop`).
+#[derive(Default)]
+pub(super) struct PropPart {
+    /// A seed growing on a farm plot.
+    pub(super) planted: Option<crate::state::Planted>,
+    /// When its prop state last changed (in-game hours; regrowing states).
+    pub(super) changed_at: Option<f64>,
+    /// Hits a gathering prop has taken (and seconds since the last one).
+    pub(super) gather: Option<(u32, f32)>,
+    /// Its key lock has been opened.
+    pub(super) unlocked: bool,
+    /// A prop with object statistics: its hit points when damaged (None = whole; `objects.rs`).
+    pub(super) obj_hp: Option<i32>,
+}
+
+super::entity::rare!(PropPart);
+
 /// Game hours before another try at forcing what didn't give.
 const FORCE_RETRY_HOURS: f64 = 10.0 / 60.0;
 
@@ -19,7 +36,7 @@ impl Game {
     /// Prop `i`'s object statistics (an active prop that has them and isn't broken yet).
     pub(super) fn object_of(&self, i: usize) -> Option<ObjectStats> {
         let e = &self.loaded.entities[i];
-        if e.kind != EntityKind::Prop || !e.active || e.obj_hp == Some(0) {
+        if e.kind != EntityKind::Prop || !e.active || e.prop.obj_hp == Some(0) {
             return None;
         }
         self.project.db.prop(&e.def)?.object.clone()
@@ -29,7 +46,7 @@ impl Game {
     pub(super) fn object_hp(&self, i: usize) -> Option<(i32, i32)> {
         let o = self.object_of(i)?;
         let max = o.max_hp();
-        Some((self.loaded.entities[i].obj_hp.unwrap_or(max).min(max), max))
+        Some((self.loaded.entities[i].prop.obj_hp.unwrap_or(max).min(max), max))
     }
 
     /// A swing at prop `i` (outside fights): the hero's melee attack against its armor class
@@ -66,7 +83,7 @@ impl Game {
         if left == 0 {
             self.break_object(i);
         } else {
-            self.loaded.entities[i].obj_hp = Some(left);
+            self.loaded.entities[i].prop.obj_hp = Some(left);
             self.persist(i);
         }
     }
@@ -78,8 +95,8 @@ impl Game {
         let name = self.project.db.prop(&self.loaded.entities[i].def).map_or(String::new(), |d| crate::lang::tr(&d.name).to_string());
         self.ui.toast(crate::lang::tr_ui("{} breaks.").replacen("{}", &name, 1));
         let e = &mut self.loaded.entities[i];
-        e.unlocked = true;
-        e.obj_hp = Some(0);
+        e.prop.unlocked = true;
+        e.prop.obj_hp = Some(0);
         match &o.broken {
             Broken::Disappear => e.active = false,
             Broken::ToState { state } => {
@@ -129,7 +146,7 @@ impl Game {
             .iter()
             .filter(|e| e.kind == EntityKind::Prop)
             .filter_map(|e| {
-                let hp = e.obj_hp?;
+                let hp = e.prop.obj_hp?;
                 let max = self.project.db.prop(&e.def).and_then(|d| d.object.as_ref()).map_or(0, |o| o.max_hp());
                 let t = self.tile_of(e.body.pos);
                 Some(format!("{}:{hp}/{max}@{},{}", if e.name.is_empty() { &e.def } else { &e.name }, t.0, t.1))

@@ -174,7 +174,7 @@ use anyhow::{anyhow, Context, Result};
 use gfx::prelude::*;
 
 use crate::audio::Audio;
-use crate::defs::{Behavior, Weapon};
+use crate::defs::Behavior;
 use crate::entity::{EntityKind, Facing};
 use input::Act;
 use crate::events::runner::{conditions_met, ActionCtx, ActionHost, ActionRunner, Step};
@@ -245,96 +245,115 @@ struct Seen {
     clock: Option<f64>,
 }
 
+/// A game being played. What belongs to the whole game stands here; what one system keeps between frames is one field, a
+/// struct of that system's file (its docs say what each part is). What is saved is [`WorldState`], what goes with the map
+/// is [`Loaded`].
 pub struct Game {
+    // The game: its project, its world, the map now.
     /// Its look, keys, dice and cloth, in place on the thread while it runs (`look.rs`).
     own: std::rc::Rc<std::cell::RefCell<look::Own>>,
     pub project: Project,
-    /// The project's factions by index (who fights whom).
-    factions: crate::factions::Table,
-    hooks: hooks::Hooks,
     pub assets: Assets,
     pub audio: Audio,
-    combat: PlayerCombat,
-    /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
-    fight: Option<Box<turns::Combat>>,
-    /// Screen shake and the hurt flash.
-    juice: juice::Juice,
-    /// Photo mode (`photo.rs`).
-    photo: photo::Photo,
-    /// The player's combat state and the music (`battle.rs`).
-    battle: battle::Battle,
-    /// Sound captions (`captions.rs`).
-    captions: captions::Captions,
-    /// Script hot reload and the console (`--dev`).
-    dev: dev::Dev,
-    /// Seconds since the player was defeated (negative: the hero's fall still plays before the
-    /// game-over screen, `bodies.rs`).
-    game_over: Option<f32>,
-    /// What is seen and heard of a fight's attack, waiting for the blow to land (`shown.rs`).
-    shown: shown::Shown,
-    mouse: mouse::MouseState,
-    inv: inventory_ui::InvUi,
-    shop: shop_ui::ShopUi,
-    crafting: crafting_ui::CraftingUi,
-    /// The player's achievements, their checks and toasts.
-    ach: achievements::Achievements,
-    /// The hero's run-up, climbing hold and last fall (`movement.rs`).
-    moves: movement::Moves,
-    /// Frame timing for `status` (a cell: `status` takes `&self`).
-    perf: std::cell::RefCell<Perf>,
-    /// Chasms in play: the jump and climb menu, a leap under way (`chasms.rs`).
-    chasms: chasms::ChasmState,
-    /// The action bar outside fights: its focus and open list (`actionbar.rs`).
-    bar: actionbar::ActionBar,
-    /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
-    areas: Vec<areas::LiveArea>,
-    /// Seconds to the next passive look for traps (`traps.rs`).
-    trap_look: f32,
-    /// Doors characters opened on their way (closed again behind them).
-    npc_doors: Vec<doors::NpcDoor>,
-    journal: journal::Journal,
-    worldmap: worldmap::WorldMap,
-    /// Encounters and events on the way: what is pending (`roadside.rs`), not saved.
-    roadside: roadside::Roadside,
-    /// A camera move of an event (`None`: it follows the player).
-    cam: Option<camera::CamMove>,
-    creator: Option<creator::Creator>,
-    menu: menu::Menu,
     pub world: WorldState,
+    loaded: Loaded,
     scripts: ScriptHost,
-    skills: skills::Skills,
     /// The player's options (Options menu), saved per game in the user's config folder.
     pub settings: crate::settings::Settings,
     /// Fullscreen state last applied (None = not yet).
     fullscreen: Option<bool>,
-    loaded: Loaded,
-    ui: Ui,
     pub debug: bool,
-    cutscene: cutscene::CutsceneState,
-    lang: look::Languages,
-    plugins: plugin_keys::Plugins,
-    locks: locks::Locks,
-    races: races::RaceCache,
+    /// Seconds since the player was defeated (negative: the hero's fall still plays before the
+    /// game-over screen, `bodies.rs`).
+    game_over: Option<f32>,
+    /// What the last frame saw, to notice what changed.
     seen: Seen,
+
+    // What the project brings.
+    lang: look::Languages,
+    /// The project's factions by index (who fights whom).
+    factions: crate::factions::Table,
+    hooks: hooks::Hooks,
+    plugins: plugin_keys::Plugins,
+    races: races::RaceCache,
+    other_maps: waiting::OtherMaps,
+
+    // Events, saving, going from map to map.
+    events: firing::Events,
+    cutscene: cutscene::CutsceneState,
+    quest_watch: quests::QuestWatch,
     saving: saves::Saving,
     map_change: entermap::MapChange,
+    /// Encounters and events on the way: what is pending (`roadside.rs`), not saved.
+    roadside: roadside::Roadside,
+
+    // Fights, spells, the rules at work.
+    combat: PlayerCombat,
+    /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
+    fight: Option<Box<turns::Combat>>,
     turns: turns::Turns,
     resolving: spells::Resolving,
+    skills: skills::Skills,
+    /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
+    areas: Vec<areas::LiveArea>,
+    /// The player's combat state and the music (`battle.rs`).
+    battle: battle::Battle,
     item_use: item_use::ItemUse,
-    effects: fx::Effects,
+
+    // The party and everybody else about the map.
     party: companions::Party,
-    your_party: party_builder::YourParty,
-    spawning: spawner::Spawning,
-    windows: screens::Windows,
-    speaking: portraits::Speaking,
+    /// The hero's run-up, climbing hold and last fall (`movement.rs`).
+    moves: movement::Moves,
+    /// Chasms in play: the jump and climb menu, a leap under way (`chasms.rs`).
+    chasms: chasms::ChasmState,
     furniture: furniture::InUse,
     gathering: gather::Gathering,
-    other_maps: waiting::OtherMaps,
-    view: drawing::FrameView,
+    locks: locks::Locks,
+    /// Seconds to the next passive look for traps (`traps.rs`).
+    trap_look: f32,
+    /// Doors characters opened on their way (closed again behind them).
+    npc_doors: Vec<doors::NpcDoor>,
+    spawning: spawner::Spawning,
+    speaking: portraits::Speaking,
+
+    // What the player opens, and the pointer.
+    ui: Ui,
+    windows: screens::Windows,
+    menu: menu::Menu,
+    inv: inventory_ui::InvUi,
+    shop: shop_ui::ShopUi,
+    crafting: crafting_ui::CraftingUi,
+    journal: journal::Journal,
+    worldmap: worldmap::WorldMap,
+    creator: Option<creator::Creator>,
+    your_party: party_builder::YourParty,
+    /// The player's achievements, their checks and toasts.
+    ach: achievements::Achievements,
+    /// Photo mode (`photo.rs`).
+    photo: photo::Photo,
+    /// The action bar outside fights: its focus and open list (`actionbar.rs`).
+    bar: actionbar::ActionBar,
     hud: hud_buttons::Hud,
-    quest_watch: quests::QuestWatch,
-    events: firing::Events,
+    mouse: mouse::MouseState,
+
+    // What is seen and heard.
+    view: drawing::FrameView,
     painters: drawing::Painters,
+    /// A camera move of an event (`None`: it follows the player).
+    cam: Option<camera::CamMove>,
+    effects: fx::Effects,
+    /// What is seen and heard of a fight's attack, waiting for the blow to land (`shown.rs`).
+    shown: shown::Shown,
+    /// Screen shake and the hurt flash.
+    juice: juice::Juice,
+    /// Sound captions (`captions.rs`).
+    captions: captions::Captions,
+
+    // Making and testing games.
+    /// Script hot reload and the console (`--dev`).
+    dev: dev::Dev,
+    /// Frame timing for `status` (a cell: `status` takes `&self`).
+    perf: std::cell::RefCell<Perf>,
 }
 
 impl Game {

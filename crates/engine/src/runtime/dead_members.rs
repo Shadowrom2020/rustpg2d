@@ -110,10 +110,10 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         // (Its things are the body's now.)
         let things = NpcItems::unpacked(&mut member.sheet);
-        let (pos, facing, def, look, fall) = (e.body.pos, e.body.facing, e.def.clone(), e.appearance.clone(), e.fall.take());
+        let (pos, facing, def, look, fall) = (e.body.pos, e.body.facing, e.def.clone(), e.person.appearance.clone(), e.lying.fall.take());
         (e.own_hp, e.active, e.body.moving) = (0, false, false);
         e.follow = Default::default();
-        e.weapon = None;
+        e.fighter.weapon = None;
         let weight = self.body_weight(&def, size);
         let mut dead = DeadMember { member, def: def.clone(), shown: name.clone(), at: now, play_at: self.world.play_clock, weight, ..Default::default() };
         dead.rt = Some((map.clone(), uid));
@@ -154,7 +154,7 @@ impl Game {
             if self.inv.looting_uid() == Some(uid) {
                 self.inv.close();
             }
-            self.loaded.entities.retain(|e| !(e.uid == uid && e.corpse.is_some()));
+            self.loaded.entities.retain(|e| !(e.uid == uid && e.lying.corpse.is_some()));
             let now = self.world.total_hours();
             if let Some(d) = self.world.dead.iter_mut().find(|d| d.key() == c.member) {
                 d.lain = (now - c.at).max(0.0);
@@ -198,7 +198,7 @@ impl Game {
                 if self.inv.looting_uid() == Some(uid) {
                     self.inv.close();
                 }
-                self.loaded.entities.retain(|e| !(e.uid == uid && e.corpse.is_some()));
+                self.loaded.entities.retain(|e| !(e.uid == uid && e.lying.corpse.is_some()));
             }
             held.retain(|s| s.item != id);
             let worn = worn_still(&c.worn, &held);
@@ -210,7 +210,7 @@ impl Game {
             found = self.world.companions.iter_mut().any(|c| c.sheet.inventory.remove(&id, 1) > 0);
         }
         if !found {
-            if let Some(uid) = self.loaded.entities.iter().find(|e| e.things.inventory.iter().any(|s| s.item == id)).map(|e| e.uid) {
+            if let Some(uid) = self.loaded.entities.iter().find(|e| e.person.things.inventory.iter().any(|s| s.item == id)).map(|e| e.uid) {
                 found = self.bag_remove(Who::of(uid), &id, 1) > 0;
             }
         }

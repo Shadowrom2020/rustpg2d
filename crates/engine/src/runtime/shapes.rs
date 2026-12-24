@@ -292,7 +292,7 @@ impl Game {
         let Some(i) = self.who_index(who) else { return };
         let e = &mut self.loaded.entities[i];
         if let Some(own) = e.companion.as_mut().and_then(|l| l.own_look.take()) {
-            e.appearance = *own;
+            e.person.appearance = *own;
         }
         let pos = e.body.pos;
         let name = self.who_name(who);
@@ -316,10 +316,10 @@ impl Game {
         // (It stays who it is: its side, its party link, its conditions.)
         new.hostile = old.hostile;
         new.faction = old.faction;
-        new.faction_placed = old.faction_placed.clone();
-        new.faction_set = old.faction_set.clone();
+        new.person.faction_placed = old.person.faction_placed.clone();
+        new.person.faction_set = old.person.faction_set.clone();
         new.companion = old.companion.take();
-        new.own_effects = std::mem::take(&mut old.own_effects);
+        new.person.own_effects = std::mem::take(&mut old.person.own_effects);
         new.home = old.home;
         new.name = old.name.clone();
         new.spawned_by = old.spawned_by;
@@ -342,9 +342,9 @@ impl Game {
         orig.body.facing = cur.body.facing;
         orig.hostile = cur.hostile;
         orig.faction = cur.faction;
-        orig.faction_set = cur.faction_set.clone();
+        orig.person.faction_set = cur.person.faction_set.clone();
         orig.companion = cur.companion.take();
-        orig.own_effects = std::mem::take(&mut cur.own_effects);
+        orig.person.own_effects = std::mem::take(&mut cur.person.own_effects);
         let (now, pos) = (cur.own_hp, orig.body.pos);
         self.loaded.entities[i] = orig;
         // (The hit points it kept, or its own of before: a party member's are its sheet's, others' stand on the entity.)
@@ -560,7 +560,7 @@ impl Game {
             self.spawning.next_uid += 1;
             let pos = feet_spot(t, ts);
             let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
-            e.summon = Some(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) });
+            e.summon = Some(Box::new(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) }));
             if let Some(b) = &block {
                 (e.own_hp, e.max_hp) = (b.hp.max(1), b.hp.max(1));
             }
@@ -616,7 +616,7 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         (e.gone, e.active, e.own_hp) = (true, false, 0);
         (e.summon, e.companion) = (None, None);
-        e.own_effects.clear();
+        e.person.own_effects.clear();
         self.shape_note(format!("{name} {}", tr_ui("vanishes")));
         self.shape_puff(pos);
     }
@@ -740,7 +740,7 @@ impl Game {
 /// A party member's entity is drawn with `look` (a beast's), its own model kept in its link for the shape's end.
 fn put_on_look(rt: &mut RtEntity, look: crate::defs::Appearance) {
     let Some(l) = rt.companion.as_mut() else { return };
-    let old = std::mem::replace(&mut rt.appearance, look);
+    let old = std::mem::replace(&mut rt.person.appearance, look);
     if l.own_look.is_none() {
         l.own_look = Some(Box::new(old));
     }

@@ -20,9 +20,9 @@ impl Game {
     /// A character's faction id: what *Set faction* gave it, else the placed character's own,
     /// else its definition's or race's ("" = none).
     pub(super) fn faction_id(&self, e: &super::RtEntity) -> String {
-        match &e.faction_set {
+        match &e.person.faction_set {
             Some(f) => f.clone(),
-            None if !e.faction_placed.is_empty() => e.faction_placed.clone(),
+            None if !e.person.faction_placed.is_empty() => e.person.faction_placed.clone(),
             None => self.project.db.faction_of(&e.def),
         }
     }
@@ -32,7 +32,7 @@ impl Game {
     pub(super) fn apply_faction(&self, e: &mut super::RtEntity) {
         let (index, hostile) = self.faction_effect(e);
         e.faction = index;
-        if e.companion.is_none() && !e.knocked_out {
+        if e.companion.is_none() && !e.lying.knocked_out {
             e.hostile = hostile;
         }
     }
@@ -58,12 +58,12 @@ impl Game {
             crate::say!(Events, "Set faction: '{target}' is not a character on this map");
             return;
         };
-        self.loaded.entities[i].faction_set = (!faction.is_empty()).then(|| faction.to_string());
+        self.loaded.entities[i].person.faction_set = (!faction.is_empty()).then(|| faction.to_string());
         let (index, hostile) = self.faction_effect(&self.loaded.entities[i]);
         let hunts_party = self.loaded.entities[i].ai.target.is_some_and(|w| self.in_party(w));
         let e = &mut self.loaded.entities[i];
         e.faction = index;
-        if e.companion.is_none() && !e.knocked_out {
+        if e.companion.is_none() && !e.lying.knocked_out {
             // Calmed down: it stops hunting the player.
             if e.hostile && !hostile && hunts_party {
                 e.ai = Default::default();
@@ -91,7 +91,7 @@ impl Game {
     pub(super) fn refresh_hostility(&mut self) {
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
-            if e.kind != crate::entity::EntityKind::Character || e.companion.is_some() || e.knocked_out {
+            if e.kind != crate::entity::EntityKind::Character || e.companion.is_some() || e.lying.knocked_out {
                 continue;
             }
             let hostile = self.hostile_to_player(&e.def, &self.faction_id(e));
@@ -133,8 +133,8 @@ impl Game {
             .loaded
             .entities
             .iter()
-            .filter(|e| e.kind == crate::entity::EntityKind::Character && (e.faction_set.is_some() || !e.faction_placed.is_empty()))
-            .map(|e| format!("{}={}{}", if e.name.is_empty() { format!("#{}", e.uid) } else { e.name.clone() }, self.faction_id(e), if e.faction_set.is_some() { "*" } else { "" }))
+            .filter(|e| e.kind == crate::entity::EntityKind::Character && (e.person.faction_set.is_some() || !e.person.faction_placed.is_empty()))
+            .map(|e| format!("{}={}{}", if e.name.is_empty() { format!("#{}", e.uid) } else { e.name.clone() }, self.faction_id(e), if e.person.faction_set.is_some() { "*" } else { "" }))
             .collect();
         let own = if own.is_empty() { String::new() } else { format!("{{{}}}", own.join(" ")) };
         format!("{}[{}]{own}", self.player_faction(), list.join(" "))

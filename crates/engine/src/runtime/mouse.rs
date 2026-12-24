@@ -140,7 +140,7 @@ impl Game {
                 None => None,
             },
             // (A corpse lies: wider than it is high.)
-            EntityKind::Character if e.corpse.is_some() => Some(vec2(ts * 1.25, ts * 0.75)),
+            EntityKind::Character if e.lying.corpse.is_some() => Some(vec2(ts * 1.25, ts * 0.75)),
             EntityKind::Character => None,
             EntityKind::Item => match db.item(&e.def) {
                 Some(d) => return self.assets.item_rect(db, d, e.body.facing, e.body.pos, ts),
@@ -286,7 +286,7 @@ impl Game {
     pub(super) fn entity_print(&self, i: usize) -> crate::render::iso::Footprint {
         use crate::render::iso::Footprint;
         let e = &self.loaded.entities[i];
-        let feet = e.npc_seat.as_ref().map_or(e.body.pos, |s| vec2(e.body.pos.x, s.prop_feet.y + 0.5));
+        let feet = e.routine.npc_seat.as_ref().map_or(e.body.pos, |s| vec2(e.body.pos.x, s.prop_feet.y + 0.5));
         let prop = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten();
         let big = self.ts() * 1.25;
         let print = match prop.map(|d| (d, d.hitbox_facing(e.body.facing))) {
@@ -366,7 +366,7 @@ impl Game {
     fn nearer_figure(&self, a: usize, b: usize, s: Vec2) -> Option<usize> {
         let (on_a, on_b) = (self.on_figure(a, s)?, self.on_figure(b, s)?);
         let (v, e) = (self.view(), |i: usize| &self.loaded.entities[i]);
-        let tall = |i: usize| self.character_frame_size(&e(i).appearance).1;
+        let tall = |i: usize| self.character_frame_size(&e(i).person.appearance).1;
         let small = |i: usize, on: u8, other: usize| tall(i) < tall(other) * 0.7 && on > 0 && s.y >= v.above(e(i).body.pos, tall(i)).y;
         let guest = |i: usize, other: usize| e(i).companion.is_none() && e(other).companion.is_some() && e(i).body.pos.distance(e(other).body.pos) < self.ts() / 2.0;
         if small(a, on_a, b) || small(b, on_b, a) {
@@ -392,7 +392,7 @@ impl Game {
 
     pub(super) fn uid_index(&self, uid: u32) -> Option<usize> {
         // (A corpse too: it is walked to and opened.)
-        self.loaded.entities.iter().position(|e| e.uid == uid && (e.active || e.corpse.is_some()))
+        self.loaded.entities.iter().position(|e| e.uid == uid && (e.active || e.lying.corpse.is_some()))
     }
 
     /// Close enough for the walked one (the hero, or a member walked alone) to talk to / hit an entity (also from a
@@ -1073,7 +1073,7 @@ impl Game {
         }
         let Some(Mark::Thing(i)) = self.pointer_mark() else { return None };
         let e = &self.loaded.entities[i];
-        let kind = if e.kind == EntityKind::Character && e.hostile && e.max_hp > 0 && e.corpse.is_none() {
+        let kind = if e.kind == EntityKind::Character && e.hostile && e.max_hp > 0 && e.lying.corpse.is_none() {
             Outline::Foe
         } else if self.shows_locked(i) {
             Outline::Locked

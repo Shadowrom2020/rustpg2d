@@ -13,6 +13,7 @@ pub(super) struct Spawning {
     pub(super) spawners: Vec<SpawnerRt>,
     /// The clock (`WorldState::total_hours`) when the spawners last counted down.
     pub(super) clock: f64,
+    /// The uid the next spawned character gets.
     pub(super) next_uid: u32,
 }
 
@@ -112,7 +113,7 @@ impl Game {
     /// the countdowns running.
     pub(super) fn sync_spawners(&mut self) {
         let left = |sp: &SpawnerRt| {
-            let alive = self.loaded.entities.iter().filter(|e| e.spawned_by == Some(sp.zone) && e.active && !e.knocked_out).map(|e| e.def.clone()).collect();
+            let alive = self.loaded.entities.iter().filter(|e| e.spawned_by == Some(sp.zone) && e.active && !e.lying.knocked_out).map(|e| e.def.clone()).collect();
             (sp.zone, crate::state::SpawnerLeft { alive, timers: sp.timers.clone() })
         };
         self.world.spawners_here = self.spawning.spawners.iter().map(left).collect();
@@ -239,7 +240,7 @@ impl Game {
             e.spawned_by = Some(sp.zone);
             // The spawner's loot table goes to its characters.
             if let Some(loot) = self.loaded.map.zones.iter().find(|z| z.uid == sp.zone).and_then(|z| z.loot.clone()) {
-                e.loot = loot;
+                e.person.loot = loot;
             }
             self.loaded.entities.push(e);
             self.occupy(self.loaded.entities.len() - 1);

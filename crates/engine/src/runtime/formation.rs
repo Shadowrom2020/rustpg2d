@@ -82,6 +82,8 @@ pub(super) struct Following {
     pub place: Place,
 }
 
+super::entity::rare!(Following);
+
 impl Following {
     /// Forgets the way it was following (another one of the party is walked now, or the party re-forms).
     pub(super) fn forget(&mut self) {
@@ -261,7 +263,7 @@ impl Game {
         f.leader = Some(leader);
         f.trail_from = order.len();
         f.order = order;
-        self.loaded.entities.hero.follow = Following::default();
+        self.loaded.entities.hero.follow = Default::default();
     }
 
     /// Puts the party in formation where it is free (arriving on a map, landing after a fall): a member who leads
@@ -343,7 +345,7 @@ impl Game {
             let first = self.party.formation.leader.is_none();
             self.reform();
             if !first {
-                self.loaded.entities.iter_mut().for_each(|e| e.follow.forget());
+                self.loaded.entities.iter_mut().filter_map(|e| e.follow.get_mut()).for_each(Following::forget);
                 if self.party.walking == Walking::Party {
                     self.events.zones_inside = self.zones_at(self.walked_body().pos);
                 }

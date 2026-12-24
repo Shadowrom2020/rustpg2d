@@ -15,6 +15,7 @@ use crate::light::Light;
 pub(super) struct Effects {
     /// Short-lived visual effects: (position, age).
     pub(super) puffs: Vec<(Vec2, f32)>,
+    /// Shots and thrown things in the air (`combat.rs`).
     pub(super) projectiles: Vec<super::Projectile>,
     /// Scripted effects (Fly / Effect actions).
     pub(super) scripted: Vec<Fx>,
@@ -23,6 +24,13 @@ pub(super) struct Effects {
     pub(super) tint_flashes: Vec<super::animations::TintFlash>,
     /// Lights at a point for a while (Light at point action).
     pub(super) lights: Vec<TimedLight>,
+}
+
+impl Effects {
+    /// Another map is entered: what flew and glowed over the one before is gone.
+    pub(super) fn entering_map(&mut self) {
+        *self = Effects::default();
+    }
 }
 
 pub(super) struct Fx {
@@ -166,7 +174,7 @@ impl Game {
         self.scripts.set_traps(traps);
         let merchants = self.merchant_stock();
         self.scripts.set_merchants(merchants);
-        let bottom = self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
+        let bottom = self.loaded.entities.iter().filter(|e| e.active && e.lying.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
         self.scripts.set_chasms(bottom, self.loaded.chasms.clone(), self.loaded.bridged.clone());
         let casters = (0..self.loaded.entities.len())
             .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character)

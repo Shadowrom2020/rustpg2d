@@ -209,7 +209,7 @@ impl ActionHost for Game {
                 if target.eq_ignore_ascii_case("player") {
                     self.world.player_carrying = prop.clone();
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.loaded.entities[i].carrying = prop.clone();
+                    self.loaded.entities[i].person.carrying = prop.clone();
                     // (Kept with the game: a loaded save shows it without the trigger running again.)
                     self.persist(i);
                 }
@@ -253,7 +253,7 @@ impl ActionHost for Game {
             Action::SetLocked { target, locked } => {
                 let Some(i) = self.entity_index(target, ctx.owner) else { return Step::Continue };
                 if *locked {
-                    if !self.loaded.entities[i].unlocked {
+                    if !self.loaded.entities[i].prop.unlocked {
                         return Step::Continue;
                     }
                     self.apply_lock(i);
@@ -263,7 +263,7 @@ impl ActionHost for Game {
                 let Some(lock) = self.active_lock(i) else { return Step::Continue };
                 if self.is_door(i) {
                     // (An unlocked door stays shut until someone opens it.)
-                    self.loaded.entities[i].unlocked = true;
+                    self.loaded.entities[i].prop.unlocked = true;
                     self.persist(i);
                 } else {
                     self.apply_unlock(i, &lock.on_unlock);
@@ -280,7 +280,7 @@ impl ActionHost for Game {
                     e.away = false;
                     // Shown, a character with a daily routine goes where the hour wants it
                     // (another map's stop keeps it out of sight here).
-                    if *active && e.schedule.as_ref().is_some_and(|s| s.on) {
+                    if *active && e.routine.schedule.as_ref().is_some_and(|s| s.on) {
                         self.place_on_schedule(i);
                     }
                     self.persist(i);
@@ -321,7 +321,7 @@ impl ActionHost for Game {
             }
             Action::Schedule { target, active } => {
                 match self.entity_index(target, ctx.owner) {
-                    Some(i) if self.loaded.entities[i].schedule.is_some() => self.set_schedule(i, *active),
+                    Some(i) if self.loaded.entities[i].routine.schedule.is_some() => self.set_schedule(i, *active),
                     _ => crate::say!(Events, "Schedule: '{target}' is not a character with a schedule on this map"),
                 }
                 Step::Continue

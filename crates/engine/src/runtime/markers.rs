@@ -55,8 +55,8 @@ impl Game {
             if let Some(who) = def.talk_to(p.stage) {
                 if self.quest_watch.talk_ready.contains(id) {
                     if let Some(e) = self.loaded.entities.iter().find(|e| e.active && e.kind == EntityKind::Character && (e.name == who || e.def == who)) {
-                        let look = self.look(&e.appearance);
-                        let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance);
+                        let look = self.look(&e.person.appearance);
+                        let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.person.appearance);
                         out.push(Marker { quest: id.clone(), title, pos: e.body.pos, lift: h + ts * 0.25, via: None });
                         continue;
                     }
@@ -71,8 +71,8 @@ impl Game {
                 let entity = self.loaded.entities.iter().find(|e| e.active && e.name == name).map(|e| {
                     // Over a character's head (its model's standing height), a prop's top.
                     let h = if e.kind == EntityKind::Character {
-                        let look = self.look(&e.appearance);
-                        self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance)
+                        let look = self.look(&e.person.appearance);
+                        self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.person.appearance)
                     } else {
                         ts
                     };

@@ -98,7 +98,7 @@ impl Game {
                 list.retain(|a| a.remaining.is_none_or(|t| t > conditions::ROUND) || held.contains(&a.source));
             }
             // (A knocked-out foe stays unconscious where it lies.)
-            if self.who_index(f.who).is_some_and(|i| self.loaded.entities[i].knocked_out) {
+            if self.who_index(f.who).is_some_and(|i| self.loaded.entities[i].lying.knocked_out) {
                 continue;
             }
             if let Some(list) = self.who_conditions_mut(f.who) {

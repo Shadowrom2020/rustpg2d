@@ -94,7 +94,7 @@ impl Game {
         if self.world.in_chasm.is_some() && self.player().pos == feet {
             return self.chasm_sink(super::who::Who::HERO);
         }
-        self.loaded.entities.iter().find(|e| e.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(e.who()))
+        self.loaded.entities.iter().find(|e| e.lying.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(e.who()))
     }
 
     /// How high what is drawn as `drawn` standing at `anchor` stands on a deck (world pixels): a
@@ -133,9 +133,9 @@ impl Game {
         let who = e.who();
         // (At the bottom of a chasm; a body over one (a corpse, one dying) lies down there too. Anyone
         // else stands at the rim's height: one who never fell, as a bystander standing at the edge.)
-        let sunk = if e.in_chasm.is_some() {
+        let sunk = if e.lying.in_chasm.is_some() {
             self.chasm_sink(who)
-        } else if e.kind == EntityKind::Character && (e.corpse.is_some() || e.fall.is_some()) && !self.loaded.chasms.is_empty() {
+        } else if e.kind == EntityKind::Character && (e.lying.corpse.is_some() || e.lying.fall.is_some()) && !self.loaded.chasms.is_empty() {
             self.chasm_under(e.body.pos).map_or(0.0, |c| c.depth)
         } else {
             0.0

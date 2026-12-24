@@ -194,7 +194,7 @@ impl Game {
         }
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             if let Some(b) = &e.bark {
-                let h = if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
+                let h = if !e.person.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.person.appearance).1 };
                 put(b, e.body.pos, h, e.emote.is_some());
             }
         }

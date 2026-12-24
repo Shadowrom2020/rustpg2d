@@ -465,7 +465,7 @@ impl Game {
         // (Its proficiency bonus follows its level: `proficiency_level` reads `cr`.)
         b.cr = level.to_string();
         let prof = crate::srd::abilities::proficiency_bonus(level);
-        let w = e.weapon.clone();
+        let w = e.fighter.weapon.clone();
         let ranged = w.as_ref().is_some_and(|w| w.ranged.is_some());
         let unarmed = w.is_none();
         let has = |p: crate::defs::WeaponProperty| w.as_ref().is_some_and(|w| w.has(p));

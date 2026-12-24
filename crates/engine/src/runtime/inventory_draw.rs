@@ -478,10 +478,10 @@ impl Game {
         let (look, gear) = match self.comp_index() {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                if !e.appearance.has_look() {
+                if !e.person.appearance.has_look() {
                     return;
                 }
-                (e.appearance.clone(), self.character_gear(self.shown_gear(e), &e.carrying, None))
+                (e.person.appearance.clone(), self.character_gear(self.shown_gear(e), &e.person.carrying, None))
             }
             None => match self.player_appearance() {
                 Some(a) => (a, self.player_gear()),

@@ -53,8 +53,8 @@ impl Game {
             return false;
         }
         let e = &mut self.loaded.entities[i];
-        let crate::state::NpcItems { equipment: worn, inventory: carried } = std::mem::take(&mut e.things);
-        let fall = e.fall.take();
+        let crate::state::NpcItems { equipment: worn, inventory: carried } = std::mem::take(&mut e.person.things);
+        let fall = e.lying.fall.take();
         if !worn.is_empty() || !carried.is_empty() {
             self.persist_npc_items(i);
         }
@@ -65,7 +65,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let c = Corpse { uid: self.world.next_corpse_uid(&map), of: e.uid, def: e.def.clone(), name: e.name.clone(), x: e.body.pos.x, y: e.body.pos.y, facing: e.body.facing, at: self.world.total_hours(), worn, member: String::new() };
         // (As it looked when it fell, its own look or a shape it kept.)
-        let look = e.appearance.clone();
+        let look = e.person.appearance.clone();
         self.put_corpse(c, &stacks, Some(look), fall);
         true
     }
@@ -82,9 +82,9 @@ impl Game {
         let placed = self.member_placed(&c);
         let mut rt = self.corpse_entity(&c, placed.as_ref());
         if let Some(look) = look {
-            rt.appearance = look;
+            rt.person.appearance = look;
         }
-        rt.fall = Some(Fall { stays: true, ..fall.unwrap_or_else(Fall::lying) });
+        rt.lying.fall = Some(Fall { stays: true, ..fall.unwrap_or_else(Fall::lying) });
         self.world.corpses.entry(map).or_default().push(c);
         self.loaded.entities.push(rt);
     }
@@ -99,13 +99,13 @@ impl Game {
     fn corpse_entity(&self, c: &Corpse, placed: Option<&EntityInstance>) -> RtEntity {
         let mut rt = self.new_rt_entity(EntityKind::Character, &c.def, c.uid, &c.name, vec2(c.x, c.y), c.facing, false);
         if let Some(a) = placed.and_then(|p| p.appearance.as_ref()) {
-            rt.appearance = Appearance { size: rt.appearance.size, ..a.clone() };
+            rt.person.appearance = Appearance { size: rt.person.appearance.size, ..a.clone() };
         }
-        rt.things = crate::state::NpcItems { equipment: c.worn.clone(), ..Default::default() };
-        rt.loot.clear();
+        rt.person.things = crate::state::NpcItems { equipment: c.worn.clone(), ..Default::default() };
+        rt.person.loot.clear();
         (rt.own_hp, rt.max_hp, rt.hostile, rt.solid, rt.faction, rt.behavior) = (0, 0, false, false, None, Behavior::Static);
-        rt.corpse = Some(c.of);
-        rt.fall = Some(Fall { stays: true, ..Fall::lying() });
+        rt.lying.corpse = Some(c.of);
+        rt.lying.fall = Some(Fall { stays: true, ..Fall::lying() });
         rt
     }
 
@@ -123,7 +123,7 @@ impl Game {
     /// How many items corpse entity `i` still holds (0 for anything else).
     fn corpse_holds(&self, i: usize) -> u32 {
         let e = &self.loaded.entities[i];
-        if e.corpse.is_none() {
+        if e.lying.corpse.is_none() {
             return 0;
         }
         self.world.corpse_items(&self.loaded.map.name, e.uid).unwrap_or(0)
@@ -164,7 +164,7 @@ impl Game {
         if let Some(d) = member.and_then(|c| self.world.dead.iter().find(|d| d.key() == c.member)) {
             return Some(self.dead_name(d));
         }
-        self.loaded.entities.iter().any(|e| e.uid == uid && e.corpse.is_some()).then(|| self.entity_display_name(uid)).flatten()
+        self.loaded.entities.iter().any(|e| e.uid == uid && e.lying.corpse.is_some()).then(|| self.entity_display_name(uid)).flatten()
     }
 
     /// E or a right-click on corpse `i`: its loot window opens (once the events running now are
@@ -188,7 +188,7 @@ impl Game {
 
     /// What it wore that the corpse still holds (drawn on its body; what was taken is gone).
     pub(super) fn corpse_worn(&self, e: &RtEntity) -> Equipment {
-        let mut worn = e.things.equipment.clone();
+        let mut worn = e.person.things.equipment.clone();
         let inv = self.world.containers.get(&self.loaded.map.name).and_then(|m| m.get(&e.uid));
         for s in EquipSlot::ALL {
             if worn.item(s).is_some_and(|item| inv.is_none_or(|inv| inv.count(item) == 0)) {
@@ -245,7 +245,7 @@ impl Game {
             if self.inv.looting_uid() == Some(uid) {
                 self.inv.close();
             }
-            self.loaded.entities.retain(|e| !(e.uid == uid && e.corpse.is_some()));
+            self.loaded.entities.retain(|e| !(e.uid == uid && e.lying.corpse.is_some()));
         }
         let (feet, u, merge) = (vec2(c.x, c.y), self.u(), self.ts() * 0.5);
         for (k, s) in held.into_iter().enumerate() {

@@ -944,7 +944,7 @@ impl Game {
         let mut out: HashMap<String, Appearance> = HashMap::new();
         for e in &self.loaded.entities {
             if e.kind == crate::entity::EntityKind::Character && names.contains(&e.name) && !out.contains_key(&e.name) {
-                out.insert(e.name.clone(), e.appearance.clone());
+                out.insert(e.name.clone(), e.person.appearance.clone());
             }
         }
         for map in self.project.list_maps() {

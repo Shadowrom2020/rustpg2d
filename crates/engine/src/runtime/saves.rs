@@ -295,7 +295,7 @@ impl Game {
         self.saving.autosave_pending = false;
         self.seen.clock = None;
         self.combat.reset();
-        self.loaded.entities.hero.invuln = 0.0;
+        self.loaded.entities.hero.fighter.invuln = 0.0;
         // Rebuild the map from scratch so entity states from the save apply.
         self.map_change.cache.clear();
         self.map_change.cache.push_back(fresh);

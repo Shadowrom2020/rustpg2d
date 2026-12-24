@@ -139,12 +139,12 @@ impl Game {
             return s.anim();
         }
         let e = &self.loaded.entities.hero;
-        if e.strike > 0.0 {
-            let p = ((1.0 - e.strike / e.strike_len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16;
+        if e.fighter.strike > 0.0 {
+            let p = ((1.0 - e.fighter.strike / e.fighter.strike_len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16;
             // (In a fight the whole clip, its blow when what it does is shown; outside one the blow lands on the key press.)
             return if self.combat.strike_whole { Anim::Blow(p) } else { Anim::Strike(p) };
         }
-        if e.hurt > 0.0 || e.invuln > super::combat::HURT_INVULN - 0.25 {
+        if e.fighter.hurt > 0.0 || e.fighter.invuln > super::combat::HURT_INVULN - 0.25 {
             return Anim::Hurt;
         }
         // (Sneaking keeps its own clip.)
@@ -189,14 +189,14 @@ impl Game {
             return s.anim();
         }
         // (A character strikes only in fights: the whole clip.)
-        if e.strike > 0.0 {
-            let p = 1.0 - e.strike / e.strike_len.max(0.05);
+        if e.fighter.strike > 0.0 {
+            let p = 1.0 - e.fighter.strike / e.fighter.strike_len.max(0.05);
             return Anim::Blow((p.clamp(0.0, 1.0) * 1000.0) as u16);
         }
-        if e.hurt > 0.0 {
+        if e.fighter.hurt > 0.0 {
             return Anim::Hurt;
         }
-        if let Some(a) = self.held_anim(&e.appearance, &e.carrying, self.gear_of(e).item(crate::defs::EquipSlot::Weapon), || self.npc_in_combat(i), e.body.moving) {
+        if let Some(a) = self.held_anim(&e.person.appearance, &e.person.carrying, self.gear_of(e).item(crate::defs::EquipSlot::Weapon), || self.npc_in_combat(i), e.body.moving) {
             return a;
         }
         if e.body.moving {
@@ -225,10 +225,10 @@ impl Game {
         let me = self.player_appearance().map_or(String::new(), |a| chosen(&a, &self.player_gear(), anim));
         let mut out = vec![format!("player:{}{}{}", anim.name(), me, dir(self.player(), anim))];
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts && e.npc_seat.is_none() {
+            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts && e.routine.npc_seat.is_none() {
                 let anim = self.npc_anim(i);
-                let gear = self.thrown_back(e.who(), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
-                out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.appearance, &gear, anim), dir(&e.body, anim)));
+                let gear = self.thrown_back(e.who(), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.person.carrying, self.activity_tool(i).as_deref()) });
+                out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.person.appearance, &gear, anim), dir(&e.body, anim)));
             }
         }
         out
@@ -254,7 +254,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                out.extend(line(who, &e.appearance, &seated(self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()), e.npc_seat.as_ref().map(|s| s.pose))));
+                out.extend(line(who, &e.person.appearance, &seated(self.character_gear(self.shown_gear(e), &e.person.carrying, self.activity_tool(i).as_deref()), e.routine.npc_seat.as_ref().map(|s| s.pose))));
             }
         }
         out
@@ -297,8 +297,8 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && (e.body.pos.distance(self.player().pos) < 8.0 * ts || e.body.pos.distance(walked) < 8.0 * ts) {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                let gear = self.thrown_back(e.who(), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
-                out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));
+                let gear = self.thrown_back(e.who(), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.person.carrying, self.activity_tool(i).as_deref()) });
+                out.extend(line(who, &e.person.appearance, &gear, (e.body.facing, self.npc_anim(i))));
             }
         }
         out

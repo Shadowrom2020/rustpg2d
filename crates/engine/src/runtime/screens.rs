@@ -16,7 +16,8 @@ use std::ops::RangeInclusive;
 
 use super::Game;
 
-/// The windows and choices that are open or not (each drawn and updated by its own file, their order in the list below). The large ones (menu, inventory, shop, crafting, journal, world map, creator) are fields of the game themselves.
+/// The windows and choices that are open or not (each drawn and updated by its own file, their order in the list below).
+/// The large ones (menu, inventory, shop, crafting, journal, world map, creator) are fields of the game themselves.
 #[derive(Default)]
 pub(super) struct Windows {
     /// The level-up window (`levelup.rs`).

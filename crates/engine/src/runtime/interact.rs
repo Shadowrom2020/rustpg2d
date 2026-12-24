@@ -35,7 +35,7 @@ impl Game {
             }
         }
         // A member walked alone on furniture (`furniture.rs`): stays there until a key stands it up.
-        if let Some(i) = member.filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+        if let Some(i) = member.filter(|&i| self.loaded.entities[i].routine.npc_seat.is_some()) {
             if frozen || self.update_member_seat(i, key_consumed) {
                 return;
             }
@@ -415,7 +415,7 @@ impl Game {
     /// The character using furniture `i` (a bed's sleeper): talking to the furniture talks to it.
     pub(super) fn user_of(&self, i: usize) -> Option<usize> {
         let uid = self.loaded.entities[i].uid;
-        self.loaded.entities.iter().position(|e| e.active && e.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
+        self.loaded.entities.iter().position(|e| e.active && e.routine.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
     }
 
     pub(super) fn facing_entity_near(&self) -> Option<usize> {
@@ -482,7 +482,7 @@ impl Game {
     /// (always at the hero's side) nor who can't answer now.
     pub(super) fn talker(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        if !e.active || e.hidden || e.away || e.gone || e.companion.is_some() || e.knocked_out {
+        if !e.active || e.hidden || e.away || e.gone || e.companion.is_some() || e.lying.knocked_out {
             return false;
         }
         let interact = self.listens(i, |t| matches!(t, crate::events::TriggerOn::Interact));
@@ -540,7 +540,7 @@ impl Game {
 
     /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
     pub(super) fn furniture_of(&self, i: usize) -> Option<usize> {
-        let uid = self.loaded.entities[i].npc_seat.as_ref()?.uid;
+        let uid = self.loaded.entities[i].routine.npc_seat.as_ref()?.uid;
         self.uid_index(uid)
     }
 
@@ -568,11 +568,11 @@ impl Game {
 
     pub(super) fn interact_entity(&mut self, i: usize) {
         // A corpse: its loot window (`corpses.rs`).
-        if self.loaded.entities[i].corpse.is_some() {
+        if self.loaded.entities[i].lying.corpse.is_some() {
             self.open_corpse(i);
             return;
         }
-        if self.loaded.entities[i].knocked_out {
+        if self.loaded.entities[i].lying.knocked_out {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(crate::lang::tr_ui("{} is knocked out").replacen("{}", &name, 1));
             return;
@@ -619,12 +619,12 @@ impl Game {
                     let ent = &mut self.loaded.entities[i];
                     // A patrolling character stays a moment after being talked to; one at work
                     // stops for a moment.
-                    if let Some(pt) = &mut ent.patrol {
+                    if let Some(pt) = &mut ent.routine.patrol {
                         pt.wait = pt.wait.max(1.5);
                     }
-                    ent.act_pause = activities::TALK_PAUSE;
+                    ent.routine.act_pause = activities::TALK_PAUSE;
                     // (Someone on furniture keeps its pose.)
-                    if ent.npc_seat.is_none() {
+                    if ent.routine.npc_seat.is_none() {
                         let e = &mut ent.body;
                         e.facing = Facing::from_vec(p.x - e.pos.x, p.y - e.pos.y).unwrap_or(e.facing);
                         e.moving = false;
@@ -642,7 +642,7 @@ impl Game {
                     // Open gates / doors (not containers) can be locked again with their key (not the
                     // moment the lock menu opened it).
                     let fresh = self.locks.just_unlocked == Some(uid);
-                    if !fresh && self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
+                    if !fresh && self.loaded.entities[i].prop.unlocked && !self.is_container(i) && self.try_relock(i, None) {
                         return;
                     }
                     // A locked prop: the lock menu, what the hero can try (`lockmenu.rs`).

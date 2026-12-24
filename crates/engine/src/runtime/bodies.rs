@@ -18,6 +18,29 @@ use crate::defs::Appearance;
 use crate::entity::{EntityKind, Facing};
 use crate::state::WorldState;
 
+/// What only who lies, lay or fell has (`RtEntity::lying`).
+#[derive(Default)]
+pub(super) struct Lying {
+    /// Knocked out in a fight: lies unconscious on 1 HP, saved as defeated (gone when the map is left before it wakes).
+    pub(super) knocked_out: bool,
+    /// Knocked out: the world's hour it wakes (SRD 5.2.1, *Knocking Out a Creature*: at the end of a Short Rest, an
+    /// hour) and whether it was hostile ([`Game::knocked_out_wake`]).
+    pub(super) wakes: Option<(f64, bool)>,
+    /// At the bottom of a chasm it fell into: the rim tile it fell from (`chasms.rs`; saved).
+    pub(super) in_chasm: Option<crate::grid::TilePos>,
+    /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
+    /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
+    pub(super) fall: Option<Fall>,
+    /// Standing up again after lying: seconds since, and how far through its `die` clip the fall had come (`bodies.rs`;
+    /// not saved).
+    pub(super) rise: Option<(f32, f32)>,
+    /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
+    /// holding the loot in `WorldState::containers` under this entity's own uid).
+    pub(super) corpse: Option<u32>,
+}
+
+super::entity::rare!(Lying);
+
 /// The longest a fight waits for a falling figure's clip before the next turn, or its end
 /// (seconds): a longer clip plays on while the fight goes on.
 pub(super) const FIGHT_WAIT: f32 = 1.5;
@@ -144,10 +167,10 @@ impl Game {
     /// unconscious) goes on lying where its fall left it.
     pub(super) fn body_falls(&mut self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        let Some(len) = self.die_len(&e.appearance).filter(|_| e.kind == EntityKind::Character) else { return false };
+        let Some(len) = self.die_len(&e.person.appearance).filter(|_| e.kind == EntityKind::Character) else { return false };
         // (Lying already: its fade starts now.)
         let e = &mut self.loaded.entities[i];
-        e.fall = Some(e.fall.map_or_else(Fall::default, |f| Fall { t: f.t.min(len), ..f }));
+        e.lying.fall = Some(e.lying.fall.map_or_else(Fall::default, |f| Fall { t: f.t.min(len), ..f }));
         true
     }
 
@@ -158,37 +181,41 @@ impl Game {
             let e = &self.loaded.entities[i];
             // (Held standing until the blow that fells it lands, `shown.rs`: its fall starts then.)
             let dt = if self.held_figure(e) { 0.0 } else { dt };
-            let (old, len) = (e.fall, self.die_len(&e.appearance));
-            let fall = match (e.fall, e.active, down(&self.world, e, self.effects_of(e))) {
+            let (old, len) = (e.lying.fall, self.die_len(&e.person.appearance));
+            let fall = match (e.lying.fall, e.active, down(&self.world, e, self.effects_of(e))) {
                 (None, true, true) => Some(Fall::default()),
                 (Some(_), true, false) => None,
                 (Some(f), true, true) => Some(Fall { t: f.t + dt, ..f }),
                 (Some(f), false, _) => {
                     let t = f.t + dt;
-                    let len = self.die_len(&e.appearance);
+                    let len = self.die_len(&e.person.appearance);
                     (f.stays || len.is_some_and(|l| body_alpha(t, l, false) > 0.0)).then_some(Fall { t, ..f })
                 }
                 (f, ..) => f,
             };
             let e = &mut self.loaded.entities[i];
+            // (Most never lay.)
+            if fall.is_none() && e.lying.get_mut().is_none() {
+                continue;
+            }
             // Standing up again: the fall played back (`RISE_TIME`), from as far as it had come; a new fall ends it.
-            e.rise = match (old, fall, e.active) {
+            e.lying.rise = match (old, fall, e.active) {
                 (Some(f), None, true) => len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0),
-                (_, None, true) => e.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME),
+                (_, None, true) => e.lying.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME),
                 _ => None,
             };
-            e.fall = fall;
+            e.lying.fall = fall;
         }
         // (Standing up: the fall played back, `RISE_TIME`.)
-        self.loaded.entities.hero.rise = self.loaded.entities.hero.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
+        self.loaded.entities.hero.lying.rise = self.loaded.entities.hero.lying.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
         let dt = if self.held(super::who::Who::HERO) { 0.0 } else { dt * self.hero_fall_speed() };
-        self.loaded.entities.hero.fall = match (self.loaded.entities.hero.fall, self.player_down()) {
+        self.loaded.entities.hero.lying.fall = match (self.loaded.entities.hero.lying.fall, self.player_down()) {
             (None, true) => Some(Fall::default()),
             (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),
             (Some(f), false) => {
                 // (Up again: from as far as the fall had come.)
                 let len = self.player_appearance().and_then(|a| self.die_len(&a));
-                self.loaded.entities.hero.rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
+                self.loaded.entities.hero.lying.rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
                 None
             }
             (None, false) => None,
@@ -200,22 +227,25 @@ impl Game {
     pub(super) fn settle_bodies(&mut self) {
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
-            let fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(&self.world, e, self.effects_of(e)).then(Fall::lying) };
+            let fall = if e.lying.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(&self.world, e, self.effects_of(e)).then(Fall::lying) };
             let e = &mut self.loaded.entities[i];
-            e.fall = fall;
-            e.rise = None;
+            if fall.is_none() && e.lying.get_mut().is_none() {
+                continue;
+            }
+            e.lying.fall = fall;
+            e.lying.rise = None;
         }
-        self.loaded.entities.hero.fall = self.player_down().then(Fall::lying);
-        self.loaded.entities.hero.rise = None;
+        self.loaded.entities.hero.lying.fall = self.player_down().then(Fall::lying);
+        self.loaded.entities.hero.lying.rise = None;
     }
 
     /// The seconds into the hero's `die` clip to draw them at: falling or lying, or standing up again (the clip played
     /// back from as far as the fall had come); None when they stand.
     pub(super) fn player_fall_t(&self) -> Option<f32> {
-        if let Some(f) = self.loaded.entities.hero.fall {
+        if let Some(f) = self.loaded.entities.hero.lying.fall {
             return Some(f.t);
         }
-        let (t, from) = self.loaded.entities.hero.rise?;
+        let (t, from) = self.loaded.entities.hero.lying.rise?;
         let len = self.player_appearance().and_then(|a| self.die_len(&a))?;
         Some(rise_time(t, from, len))
     }
@@ -223,8 +253,8 @@ impl Game {
     /// The seconds into character `e`'s `die` clip to draw it standing up at; None when it isn't standing up (or its
     /// model has no clip).
     pub(super) fn rise_t(&self, e: &RtEntity) -> Option<f32> {
-        let (t, from) = e.rise.filter(|_| e.active)?;
-        Some(rise_time(t, from, self.die_len(&e.appearance)?))
+        let (t, from) = e.lying.rise.filter(|_| e.active)?;
+        Some(rise_time(t, from, self.die_len(&e.person.appearance)?))
     }
 
     /// How fast the hero's fall plays: in a fight (not defeated) a clip longer than [`HERO_FALL_WAIT`] is played in that
@@ -239,14 +269,14 @@ impl Game {
     /// How long the fight still waits for the clips of figures that fell (at most
     /// [`FIGHT_WAIT`] from each one's start, the hero's [`HERO_FALL_WAIT`]; 0: none).
     pub(super) fn fight_wait(&self) -> f32 {
-        let entities = self.loaded.entities.iter().filter_map(|e| e.fall.map(|f| (f.t, self.die_len(&e.appearance))));
+        let entities = self.loaded.entities.iter().filter_map(|e| e.lying.fall.map(|f| (f.t, self.die_len(&e.person.appearance))));
         // (The hero knocked prone or unconscious: their fall is seen to its end before the next turn.)
-        let hero = match self.loaded.entities.hero.fall.filter(|_| self.game_over.is_none()) {
+        let hero = match self.loaded.entities.hero.lying.fall.filter(|_| self.game_over.is_none()) {
             Some(f) => wait_left(f.t, self.player_appearance().and_then(|a| self.die_len(&a)), f32::MAX) / self.hero_fall_speed(),
             None => 0.0,
         };
         // (A figure standing up: its rise is seen to its end before it acts, `RISE_TIME`.)
-        let rising = self.loaded.entities.iter().filter_map(|e| e.rise.filter(|_| e.active)).map(|(t, _)| (RISE_TIME - t).max(0.0)).fold(0.0, f32::max);
+        let rising = self.loaded.entities.iter().filter_map(|e| e.lying.rise.filter(|_| e.active)).map(|(t, _)| (RISE_TIME - t).max(0.0)).fold(0.0, f32::max);
         // (And for what is seen of an attack still to land: `shown.rs`.)
         entities.map(|(t, len)| wait_left(t, len, FIGHT_WAIT)).fold(self.shown_left().max(hero).max(rising), f32::max)
     }
@@ -254,7 +284,7 @@ impl Game {
     /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
     /// [`GAME_OVER_WAIT`] from its start (seconds; 0 without a `die` clip or lying already).
     pub(super) fn game_over_wait(&mut self) -> f32 {
-        let fall = *self.loaded.entities.hero.fall.get_or_insert_with(Fall::default);
+        let fall = *self.loaded.entities.hero.lying.fall.get_or_insert_with(Fall::default);
         wait_left(fall.t, self.player_appearance().and_then(|a| self.die_len(&a)), GAME_OVER_WAIT)
     }
 
@@ -273,29 +303,29 @@ impl Game {
     /// Draws the body of defeated character `e` (its fall, then fading out). Always true: a body
     /// whose pose isn't rendered yet is left out for a frame, never drawn as the missing box.
     pub(super) fn draw_body(&self, e: &RtEntity, tint: Color) -> bool {
-        let Some(f) = e.fall else { return true };
+        let Some(f) = e.lying.fall else { return true };
         // (A corpse wears what it still holds.)
-        let worn = if e.corpse.is_some() { self.corpse_worn(e) } else { self.gear_of(e).clone() };
-        let Some(len) = self.die_len(&e.appearance) else {
+        let worn = if e.lying.corpse.is_some() { self.corpse_worn(e) } else { self.gear_of(e).clone() };
+        let Some(len) = self.die_len(&e.person.appearance) else {
             // A corpse of a figure without a `die` clip: its standing pose on its side.
-            if e.corpse.is_some() {
-                let gear = body_gear(self.character_gear(&worn, &e.carrying, None), false);
-                self.draw_lying(&e.appearance, &gear, e.body.pos, tint);
+            if e.lying.corpse.is_some() {
+                let gear = body_gear(self.character_gear(&worn, &e.person.carrying, None), false);
+                self.draw_lying(&e.person.appearance, &gear, e.body.pos, tint);
             }
             return true;
         };
         let alpha = body_alpha(f.t, len, f.stays);
         if alpha > 0.0 {
-            let gear = self.character_gear(&worn, &e.carrying, None);
-            self.draw_fallen(&e.appearance, gear, false, e.body.facing, f.t, e.body.pos, Color { a: tint.a * alpha, ..tint }, false);
+            let gear = self.character_gear(&worn, &e.person.carrying, None);
+            self.draw_fallen(&e.person.appearance, gear, false, e.body.facing, f.t, e.body.pos, Color { a: tint.a * alpha, ..tint }, false);
         }
         true
     }
 
     /// How opaque the shadow under character `e` is drawn (1 = as anyone's): a body fades with it.
     pub(super) fn body_shadow(&self, e: &RtEntity) -> f32 {
-        match e.fall.filter(|_| !e.active) {
-            Some(f) => self.die_len(&e.appearance).map_or(if e.corpse.is_some() { 1.0 } else { 0.0 }, |len| body_alpha(f.t, len, f.stays)),
+        match e.lying.fall.filter(|_| !e.active) {
+            Some(f) => self.die_len(&e.person.appearance).map_or(if e.lying.corpse.is_some() { 1.0 } else { 0.0 }, |len| body_alpha(f.t, len, f.stays)),
             None => 1.0,
         }
     }
@@ -319,17 +349,17 @@ impl Game {
             }
         };
         let mut out: Vec<String> = Vec::new();
-        if let (Some(f), Some(a)) = (self.loaded.entities.hero.fall, self.player_appearance()) {
+        if let (Some(f), Some(a)) = (self.loaded.entities.hero.lying.fall, self.player_appearance()) {
             let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
             out.push(format!("player:{}", state(f, self.die_len(&a), self.game_over.is_some(), lying)));
-        } else if let Some((t, _)) = self.loaded.entities.hero.rise {
+        } else if let Some((t, _)) = self.loaded.entities.hero.lying.rise {
             out.push(format!("player:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
         }
         for e in self.loaded.entities.iter() {
             let who = if e.name.is_empty() { &e.def } else { &e.name };
-            if let Some(f) = e.fall {
-                out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(&self.world, e, self.effects_of(e)) || e.corpse.is_some())));
-            } else if let Some((t, _)) = e.rise.filter(|_| e.active) {
+            if let Some(f) = e.lying.fall {
+                out.push(format!("{who}:{}", state(f, self.die_len(&e.person.appearance), !e.active, laid(&self.world, e, self.effects_of(e)) || e.lying.corpse.is_some())));
+            } else if let Some((t, _)) = e.lying.rise.filter(|_| e.active) {
                 out.push(format!("{who}:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
             }
         }

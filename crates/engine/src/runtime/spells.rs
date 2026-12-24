@@ -15,7 +15,6 @@ use crate::skills::SpellDef;
 pub(super) struct Resolving {
     /// A spell being cast from an item (its DC; charges spent when cast).
     pub(super) item: Option<super::magic_items::ItemCast>,
-    /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
     /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
     /// Initiate): it counts instead of the class's while the spell resolves.
     pub(super) ability: std::cell::Cell<Option<crate::srd::Ability>>,
@@ -25,12 +24,13 @@ pub(super) struct Resolving {
     /// A smite spell's rest after its hit (`smite_spell_rest`): its damage came with the hit, its parts don't
     /// deal it again (a `Repeat`'s burning still reads it).
     pub(super) smite_rest: bool,
+    /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
     pub(super) action_dc: Option<i32>,
-    /// A saving throw against poison is being rolled (`poisons.rs`: its advantages count).
     /// The condition a saving throw being rolled is against (Brave, Fey Ancestry) and whether it
     /// is against magic (Gnome Cunning).
     pub(super) save_against: Option<crate::srd::Condition>,
     pub(super) magic_save: bool,
+    /// A saving throw against poison is being rolled (`poisons.rs`: its advantages count).
     pub(super) poison_save: bool,
     /// An opportunity attack is being made (Escape the Horde).
     pub(super) opportunity: bool,

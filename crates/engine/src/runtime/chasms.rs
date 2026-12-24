@@ -188,7 +188,7 @@ impl Game {
         match who {
             // (The hero's is saved with the world, anyone else's with its map.)
             Who::HERO => self.world.in_chasm,
-            _ => self.who_index(who).and_then(|i| self.loaded.entities[i].in_chasm),
+            _ => self.who_index(who).and_then(|i| self.loaded.entities[i].lying.in_chasm),
         }
     }
 
@@ -203,7 +203,7 @@ impl Game {
             Who::HERO => self.world.in_chasm = rim,
             _ => {
                 if let Some(i) = self.who_index(who) {
-                    self.loaded.entities[i].in_chasm = rim;
+                    self.loaded.entities[i].lying.in_chasm = rim;
                     self.persist(i);
                 }
             }
@@ -687,7 +687,7 @@ impl Game {
     /// A round outside fights: the lava burns those at the bottom, the characters there try to
     /// climb out.
     fn chasm_round(&mut self) {
-        let down: Vec<Who> = std::iter::once(Who::HERO).filter(|w| self.in_chasm(*w)).chain(self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some() && self.hp_of(e) > 0).map(|e| e.who())).collect();
+        let down: Vec<Who> = std::iter::once(Who::HERO).filter(|w| self.in_chasm(*w)).chain(self.loaded.entities.iter().filter(|e| e.active && e.lying.in_chasm.is_some() && self.hp_of(e) > 0).map(|e| e.who())).collect();
         for who in down {
             // (The hero's death is the game's end: nobody climbs any more.)
         if who == Who::HERO && self.game_over.is_some() {
@@ -717,7 +717,7 @@ impl Game {
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0 && e.in_chasm.is_none() && e.body.move_target.is_none())
+            .filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0 && e.lying.in_chasm.is_none() && e.body.move_target.is_none())
             .filter(|e| !self.route_jumping(e.who()) && !self.who_flies(e.who()))
             .filter_map(|e| Some((e.uid, self.chasm_under(e.body.pos)?)))
             .collect();
@@ -968,7 +968,7 @@ impl Game {
             down.push(at(Who::HERO, rim) + if self.chasms.climbing.is_some() { ":climbing" } else { "" });
         }
         for e in self.loaded.entities.iter().filter(|e| e.active) {
-            if let Some(rim) = e.in_chasm {
+            if let Some(rim) = e.lying.in_chasm {
                 down.push(at(e.who(), rim));
             }
         }
@@ -1082,7 +1082,7 @@ impl Game {
                     let (lift, look, gear, pose) = match self.who_index(w) {
                         Some(i) => {
                             let e = &self.loaded.entities[i];
-                            (self.entity_lift(e), Some(e.appearance.clone()), self.character_gear(self.gear_of(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)))
+                            (self.entity_lift(e), Some(e.person.appearance.clone()), self.character_gear(self.gear_of(e), &e.person.carrying, None), (e.body.facing, self.npc_anim(i)))
                         }
                         None => (self.drawn_lift(super::Drawn::Player, self.player().pos), self.player_appearance(), self.player_gear(), (self.player().facing, self.player_anim())),
                     };

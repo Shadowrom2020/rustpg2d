@@ -134,7 +134,7 @@ impl Game {
     /// (a character's own weapon when it holds none: `RtEntity::weapon`), or the `left` one's.
     pub(super) fn hand_light(&self, who: super::who::Who, left: bool) -> bool {
         let right = match self.who_index(who) {
-            Some(i) => self.loaded.entities[i].weapon.clone(),
+            Some(i) => self.loaded.entities[i].fighter.weapon.clone(),
             None => self.current_weapon(),
         };
         if left {

@@ -129,10 +129,10 @@ impl Game {
         let inst = self.placed_instance(&w.map, w.uid)?;
         let mut rt = self.build_placed(&w.map, &inst);
         rt.uid = uid;
-        rt.visitor = Some(Box::new(Visitor { map: w.map.clone(), uid: w.uid, triggers: inst.triggers.clone() }));
-        rt.schedule = None;
-        rt.patrol = None;
-        (rt.active, rt.hidden, rt.away, rt.in_chasm) = (true, false, false, None);
+        rt.routine.visitor = Some(Box::new(Visitor { map: w.map.clone(), uid: w.uid, triggers: inst.triggers.clone() }));
+        rt.routine.schedule = None;
+        rt.routine.patrol = None;
+        (rt.active, rt.hidden, rt.away, rt.lying.in_chasm) = (true, false, false, None);
         (rt.body.pos, rt.home) = (pos, pos);
         Some(rt)
     }
@@ -163,7 +163,7 @@ impl Game {
         if let Some(l) = &e.companion {
             return (!l.map.is_empty()).then(|| (l.map.clone(), l.uid));
         }
-        if let Some(v) = &e.visitor {
+        if let Some(v) = &e.routine.visitor {
             return Some((v.map.clone(), v.uid));
         }
         (e.kind == EntityKind::Character && e.spawned_by.is_none() && e.uid < super::companions::COMPANION_UID_BASE).then(|| (self.loaded.map.name.clone(), e.uid))
@@ -214,7 +214,7 @@ impl Game {
                 let e = &mut self.loaded.entities[j];
                 if !e.active || e.away || e.hidden {
                     (e.active, e.away, e.hidden) = (true, false, false);
-                    e.schedule = None;
+                    e.routine.schedule = None;
                     let spot = self.free_spot(&self.loaded.entities[j].body, self.player().pos, Mover::itself(self.loaded.entities[j].who()));
                     let e = &mut self.loaded.entities[j];
                     (e.body.pos, e.home) = (spot, spot);
@@ -348,8 +348,8 @@ impl Game {
             if self.is_placed_one(j, &map, uid) {
                 let e = &mut self.loaded.entities[j];
                 (e.active, e.away, e.body.moving) = (false, true, false);
-                e.schedule = None;
-                e.patrol = None;
+                e.routine.schedule = None;
+                e.routine.patrol = None;
             }
         }
         // … and stands at the spawn point when that is on this map.
@@ -369,7 +369,7 @@ impl Game {
     /// Character `i` waits for the party on this map (`WorldState::waiting`).
     pub(super) fn waits_here(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        e.companion.is_none() && e.visitor.as_ref().is_some_and(|v| self.world.waits_away(&v.map, v.uid))
+        e.companion.is_none() && e.routine.visitor.as_ref().is_some_and(|v| self.world.waits_away(&v.map, v.uid))
     }
 
     /// Talking to character `i` who waits for the party and has no talk of its own: the engine asks whether it joins

@@ -14,7 +14,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         if let Some(l) = &e.companion {
             (l.map.clone(), l.uid)
-        } else if let Some(v) = &e.visitor {
+        } else if let Some(v) = &e.routine.visitor {
             (v.map.clone(), v.uid)
         } else {
             (self.loaded.map.name.clone(), e.uid)

@@ -45,7 +45,8 @@ use crate::srd::combat::{self as rules, AttackSituation, Cover, DeathOutcome, De
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Ability, DamageType, Mode};
 
-/// The turns beside the fight itself (`Game::fight`): what begins one, how the AI plays, and the rounds as the world's clock.
+/// The turns beside the fight itself (`Game::fight`): what begins one, how the AI plays, and the rounds as the world's
+/// clock.
 #[derive(Default)]
 pub(in crate::runtime) struct Turns {
     /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
@@ -642,7 +643,7 @@ impl Game {
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
         let _in = self.put_in_place();
-        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::HERO) && self.loaded.entities.hero.rise.is_none()
+        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::HERO) && self.loaded.entities.hero.lying.rise.is_none()
     }
 
     /// Autoplay `answer`: a dialog box (a line or a choice) is open.

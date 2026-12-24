@@ -37,7 +37,7 @@ impl Game {
     /// it has reached, or all day without a schedule; not while walking, on furniture or just
     /// talked to.
     pub(super) fn current_activity(&self, i: usize) -> Option<(Activity, Facing)> {
-        if self.loaded.entities[i].act_pause > 0.0 {
+        if self.loaded.entities[i].routine.act_pause > 0.0 {
             return None;
         }
         self.activity_here(i)
@@ -46,15 +46,15 @@ impl Game {
     /// The activity character `i` has at its spot now, also while a talk pauses it.
     fn activity_here(&self, i: usize) -> Option<(Activity, Facing)> {
         let e = &self.loaded.entities[i];
-        if !e.active || e.away || e.npc_seat.is_some() || e.companion.is_some() {
+        if !e.active || e.away || e.routine.npc_seat.is_some() || e.companion.is_some() {
             return None;
         }
-        let (a, facing) = match e.schedule.as_ref().filter(|s| s.on) {
+        let (a, facing) = match e.routine.schedule.as_ref().filter(|s| s.on) {
             Some(s) => {
                 let stop = s.current.and_then(|k| s.stops.get(k)).filter(|_| s.arrived)?;
                 (stop.activity.clone()?, stop.facing.unwrap_or(e.act_facing))
             }
-            None => (e.activity.clone()?, e.act_facing),
+            None => (e.routine.activity.clone()?, e.act_facing),
         };
         // (At a prop's work spot: facing it.)
         let facing = self.work_spot(&a).map_or(facing, |s| s.1);
@@ -76,7 +76,7 @@ impl Game {
     /// Character `i` leaves the work spot it stepped to: back where it stood (a new stop, its
     /// schedule stopped).
     pub(super) fn leave_work(&mut self, i: usize) {
-        if let Some(p) = self.loaded.entities[i].work_from.take() {
+        if let Some(p) = self.loaded.entities[i].routine.work_from.take() {
             self.loaded.entities[i].body.pos = p;
             self.occupy(i);
         }
@@ -85,7 +85,7 @@ impl Game {
     /// The animation character `i` plays at activity `a`: the activity's own (`Activity::anim`)
     /// when its model has a clip for it, else its kind's.
     pub(super) fn activity_anim(&self, i: usize, a: &Activity) -> &'static str {
-        if !a.anim.is_empty() && self.has_anim(&self.loaded.entities[i].appearance, &a.anim) {
+        if !a.anim.is_empty() && self.has_anim(&self.loaded.entities[i].person.appearance, &a.anim) {
             return super::routes::interned(&a.anim);
         }
         a.kind.id()
@@ -98,7 +98,7 @@ impl Game {
         if stroke(a.kind) <= 0.0 {
             return (0.0, 0.0);
         }
-        let model = self.look(&self.loaded.entities[i].appearance).model;
+        let model = self.look(&self.loaded.entities[i].person.appearance).model;
         let anim = self.activity_anim(i, a);
         let models = &self.assets.models;
         match models.cycle_seconds(&model, anim) {
@@ -113,10 +113,10 @@ impl Game {
     fn stroke_point(&self, i: usize, a: &Activity, facing: Facing, at: f32) -> Option<Vec2> {
         let e = &self.loaded.entities[i];
         let tool = (!a.tool.is_empty()).then_some(a.tool.as_str());
-        let gear = self.character_gear(self.gear_of(e), &e.carrying, tool);
-        let cell = self.model_cell_at(&e.appearance, &gear, (facing, super::paperdoll::Anim::Extra(self.activity_anim(i, a), 0)), 0, at)?;
+        let gear = self.character_gear(self.gear_of(e), &e.person.carrying, tool);
+        let cell = self.model_cell_at(&e.person.appearance, &gear, (facing, super::paperdoll::Anim::Extra(self.activity_anim(i, a), 0)), 0, at)?;
         let p = tool.and_then(|t| cell.tips.iter().find(|(id, _)| id == t)).map_or(cell.grips[0], |(_, p)| *p);
-        Some(e.body.pos + (p - cell.feet) / cell.px * self.look_size(&e.appearance))
+        Some(e.body.pos + (p - cell.feet) / cell.px * self.look_size(&e.person.appearance))
     }
 
     /// The clock character `i` works by (seconds): the game's, shifted by its uid so neighbours
@@ -130,10 +130,10 @@ impl Game {
     pub(super) fn activity_step(&mut self, i: usize, dt: f32) -> bool {
         {
             let e = &mut self.loaded.entities[i];
-            e.act_pause = (e.act_pause - dt).max(0.0);
+            e.routine.act_pause = (e.routine.act_pause - dt).max(0.0);
         }
         // Paused by a talk: it waits where it is (facing the player).
-        if self.loaded.entities[i].act_pause > 0.0 {
+        if self.loaded.entities[i].routine.act_pause > 0.0 {
             return self.activity_here(i).is_some();
         }
         let Some((a, facing)) = self.current_activity(i) else { return false };
@@ -141,7 +141,7 @@ impl Game {
         if let Some((spot, _)) = self.work_spot(&a) {
             let e = &mut self.loaded.entities[i];
             if e.body.pos.distance(spot) > 0.01 {
-                e.work_from.get_or_insert(e.body.pos);
+                e.routine.work_from.get_or_insert(e.body.pos);
                 e.body.pos = spot;
                 self.occupy(i);
             }
@@ -158,15 +158,15 @@ impl Game {
             // which the frame draws too: asked once a stroke, not every frame for a past moment).
             let cycle = (clock / period - hit).floor() as u32;
             let dist = e.body.pos.distance(hero);
-            if cycle != e.act_cycle {
-                e.act_cycle = cycle;
+            if cycle != e.routine.act_cycle {
+                e.routine.act_cycle = cycle;
                 if dist < ts * 4.0 && matches!(a.kind, ActivityKind::Craft | ActivityKind::Chop | ActivityKind::Mine) {
                     self.audio.play(&self.project.config.sfx.hit);
                 }
                 // (Only near enough to be seen: a pose costs.)
                 let land = if dist < ts * 16.0 { self.stroke_point(i, &a, facing, clock) } else { None };
                 let e = &mut self.loaded.entities[i];
-                e.act_land = land.map(|p| p - e.body.pos);
+                e.routine.act_land = land.map(|p| p - e.body.pos);
             }
         }
         true
@@ -208,9 +208,9 @@ impl Game {
             match a.kind {
                 ActivityKind::Fish => {
                     let tool = self.activity_tool(i);
-                    let gear = self.character_gear(self.gear_of(e), &e.carrying, tool.as_deref());
+                    let gear = self.character_gear(self.gear_of(e), &e.person.carrying, tool.as_deref());
                     let pose = (facing, super::paperdoll::Anim::Extra(self.activity_anim(i, &a), self.activity_frame(i).unwrap_or(0)));
-                    let tip = tool.as_deref().and_then(|t| self.held_tip(&e.appearance, e.body.pos, &gear, (pose, clock), t)).unwrap_or_else(|| rod_tip(e.body.pos, facing, k));
+                    let tip = tool.as_deref().and_then(|t| self.held_tip(&e.person.appearance, e.body.pos, &gear, (pose, clock), t)).unwrap_or_else(|| rod_tip(e.body.pos, facing, k));
                     let bob = e.body.pos + dir * ts * 1.7 + vec2(0.0, (clock * 2.5).sin() * 1.5 * k);
                     draw_line(tip.x, tip.y, bob.x, bob.y, 1.0 * k, Color::new(0.9, 0.9, 0.9, 0.8));
                     draw_circle(bob.x, bob.y, 3.0 * k, Color::new(0.9, 0.15, 0.1, 1.0));
@@ -256,7 +256,7 @@ impl Game {
                     }
                     // (Where the stroke landed, as `activity_step` found it; without a pose: on the
                     // ground in front.)
-                    let front = e.act_land.map_or_else(|| e.body.pos + dir * ts * 0.75 - vec2(0.0, 4.0 * k), |o| e.body.pos + o);
+                    let front = e.routine.act_land.map_or_else(|| e.body.pos + dir * ts * 0.75 - vec2(0.0, 4.0 * k), |o| e.body.pos + o);
                     let (col, n, rise) = match kind {
                         ActivityKind::Farm => (Color::new(0.62, 0.45, 0.28, 1.0), 5, 18.0),
                         ActivityKind::Craft => (Color::new(1.0, 0.8, 0.25, 1.0), 6, 22.0),
@@ -303,10 +303,10 @@ impl Game {
                 let (a, facing) = self.current_activity(i)?;
                 let e = &self.loaded.entities[i];
                 let anim = self.activity_anim(i, &a);
-                let model = self.look(&e.appearance).model;
+                let model = self.look(&e.person.appearance).model;
                 let clip = self.assets.models.clip_map(&model, anim).map_or("-".to_string(), |c| c.clip.clone());
                 let thing = if a.at.is_empty() { "-".to_string() } else if self.work_spot(&a).is_some() { format!("{}+spot", a.at) } else { a.at.clone() };
-                let stop = e.schedule.as_ref().filter(|s| s.on).and_then(|s| s.current.and_then(|k| s.stops.get(k))).map_or("-".to_string(), |s| s.time_text());
+                let stop = e.routine.schedule.as_ref().filter(|s| s.on).and_then(|s| s.current.and_then(|k| s.stops.get(k))).map_or("-".to_string(), |s| s.time_text());
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
                 Some(format!("{who}:{}:{anim}>{clip}@{thing}/{stop}:{}", a.kind.id(), facing.label().to_lowercase()))
             })

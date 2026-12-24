@@ -197,7 +197,7 @@ impl Game {
     /// placed instance. A character visiting from another map (its daily schedule) is placed
     /// on its home map, and so are its shop and saved stock, the same wherever it stands.
     fn merchant_home(&self, uid: u32) -> Option<(&str, u32, &crate::entity::EntityInstance)> {
-        let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_deref());
+        let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.routine.visitor.as_deref());
         match visitor {
             Some(v) => {
                 let def = self.other_maps.visitors.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;

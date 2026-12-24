@@ -141,11 +141,11 @@ impl Game {
         self.chasms.leap = None;
         self.walked_body_mut().moving = false;
         // (A member who sat or lay down gets up: the party walks on, `furniture.rs`.)
-        if let Some(i) = self.walked().filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+        if let Some(i) = self.walked().filter(|&i| self.loaded.entities[i].routine.npc_seat.is_some()) {
             self.npc_stand_up(i);
         }
         self.party.walking = w;
-        self.loaded.entities.iter_mut().for_each(|e| e.follow.forget());
+        self.loaded.entities.iter_mut().filter_map(|e| e.follow.get_mut()).for_each(super::formation::Following::forget);
         self.events.zones_inside = self.zones_at(self.walked_body().pos);
         let said = match w {
             Walking::Party => tr_ui("The whole party walks.").into_owned(),

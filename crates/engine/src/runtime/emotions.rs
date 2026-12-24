@@ -145,10 +145,10 @@ impl Game {
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             // (The figure's height only where something is drawn: asking it of every one loaded the
             // models of figures not yet drawn there and then.)
-            let h = || if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
+            let h = || if !e.person.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.person.appearance).1 };
             if let Some(m) = &e.emote {
                 draw(m, e.body.pos, h());
-            } else if let (Some((sheet, first, last, fps)), Some(seat)) = (&sleepy, &e.npc_seat) {
+            } else if let (Some((sheet, first, last, fps)), Some(seat)) = (&sleepy, &e.routine.npc_seat) {
                 if seat.lying() {
                     let h = h();
                     let m = Emote { name: "sleepy".into(), texture: sheet.clone(), first: *first, last: *last, fps: *fps, t: gfx::time::get_time() as f32 + e.uid as f32, seconds: None };

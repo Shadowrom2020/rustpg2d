@@ -96,12 +96,12 @@ impl Game {
                 // (A party member in its Wild Shape: the beast's attacks alone, nothing of the weapon in its hand.)
                 let shaped = self.member_shape(who).is_some();
                 let hand = self.who_index(who).filter(|_| !shaped);
-                let projectile = hand.and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
+                let projectile = hand.and_then(|i| self.loaded.entities[i].fighter.weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
                 // (A party member's Improved Critical.)
                 let crit_on = self.who_traits(who).map_or(20, |t| t.crit_from);
                 // (A party member's weapon: STR in melee, DEX at range; two-handed or not.)
                 let classed = !shaped && who.npc().is_some_and(|uid| self.member_class(uid).is_some());
-                let finesse = hand.is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
+                let finesse = hand.is_some_and(|i| self.loaded.entities[i].fighter.weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
                 let gear = hand.map(|i| self.gear_of(&self.loaded.entities[i]));
                 let weapon_icon = gear.and_then(|g| g.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
@@ -618,7 +618,7 @@ impl Game {
         // the attack waits for the clip's blow, a shot's for its arrival (`shown.rs`): the rules are decided now.
         if !spec.spell {
             if let Some(i) = self.who_index(who) {
-                self.loaded.entities[i].strike_melee = !spec.ranged;
+                self.loaded.entities[i].fighter.strike_melee = !spec.ranged;
             }
             self.start_fight_strike(who);
             self.shown.hold = self.blow_hold(who, target, spec);

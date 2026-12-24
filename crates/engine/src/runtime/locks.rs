@@ -27,7 +27,7 @@ impl Game {
     /// The lock of entity `i` if it is still locked.
     pub(super) fn active_lock(&self, i: usize) -> Option<LockSpec> {
         let e = &self.loaded.entities[i];
-        if e.unlocked {
+        if e.prop.unlocked {
             return None;
         }
         let inst = self.loaded.map.entity(e.uid)?;
@@ -37,7 +37,7 @@ impl Game {
     /// The lock of entity `i` if it is open and can be locked again.
     pub(super) fn relockable(&self, i: usize) -> Option<LockSpec> {
         let e = &self.loaded.entities[i];
-        if !e.unlocked || !e.active {
+        if !e.prop.unlocked || !e.active {
             return None;
         }
         let inst = self.loaded.map.entity(e.uid)?;
@@ -109,7 +109,7 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         let on = self.loaded.map.entity(uid).and_then(|e| self.project.db.lock_of(e)).map(|l| l.on_unlock.clone());
         let start = self.initial_state(i);
-        self.loaded.entities[i].unlocked = false;
+        self.loaded.entities[i].prop.unlocked = false;
         if let Some(OnUnlock::ToState { .. }) = on {
             self.set_prop_state(i, &start);
         }
@@ -122,7 +122,7 @@ impl Game {
             .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Prop)
             .filter_map(|i| {
                 let e = &self.loaded.entities[i];
-                self.loaded.map.entity(e.uid).and_then(|inst| self.project.db.lock_of(inst)).map(|_| (e.uid, e.name.clone(), !e.unlocked))
+                self.loaded.map.entity(e.uid).and_then(|inst| self.project.db.lock_of(inst)).map(|_| (e.uid, e.name.clone(), !e.prop.unlocked))
             })
             .collect()
     }
@@ -220,7 +220,7 @@ impl Game {
     /// Marks entity `i` unlocked and applies the lock's effect (saved).
     pub(super) fn apply_unlock(&mut self, i: usize, on: &OnUnlock) {
         let e = &mut self.loaded.entities[i];
-        e.unlocked = true;
+        e.prop.unlocked = true;
         match on {
             OnUnlock::Nothing => {}
             OnUnlock::Disappear => e.active = false,

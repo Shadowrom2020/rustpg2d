@@ -491,7 +491,7 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         };
         // A frame beneath it.
         g.world.timers.insert("t".into(), crate::timers::Timer { left: 100.0, total: 100.0, shown: false, function: String::new(), event: String::new() });
-        g.loaded.entities.hero.combat_t = 5.0;
+        g.loaded.entities.hero.fighter.combat_t = 5.0;
         g.turns.clock.owed = 6.0;
         g.world.screen.tint_to([1.0, 0.0, 0.0, 0.5], 9.0);
         let kit = g.loaded.entities.iter().position(|e| e.def == "guard_f").map(|i| g.loaded.entities[i].who()).expect("Kit");
@@ -508,7 +508,7 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             ('o', g.turns.clock.owed != 6.0),
             ('w', g.gathering.regrow_timer != was.2),
             ('p', g.world.play_time != was.0),
-            ('b', g.loaded.entities.hero.combat_t != 5.0),
+            ('b', g.loaded.entities.hero.fighter.combat_t != 5.0),
             ('s', format!("{:?}", g.world.screen) != was.5),
         ];
         // (After the frame above: the clock goes on under a window while an event plays.)
@@ -530,7 +530,7 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         g.clear_routes();
         g.turns.clock.owed = 0.0;
         g.world.screen = Default::default();
-        g.loaded.entities.hero.combat_t = 0.0;
+        g.loaded.entities.hero.fighter.combat_t = 0.0;
         on(g, &mut k);
         // What a key opens over it (asked on a copy opened anew: the key may close it).
         let mut opens = |key: KeyCode, over: &str| {

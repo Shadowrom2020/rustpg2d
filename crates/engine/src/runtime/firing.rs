@@ -97,11 +97,11 @@ impl Game {
                 // (every spawn has a new runtime uid), placed entities by their uid.
                 let key = if let Some(l) = &e.companion {
                     format!("{}/def:{}", l.map, l.uid)
-                } else if let Some(v) = &e.visitor {
+                } else if let Some(v) = &e.routine.visitor {
                     format!("{}/def:{}", v.map, v.uid)
                 } else if let Some(z) = e.spawned_by {
                     format!("{}/spawn:{}/def:{}", map.name, z, e.def)
-                } else if let Some(of) = e.corpse {
+                } else if let Some(of) = e.lying.corpse {
                     // A corpse: the placed character it was, else (spawned) its definition's on the map.
                     if map.entities.iter().any(|p| p.uid == of) {
                         format!("{}/def:{}", map.name, of)
@@ -114,7 +114,7 @@ impl Game {
                 add(key, db.def_triggers(e.kind, &e.def), Some(uid));
             }
             // (A corpse has the triggers of the placed character it was.)
-            let placed = rt.iter().find(|e| e.uid == uid).and_then(|e| e.corpse).unwrap_or(uid);
+            let placed = rt.iter().find(|e| e.uid == uid).and_then(|e| e.lying.corpse).unwrap_or(uid);
             if let Some(e) = map.entities.iter().find(|e| e.uid == placed) {
                 add(format!("{}/e:{}", map.name, e.uid), &e.triggers, Some(uid));
             }
@@ -122,7 +122,7 @@ impl Game {
             // moment, a member just gone home to another map, has them once: its *Left the party* ran twice).
             if let Some(l) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()) {
                 add(format!("{}/e:{}", l.map, l.uid), &l.triggers, Some(uid));
-            } else if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_ref()) {
+            } else if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.routine.visitor.as_ref()) {
                 add(format!("{}/e:{}", v.map, v.uid), &v.triggers, Some(uid));
             }
         };
@@ -198,7 +198,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let placed = self.loaded.placed(e.uid).map_or(&[][..], |p| p.triggers.as_slice());
         // (A visitor's, or one who waits here: its placement's, which came along.)
-        let visiting = e.visitor.as_ref().map_or(&[][..], |v| v.triggers.as_slice());
+        let visiting = e.routine.visitor.as_ref().map_or(&[][..], |v| v.triggers.as_slice());
         self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).chain(visiting).any(|t| on(&t.on))
     }
 

@@ -112,7 +112,7 @@ impl Game {
     /// furniture: `sit#uid@x,y:facing`; the hero's own otherwise).
     pub(super) fn actor_pose_status(&self) -> String {
         let Some(i) = self.walked() else { return self.pose_status() };
-        match &self.loaded.entities[i].npc_seat {
+        match &self.loaded.entities[i].routine.npc_seat {
             Some(s) => format!("{}#{}@{},{}:{}", self.npc_pose(i), s.uid, s.pos.x.round(), s.pos.y.round(), s.facing.label().to_lowercase()),
             None => "-".into(),
         }
@@ -126,7 +126,7 @@ impl Game {
         let Some((spot, turned)) = self.project.db.prop(&e.def).and_then(|d| Some((d.use_spot.clone()?, d.use_spot_facing(e.body.facing)?))) else { return };
         let member = self.walked();
         let seated = match member {
-            Some(m) => self.loaded.entities[m].npc_seat.is_some(),
+            Some(m) => self.loaded.entities[m].routine.npc_seat.is_some(),
             None => self.furniture.seat.is_some(),
         };
         if self.events.runner.busy() || self.ui.dialog_open() || self.inventory_open() || seated {
@@ -186,7 +186,7 @@ impl Game {
         let pos = prop_feet + vec2(offset[0], offset[1]) * k;
         self.mouse.order = None;
         let e = &mut self.loaded.entities[m];
-        e.npc_seat = Some(NpcSeat { uid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet, stand: e.body.pos });
+        e.routine.npc_seat = Some(NpcSeat { uid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet, stand: e.body.pos });
         e.body.pos = pos;
         e.body.facing = facing;
         e.body.moving = false;
@@ -197,7 +197,7 @@ impl Game {
     /// While party member `i`, walked alone, uses furniture: it stays put; a movement key, attack or E stands it up (as
     /// [`Game::update_seat`] the hero). True while it is seated.
     pub(super) fn update_member_seat(&mut self, i: usize, key_consumed: bool) -> bool {
-        let Some(seat) = self.loaded.entities[i].npc_seat.clone() else { return false };
+        let Some(seat) = self.loaded.entities[i].routine.npc_seat.clone() else { return false };
         use super::input::{self, Act};
         let moving = [Act::Left, Act::Right, Act::Up, Act::Down].into_iter().any(input::act_down);
         let leave = !key_consumed && (moving || input::any_act_pressed(&[Act::Attack, Act::Confirm]));
@@ -313,7 +313,7 @@ impl Game {
             let rested = self.furniture.sleeping.take().is_some_and(|s| s.rested);
             self.stand_up();
             // (A member walked alone who slept in the bed gets up too.)
-            if let Some(m) = self.walked().filter(|&m| bed.is_some() && self.loaded.entities[m].npc_seat.as_ref().map(|s| s.uid) == bed) {
+            if let Some(m) = self.walked().filter(|&m| bed.is_some() && self.loaded.entities[m].routine.npc_seat.as_ref().map(|s| s.uid) == bed) {
                 self.npc_stand_up(m);
             }
             // How long the hero slept; rested only when the long rest gave its benefits (not
@@ -343,7 +343,7 @@ impl Game {
         let rested = hours >= 1.0 && self.long_rest_effects(hours);
         for i in 0..self.loaded.entities.len() {
             let e = &mut self.loaded.entities[i];
-            let Some(sch) = &mut e.schedule else { continue };
+            let Some(sch) = &mut e.routine.schedule else { continue };
             sch.current = None;
             if e.away {
                 e.away = false;
@@ -400,7 +400,7 @@ impl Game {
 
     /// Whether a character (or the player) is using prop `uid`.
     pub(super) fn furniture_taken(&self, uid: u32) -> bool {
-        self.furniture.seat.as_ref().is_some_and(|s| s.uid == uid) || self.loaded.entities.iter().any(|e| e.active && e.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
+        self.furniture.seat.as_ref().is_some_and(|s| s.uid == uid) || self.loaded.entities.iter().any(|e| e.active && e.routine.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
     }
 
     /// Character `i` uses the prop named `prop` on this map (its schedule stop): snaps to the
@@ -421,7 +421,7 @@ impl Game {
         let (offset, facing) = self.project.db.prop(&self.loaded.entities[p].def).and_then(|d| d.use_spot_facing(self.loaded.entities[p].body.facing)).unwrap_or((spot.offset, spot.facing));
         let pos = feet + Vec2::from(offset);
         let e = &mut self.loaded.entities[i];
-        e.npc_seat = Some(NpcSeat { uid: puid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet: feet, stand: e.body.pos });
+        e.routine.npc_seat = Some(NpcSeat { uid: puid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet: feet, stand: e.body.pos });
         e.body.pos = pos;
         e.body.facing = facing;
         e.body.moving = false;
@@ -431,7 +431,7 @@ impl Game {
 
     /// Character `i` gets up from its furniture (where it stood before).
     pub(super) fn npc_stand_up(&mut self, i: usize) {
-        if let Some(s) = self.loaded.entities[i].npc_seat.take() {
+        if let Some(s) = self.loaded.entities[i].routine.npc_seat.take() {
             // (Clear of the furniture, or it couldn't move.)
             let (body, uid) = (self.loaded.entities[i].body.clone(), self.loaded.entities[i].uid);
             let p = self.free_spot(&body, s.stand, Mover::itself(crate::character::Who::of(uid)));
@@ -442,7 +442,7 @@ impl Game {
 
     /// "sit" / "lie" / "stand" of character `i` on furniture, "" on its feet.
     pub(super) fn npc_pose(&self, i: usize) -> &'static str {
-        match self.loaded.entities[i].npc_seat.as_ref().map(|s| s.pose) {
+        match self.loaded.entities[i].routine.npc_seat.as_ref().map(|s| s.pose) {
             Some(Pose::Sit) => "sit",
             Some(Pose::Lie) => "lie",
             Some(Pose::Stand) => "stand",

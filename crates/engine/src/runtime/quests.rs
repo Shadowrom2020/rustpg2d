@@ -359,8 +359,8 @@ impl Game {
         let ts = self.ts();
         for (k, (uid, _)) in self.quest_watch.offers.iter().enumerate() {
             let Some(e) = self.loaded.entities.iter().find(|e| e.uid == *uid && e.active) else { continue };
-            let look = self.look(&e.appearance);
-            let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance);
+            let look = self.look(&e.person.appearance);
+            let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.person.appearance);
             let _ = cam;
             let p = self.above(e.body.pos, h + ts * 0.25);
             let bob = (t * 3.0 + k as f32).sin() * 3.0;

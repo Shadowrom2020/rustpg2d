@@ -5,6 +5,7 @@ use super::*;
 
 /// A map change under way, and the maps kept from the ones before.
 pub(super) struct MapChange {
+    /// The screen fading out before the change, or in after it.
     pub(super) fade: Fade,
     /// The next map, read beside the frame while the screen fades out (`mapread.rs`).
     pub(super) read: Option<super::mapread::MapRead>,
@@ -12,6 +13,7 @@ pub(super) struct MapChange {
     pub(super) grids: Option<(String, crate::ground::TileGrids)>,
     /// The map ahead made ready during the fade-out that leads there (`arrival.rs`).
     pub(super) prep: Option<super::arrival::ArrivalPrep>,
+    /// The maps left last, the newest first ([`MAP_CACHE`]).
     pub(super) cache: std::collections::VecDeque<crate::map::Map>,
     /// The map entered in the last update lets go of the models the maps left behind in the next
     /// (`needs.rs`, `Game::let_go_of_left_maps`).
@@ -305,13 +307,8 @@ impl Game {
         self.world.current_map = self.loaded.map.name.clone();
         // Zones we arrive in don't fire Enter (avoids bouncing back through portals).
         self.events.zones_inside = self.zones_at(self.player().pos);
-        self.effects.puffs.clear();
-        self.effects.projectiles.clear();
+        self.effects.entering_map();
         self.forget_shown();
-        self.effects.scripted.clear();
-        self.effects.anims.clear();
-        self.effects.tint_flashes.clear();
-        self.effects.lights.clear();
         self.mouse.order = None;
         self.setup_spawners();
         // Veins and crops that regrew while the player was away.

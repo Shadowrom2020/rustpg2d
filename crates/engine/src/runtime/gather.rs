@@ -105,8 +105,8 @@ impl Game {
         }
         let need = self.hits_needed(&g);
         let e = &mut self.loaded.entities[i];
-        let hits = e.gather.map_or(0, |(h, _)| h) + 1;
-        e.gather = Some((hits, 0.0));
+        let hits = e.prop.gather.map_or(0, |(h, _)| h) + 1;
+        e.prop.gather = Some((hits, 0.0));
         let pos = e.body.pos;
         self.start_stroke(&g.tool, pos);
         let hit = self.project.config.sfx.hit.clone();
@@ -116,7 +116,7 @@ impl Game {
             return true;
         }
         // Done: the loot, then the used-up state.
-        self.loaded.entities[i].gather = None;
+        self.loaded.entities[i].prop.gather = None;
         let drops = crate::defs::roll_loot(&g.loot, || rand::gen_range(0.0, 1.0), |a, b| rand::gen_range(a, b + 1));
         if drops.is_empty() {
             self.ui.toast("Nothing useful this time.".into());
@@ -142,7 +142,7 @@ impl Game {
         let Some(clip) = stroke_clip(kind) else { return };
         let by = self.walked().map(|m| self.loaded.entities[m].uid);
         let look = match self.walked() {
-            Some(m) => Some(self.loaded.entities[m].appearance.clone()),
+            Some(m) => Some(self.loaded.entities[m].person.appearance.clone()),
             None => self.player_appearance(),
         };
         let Some(model) = look.map(|a| self.look(&a).model) else { return };
@@ -184,10 +184,11 @@ impl Game {
             }
         }
         for e in &mut self.loaded.entities {
-            if let Some((_, since)) = &mut e.gather {
+            let Some(p) = e.prop.get_mut() else { continue };
+            if let Some((_, since)) = &mut p.gather {
                 *since += dt;
                 if *since > FORGET {
-                    e.gather = None;
+                    p.gather = None;
                 }
             }
         }
@@ -207,10 +208,10 @@ impl Game {
                 continue;
             }
             let Some(r) = self.project.db.prop(&e.def).and_then(|d| d.regrow.clone().filter(|r| d.state_index(&r.from) == Some(e.state))) else { continue };
-            match e.changed_at {
+            match e.prop.changed_at {
                 // In that state since before its time was recorded: count from now.
                 None => {
-                    self.loaded.entities[i].changed_at = Some(now);
+                    self.loaded.entities[i].prop.changed_at = Some(now);
                     self.persist(i);
                 }
                 Some(t) if now - t >= r.hours as f64 => {
@@ -225,7 +226,7 @@ impl Game {
     pub(super) fn draw_gather(&self) {
         let u = self.u();
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            let Some((hits, _)) = e.gather else { continue };
+            let Some((hits, _)) = e.prop.gather else { continue };
             let Some(g) = self.gatherable(i) else { continue };
             let need = self.hits_needed(&g).max(1);
             // (Over what is drawn of it: a picture's top, or the top of a model's mesh on the screen.)
@@ -254,7 +255,7 @@ impl Game {
             .iter()
             .enumerate()
             .filter_map(|(i, e)| {
-                let (hits, _) = e.gather?;
+                let (hits, _) = e.prop.gather?;
                 let g = self.gatherable(i)?;
                 Some(format!("{}:{hits}/{}", e.def, self.hits_needed(&g)))
             })

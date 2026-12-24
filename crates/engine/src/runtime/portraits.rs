@@ -155,7 +155,7 @@ impl Game {
         match s {
             Speaker::Player if !self.project.config.player_portrait.is_empty() => return Some(self.project.config.player_portrait.clone()),
             Speaker::Entity(uid) => {
-                if let Some(p) = self.loaded.entities.iter().find(|e| e.uid == *uid).and_then(|e| e.portrait.clone()).filter(|p| !p.is_empty()) {
+                if let Some(p) = self.loaded.entities.iter().find(|e| e.uid == *uid).and_then(|e| e.person.portrait.clone()).filter(|p| !p.is_empty()) {
                     return Some(p);
                 }
             }
@@ -222,7 +222,7 @@ impl Game {
             Speaker::Player => self.player_appearance(),
             Speaker::Entity(uid) => {
                 let e = self.loaded.entities.iter().find(|e| e.uid == *uid)?;
-                e.appearance.has_look().then(|| e.appearance.clone())
+                e.person.appearance.has_look().then(|| e.person.appearance.clone())
             }
             Speaker::Def(id) => self.project.db.character(id).map(|d| d.appearance.clone()),
         }

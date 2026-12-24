@@ -107,6 +107,8 @@ pub(super) struct RtEntity {
     pub(super) emote: Option<Box<emotions::Emote>>,
     /// A line it is saying (`barks.rs`).
     pub(super) bark: Option<Box<barks::Bark>>,
+    /// How it follows the party's leader (`formation.rs`).
+    pub(super) follow: formation::Following,
     pub(super) behavior: Behavior,
     pub(super) wander_timer: f32,
     pub(super) wander_dir: Vec2,
@@ -239,6 +241,7 @@ impl RtEntity {
             combat_t: 0.0,
             emote: None,
             bark: None,
+            follow: Default::default(),
             behavior: Behavior::Static,
             wander_timer: 0.0,
             wander_dir: Vec2::ZERO,

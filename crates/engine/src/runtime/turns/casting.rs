@@ -716,8 +716,7 @@ impl Game {
                 SpellPart::Light { radius } => {
                     let secs = if d.duration_rounds == 0 { 3600.0 } else { d.duration_rounds as f32 * conditions::ROUND };
                     // (The hero's, or a party member's: carried where it goes, 0.44.)
-                    let member = caster.npc().is_some_and(|uid| self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()));
-                    if caster == Who::HERO || member {
+                    if self.in_party(caster) {
                         self.carried_light_for(caster, *radius, secs, crate::events::spell_light_color(), false);
                     } else {
                         let p = self.who_pos(caster);
@@ -1291,10 +1290,7 @@ impl Game {
         let to = match point {
             Some(p) => Some(p).filter(|p| free(self, *p)),
             None => {
-                let facing = match caster {
-                    Who::HERO => self.player().facing,
-                    w => self.who_index(w).map_or(self.player().facing, |i| self.loaded.entities[i].body.facing),
-                };
+                let facing = self.body(caster).unwrap_or(self.player()).facing;
                 let (dx, dy) = facing.dir();
                 (1..=range).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).find(|t| free(self, *t))
             }

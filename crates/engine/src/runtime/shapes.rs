@@ -520,10 +520,7 @@ impl Game {
             return;
         }
         let ts = self.ts();
-        let party = match caster.npc() {
-            None => true,
-            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).is_some_and(|e| e.companion.is_some()),
-        };
+        let party = self.in_party(caster);
         let (hostile, faction) = match self.who_index(caster) {
             Some(i) if !party => (self.loaded.entities[i].hostile, self.loaded.entities[i].faction),
             _ => (false, None),

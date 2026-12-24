@@ -5,7 +5,8 @@
 use gfx::prelude::*;
 
 use super::occupancy::{Occupancy, OCC_CHAR, OCC_PROP};
-use super::{Game, Mover};
+use super::who::Who;
+use super::Game;
 use crate::entity::{Facing, PatrolRoute};
 use crate::path::{find_path_cut, find_path_cut_opt, Search, TilePos};
 use crate::state::PatrolState;
@@ -161,7 +162,7 @@ impl Game {
         let goal = p.route.points[p.index.min(p.route.points.len() - 1)];
         let speed = p.route.speed;
         let mut walker = std::mem::take(&mut self.loaded.entities[i].patrol.as_mut().unwrap().walker);
-        let walked = self.walk_to_tile(i, goal, &mut walker, speed, dt);
+        let walked = self.walk_to_tile(self.loaded.entities[i].who(), goal, &mut walker, (speed > 0.0).then_some(speed), dt);
         let e = &mut self.loaded.entities[i];
         let p = e.patrol.as_mut().unwrap();
         p.walker = walker;
@@ -187,52 +188,56 @@ impl Game {
         true
     }
 
-    /// One step of character `i` towards tile `goal`, along the path in `w` (planned with A*
-    /// around solid tiles when empty). `speed` 0 = the character's own.
-    pub(super) fn walk_to_tile(&mut self, i: usize, goal: TilePos, w: &mut Walker, speed: f32, dt: f32) -> Walk {
-        let pos = self.loaded.entities[i].body.pos;
+    /// One step of `who` towards tile `goal`, along the path in `w` (planned with A* around solid tiles when empty), at
+    /// `speed` (None = its own). The hero opens no doors on its way: it follows the member who leads, who did.
+    pub(super) fn walk_to_tile(&mut self, who: Who, goal: TilePos, w: &mut Walker, speed: Option<f32>, dt: f32) -> Walk {
+        let Some(body) = self.body(who).cloned() else { return Walk::Unreachable };
+        let pos = body.pos;
         let here = self.tile_of(pos);
         // Plan the way to the goal when needed.
         if w.path.is_empty() {
             let at_goal = pos.distance(self.tile_spot(goal)) < 2.0;
-            if here == goal && at_goal {
-                // Already there (a companion at its spot every frame): nothing to plan.
-                self.loaded.entities[i].body.moving = false;
+            // (Already there, a companion at its spot every frame: nothing to plan. Doors it may open are no obstacle.)
+            let planned = if here == goal && at_goal {
+                Some(Vec::new())
+            } else {
+                let doors = self.who_index(who).map_or(Vec::new(), |i| self.npc_door_tiles(i));
+                self.plan_way(body.rect(), here, goal, &doors, w.avoid)
+            };
+            let done = match planned {
+                Some(path) if path.is_empty() && at_goal => Some(Walk::Arrived),
+                Some(path) if path.is_empty() => {
+                    w.path = vec![goal];
+                    None
+                }
+                Some(path) => {
+                    w.path = path;
+                    None
+                }
+                None => Some(Walk::Unreachable),
+            };
+            if let Some(done) = done {
+                if let Some(b) = self.body_mut(who) {
+                    b.moving = false;
+                }
                 *w = Walker::default();
-                return Walk::Arrived;
-            }
-            // (Doors it may open are no obstacle.)
-            let doors = self.npc_door_tiles(i);
-            let planned = self.plan_way(self.loaded.entities[i].body.rect(), here, goal, &doors, w.avoid);
-            match planned {
-                Some(path) if path.is_empty() && at_goal => {
-                    self.loaded.entities[i].body.moving = false;
-                    *w = Walker::default();
-                    return Walk::Arrived;
-                }
-                Some(path) if path.is_empty() => w.path = vec![goal],
-                Some(path) => w.path = path,
-                None => {
-                    self.loaded.entities[i].body.moving = false;
-                    *w = Walker::default();
-                    return Walk::Unreachable;
-                }
+                return done;
             }
         }
         // A closed door on the next tile opens for it.
-        self.npc_open_door(i, w.path[0]);
-        let e = &self.loaded.entities[i];
-        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), e.body.hitbox);
-        let speed = if speed > 0.0 { speed } else { e.body.speed.max(30.0) };
-        let to = target - pos;
-        let step = to.clamp_length_max(speed * dt);
-        let (body, uid) = (e.body.clone(), e.uid);
-        let new_pos = if step.length() > 0.0 { self.try_move(&body, step, Mover::itself(crate::character::Who::of(uid)), !w.through_hero) } else { pos };
-        let e = &mut self.loaded.entities[i];
-        e.body.facing = Facing::from_vec(step.x, step.y).unwrap_or(e.body.facing);
-        e.body.pos = new_pos;
-        e.body.moving = new_pos != pos;
-        e.body.animate(dt);
+        if let Some(i) = self.who_index(who) {
+            self.npc_open_door(i, w.path[0]);
+        }
+        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), body.hitbox);
+        let speed = speed.unwrap_or(body.speed.max(30.0));
+        let step = (target - pos).clamp_length_max(speed * dt);
+        let new_pos = if step.length() > 0.0 { self.try_move(&body, step, super::formation::following(who), !w.through_hero) } else { pos };
+        if let Some(b) = self.body_mut(who) {
+            b.facing = Facing::from_vec(step.x, step.y).unwrap_or(b.facing);
+            b.pos = new_pos;
+            b.moving = new_pos != pos;
+            b.animate(dt);
+        }
         if new_pos.distance(target) < 1.0 {
             w.path.remove(0);
             w.stuck = 0.0;
@@ -276,62 +281,6 @@ impl Game {
             }
             Search::NoRoute | Search::OutOfBudget => None,
         }
-    }
-
-    /// One step of the hero towards tile `goal` along the way in `w`, as [`Game::walk_to_tile`] walks a character: the
-    /// hero following the member who leads the party (`formation.rs`). It opens no doors (the leader ahead of it did);
-    /// the party's members don't block it.
-    pub(super) fn hero_walk_to_tile(&mut self, goal: TilePos, w: &mut Walker, speed: f32, dt: f32) -> Walk {
-        let pos = self.player().pos;
-        let here = self.tile_of(pos);
-        if w.path.is_empty() {
-            let at_goal = pos.distance(self.tile_spot(goal)) < 2.0;
-            if here == goal && at_goal {
-                self.player_mut().moving = false;
-                *w = Walker::default();
-                return Walk::Arrived;
-            }
-            match self.plan_way(self.player().rect(), here, goal, &[], w.avoid) {
-                Some(path) if path.is_empty() && at_goal => {
-                    self.player_mut().moving = false;
-                    *w = Walker::default();
-                    return Walk::Arrived;
-                }
-                Some(path) if path.is_empty() => w.path = vec![goal],
-                Some(path) => w.path = path,
-                None => {
-                    self.player_mut().moving = false;
-                    *w = Walker::default();
-                    return Walk::Unreachable;
-                }
-            }
-        }
-        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), self.player().hitbox);
-        let step = (target - pos).clamp_length_max(speed * dt);
-        let new_pos = if step.length() > 0.0 { self.try_move(self.player(), step, Mover::HERO, false) } else { pos };
-        self.player_mut().facing = Facing::from_vec(step.x, step.y).unwrap_or(self.player().facing);
-        self.player_mut().pos = new_pos;
-        self.player_mut().moving = new_pos != pos;
-        self.player_mut().animate(dt);
-        if new_pos.distance(target) < 1.0 {
-            w.path.remove(0);
-            w.stuck = 0.0;
-            w.replanned = false;
-        } else if new_pos.distance(pos) < 0.01 {
-            w.stuck += dt;
-            if w.stuck > SKIP_AFTER {
-                *w = Walker { avoid: true, ..Walker::default() };
-                return Walk::GaveUp;
-            } else if w.stuck > REPLAN_AFTER && w.path.len() > 1 && !w.replanned {
-                w.path.clear();
-                w.avoid = true;
-                w.replanned = true;
-            }
-        } else {
-            w.stuck = 0.0;
-            w.replanned = false;
-        }
-        Walk::Walking
     }
 
     /// Saves the progress of every patrolling character on the current map (before leaving

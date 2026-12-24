@@ -136,9 +136,7 @@ impl Game {
             self.npc_stand_up(i);
         }
         self.walking = w;
-        for i in 0..self.loaded.entities.len() {
-            self.forget_follow(i);
-        }
+        self.loaded.entities.iter_mut().for_each(|e| e.follow.forget());
         self.zones_inside = self.zones_at(self.walked_body().pos);
         let said = match w {
             Walking::Party => tr_ui("The whole party walks.").into_owned(),

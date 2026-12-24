@@ -33,18 +33,10 @@ impl Game {
     /// list): the next failed d20 test of `who`'s (the hero's, or the party member's whose turn the player plays) is
     /// rolled again (a check or a saving throw outside fights; an attack roll and a death save too in one).
     pub(super) fn arm_inspiration(&mut self, who: Who) -> Result<(), &'static str> {
-        match who.npc() {
-            None => {
-                if !self.world.heroic_inspiration {
-                    return Err("No Heroic Inspiration");
-                }
-                self.world.hero.inspiration_armed = true;
-            }
-            Some(uid) => {
-                let k = self.member_save_index(uid).filter(|k| self.world.companions[*k].inspiration).ok_or("No Heroic Inspiration")?;
-                self.world.companions[k].sheet.inspiration_armed = true;
-            }
+        if !self.holds_inspiration(who) {
+            return Err("No Heroic Inspiration");
         }
+        self.sheet_mut(who).ok_or("No Heroic Inspiration")?.inspiration_armed = true;
         if self.fight.is_some() {
             let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Heroic Inspiration ready"));
             self.fight_log(line);

@@ -716,10 +716,7 @@ impl Game {
             self.inv.close();
             self.shop.open = Some(uid);
             // (Whoever opened it trades from its own bag: the one who acts.)
-            self.shop.bag = match self.actor().npc() {
-                Some(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
-                _ => None,
-            };
+            self.shop.bag = self.actor().npc().filter(|m| self.in_party(Who::of(*m)));
             self.shop.side = Some(ShopSide::Merchant);
             self.shop.lists = Default::default();
             self.shop.tabs = Default::default();

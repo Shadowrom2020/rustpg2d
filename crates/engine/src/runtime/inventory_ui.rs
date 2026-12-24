@@ -63,10 +63,7 @@ impl InvUi {
     }
     /// The party member it is opened for.
     fn member(&self) -> Option<u32> {
-        match self.open?.npc() {
-            Some(uid) => Some(uid),
-            None => None,
-        }
+        self.open?.npc()
     }
     /// The uid of the container being looted.
     pub fn looting_uid(&self) -> Option<u32> {

@@ -168,6 +168,15 @@ impl Game {
         }
     }
 
+    /// The pose `who` is drawn in: the hero's by what the player does (the keys, a tool, a seat: [`Game::player_anim`]),
+    /// anyone else's by what it does ([`Game::npc_anim`]).
+    pub(super) fn who_anim(&self, who: super::who::Who) -> Anim {
+        if who.is_hero() {
+            return self.player_anim();
+        }
+        self.who_index(who).map_or(Anim::Idle(0), |i| self.npc_anim(i))
+    }
+
     /// What character `i`'s frame shows: its attack, being hurt, walking or breathing.
     pub(super) fn npc_anim(&self, i: usize) -> Anim {
         // A clip of a move route plays over anything else.

@@ -800,8 +800,7 @@ impl Game {
     /// bag) makes it stable (a use spent), else a Medicine check (DC 10) does on a success.
     fn first_aid(&mut self, who: Who, target: Who) {
         let name = self.who_name(who);
-        let member = who != Who::HERO && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.is_some());
-        if who == Who::HERO || member {
+        if self.in_party(who) {
             let kit = self.bag_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(who, id).unwrap_or(0) > 0);
             if let Some(kit) = kit {
                 if self.spend_charges(who, &kit, 1).is_ok() {

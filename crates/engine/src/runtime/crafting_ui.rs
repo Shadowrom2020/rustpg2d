@@ -296,10 +296,7 @@ impl Game {
             self.crafting.open = Some(open);
             self.crafting.prop = self.crafting.pending_prop.take();
             // (Whoever opened it crafts, from its own bag: the one who acts.)
-            self.crafting.who = match self.actor().npc() {
-                Some(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
-                _ => None,
-            };
+            self.crafting.who = self.actor().npc().filter(|m| self.in_party(super::who::Who::of(*m)));
             self.crafting.list = Default::default();
             self.crafting.msg = None;
             self.audio.play(&self.project.config.sfx.open_container);

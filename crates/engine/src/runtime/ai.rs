@@ -412,7 +412,7 @@ impl Game {
             if walker.path.last().is_some_and(|t| *t != tile) {
                 walker.path.clear();
             }
-            let walked = self.walk_to_tile(i, tile, &mut walker, 0.0, dt);
+            let walked = self.walk_to_tile(self.loaded.entities[i].who(), tile, &mut walker, None, dt);
             self.loaded.entities[i].ai.walker = walker;
             if walked == Walk::Walking {
                 return true;
@@ -548,7 +548,7 @@ impl Game {
                 Walk::Walking
             }
         } else {
-            self.walk_to_tile(i, goal, &mut walker, 0.0, dt)
+            self.walk_to_tile(self.loaded.entities[i].who(), goal, &mut walker, None, dt)
         };
         self.loaded.entities[i].ai.walker = walker;
         match walked {

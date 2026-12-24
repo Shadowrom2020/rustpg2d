@@ -584,7 +584,7 @@ impl Game {
         self.roll_initiative();
         self.fire(crate::events::GameEvent::CombatStart, super::Source::Map);
         // (And the fighters' own triggers: a boss's words when its fight starts.)
-        let uids: Vec<u32> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter_map(|f| if let Some(u) = f.who.npc() { Some(u) } else { None }).collect());
+        let uids: Vec<u32> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter_map(|f| f.who.npc()).collect());
         for uid in uids {
             self.fire(crate::events::GameEvent::CombatStart, super::Source::Entity(uid));
         }

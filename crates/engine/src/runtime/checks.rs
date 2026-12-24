@@ -31,10 +31,7 @@ impl Game {
         self.world.training.sight = if self.actor_darkvision() > 0 { sight.lighter() } else { sight };
         self.refresh_leading();
         let lead = self.world.leading.as_ref().and_then(|_| self.leader_uid());
-        let mine = match self.actor().npc() {
-            Some(uid) => Some(uid),
-            None => None,
-        };
+        let mine = self.actor().npc();
         let mut help = std::collections::BTreeMap::new();
         if self.fight.is_none() {
             let ts = self.ts();

@@ -57,10 +57,7 @@ impl Game {
     pub(super) fn levelled_class(&self, who: &str) -> String {
         let Some(w) = self.subject_of(who) else { return String::new() };
         let classes = self.who_classes(w);
-        let last = match w.npc() {
-            None => self.world.hero.levelled_class.clone(),
-            Some(uid) => self.member_save_index(uid).map_or(String::new(), |k| self.world.companions[k].sheet.levelled_class.clone()),
-        };
+        let last = self.sheet(w).map_or(String::new(), |s| s.levelled_class.clone());
         classes.iter().find(|(hc, _)| hc.class == last).or(classes.first()).map_or(String::new(), |(hc, _)| hc.class.clone())
     }
 

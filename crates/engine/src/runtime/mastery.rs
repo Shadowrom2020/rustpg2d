@@ -88,21 +88,13 @@ impl Game {
 
     /// Tactical Master's choice of `who`: the hero's, a party member's own (0.44; `CharacterState::tactical_mastery`).
     pub(super) fn tactical_of(&self, who: Who) -> Option<Mastery> {
-        match who.npc() {
-            None => self.world.hero.tactical_mastery,
-            Some(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].sheet.tactical_mastery),
-        }
+        self.sheet(who)?.tactical_mastery
     }
 
     /// Sets Tactical Master's choice of `who` (the hero's, a party member's).
     pub(super) fn set_tactical(&mut self, who: Who, m: Option<Mastery>) {
-        match who.npc() {
-            None => self.world.hero.tactical_mastery = m,
-            Some(uid) => {
-                if let Some(k) = self.member_save_index(uid) {
-                    self.world.companions[k].sheet.tactical_mastery = m;
-                }
-            }
+        if let Some(s) = self.sheet_mut(who) {
+            s.tactical_mastery = m;
         }
     }
 

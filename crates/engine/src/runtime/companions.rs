@@ -8,14 +8,13 @@
 
 use gfx::prelude::*;
 
-use super::patrol::{Walk, Walker};
+use super::patrol::Walk;
 use super::who::Who;
 use super::{Game, RtEntity};
 use crate::character::CharacterState;
 use crate::entity::{EntityKind, Facing};
 use crate::events::Trigger;
 use crate::lang::tr_ui;
-use crate::path::TilePos;
 use crate::state::Companion;
 
 /// Runtime uids of party members (`COMPANION_UID_BASE` + [`Companion::number`], the same on every map), apart from
@@ -24,9 +23,6 @@ pub(super) const COMPANION_UID_BASE: u32 = 0x5000_0000;
 /// Runtime uids of the party's summoned creatures (this and up, one past those on the map), apart from the members'.
 const SUMMON_UID_BASE: u32 = 0x5400_0000;
 const _: () = assert!(COMPANION_UID_BASE < SUMMON_UID_BASE && SUMMON_UID_BASE < super::schedule::VISITOR_UID_BASE);
-/// Seconds a companion waits before searching a way again after finding none (the player up a
-/// ladder, behind a shut door): one search a second instead of one per frame.
-const RETRY_AFTER: f32 = 1.0;
 /// A passive companion backs away from hunting enemies this close (tiles).
 const BACK_OFF: f32 = 2.5;
 
@@ -38,14 +34,6 @@ pub(super) struct Link {
     pub uid: u32,
     /// Its placed instance's triggers (talking to it).
     pub triggers: Vec<Trigger>,
-    pub walker: Walker,
-    pub goal: Option<TilePos>,
-    /// Seconds before it plans a way again after finding none.
-    pub retry: f32,
-    /// Seconds it still files in along the leader's trail (it found no way to its slot: `formation.rs`).
-    pub trail_for: f32,
-    /// Where it is in the formation (`formation=`).
-    pub place: super::formation::Place,
     /// Knocked down: seconds it has been lying there.
     pub down: Option<f32>,
     /// How it fights (the player's order).
@@ -181,7 +169,7 @@ impl Game {
             l => l.speed(30) as f32 / 30.0,
         };
         if dist > super::formation::CATCH_UP * ts && post.is_none() && pace >= 1.0 {
-            self.catch_up_member(i);
+            self.catch_up(self.loaded.entities[i].who());
             return true;
         }
         // (No hit points come back by themselves, 0.44: as the hero's, a member's come back by rests, hit dice and
@@ -201,34 +189,22 @@ impl Game {
         if self.companion_back_off(i, dt) {
             return true;
         }
-        // It found no way a moment ago: wait before searching again.
-        {
-            let e = &mut self.loaded.entities[i];
-            if let Some(l) = e.companion.as_mut().filter(|l| l.retry > 0.0) {
-                l.retry -= dt;
-                l.trail_for = (l.trail_for - dt).max(0.0);
-                e.body.moving = false;
-                return true;
-            }
+        let who = self.loaded.entities[i].who();
+        if self.waits_to_follow(who, dt) {
+            return true;
         }
         // Told to stay: back to its post, then wait there.
         if let Some(post) = post {
             if pos.distance(post) > 0.4 * ts {
                 let goal = self.tile_of(post);
-                let Some(l) = self.loaded.entities[i].companion.as_mut() else { return true };
-                if l.goal != Some(goal) {
-                    l.goal = Some(goal);
-                    l.walker = Walker::default();
-                }
-                let mut walker = std::mem::take(&mut l.walker);
-                let walked = self.walk_to_tile(i, goal, &mut walker, self.player().speed * pace, dt);
-                if let Some(l) = self.loaded.entities[i].companion.as_mut() {
-                    l.walker = walker;
-                    if walked != Walk::Walking {
-                        l.goal = None;
-                        if matches!(walked, Walk::Unreachable | Walk::GaveUp) {
-                            l.retry = RETRY_AFTER;
-                        }
+                let mut walker = self.loaded.entities[i].follow.heading_for(goal);
+                let walked = self.walk_to_tile(who, goal, &mut walker, Some(self.player().speed * pace), dt);
+                let f = &mut self.loaded.entities[i].follow;
+                f.walker = walker;
+                if walked != Walk::Walking {
+                    f.goal = None;
+                    if matches!(walked, Walk::Unreachable | Walk::GaveUp) {
+                        f.retry = super::formation::RETRY_AFTER;
                     }
                 }
             } else {
@@ -237,7 +213,7 @@ impl Game {
             return true;
         }
         // The party's formation: its slot, or the leader's trail in narrow places (`formation.rs`).
-        self.member_follow(i, self.player().speed * pace, dt);
+        self.follow(who, self.player().speed * pace, dt);
         true
     }
 
@@ -545,13 +521,15 @@ impl Game {
         }
         if let Some(s) = stay {
             l.post = s.then_some(pos);
-            l.goal = None;
-            l.walker = Walker::default();
         }
         let (map, uid, o, post) = (l.map.clone(), l.uid, l.order, l.post);
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
             c.order = o;
             c.post = post.map(|p| [p.x, p.y]);
+        }
+        if stay.is_some() {
+            let f = &mut self.loaded.entities[i].follow;
+            (f.walker, f.goal) = Default::default();
         }
     }
 
@@ -563,17 +541,6 @@ impl Game {
         l.ai = on;
         let me = self.loaded.entities[i].uid;
         self.set_fighter_ai(me, on);
-    }
-
-    /// Member `i` forgets the way it was following (another one of the party is walked now: `walking.rs`, or the
-    /// party re-forms: `formation.rs`).
-    pub(super) fn forget_follow(&mut self, i: usize) {
-        if let Some(l) = self.loaded.entities[i].companion.as_mut() {
-            l.walker = Walker::default();
-            l.goal = None;
-            l.retry = 0.0;
-            l.trail_for = 0.0;
-        }
     }
 
     /// Changing maps: companions told to stay catch up and follow again.
@@ -651,8 +618,7 @@ impl Game {
         let pos = e.body.pos;
         let Some(l) = &mut e.companion else { return };
         l.down = Some(0.0);
-        l.walker = Walker::default();
-        l.goal = None;
+        (e.follow.walker, e.follow.goal) = Default::default();
         let (map, uid) = (l.map.clone(), l.uid);
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
             (c.down, c.hp, c.wake_at) = (Some([pos.x, pos.y]), Some(0), Some(wake));
@@ -803,15 +769,11 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
     rt.body.move_target = None;
     // The player walks through companions (they never block a corridor).
     rt.solid = false;
+    rt.follow = Default::default();
     rt.companion = Some(Box::new(Link {
         map: map.to_string(),
         uid: home_uid,
         triggers,
-        walker: Walker::default(),
-        goal: None,
-        retry: 0.0,
-        trail_for: 0.0,
-        place: Default::default(),
         down: None,
         order: Default::default(),
         post: None,

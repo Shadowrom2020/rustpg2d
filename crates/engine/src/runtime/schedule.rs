@@ -251,7 +251,7 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         let s = e.schedule.as_mut()?;
         let mut walker = std::mem::take(&mut s.walker);
-        let walked = self.walk_to_tile(i, goal, &mut walker, 0.0, dt);
+        let walked = self.walk_to_tile(self.loaded.entities[i].who(), goal, &mut walker, None, dt);
         if let Some(s) = &mut self.loaded.entities[i].schedule {
             s.walker = walker;
         }

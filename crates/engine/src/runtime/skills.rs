@@ -96,10 +96,7 @@ impl Game {
     /// A Light spell's glow carried by `who` (the hero, a party member) for `seconds`.
     pub(super) fn carried_light_for(&mut self, who: Who, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
         self.player_light_for(radius, seconds, color, flicker);
-        self.skills.light_on = match who.npc() {
-            None => None,
-            Some(uid) => Some(uid),
-        };
+        self.skills.light_on = who.npc();
     }
 
     /// Once per frame: the light spell's timer, concentration outside fights.

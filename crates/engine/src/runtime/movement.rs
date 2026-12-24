@@ -140,17 +140,12 @@ impl Game {
     pub(super) fn enter_drop(&mut self, uid: u32, running: bool) -> bool {
         let Some(z) = self.loaded.map.zones.iter().find(|z| z.uid == uid) else { return false };
         let ZoneKind::Drop { height_ft, target_map, target_spawn } = z.kind.clone() else { return false };
-        let (walker, member) = (self.walked_who(), self.walked());
-        let who = member.map_or(Who::HERO, |i| self.loaded.entities[i].who());
-        if self.route_jumping(walker) {
+        let (who, member) = (self.walked_who(), self.walked());
+        if self.route_jumping(who) {
             return false;
         }
         // (Flying: over it.)
-        let flies = match who {
-            Who::HERO => self.hero_buff(|b| matches!(b, crate::srd::conditions::Buff::Fly { .. })),
-            w => self.who_flies(w),
-        };
-        if flies {
+        if self.who_flies(who) {
             return false;
         }
         let ts = self.ts();
@@ -174,7 +169,7 @@ impl Game {
         if let (true, Some(land)) = (n > 0 && (n as u32) * 5 <= jump, landing) {
             // The hop: a short route over the gap (through what lies between).
             let (dx, dy) = (land.0 - here.0, land.1 - here.1);
-            self.start_route_for(walker, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
+            self.start_route_for(who, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
             self.moves.run_up = 0.0;
             return true;
         }

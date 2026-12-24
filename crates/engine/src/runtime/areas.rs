@@ -66,10 +66,7 @@ impl Game {
             if !effect.wall {
                 return t;
             }
-            let f = match caster {
-                Who::HERO => self.player().facing,
-                w => self.who_index(w).map_or(self.player().facing, |i| self.loaded.entities[i].body.facing),
-            };
+            let f = self.body(caster).unwrap_or(self.player()).facing;
             let (dx, dy) = f.dir();
             (t.0 + dx.round() as i32 * 2, t.1 + dy.round() as i32 * 2)
         });
@@ -339,7 +336,7 @@ impl Game {
         }
         let side = |w: Who| match &self.fight {
             Some(c) => c.fighter(w).map(|f| f.side),
-            None => Some(if w == Who::HERO || self.who_index(w).is_some_and(|i| self.loaded.entities[i].companion.is_some()) { Side::Party } else { Side::Enemy }),
+            None => Some(if self.in_party(w) { Side::Party } else { Side::Enemy }),
         };
         side(who) != side(a.caster)
     }

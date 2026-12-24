@@ -569,15 +569,15 @@ fn a_ready_made_casters_spells_come_from_its_definition() {
     frames(&mut game, 5);
     // The wizard knows its cantrips and its spellbook's six; the cleric's spell and the level 3 one are left out.
     let fenwick = member(&game, "fenwick");
-    assert_eq!(sorted(&fenwick.spells), ids(&["fire-bolt", "light", "ray-of-frost", "magic-missile", "shield", "mage-armor", "sleep", "detect-magic", "burning-hands"]), "the wizard's spellbook");
+    assert_eq!(sorted(&fenwick.sheet.spells.iter().cloned().collect::<Vec<_>>()), ids(&["fire-bolt", "light", "ray-of-frost", "magic-missile", "shield", "mage-armor", "sleep", "detect-magic", "burning-hands"]), "the wizard's spellbook");
     assert!(fenwick.sheet.prepared.is_empty(), "a wizard prepares from its spellbook itself: {:?}", fenwick.sheet.prepared);
     // The bard knows its cantrips and has its four spells prepared (a bard prepares four at level 1).
     let corwin = member(&game, "corwin");
-    assert_eq!(sorted(&corwin.spells), ids(&["vicious-mockery", "dancing-lights"]));
+    assert_eq!(sorted(&corwin.sheet.spells.iter().cloned().collect::<Vec<_>>()), ids(&["vicious-mockery", "dancing-lights"]));
     assert_eq!(sorted(&corwin.sheet.prepared), ids(&["healing-word", "cure-wounds", "thunderwave", "faerie-fire"]), "the bard's prepared spells");
     // The cleric's cantrips (its prepared spells left to it).
     let edda = member(&game, "edda");
-    assert_eq!(sorted(&edda.spells), ids(&["sacred-flame", "guidance", "spare-the-dying"]));
+    assert_eq!(sorted(&edda.sheet.spells.iter().cloned().collect::<Vec<_>>()), ids(&["sacred-flame", "guidance", "spare-the-dying"]));
     assert!(!game.status().contains("learned"), "nothing learned: they had them: {}", game.status());
 
     // In a fight in the annex, on Fenwick's turn, the Cast window lists them.
@@ -716,7 +716,7 @@ fn an_own_member_gets_the_heros_pages_beliefs_store_and_spells() {
     assert!(game.world.money >= left, "what her store left ({left} cp) in the hero's purse: {}", game.world.money);
     // Her spells: what she picked, known (a wizard's cantrips and spellbook).
     let ysolde = member(&game, "Ysolde");
-    assert_eq!(sorted(&ysolde.spells), sorted(&chosen.split(',').map(str::to_string).collect::<Vec<_>>()), "her spells");
+    assert_eq!(sorted(&ysolde.sheet.spells.iter().cloned().collect::<Vec<_>>()), sorted(&chosen.split(',').map(str::to_string).collect::<Vec<_>>()), "her spells");
     // Her background's feat among hers (`feats=` lists the party's).
     assert!(field(&game, "feats").contains(&format!("Ysolde={feat}")) || game.status().contains(&format!("Ysolde={feat}")), "her feat {feat}: {}", field(&game, "feats"));
     // Saved and loaded: all of it stays.
@@ -724,7 +724,7 @@ fn an_own_member_gets_the_heros_pages_beliefs_store_and_spells() {
     game.load_game("ysolde").expect("loaded");
     assert!(until(&mut game, 300, |g| field(g, "map") == "partyhall" && !g.fading()), "loaded: {}", game.status());
     assert_eq!(game.world.own_members[0], own, "her record after loading");
-    assert_eq!(sorted(&member(&game, "Ysolde").spells), sorted(&ysolde.spells));
+    assert_eq!(sorted(&member(&game, "Ysolde").sheet.spells.iter().cloned().collect::<Vec<_>>()), sorted(&ysolde.sheet.spells.iter().cloned().collect::<Vec<_>>()));
 }
 
 #[test]

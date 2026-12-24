@@ -81,7 +81,7 @@ fn room(tmp: &Scratch, rat: bool, zones: Vec<(&str, u32, u32, TrapSpec)>) -> Gam
         frames(&mut game, 3);
     }
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     game
 }
 
@@ -348,15 +348,15 @@ fn traps_follow_the_heros_level_and_a_harmless_fall_leaves_the_hero_standing() {
     // step finds them spent.
     walk_to(&mut game, 10, 9);
     for n in 1..=3 {
-        let before = game.world.player_hp.unwrap_or(0);
+        let before = game.world.hero.hp.unwrap_or(0);
         walk_to(&mut game, 11, 9);
-        let hurt = before - game.world.player_hp.unwrap_or(0);
+        let hurt = before - game.world.hero.hp.unwrap_or(0);
         eprintln!("[hazards] darts {n}: -{hurt} ({})", traps(&game));
         walk_to(&mut game, 10, 9);
         let want = if n < 3 { "found" } else { "sprung" };
         assert!(traps(&game).contains(&format!("darts:{want}@")), "after {n}: {}", traps(&game));
     }
-    let before = game.world.player_hp;
+    let before = game.world.hero.hp;
     walk_to(&mut game, 11, 9);
-    assert_eq!(game.world.player_hp, before, "spent after three times");
+    assert_eq!(game.world.hero.hp, before, "spent after three times");
 }

@@ -368,14 +368,7 @@ impl Game {
                     self.ui.toast(format!("No {name} left"));
                     return;
                 }
-                match who.npc() {
-                    None => self.use_item(id),
-                    Some(uid) => {
-                        if let Err(why) = self.member_use_outside(uid, id) {
-                            self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                        }
-                    }
-                }
+                let _ = self.use_item_said(who, id);
             }
             BarPick::Spell(id) => {
                 self.cast_spell(id);

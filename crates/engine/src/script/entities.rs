@@ -37,7 +37,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("climb_out", with!(ctx, |c, t: &str| c.actions.push(Action::ClimbOut { target: t.into() })));
     // Characters' HP: "player", "self", a name, or an entity uid (SELF); -1 = no such character.
     engine.register_fn("hp_of", with!(ctx, |c, t: &str| match t {
-        "player" => c.world.player_hp.unwrap_or(0) as i64,
+        "player" => c.world.hero.hp.unwrap_or(0) as i64,
         "" | "self" => c.owner.and_then(|u| c.characters.iter().find(|ch| ch.0 == u)).map_or(-1, |ch| ch.2 as i64),
         name => c.characters.iter().find(|ch| ch.1 == name).map_or(-1, |ch| ch.2 as i64),
     }));

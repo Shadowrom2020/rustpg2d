@@ -123,7 +123,7 @@ impl Game {
         for (j, o) in self.loaded.entities.iter().enumerate() {
             if o.companion.is_some() {
                 look.party.push(j);
-            } else if let (true, Some(f)) = (o.active && o.kind == crate::entity::EntityKind::Character && o.max_hp > 0 && o.hp > 0, o.faction) {
+            } else if let (true, Some(f)) = (o.active && o.kind == crate::entity::EntityKind::Character && o.max_hp > 0 && self.hp_of(o) > 0, o.faction) {
                 look.factioned.push((j, f, o.body.pos));
             }
         }
@@ -134,7 +134,7 @@ impl Game {
     /// `i`'s (not a companion: they are on the player's side); its feet and the middle of its body.
     fn npc_foe(&self, i: usize, j: usize) -> Option<(Vec2, Vec2)> {
         let o = self.loaded.entities.get(j)?;
-        let foe = j != i && o.active && o.kind == crate::entity::EntityKind::Character && o.companion.is_none() && o.max_hp > 0 && o.hp > 0 && self.foes(i, j);
+        let foe = j != i && o.active && o.kind == crate::entity::EntityKind::Character && o.companion.is_none() && o.max_hp > 0 && self.hp_of(o) > 0 && self.foes(i, j);
         foe.then(|| (o.body.pos, o.body.pos - vec2(0.0, o.body.hitbox.y / 2.0)))
     }
 
@@ -226,7 +226,7 @@ impl Game {
         (0..ents.len())
             .filter(|&j| {
                 let o = &ents[j];
-                j != i && o.active && self.kin(i, j) && o.companion.is_none() && !o.ai.harmless() && chase_of(&o.behavior).is_some() && o.hp > 0 && o.body.pos.distance(pos) <= RALLY_RANGE * ts && o.body.pos.distance(threat) > 3.0 * ts
+                j != i && o.active && self.kin(i, j) && o.companion.is_none() && !o.ai.harmless() && chase_of(&o.behavior).is_some() && self.hp_of(o) > 0 && o.body.pos.distance(pos) <= RALLY_RANGE * ts && o.body.pos.distance(threat) > 3.0 * ts
             })
             .min_by(|&a, &b| ents[a].body.pos.distance(pos).total_cmp(&ents[b].body.pos.distance(pos)))
     }
@@ -305,7 +305,7 @@ impl Game {
         let (foe, target, target_mid) = nearest.map_or((None, self.player().pos, player_mid), |(f, t, m)| (Some(f), t, m));
         let to = target - pos;
         let dist = to.length();
-        let hurt = frightened || (e.max_hp > 0 && flee_below > 0.0 && (e.hp as f32) < flee_below * e.max_hp as f32);
+        let hurt = frightened || (e.max_hp > 0 && flee_below > 0.0 && (self.hp_of(e) as f32) < flee_below * e.max_hp as f32);
         let ranged = e.weapon.as_ref().and_then(|w| w.ranged.as_ref()).map(|r| r.range * ts);
         // Sent somewhere (*Rush to*): where that one is now.
         let rush = self.loaded.entities[i].ai.rush.map(|(to, left)| {
@@ -324,7 +324,7 @@ impl Game {
         }
         e.ai.rush = None;
         if let (false, Some((to, left, Some(goal)))) = (sees, rush) {
-            // Running there until it sees a foe, arrives (next to a character) or gives up.
+            // Running there until it sees a foe, arrives (next to a character; the hero it sees before) or gives up.
             let arrived = !to.is_hero() && pos.distance(goal) < 1.5 * ts;
             if left > dt && !arrived {
                 e.ai.rush = Some((to, left - dt));
@@ -568,10 +568,10 @@ impl Game {
     /// triggers whose threshold was crossed.
     pub(super) fn hp_dropped(&mut self, i: usize, before: i32) {
         let e = &self.loaded.entities[i];
-        if e.max_hp <= 0 || e.hp <= 0 || e.hp >= before {
+        if e.max_hp <= 0 || self.hp_of(e) <= 0 || self.hp_of(e) >= before {
             return;
         }
-        let (from, to) = (before as f32 / e.max_hp as f32, e.hp as f32 / e.max_hp as f32);
+        let (from, to) = (before as f32 / e.max_hp as f32, self.hp_of(e) as f32 / e.max_hp as f32);
         let uid = e.uid;
         self.fire(crate::events::GameEvent::HpBelow { from, to }, super::Source::Entity(uid));
     }

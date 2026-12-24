@@ -29,17 +29,6 @@ impl Game {
         self.uid_index(uid).map(|i| self.display_name(i))
     }
 
-    fn patient_effect(&mut self, who: Who, spec: &ConditionSpec) {
-        match who.npc() {
-            None => self.apply_player_effect(spec),
-            Some(uid) => {
-                if let Some(i) = self.uid_index(uid) {
-                    self.apply_entity_effect(i, spec);
-                }
-            }
-        }
-    }
-
     /// `who`'s saving throw against a contagion (its own: a member's from its stat block).
     fn disease_save(&mut self, who: Who, def: &DiseaseDef, dc: i32) -> bool {
         self.who_check(who, def.save.id(), dc.max(1), true).is_some_and(|r| r.success == Some(true))
@@ -141,7 +130,6 @@ impl Game {
         if let (Some(uid), true) = (who.npc(), a.hp_lost > 0) {
             if let Some(i) = self.uid_index(uid) {
                 self.loaded.entities[i].max_hp += a.hp_lost;
-                self.sync_companion_hp(i);
             }
         }
     }
@@ -177,10 +165,10 @@ impl Game {
                     None => crate::lang::tr_ui("You feel sick: {}.").replacen("{}", &disease, 1),
                 });
                 if def.exhaustion > 0 {
-                    self.patient_effect(who, &ConditionSpec { level: def.exhaustion, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
+                    self.give_condition(who, &ConditionSpec { level: def.exhaustion, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
                 }
                 if let Some(c) = def.condition {
-                    self.patient_effect(who, &ConditionSpec::new(c, 0.0));
+                    self.give_condition(who, &ConditionSpec::new(c, 0.0));
                 }
                 continue;
             }
@@ -217,13 +205,13 @@ impl Game {
                         let left = raw - self.disease_hp_lost(who);
                         self.ui.toast(crate::lang::tr_ui("{} weakens you: -{} hit point maximum.").replacen("{}", &disease, 1).replacen("{}", &lost.to_string(), 1));
                         if left <= 0 {
-                            self.world.player_hp = Some(0);
+                            self.world.hero.hp = Some(0);
                             self.player_defeated();
                             return;
                         }
                         let max = self.player_max_hp();
                         if self.hp() > max {
-                            self.world.player_hp = Some(max);
+                            self.world.hero.hp = Some(max);
                         }
                     }
                     Some(uid) => {
@@ -233,12 +221,11 @@ impl Game {
                         e.max_hp -= lost;
                         if e.max_hp <= 0 {
                             e.max_hp = 0;
-                            e.hp = 0;
                             self.member_dies(i, true);
                             return;
                         }
-                        e.hp = e.hp.min(e.max_hp);
-                        self.sync_companion_hp(i);
+                        // (Those above the new most are gone.)
+                        self.gain_hp(who, 0);
                     }
                 }
             }
@@ -286,7 +273,7 @@ impl Game {
             }
             RestOutcome::Worse => {
                 if exhaustion {
-                    self.patient_effect(who, &ConditionSpec::new(Condition::Exhaustion, 0.0));
+                    self.give_condition(who, &ConditionSpec::new(Condition::Exhaustion, 0.0));
                 }
                 self.ui.toast(say(crate::lang::tr_ui("{} gets worse.").replacen("{}", &name, 1)));
             }
@@ -366,7 +353,7 @@ impl Game {
                 self.hurt_who(who, n, w.damage_type);
             }
             if let Some(c) = w.condition.filter(|_| self.who_hp(who).0 > 0) {
-                self.patient_effect(who, &ConditionSpec::new(c, w.seconds));
+                self.give_condition(who, &ConditionSpec::new(c, w.seconds));
             }
             self.in_disease_fit = false;
         }

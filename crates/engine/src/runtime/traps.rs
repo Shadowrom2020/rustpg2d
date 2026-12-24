@@ -301,7 +301,7 @@ impl Game {
             }
             if hit {
                 if let Some(c) = &spec.condition {
-                    self.apply_player_effect(c);
+                    self.give_condition(super::who::Who::HERO, c);
                 }
             }
         }
@@ -339,7 +339,7 @@ impl Game {
         } else if spec.attack > 0 && !hit {
             self.miss_number((pos, self.ts()));
         }
-        let standing = |g: &Game| g.loaded.entities.get(v).is_some_and(|e| e.active && e.hp > 0);
+        let standing = |g: &Game| g.loaded.entities.get(v).is_some_and(|e| e.active && g.hp_of(e) > 0);
         if hit && standing(self) {
             if let Some(save) = spec.then_save {
                 let saved = self.who_check(who, save.ability.id(), save.dc, true).is_some_and(|r| r.success == Some(true));
@@ -352,7 +352,7 @@ impl Game {
             }
             if hit && standing(self) {
                 if let Some(c) = &spec.condition {
-                    self.apply_entity_effect(v, c);
+                    self.give_condition(self.loaded.entities[v].who(), c);
                 }
             }
         }

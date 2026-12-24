@@ -29,6 +29,7 @@ use crate::entity::Facing;
 use crate::formation as form;
 use crate::lang::tr_ui;
 use crate::path::TilePos;
+use crate::state::WorldState;
 
 /// The leader's last tiles kept for filing in.
 const TRAIL: usize = 32;
@@ -132,7 +133,7 @@ impl Game {
     fn party_order(&self) -> Vec<Who> {
         let mut out = self.party_order_led(self.walked_who());
         for e in &self.loaded.entities {
-            if e.companion.as_ref().is_some_and(|l| l.map.is_empty()) && follows(e) && out[0] != e.who() {
+            if e.companion.as_ref().is_some_and(|l| l.map.is_empty()) && follows(&self.world, e) && out[0] != e.who() {
                 out.push(e.who());
             }
         }
@@ -147,7 +148,7 @@ impl Game {
             out.push(Who::HERO);
         }
         let find = |c: &crate::state::Companion| self.loaded.entities.iter().find(|e| e.active && e.companion.as_ref().is_some_and(|l| l.map == c.map && l.uid == c.uid));
-        out.extend(self.world.companions.iter().filter_map(find).filter(|e| e.who() != lead && follows(e)).map(|e| e.who()));
+        out.extend(self.world.companions.iter().filter_map(find).filter(|e| e.who() != lead && follows(&self.world, e)).map(|e| e.who()));
         out
     }
 
@@ -510,8 +511,8 @@ impl Game {
 }
 
 /// Whether `e` is a member who walks with the party (not down, not told to stay, here).
-fn follows(e: &RtEntity) -> bool {
-    e.active && e.companion.as_ref().is_some_and(|l| l.down.is_none() && l.post.is_none())
+fn follows(world: &WorldState, e: &RtEntity) -> bool {
+    e.active && super::companions::up_in(world, e) && super::companions::post_in(world, e).is_none()
 }
 
 /// How `who` moves following the leader: the hero as when the keys walk it (a drop or a ladder under its feet doesn't

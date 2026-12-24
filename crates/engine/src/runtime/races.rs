@@ -93,7 +93,7 @@ impl Game {
         // The class: its proficiencies, the skills picked, its starting equipment; level 1's
         // choices wait for the level-up window.
         if !c.class.is_empty() {
-            self.set_hero_class(&c.class);
+            self.set_class(super::who::Who::HERO, &c.class, 0);
             for s in &c.class_skills {
                 self.world.set_proficient(s, true);
             }
@@ -117,7 +117,7 @@ impl Game {
         }
         self.refresh_training();
         self.init_skills(false);
-        self.world.player_hp = Some(self.player_max_hp());
+        self.world.hero.hp = Some(self.player_max_hp());
         self.refresh_player_size();
         // The race's faction decides who greets and who attacks.
         self.refresh_hostility();
@@ -194,7 +194,7 @@ impl Game {
             self.world.hero.xp = self.world.hero.xp.max(self.project.config.progression.xp_for_level(level));
             self.world.hero.class = Some(crate::classes::HeroClass { class: hc.class.clone(), subclass: hc.subclass.clone(), ..Default::default() });
             // (A new hero chooses its first prepared spells freely.)
-            self.world.prepare_swaps = crate::classes::ANY_SWAPS;
+            self.world.hero.prepare_swaps = crate::classes::ANY_SWAPS;
             // The choices it makes (subclass, features, ability scores, spells), then the levels
             // still asking for some.
             self.apply_level_picks("player", "", hc.picks.clone());
@@ -224,7 +224,7 @@ impl Game {
             self.world.hero_own.max_hp = 0;
             self.world.hero_own.max_hp = hp - self.player_max_hp();
         }
-        self.world.player_hp = Some(self.player_max_hp());
+        self.world.hero.hp = Some(self.player_max_hp());
     }
 
     /// The hero's darkvision in feet (0 = none).
@@ -281,7 +281,7 @@ impl Game {
             crate::srd::abilities::signed(self.hero_initiative_bonus() as i64),
             self.hp(),
             self.player_max_hp(),
-            self.hit_dice_left(),
+            self.hit_dice_count(super::who::Who::HERO).0,
             w.player_level(),
             crate::srd::conditions::describe(&w.hero.effects).join("+")
         )

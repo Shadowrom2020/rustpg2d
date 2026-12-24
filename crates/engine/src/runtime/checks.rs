@@ -122,7 +122,7 @@ impl Game {
             return Vec::new();
         }
         (0..self.loaded.entities.len())
-            .filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_none() && !l.map.is_empty()))
+            .filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()) && !self.is_down(i))
             .filter_map(|i| {
                 let uid = self.loaded.entities[i].uid;
                 let lead = crate::state::Leading { name: self.display_name(i), block: self.who_block(Who::of(uid))?, effects: self.who_conditions(Who::of(uid)).to_vec() };
@@ -141,7 +141,7 @@ impl Game {
         (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                e.active && e.companion.as_ref().is_some_and(|c| c.down.is_none())
+                e.active && super::companions::up_in(&self.world, e)
             })
             .map(|i| (self.loaded.entities[i].uid, self.display_name(i), self.loaded.entities[i].body.pos))
             .collect()
@@ -186,6 +186,7 @@ impl Game {
     /// [`Game::actor_check`] without a DC (a search): the total, into the roll log.
     pub(super) fn actor_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
         match self.actor() {
+            // (The hero rolls with his own scores and training; a member with its stat block, through `who_check`.)
             Who::HERO => self.world.roll_check(what),
             who => {
                 let mut rec = self.who_check(who, what, 0, false)?;

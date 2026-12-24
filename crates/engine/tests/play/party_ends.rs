@@ -49,7 +49,7 @@ fn room(tmp: &Scratch, edit: impl FnOnce(&mut Project, &mut Map)) -> Game {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "endsroom" && !g.fading()), "the test room: {}", game.status());
     game.world.hero_own.max_hp = 40;
-    game.world.player_hp = Some(40);
+    game.world.hero.hp = Some(40);
     game.console_command(r#"join_party("edda")"#);
     assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "edda")), "Edda joins: {}", game.status());
     frames(&mut game, 4);

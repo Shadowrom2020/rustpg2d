@@ -64,14 +64,6 @@ impl Game {
         }
     }
 
-    pub(in crate::runtime) fn who_hp(&self, who: Who) -> (i32, i32) {
-        // (The hero's are the save's and their most is worked out each time; anyone else's stand on its entity.)
-        match who.npc() {
-            None => (self.hp(), self.player_max_hp()),
-            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or((0, 0), |e| (e.hp, e.max_hp)),
-        }
-    }
-
     pub(in crate::runtime) fn who_conditions(&self, who: Who) -> &[crate::srd::ActiveCondition] {
         match self.sheet(who) {
             Some(s) => &s.effects,
@@ -161,11 +153,7 @@ impl Game {
     }
 
     pub(super) fn who_dex(&self, who: Who) -> i32 {
-        match who {
-            // (The hero has scores of their own and no stat block.)
-            Who::HERO => self.world.abilities.modifier(Ability::Dex),
-            _ => self.who_block(who).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
-        }
+        self.who_mod(who, Ability::Dex)
     }
 
     /// What an initiative roll adds: the Dexterity modifier, a stat block's Initiative entry (SRD 5.2.1) for others.
@@ -193,6 +181,7 @@ impl Game {
     /// The hit points `who` has at most.
     pub(in crate::runtime) fn who_max_hp(&self, who: Who) -> i32 {
         match who {
+            // (The hero's is worked out from class, scores and contagions; an entity keeps its own.)
             Who::HERO => self.player_max_hp(),
             _ => self.who_index(who).map_or(0, |i| self.loaded.entities[i].max_hp),
         }

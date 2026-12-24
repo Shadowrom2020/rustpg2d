@@ -479,7 +479,7 @@ impl Game {
         }
         for k in due {
             let mut inside: Vec<Who> = vec![Who::HERO];
-            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0).map(|e| e.who()));
+            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0).map(|e| e.who()));
             let tiles = self.area_now(k);
             for w in inside {
                 if k < self.areas.len() && tiles.contains(&self.who_tile(w)) && self.area_touches(k, w) {

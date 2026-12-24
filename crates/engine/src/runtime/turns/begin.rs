@@ -35,7 +35,7 @@ impl Game {
             // (Every party member on the map joins, however far: they tell each other as a free action, 0.44;
             // summoned creatures only near.)
             let member = e.companion.is_some() && e.summon.is_none();
-            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || e.hp <= 0 || !(member || near(e.body.pos)) {
+            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || self.hp_of(e) <= 0 || !(member || near(e.body.pos)) {
                 continue;
             }
             if e.companion.is_some() {
@@ -64,7 +64,7 @@ impl Game {
         // Characters of factions hostile to the enemies fight beside the party (the guards).
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
-            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || e.hp <= 0 || e.hostile || e.companion.is_some() || !near(e.body.pos) {
+            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || self.hp_of(e) <= 0 || e.hostile || e.companion.is_some() || !near(e.body.pos) {
                 continue;
             }
             if e.faction.is_some() && enemies.iter().any(|f| self.factions.hostile(e.faction, *f)) {
@@ -158,7 +158,7 @@ impl Game {
             for e in &self.loaded.entities {
                 // (Every party member, however far, 0.44; a summoned creature only near.)
                 let near = (e.companion.is_some() && e.summon.is_none()) || e.body.pos.distance(here) <= JOIN_TILES * ts;
-                if e.active && e.kind == EntityKind::Character && e.hp > 0 && near && e.who() != who {
+                if e.active && e.kind == EntityKind::Character && self.hp_of(e) > 0 && near && e.who() != who {
                     if let Some(l) = &e.companion {
                         order.push(new_fighter(e.who(), Side::Party, l.ai));
                     }
@@ -245,7 +245,7 @@ impl Game {
         let new: Vec<usize> = (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                e.active && e.kind == EntityKind::Character && e.hostile && e.companion.is_none() && e.max_hp > 0 && e.hp > 0 && e.body.pos.distance(here) <= JOIN_TILES * ts && !self.fighting(e.uid) && (!aware || self.takes_part(i, false))
+                e.active && e.kind == EntityKind::Character && e.hostile && e.companion.is_none() && e.max_hp > 0 && self.hp_of(e) > 0 && e.body.pos.distance(here) <= JOIN_TILES * ts && !self.fighting(e.uid) && (!aware || self.takes_part(i, false))
             })
             .collect();
         if new.is_empty() {
@@ -300,7 +300,7 @@ impl Game {
             return true;
         }
         let mut party = vec![self.who_tile(Who::HERO)];
-        party.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && e.hp > 0).map(|e| self.tile_of(e.body.pos)));
+        party.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && self.hp_of(e) > 0).map(|e| self.tile_of(e.body.pos)));
         let field = self.walk_distances(&party, REACH_STEPS, false);
         self.who_space(who).iter().any(|t| field.contains_key(t)) || self.who_space(who).iter().any(|t| [(1, 0), (-1, 0), (0, 1), (0, -1)].iter().any(|d| field.contains_key(&(t.0 + d.0, t.1 + d.1))))
     }

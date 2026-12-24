@@ -50,38 +50,40 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("used_item", with!(ctx, |c| c.used_item.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).
-    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.speaker.as_ref().map_or(&c.world.hero.attuned, |s| &s.attuned).iter().any(|a| a == item)));
+    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.sheet().is_some_and(|s| s.attuned.iter().any(|a| a == item))));
+    // (The rules of the window's: `Attuner::attune`; only the hour doesn't pass.)
     engine.register_fn("attune", with!(ctx, |c, item: &str| {
-        let w = &mut c.world;
-        let ok = w.item_count(item) > 0 && !w.hero.attuned.iter().any(|a| a == item) && w.hero.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
-        if ok {
-            w.hero.attuned.push(item.to_string());
-            // (A cursed item's curse falls on the hero, named by the item: SRD 5.2.1 *Cursed Items*.)
-            if c.cursed_items.contains(item) {
-                c.actions.push(Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
-            }
+        let by = c.speaker.as_ref().map_or(&c.player.attuner, |s| &s.attuner).clone();
+        let needs = c.attune_by.get(item).cloned();
+        let ok = c.sheet_mut().is_some_and(|s| by.attune(s, item, needs.as_deref()).is_ok());
+        // (A cursed item's curse falls on whoever attunes, named by the item: SRD 5.2.1 *Cursed Items*.)
+        if ok && c.cursed_items.contains(item) {
+            let target = c.subject();
+            c.actions.push(Action::ApplyEffect { target, effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
         }
         ok
     }));
     engine.register_fn("end_attunement", with!(ctx, |c, item: &str| {
-        // (Not while a cursed item's curse binds the hero to it.)
-        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
+        let cursed = c.cursed_items.contains(item);
+        let Some(s) = c.sheet_mut() else { return false };
+        // (Not while a cursed item's curse binds them to it.)
+        if cursed && crate::srd::conditions::buffs(&s.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
             return false;
         }
-        let before = c.world.hero.attuned.len();
-        c.world.hero.attuned.retain(|a| a != item);
-        c.world.hero.attuned.len() < before
+        let before = s.attuned.len();
+        s.attuned.retain(|a| a != item);
+        s.attuned.len() < before
     }));
     engine.register_fn("item_charges", with!(ctx, |c, item: &str| {
         let max = c.item_charges.get(item).copied().unwrap_or(0);
-        match c.world.stack_of(item) {
+        match c.sheet().and_then(|s| s.stack_of(item)) {
             Some(s) if max > 0 => max.saturating_sub(s.spent) as i64,
             _ => -1,
         }
     }));
     engine.register_fn("set_item_charges", with!(ctx, |c, item: &str, n: i64| {
         let max = c.item_charges.get(item).copied().unwrap_or(0);
-        match c.world.stack_of_mut(item) {
+        match c.sheet_mut().and_then(|s| s.stack_of_mut(item)) {
             Some(s) if max > 0 => {
                 s.spent = max.saturating_sub((n.max(0) as u32).min(max));
                 true

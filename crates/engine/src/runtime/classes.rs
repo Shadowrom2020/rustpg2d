@@ -117,60 +117,6 @@ impl Game {
         }
     }
 
-    /// The hero's hit die (its first class's; a d10 without a class).
-    pub(super) fn hit_die(&self) -> i32 {
-        self.hero_class().map_or(crate::progression::HIT_DIE, |c| c.hit_die as i32)
-    }
-
-    /// The hero's hit dice by their sides, the largest first: (sides, how many: the levels of the
-    /// classes with that die, SRD 5.2.1), one entry for a hero of one class.
-    pub(super) fn hit_dice_pool(&self) -> Vec<(u32, u32)> {
-        let mut v: Vec<(u32, u32)> = Vec::new();
-        for (hc, l) in self.who_classes(Who::HERO) {
-            let die = self.project.db.class(&hc.class).map_or(crate::progression::HIT_DIE as u32, |c| c.hit_die);
-            match v.iter_mut().find(|x| x.0 == die) {
-                Some(x) => x.1 += l,
-                None => v.push((die, l)),
-            }
-        }
-        if v.is_empty() {
-            v.push((crate::progression::HIT_DIE as u32, self.world.player_level()));
-        }
-        v.sort_by_key(|d| std::cmp::Reverse(d.0));
-        v
-    }
-
-    /// The hit dice left by their sides (the largest first): the pool less those spent.
-    pub(super) fn hit_dice_left_by_die(&self) -> Vec<(u32, u32)> {
-        let pool = self.hit_dice_pool();
-        if pool.len() == 1 {
-            return vec![(pool[0].0, self.hit_dice_left())];
-        }
-        pool.into_iter().map(|(d, n)| (d, n.saturating_sub(self.world.hero.hit_dice_spent.get(&d).copied().unwrap_or(0)))).collect()
-    }
-
-    /// The hero's hit dice as the sheet shows them: `3/5 d10`, several dice `d10 2/3, d6 1/2`.
-    pub(super) fn hit_dice_shown(&self, level: u32) -> String {
-        let pool = self.hit_dice_pool();
-        if pool.len() < 2 {
-            return crate::lang::dice(&format!("{}/{} d{}", self.hit_dice_left(), level, self.hit_die()));
-        }
-        let left = self.hit_dice_left_by_die();
-        crate::lang::dice(&pool.iter().map(|(d, n)| format!("d{d} {}/{n}", left.iter().find(|x| x.0 == *d).map_or(0, |x| x.1))).collect::<Vec<_>>().join(", "))
-    }
-
-    /// `hit_dice=` for status: `3/5` (left / all), several dice also by their sides
-    /// (`3/5:d10:2/3,d6:1/2`).
-    pub(super) fn hit_dice_status(&self) -> String {
-        let all = format!("{}/{}", self.hit_dice_left(), self.world.player_level());
-        let pool = self.hit_dice_pool();
-        if pool.len() < 2 {
-            return all;
-        }
-        let left = self.hit_dice_left_by_die();
-        format!("{all}:{}", pool.iter().map(|(d, n)| format!("d{d}:{}/{n}", left.iter().find(|x| x.0 == *d).map_or(0, |x| x.1))).collect::<Vec<_>>().join(","))
-    }
-
     /// The classes someone may give its next level (the level-up window's *Class*, `who` a pending
     /// level-up's key): its own, and with multiclassing on every other class whose prerequisites
     /// it meets when it meets those of its own (SRD 5.2.1: 13 in their primary abilities).
@@ -180,10 +126,7 @@ impl Game {
         if own.is_empty() || !self.project.config.rules.multiclassing {
             return own;
         }
-        let abilities = match w.npc() {
-            None => self.world.abilities,
-            Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
-        };
+        let abilities = self.caster_abilities(w);
         let ok = |id: &str| self.project.db.class(id).is_some_and(|c| c.multiclass_ok(&abilities));
         if !own.iter().all(|id| ok(id)) {
             return own;
@@ -253,6 +196,14 @@ impl Game {
         Some((r, choices))
     }
 
+    /// `who`'s race with what was chosen of it: the hero's, chosen in the creator, or a party member's, its definition's.
+    pub(in crate::runtime) fn race_of(&self, who: Who) -> Option<(std::rc::Rc<crate::races::RaceDef>, RaceChoices)> {
+        match who.npc() {
+            None => self.player_race().map(|r| (r, self.world.choices.clone())),
+            Some(uid) => self.member_race(uid),
+        }
+    }
+
     /// A party member's key in pending level-ups: its home map and uid (`village:130`; its
     /// runtime uid changes from map to map).
     pub(super) fn member_key(&self, uid: u32) -> Option<String> {
@@ -278,69 +229,50 @@ impl Game {
         Some((hc, level))
     }
 
-    /// Gives the hero a class (the creator, *Set class*): its saving throws and armor, weapon and
-    /// tool proficiencies; the level's choices wait for the level-up window.
-    pub(super) fn set_hero_class(&mut self, class: &str) {
-        let Some(c) = self.project.db.class(class).cloned() else {
-            crate::say!(Classes, "no class '{class}'");
-            return;
-        };
-        self.world.hero.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        // (One class: those taken later go.)
-        self.world.hero.more_classes.clear();
-        self.world.hero.levelled_class.clear();
-        self.world.hero.hit_dice_spent.clear();
-        // (A new class: its first prepared spells are chosen freely.)
-        self.world.prepare_swaps = crate::classes::ANY_SWAPS;
-        // The choices of the levels it has now (level 1's fighting style, expertise, a cleric's domain).
-        for level in 1..=self.world.player_level() {
-            if self.level_has_choices(&c, level) {
-                self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level, ..Default::default() });
-            }
+    /// *Set class* / `set_class` of `target`: the hero ("player") or a party member on this map ([`Game::set_class`]).
+    pub(super) fn set_class_of(&mut self, target: &str, class: &str, level: u32, owner: Option<u32>) {
+        let who = if target.eq_ignore_ascii_case("player") { Some(Who::HERO) } else { self.who_named(target, owner) };
+        match who {
+            None => crate::say!(Classes, "Set class: no character '{target}' on this map"),
+            Some(w) if self.sheet(w).is_none() => crate::say!(Classes, "Set class: '{target}' is not a party member"),
+            Some(w) => self.set_class(w, class, level),
         }
-        self.refresh_training();
     }
 
-    /// *Set class* / `set_class`: the hero's (`target` "player") or a party member's class; `level`
-    /// 0 keeps the level (a party member's is set when above 0).
-    pub(super) fn set_class_of(&mut self, target: &str, class: &str, level: u32, owner: Option<u32>) {
-        if target.eq_ignore_ascii_case("player") {
-            self.set_hero_class(class);
-            return;
-        }
+    /// `who` (the hero, a party member) has the one class `class` from now on (the creator, *Set class*): those taken later
+    /// go, its hit dice are the new class's, whole, its hit points follow, its first prepared spells are chosen freely and the
+    /// choices of the levels it has (level 1's fighting style, expertise, a cleric's domain) wait for the level-up window.
+    /// `level` 0 keeps its level, else it gets that one with the experience and hit points of it.
+    pub(super) fn set_class(&mut self, who: Who, class: &str, level: u32) {
         let Some(c) = self.project.db.class(class).cloned() else {
             crate::say!(Classes, "no class '{class}'");
             return;
         };
-        let Some(i) = self.entity_index(target, owner) else {
-            crate::say!(Classes, "Set class: no character '{target}' on this map");
-            return;
-        };
-        let e = &self.loaded.entities[i];
-        let (uid, def_level) = (e.uid, self.project.db.character(&e.def).map_or(1, |d| d.level.max(1)));
-        let Some(link) = e.companion.clone() else {
-            crate::say!(Classes, "Set class: '{target}' is not a party member");
-            return;
-        };
-        let Some(m) = self.world.companions.iter_mut().find(|m| m.uid == link.uid && m.map == link.map) else { return };
-        m.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        m.sheet.more_classes.clear();
+        let max = self.who_hp(who).1;
+        let xp = self.project.config.progression.xp_for_level(level.max(1));
+        let Some(s) = self.sheet_mut(who) else { return };
+        s.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        s.more_classes.clear();
+        s.levelled_class.clear();
+        s.hit_dice_spent.clear();
+        s.prepare_swaps = crate::classes::ANY_SWAPS;
         if level > 0 {
-            m.sheet.level = level;
+            // (Averages for the levels it skipped.)
+            s.level = level;
+            s.xp = s.xp.max(xp);
+            s.hp_rolls.resize((level as usize - 1).max(s.hp_rolls.len()), c.hit_die as i32 / 2 + 1);
         }
-        // Experience and hit point rolls to match the level (averages for the levels it skipped).
-        if m.sheet.level > 0 {
-            m.sheet.xp = m.sheet.xp.max(self.project.config.progression.xp_for_level(m.sheet.level));
-            m.sheet.hp_rolls.resize((m.sheet.level as usize).saturating_sub(1).max(m.sheet.hp_rolls.len()), c.hit_die as i32 / 2 + 1);
-        }
-        let at = if m.sheet.level > 0 { m.sheet.level } else { def_level };
-        let key = format!("{}:{}", link.map, link.uid);
-        for l in 1..=at {
-            if self.level_has_choices(&c, l) {
-                self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, ..Default::default() });
+        let Some(key) = self.levels_key(who) else { return };
+        for level in 1..=self.who_class_level(who) {
+            if self.level_has_choices(&c, level) {
+                self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level, ..Default::default() });
             }
         }
-        self.refresh_member(uid);
+        self.max_hp_changed(who, max);
+        if who.is_hero() {
+            // (What the hero's checks read is kept apart; a member's is its stat block, made anew.)
+            self.refresh_training();
+        }
     }
 
     /// Whether reaching `level` of class `c` asks for choices (subclass, ability scores,
@@ -592,16 +524,34 @@ impl Game {
         Some(b)
     }
 
-    /// A party member's hit points follow its class and level (after joining, a level-up, a
-    /// choice): the max from its stat block (less what its contagions took), healed by as much as the max grew.
-    pub(super) fn refresh_member(&mut self, uid: u32) {
+    /// The most hit points party member `uid`'s entity can have, counted again when it has a class: its class's at its
+    /// level, less what its contagions took. Those it has stay as they are.
+    pub(super) fn count_member_hp(&mut self, uid: u32) {
         let Some(b) = self.member_block(uid) else { return };
         let max = (b.hp - self.disease_hp_lost(Who::of(uid))).max(1);
-        if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {
-            let grew = (max - e.max_hp).max(0);
+        // (A polymorphed member's entity is the beast's.)
+        if let Some(e) = self.loaded.entities.who_mut(Who::of(uid)).filter(|e| e.shape.is_none()) {
             e.max_hp = max;
-            e.hp = (e.hp + grew).min(e.max_hp);
         }
     }
 
+    /// A party member's hit points follow its class and level (after joining, a choice, its class set).
+    pub(super) fn refresh_member(&mut self, uid: u32) {
+        let before = self.who_hp(Who::of(uid)).1;
+        self.max_hp_changed(Who::of(uid), before);
+    }
+
+    /// The most hit points `who` can have was `before` and what they come from (its level, class, choices) changed: it is
+    /// healed, or loses, as much as the maximum changed; one at 0 stays there.
+    pub(super) fn max_hp_changed(&mut self, who: Who, before: i32) {
+        // (The hero's maximum is worked out when it is asked for, a member's kept on its entity.)
+        if let Some(uid) = who.npc() {
+            self.count_member_hp(uid);
+        }
+        let max = self.who_hp(who).1;
+        // (`None`: all of them, the new ones too.)
+        if let Some(hp) = self.sheet_mut(who).and_then(|s| s.hp.as_mut()).filter(|hp| **hp > 0) {
+            *hp = (*hp + max - before).clamp(1, max.max(1));
+        }
+    }
 }

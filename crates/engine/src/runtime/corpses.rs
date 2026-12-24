@@ -103,7 +103,7 @@ impl Game {
         }
         rt.things = crate::state::NpcItems { equipment: c.worn.clone(), ..Default::default() };
         rt.loot.clear();
-        (rt.hp, rt.max_hp, rt.hostile, rt.solid, rt.faction, rt.behavior) = (0, 0, false, false, None, Behavior::Static);
+        (rt.own_hp, rt.max_hp, rt.hostile, rt.solid, rt.faction, rt.behavior) = (0, 0, false, false, None, Behavior::Static);
         rt.corpse = Some(c.of);
         rt.fall = Some(Fall { stays: true, ..Fall::lying() });
         rt

@@ -11,8 +11,6 @@ use super::skin;
 use super::input::{self, Act};
 use super::{Game, RtEntity};
 use crate::defs::UseTarget;
-use crate::events::runner::ActionCtx;
-use super::Source;
 use crate::events::{Action, GameEvent};
 use super::text::{draw_text, measure_text};
 
@@ -73,17 +71,10 @@ impl Game {
         self.item_use_heals(item) || self.project.db.item(item).is_some_and(|d| d.on_use.iter().any(|t| t.on.matches(&ev) && any_heal(&t.actions)))
     }
 
-    /// Starts the target choice for a healing item or a Heal spell when there is someone besides
-    /// the player to heal. Returns true when the use is taken care of (the choice is open, or the
-    /// item went straight to its only possible target / can't be used); false = heal the player
-    /// at once, as without companions.
-    pub(super) fn start_heal_pick(&mut self, source: HealSource) -> bool {
-        self.start_heal_pick_by(super::who::Who::HERO, source)
-    }
-
-    /// [`Self::start_heal_pick`] for a heal by `by`: the hero, or a party member casting or using an item of its own bag
-    /// (0.44; the hero is among those it may heal). False = `by` heals itself at once.
-    pub(super) fn start_heal_pick_by(&mut self, by: super::who::Who, source: HealSource) -> bool {
+    /// Starts the target choice for a heal by `by` (the hero or a party member: a healing item of its bag, a spell, a class
+    /// action) when there is someone besides `by` to heal. Returns true when the use is taken care of (the choice is open,
+    /// or the item went straight to its only possible target / can't be used); false = `by` heals itself at once.
+    pub(super) fn start_heal_pick(&mut self, by: super::who::Who, source: HealSource) -> bool {
         let use_on = match &source {
             HealSource::Item(id) => {
                 if !self.heals(id) {
@@ -97,25 +88,17 @@ impl Game {
             return false;
         }
         let mut choices: Vec<Option<u32>> = self.healable_companions().into_iter().map(|i| Some(self.loaded.entities[i].uid)).collect();
-        // In a fight a potion is given to an ally within reach (the SRD: an action within 5 ft).
-        let fight_far = self.fight.is_some() && matches!(source, HealSource::Item(_)) && !choices.is_empty();
-        if self.fight.is_some() && matches!(source, HealSource::Item(_)) {
-            choices.retain(|c| c.is_some_and(|uid| self.who_dist(super::who::Who::HERO, super::who::Who::of(uid)) <= 1));
-        }
         if use_on == UseTarget::Choose {
             choices.insert(0, None);
         }
+        // In a fight a potion is given to an ally within reach (SRD 5.2.1: within 5 feet).
+        let here = choices.len();
+        if self.fight.is_some() && matches!(source, HealSource::Item(_)) {
+            let of = |c: &Option<u32>| c.map_or(super::who::Who::HERO, super::who::Who::of);
+            choices.retain(|c| of(c) == by || self.who_dist(by, of(c)) <= 1);
+        }
         match choices.len() {
-            0 if fight_far => {
-                // (Nothing given: what it took stays, the Bonus Action of a potion, else the action.)
-                let bonus = matches!(&source, HealSource::Item(id) if self.project.db.item(id).is_some_and(super::drunk_as_bonus));
-                if let Some(c) = &mut self.fight {
-                    if bonus {
-                        c.turn.bonus = false;
-                    } else {
-                        c.turn.action = false;
-                    }
-                }
+            0 if here > 0 => {
                 self.ui.toast(crate::lang::tr_ui("Too far away").into_owned());
                 true
             }
@@ -137,7 +120,7 @@ impl Game {
                 // The most hurt one first (by share of HP), so E heals whoever needs it most.
                 let share = |c: &Option<u32>| match c {
                     None => self.hp() as f32 / self.player_max_hp().max(1) as f32,
-                    Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(1.0, |e| e.hp as f32 / e.max_hp.max(1) as f32),
+                    Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(1.0, |e| self.hp_of(e) as f32 / e.max_hp.max(1) as f32),
                 };
                 let sel = (0..choices.len()).min_by(|a, b| share(&choices[*a]).total_cmp(&share(&choices[*b]))).unwrap_or(0);
                 self.heal_pick = Some(HealPick { source, by, choices, sel, mouse: input::mouse_pos() });
@@ -221,48 +204,16 @@ impl Game {
             HealSource::Spell(id) => {
                 self.cast_heal_on(id, by, who);
             }
-            // (A member's item comes out of its own bag, 0.44.)
-            HealSource::Item(item) if by != super::who::Who::HERO => self.member_item_on(item, by, who),
-            HealSource::Item(item) => match target.and_then(|uid| self.uid_index(uid)) {
-                None => self.use_item_now(item),
-                Some(i) => self.use_item_on(item, i),
-            },
+            HealSource::Item(item) => {
+                if let Err(why) = self.use_item_on(item, by, who) {
+                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                }
+            }
             HealSource::ClassAct(id) => {
                 if let Err(why) = self.class_heal_outside(id, by, who) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
             }
-        }
-    }
-
-    /// Uses a healing item on character `i`: its *on use* actions run with the character as
-    /// "self", and *Heal player* heals it instead.
-    fn use_item_on(&mut self, item: &str, i: usize) {
-        let uid = self.loaded.entities[i].uid;
-        let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
-        self.animate_on(&anim, crate::character::Who::of(uid));
-        let actions = self.collect(&GameEvent::UseItem { item: item.to_string() }, &Source::Item(item.to_string()));
-        // A magic item's own effect (a potion's healing) on the character.
-        if self.use_magic_item(item, super::who::Who::of(uid)) {
-            for (a, _) in actions {
-                let a = redirect_heals(a);
-                self.runner.push(&[a], &ActionCtx { owner: Some(uid), ..Default::default() });
-            }
-            if self.project.db.item(item).is_some_and(|d| d.consumable) {
-                self.world.take_item(item, 1);
-            }
-            return;
-        }
-        if actions.is_empty() {
-            self.ui.toast("Nothing happens.".into());
-            return;
-        }
-        for (a, _) in actions {
-            let a = redirect_heals(a);
-            self.runner.push(&[a], &ActionCtx { owner: Some(uid), ..Default::default() });
-        }
-        if self.project.db.item(item).is_some_and(|d| d.consumable) {
-            self.world.take_item(item, 1);
         }
     }
 
@@ -288,8 +239,7 @@ impl Game {
         if self.fight.as_ref().is_some_and(|c| c.fighter(who).is_some()) {
             self.combat_heal(who, amount);
         } else {
-            let e = &mut self.loaded.entities[i];
-            e.hp = (e.hp + amount).min(e.max_hp);
+            self.gain_hp(who, amount);
         }
         self.ui.toast(format!("{name} +{amount} HP"));
         self.companion_healed(i);
@@ -394,18 +344,18 @@ impl Game {
             self.draw_entity_portrait(e.uid, head);
             let name = self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone());
             let tx = head.right() + 6.0;
-            let (hp, hp_col) = if self.is_down(i) { (crate::lang::tr_ui("DOWN").into_owned(), skin::text(skin::Text::Negative, Color::new(1.0, 0.35, 0.35, 1.0))) } else { (format!("{}/{}", e.hp, e.max_hp), skin::dim()) };
+            let (hp, hp_col) = if self.is_down(i) { (crate::lang::tr_ui("DOWN").into_owned(), skin::text(skin::Text::Negative, Color::new(1.0, 0.35, 0.35, 1.0))) } else { (format!("{}/{}", self.hp_of(e), e.max_hp), skin::dim()) };
             let hp_w = super::text::measure_plain(&hp, 14.0).width;
             // (The name, content, cut short before the HP: "Elfischer Waldläufer".)
             let name = super::text::fit_plain(&name, 16.0, r.right() - hp_w - 12.0 - tx);
             super::text::draw_plain(&name, tx, r.y + 14.0, 16.0, Color::new(1.0, 0.86, 0.45, 1.0));
             // Its orders, when not the usual (attack, following).
-            if let Some(l) = &e.companion {
-                let mut tag = match l.order {
+            {
+                let mut tag = match super::companions::order_in(&self.world, e) {
                     crate::state::Order::Attack => String::new(),
                     o => o.label().to_uppercase(),
                 };
-                if l.post.is_some() {
+                if super::companions::post_in(&self.world, e).is_some() {
                     tag = if tag.is_empty() { "STAY".into() } else { format!("{tag} STAY") };
                 }
                 // (Only when it fits between the name and the HP.)
@@ -416,7 +366,7 @@ impl Game {
                 }
             }
             let (bw, by) = (r.right() - tx - 6.0, r.y + 20.0);
-            let share = (e.hp as f32 / e.max_hp.max(1) as f32).clamp(0.0, 1.0);
+            let share = (self.hp_of(e) as f32 / e.max_hp.max(1) as f32).clamp(0.0, 1.0);
             draw_rectangle(tx - 1.0, by - 1.0, bw + 2.0, 9.0, Color::new(0.0, 0.0, 0.0, 0.7));
             let col = if share > 0.5 { Color::new(0.3, 0.8, 0.35, 1.0) } else if share > 0.25 { Color::new(0.9, 0.7, 0.2, 1.0) } else { Color::new(0.9, 0.2, 0.2, 1.0) };
             draw_rectangle(tx, by, bw * share, 7.0, col);
@@ -469,7 +419,7 @@ impl Game {
     fn heal_bar(&self, pick: &HealPick) -> BarLayout {
         let label = |c: &Option<u32>| match c {
             None => format!("{} {}/{}", self.world.player_name.trim(), self.hp(), self.player_max_hp()),
-            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or("?".into(), |e| format!("{} {}/{}", self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone()), e.hp, e.max_hp)),
+            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or("?".into(), |e| format!("{} {}/{}", self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone()), self.hp_of(e), e.max_hp)),
         };
         let what = match &pick.source {
             HealSource::Item(id) => self.project.db.item(id).map_or(id.clone(), |d| d.name.clone()),

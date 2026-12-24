@@ -952,7 +952,7 @@ impl Game {
                     let e = &self.loaded.entities[i];
                     // (A body falling near the hero too: its fall is seen through the trees.)
                     let falling = !e.active && e.fall.is_some() && e.body.pos.distance(hero) < near;
-                    let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && e.hp > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid) || falling);
+                    let shown = e.kind == EntityKind::Character && (e.companion.is_some() || (e.hostile && self.hp_of(e) > 0 && e.body.pos.distance(hero) < near) || self.fighting(e.uid) || falling);
                     shown.then(|| (body(e.body.pos), e.body.pos, e.fall.is_some()))
                 }
                 _ => None,
@@ -1099,12 +1099,12 @@ impl Game {
             EntityKind::Character if self.held_figure(e) => self.draw_character_entity(i, tint),
             // A defeated character's body (`bodies.rs`).
             EntityKind::Character if !e.active => self.draw_body(e, tint),
-            EntityKind::Character if e.companion.as_ref().is_some_and(|l| l.down.is_some()) => self.draw_downed(e),
+            EntityKind::Character if super::companions::down_in(&self.world, e) => self.draw_downed(e),
             // Lying (prone, unconscious) or down at 0 HP in a fight (a troll regenerating): its
             // `die` clip, else (lying) its standing pose on its side.
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
                 let gear = self.character_gear(self.gear_of(e), &e.carrying, None);
-                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(effects, self.hp_of(e)), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
             }
             // Standing up again: its fall played back (`bodies.rs`), holding what it held.
             EntityKind::Character if self.rise_t(e).is_some() => {

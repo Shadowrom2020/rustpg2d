@@ -103,7 +103,7 @@ impl Game {
         if let Some((source, _)) = member.sheet.concentration.take() {
             self.end_spell_of(&source);
         }
-        (member.hp, member.down, member.post, member.wake_at, member.sheet.shape, member.sheet.inspiration_armed) = (None, None, None, None, None, false);
+        (member.sheet.hp, member.down, member.post, member.wake_at, member.sheet.shape, member.sheet.inspiration_armed) = (None, None, None, None, None, false);
         // (Death ends its conditions, its temporary hit points and its weapon's poison.)
         (member.sheet.effects, member.sheet.coating, member.sheet.temp_hp) = (Vec::new(), None, 0);
         let (now, map) = (self.world.total_hours(), self.loaded.map.name.clone());
@@ -111,7 +111,7 @@ impl Game {
         // (Its things are the body's now.)
         let things = NpcItems::unpacked(&mut member.sheet);
         let (pos, facing, def, look, fall) = (e.body.pos, e.body.facing, e.def.clone(), e.appearance.clone(), e.fall.take());
-        (e.hp, e.active, e.body.moving) = (0, false, false);
+        (e.own_hp, e.active, e.body.moving) = (0, false, false);
         e.follow = Default::default();
         e.weapon = None;
         let weight = self.body_weight(&def, size);
@@ -257,7 +257,7 @@ impl Game {
         let mut member = d.member.clone();
         (member.sheet.equipment, member.sheet.inventory) = NpcItems { equipment, inventory: things }.packed(&self.project);
         let gear = member.sheet.equipment.clone();
-        member.hp = None;
+        member.sheet.hp = None;
         let (map, placed) = (member.map.clone(), member.uid);
         // (With the number it had.)
         self.world.companions.push(member);
@@ -276,6 +276,9 @@ impl Game {
         let old = d.rt.as_ref().filter(|(m, _)| *m == self.loaded.map.name).and_then(|(_, u)| self.loaded.entities.iter().position(|e| e.uid == *u && !e.active && e.companion.is_none()));
         super::companions::make_companion(&mut rt, &map, inst.triggers.clone(), runtime_uid);
         self.dress_member(&mut rt, &gear);
+        if let Some(c) = self.world.companions.last() {
+            super::companions::less_lost(&mut rt, &c.sheet);
+        }
         let uid = rt.uid;
         let body = rt.body.clone();
         rt.body.pos = self.free_spot(&body, pos, Mover::itself(Who::of(uid)));
@@ -292,8 +295,7 @@ impl Game {
         };
         self.refresh_member(uid);
         let max = self.loaded.entities[i].max_hp.max(1);
-        self.loaded.entities[i].hp = if hp <= 0 { max } else { hp.min(max) };
-        self.sync_companion_hp(i);
+        self.set_hp_at(i, if hp <= 0 { max } else { hp.min(max) });
         self.occupy(i);
         // (In a fight it is back in the order.)
         if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::of(uid))) {
@@ -345,7 +347,7 @@ impl Game {
         let hp = if full { 0 } else { 1 };
         let map = self.loaded.map.name.clone();
         let lying = self.world.corpses.get(&map).into_iter().flatten().filter(|c| !c.member.is_empty()).filter_map(|c| near(self, vec2(c.x, c.y)).map(|d| (c.member.clone(), d))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
-        let down = self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active && e.companion.as_ref().is_some_and(|l| l.down.is_some())).filter_map(|(i, e)| near(self, e.body.pos).map(|d| (i, d))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+        let down = self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active && super::companions::down_in(&self.world, e)).filter_map(|(i, e)| near(self, e.body.pos).map(|d| (i, d))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         let carried = || -> Option<String> {
             self.bag(caster).into_iter().find_map(|s| body_of(&s.item).map(str::to_string))
         };
@@ -365,7 +367,7 @@ impl Game {
             // Only down: up again with 1 hit point or all.
             let uid = self.loaded.entities[i].uid;
             let max = self.loaded.entities[i].max_hp;
-            self.loaded.entities[i].hp = if full { max } else { 1 };
+            self.set_hp_at(i, if full { max } else { 1 });
             if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::of(uid))) {
                 (f.out, f.down, f.saves) = (false, false, Default::default());
             }

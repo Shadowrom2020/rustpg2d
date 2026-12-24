@@ -1,6 +1,8 @@
 (
     version: 4,
     hero: (
+        hp: Some(28),
+        prepare_swaps: 99,
         inventory: (
             slots: [
                 Some((
@@ -153,7 +155,6 @@
     current_map: "village",
     player_pos: (176.0, 991.0),
     player_facing: Right,
-    player_hp: Some(28),
     saved_at: 1797444770,
     play_time: 34.11673326417804,
     hour: 8.076135,
@@ -221,7 +222,6 @@
         "simple-weapons",
         "thieves-tools",
     ],
-    spells: [],
     player_appearance: Some((
         model: "hero",
     )),
@@ -234,7 +234,6 @@
             id: "alert",
         ),
     ],
-    prepare_swaps: 99,
     last_dawn: Some(0),
     money: 3050,
     dialog_log: [

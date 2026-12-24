@@ -83,7 +83,7 @@ fn standing_up_a_goblin_s_blade_and_names_in_fights() {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/wolf.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 300, |g| field(g, "map") == "loose" && field(g, "tile") == "(3,6)" && !g.fading()), "the test room: {}", game.status());
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
 
     // The wolf knocked prone: it falls, and at its turn stands up (the clip played back) before it bites.
     game.console_command("start_combat()");
@@ -123,7 +123,7 @@ fn standing_up_a_goblin_s_blade_and_names_in_fights() {
     game.load_game("goblin").expect("the save beside the goblin loads");
     assert!(until(&mut game, 600, |g| field(g, "tile") == "(29,24)" && !g.fading()), "beside the goblin: {}", game.status());
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     game.console_command("start_combat()");
     assert!(until(&mut game, 600, |g| g.status().contains("-goblin_test:")), "the goblin fights: {}", game.status());
     let mut names = 0;

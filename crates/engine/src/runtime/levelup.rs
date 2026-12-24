@@ -453,13 +453,8 @@ impl Game {
         let Some(first) = self.who_classes(w).first().map(|x| x.0.class.clone()) else { return };
         let from = if p.class.is_empty() { first.clone() } else { p.class.clone() };
         if from == to {
-            match w.npc() {
-                None => self.world.hero.levelled_class = to.to_string(),
-                Some(uid) => {
-                    if let Some(k) = self.member_save_index(uid) {
-                        self.world.companions[k].sheet.levelled_class = to.to_string();
-                    }
-                }
+            if let Some(s) = self.sheet_mut(w) {
+                s.levelled_class = to.to_string();
             }
             return;
         }
@@ -486,36 +481,17 @@ impl Game {
                 }
             }
         };
-        let before = if w == super::who::Who::HERO { self.player_max_hp() } else { 0 };
-        match w.npc() {
-            None => {
-                shift(&mut self.world.hero.more_classes);
-                self.world.hero.levelled_class = to.to_string();
-                if old != new && p.level > 1 {
-                    if let Some(r) = self.world.hero.hp_rolls.get_mut(at) {
-                        *r = roll;
-                    }
-                }
-                // (As much healed or lost as the maximum changed.)
-                let after = self.player_max_hp();
-                if let Some(hp) = self.world.player_hp {
-                    self.world.player_hp = Some((hp + after - before).clamp(1, after.max(1)));
-                }
-                self.refresh_training();
-            }
-            Some(uid) => {
-                let Some(k) = self.member_save_index(uid) else { return };
-                let m = &mut self.world.companions[k];
-                shift(&mut m.sheet.more_classes);
-                m.sheet.levelled_class = to.to_string();
-                if old != new && p.level > 1 {
-                    if let Some(r) = m.sheet.hp_rolls.get_mut(at) {
-                        *r = roll;
-                    }
-                }
-                self.refresh_member(uid);
+        let before = self.who_hp(w).1;
+        let Some(m) = self.sheet_mut(w) else { return };
+        shift(&mut m.more_classes);
+        m.levelled_class = to.to_string();
+        if old != new && p.level > 1 {
+            if let Some(r) = m.hp_rolls.get_mut(at) {
+                *r = roll;
             }
         }
+        self.max_hp_changed(w, before);
+        self.refresh_training();
     }
 
     /// Applies level-up picks to class `class` of `who` ("" = its first): the subclass, the

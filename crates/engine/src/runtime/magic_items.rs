@@ -7,7 +7,7 @@
 use crate::classes::{BonusTo, ClassTraits, FeatureEffect};
 use crate::defs::{EquipSlot, ItemDef};
 use crate::skills::{SpellDef, SpellRange};
-use crate::srd::magic_items::{ItemSpell, MAX_ATTUNED};
+use crate::srd::magic_items::ItemSpell;
 use crate::srd::Ability;
 
 use super::who::Who;
@@ -139,61 +139,28 @@ impl Game {
 
     // ------------------------------------------------------------------ attunement
 
-    /// Whether `who` may attune to item `d` (`attune_by`: classes, races, `spellcaster`).
-    fn may_attune(&self, who: Who, d: &ItemDef) -> bool {
-        let Some(m) = &d.magic else { return false };
-        if m.attune_by.is_empty() {
-            return true;
-        }
-        let class = self.who_classes(who).first().map(|c| c.0.class.clone()).unwrap_or_default();
-        let race = match who.npc() {
-            None => self.world.player_race.clone(),
-            Some(uid) => self.member_race(uid).map_or(String::new(), |r| r.0.id.clone()),
-        };
-        m.attune_by.iter().any(|w| match w.as_str() {
-            "spellcaster" => self.spellcasting(who).is_some(),
-            w => w == class || (!race.is_empty() && race.contains(w)),
-        })
+    /// What an item's `attune_by` asks of `who`: every class it has levels in, its race, whether it casts spells.
+    pub(super) fn attuner(&self, who: Who) -> crate::srd::magic_items::Attuner {
+        let race = self.race_of(who).map_or(String::new(), |r| r.0.id.clone());
+        crate::srd::magic_items::Attuner { classes: self.who_classes(who).into_iter().map(|c| c.0.class).collect(), race, caster: self.spellcasting(who).is_some() }
     }
 
     /// `who` attunes to `item` (carried or worn): an hour outside fights, at most three.
     pub(super) fn attune(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
         let d = self.project.db.item(item).cloned().ok_or("No such item")?;
-        if !d.needs_attunement() {
-            return Err("It needs no attunement");
-        }
-        let attuned = self.sheet(who).ok_or("Only party members attune")?.attuned.len();
-        if self.is_attuned(who, item) {
-            return Err("Already attuned");
-        }
-        if self.carried_count(who, item) == 0 {
-            return Err("You don't have it");
-        }
         if self.fight.is_some() {
             return Err("Not in a fight");
         }
-        if attuned >= MAX_ATTUNED {
-            return Err("You can attune to at most three items");
-        }
-        if !self.may_attune(who, &d) {
-            return Err("You can't attune to this item");
-        }
-        if let Some(s) = self.sheet_mut(who) {
-            s.attuned.push(item.to_string());
-        }
+        let by = self.attuner(who);
+        by.attune(self.sheet_mut(who).ok_or("Only party members attune")?, item, d.magic.as_ref().filter(|m| m.attunement).map(|m| m.attune_by.as_slice()))?;
         // (The SRD: a short rest focused on the item.)
         self.world.advance_hours(1.0);
-        if who == Who::HERO {
-            self.refresh_training();
-        }
+        self.refresh_training();
         let name = crate::lang::tr(&d.name);
         self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));
-        // (A cursed item: its curse falls on whoever attunes, SRD 5.2.1 *Cursed Items*; `curse` tells the hero.)
+        // (A cursed item: its curse falls on whoever attunes, SRD 5.2.1 *Cursed Items*; `curse` says so.)
         if d.magic.as_ref().is_some_and(|m| m.cursed) {
             self.curse(who, item, 0.0);
-            if who != Who::HERO {
-                self.ui.toast(format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Cursed: {}").replacen("{}", &name, 1)));
-            }
         }
         Ok(())
     }
@@ -202,7 +169,7 @@ impl Game {
     pub(super) fn end_attunement(&mut self, who: Who, item: &str) -> bool {
         if self.cursed_item_holds(who, item) {
             let line = crate::lang::tr_ui("A curse binds you to it.").into_owned();
-            self.ui.toast(if who == Who::HERO { line } else { format!("{}: {line}", self.who_name(who)) });
+            self.ui.toast(self.named(who, line));
             return false;
         }
         if !self.is_attuned(who, item) {
@@ -211,9 +178,7 @@ impl Game {
         if let Some(s) = self.sheet_mut(who) {
             s.attuned.retain(|a| a != item);
         }
-        if who == Who::HERO {
-            self.refresh_training();
-        }
+        self.refresh_training();
         let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
         self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
         true
@@ -317,24 +282,6 @@ impl Game {
         self.project.db.item(item).and_then(Self::use_spell).is_some_and(|s| s.heals())
     }
 
-    /// Uses a magic item's parts on `target` (the hero or a party member). False when it has none.
-    pub(super) fn use_magic_item(&mut self, item: &str, target: Who) -> bool {
-        let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
-        self.resolve_spell(Who::HERO, &s, 1, &[target], None);
-        if self.fight.is_some() {
-            let name = self.who_name(Who::HERO);
-            self.fight_log(format!("{name}: {}", crate::lang::tr(&s.name)));
-        }
-        true
-    }
-
-    /// [`Game::use_magic_item`] given by `by` (a potion a party member gives an ally), without its log line.
-    pub(super) fn use_magic_item_by(&mut self, item: &str, by: Who, target: Who) -> bool {
-        let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
-        self.resolve_spell(by, &s, 1, &[target], None);
-        true
-    }
-
     // ------------------------------------------------------------------ spells from items
 
     /// The spells `who`'s items cast now: each slot level it can reach with the charges left
@@ -393,7 +340,7 @@ impl Game {
     /// The spells `who` knows (the hero's learned ones, a character's by its class or stat block).
     fn known_spells(&self, who: Who) -> Vec<String> {
         match who {
-            Who::HERO => self.world.spells.iter().cloned().collect(),
+            Who::HERO => self.world.hero.spells.iter().cloned().collect(),
             w => self.cast_options(w).into_iter().map(|(s, _)| s).collect(),
         }
     }
@@ -454,15 +401,19 @@ impl Game {
             d.duration_rounds = 1;
             self.resolve_spell(who, &d, 1, &[who], None);
         }
-        if !m.item.is_empty() && who == Who::HERO {
-            self.world.give_item(&m.item, 1);
+        // (What doesn't fit into its bag lies at its feet.)
+        if !m.item.is_empty() && self.sheet(who).is_some() {
+            if self.who_gets(who, &m.item, 1) > 0 {
+                let feet = self.body(who).map_or(self.player().pos, |b| b.pos);
+                self.place_drop(&m.item, 1, feet);
+            }
             let what = self.project.db.item(&m.item).map_or(m.item.clone(), |d| crate::lang::tr(&d.name));
             let line = format!("{name}: +{what}");
             if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
         }
     }
 
-    /// Use on a wand in a fight: the Cast window with its spells (on the hero's turn).
+    /// Use on a wand in a fight: the Cast window with its spells (on a turn the player plays).
     pub(super) fn open_item_casts(&mut self, item: &str) {
         if !self.players_turn() {
             return;
@@ -479,12 +430,7 @@ impl Game {
         self.casting_item.as_ref().map(|c| c.spell.dc).filter(|dc| *dc > 0)
     }
 
-    /// Casts an item's spell outside a fight (Use on a wand, a staff): charges instead of a slot.
-    pub(super) fn cast_from_item_now(&mut self, item: &str) -> Result<(), &'static str> {
-        self.cast_from_item_by(Who::HERO, item)
-    }
-
-    /// [`Self::cast_from_item_now`] by `who` (a party member's own wand or staff, 0.44).
+    /// `who` casts the first spell of the wand or staff `item` it carries outside a fight, with its charges.
     pub(super) fn cast_from_item_by(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
         let (cast, why) = self.item_casts(who).into_iter().find(|(c, _)| c.item == item).ok_or("Nothing happens")?;
         if let Some(why) = why {
@@ -521,16 +467,14 @@ impl Game {
             "equip" => if self.equip_item(Who::HERO, item) { "ok".into() } else { "can't".into() },
             _ => {
                 let (before, toasts) = (self.use_trace(), self.ui.toast_count());
-                // (A party member who acts uses its own bag's, 0.44.)
+                // (The one who acts uses its own; what it doesn't carry, the hero.)
                 let actor = self.actor();
-                if let (Some(uid), true) = (actor.npc(), self.bag_count(actor, item) > 0) {
-                    if let Err(why) = self.member_use_outside(uid, item) {
-                        return format!("refused: {why}");
-                    }
-                } else if self.world.item_count(item) == 0 {
+                let who = if self.carried_count(actor, item) > 0 { actor } else { Who::HERO };
+                if self.carried_count(who, item) == 0 {
                     return "you don't have it".into();
-                } else {
-                    self.use_item_by_id(item);
+                }
+                if let Err(why) = self.use_item_said(who, item) {
+                    return format!("refused: {why}");
                 }
                 // (Nothing is different after it: the use was refused, for what the game said, "There's no room there.")
                 if self.use_trace() != before {
@@ -547,7 +491,7 @@ impl Game {
     /// What using an item can change, as text (autoplay's `use` compares it): the saved game, an event begun, a question
     /// asked (whom to heal, where to aim), the turn's actions.
     fn use_trace(&self) -> String {
-        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| e.hp.to_string()).collect();
+        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| self.hp_of(e).to_string()).collect();
         let turn = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus, c.menu.is_some(), c.aim.clone(), c.log.len()));
         format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.runner.busy(), self.heal_picking(), self.seat.is_some())
     }

@@ -81,7 +81,7 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.more_classes.clear();
     game.world.hero.level = 3;
     game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.hp = Some(200);
     for who in ["kit", "lin", "max"] {
         game.console_command(&format!(r#"follow("{who}")"#));
         frames(&mut game, 3);
@@ -98,7 +98,7 @@ fn room(tmp: &Scratch) -> Game {
         c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
         c.sheet.level = level;
         if c.name == "lin" {
-            c.spells = vec!["magic-missile".into()];
+            c.sheet.spells = ["magic-missile".to_string()].into();
             c.sheet.prepared = vec!["magic-missile".into()];
             c.sheet.slots_spent = [0; 9];
         }
@@ -191,7 +191,12 @@ fn every_member_is_played_by_the_player_and_the_camera_follows() {
                 inject(&[], &[KeyCode::Enter]);
                 frames(&mut game, 1);
                 inject(&[], &[]);
-                assert!(until(&mut game, 20, |g| field(g, "compwin") == "-"), "the window closes once he drank: {}", field(&game, "compwin"));
+                assert!(until(&mut game, 20, |g| field(g, "compwin") == "-"), "the window closes: {}", field(&game, "compwin"));
+                // (Whom to heal, as the hero is asked: himself, the one hurt most.)
+                assert_eq!(field(&game, "aim"), "heal:max", "{}", game.status());
+                inject(&[], &[KeyCode::E]);
+                frames(&mut game, 1);
+                inject(&[], &[]);
                 frames(&mut game, 4);
                 let log = game.turn_command("log 4");
                 assert!(log.contains("drinks Potion of Healing"), "the log says it: {log}");

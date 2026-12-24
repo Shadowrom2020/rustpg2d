@@ -58,10 +58,10 @@ fn room(tmp: &Scratch, class: &str, spells: &[&str]) -> Game {
     // concentration through the foes' bites.)
     game.world.abilities = Abilities([16, 12, 30, 20, 10, 20]);
     game.world.hero.slots_spent = [0; 9];
-    game.world.spells = spells.iter().map(|s| s.to_string()).collect();
+    game.world.hero.spells = spells.iter().map(|s| s.to_string()).collect();
     game.world.hero.prepared = spells.iter().map(|s| s.to_string()).collect();
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     // (A focus for the spells with a material component.)
     game.console_command(r#"give_item("component-pouch", 1)"#);
     frames(&mut game, 3);
@@ -149,12 +149,12 @@ fn a_wizard_casts_by_the_srd_5_2_rules() {
     assert!(effects_of(&game, "RatA").contains("unconscious"), "the second save failed: {} | {l}", npc_effects(&game));
 
     // Vampiric Touch: half the necrotic damage heals the caster; again on a later turn, no slot.
-    game.world.player_hp = Some(900);
+    game.world.hero.hp = Some(900);
     let spent = game.world.hero.slots_spent;
     assert_eq!(game.turn_command("cast vampiric-touch Gob"), "ok");
     frames(&mut game, 4);
     let l = log(&mut game);
-    assert!(game.world.player_hp.unwrap_or(0) > 900, "the caster healed: {:?} | {l}", game.world.player_hp);
+    assert!(game.world.hero.hp.unwrap_or(0) > 900, "the caster healed: {:?} | {l}", game.world.hero.hp);
     assert_eq!(game.world.hero.slots_spent[2], spent[2] + 1, "a 3rd-level slot");
     next_turn(&mut game);
     let spent = game.world.hero.slots_spent;

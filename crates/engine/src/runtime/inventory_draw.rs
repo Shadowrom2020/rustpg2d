@@ -521,7 +521,7 @@ impl Game {
             super::text::draw_plain(&c.text, c.at.x.round(), c.at.y, c.size, colour);
         }
         let me = self.comp_index().map(|i| &self.loaded.entities[i]);
-        let (hp, max_hp, ac) = (me.map_or_else(|| self.hp(), |e| e.hp), me.map_or_else(|| self.player_max_hp(), |e| e.max_hp), self.who_ac(who));
+        let (hp, max_hp, ac) = (me.map_or_else(|| self.hp(), |e| self.hp_of(e)), me.map_or_else(|| self.player_max_hp(), |e| e.max_hp), self.who_ac(who));
         // (Each line with its first value: label and values go into two columns.)
         // The SRD's numbers: the attack's bonus and damage, the armor class, the walking speed, the
         // weapon's reach or its range (feet, or metres: `lang::feet`).

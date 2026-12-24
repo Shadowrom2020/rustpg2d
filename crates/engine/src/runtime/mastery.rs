@@ -1,11 +1,11 @@
 //! Weapon mastery outside the fight's rules (SRD 5.2.1, *Weapon Mastery*): which kinds of weapons a
-//! character's mastery covers, the hero's choices and their changes after a long rest, the list
+//! character's mastery covers, its choices and their changes after a long rest, the list
 //! where they are made (the character sheet's M), autoplay's `mastery` and the `masteries=` field.
 //! What a property does in a fight is `turns/mastery.rs`.
 //!
 //! A kind of weapon is an item's SRD name (`longsword`: a +1 longsword is one too), else its id.
-//! The hero chooses kinds up to the number the feature gives; places not chosen follow the weapons
-//! in hand, and a party member's always do (it uses the mastery of what it holds).
+//! The hero and each party member choose kinds up to the number the feature gives; places not chosen follow the weapons
+//! in hand.
 
 use super::actionbar::{BarPick, BarRow};
 use super::who::Who;
@@ -44,20 +44,15 @@ impl Game {
 
     /// The items in `who`'s hands (right, left).
     fn held_items(&self, who: Who) -> Vec<&ItemDef> {
-        let left = match who {
-            // (The kinds the hero practises follow what he holds, in a beast's shape too.)
-            Who::HERO => self.worn(who, EquipSlot::Offhand).map(str::to_string),
-            _ => self.offhand_item(who),
-        };
-        let ids: Vec<String> = self.worn(who, EquipSlot::Weapon).map(str::to_string).into_iter().chain(left).collect();
-        ids.iter().filter_map(|id| self.project.db.item(id)).collect()
+        // (Also in a beast's shape: the kinds it practises follow what it wore.)
+        [EquipSlot::Weapon, EquipSlot::Offhand].into_iter().filter_map(|s| self.project.db.item(self.worn(who, s)?)).collect()
     }
 
-    /// The kinds `who` chose (the hero's, at most as many as it may) and those its free places take
+    /// The kinds `who` chose (at most as many as it may) and those its free places take
     /// from the weapons in hand: (chosen, in hand).
     pub(super) fn mastery_kinds(&self, who: Who) -> (Vec<String>, Vec<String>) {
         let Some((count, melee, _)) = self.mastery_feature(who) else { return (Vec::new(), Vec::new()) };
-        let chosen: Vec<String> = if who == Who::HERO { self.world.masteries.iter().take(count as usize).cloned().collect() } else { Vec::new() };
+        let chosen: Vec<String> = self.sheet(who).map_or(Vec::new(), |s| s.masteries.iter().take(count as usize).cloned().collect());
         let mut held = Vec::new();
         for d in self.held_items(who) {
             let kind = weapon_kind(d).to_string();
@@ -69,7 +64,7 @@ impl Game {
     }
 
     /// The mastery property `who` uses with item `item` (a weapon it attacks with): the weapon's own
-    /// when its Weapon Mastery covers the kind (Tactical Master: the hero's choice of Push, Sap or
+    /// when its Weapon Mastery covers the kind (Tactical Master: its choice of Push, Sap or
     /// Slow instead), else none. Monsters have none.
     pub(super) fn mastery_for(&self, who: Who, item: &str) -> Option<Mastery> {
         let d = self.project.db.item(item)?;
@@ -86,12 +81,12 @@ impl Game {
         })
     }
 
-    /// Tactical Master's choice of `who`: the hero's, a party member's own (0.44; `CharacterState::tactical_mastery`).
+    /// Tactical Master's choice of `who` (`CharacterState::tactical_mastery`).
     pub(super) fn tactical_of(&self, who: Who) -> Option<Mastery> {
         self.sheet(who)?.tactical_mastery
     }
 
-    /// Sets Tactical Master's choice of `who` (the hero's, a party member's).
+    /// Sets Tactical Master's choice of `who`.
     pub(super) fn set_tactical(&mut self, who: Who, m: Option<Mastery>) {
         if let Some(s) = self.sheet_mut(who) {
             s.tactical_mastery = m;
@@ -108,10 +103,10 @@ impl Game {
         }
     }
 
-    /// The kinds of weapons the project has that the hero may choose: (kind, its name, its mastery),
+    /// The kinds of weapons the project has that `who` may choose: (kind, its name, its mastery),
     /// by name.
-    fn mastery_choices(&self) -> Vec<(String, String, Mastery)> {
-        let Some((_, melee, _)) = self.mastery_feature(Who::HERO) else { return Vec::new() };
+    fn mastery_choices(&self, who: Who) -> Vec<(String, String, Mastery)> {
+        let Some((_, melee, _)) = self.mastery_feature(who) else { return Vec::new() };
         let mut kinds: Vec<&str> = self.project.db.items.iter().filter(|d| d.weapon.as_ref().is_some_and(|w| w.mastery.is_some())).map(weapon_kind).collect();
         kinds.sort_unstable();
         kinds.dedup();
@@ -121,7 +116,7 @@ impl Game {
                 // (The plain item names the kind: a longsword rather than a flame tongue.)
                 let d = self.kind_item(kind)?;
                 let m = d.weapon.as_ref()?.mastery?;
-                self.mastery_allowed(Who::HERO, d, melee).then(|| (kind.to_string(), crate::lang::tr(&d.name), m))
+                self.mastery_allowed(who, d, melee).then(|| (kind.to_string(), crate::lang::tr(&d.name), m))
             })
             .collect();
         out.sort_by(|a, b| a.1.cmp(&b.1));
@@ -143,9 +138,9 @@ impl Game {
 
     /// The line the sheet adds to the Weapon Mastery feature: what is chosen, what follows the
     /// hands, the changes left.
-    pub(super) fn mastery_sheet_line(&self) -> Option<String> {
-        let (count, ..) = self.mastery_feature(Who::HERO)?;
-        let (chosen, held) = self.mastery_kinds(Who::HERO);
+    pub(super) fn mastery_sheet_line(&self, who: Who) -> Option<String> {
+        let (count, ..) = self.mastery_feature(who)?;
+        let (chosen, held) = self.mastery_kinds(who);
         let mut parts: Vec<String> = chosen.iter().map(|k| self.kind_text(k)).collect();
         parts.extend(held.iter().map(|k| format!("{} - {}", self.kind_text(k), crate::lang::tr_ui("in hand"))));
         let free = count as usize - chosen.len();
@@ -158,18 +153,19 @@ impl Game {
         Some(line)
     }
 
-    /// The hero's Weapon Mastery list (the sheet's M): the kinds to choose, Tactical Master's
-    /// property first when the hero has it. False when the hero has no Weapon Mastery.
+    /// The Weapon Mastery list (the sheet's M) of whoever acts: the kinds to choose, Tactical Master's property first when
+    /// it has it. False when it has no Weapon Mastery.
     pub(super) fn open_mastery_list(&mut self) -> bool {
-        let Some((count, ..)) = self.mastery_feature(Who::HERO) else { return false };
-        let (chosen, held) = self.mastery_kinds(Who::HERO);
+        let who = self.actor();
+        let Some((count, ..)) = self.mastery_feature(who) else { return false };
+        let (chosen, held) = self.mastery_kinds(who);
         let full = chosen.len() >= count as usize;
         let mut rows = Vec::new();
-        if self.who_traits(Who::HERO).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
-            let now = self.world.hero.tactical_mastery.map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), mastery_name);
+        if self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
+            let now = self.tactical_of(who).map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), mastery_name);
             rows.push(BarRow { label: crate::lang::tr_ui("Tactical Master").into_owned(), detail: now, why: None, pick: BarPick::Act(format!("{ACT}tactical")) });
         }
-        for (kind, name, m) in self.mastery_choices() {
+        for (kind, name, m) in self.mastery_choices(who) {
             let on = chosen.contains(&kind);
             let detail = if on {
                 crate::lang::tr_ui("chosen").into_owned()
@@ -178,7 +174,7 @@ impl Game {
             } else {
                 String::new()
             };
-            let why = if on && self.world.mastery_changes == 0 {
+            let why = if on && self.mastery_changes(who) == 0 {
                 Some("Change after a long rest")
             } else if !on && full {
                 Some("Give up a chosen one first")
@@ -196,13 +192,14 @@ impl Game {
     /// given up, or the next Tactical Master property; the list opens again on that row.
     pub(super) fn mastery_act(&mut self, act: &str) -> bool {
         let Some(what) = act.strip_prefix(ACT) else { return false };
+        let who = self.actor();
         let result = if what == "tactical" {
-            self.world.hero.tactical_mastery = Self::next_tactical(self.world.hero.tactical_mastery);
+            self.set_tactical(who, Self::next_tactical(self.tactical_of(who)));
             Ok(())
-        } else if self.world.masteries.iter().any(|k| k == what) {
-            self.drop_mastery(what)
+        } else if self.has_mastery(who, what) {
+            self.drop_mastery(who, what)
         } else {
-            self.choose_mastery(what)
+            self.choose_mastery(who, what)
         };
         if let Err(why) = result {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
@@ -216,66 +213,77 @@ impl Game {
         true
     }
 
-    /// The hero chooses a kind of weapon for its mastery (a free place).
-    pub(super) fn choose_mastery(&mut self, kind: &str) -> Result<(), &'static str> {
-        let (count, ..) = self.mastery_feature(Who::HERO).ok_or("No Weapon Mastery")?;
-        if !self.mastery_choices().iter().any(|c| c.0 == kind) {
+    /// Whether `who` chose this kind of weapon.
+    fn has_mastery(&self, who: Who, kind: &str) -> bool {
+        self.sheet(who).is_some_and(|s| s.masteries.iter().any(|k| k == kind))
+    }
+
+    /// How many chosen kinds `who` may change before its next long rest.
+    fn mastery_changes(&self, who: Who) -> u32 {
+        self.sheet(who).map_or(0, |s| s.mastery_changes)
+    }
+
+    /// `who` chooses a kind of weapon for its mastery (a free place).
+    pub(super) fn choose_mastery(&mut self, who: Who, kind: &str) -> Result<(), &'static str> {
+        let (count, ..) = self.mastery_feature(who).ok_or("No Weapon Mastery")?;
+        if !self.mastery_choices(who).iter().any(|c| c.0 == kind) {
             return Err("Not a weapon you can master");
         }
-        if self.world.masteries.iter().any(|k| k == kind) {
+        if self.has_mastery(who, kind) {
             return Ok(());
         }
-        if self.world.masteries.len() >= count as usize {
+        let s = self.sheet_mut(who).ok_or("No Weapon Mastery")?;
+        if s.masteries.len() >= count as usize {
             return Err("Give up a chosen one first");
         }
-        self.world.masteries.push(kind.to_string());
+        s.masteries.push(kind.to_string());
         Ok(())
     }
 
-    /// The hero gives up a kind chosen: one of the changes a long rest allows.
-    pub(super) fn drop_mastery(&mut self, kind: &str) -> Result<(), &'static str> {
-        if !self.world.masteries.iter().any(|k| k == kind) {
+    /// `who` gives up a kind chosen: one of the changes a long rest allows.
+    pub(super) fn drop_mastery(&mut self, who: Who, kind: &str) -> Result<(), &'static str> {
+        if !self.has_mastery(who, kind) {
             return Err("Not chosen");
         }
-        if self.world.mastery_changes == 0 {
-            return Err("Change after a long rest");
-        }
-        self.world.mastery_changes -= 1;
-        self.world.masteries.retain(|k| k != kind);
+        let s = self.sheet_mut(who).filter(|s| s.mastery_changes > 0).ok_or("Change after a long rest")?;
+        s.mastery_changes -= 1;
+        s.masteries.retain(|k| k != kind);
         Ok(())
     }
 
-    /// A long rest: the changes of the choices the feature allows (the barbarian's and the
-    /// fighter's one, the others' all).
-    pub(super) fn mastery_after_long_rest(&mut self) {
+    /// `who`'s long rest: the changes of the choices the feature allows (the barbarian's and the fighter's one, the
+    /// others' all).
+    pub(super) fn mastery_after_long_rest(&mut self, who: Who) {
         // (Choices above the number, from a level lost or a class changed, go.)
-        let (count, changes) = self.mastery_feature(Who::HERO).map_or((0, 0), |m| (m.0, m.2));
-        self.world.masteries.truncate(count as usize);
-        self.world.mastery_changes = if changes == 0 { count } else { changes.min(count) };
+        let (count, changes) = self.mastery_feature(who).map_or((0, 0), |m| (m.0, m.2));
+        if let Some(s) = self.sheet_mut(who) {
+            s.masteries.truncate(count as usize);
+            s.mastery_changes = if changes == 0 { count } else { changes.min(count) };
+        }
     }
 
     /// Autoplay `mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]`: what
-    /// happened, or the `masteries=` field.
+    /// happened to whoever acts (the hero, a member walked alone or on its turn), or its `masteries=` field.
     pub fn mastery_command(&mut self, args: &str) -> String {
         let _in = self.put_in_place();
+        let who = self.actor();
         let mut it = args.split_whitespace();
         let (cmd, arg) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
         let r = match cmd {
-            "" => return self.masteries_status(),
-            "choose" => self.choose_mastery(arg),
-            "drop" => self.drop_mastery(arg),
+            "" => return self.masteries_status(who),
+            "choose" => self.choose_mastery(who, arg),
+            "drop" => self.drop_mastery(who, arg),
             "open" => {
                 self.close_window();
                 if self.open_mastery_list() { Ok(()) } else { Err("No Weapon Mastery") }
             }
-            // (In a fight, on a party member's turn: that member's choice.)
             "tactical" => match (arg, Mastery::parse(arg)) {
                 ("off", _) => {
-                    self.set_tactical(self.acting(), None);
+                    self.set_tactical(who, None);
                     Ok(())
                 }
                 (_, Some(m @ (Mastery::Push | Mastery::Sap | Mastery::Slow))) => {
-                    self.set_tactical(self.acting(), Some(m));
+                    self.set_tactical(who, Some(m));
                     Ok(())
                 }
                 _ => Err("Push, Sap or Slow"),
@@ -283,22 +291,22 @@ impl Game {
             _ => Err("choose, drop, open or tactical"),
         };
         match r {
-            Ok(()) => format!("ok {}", self.masteries_status()),
+            Ok(()) => format!("ok {}", self.masteries_status(who)),
             Err(why) => why.to_string(),
         }
     }
 
-    /// `masteries=` for status: the hero's kinds and their properties (`longsword:sap`; `+` = a free
+    /// `masteries=` for status (there the hero's): `who`'s kinds and their properties (`longsword:sap`; `+` = a free
     /// place taken by a weapon in hand), the number, the changes left, Tactical Master's choice:
     /// `longsword:sap,+dagger:nick/3:changes=1[:tactical=push]`; `-` without Weapon Mastery.
-    pub(super) fn masteries_status(&self) -> String {
-        let Some((count, ..)) = self.mastery_feature(Who::HERO) else { return "-".into() };
-        let (chosen, held) = self.mastery_kinds(Who::HERO);
+    pub(super) fn masteries_status(&self, who: Who) -> String {
+        let Some((count, ..)) = self.mastery_feature(who) else { return "-".into() };
+        let (chosen, held) = self.mastery_kinds(who);
         let prop = |k: &str| self.kind_item(k).and_then(|d| d.weapon.as_ref()?.mastery).map_or("-".to_string(), |m| m.id());
         let mut parts: Vec<String> = chosen.iter().map(|k| format!("{k}:{}", prop(k))).collect();
         parts.extend(held.iter().map(|k| format!("+{k}:{}", prop(k))));
-        let mut s = format!("{}/{count}:changes={}", parts.join(","), self.world.mastery_changes);
-        if let Some(m) = self.world.hero.tactical_mastery {
+        let mut s = format!("{}/{count}:changes={}", parts.join(","), self.mastery_changes(who));
+        if let Some(m) = self.tactical_of(who) {
             s.push_str(&format!(":tactical={}", m.id()));
         }
         s

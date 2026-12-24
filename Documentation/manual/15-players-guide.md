@@ -340,7 +340,7 @@ twice).
 (also one you told to stay): it walks towards the fight on its turn. You play every party member's turn as you play the hero's. On a member's turn the
 camera goes to it, its row under your portrait lights up and the line above the action bar starts
 with its name; you see the enemies as it sees them. Its items are its own: C / I (or a click on its
-row) opens its gear and bag, and a double-click or Enter uses an item (a potion is its bonus action).
+row) opens its gear and bag, and a double-click or Enter uses an item (a potion is its bonus action; who else stands next to it can have it instead: you are asked whom to heal).
 After the fight the camera comes back to the hero. A member's reactions ask you as the hero's do (the
 Reaction window names it), its bow shoots its own arrows, its race's actions (a dragonborn's breath) are
 in its Class window, and a druid member takes a beast's shape with its own Wild Shape. Summoned creatures fight on their own, and so do

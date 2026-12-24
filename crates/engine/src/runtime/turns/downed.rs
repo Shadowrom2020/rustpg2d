@@ -14,18 +14,7 @@ impl Game {
             self.fight_log(format!("{name}: {}", crate::lang::tr_ui("can't regain hit points")));
             return;
         }
-        match who {
-            Who::HERO => {
-                let hp = (self.hp() + amount).min(self.player_max_hp());
-                self.world.player_hp = Some(hp);
-            }
-            _ => {
-                if let Some(i) = self.who_index(who) {
-                    let e = &mut self.loaded.entities[i];
-                    e.hp = (e.hp + amount).min(e.max_hp);
-                }
-            }
-        }
+        self.gain_hp(who, amount);
         let down = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.down);
         if down {
             self.revive(who, 0);
@@ -58,18 +47,7 @@ impl Game {
         if let Some(l) = self.who_conditions_mut(who) {
             conditions::remove(l, Condition::Unconscious);
         }
-        match who {
-            Who::HERO => {
-                let now = self.hp().max(hp);
-                self.world.player_hp = Some(now);
-            }
-            _ => {
-                if let Some(i) = self.who_index(who) {
-                    let e = &mut self.loaded.entities[i];
-                    e.hp = e.hp.max(hp);
-                }
-            }
-        }
+        self.set_hp(who, self.who_hp(who).0.max(hp));
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
             f.down = false;
             f.saves = DeathSaves::default();
@@ -89,13 +67,13 @@ impl Game {
         }
         match who {
             Who::HERO => {
-                self.world.player_hp = Some(0);
+                self.world.hero.hp = Some(0);
                 self.fight = None;
                 self.player_defeated();
             }
             _ => {
                 if let Some(i) = self.who_index(who) {
-                    self.loaded.entities[i].hp = 0;
+                    self.set_hp_at(i, 0);
                     // (A summoned creature vanishes.)
                     if self.loaded.entities[i].summon.is_some() {
                         self.unsummon(i);

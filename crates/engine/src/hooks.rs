@@ -35,9 +35,9 @@ fn is_on(b: &bool) -> bool {
 pub const HOOKS: &[(&str, &str, &str)] = &[
     ("damage", "attacker, target, target_def, amount, crit", "A hit is about to hurt the player or a character: `amount` is the damage after resistances (set it; 0 = no damage). `attacker` is \"player\" for the player's own hits, else \"\"; `target` \"player\" or the character's name (`target_def` its definition)."),
     ("heal", "target, amount", "The player or a character is about to be healed by `amount` (set it; 0 = no healing)."),
-    ("item_use", "item, cancel", "The player uses an item from the inventory: set `cancel` to true to stop it."),
+    ("item_use", "item, cancel, user", "The hero (`user` \"player\") or a party member (its name) uses an item from its bag: set `cancel` to true to stop it."),
     ("xp", "amount", "The player is about to gain (or lose) `amount` experience (set it)."),
-    ("level_up", "level, hp, mana", "The player reaches `level`: what it gives (max HP is the project's; `hp` heals, set it). `mana` is always 0 and does nothing (spells use slots since 0.30)."),
+    ("level_up", "level, hp, mana, who", "The hero (`who` \"player\") or a party member (its name) reaches `level`: what it gives (max HP is the project's; `hp` heals, set it). `mana` is always 0 and does nothing (spells use slots since 0.30)."),
     ("buy", "item, price, merchant", "The price of one `item` in a merchant's stock (set `price`); asked when the trade window opens and after each trade."),
     ("sell", "item, price, merchant", "What a merchant pays for one `item` (set `price`; -1 = not interested)."),
     ("craft", "recipe, count, cancel", "The player makes a recipe: `count` is how many results one make gives (set it), `cancel` stops it."),

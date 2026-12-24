@@ -103,7 +103,7 @@ fn room_made(tmp: &Scratch, extra: &[(&str, &str, i32, i32)], start: (i32, i32),
     assert!(until(&mut game, 200, |g| field(g, "map") == "chasmroom"), "the test room: {}", game.status());
     frames(&mut game, 30);
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     assert_eq!(game.chasm_command("at 8 3"), "64/Dark/false/12 chasm=- last=-");
     assert_eq!(game.chasm_command("at 7 3"), "- chasm=- last=-");
     game
@@ -147,7 +147,7 @@ fn falls_saves_climbing_and_jumps() {
     assert!(said.contains("player@24,8<4,8") && last(&game).contains(":20ft:"), "{said}");
     let dmg: i32 = last(&game).rsplit(':').next().unwrap().parse().unwrap();
     assert!((0..=12).contains(&dmg), "{}", last(&game));
-    assert_eq!(game.world.player_hp, Some(1000 - dmg));
+    assert_eq!(game.world.hero.hp, Some(1000 - dmg));
     // Out of a fight the hero is offered the climb at once; stays down through a save and its loading.
     assert_eq!(field(&game, "chasm_menu"), "climb:dc10>climb", "20 ft: DC 10");
     game.save_game("chasm").expect("saved");
@@ -198,14 +198,14 @@ fn falls_saves_climbing_and_jumps() {
     assert!(until(&mut game, 20, |g| field(g, "chasm_menu") == "climb:dc15>climb"), "31 ft: DC 15: {}", field(&game, "chasm_menu"));
     let stay = game.chasm_choice_pos("stay").expect("the stay row");
     click(&mut game, stay, MouseButton::Left);
-    let hp = game.world.player_hp.unwrap();
-    assert!(until(&mut game, 20 * 8, |g| g.world.player_hp.unwrap() < hp), "burnt again within a round: {} {}", hp, last(&game));
+    let hp = game.world.hero.hp.unwrap();
+    assert!(until(&mut game, 20 * 8, |g| g.world.hero.hp.unwrap() < hp), "burnt again within a round: {} {}", hp, last(&game));
     assert!(last(&game).starts_with("lava:player:"), "{}", last(&game));
     assert_eq!(field(&game, "chasm_menu"), "-", "*Stay* holds while the lava burns");
     // (Strength 30 against DC 15: a 1-4 on the die slips.)
     assert!((0..20).any(|_| game.chasm_command("climb").starts_with("climbed")), "out of the lava: {}", last(&game));
     assert_eq!(hero_tile(&game), (4, 8));
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
 
     // A click across the narrow chasm offers the jump (10 ft; 30 with the run-up); it lands across.
     frames(&mut game, 30);

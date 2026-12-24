@@ -199,6 +199,7 @@ impl Game {
 
     fn set_chasm_rim(&mut self, who: Who, rim: Option<TilePos>) {
         match who {
+            // (The hero's with the world: `chasm_rim`.)
             Who::HERO => self.world.in_chasm = rim,
             _ => {
                 if let Some(i) = self.who_index(who) {
@@ -304,7 +305,7 @@ impl Game {
         // (Within the rope's reach, [`ROPE_REACH_FT`]: tiles counted as a fight counts them, 5 ft each.)
         let at = self.who_tile(who);
         let near = |t: (i32, i32)| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 5 <= ROPE_REACH_FT;
-        let members = self.loaded.entities.iter().filter(|e| e.active && e.summon.is_none() && e.companion.as_ref().is_some_and(|c| c.down.is_none())).map(|e| e.who());
+        let members = self.loaded.entities.iter().filter(|e| e.active && e.summon.is_none() && super::companions::up_in(&self.world, e)).map(|e| e.who());
         std::iter::once(Who::HERO)
             .chain(members)
             .filter(|&w| w != who)
@@ -314,8 +315,8 @@ impl Game {
     /// `who` Prone for `secs` (0: until it stands up, a fight's way).
     fn prone(&mut self, who: Who, secs: f32) {
         let spec = ConditionSpec::new(Condition::Prone, secs);
-        if who == Who::HERO && self.fight.is_none() {
-            self.apply_player_effect(&spec);
+        if self.fight.is_none() {
+            self.give_condition(who, &spec);
         } else if let Some(l) = self.who_conditions_mut(who) {
             conditions::apply(l, &spec);
         }
@@ -458,7 +459,7 @@ impl Game {
                 if self.fight.is_some() {
                     self.dies(Who::HERO);
                 } else {
-                    self.world.player_hp = Some(0);
+                    self.world.hero.hp = Some(0);
                     self.player_defeated();
                 }
             }
@@ -468,7 +469,7 @@ impl Game {
                     (f.out, f.down) = (true, false);
                 }
                 self.fight_log(format!("{name} {}", crate::lang::tr_ui("is lost in the chasm")));
-                self.loaded.entities[i].hp = 0;
+                self.set_hp_at(i, 0);
                 if self.loaded.entities[i].summon.is_some() {
                     self.unsummon(i);
                 } else {
@@ -686,9 +687,10 @@ impl Game {
     /// A round outside fights: the lava burns those at the bottom, the characters there try to
     /// climb out.
     fn chasm_round(&mut self) {
-        let down: Vec<Who> = std::iter::once(Who::HERO).filter(|w| self.in_chasm(*w)).chain(self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some() && e.hp > 0).map(|e| e.who())).collect();
+        let down: Vec<Who> = std::iter::once(Who::HERO).filter(|w| self.in_chasm(*w)).chain(self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some() && self.hp_of(e) > 0).map(|e| e.who())).collect();
         for who in down {
-            if who == Who::HERO && self.game_over.is_some() {
+            // (The hero's death is the game's end: nobody climbs any more.)
+        if who == Who::HERO && self.game_over.is_some() {
                 continue;
             }
             self.chasm_turn_burns(who);
@@ -715,7 +717,7 @@ impl Game {
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0 && e.in_chasm.is_none() && e.body.move_target.is_none())
+            .filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0 && e.in_chasm.is_none() && e.body.move_target.is_none())
             .filter(|e| !self.route_jumping(e.who()) && !self.who_flies(e.who()))
             .filter_map(|e| Some((e.uid, self.chasm_under(e.body.pos)?)))
             .collect();

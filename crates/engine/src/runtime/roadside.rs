@@ -306,7 +306,7 @@ impl Game {
 
     /// The encounter's monsters still standing here.
     fn road_foes_left(&self) -> Vec<String> {
-        self.loaded.entities.iter().filter(|e| e.spawned_by == Some(ROAD_FOES) && e.active && !e.knocked_out && e.hp > 0).map(|e| e.def.clone()).collect()
+        self.loaded.entities.iter().filter(|e| e.spawned_by == Some(ROAD_FOES) && e.active && !e.knocked_out && self.hp_of(e) > 0).map(|e| e.def.clone()).collect()
     }
 
     /// A fight on the way won, not yet marked clear ([`Self::update_roadside`] marks it and asks for

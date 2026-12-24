@@ -190,7 +190,7 @@ fn open(g: &mut Game, screen: &str) {
                 tick(g, &[]);
             }
         }
-        "heal pick" => assert!(g.start_heal_pick(healing::HealSource::Spell("cure-wounds".into()))),
+        "heal pick" => assert!(g.start_heal_pick(who::Who::HERO, healing::HealSource::Spell("cure-wounds".into()))),
         "orders" => g.open_order_menu(),
         "lock menu" => {
             let i = at(g, "locked_chest");

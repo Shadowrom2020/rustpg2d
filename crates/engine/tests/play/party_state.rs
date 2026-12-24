@@ -51,7 +51,7 @@ fn room(tmp: &Scratch, food: bool) -> Game {
     game.world.hero.more_classes.clear();
     game.world.hero.level = 1;
     game.world.hero_own.max_hp = 30;
-    game.world.player_hp = Some(30);
+    game.world.hero.hp = Some(30);
     game.console_command(r#"join_party("fen")"#);
     assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
@@ -206,6 +206,46 @@ fn a_members_conditions_and_temporary_hit_points_are_kept() {
     assert!(fen_effects(&game).contains("exhaustion2"), "two levels before the rest: {}", fen_effects(&game));
     game.console_command("long_rest()");
     assert!(until(&mut game, 600, |g| !fen_said(g).contains(":temp=") && fen_effects(g).contains("exhaustion1") && !g.fading()), "after a long rest: {} {}", fen_said(&game), fen_effects(&game));
+}
+
+/// A member's hit points are its record's alone (0.45): hurt, and lying at 0, it stays so through a map change and through
+/// saving and loading, also when its classes give it more than its definition's stat block says (until 0.45 the
+/// difference was healed each time a map was entered: one lying at 0 stood up).
+#[test]
+fn a_hurt_member_is_not_healed_by_a_map_change() {
+    if !crate::common::start("party_state::a_hurt_member_is_not_healed_by_a_map_change", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_state_hurt");
+    let mut game = room(&tmp, false);
+    let first = fen_said(&game);
+    game.console_command(r#"give_xp(900, "fen")"#);
+    frames(&mut game, 5);
+    // (His choices wait for another day.)
+    game.world.levelups.clear();
+    press(&mut game, KeyCode::Escape);
+    let max = |g: &Game| fen_said(g).split(['/', ':', '@']).nth(2).and_then(|n| n.parse::<i32>().ok()).unwrap_or(-1);
+    assert!(max(&game) > 14, "three levels' hit points: {first}, then {}", fen_said(&game));
+    game.world.companions[0].sheet.hp = Some(5);
+    frames(&mut game, 2);
+    let full = max(&game);
+    game.console_command("teleport village start");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "village" && !g.fading() && !fen_said(g).is_empty()), "in the village: {}", game.status());
+    frames(&mut game, 5);
+    assert_eq!((fen_hp(&game), max(&game)), (5, full), "after the map change: {}", fen_said(&game));
+    for (hp, down) in [(5, false), (0, true)] {
+        game.world.companions[0].sheet.hp = Some(hp);
+        if down {
+            game.world.companions[0].down = Some([176.0, 223.0]);
+        }
+        frames(&mut game, 2);
+        game.save_game("hurt").expect("saved");
+        game.load_game("hurt").expect("the save loads");
+        frames(&mut game, 5);
+        assert!(until(&mut game, 400, |g| !g.fading() && !fen_said(g).is_empty()), "loaded: {}", game.status());
+        assert_eq!((fen_hp(&game), max(&game), fen_said(&game).contains(":down")), (hp, full, down), "after loading: {}", fen_said(&game));
+        assert_eq!(fen(&game).sheet.hp, Some(hp), "in the record");
+    }
 }
 
 /// Who joins the party brings the conditions it is in along: they stand on the character itself while it is no member, in

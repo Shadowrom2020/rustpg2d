@@ -74,7 +74,7 @@ fn a_fighter_takes_wizard_levels() {
     assert_eq!(said(&status, "hit_dice="), "hit_dice=2/2:d10:1/1,d6:1/1", "{status}");
     assert!(said(&status, "sheet=").contains("|hp:18/18|"), "fighter 10 + 2, wizard 4 + 2: {status}");
     assert!(said(&status, "slots=") == "slots=1:2/2", "a wizard's level 1 table: {status}");
-    assert!(game.world.spells.len() >= 6 + 3, "cantrips and a spellbook: {:?}", game.world.spells);
+    assert!(game.world.hero.spells.len() >= 6 + 3, "cantrips and a spellbook: {:?}", game.world.hero.spells);
     // (The wizard prepares from its spellbook, by its own table.)
     assert!(said(&status, "prepare_max=") != "prepare_max=0", "{status}");
 

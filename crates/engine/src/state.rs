@@ -262,9 +262,6 @@ pub struct WorldState {
     pub current_map: String,
     pub player_pos: (f32, f32),
     pub player_facing: Facing,
-    /// `None` until the game starts (then set to the player's max HP).
-    #[serde(default)]
-    pub player_hp: Option<i32>,
     /// Seconds since the Unix epoch when this was saved.
     #[serde(default)]
     pub saved_at: u64,
@@ -420,9 +417,6 @@ pub struct WorldState {
     /// Rolls made so far in this session (the game shows the new ones); not saved.
     #[serde(skip)]
     pub roll_count: u64,
-    /// Learned spells.
-    #[serde(default)]
-    pub spells: BTreeSet<String>,
     /// Fog of war: explored tiles per map (only maps with fog of war).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub explored: BTreeMap<String, crate::fog::Explored>,
@@ -439,18 +433,13 @@ pub struct WorldState {
     /// game without the character creator) that the hero's rules don't derive (empty = nothing).
     #[serde(default, skip_serializing_if = "HeroOwn::is_empty")]
     pub hero_own: HeroOwn,
-    /// Hit dice left to spend on short rests (None = all of them: the level).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hit_dice: Option<u32>,
-    /// The hero holds Heroic Inspiration (SRD 5.2.1: one at a time; spent to reroll a failed d20 test).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub heroic_inspiration: bool,
     /// Heroic Inspiration was just spent (the game says so and clears it); not saved.
     #[serde(skip)]
     pub inspiration_spent: bool,
-    /// Heroic Inspiration was just given (the game says so and clears it); not saved.
+    /// Whom a script just gave Heroic Inspiration, as scripts name them ("player", a member's name): the game says so and
+    /// clears it; not saved.
     #[serde(skip)]
-    pub inspiration_given: bool,
+    pub inspiration_given: Vec<String>,
     /// Feats given to the hero outside its class's choices (`give_feat`), with what was chosen
     /// with them; the feats of its level-ups are in `class` (`feat:<id>` picks).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -458,17 +447,6 @@ pub struct WorldState {
     /// Level-ups waiting for their choices (the level-up window): "player" or a companion's uid.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub levelups: Vec<PendingLevel>,
-    /// The changes of prepared spells the hero may still make (a spell taken off the list):
-    /// renewed by a long rest or a level gained as the class allows (SRD 5.2.1).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub prepare_swaps: u32,
-    /// The kinds of weapons the hero chose for Weapon Mastery (SRD 5.2.1; a kind is an item's SRD
-    /// name, `longsword`, else its id); places not chosen follow the weapons in hand.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub masteries: Vec<String>,
-    /// The changes of those choices the hero may still make (a kind given up): renewed by a long rest.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub mastery_changes: u32,
     /// The characters knocked out in fights instead of killed.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub knocked_out: Vec<KnockedOut>,
@@ -616,9 +594,6 @@ pub struct Companion {
     /// Its name (scripts address it by name on every map).
     #[serde(default)]
     pub name: String,
-    /// Its HP (None = full).
-    #[serde(default)]
-    pub hp: Option<i32>,
     /// Knocked down: where it lies on the current map (world pixels); None = on its feet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub down: Option<[f32; 2]>,
@@ -628,16 +603,9 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// Its spells as the hero's: known (cantrips, spellbook), prepared, slots spent.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub spells: Vec<String>,
     /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_at: Option<f64>,
-    /// It holds Heroic Inspiration (SRD 5.2.1, as the hero's `WorldState::heroic_inspiration`; a human's at a long
-    /// rest), and the player armed it (the option *Keep it*; with *Auto* it is spent by itself).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub inspiration: bool,
     /// Its own number (0.45), given as it joins and to nobody else after it: the game knows it by it on every map, in the
     /// party and brought back from the dead ([`WorldState::add_member`]).
     pub number: u32,
@@ -1275,19 +1243,10 @@ impl WorldState {
     /// Spends the hero's Heroic Inspiration when it is held and armed (a failed d20 test is rolled again: SRD 5.2.1);
     /// whether it was spent.
     pub fn spend_inspiration(&mut self) -> bool {
-        if !(self.heroic_inspiration && self.hero.inspiration_armed) {
+        if !(self.hero.inspiration && self.hero.inspiration_armed) {
             return false;
         }
-        (self.heroic_inspiration, self.hero.inspiration_armed, self.inspiration_spent) = (false, false, true);
-        true
-    }
-
-    /// Gives the hero Heroic Inspiration (one at a time: false when it is held already).
-    pub fn give_inspiration(&mut self) -> bool {
-        if self.heroic_inspiration {
-            return false;
-        }
-        (self.heroic_inspiration, self.inspiration_given) = (true, true);
+        (self.hero.inspiration, self.hero.inspiration_armed, self.inspiration_spent) = (false, false, true);
         true
     }
 
@@ -1794,18 +1753,6 @@ impl WorldState {
         }
         self.hero.inventory.count(item) + self.hero.equipment.count(item)
     }
-    /// The hero's first stack of `item`: worn first, then the bag.
-    pub fn stack_of(&self, item: &str) -> Option<&ItemStack> {
-        self.hero.equipment.stacks().find(|s| s.item == item).or_else(|| self.hero.inventory.slots.iter().flatten().find(|s| s.item == item))
-    }
-
-    /// [`WorldState::stack_of`], to change it.
-    pub fn stack_of_mut(&mut self, item: &str) -> Option<&mut ItemStack> {
-        if self.hero.equipment.stacks().any(|s| s.item == item) {
-            return self.hero.equipment.stacks_mut().find(|s| s.item == item);
-        }
-        self.hero.inventory.slots.iter_mut().flatten().find(|s| s.item == item)
-    }
 
     /// Adds items to the player's inventory (coins: to the purse); returns how many did not fit.
     pub fn give_item(&mut self, item: &str, count: u32) -> u32 {
@@ -1888,7 +1835,7 @@ mod tests {
         let w = WorldState::from_ron(s).unwrap();
         assert_eq!((w.version, w.current_map.as_str(), w.player_pos), (SAVE_VERSION, "village", (100.0, 200.0)));
         assert_eq!(w.hour, crate::project::default_start_hour());
-        assert!(w.player_hp.is_none() && w.quests.is_empty() && w.companions.is_empty());
+        assert!(w.hero.hp.is_none() && w.quests.is_empty() && w.companions.is_empty());
         // (0.42: no alignment and no god in it: unaligned, none.)
         assert!(w.alignment.is_unaligned() && w.god.is_empty());
         let text = w.to_ron().unwrap();
@@ -2259,7 +2206,7 @@ mod tests {
         assert!(!old.contains("companions"));
         assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
+        w.companions.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), sheet: crate::character::CharacterState { hp: Some(5), ..Default::default() }, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));
@@ -2339,6 +2286,3 @@ pub struct MarkedPlace {
     pub y: f32,
 }
 
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
-}

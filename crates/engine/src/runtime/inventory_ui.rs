@@ -7,8 +7,8 @@
 //! A click chooses an item, a double-click or Enter uses it or puts it on (or takes it off), with {key:run} held a light
 //! weapon into the left hand; dragged onto a gear slot it is put on, onto another slot it is moved, out of the window it is
 //! dropped, as G does; T attunes. Beside a second bag a right-click hands one of a stack over and a click in that bag takes
-//! the stack. What it does is asked by who, so it is the same for the hero and a member (`things.rs`, `equipment.rs`); only
-//! using an item has two ways yet (`Game::use_item`, `member_use.rs`).
+//! the stack. What it does is asked by who, so it is the same for the hero and a member (`things.rs`, `equipment.rs`,
+//! `item_use.rs`).
 
 use gfx::prelude::*;
 
@@ -18,6 +18,7 @@ use super::who::Who;
 use super::ui::{DragState, SlotEvent};
 use super::Game;
 use crate::defs::EquipSlot;
+use crate::events::Action;
 use crate::inventory::{Inventory, ItemStack};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -472,28 +473,17 @@ impl Game {
             self.equip_from_slot(me, i);
             return;
         }
-        match me.npc() {
-            None => {
-                self.use_item(&item);
-                // Close so dialogs / effects triggered by the item are visible.
-                if self.runner.busy() {
-                    self.inv.close();
-                }
+        // (The window goes for what the use began: a dialog or an effect it set off, a spell aimed, a choice of whom to heal, a
+        // turn in a fight; else, a pack unpacked or a meal eaten, it stays and shows what the bag holds now.)
+        let quiet = self.project.db.item(&item).is_some_and(|d| {
+            let mut quiet = true;
+            for t in &d.on_use {
+                crate::events::walk_actions(&t.actions, &mut |a| quiet &= matches!(a, Action::GiveItem { .. } | Action::TakeItem { .. } | Action::Nourish { .. } | Action::Heal { .. }));
             }
-            // (In a fight on its own turn; the window closes, a scroll's or a wand's spell is aimed next.)
-            Some(_) if self.fight.is_some() => match self.member_use_item(me, &item) {
-                Ok(()) => self.inv.close(),
-                Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-            },
-            // (The window stays, showing what the bag holds now; it closes for a choice of whom to heal.)
-            Some(uid) => {
-                if let Err(why) = self.member_use_outside(uid, &item) {
-                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                }
-                if self.heal_picking() || self.lock_menu.is_some() || self.bar.list.is_some() {
-                    self.inv.close();
-                }
-            }
+            quiet
+        });
+        if self.use_item_said(me, &item).is_ok() && (self.fight.is_some() || (self.runner.busy() && !quiet) || self.heal_picking() || self.lock_menu.is_some() || self.bar.list.is_some()) {
+            self.inv.close();
         }
     }
 

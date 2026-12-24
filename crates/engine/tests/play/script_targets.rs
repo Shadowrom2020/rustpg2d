@@ -33,7 +33,7 @@ fn room(tmp: &Scratch) -> Game {
     assert!(until(&mut game, 200, |g| field(g, "map") == "targetroom"), "the test room: {}", field(&game, "map"));
     frames(&mut game, 30);
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     game
 }
 

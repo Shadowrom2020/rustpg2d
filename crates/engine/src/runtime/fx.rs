@@ -116,8 +116,7 @@ impl Game {
             if e.active && !e.hostile && e.max_hp > 0 && e.body.pos.distance(center) <= r {
                 let target = e.name.clone();
                 let amount = self.heal_hook(&target, amount);
-                let e = &mut self.loaded.entities[i];
-                e.hp = (e.hp + amount).min(e.max_hp);
+                self.gain_hp(self.loaded.entities[i].who(), amount);
                 self.companion_healed(i);
             }
         }
@@ -128,7 +127,7 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
+        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
             let (max, left) = (self.slot_max(super::who::Who::HERO), self.slots_left(super::who::Who::HERO));
             std::array::from_fn(|k| (max[k], left[k]))
         }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) };
@@ -136,7 +135,7 @@ impl Game {
         self.scripts.set_party_max(self.party_max());
         let leads = self.lead_options();
         self.scripts.set_leads(leads);
-        let chars = self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0).map(|e| (e.uid, e.name.clone(), e.hp)).collect();
+        let chars = self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0).map(|e| (e.uid, e.name.clone(), self.hp_of(e))).collect();
         self.scripts.set_characters(chars);
         let factions = self.loaded.entities.iter().filter(|e| e.kind == crate::entity::EntityKind::Character).map(|e| (e.uid, e.name.clone(), self.faction_id(e))).collect();
         self.scripts.set_character_factions(factions);

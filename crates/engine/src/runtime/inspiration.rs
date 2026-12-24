@@ -1,11 +1,10 @@
-//! Heroic Inspiration (SRD 5.2.1, *Heroic Inspiration*): the hero holds one at a time (`WorldState::heroic_inspiration`),
-//! given by a script (`give_heroic_inspiration()`) or the *Heroic inspiration* action. It rerolls the hero's first
-//! failed d20 test (a check or a saving throw in `WorldState::check`, an attack roll and a death saving throw in a
-//! fight): by itself with the option *Auto*, or once the player armed it with *Keep it* (the fight's class window, the
-//! action bar's *Class* list outside fights).
-//! The HUD shows it as a badge, the character window as a row; `inspiration=` in the status. Each party member holds
-//! its own (`Companion::inspiration`, 0.44): a human's at a long rest, spent on its own failed attack rolls, checks,
-//! saves and death saves the same way, armed in its Class window on its turn with *Keep it*; `companions=` says it.
+//! Heroic Inspiration (SRD 5.2.1, *Heroic Inspiration*): the hero and each party member hold their own, one at a time
+//! (`CharacterState::inspiration`), given by a script (`give_heroic_inspiration()`), the *Heroic inspiration* action or a
+//! human's long rest. It rerolls its holder's first failed d20 test (a check or a saving throw, `WorldState::check` for the
+//! hero's; an attack roll and a death saving throw in a fight): by itself with the option *Auto*, or once the player armed
+//! it with *Keep it* (the fight's class window, the action bar's *Class* list outside fights).
+//! The HUD shows the hero's as a badge, the character window as a row; `inspiration=` in the status, a member's in
+//! `companions=`.
 
 use super::who::Who;
 use super::Game;
@@ -15,14 +14,16 @@ impl Game {
     pub(super) fn inspiration_frame(&mut self) {
         let keep = self.settings.keep_inspiration;
         if !keep {
-            self.world.hero.inspiration_armed = self.world.heroic_inspiration;
+            self.world.hero.inspiration_armed = self.world.hero.inspiration;
         } else if !self.inspiration_kept {
             // (Switched to *Keep it*: what *Auto* armed waits for the player again.)
             self.world.hero.inspiration_armed = false;
         }
         self.inspiration_kept = keep;
-        if std::mem::take(&mut self.world.inspiration_given) {
-            self.ui.toast(crate::lang::tr_ui("You gain Heroic Inspiration.").into_owned());
+        for name in std::mem::take(&mut self.world.inspiration_given) {
+            if let Some(who) = self.who_named(&name, None) {
+                self.say_inspired(who);
+            }
         }
         if std::mem::take(&mut self.world.inspiration_spent) {
             self.ui.toast(crate::lang::tr_ui("Heroic Inspiration: the roll is made again.").into_owned());
@@ -46,32 +47,25 @@ impl Game {
         Ok(())
     }
 
-    /// Whether `who` holds Heroic Inspiration: the hero's, a party member's own (0.44).
+    /// Whether `who` holds Heroic Inspiration.
     pub(super) fn holds_inspiration(&self, who: Who) -> bool {
-        match who.npc() {
-            None => self.world.heroic_inspiration,
-            Some(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration),
-        }
+        self.sheet(who).is_some_and(|s| s.inspiration)
     }
 
     /// Whether `who`'s Heroic Inspiration is armed (with *Auto* a held one always is).
     pub(super) fn inspiration_is_armed(&self, who: Who) -> bool {
-        match who.npc() {
-            None => self.world.hero.inspiration_armed,
-            Some(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration && (self.world.companions[k].sheet.inspiration_armed || !self.settings.keep_inspiration)),
-        }
+        self.sheet(who).is_some_and(|s| s.inspiration && (s.inspiration_armed || !self.settings.keep_inspiration))
     }
 
-    /// Spends `who`'s Heroic Inspiration on a failed d20 test when it is held and armed: the hero's
-    /// (`WorldState::spend_inspiration`), a party member's own (0.44; the game says so). Whether it was spent.
+    /// Spends `who`'s Heroic Inspiration on a failed d20 test when it is held and armed (the game says so). Whether it
+    /// was spent.
     pub(super) fn spend_heroic(&mut self, who: Who) -> bool {
-        let Some(uid) = who.npc() else { return self.world.spend_inspiration() };
         if !self.inspiration_is_armed(who) {
             return false;
         }
-        let Some(k) = self.member_save_index(uid) else { return false };
-        let c = &mut self.world.companions[k];
-        (c.inspiration, c.sheet.inspiration_armed) = (false, false);
+        if let Some(s) = self.sheet_mut(who) {
+            (s.inspiration, s.inspiration_armed) = (false, false);
+        }
         let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Heroic Inspiration: the roll is made again."));
         if self.fight.is_some() {
             self.fight_log(line);
@@ -81,31 +75,17 @@ impl Game {
         true
     }
 
-    /// A long rest: party members whose traits give Heroic Inspiration at one gain theirs (a human's Resourceful, as
-    /// the hero's).
-    pub(super) fn members_inspiration_on_rest(&mut self) {
-        let uids: Vec<u32> = self.loaded.entities.iter().filter(|e| e.companion.as_ref().is_some_and(|l| !l.ai)).map(|e| e.uid).collect();
-        for uid in uids {
-            if !self.who_traits(Who::of(uid)).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
-                continue;
-            }
-            let Some(k) = self.member_save_index(uid) else { continue };
-            if !self.world.companions[k].inspiration {
-                self.world.companions[k].inspiration = true;
-                let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::of(uid)), 1);
-                self.ui.toast(line);
-            }
-        }
+    /// `who` gains Heroic Inspiration (one at a time), said in a toast: a human's long rest, the *Heroic inspiration*
+    /// action of an event it set off.
+    pub(super) fn give_inspiration(&mut self, who: Who) {
+        let Some(s) = self.sheet_mut(who).filter(|s| !s.inspiration) else { return };
+        s.inspiration = true;
+        self.say_inspired(who);
     }
 
-    /// *Give Heroic Inspiration* for an event party member `uid` set off (0.44): it gains its own (said in a toast).
-    pub(super) fn give_member_inspiration(&mut self, uid: u32) {
-        let Some(k) = self.member_save_index(uid) else { return };
-        if !self.world.companions[k].inspiration {
-            self.world.companions[k].inspiration = true;
-            let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::of(uid)), 1);
-            self.ui.toast(line);
-        }
+    fn say_inspired(&mut self, who: Who) {
+        let line = self.said_of(who, "You gain Heroic Inspiration.", "{} gains Heroic Inspiration.");
+        self.ui.toast(line);
     }
 
     /// Whether `who` (the hero, a party member) holds Heroic Inspiration kept for the player to arm (the option *Keep
@@ -116,7 +96,7 @@ impl Game {
 
     /// `inspiration=none|held|armed`.
     pub(super) fn inspiration_status(&self) -> &'static str {
-        match (self.world.heroic_inspiration, self.world.hero.inspiration_armed) {
+        match (self.world.hero.inspiration, self.world.hero.inspiration_armed) {
             (false, _) => "none",
             (true, false) => "held",
             (true, true) => "armed",

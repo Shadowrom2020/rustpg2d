@@ -383,8 +383,8 @@ across map changes and in save games.
   An ambush: *Set active* shows the bandits, *Start fight* begins it.
 - **Set class** (target, class, level): gives the hero (*player*) or a party member on this map a
   [class](09-gameplay.md#classes-and-levels): its saving throws and proficiencies; the choices of the
-  levels it has open the level-up window. *Level* 0 keeps the level; a party member joins at a
-  higher one with its experience and hit points to match.
+  levels it has open the level-up window. *Level* 0 keeps the level; a higher one comes
+  with the experience and hit points to match, for a party member who joins and (since 0.45) for the hero.
 
 In the example, Tilda's quest reward offers "Ask for a bit more": an *Ability check* (Persuasion,
 DC 13) whose success gives ten more coins. Brom the smith, on his stool at the tavern in the evening,

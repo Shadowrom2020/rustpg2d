@@ -138,7 +138,7 @@ impl Game {
             return false;
         };
         let name = crate::lang::tr(&d.name);
-        if self.world.spells.contains(id) {
+        if self.world.hero.spells.contains(id) {
             self.ui.toast(crate::lang::tr_ui("You already know {}").replace("{}", &name));
             return false;
         }
@@ -188,13 +188,13 @@ impl Game {
     pub(super) fn cast_spell_in_mode(&mut self, id: &str, slot: Option<u32>) -> bool {
         let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)) else { return false };
         let who = self.actor();
-        if d.heals() && self.can_cast(who, id) && self.start_heal_pick_by(who, super::healing::HealSource::Spell(id.to_string())) {
+        if d.heals() && self.can_cast(who, id) && self.start_heal_pick(who, super::healing::HealSource::Spell(id.to_string())) {
             return true;
         }
         // (Not a spell of its class now: a feat's or a species' own healing spell asks whom to heal too.)
         if d.heals() && !self.can_cast(who, id) {
             if let Some(a) = self.trait_spell(who, id).filter(|a| self.has_uses(who, a)) {
-                if self.start_heal_pick_by(who, super::healing::HealSource::ClassAct(a.id)) {
+                if self.start_heal_pick(who, super::healing::HealSource::ClassAct(a.id)) {
                     return true;
                 }
             }
@@ -474,7 +474,7 @@ impl Game {
             return (true, true);
         }
         // M (or its button): the Weapon Mastery list (`mastery.rs`).
-        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && who == Who::HERO && self.mastery_feature(who).is_some() {
+        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && self.mastery_feature(who).is_some() {
             self.skills.open = false;
             self.open_mastery_list();
             return (true, true);
@@ -526,13 +526,10 @@ impl Game {
         (sel.saturating_sub(visible - 1), visible)
     }
 
-    /// The sheet's *Weapon mastery (M)* button, for a hero with the feature: right of the selected
+    /// The sheet's *Weapon mastery (M)* button, for whoever acts and has the feature: right of the selected
     /// feature's name.
     fn mastery_button(&self) -> Option<Rect> {
-        if self.actor() != Who::HERO {
-            return None;
-        }
-        self.mastery_feature(Who::HERO)?;
+        self.mastery_feature(self.actor())?;
         let r = self.skills_rect();
         Some(Rect::new(r.right() - PAD - 240.0, r.bottom() - 132.0 + 12.0, 240.0, 26.0))
     }
@@ -808,8 +805,8 @@ impl Game {
                     // (A feature with uses shows those left: "Rage 2/3".)
                     let uses = f.effects.iter().find_map(|e| if let crate::classes::FeatureEffect::Resource { id, .. } = e { self.uses(who, id) } else { None });
                     let name = crate::lang::tr(&f.name);
-                    // (Weapon Mastery: the kinds chosen first, the hero's.)
-                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. }) && who == Who::HERO).then(|| self.mastery_sheet_line()).flatten();
+                    // (Weapon Mastery: the kinds chosen first.)
+                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. })).then(|| self.mastery_sheet_line(who)).flatten();
                     let text = told(f.text_only, chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text))));
                     (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), text)
                 })
@@ -817,17 +814,8 @@ impl Game {
             _ => Vec::new(),
         });
         // (The race's traits it has: of the lineage picked, of the levels reached.)
-        match who.npc() {
-            None => {
-                let level = self.world.player_level();
-                v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))).collect::<Vec<_>>()));
-            }
-            Some(uid) => {
-                let level = self.who_class_level(who);
-                if let Some((r, choices)) = self.member_race(uid) {
-                    v.extend(r.active_traits(&choices, level).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))));
-                }
-            }
+        if let Some((r, choices)) = self.race_of(who) {
+            v.extend(r.active_traits(&choices, self.who_class_level(who)).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))));
         }
         // (The feats taken: the background's Origin feat, a human's, those of level-ups.)
         // (And those of class choices: a Fighting Style, a level's General feat.)
@@ -903,10 +891,7 @@ impl Game {
         let gold = skin::highlight();
         let (lx, mx, rx, top) = self.sheet_columns();
         // Who.
-        let race = match actor.npc() {
-            None => self.player_race(),
-            Some(uid) => self.member_race(uid).map(|(r, _)| r),
-        };
+        let race = self.race_of(actor).map(|(r, _)| r);
         let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.player_name.clone() }];
         if let Some(r) = &race {
             who.push(r.name.clone());
@@ -987,7 +972,7 @@ impl Game {
                 ("Initiative", abilities::signed(self.who_initiative(actor) as i64)),
                 ("Speed", crate::lang::feet(self.who_speed(actor) as f32)),
                 ("Hit points", hp_shown(hp, max, self.temp_hp_of(actor))),
-                ("Hit dice", self.who_hit_dice_shown(actor)),
+                ("Hit dice", self.hit_dice_shown(actor)),
                 ("Passive Perception", passive.to_string()),
                 ("Heroic Inspiration", crate::lang::tr_ui(if inspired { "Yes" } else { "No" }).into_owned()),
                 ("Carried", format!("{} / {}", crate::lang::pounds_number(carried.round()), crate::lang::pounds(cap as i64 as f32))),
@@ -997,12 +982,12 @@ impl Game {
             ("Armor class", self.armor_class().to_string()),
             ("Initiative", abilities::signed(self.hero_initiative_bonus() as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
-            ("Hit points", if hp_max > 0 { hp_shown(w.player_hp.unwrap_or(hp_max), hp_max, w.hero.temp_hp) } else { "-".into() }),
-            ("Hit dice", self.hit_dice_shown(level)),
+            ("Hit points", if hp_max > 0 { hp_shown(w.hero.hp.unwrap_or(hp_max), hp_max, w.hero.temp_hp) } else { "-".into() }),
+            ("Hit dice", self.hit_dice_shown(actor)),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
             // (SRD 5.2.1: held or not; "Armed" once armed by hand.)
-            ("Heroic Inspiration", crate::lang::tr_ui(if !w.heroic_inspiration { "No" } else if self.settings.keep_inspiration && w.hero.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
+            ("Heroic Inspiration", crate::lang::tr_ui(if !w.hero.inspiration { "No" } else if self.settings.keep_inspiration && w.hero.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
@@ -1134,7 +1119,7 @@ impl Game {
         // (The character window's Sheet / Spells selections: `listsel=feature:K/ROWS,spell:K/ROWS`.)
         format!(
             "spells={:?} {} spellbook={} light={} aiming={:?} listsel=feature:{}/{},spell:{}/{}",
-            self.world.spells,
+            self.world.hero.spells,
             self.spells_status(),
             self.spellbook_status(),
             self.skills.light.is_some(),

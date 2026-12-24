@@ -170,7 +170,7 @@ impl Game {
         self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
         match temp_hp {
             Some(n) => self.gain_temp_hp(Who::HERO, n),
-            None => self.world.player_hp = Some(b.hp.max(1)),
+            None => self.world.hero.hp = Some(b.hp.max(1)),
         }
         // (No spells in a beast's shape; concentration on one goes on.)
         self.cancel_aim();
@@ -186,7 +186,7 @@ impl Game {
         self.world.abilities = s.abilities;
         // (Wild Shape kept the hero's own hit points: they stay as they are.)
         let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
-        self.world.player_hp = Some(hp);
+        self.world.hero.hp = Some(hp);
         let name = self.who_name(Who::HERO);
         self.shape_note(format!("{name} {}", tr_ui("is back in their own shape")));
         self.shape_puff(self.player().pos);
@@ -269,7 +269,7 @@ impl Game {
             self.revert_member(uid);
         }
         let (Some(k), Some(i)) = (self.member_save_index(uid), self.who_index(who)) else { return };
-        let hp = self.loaded.entities[i].hp;
+        let hp = self.hp_of(&self.loaded.entities[i]);
         self.world.companions[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
         if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
             put_on_look(&mut self.loaded.entities[i], look);
@@ -345,9 +345,19 @@ impl Game {
         orig.faction_set = cur.faction_set.clone();
         orig.companion = cur.companion.take();
         orig.own_effects = std::mem::take(&mut cur.own_effects);
-        orig.hp = if s.keep_hp { cur.hp.clamp(0, orig.max_hp.max(1)) } else { (orig.hp - over.max(0)).max(0) };
-        let pos = orig.body.pos;
+        let (now, pos) = (cur.own_hp, orig.body.pos);
         self.loaded.entities[i] = orig;
+        // (The hit points it kept, or its own of before: a party member's are its sheet's, others' stand on the entity.)
+        let member = self.member_of_uid(self.loaded.entities[i].uid).is_some();
+        if s.keep_hp && !member {
+            self.set_hp_at(i, now.clamp(0, self.loaded.entities[i].max_hp.max(1)));
+        } else if !s.keep_hp {
+            self.set_hp_at(i, (self.hp_of(&self.loaded.entities[i]) - over.max(0)).max(0));
+        }
+        if member {
+            // (It may have gained a level meanwhile.)
+            self.count_member_hp(self.loaded.entities[i].uid);
+        }
         self.occupy(i);
         let name = self.display_name(i);
         self.shape_note(format!("{name} {}", tr_ui("is back in its own shape")));
@@ -360,8 +370,9 @@ impl Game {
     /// [`Self::shape_takes`]; unchanged when it is in none or still stands.
     pub(super) fn npc_shape_takes(&mut self, i: usize, before: i32, n: i32) -> (i32, i32) {
         let e = &self.loaded.entities[i];
-        let Some(s) = e.shape.as_ref().filter(|_| e.hp <= 0) else { return (before, n) };
-        let (source, own, keeps) = (s.source.clone(), s.orig.hp, s.keep_hp);
+        let Some(s) = e.shape.as_ref().filter(|_| self.hp_of(e) <= 0) else { return (before, n) };
+        let (source, keeps) = (s.source.clone(), s.keep_hp);
+        let own = self.sheet(e.who()).and_then(|m| m.hp).unwrap_or(s.orig.own_hp).min(s.orig.max_hp);
         let over = n - before;
         self.revert_npc(i, over);
         self.spell_over(&source);
@@ -393,14 +404,11 @@ impl Game {
         if e.shape.is_some() {
             self.revert_npc(i, 0);
         }
-        let hp = self.loaded.entities[i].hp;
+        let hp = self.hp_of(&self.loaded.entities[i]);
         self.shape_npc(i, form, CHANGED, 0.0);
-        let e = &mut self.loaded.entities[i];
-        if let Some(s) = &mut e.shape {
-            s.keep_hp = keep_hp;
-            if keep_hp {
-                e.hp = hp.clamp(1, e.max_hp.max(1));
-            }
+        if let Some(s) = self.loaded.entities[i].shape.as_mut().filter(|_| keep_hp) {
+            s.keep_hp = true;
+            self.set_hp_at(i, hp.clamp(1, self.loaded.entities[i].max_hp.max(1)));
         }
     }
 
@@ -443,6 +451,7 @@ impl Game {
         if let Some(act) = &p.act {
             self.pay_class_act(p.who, act);
         }
+        // (The hero's shape is on his record alone, a member's changes its entity too.)
         match p.who.npc() {
             Some(uid) => self.shape_member(uid, form, &p.source, p.seconds, p.temp_hp.unwrap_or(0)),
             None => self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp),
@@ -553,7 +562,7 @@ impl Game {
             let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
             e.summon = Some(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) });
             if let Some(b) = &block {
-                (e.hp, e.max_hp) = (b.hp.max(1), b.hp.max(1));
+                (e.own_hp, e.max_hp) = (b.hp.max(1), b.hp.max(1));
             }
             e.hostile = hostile;
             if !party {
@@ -605,7 +614,7 @@ impl Game {
             }
         }
         let e = &mut self.loaded.entities[i];
-        (e.gone, e.active, e.hp) = (true, false, 0);
+        (e.gone, e.active, e.own_hp) = (true, false, 0);
         (e.summon, e.companion) = (None, None);
         e.own_effects.clear();
         self.shape_note(format!("{name} {}", tr_ui("vanishes")));
@@ -714,16 +723,16 @@ impl Game {
         }
         for e in &self.loaded.entities {
             if let Some(s) = &e.shape {
-                out.push(format!("{}>{}:{}/{}", s.orig.def, e.def, e.hp, e.max_hp));
+                out.push(format!("{}>{}:{}/{}", s.orig.def, e.def, self.hp_of(e), e.max_hp));
             }
             // (A party member's Wild Shape: `lin>wolf:17/17:3600s`.)
             if let Some(s) = e.companion.as_ref().and_then(|_| self.member_shape(e.who())) {
-                out.push(format!("{}>{}:{}/{}:{:.0}s", self.who_key(e.who()), s.form, e.hp, e.max_hp, s.seconds));
+                out.push(format!("{}>{}:{}/{}:{:.0}s", self.who_key(e.who()), s.form, self.hp_of(e), e.max_hp, s.seconds));
             }
         }
         // (A spirit summoned at a slot, `SummonScale`: its AC and attacks as cast too, `giant-insect:40/40:600s:ac16:+9x2`.)
         let scaled = |s: &Summoned| s.block.as_ref().map_or(String::new(), |b| format!(":ac{}:{}x{}", b.ac, b.attacks.first().map_or(String::new(), |a| format!("{:+}({})", a.bonus, a.dice)), b.multiattack.max(1)));
-        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}{}", e.def, e.hp, e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
+        let summons: Vec<String> = self.loaded.entities.iter().filter_map(|e| e.summon.as_ref().map(|s| format!("{}:{}/{}:{}{}", e.def, self.hp_of(e), e.max_hp, if s.left > 0.0 { format!("{:.0}s", s.left) } else { "-".into() }, scaled(s)))).collect();
         format!("shape={} summons={}", if out.is_empty() { "-".to_string() } else { out.join(",") }, if summons.is_empty() { "-".to_string() } else { summons.join(",") })
     }
 }

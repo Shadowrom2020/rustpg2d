@@ -112,7 +112,7 @@ pub(super) struct RtEntity {
     pub(super) wander_timer: f32,
     pub(super) wander_dir: Vec2,
     // Combat (max_hp 0 = can't be damaged: no combatant).
-    pub(super) hp: i32,
+    pub(super) own_hp: i32,
     pub(super) max_hp: i32,
     pub(super) hostile: bool,
     /// The prop it carries in both hands ("" = none; `Action::Carry` or as placed,
@@ -247,7 +247,7 @@ impl RtEntity {
             behavior: Behavior::Static,
             wander_timer: 0.0,
             wander_dir: Vec2::ZERO,
-            hp: 0,
+            own_hp: 0,
             max_hp: 0,
             hostile: false,
             carrying: String::new(),
@@ -443,7 +443,7 @@ impl Game {
             flat,
             behavior,
             wander_timer: rand::gen_range(0.5, 2.0),
-            hp: max_hp,
+            own_hp: max_hp,
             max_hp,
             hostile,
             faction: if kind == EntityKind::Character { self.factions.index(&self.project.db.faction_of(def)) } else { None },
@@ -538,7 +538,7 @@ impl Game {
         // SRD hit points: the placed character's own stat block's (its definition's: `new_rt_entity`).
         if e.kind == EntityKind::Character && rt.max_hp > 0 {
             if let Some(hp) = e.stats.as_ref().map(|s| s.hp).filter(|hp| *hp > 0) {
-                (rt.max_hp, rt.hp) = (hp, hp);
+                (rt.max_hp, rt.own_hp) = (hp, hp);
             }
         }
         // A bystander (no hit points: `combatant: false`) saved at the bottom of a chasm would lie there for good (only
@@ -844,7 +844,7 @@ impl Game {
             .filter(|e| e.active && e.hostile && e.max_hp > 0)
             .map(|e| {
                 let t = crate::grid::feet_tile(e.body.pos, ts);
-                format!("{}:{}/{}@{},{}", if e.name.is_empty() { &e.def } else { &e.name }, e.hp, e.max_hp, t.0, t.1)
+                format!("{}:{}/{}@{},{}", if e.name.is_empty() { &e.def } else { &e.name }, self.hp_of(e), e.max_hp, t.0, t.1)
             })
             .collect()
     }

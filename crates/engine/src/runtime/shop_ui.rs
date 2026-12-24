@@ -571,10 +571,7 @@ impl Game {
 
     /// One `item` sold out of the trader's bag (not what it wears). False when it has none.
     fn trader_take(&mut self, item: &str) -> bool {
-        match self.trader() {
-            Who::HERO => self.world.take_item(item, 1) > 0,
-            who => self.bag_remove(who, item, 1) > 0,
-        }
+        self.bag_remove(self.trader(), item, 1) > 0
     }
 
     /// Who of the party may trade from their bag here: the hero, then each member on its feet, standing within

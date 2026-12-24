@@ -239,8 +239,8 @@ impl Game {
         self.prepare_world();
         // (What the class adds to checks isn't saved: it follows from the class.)
         self.refresh_training();
-        if self.world.player_hp.is_none_or(|hp| hp <= 0) {
-            self.world.player_hp = Some(self.player_max_hp());
+        if self.world.hero.hp.is_none_or(|hp| hp <= 0) {
+            self.world.hero.hp = Some(self.player_max_hp());
         }
     }
 

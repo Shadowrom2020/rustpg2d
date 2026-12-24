@@ -172,7 +172,7 @@ impl Game {
                 c.over = true;
             }
             self.fight = None;
-            self.world.player_hp = Some(0);
+            self.world.hero.hp = Some(0);
             self.player_defeated();
             return;
         }

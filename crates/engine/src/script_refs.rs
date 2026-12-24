@@ -625,9 +625,73 @@ pub fn check_script(src: &str, db: &Database, maps: &[String], spawns: &HashMap<
     out
 }
 
+/// Calls of functions that are nowhere: not among `functions` (the project's scripts' and its
+/// enabled plugins'), nor in the script API or Rhai itself, nor defined in `src`. Left out are
+/// what can't be told from the text: a method that may be a function kept in an object map
+/// (`tool.use(1)` with `use:` or `.use = ` in the script), a function of a module (`m::f()`),
+/// and one the script asks for first (`is_def_fn("f", 0)`). Removed API functions are
+/// [`check_script`]'s, with what replaces them.
+pub fn unknown_calls(src: &str, functions: &BTreeSet<String>) -> Vec<ScriptIssue> {
+    use crate::script_api::{API, REMOVED, RHAI_FUNCTIONS, RHAI_WORDS};
+    let toks: Vec<Token> = lex(src).into_iter().filter(|t| !matches!(t.kind, Lexeme::Space | Lexeme::Comment)).collect();
+    let text = |k: usize| toks.get(k).map_or("", |t| &src[t.start..t.end]);
+    let own: BTreeSet<String> = self::functions(src).into_iter().map(|f| f.name).collect();
+    let asked: BTreeSet<String> = string_args(src).into_iter().filter(|a| a.func == "is_def_fn").map(|a| a.value).collect();
+    let kept = |name: &str| {
+        (0..toks.len()).any(|k| match toks[k].kind {
+            Lexeme::Ident if text(k) == name => (text(k + 1) == ":" && text(k + 2) != ":") || (k > 0 && text(k - 1) == "." && text(k + 1) == "=" && text(k + 2) != "="),
+            Lexeme::Str { .. } => text(k).trim_matches('"') == name && (text(k + 1) == ":" || text(k + 1) == "]"),
+            _ => false,
+        })
+    };
+    let mut out = Vec::new();
+    for k in 0..toks.len() {
+        let name = text(k);
+        if toks[k].kind != Lexeme::Ident || text(k + 1) != "(" || RHAI_WORDS.contains(&name) {
+            continue;
+        }
+        let before = if k > 0 { text(k - 1) } else { "" };
+        if before == "fn" || before == ":" || own.contains(name) || functions.contains(name) || asked.contains(name) {
+            continue;
+        }
+        if API.iter().any(|f| f.name == name) || RHAI_FUNCTIONS.contains(&name) || REMOVED.iter().any(|r| r.0 == name) || (before == "." && kept(name)) {
+            continue;
+        }
+        let line = src[..toks[k].start].matches('\n').count() + 1;
+        out.push(ScriptIssue { line, message: format!("there is no function {name}(): neither the scripts nor the script API have it"), span: (toks[k].start, toks[k].end), warning: false });
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_call_of_a_function_that_is_nowhere_is_found() {
+        let src = r#"fn a(list) {
+    // nothing_here() in a comment, "nor(here)" in a string
+    let s = "nor(here)"; let t = `${neither_here()}`;
+    if (list.len() > 0) { no_such_function(1); }
+    helper(); b(); other_file(); say("x"); print(to_string(3));
+    for (x, i) in range(0, 3) { list.push(x); }
+    let f = |x| x + 1; f.call(2);
+    let tool = #{ use: |x| x, name: "t" }; tool.use(3); tool.go = f; tool.go(1); tool.no_method();
+    if is_def_fn("maybe", 0) { maybe(); }
+    switch (s) { "a" => b(), _ => (), }
+    while (false) { } return (1);
+}
+private fn b() { mana(); m::far(); }"#;
+        let have: BTreeSet<String> = ["helper", "other_file"].map(String::from).into();
+        let found: Vec<(usize, &str)> = unknown_calls(src, &have).iter().map(|i| (i.line, &src[i.span.0..i.span.1])).collect();
+        assert_eq!(found, [(4, "no_such_function"), (8, "no_method")]);
+        // Rhai agrees that a function kept in a variable is not called by the variable's name.
+        let mut host = crate::script::ScriptHost::new();
+        let mut world = crate::state::WorldState::default();
+        assert!(host.eval(&mut world, "let f = |x| x + 1; f(2)").0.is_err());
+        assert!(host.eval(&mut world, "let f = |x| x + 1; f.call(2)").0.is_ok());
+        assert!(host.eval(&mut world, "let t = #{ f: |x| x + 1 }; t.f(2)").0.is_ok());
+    }
 
     /// The lexer covers every byte, ends an unterminated string with its line and nests comments.
     #[test]

@@ -327,8 +327,11 @@ file. The text is checked as you type; *Save all* (Ctrl+S) writes it.
   makes upper and lower case count, Escape closes the bar. **In all scripts** lists the places in
   every script of the project (file, line and the line's text); a click goes there, in another
   file's tab too.
-- **Problems**: what doesn't compile and ids that don't exist in the project (a misspelled item, a
-  missing spawn point, an unknown texture) are said at their line, underlined in red.
+- **Problems**: what doesn't compile, ids that don't exist in the project (a misspelled item, a
+  missing spawn point, an unknown texture) and calls of functions that neither your scripts, an
+  enabled plugin, the engine nor Rhai have are said at their line, underlined in red; the project
+  check says them too. (Not checked: a function of a module, `m::f()`, and one you ask for first with
+  `is_def_fn("f", 0)`.)
 - **Renames**: renaming an item, map, sound or texture in the editor also updates the ids in
   scripts, where they are passed directly to an API function.
 

@@ -2,8 +2,8 @@
 
 Part 2 of *The complete test* (ROADMAP.md, *0.45.0: A firm base*): the editor tried on purpose,
 2026-12-23, on `develop` at `c39b7848`. The walk that does it runs again:
-`scripts/editor-walk/run.sh WORK` (see `scripts/editor-walk/README.md`). No finding is fixed here;
-no Rust code and no content was changed.
+`scripts/editor-walk/run.sh WORK` (see `scripts/editor-walk/README.md`). The findings
+below were as described on that day; all were fixed on 2026-12-23, each says how.
 
 Run on: Linux, the NVIDIA card, the editor's windows on a headless `mutter` (Wayland) the walk
 starts itself. The pictures of the findings are kept in
@@ -13,7 +13,7 @@ starts itself. The pictures of the findings are kept in
 
 Severity: **high** = work can go to the wrong place or be lost; **medium** = says something wrong or
 says nothing where the creator needs it; **low** = looks wrong, unhelpful, or a gap in the script.
-Each has a check in the walk (stage given) that prints `KNOWN` while it is there, unless said.
+Each has a check in the walk (stage given), unless said: since the fix a `FAIL` there says it is back.
 
 ### E1. A transition whose first side was undone leaves the editor on the wrong map (high)
 
@@ -28,18 +28,24 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   village zone stays, linked to nothing. `Workspace::link_transitions`
   (`editor-core/src/world.rs`) returns early without opening the map it came from.
 - **Pictures:** `E1-link-waits.png`, `E1-wrong-map.png`.
+- **Fixed** 2026-12-23: an undone, deleted or renamed first side waits no more
+  (`Workspace::transition_waits`); `link_transitions` checks both zones before it changes either and
+  always returns to the map worked on; the zone just drawn is then the first side.
 
 ### E2. `mapzone` cannot name a kind of two words (low, hook needed)
 
 - **Reproduce** (stage 04): `mapzone Fishing spot`, then drag.
 - **Expected:** the Fishing spot kind. **Happened:** `"Fishing" is not a kind of zone` (quotes do not
   help); the same for *World exit*. The walk clicks the panel's button instead.
+- **Fixed** 2026-12-23: `mapzone` takes every word up to an ending `round` as the kind.
 
 ### E3. The Project browser's filter has no name (low, hook needed, accessibility)
 
 - **Reproduce** (stage 11): `labels Filter`. **Expected:** a text field with a name, as every
   control should have. **Happened:** none; the script (and a screen reader) can only reach it by
   place.
+- **Fixed** 2026-12-23: it is called *Filter the project*, the filter over a kind's cards *Filter
+  the items* (and so on).
 
 ### E4. After a run through the find bar Ctrl+Z no longer takes typing back (low)
 
@@ -50,6 +56,12 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   `Undo: nothing to undo`. Each part alone works; which combination does it was not narrowed down,
   and it was not tried by hand.
 - **Picture:** `E4-undo-after-find.png`.
+- **Fixed** 2026-12-23: two faults of the script's tab. (1) A click right after the find bar closed
+  hit the space below the last line, for the view glides down to the end of the text as it grows; the
+  text then had no keyboard and Ctrl+Z was the project's undo ("nothing to undo"). A click below the
+  last line is one into the text now, at its end. (2) egui's text field counts each place of the
+  cursor (a click, what the find bar chose) that lasts a second as a step of its own, so Ctrl+Z
+  stepped through those with the text unchanged; it now goes on to the nearest step with another text.
 
 ### E5. A call of a function that does not exist is not reported (medium)
 
@@ -58,6 +70,9 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   tab and 0 errors in the project check; it fails only in play. The manual (*Writing scripts in the
   editor*) promises only compile errors and unknown ids, so this is a gap, not a broken promise.
 - **Picture:** `E5-unknown-call.png`.
+- **Fixed** 2026-12-23: such a call is an error in the script's tab, the project check and
+  `check_script` (`script_refs::unknown_calls`: known are the project's scripts, its enabled
+  plugins, the script API and Rhai's own functions).
 
 ### E6. The Play tab's Console spreads an error line's words apart (low)
 
@@ -65,6 +80,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Expected:** the line set as the others. **Happened:** wide gaps between the words of the red
   line.
 - **Picture:** `E6-console-spaced.png`.
+- **Fixed** 2026-12-23: the Console and the errors beside it are laid out from the left; egui's
+  columns justify their lines.
 
 ### E7. Installing a pack says "0 added, 0 already present" (low)
 
@@ -72,6 +89,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   `packs file PACK`, `packs same keep`, `packs install` into a library that has the starter set.
 - **Expected:** what was there already is counted (the look before says `0/7/1`: 7 the same, 1
   differing). **Happened:** `Installed Walk pack 1.0.0: 0 added, 0 already present`.
+- **Fixed** 2026-12-23: what was there the same is counted, what is there with other content is
+  named (`MergeReport::kept_own`).
 
 ### E8. `mcp_smoke` fails one check on a copy of the example (low, the test client)
 
@@ -79,12 +98,16 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   doc comment says. **Expected:** all PASS. **Happened:** `FAIL library_add of everything the filters
   pick: nothing of the library fits that the project hasn't yet` (the example has every level 3
   spell). The smoke run only walks it on `mcp_build`'s game, where it passes.
+- **Fixed** 2026-12-23: the check's fault, not the example's: `library_add` rightly refuses when the
+  project has them all, and `mcp_smoke` expects that then.
 
 ### E9. A filter that finds nothing leaves an empty heading (low)
 
 - **Reproduce** (stage 11): type `zzzz` into the Project browser's filter. **Expected:** "nothing
   matches" or the like. **Happened:** one collapsed heading *Game* and nothing else.
 - **Picture:** `E9-filter-nothing.png`.
+- **Fixed** 2026-12-23: *Nothing in the project matches "zzzz".* and no empty heading; scripts,
+  *World view* and *Flags and variables* are found on their own too.
 
 ### E10. F1 on seven settings pages opens the top of chapter 5 (medium)
 
@@ -92,6 +115,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   World, Look & feel, Title & menus, Languages, Scripts & plugins. **Expected:** help about that
   page. **Happened:** `05-database.md`, *5. Definitions*. Game and Sound open their own parts.
 - **Picture:** `E10-help.png`.
+- **Fixed** 2026-12-23: each settings page has its part of the manual (`help_topic`; a test goes
+  over all pages). *Look & feel* and *Title & menus* stay in chapter 5, at their own sections.
 
 ### E11. History does not say which definition a tag or a deletion was of (low)
 
@@ -99,24 +124,30 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 - **Expected:** the item named, as for a changed field ("Potion of Healing: Value").
   **Happened:** "Tag · definitions", "Delete definition · definitions".
 - **Picture:** `E11-history.png`.
+- **Fixed** 2026-12-23: the step is named by the definition: *Potion of Healing: tag "walk"*,
+  *Apple: deleted*.
 
 ### E12. The Overview's text is cut off in a small window (low)
 
 - **Reproduce** (stage 11, picture only): `size 900 600` on the Overview. **Happened:** the tour
   descriptions run out of the panel ("...talk to them in the gam").
 - **Picture:** `E12-overview-small.png`.
+- **Fixed** 2026-12-23: the tours' rows wrap.
 
 ### E13. 3D model cards repeat the same names (low)
 
 - **Reproduce** (stage 11, picture only): `tab kind:model`. **Happened:** many cards read `Slim`,
   `Strong`, `Heavy` with nothing to tell them apart without opening or hovering.
 - **Picture:** `E13-model-cards.png`.
+- **Fixed** 2026-12-23: cards whose name several have show the id under it.
 
 ### E14. The test setup takes a party member that does not exist (low)
 
 - **Reproduce** (stage 11): `testsetup party nobody_at_all on`, *Test setup*. **Expected:** refused,
   or marked as unknown. **Happened:** `party1`, shown as any companion; no warning.
 - **Picture:** `E14-testsetup.png`.
+- **Fixed** 2026-12-23: `testsetup party` refuses a name nobody on the maps has, the window marks
+  one.
 
 ### E15. A new game made with the home screen's defaults starts with a warning (low)
 
@@ -124,6 +155,8 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   their own character* unticked by default). **Expected:** 0 warnings in a game just made.
   **Happened:** 1 warning, the player's character has no class and no stat block.
 - **Picture:** `E15-new-project.png`.
+- **Fixed** 2026-12-23: the hero of the basics is a level 1 fighter with a stat block; the class
+  comes along from the library.
 
 ### E16. An export whose AppImage failed counts as done (medium)
 
@@ -132,16 +165,20 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
   says `result=done`; the status bar names the Linux folder only; the red line "AppImage failed:
   could not download ..." is below the edge of the page in a 1280 x 800 window.
 - **Picture:** `E16-appimage-failed.png`.
+- **Fixed** 2026-12-23: the export ends as failed, its first line says which package and why, and
+  the page scrolls to it once.
 
 ### E17. `mapbuild level up NAME` takes only the first word of the name (low, script)
 
 - **Reproduce** (no check): `mapbuild level up Walk attic`; `status` shows `build=level:...:up:Walk`.
+- **Fixed** 2026-12-23: the name is every word after `up` / `down`.
 
 ### E18. A plugin's whole-number parameters are shown with a decimal (low)
 
 - **Reproduce** (stage 03, picture only): *Scripts & plugins* of the example: *Days per season*
   `28.0`, *Quests shown at most* `5.0`.
 - **Picture:** `E18-plugin-parameters.png`.
+- **Fixed** 2026-12-23: whole numbers are written as such.
 
 ### E19. not used
 
@@ -149,10 +186,12 @@ Each has a check in the walk (stage given) that prints `KNOWN` while it is there
 
 - **Reproduce** (stage 11): from the Overview, `help open 01-getting-started.md`; `status` keeps
   `focus=overview`, so a `shot` shows the Overview. `help open` needs `tab help` after it.
+- **Fixed** 2026-12-23: it brings the Help tab in front.
 
 ### E21. `names open flag NAME` reports a name that does not exist as opened (low, script)
 
 - **Reproduce** (stage 11): `names open flag nobody_at_all`: `open=flag:nobody_at_all`.
+- **Fixed** 2026-12-23: it says `not opened: there is no flag "..."`.
 
 Also seen, not counted: `pick 99` prints nothing; the game *Own window* starts goes on running after
 the editor has quit (the walk stops it); the example has three sounds and a texture that nothing
@@ -197,7 +236,7 @@ example defines none). Table view: item, character, spell, sound.
 | Terrain (brush, line, rectangle, circle, ellipse, fill, erase, pick) | 04 | smooth and Water's way: run, not checked for an effect |
 | Place (character, prop, item, structure, scatter, along a line, search) | 04 | |
 | Build (walls, door in a wall, room, round room, house, round house, roof, window, save as structure, level) | 04 | the level: only that the tool takes a room's floor; no new map was checked |
-| Zones (all eleven kinds, round, move) | 04 | two kinds through the panel (E2) |
+| Zones (all eleven kinds, round, move) | 04 | two kinds also through the panel |
 | Collision; what is shown; view and zoom; Outliner; Inspector; *Try it*; `mapshot` | 04, 05 | |
 | New map, resize, delete with undo, the refusals | 04 | |
 
@@ -231,7 +270,7 @@ Whether undo restores the files byte for byte is checked by the test, not by the
 
 ### The agent server
 
-`mcp_build ... walk` (81 PASS) and `mcp_smoke` on the example (29 PASS, E8), without a window.
+`mcp_build ... walk` (81 PASS) and `mcp_smoke` on the example (30 PASS), without a window.
 The server has 87 tools, the manual's chapter names the same 87. The examples call 45; stage 09
 calls the other 42 once each: add_trigger, art_apply, art_jobs, art_redo, art_result, art_settings,
 clear_region, compact_models, def_template, delete_def, delete_file, delete_map, edit_frames,
@@ -248,7 +287,7 @@ run; `delete_def`, `delete_file`, `remove_zone`). The art tools ran against the 
 |---|---|
 | Linux folder, zip | built (2928 files, 496 MB), the exported game started twice (title; a map), quit, pictures |
 | Flatpak bundle | built; not installed or run |
-| AppImage | not built: its runtime is a download, which the walk blocks; the page's refusal is checked (E16) |
+| AppImage | not built: its runtime is a download, which the walk blocks; that the export is said as failed is checked (E16) |
 | Windows, macOS | only that the page says the runner is missing; not exported |
 | Cancel | run |
 

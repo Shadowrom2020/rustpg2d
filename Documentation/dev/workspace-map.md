@@ -126,25 +126,25 @@ crates/engine/src/      library: everything shared by game and editor
                         the chosen colour by brightness. ModelDef.playable / female = offered by the
                         creator. Old figure sheets (`kind: Body`) load as plain textures.
   hands.rs              held items: in_hands() = what is in which Hand (the weapon or a tool in use, the left
-                        hand's item, by their kind; a carried prop fills both); render/model.rs
+                        hand's item, by their kind; a carried prop fills both); render/model/posed.rs
                         puts their 3D models (ItemDef.model) on the hand bones (an item without one isn't
                         shown), held_tip = a held item's far end; carried_model() = a carried prop's 3D
                         model (its first state's), drawn upright in front of the chest at most ARMFUL of
-                        the figure's height (render/model.rs carried_prop; a painted prop isn't drawn).
+                        the figure's height (render/model/posed.rs carried_prop; a painted prop isn't drawn).
                         Items on the ground: model::lying_rotation (long along the ground, flat on its face,
-                        else standing, from the hold data), render/model.rs lying_id(item) = a still model
+                        else standing, from the hold data), render/model/items.rs lying_id(item) = a still model
                         made on first draw (LYING_SCALE, LYING_MIN), Assets::draw_item / draw_item_contact /
                         item_rect (the game, the editor's scene); without a model the icon
   (pieces)              figures from pieces: ModelDef.part (ModelPart: slot, style, fits, hides, offer) = a model worn
                         by others, ModelDef.parts = a figure's own pieces, ModelDef.stand = the figure's height when
                         its file is only its head, Appearance.parts (slot -> piece id or style, NO_PART), ItemDef.wear
-                        = the style shown while worn (Gear.worn); render/model.rs parts_of (own < chosen < worn, hides),
+                        = the style shown while worn (Gear.worn); render/model/gear.rs parts_of (own < chosen < worn, hides),
                         pieces skinned with the body's pose (Model::bind_to / skin_on) and drawn with it,
                         feature colours by name with the body's defaults; creator rows Hair style / Beard
                         (CHOSEN_SLOTS); Models::sheet / check (agent tools model_sheet, model_check); status parts=
   model.rs              3D character models: Model::load (gltf crate: skinned mesh, nodes, skin, clips,
                         texture downsized), add_clips (more files of the same rig), pose (root motion
-                        removed), skin (CPU), facing_of (clip alignment); render/model.rs puts poses
+                        removed), skin (CPU), facing_of (clip alignment); render/model/posed.rs puts poses
                         together (held items at the hand bones, pieces, a carried prop, busts; Models in Assets;
                         PoseReq / Cell / Gear): live in the game (Models::set_live, Cell::live: the meshes and
                         their bones for render/scene3d.rs, LIVE_PER_FRAME / LIVE_KEEP), else a picture drawn
@@ -161,7 +161,7 @@ crates/engine/src/      library: everything shared by game and editor
                         patches and the detail picture (`Assets::ground_pictures`), the shore fade from the
                         cell textures' green channel, wide soft
                         edges over 4 x 4 cells, straight edges, round hard edges over 5 x 5, rims, flow); its
-                        functions are ground_wgsl!, shared with the 3D scene's terrain (scene_ground = the chunks
+                        functions are render/shaders/ground.wgsl, shared with the 3D scene's terrain (scene_ground = the chunks
                         in view, the atlas, the table, the noise: SceneGround)
   building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
                         Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
@@ -286,11 +286,18 @@ crates/engine/src/      library: everything shared by game and editor
                         things (props by PropDef::map_symbol, woods thinned), open_edges (wall pieces outlined
                         as one), place_labels (greedy, leader lines, dropped when crowded), minimap_view (a
                         small map fitted); runtime/parchment.rs draws them
+  render/model/         the project's 3D models posed and drawn (`Models`), a file a job: mod.rs (`Models`, `Loaded` / `Core`, live
+                        poses `Live` and the cache of poses, begin_frame), loading.rs (`Need`, load_shared / lazy /
+                        on_demand, get / item, take_arrived, let_go, set_def, core_of), gear.rs (`Gear`, `PoseReq`, parts_of, sheathed,
+                        anim_for, clip_req), posed.rs (posed = a pose put together, the hand bones, carried_prop, `Shot`, pose_with),
+                        items.rs (held items' models, lying ones, render_item_icon), textures.rs (colour features, `Levels`,
+                        `TextureJob`), detail.rs (follow_plan, close views), buildings.rs (`BuildingKit`), stills.rs (`StillMesh`,
+                        `StillJob`, ground_rect), pictures.rs (still, sheet, bust_image, draw), info.rs (check, info, rig_view), tests.rs
   render/detail.rs      texture detail follows the view (0.42): Plan (the player's TextureDetail and the view's scale
                         in steps; ground / standing = the top mipmap levels a ground picture or a model's texture
                         leaves out), plan / set, next / follow / settle (finer at once, coarser after two seconds or
                         at a map change), option (Full in the editor and tests); used by render/ground.rs build_atlas
-                        and render/model.rs Loaded::detail_skip; runtime/menu.rs follow_detail sets it each frame
+                        and render/model/mod.rs Loaded::detail_skip; runtime/menu.rs follow_detail sets it each frame
   render/texturedetail.rs the project's textures on the card and the texture detail (0.42): sort (which follow the
                         plan: pictures only props, beds' covers and crops name, 2 texels per world pixel and more;
                         which the game makes when first drawn: buildings' wall, roof and opening pictures; through
@@ -303,7 +310,7 @@ crates/engine/src/      library: everything shared by game and editor
                         pages of at most 2048 x 2048 (2 px apart, edges bled), `[perf]` step `icons`; Assets::draw_icon_in
                         (a grey stand-in when missing), draw_picture_fit / draw_picture_rotated / draw_picture_at_feet
                         in render/mod.rs; runtime/combat.rs ShotLook = a shot drawn from frames (spells) or a picture
-  render/sketch.rs      the bestiary's ink sketches: make (a pose rendered whole and larger by render/model.rs
+  render/sketch.rs      the bestiary's ink sketches: make (a pose rendered whole and larger by render/model/pictures.rs
                         Models::still: colours, normals, depth; sketch_yaw: animals from the side), ink (the CPU
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
@@ -323,7 +330,7 @@ crates/engine/src/      library: everything shared by game and editor
                         finish draws it through gfx::scene with the iso view as an orthographic camera (view_matrix)
                         and a sun from the hour (sun, light_matrix), lays the picture on the screen and the panes'
                         marks into the screen's alpha; Models::still_mesh gives the meshes, drawn_rect a 3D
-                        prop's rectangle (Assets::prop_drawn_rect); figures are live poses (render/model.rs Live: a
+                        prop's rectangle (Assets::prop_drawn_rect); figures are live poses (render/model/mod.rs Live: a
                         pose's bones and its picture's camera, Cell::live, Models::set_live,
                         figure_mesh = a FigureMesh skinned on the card) collected by `figure` (Lay: standing, cut off
                         when sitting, lying in a bed) and drawn by `figures` with their bones in one texture
@@ -357,10 +364,15 @@ crates/engine/src/      library: everything shared by game and editor
                         distance transforms, a stream's share and direction along its course from a structure tensor,
                         the bed's material from the nearest bank; decks count as water), Field (its texture, blocks
                         for `seen`), textures (ripples, foam: crates/engine/water/*.png), globals (sky, glint, rain,
-                        night lift, the pass), water_wgsl! (the scene shader's water: surface, waterline, submerge,
+                        night lift, the pass), render/shaders/water.wgsl (the scene shader's water: surface, waterline, submerge,
                         mirror_cut, fs_glow); render/ground.rs makes the field again (GroundRenderer::water_field,
                         on entering and at most four times a second while the ground or decorations change); tests
                         a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
+  render/shaders/       the engine's shaders, a .wgsl file each, read with include_str!: scene (+ ground + water = the 3D scene's,
+                        joined in render/scene3d.rs), ground_chunk_vertex + ground + ground_chunk_fragment (the 2D ground's, in
+                        render/ground.rs), grade, outline (scene3d.rs), white (runtime/juice.rs), map_ink and map_fog
+                        (runtime/parchment.rs); render/shader_tests.rs validates each as it is put together (a new file is added
+                        there); gfx's own two (default, present) are in crates/gfx/src/shaders/
   render/chasm.rs       chasms (0.43, MaterialDef.depth > 0): Specs (the chasm materials by cell value: depth, floor,
                         wall picture), build_chunk (one chunk's rock walls by marching squares over the 8 px cells:
                         rows from the rim down, rough at depth and none at the rim, smooth normals over a ring of one

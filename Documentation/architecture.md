@@ -694,7 +694,8 @@ coordinates, colour and a free `normal`), so a shader and its uniform layout can
 shader holds only its output struct and `vs_main` / `fs_main`. Pipelines are made per material
 and draw mode, and dropped with their material; the plain drawing has no depth buffer (0.39: the
 3D camera's depth-tested drawing, which only the old pose renderer used, went; `Camera3D` only
-makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders: the painted ground
+makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders are files (`render/shaders/*.wgsl`, read with
+`include_str!`; `gfx::material::check_material` validates one without a device, in tests): the painted ground
 (`render/ground.rs`), the scene's (`render/scene3d.rs`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
 (`render/lighting.rs`) and additive pictures (`runtime/pictures.rs`) are blend states over
 `DEFAULT_SHADER`.
@@ -1688,7 +1689,7 @@ mannequin (built into the engine,
 what is in which `Hand` (the weapon or the tool of an activity, the left hand's item, or a carried
 prop in both); an item is drawn only as its 3D model (`ItemModel`; without one it is held, not
 shown). A carried prop is drawn as its own model (`hands::carried_model`: its first state's) by
-`render/model.rs`'s `carried_prop`: upright in front of the chest at the hands' height, at its map
+`render/model/posed.rs`'s `carried_prop`: upright in front of the chest at the hands' height, at its map
 size but no side longer than `ARMFUL` of the figure, turned with the figure's facing (not the
 clip's own turn); a prop drawn from a picture isn't shown. What a figure plays for what it holds
 is chosen in the runtime, not by the renderer (`runtime/paperdoll.rs` `held_anim`, 0.38): carrying,
@@ -1703,7 +1704,7 @@ degrees down (`out_of_fist` turns an axis running back along the forearm round),
 fists more than 0.3 of the height apart (closer, a long weapon in both hands lies along the line
 between them). An activity's tool is drawn in the hand like any held item; the *Read*
 activity draws its flat book only when its tool isn't an item with a 3D model
-(`runtime/activities.rs`, `flat_book`). For items `render/model.rs`
+(`runtime/activities.rs`, `flat_book`). For items `render/model/`
 builds each hand's frame (grip point, thumb-side grip axis, forearm direction) and
 `model::hold_rotation` turns the item's handle direction and front onto it by its `HoldStyle`
 (*Grip*: grip axis and forearm; *Upright*: up and the facing; *Hang*: down and the facing; *Strap*:
@@ -1829,7 +1830,7 @@ hitbox. The example's and the starter's lamps got their light's `offset` written
 where it sat. A model that fails to load (`Models::error_of`) is drawn as an opaque magenta box on the hitbox, `ModelDef.height`
 high (`Assets::draw_stand_in`, `scene3d::block` without a texture), said once (`[render] prop …`, `Assets::stand_ins`)
 and in the editor's Problems; one still loading draws nothing.
-3D characters (`model.rs`, `render/model.rs`): a character is drawn from the rigged glTF of its
+3D characters (`model.rs`, `render/model/`): a character is drawn from the rigged glTF of its
 `ModelDef`. `Model::load` keeps the skinned mesh, the node tree, the
 skin's joints with their inverse bind matrices and the clips (`add_clips` adds those of other files,
 matched by node name); `pose` samples a clip (stepped at the clip's fps by the caller) into world
@@ -2817,7 +2818,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - The hot definition lookups (`db.item(id)`, `prop`, `character`, `texture`) go through
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
-- Characters are 3D models drawn live in the scene (`render/model.rs`, `render/scene3d.rs`):
+- Characters are 3D models drawn live in the scene (`render/model/`, `render/scene3d.rs`):
   - The game reads a model when something first needs it (*Loading and threads*, §4): the first
     map's before the game starts, side by side, the rest beside the frame while it plays; the
     editor reads all of them when it opens a project, side by side. The example's models are about
@@ -3306,8 +3307,8 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
 | A12 | The play tests each load the whole example | M | medium | now |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
-| A14 | About 1,900 lines of shader code are Rust strings | S to M | low | |
-| A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | |
+| A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
+| A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
 | A16 | The other large files | M | low | |
 | A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
 | A18 | The look, language and keys are globals of a thread | M to L | medium | |
@@ -3500,6 +3501,9 @@ tests cover these very pages.
 *Costs today:* no highlighting, error lines that count from the string's start, and a third of `scene3d.rs`'s bulk.
 *Change:* `render/shaders/*.wgsl` through `include_str!`; the macros become `concat!` of files. *Risk:* small; the pictures and
 `the_shader_has_room_for_the_lamps` catch it. In a debug build they could be read again while the game runs.
+*Resolved (2026-12-23):* the engine's shaders are files in `render/shaders/` (10), `gfx`'s in `gfx/src/shaders/` (2), read with `include_str!`; the
+scene's is `scene.wgsl` + `ground.wgsl` + `water.wgsl` joined by `concat!`, the 2D ground's `ground.wgsl` between two pieces of its own. The tests
+`every_shader_file_validates` (engine, `gfx`) put each together and validate it with naga, without a graphics device; `build.rs` fingerprints them with the sources.
 
 **A15. `render/model.rs` is a cache, a loader and a poser.**
 *What:* 5,707 lines, 4,525 without tests; `Models` has 120 functions.
@@ -3509,6 +3513,10 @@ tests cover these very pages.
 letting go), `detail.rs` (`Remake`, `follow_plan`, `Levels`, close views), `buildings.rs` (`BuildingKit`), `stills.rs`
 (`StillMesh`, `StillJob`, `TextureJob`), `posed.rs` (`Posed`, `Shot`). `loaded` and `items` become private to `loading.rs`.
 *Risk:* medium: the order of letting go and arriving is delicate; its tests are in the file and move along.
+*Resolved (2026-12-23):* the folder `render/model/`, every line moved as it was: `mod.rs` (610 lines: `Models`, `Loaded`, `Core`, the pose cache, the
+frame's begin), `loading.rs` (913), `posed.rs` (813), `textures.rs`, `pictures.rs`, `detail.rs`, `gear.rs`, `items.rs`, `info.rs`, `buildings.rs`, `stills.rs`, `tests.rs`;
+the paths outside are the same. Not done: `loaded` and `items` stay fields the whole folder sees, since `detail.rs` and `buildings.rs` walk and change
+them; making them private to `loading.rs` needs new functions there, not a move.
 
 **A16. The other large files.** Each is a move without a change of behaviour; do one when its area is worked on.
 

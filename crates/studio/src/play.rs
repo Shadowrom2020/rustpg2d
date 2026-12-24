@@ -271,9 +271,12 @@ impl PlayView {
             });
         };
         if both {
+            // (A column's own layout is justified: a line that wraps would have its words spread
+            // over the whole width.)
+            let left = egui::Layout::top_down(egui::Align::LEFT);
             ui.columns(2, |cols| {
-                console(&mut cols[0], self);
-                errors_ui(&mut cols[1], asks);
+                cols[0].with_layout(left, |ui| console(ui, self));
+                cols[1].with_layout(left, |ui| errors_ui(ui, asks));
             });
         } else if self.bar.show_console {
             console(ui, self);

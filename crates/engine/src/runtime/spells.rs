@@ -825,10 +825,10 @@ impl Game {
             })
         };
         let mut falls: Vec<(Who, String)> = fall_of(&self.world.hero.effects).map(|f| (Who::HERO, f)).into_iter().collect();
-        falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(&e.effects).map(|f| (e.who(), f))));
+        falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(self.effects_of(e)).map(|f| (e.who(), f))));
         crate::srd::conditions::remove_source(&mut self.world.hero.effects, source);
-        for e in &mut self.loaded.entities {
-            crate::srd::conditions::remove_source(&mut e.effects, source);
+        for effects in self.all_effects_mut() {
+            crate::srd::conditions::remove_source(effects, source);
         }
         for (w, dice) in falls {
             self.fall_down(w, &dice);

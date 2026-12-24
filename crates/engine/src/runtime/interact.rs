@@ -74,10 +74,7 @@ impl Game {
             return;
         }
         // Stunned: no moving, attacking or interacting until it wears off (a member walked alone: its own conditions).
-        let stunned = match member {
-            Some(i) => !crate::srd::conditions::can_act(&self.loaded.entities[i].effects),
-            None => self.player_stunned(),
-        };
+        let stunned = !crate::srd::conditions::can_act(self.who_conditions(member.map_or(who::Who::HERO, |i| self.loaded.entities[i].who())));
         if stunned {
             self.walked_body_mut().moving = false;
             self.order = None;

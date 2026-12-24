@@ -319,7 +319,7 @@ impl Game {
         new.faction_placed = old.faction_placed.clone();
         new.faction_set = old.faction_set.clone();
         new.companion = old.companion.take();
-        new.effects = std::mem::take(&mut old.effects);
+        new.own_effects = std::mem::take(&mut old.own_effects);
         new.home = old.home;
         new.name = old.name.clone();
         new.spawned_by = old.spawned_by;
@@ -344,7 +344,7 @@ impl Game {
         orig.faction = cur.faction;
         orig.faction_set = cur.faction_set.clone();
         orig.companion = cur.companion.take();
-        orig.effects = std::mem::take(&mut cur.effects);
+        orig.own_effects = std::mem::take(&mut cur.own_effects);
         orig.hp = if s.keep_hp { cur.hp.clamp(0, orig.max_hp.max(1)) } else { (orig.hp - over.max(0)).max(0) };
         let pos = orig.body.pos;
         self.loaded.entities[i] = orig;
@@ -589,7 +589,7 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         (e.gone, e.active, e.hp) = (true, false, 0);
         (e.summon, e.companion) = (None, None);
-        e.effects.clear();
+        e.own_effects.clear();
         self.shape_note(format!("{name} {}", tr_ui("vanishes")));
         self.shape_puff(pos);
     }

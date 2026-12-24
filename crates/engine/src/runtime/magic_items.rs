@@ -546,7 +546,7 @@ impl Game {
     /// What using an item can change, as text (autoplay's `use` compares it): the saved game, an event begun, a question
     /// asked (whom to heal, where to aim), the turn's actions.
     fn use_trace(&self) -> String {
-        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| format!("{:?}{}", e.coating, e.hp)).collect();
+        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| e.hp.to_string()).collect();
         let turn = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus, c.menu.is_some(), c.aim.clone(), c.log.len()));
         format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.runner.busy(), self.heal_picking(), self.seat.is_some())
     }

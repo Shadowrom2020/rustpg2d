@@ -129,7 +129,7 @@ impl Game {
 
     /// How high placed thing `e` stands on a deck ([`Self::drawn_lift`]).
     pub(super) fn entity_lift(&self, e: &RtEntity) -> f32 {
-        let hanging = if e.kind == EntityKind::Character && crate::srd::conditions::buffs(&e.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Levitated { .. })) { self.ts() * 1.5 } else { 0.0 };
+        let hanging = if e.kind == EntityKind::Character && crate::srd::conditions::buffs(self.effects_of(e)).any(|b| matches!(b, crate::srd::conditions::Buff::Levitated { .. })) { self.ts() * 1.5 } else { 0.0 };
         let who = e.who();
         // (At the bottom of a chasm; a body over one (a corpse, one dying) lies down there too. Anyone
         // else stands at the rim's height: one who never fell, as a bystander standing at the edge.)

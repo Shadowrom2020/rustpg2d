@@ -30,6 +30,16 @@ impl Game {
         self.member_of_uid(e.uid).map_or(&e.things.equipment, |k| &self.world.companions[k].sheet.equipment)
     }
 
+    /// Entity `e`'s conditions: a party member's stand in its record (`CharacterState::effects`), anyone else's on it.
+    pub(super) fn effects_of<'a>(&'a self, e: &'a RtEntity) -> &'a [crate::srd::ActiveCondition] {
+        self.member_of_uid(e.uid).map_or(&e.own_effects, |k| &self.world.companions[k].sheet.effects)
+    }
+
+    /// The conditions of everybody on the map but the hero, to change them.
+    pub(super) fn all_effects_mut(&mut self) -> impl Iterator<Item = &mut Vec<crate::srd::ActiveCondition>> {
+        self.loaded.entities.iter_mut().map(|e| &mut e.own_effects).chain(self.world.companions.iter_mut().map(|c| &mut c.sheet.effects))
+    }
+
     /// The stacks entity `e` carries in its bag, in their order.
     pub(super) fn bag_of<'a>(&'a self, e: &'a RtEntity) -> Vec<&'a ItemStack> {
         match self.member_of_uid(e.uid) {

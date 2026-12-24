@@ -34,6 +34,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
   member's bag now only chooses; a stack is handed over by dragging it to the right (a right-click hands over one), and
   a click on the right-hand bag still takes. The window's hint says so in every built-in language.
+- **A fight goes on after a member was sent away in it:** its turn came round with nobody to play it, and the fight stood
+  still. It leaves the fight at once now ("stops fighting").
+- **The hero and the party members move and strike by one set of rules:**
+  - The hero in the shape of a flying beast crosses a chasm as a member in one does, instead of falling.
+  - A member's blow lands, and its shot leaves its hand, at the moment of the swing it is drawn with (a bow's owner striking
+    in melee, a thrown weapon).
+  - A spell that ends takes its effects from party members on another map too.
 - **What a playthrough of the whole example found:**
   - A game saved on a map whose encounters come back on entering (a cleared rat den) no longer starts the fight again
     when it is loaded: those who stood when it was saved are there, a respawn's countdown goes on.

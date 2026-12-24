@@ -351,7 +351,7 @@ impl Game {
                 let e = &self.loaded.entities[j];
                 e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
             });
-            let able = crate::srd::conditions::can_act(&self.loaded.entities[i].effects);
+            let able = crate::srd::conditions::can_act(self.effects_of(&self.loaded.entities[i]));
             if near && self.combat.enabled() && able {
                 self.start_combat(true, true);
             } else if able && !self.climbing() {
@@ -623,7 +623,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let mut blow = blow;
         let mut dmg = dmg;
-        if !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).hits_crit && !blow.crit {
+        if !self.effects_of(e).is_empty() && crate::srd::conditions::rules(self.effects_of(e)).hits_crit && !blow.crit {
             dmg *= 2;
             blow.crit = true;
         }
@@ -795,7 +795,7 @@ impl Game {
             e.schedule = None;
             e.body.moving = false;
             e.ai = Default::default();
-            crate::srd::conditions::apply(&mut e.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Unconscious, 0.0));
+            crate::srd::conditions::apply(&mut e.own_effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Unconscious, 0.0));
         } else {
             e.active = false;
         }
@@ -836,7 +836,7 @@ impl Game {
             let e = &mut self.loaded.entities[i];
             (e.knocked_out, e.wakes, e.hostile) = (false, None, hostile);
             e.hp = e.hp.max(1);
-            crate::srd::conditions::remove(&mut e.effects, crate::srd::Condition::Unconscious);
+            crate::srd::conditions::remove(&mut e.own_effects, crate::srd::Condition::Unconscious);
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(crate::lang::tr_ui("{} comes to").replacen("{}", &name, 1));
             self.persist(i);
@@ -1047,11 +1047,12 @@ impl Game {
         // Status effects: small colored squares over the head (lower for one lying down).
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
-            if e.effects.is_empty() && !sick {
+            let effects = self.effects_of(e);
+            if effects.is_empty() && !sick {
                 continue;
             }
-            let lying = crate::srd::conditions::rules(&e.effects).lying;
-            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, &e.effects, sick));
+            let lying = crate::srd::conditions::rules(effects).lying;
+            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, effects, sick));
         }
         for (pos, age) in &self.effects {
             self.upright(*pos, || {

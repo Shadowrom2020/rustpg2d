@@ -83,7 +83,7 @@ impl Game {
         let lead = self.leader_uid().filter(|_| self.fight.is_none()).and_then(|uid| {
             let i = self.loaded.entities.iter().position(|e| e.uid == uid && e.active)?;
             let block = self.who_block(Who::of(uid))?;
-            Some(crate::state::Leading { name: self.display_name(i), block, effects: self.loaded.entities[i].effects.clone() })
+            Some(crate::state::Leading { name: self.display_name(i), block, effects: self.who_conditions(Who::of(uid)).to_vec() })
         });
         self.world.leading = lead;
     }
@@ -125,7 +125,7 @@ impl Game {
             .filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_none() && !l.map.is_empty()))
             .filter_map(|i| {
                 let uid = self.loaded.entities[i].uid;
-                let lead = crate::state::Leading { name: self.display_name(i), block: self.who_block(Who::of(uid))?, effects: self.loaded.entities[i].effects.clone() };
+                let lead = crate::state::Leading { name: self.display_name(i), block: self.who_block(Who::of(uid))?, effects: self.who_conditions(Who::of(uid)).to_vec() };
                 Some((self.member_key(uid)?, lead))
             })
             .collect()

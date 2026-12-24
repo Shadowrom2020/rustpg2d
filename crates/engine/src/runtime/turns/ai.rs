@@ -24,7 +24,7 @@ impl Game {
     fn ai_flees(&self, who: Who) -> bool {
         let Some(i) = self.who_index(who) else { return false };
         let e = &self.loaded.entities[i];
-        if conditions::rules(&e.effects).frightened {
+        if conditions::rules(self.effects_of(e)).frightened {
             return true;
         }
         let flee_below = match e.behavior {

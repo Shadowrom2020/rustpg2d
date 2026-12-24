@@ -92,14 +92,10 @@ impl Game {
         if spec.condition.is_some_and(|c| block.immune_to(c)) {
             spec.condition = None;
         }
-        let dead = match self.loaded.entities.get_mut(i) {
-            Some(e) => {
-                conditions::apply(&mut e.effects, &spec);
-                conditions::rules(&e.effects).dead && e.max_hp > 0
-            }
-            None => false,
-        };
-        if dead {
+        let (me, mortal) = (self.loaded.entities[i].who(), self.loaded.entities[i].max_hp > 0);
+        let Some(list) = self.who_conditions_mut(me) else { return };
+        conditions::apply(list, &spec);
+        if conditions::rules(list).dead && mortal {
             self.loaded.entities[i].hp = 0;
             self.defeat(i);
         }
@@ -131,7 +127,9 @@ impl Game {
         if target == "player" {
             conditions::remove(&mut self.world.hero.effects, kind);
         } else if let Some(i) = self.character_index(target, owner) {
-            conditions::remove(&mut self.loaded.entities[i].effects, kind);
+            if let Some(list) = self.who_conditions_mut(self.loaded.entities[i].who()) {
+                conditions::remove(list, kind);
+            }
         } else {
             eprintln!("[events] Remove condition: no character '{target}' on this map");
         }
@@ -156,10 +154,8 @@ impl Game {
             }
         }
         for i in 0..self.loaded.entities.len() {
-            if self.loaded.entities[i].effects.is_empty() {
-                continue;
-            }
-            let ticks = conditions::tick(&mut self.loaded.entities[i].effects, dt);
+            let Some(list) = self.who_conditions_mut(self.loaded.entities[i].who()).filter(|l| !l.is_empty()) else { continue };
+            let ticks = conditions::tick(list, dt);
             if ticks.is_empty() {
                 continue;
             }
@@ -220,7 +216,7 @@ impl Game {
 
     /// Movement speed factor of character `i` (0 = it can't move).
     pub(super) fn npc_speed_factor(&self, i: usize) -> f32 {
-        let fx = &self.loaded.entities[i].effects;
+        let fx = self.effects_of(&self.loaded.entities[i]);
         if fx.is_empty() {
             1.0
         } else {
@@ -405,8 +401,8 @@ impl Game {
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && !e.effects.is_empty())
-            .map(|e| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, conditions::describe(&e.effects).join("+")))
+            .filter(|e| e.active && !self.effects_of(e).is_empty())
+            .map(|e| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, conditions::describe(self.effects_of(e)).join("+")))
             .collect();
         format!("effects={:?} npc_effects={:?}", conditions::describe(&self.world.hero.effects), npcs)
     }

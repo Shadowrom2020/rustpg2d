@@ -1585,9 +1585,9 @@ impl Game {
         crate::srd::conditions::remove_source(&mut self.world.hero.effects, source);
         let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
         crate::srd::conditions::remove_source(&mut self.world.hero.effects, &wake);
-        for e in &mut self.loaded.entities {
-            crate::srd::conditions::remove_source(&mut e.effects, source);
-            crate::srd::conditions::remove_source(&mut e.effects, &wake);
+        for effects in self.all_effects_mut() {
+            crate::srd::conditions::remove_source(effects, source);
+            crate::srd::conditions::remove_source(effects, &wake);
         }
         self.end_shapes_of(source);
         self.end_areas_of(source);

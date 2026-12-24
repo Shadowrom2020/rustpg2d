@@ -98,9 +98,6 @@ impl Game {
                 l.order = c.order;
                 l.post = c.post.map(|[x, y]| vec2(x, y));
             }
-            // (Its conditions and its weapon's poison go on where they were: 0.44, as the hero's.)
-            rt.effects = c.sheet.effects.clone();
-            rt.coating = c.sheet.coating.clone();
             // (In its Wild Shape: drawn as the beast, on every map and after loading.)
             if let Some(shape) = &c.sheet.shape {
                 self.wear_beast_look(&mut rt, &shape.form);
@@ -217,7 +214,7 @@ impl Game {
         true
     }
 
-    /// Writes companion `i`'s HP, conditions and weapon's poison into the world state (saved, carried to the next map).
+    /// Writes companion `i`'s HP into the world state (saved, carried to the next map).
     pub(super) fn sync_companion_hp(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
         let Some(l) = &e.companion else { return };
@@ -228,10 +225,8 @@ impl Game {
             _ => (e.hp, e.max_hp),
         };
         let hp = (hp < max).then_some(hp);
-        let (effects, coating) = (e.effects.clone(), e.coating.clone());
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == l.map && c.uid == l.uid) {
             c.hp = hp;
-            (c.sheet.effects, c.sheet.coating) = (effects, coating);
         }
     }
 
@@ -281,7 +276,10 @@ impl Game {
         let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() };
         // (What it wears and carries goes with it into its sheet.)
         (member.sheet.equipment, member.sheet.inventory) = self.packed(e.things.clone());
-        self.loaded.entities[i].things = Default::default();
+        let e = &mut self.loaded.entities[i];
+        e.things = Default::default();
+        // (And the conditions it is in.)
+        member.sheet.effects = std::mem::take(&mut e.own_effects);
         if let Some(m) = self.world.npc_items.get_mut(&map) {
             m.remove(&placed);
         }
@@ -407,6 +405,7 @@ impl Game {
             let things = crate::state::NpcItems::unpacked(&mut c.sheet);
             self.world.npc_items.entry(link.map.clone()).or_default().insert(link.uid, things.clone());
             self.loaded.entities[i].things = things;
+            self.loaded.entities[i].own_effects = std::mem::take(&mut c.sheet.effects);
         }
         // (The spell it concentrated on ends: nobody holds it any more.)
         if let Some((source, _)) = left.and_then(|c| c.sheet.concentration) {

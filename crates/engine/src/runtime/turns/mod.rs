@@ -395,17 +395,17 @@ impl Game {
     }
 
     pub(super) fn who_conditions(&self, who: Who) -> &[crate::srd::ActiveCondition] {
-        match who.npc() {
-            None => &self.world.hero.effects,
-            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(&[], |e| &e.effects),
+        match self.sheet(who) {
+            Some(s) => &s.effects,
+            None => self.loaded.entities.who(who).map_or(&[], |e| &e.own_effects),
         }
     }
 
     pub(super) fn who_conditions_mut(&mut self, who: Who) -> Option<&mut Vec<crate::srd::ActiveCondition>> {
-        match who.npc() {
-            None => Some(&mut self.world.hero.effects),
-            Some(uid) => self.loaded.entities.iter_mut().find(|e| e.uid == uid).map(|e| &mut e.effects),
+        if self.sheet(who).is_some() {
+            return self.sheet_mut(who).map(|s| &mut s.effects);
         }
+        self.loaded.entities.who_mut(who).map(|e| &mut e.own_effects)
     }
 
     /// A character's stat block, or one made from its old real-time values (AC 10 + defense,
@@ -1082,11 +1082,7 @@ impl Game {
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
         let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick(l, conditions::ROUND)).unwrap_or_default();
-        if f.who == Who::HERO {
-            self.tick_coating(conditions::ROUND);
-        } else {
-            self.tick_member_coating(f.who, conditions::ROUND);
-        }
+        self.tick_coating(f.who, conditions::ROUND);
         for (amount, t) in ticks {
             match t {
                 Some(t) => self.combat_damage(f.who, amount, Some(t), false, None),
@@ -1863,7 +1859,7 @@ impl Game {
                     self.member_mastery(who, &mut specs);
                 }
                 // (A party member's coated weapon or ammunition, 0.44.)
-                if hand.is_some_and(|i| self.loaded.entities[i].coating.is_some()) {
+                if hand.is_some() && self.sheet(who).is_some_and(|s| s.coating.is_some()) {
                     for s in specs.iter_mut().filter(|s| !s.thrown) {
                         s.poison = self.member_coated(who, s.ranged);
                     }
@@ -2451,7 +2447,7 @@ impl Game {
             // (The blow lands: a coating's dose is spent on it.)
             if !spec.poison.is_empty() {
                 let poison = spec.poison.clone();
-                self.spend_coating_of(who, &poison);
+                self.spend_coating(who, &poison);
             }
             if let Some(c) = &mut self.fight {
                 c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });

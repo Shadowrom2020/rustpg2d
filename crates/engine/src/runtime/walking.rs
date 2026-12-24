@@ -102,7 +102,7 @@ impl Game {
         self.tile_of(self.walked_body().pos)
     }
 
-    /// How the walked one moves through the world ([`Mover::Walked`] for a member).
+    /// How the walked one moves through the world ([`Mover::walked`]).
     pub(super) fn walked_mover(&self) -> Mover {
         Mover::walked(self.walked_who())
     }

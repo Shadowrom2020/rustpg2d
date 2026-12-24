@@ -1119,13 +1119,14 @@ impl Game {
         let ts = self.ts();
         let db = &self.project.db;
         let e = &self.loaded.entities[i];
-        let mut tint = Self::effect_tint(&e.effects).unwrap_or(WHITE);
-        tint.a *= Self::effect_alpha(&e.effects);
+        let effects = self.effects_of(e);
+        let mut tint = Self::effect_tint(effects).unwrap_or(WHITE);
+        tint.a *= Self::effect_alpha(effects);
         // A foe the hero can't see in a fight (darkness, fog): drawn faded.
         if self.fight.is_some() && e.kind == EntityKind::Character && e.active && self.unseen_foe(e.uid) {
             tint.a *= 0.35;
         }
-        let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
+        let lying = !effects.is_empty() && crate::srd::conditions::rules(effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
                 let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
@@ -1146,7 +1147,7 @@ impl Game {
             // `die` clip, else (lying) its standing pose on its side.
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
                 let gear = self.character_gear(self.gear_of(e), &e.carrying, None);
-                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(&e.effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
             }
             // Standing up again: its fall played back (`bodies.rs`), holding what it held.
             EntityKind::Character if self.rise_t(e).is_some() => {

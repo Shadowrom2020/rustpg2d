@@ -60,9 +60,9 @@ impl Game {
             sex: self.member_sex(uid).unwrap_or_default(),
             race,
             race_parent,
-            effects: e.effects.clone(),
+            effects: self.who_conditions(who).to_vec(),
             diseases: self.member_save_index(uid).map(|k| self.world.companions[k].sheet.diseases.iter().map(|d| d.id.clone()).collect()).unwrap_or_default(),
-            lead: crate::state::Leading { name: shown, block, effects: e.effects.clone() },
+            lead: crate::state::Leading { name: shown, block, effects: self.who_conditions(who).to_vec() },
         })
     }
 

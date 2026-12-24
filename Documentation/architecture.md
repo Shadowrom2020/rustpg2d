@@ -402,12 +402,11 @@ choices wait in `WorldState::levelups` (`player` or a member's home `map:uid`, s
 runtime uid changes from map to map) for `runtime/levelup.rs`'s window, which opens only when no
 fight, event or dialog runs.
 
-A party member's state lives in two places (0.44, `runtime/member_state.rs`): while it is on the map, its runtime
-entity holds its hit points, conditions (`RtEntity::effects`) and weapon's poison (`RtEntity::coating`), which tick,
-apply and end as any character's; its saved `Companion` holds what outlives the map: `hp`, `effects`, `coating`,
-`temp_hp`, `hit_dice_spent` and its own `survival` day. `sync_companion_hp` writes the entity's part into the record
-whenever the map is left or the game saved (`persist_patrols`), and `build_companions` puts it back on the entity made
-on the next map or after loading, so a member's conditions run on where they were, as the hero's in `WorldState`.
+A party member's state lives in its saved `Companion` (0.44, `runtime/member_state.rs`; its `CharacterState`, 0.45): its
+conditions and weapon's poison (`effects`, `coating`; everyone else's conditions are `RtEntity::own_effects`: ask
+`Game::effects_of`), `temp_hp`, `hit_dice_spent` and its own `survival` day. Its hit points alone run on its runtime entity while
+it is on the map: `sync_companion_hp` writes them into `Companion::hp` whenever the map is left or the game saved
+(`persist_patrols`), and `build_companions` puts them back on the entity made on the next map or after loading.
 Temporary hit points and spent hit dice are only in the record (`temp_hp_of` / `gain_temp_hp` / `soak_temp_hp` go
 there for a member, the fight's `ClassFx::temp_hp` serves other characters). Members don't regenerate: hit points
 come back by the short rest's hit dice (one row per member, `rest.rs`), the long rest (`members_long_rest`, from
@@ -540,8 +539,8 @@ the dawns passed with `WorldState::last_dawn`. Using an item builds a throw-away
 
 Conditions (`srd/conditions.rs`) replaced the status effects of 0.27: `ConditionSpec` (what weapons,
 touches, actions and scripts apply: a condition, seconds, exhaustion levels, a saving throw,
-damage or healing per round of 6 s) and `ActiveCondition` (the hero's in `CharacterState::effects`, a
-character's in `RtEntity::effects`); both read 0.27's `{kind, strength, seconds}` through `serde(from)`
+damage or healing per round of 6 s) and `ActiveCondition` (the hero's and a member's in `CharacterState::effects`,
+anyone else's in `RtEntity::own_effects`); both read 0.27's `{kind, strength, seconds}` through `serde(from)`
 reprs, and `Condition`'s `#[serde(other)] Any` catches old effect names that have no condition.
 `rules(list)` sums up what a list does (disadvantage, failing saves, speed, acting, lying down…);
 `WorldState::check` applies the hero's, `runtime/effects.rs` ticks them and the runtime reads
@@ -821,7 +820,7 @@ any fight. A knocked-out foe (`RtEntity::wakes`, the world's hour it comes to an
 
 **Turn-based fights** (`runtime/turns/`, SRD 5.2.1) live in `Game.fight: Option<Box<Combat>>`, which
 is never saved (`write_save` refuses during a fight, the autosave waits; `enter_map` ends one).
-`start_combat` gathers the fighters within 12 tiles (`Fighter`: `Who::Player | Who::Npc(uid)`, the
+`start_combat` gathers the fighters within 12 tiles (`Fighter`: `Who`, a uid, the
 side, initiative, death saves, Dodge / hidden / reaction / readied / grapple state), snaps them to
 tile middles, sorts them by d20 + DEX; later hostiles `join_fight` at the end of the order. Each
 turn (`begin_turn`: conditions tick a round, death saves, standing up from prone) has a `Turn`
@@ -852,7 +851,7 @@ map; `pick` seeded by `seed_of(map, zone)`, so a map shows the same group every 
 when the map is entered (`setup_spawners`). `missing_member` decides which member a respawn
 brings back. The SRD's monsters are no engine data: they are starter library
 characters (written from the SRD 5.2.1 document in 0.42), and `RulesText::monsters` lists their ids for `srd_content`.
-Targets are `Foe::Player`, `Foe::Companion(uid)` and `Foe::Npc(uid)`: factions
+A target is a `Who` (`Ai::target`; `in_party` says whether it is one of the party): factions
 (`factions.rs`, `ProjectConfig::factions`) become a `factions::Table` (faction index per
 `RtEntity::faction`, hostility as a bit matrix) when the game starts, so `npc_foes` / `foes` are
 lookups. `RtEntity::hostile` stays the one flag "hostile to the player" every system reads; it is
@@ -1160,7 +1159,7 @@ script errors (`ScriptHost::report`, as `console LINE: …`). With `RUSTPG_PERF`
 third call takes more than `SLOW_CALL_MS` (4 ms), or one call a whole frame, is named once in the
 script errors, since a slow hook each frame otherwise makes a slow game with no hint why.
 Each queued action carries an `ActionCtx` (the trigger's owner, the item used, and since 0.44 its `subject`: who set
-the event off, `Subject::Member(uid)` / `Hero` / `Nobody`, from `Game::actor()` for talks, zones, locks, searches and
+the event off, a `Who` or nobody, from `Game::actor()` for talks, zones, locks, searches and
 loot, from the item's user for *Use item*; `runtime/speaker.rs`). The subject travels with the actions a choice, an `If`
 or a script inserts. Conditions about a character go through `ActionHost::member_condition`, which answers them from an
 `events::speaker::Speaker` (a snapshot of the member: bag, block, spells, classes, alignment) and leaves the party's
@@ -3408,7 +3407,7 @@ every map change; contagions struck only the hero; packs in a member's window co
 targets). What catches it: the 18 `party*` play tests (5,098 lines), `save_round_trip`, `house.png`; before 3, a play test that does
 the same things with the hero and with a member and compares their `status`. Steps 1 to 5 are worth having without 6.
 
-*Steps 1 to 5 done (2026-12-24);* 6 and 7 are open. The play test is `twins` (`tests/play/twins.rs`). Step 2: `character.rs`, 22 fields;
+*Steps 1 to 5 done (2026-12-24);* 6 and 7 below. The play test is `twins` (`tests/play/twins.rs`). Step 2: `character.rs`, 22 fields;
 other than planned the save kept its layout and `SAVE_VERSION` 3 (*Save games* above). Step 3: `Game::sheet` / `sheet_mut`
 (`runtime/companions.rs`) in the four files. Rules only the hero had, mended on the way: *Arcane Recovery* for a
 member, a cursed item that curses and holds a member, an item only a race attunes to.
@@ -3418,7 +3417,6 @@ its things back there (`NpcItems::unpacked`). The hero's rules a member lacked: 
 against a script, charges kept, object interactions in a fight. Step 5: `runtime/inventory_ui.rs` (what the window does) and
 `inventory_draw.rs` (how it lies and looks) are opened for a `Who`, with another's bag or a container beside it; `companion_ui.rs` is gone.
 Left as real differences:
-- a member's conditions and coating run on its `RtEntity` (`who_conditions`), the sheet's are the copy a save needs: step 7;
 - ability scores, proficiency, level, multiattack and race: the hero's own fields, a member's stat block and definition (`who_abilities`,
   `who_prof`, `caster_abilities`, `who_class_level`, `multiattack_of`, `breath_action`, `may_attune`'s race);
 - known spells: a set on `WorldState`, a list on `Companion` (`known_of`, `add_known`, `known_spells`); hit points and what 0 of them means (contagions);
@@ -3426,6 +3424,20 @@ Left as real differences:
   its toasts are said): the window has two ways there;
 - rules a member still lacks, each needing a field or a decision: the number of prepared spells changed after a rest
   (`WorldState::prepare_swaps`: a member changes them at any time) and the thing a mishap gives (`item_mishap`).
+
+*Step 6 done, 7 in part (2026-12-24).* Step 6: the hero's entity is `Entities::hero` (`runtime/who.rs`), and `Who` is a runtime uid, the
+hero's the reserved `HERO_UID`, which no map, save or script sees (scripts say `"player"`; the save kept its layout and `SAVE_VERSION` 3).
+Asked by who (`body`, `who_pos`, `entities.who`), the hero is found as anybody; the list's loops and indices are the others', as nearly all of
+them ask about the others and the hero stays when the map changes (`take_hero`): other than planned, no place *in* the list. `Subject`, `Foe`,
+`Walker` and the `Who` of `emotions.rs` and `barks.rs` are gone; `Mover` is a `Who` with whether it is walked, `Walking` the party or one alone.
+One `walk_to_tile`, one `follow`, one formation order serve everyone. `player` as a bare name of a branch stood on 367 lines of 62 files
+before and `HERO` on 329 of 61 now; 177 functions branched on it, 121 do (counted by one script, so other than above).
+Step 7: a member's conditions and weapon's poison stand in its `CharacterState` alone (`effects_of`, `who_conditions`), copied nowhere;
+who joins brings its conditions there, who leaves takes them along. *Left of 7:* the hit points, which run on the member's entity (as everyone's
+in a fight) and are written into `Companion::hp` by `sync_companion_hp` and read by `build_companions`; and `Speaker`, still a snapshot: a script
+borrows the world while conditions are asked. Real differences that stay after 6, each with its reason beside it in the code: hit points and
+name (`who_hp`, `who_name`), a chasm's rim (the hero's is saved with the world), the pose and gear by what the player does (the keys, a tool,
+a seat), the hero's place in the drawing order (`Drawn::Player`), the hero's shape, death saves and the end of the game.
 
 **A5. The map file's frozen part lacks a field and is patched around.**
 *What:* a map (`map/io.rs`, `FORMAT_VERSION` 4) is a postcard record, `Core3`, read by position, with everything else in `Meta` as

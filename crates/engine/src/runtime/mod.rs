@@ -1372,8 +1372,7 @@ impl Game {
             self.update_diseases();
             if self.fight.is_none() {
                 self.tick_effects(dt);
-                self.tick_coating(dt);
-                self.tick_member_coatings(dt);
+                self.tick_coatings(dt);
             }
         }
         if self.fight.is_some() && !frozen {

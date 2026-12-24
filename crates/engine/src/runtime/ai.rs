@@ -238,7 +238,8 @@ impl Game {
         let Some(Chase { sight, leash, flee_below, keep_distance, group, alert }) = chase_of(&e.behavior) else { return false };
         // Its conditions: blinded it sees a tile, charmed it leaves the player alone, frightened
         // it runs from them.
-        let rules = (!e.effects.is_empty()).then(|| crate::srd::conditions::rules(&e.effects));
+        let effects = self.effects_of(e);
+        let rules = (!effects.is_empty()).then(|| crate::srd::conditions::rules(effects));
         let sight = if rules.as_ref().is_some_and(|r| r.blinded) { sight.min(1.0) } else { sight };
         let (charmed, frightened) = rules.as_ref().map_or((false, false), |r| (r.charmed, r.frightened));
         if self.game_over.is_some() {

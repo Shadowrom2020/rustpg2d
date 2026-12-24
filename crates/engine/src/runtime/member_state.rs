@@ -112,19 +112,19 @@ impl Game {
             let c = &mut self.world.companions[k];
             let fed = c.sheet.survival.fed();
             c.sheet.survival.rested();
+            crate::srd::conditions::pass_hours(&mut c.sheet.effects, hours);
             let e = &mut self.loaded.entities[i];
-            crate::srd::conditions::pass_hours(&mut e.effects, hours);
             let down = e.hp <= 0 || e.companion.as_ref().is_some_and(|l| l.down.is_some());
             if down {
                 continue;
-            }
-            if (!food || fed) && !keeps {
-                crate::srd::conditions::lower_exhaustion(&mut e.effects, 1);
             }
             if heal && !shaped && !blocks {
                 e.hp = e.max_hp;
             }
             let c = &mut self.world.companions[k];
+            if (!food || fed) && !keeps {
+                crate::srd::conditions::lower_exhaustion(&mut c.sheet.effects, 1);
+            }
             c.sheet.temp_hp = 0;
             c.sheet.hit_dice_spent.clear();
             self.sync_companion_hp(i);

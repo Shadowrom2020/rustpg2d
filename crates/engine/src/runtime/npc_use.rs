@@ -81,17 +81,17 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.item_cd = (e.item_cd - dt).max(0.0);
         let e = &self.loaded.entities[i];
-        if e.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || e.hp <= 0 || down || !crate::srd::conditions::can_act(&e.effects) {
+        if e.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || e.hp <= 0 || down || !crate::srd::conditions::can_act(self.effects_of(e)) {
             return;
         }
         let e = &self.loaded.entities[i];
         let hurt = e.hp < e.max_hp && ((e.hp as f32) <= CRITICAL * e.max_hp as f32 || e.hp <= e.last_hit);
         // The bad ones: conditions (Any stands for ongoing damage, which only "all" cures).
-        let bad: Vec<Condition> = e.effects.iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
+        let bad: Vec<Condition> = self.effects_of(e).iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
         let ts = self.ts();
         // In a fight: hostile characters hunting the player; friendly ones with a hunting enemy close.
         let danger = if e.hostile { e.ai.aggro > 0.0 } else { self.loaded.entities.iter().any(|o| o.active && o.hostile && o.max_hp > 0 && o.ai.aggro > 0.0 && o.body.pos.distance(e.body.pos) <= BUFF_RANGE * ts) };
-        let have: Vec<&str> = e.effects.iter().filter_map(active_buff).collect();
+        let have: Vec<&str> = self.effects_of(e).iter().filter_map(active_buff).collect();
         let items: Vec<String> = self.bag_of(e).into_iter().map(|s| s.item.clone()).collect();
         let pick = items.into_iter().find(|item| {
             let u = self.item_uses(item);
@@ -115,7 +115,7 @@ impl Game {
             return false;
         }
         let hurt = e.hp < e.max_hp && (e.hp as f32) <= CRITICAL * e.max_hp as f32;
-        let bad: Vec<Condition> = e.effects.iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
+        let bad: Vec<Condition> = self.effects_of(e).iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
         let items: Vec<String> = self.bag_of(e).into_iter().map(|s| s.item.clone()).collect();
         let pick = items.into_iter().find(|item| {
             let u = self.item_uses(item);

@@ -147,9 +147,6 @@ pub(super) struct RtEntity {
     pub(super) act_land: Option<Vec2>,
     /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
     pub(super) npc_seat: Option<furniture::NpcSeat>,
-    /// The poison a party member coated its weapon or ammunition with (0.44: the hero's is `CharacterState::coating`).
-    /// Not saved.
-    pub(super) coating: Option<crate::srd::poisons::Coating>,
     /// A visitor from another map (its schedule brought it here).
     pub(super) visitor: Option<Box<schedule::Visitor>>,
     /// A seed growing on a farm plot.
@@ -197,8 +194,9 @@ pub(super) struct RtEntity {
     pub(super) appearance: crate::defs::Appearance,
     /// Characters: what they wear and hold, and carry (dropped when defeated).
     pub(super) things: crate::state::NpcItems,
-    /// Running status effects (not saved, like the HP).
-    pub(super) effects: Vec<crate::srd::ActiveCondition>,
+    /// Running status effects (not saved, like the HP) of who is not in the party: the hero's and a member's stand in
+    /// their record (`CharacterState::effects`). Ask `Game::effects_of` or `who_conditions`.
+    pub(super) own_effects: Vec<crate::srd::ActiveCondition>,
     /// Chasing characters: hunting, returning home, fleeing (not saved).
     pub(super) ai: ai::Ai,
     /// Knocked out in a fight: lies unconscious on 1 HP, saved as defeated (gone when the map is left before it wakes).
@@ -259,7 +257,6 @@ impl RtEntity {
             gather: None,
             planted: None,
             npc_seat: None,
-            coating: None,
             visitor: None,
             activity: None,
             act_pause: 0.0,
@@ -289,7 +286,7 @@ impl RtEntity {
             light: None,
             appearance: Default::default(),
             things: Default::default(),
-            effects: Vec::new(),
+            own_effects: Vec::new(),
             ai: ai::Ai::default(),
             knocked_out: false,
             wakes: None,

@@ -49,9 +49,8 @@ impl Game {
         }
         let more = if ammo { p.ammunition.saturating_sub(1) } else { 0 };
         let coating = Coating { poison: item.into(), on: on.clone(), left: (p.minutes > 0.0).then_some(p.minutes * 60.0), more };
-        match self.who_index(who) {
-            Some(i) => self.loaded.entities[i].coating = Some(coating),
-            None => self.world.hero.coating = Some(coating),
+        if let Some(s) = self.sheet_mut(who) {
+            s.coating = Some(coating);
         }
         if self.fight.is_some() {
             let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
@@ -81,7 +80,7 @@ impl Game {
     pub(super) fn member_coated(&self, who: Who, ranged: bool) -> String {
         let Some(i) = self.who_index(who) else { return String::new() };
         let e = &self.loaded.entities[i];
-        let Some(c) = &e.coating else { return String::new() };
+        let Some(c) = self.sheet(who).and_then(|s| s.coating.as_ref()) else { return String::new() };
         let weapon = self.gear_of(e).item(crate::defs::EquipSlot::Weapon);
         let ammo = weapon.and_then(|id| self.project.db.item(id)).and_then(|d| d.weapon.as_ref()?.ranged.as_ref().map(|r| r.ammo.clone())).filter(|a| !a.is_empty());
         let on = match (&ammo, ranged) {
@@ -96,53 +95,39 @@ impl Game {
         }
     }
 
-    /// `dt` seconds pass for the coating (frames outside fights, rounds on the hero's turns).
-    pub(super) fn tick_coating(&mut self, dt: f32) {
-        if self.world.hero.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
-            self.world.hero.coating = None;
-            self.ui.toast(crate::lang::tr_ui("The poison on your weapon has dried.").into_owned());
+    /// `dt` seconds pass for `who`'s coating (frames outside fights, rounds on its turns); the hero is told when it dried.
+    pub(super) fn tick_coating(&mut self, who: Who, dt: f32) {
+        let Some(s) = self.sheet_mut(who) else { return };
+        if s.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
+            s.coating = None;
+            if who.is_hero() {
+                self.ui.toast(crate::lang::tr_ui("The poison on your weapon has dried.").into_owned());
+            }
         }
     }
 
-    /// `dt` seconds pass for party member `who`'s coating (frames outside fights for every member, rounds on its turns).
-    pub(super) fn tick_member_coating(&mut self, who: Who, dt: f32) {
-        let Some(i) = self.who_index(who) else { return };
-        if self.loaded.entities[i].coating.as_mut().is_some_and(|c| !c.tick(dt)) {
-            self.loaded.entities[i].coating = None;
-        }
-    }
-
-    /// Outside fights: every party member's coating dries as time passes.
-    pub(super) fn tick_member_coatings(&mut self, dt: f32) {
-        let coated: Vec<Who> = self.loaded.entities.iter().filter(|e| e.coating.is_some()).map(|e| e.who()).collect();
+    /// Outside fights: everyone's coating of the party here dries as time passes.
+    pub(super) fn tick_coatings(&mut self, dt: f32) {
+        self.tick_coating(Who::HERO, dt);
+        let coated: Vec<Who> = self.loaded.entities.iter().map(|e| e.who()).filter(|w| self.sheet(*w).is_some_and(|s| s.coating.is_some())).collect();
         for who in coated {
-            self.tick_member_coating(who, dt);
+            self.tick_coating(who, dt);
         }
     }
 
     /// A hit with a coated weapon: the dose goes into `target` and the coating is used up (coated
     /// ammunition: one piece of it).
     pub(super) fn deliver_coating(&mut self, who: Who, target: Who, item: &str) {
-        self.spend_coating_of(who, item);
+        self.spend_coating(who, item);
         self.expose_to_poison(target, item, Some(who));
     }
 
-    /// One hit's dose of `who`'s coating of poison `item` is spent (the hero's, a party member's).
-    pub(super) fn spend_coating_of(&mut self, who: Who, item: &str) {
-        let Some(i) = self.who_index(who) else { return self.spend_coating(item) };
-        let e = &mut self.loaded.entities[i];
-        match &mut e.coating {
+    /// One hit's dose of `who`'s coating of poison `item` is spent.
+    pub(super) fn spend_coating(&mut self, who: Who, item: &str) {
+        let Some(s) = self.sheet_mut(who) else { return };
+        match &mut s.coating {
             Some(c) if c.poison == item && c.more > 0 => c.more -= 1,
-            Some(c) if c.poison == item => e.coating = None,
-            _ => {}
-        }
-    }
-
-    /// One hit's dose of the hero's coating of poison `item` is spent.
-    pub(super) fn spend_coating(&mut self, item: &str) {
-        match &mut self.world.hero.coating {
-            Some(c) if c.poison == item && c.more > 0 => c.more -= 1,
-            Some(c) if c.poison == item => self.world.hero.coating = None,
+            Some(c) if c.poison == item => s.coating = None,
             _ => {}
         }
     }
@@ -291,7 +276,7 @@ impl Game {
     /// `membercoating=` for status: each party member's coating as `coating=` says it (`kit:POISON>ITEM`, comma
     /// separated; 0.44), `-` = none.
     pub(super) fn member_coating_status(&self) -> String {
-        let v: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).filter_map(|e| Some(format!("{}:{}", self.who_key(e.who()), Self::coating_word(e.coating.as_ref()?)))).collect();
+        let v: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).filter_map(|e| Some(format!("{}:{}", self.who_key(e.who()), Self::coating_word(self.sheet(e.who())?.coating.as_ref()?)))).collect();
         if v.is_empty() { "-".into() } else { v.join(",") }
     }
 

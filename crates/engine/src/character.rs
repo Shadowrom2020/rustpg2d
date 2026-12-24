@@ -17,8 +17,8 @@ use crate::state::{Equipment, HeroShape};
 
 /// The state of one of the party's characters that is the same kind for the hero and a member.
 ///
-/// A member's conditions and weapon's poison are its entity's while it is on the map with the hero
-/// (`RtEntity::effects`, `coating`): what stands here is what was last written (`sync_companion_hp`: a map left, a save).
+/// It is the only place these things stand, also while the member is on the map (`Game::sheet`); only its hit points are its
+/// entity's there, and written into the record beside it (`Game::sync_companion_hp`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]

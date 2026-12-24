@@ -738,7 +738,7 @@ macOS); git history before that date has the web code.
 
 ## 4. The runtime (`crates/engine/src/runtime/`)
 
-`Game` (`mod.rs`) owns the project (with the translated `Database` and the original), `Assets`,
+`Game` (`mod.rs`; its jobs beside it, a file each) owns the project (with the translated `Database` and the original), `Assets`,
 `Audio`, `world: WorldState` (what gets saved), `loaded: Loaded` (the current map's runtime state:
 map, per-tile `solid` and `ladder` flags, the `entities`, tile lights), a cache of the last four
 maps, the player's `Body`, the `ActionRunner` and the UI windows' states. A `Game` has no window of
@@ -3254,10 +3254,9 @@ lines, right for two added entries but silently wrong for two edits of the same 
 both versions; one of the replayed CHANGELOG conflicts was such an edit), and changelog fragments
 collected at the release are a step every release would need. Resolve them by keeping both sides.
 
-`runtime/mod.rs` (5,400 lines) and `Game`'s 137 fields were left as they are. A later split would
-move out the blocks a new feature edits, as `status.rs` was: `execute` (the actions, 630 lines),
-the map change (`enter_map`) and `update`'s systems, each into its system's file; and `Game`'s
-fields would become the systems' own state structs (a fight's, the UI's, the clock's), each owned
+`runtime/mod.rs` was split by job for 0.45.0 (A8 below: `execute.rs`, `entermap.rs`, `drawing.rs`…): it
+keeps the struct, `new` and the frame's order. `Game`'s own fields (182) were left as they are; a later split
+would move `execute`'s long arms into their systems' files, and the fields would become the systems' own state structs (a fight's, the UI's, the clock's), each owned
 by its module, so that a new system adds one field of its own type instead of several.
 
 ### Review for 0.45.0
@@ -3301,7 +3300,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
 | A6 | Readers for formats that are refused anyway | S | low | |
 | A7 | A mistyped or unknown field is ignored silently | S to M | low | |
-| A8 | `runtime/mod.rs` holds nine jobs | M | low | |
+| A8 | `runtime/mod.rs` holds nine jobs | M | low | now |
 | A9 | The editor's tools live in the engine crate | M | low | |
 | A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
@@ -3443,6 +3442,10 @@ types; a test that the example gives none.
 
 `mod.rs` keeps the struct, `new`, `frame`, `step`, `update`: about 1,500 lines. `execute` can then lose its long arms to their systems. *Risk:*
 none for behaviour; a merge with any open branch is painful, so do it when none is open. The workspace map's lines move with it.
+*Resolved (2026-12-24):* the eight files of the table and `timing.rs` (frame times, the loading report, memory: `RUSTPG_PERF`'s lines), every line moved as
+it was: `mod.rs` went from 6,786 lines to 1,505 (the struct, `new`, `frame`, `step`, `update`, the language, `modal`), `drawing.rs` has 1,255,
+`interact.rs` 834, `entity.rs` 822, `execute.rs` 815, `entermap.rs` 417, `collide.rs` 382, `firing.rs` 296, `saves.rs` 287, `timing.rs` 239; the paths outside are the
+same. Not done: `execute` is still one function (its long arms moved to their systems would be a rewrite), and `new` and `update` stay as long as they were.
 
 **A9. The editor's tools live in the engine crate.**
 *What:* `engine/src` holds modules the runtime does not need: `library.rs` (1,572 lines), `refactor.rs` (1,602), `release.rs`
@@ -3632,7 +3635,7 @@ To be mended with *Documents kept true and short*; nothing below was changed now
 | §4, *Loading and threads* | "Each `Models` question…" | the sentence stands there twice |
 | §5 and §7 | CLAUDE.md lists the editor's script words | `Documentation/dev/editor-script.md` does |
 | §8, *Caveats*, models | the editor reads all models when it opens a project | each when first shown, since 0.42 (§4 says so) |
-| §8, *Where branches meet* | `runtime/mod.rs` has 5,400 lines, `Game` 137 fields | 6,736 and 182 |
+| §8, *Where branches meet* | `runtime/mod.rs` has 5,400 lines, `Game` 137 fields | 6,736 and 182 (put right with A8) |
 | §8, *Known gaps* | as of 0.38.0 | read again entry by entry before 1.0.0 |
 
 `Documentation/dev/workspace-map.md`:
@@ -3763,7 +3766,7 @@ tab turns a prop's model; `3d-cleanup` turns an item's model there too and took 
   game, their sheets were not kept.
 - A dark tree faded to 35 % over grass
   reads as gone rather than see-through (the forest's pines, models since 0.41; `COVER_ALPHA` in
-  `runtime/mod.rs`): one fade for everything that covers the hero, kept so the hero is always seen.
+  `runtime/drawing.rs`): one fade for everything that covers the hero, kept so the hero is always seen.
 - What the web game held back, looked at again on 2026-12-10 after it left (`feature/graphics-limits`;
   numbers and pictures measured on an RTX 4060 off screen at 1280 x 720 and checked on the Intel
   iGPU, the village square, the harbour, the Wilds' pond and a forest fight, three runs each, the

@@ -11,6 +11,8 @@
 //! project file changed elsewhere while it was open, the editor writes its work to a separate
 //! copy instead of overwriting it.
 //!
+//! Save games are no part of it: play-tests save in a folder of the project's own (`playsaves.rs`).
+//!
 //! Project folders are converted into project files when opened, unless
 //! `RUSTPG_FOLDER_PROJECTS=1` (development: the repository's example is a folder).
 
@@ -90,8 +92,18 @@ fn file_meta(path: &Path) -> (u64, u64) {
 }
 
 /// A fingerprint of the working copy: its files' paths, sizes and modification times (FNV-1a,
-/// stable across builds: it is stored in the record).
+/// stable across builds: it is stored in the record). The save games of a play-test are none of them.
 fn tree_stamp(dir: &Path) -> u64 {
+    stamp_of(dir, pack::project_files(dir).unwrap_or_default())
+}
+
+/// [`tree_stamp`] as an editor made it that packed `saves/` too, all but the log.
+fn tree_stamp_with_saves(dir: &Path) -> u64 {
+    let log = format!("{}/{}", pack::SAVES, rustpg_engine::say::LOG_FILE);
+    stamp_of(dir, pack::dir_files(dir).unwrap_or_default().into_iter().filter(|rel| *rel != log).collect())
+}
+
+fn stamp_of(dir: &Path, files: Vec<String>) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     let mut eat = |bytes: &[u8]| {
         for b in bytes {
@@ -99,7 +111,7 @@ fn tree_stamp(dir: &Path) -> u64 {
             h = h.wrapping_mul(0x0100_0000_01b3);
         }
     };
-    for rel in pack::dir_files(dir).unwrap_or_default() {
+    for rel in files {
         let (len, modified) = file_meta(&dir.join(&rel));
         eat(rel.as_bytes());
         eat(&len.to_le_bytes());
@@ -119,6 +131,8 @@ struct Record {
     file_modified: u64,
     /// The working copy's [`tree_stamp`] at that moment.
     tree: u64,
+    /// The project's id (`playsaves.rs`).
+    id: String,
     /// A pack written and about to replace `file` (written before the rename, which keeps size
     /// and time): if the editor stops right after the rename, this is what the file now holds.
     pending: Option<Box<Record>>,
@@ -139,6 +153,11 @@ impl Record {
             }
             Err(e) => rustpg_engine::say!(Editor, "{e:#}"),
         }
+    }
+
+    /// Whether the working copy holds nothing its project file didn't get.
+    fn matches_tree(&self, work: &Path) -> bool {
+        tree_stamp(work) == self.tree || (work.join(pack::SAVES).is_dir() && tree_stamp_with_saves(work) == self.tree)
     }
 
     /// Whether the project file is still the one this record saw.
@@ -172,6 +191,8 @@ pub struct ProjectFile {
     pub error: Option<String>,
     /// A message for the status bar (opening, a conflict).
     pub note: Option<String>,
+    /// What opening it had to say (recovered work, saves taken over): said again with *Opened …*.
+    pub on_open: Option<String>,
 }
 
 impl ProjectFile {
@@ -186,9 +207,9 @@ impl ProjectFile {
         let mut note = None;
         let loaded = Record::load(&work);
         let current = loaded.clone().and_then(|r| r.for_file(&path)).filter(|_| work.join("project.ron").is_file());
-        let record = match current {
+        let mut record = match current {
             Some(r) => {
-                if tree_stamp(&work) != r.tree {
+                if !r.matches_tree(&work) {
                     note = Some(format!("Recovered changes made after {} was last written", path.display()));
                 }
                 r
@@ -197,8 +218,8 @@ impl ProjectFile {
                 let old = loaded;
                 if work.exists() {
                     // Work that never reached this project file (another state of it, or
-                    // unpacked changes): set aside, not deleted.
-                    let unpacked = old.as_ref().is_none_or(|r| tree_stamp(&work) != r.tree);
+                    // unpacked changes): set aside, not deleted. (So are save games in it: the file may not have them.)
+                    let unpacked = old.as_ref().is_none_or(|r| !r.matches_tree(&work)) || work.join(pack::SAVES).is_dir();
                     if unpacked {
                         let aside = work.with_file_name(format!("{}-set-aside-{}", work.file_name().unwrap_or_default().to_string_lossy(), now_secs()));
                         std::fs::rename(&work, &aside).with_context(|| format!("setting {} aside", work.display()))?;
@@ -212,15 +233,21 @@ impl ProjectFile {
                     bail!("{} holds no project (project.ron is missing)", path.display());
                 }
                 let (file_len, file_modified) = file_meta(&path);
-                let r = Record { file: path.clone(), file_len, file_modified, tree: tree_stamp(&work), pending: None };
+                let r = Record { file: path.clone(), file_len, file_modified, tree: tree_stamp(&work), ..Default::default() };
                 r.save(&work);
                 r
             }
         };
-        let mut pf = ProjectFile { path, work, record, job: None, last_check: f64::NEG_INFINITY, packs: 0, error: None, note };
-        // Recovered work goes into the file at the next check.
-        pf.last_check = f64::NEG_INFINITY;
-        Ok(pf)
+        let settled = crate::playsaves::settle(&work, &path, &record.id);
+        if settled.took {
+            // (The file still has them: it is written again.)
+            record.tree = 0;
+        }
+        record.id = settled.id;
+        record.save(&work);
+        let note = [note, settled.said].into_iter().flatten().reduce(|a, b| format!("{a}. {b}"));
+        // (Recovered work goes into the file at the next check.)
+        Ok(ProjectFile { path, work, record, job: None, last_check: f64::NEG_INFINITY, packs: 0, error: None, note, on_open: None })
     }
 
     /// A new project file at `path` (must not exist yet) with an empty working copy; the caller
@@ -239,7 +266,7 @@ impl ProjectFile {
         }
         std::fs::create_dir_all(&work).with_context(|| format!("creating {}", work.display()))?;
         let record = Record { file: path.clone(), ..Default::default() };
-        Ok(ProjectFile { path, work, record, job: None, last_check: f64::NEG_INFINITY, packs: 0, error: None, note: None })
+        Ok(ProjectFile { path, work, record, job: None, last_check: f64::NEG_INFINITY, packs: 0, error: None, note: None, on_open: None })
     }
 
     /// Converts the project folder `dir` into `<dir>.rpgproject` beside it (the folder stays as
@@ -262,9 +289,20 @@ impl ProjectFile {
         let file = canonical(file);
         let work = work_dir_for(&file);
         if Record::load(&work).is_some_and(|r| r.file == file) {
+            crate::playsaves::forget(&work, &file);
             let _ = std::fs::remove_dir_all(&work);
         }
         let _ = std::fs::remove_file(&file);
+    }
+
+    /// The working copy an editor made of `path`: while saves were part of it (tests).
+    #[cfg(test)]
+    pub(crate) fn unpack_with_saves(path: &Path) -> PathBuf {
+        let work = work_dir_for(path);
+        pack::unpack(path, &work).unwrap();
+        let (file_len, file_modified) = file_meta(path);
+        Record { file: path.to_path_buf(), file_len, file_modified, tree: tree_stamp_with_saves(&work), ..Default::default() }.save(&work);
+        work
     }
 
     /// Whether a pack is being written.
@@ -390,13 +428,13 @@ impl ProjectFile {
 fn write_pack(work: &Path, dest: &Path, current: Record) -> Result<Record> {
     use std::io::Write;
     let tree = tree_stamp(work);
-    let bytes = pack::write(&pack::read_dir_files(work)?)?;
+    let bytes = pack::project_pack(work)?;
     let tmp = dest.with_file_name(format!(".{}.writing", dest.file_name().unwrap_or_default().to_string_lossy()));
     let mut f = std::fs::File::create(&tmp).with_context(|| format!("writing {}", tmp.display()))?;
     f.write_all(&bytes).and_then(|_| f.sync_all()).with_context(|| format!("writing {}", tmp.display()))?;
     drop(f);
     let (file_len, file_modified) = file_meta(&tmp);
-    let done = Record { file: dest.to_path_buf(), file_len, file_modified, tree, pending: None };
+    let done = Record { file: dest.to_path_buf(), file_len, file_modified, tree, id: current.id.clone(), pending: None };
     Record { pending: Some(Box::new(done.clone())), ..current }.save(work);
     std::fs::rename(&tmp, dest).with_context(|| format!("replacing {}", dest.display()))?;
     done.save(work);
@@ -539,9 +577,13 @@ mod tests {
         let (file, made) = ProjectFile::convert_folder(&folder).unwrap();
         assert!(made && file == base.join("My Game.rpgproject") && is_project_file(&file));
         assert!(folder.join("project.ron").is_file(), "the folder is left as it was");
-        // Open: unpacked; nothing to write.
+        // Open: unpacked; the project's id is written into it once.
         let mut pf = ProjectFile::open(&file).unwrap();
-        assert!(pf.work.join("maps/start.map").is_file() && !pf.changed() && pf.note.is_none());
+        assert!(pf.work.join("maps/start.map").is_file() && pf.changed() && pf.note.is_none());
+        pf.sync_now().unwrap();
+        drop(pf);
+        let mut pf = ProjectFile::open(&file).unwrap();
+        assert!(!pf.changed() && pf.note.is_none());
         // A change in the working copy reaches the file.
         std::fs::write(pf.work.join("scripts/extra.rhai"), "fn x() {}").unwrap();
         assert!(pf.changed());

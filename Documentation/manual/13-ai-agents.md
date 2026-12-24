@@ -171,7 +171,8 @@ bats and a chest".
 `play_test {script, map, spawn, pos, from_start, title, lang, timeout_secs}` saves everything and
 runs the game (`rustpg-game … --dev`) with an autoplay script: commands separated by `;` such as
 `wait 2`, `press e`, `hold right 1`, `click 6 3`, `type Name`, `status`, `shot NAME` — see the
-resource `rustpg://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. The reply has the game's output lines
+resource `rustpg://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. What it saves lands in the
+project's own saves folder outside the project file, which `project_info` names (loaded there again by the next one). The reply has the game's output lines
 (`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …: kept
 whole, other lines are cut at 600 characters; the newest lines when there are many) and the
 screenshots as images. The game opens a real window on the person's screen for the run.

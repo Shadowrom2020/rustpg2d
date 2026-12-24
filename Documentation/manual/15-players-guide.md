@@ -496,6 +496,9 @@ games.
 | Windows | `%APPDATA%\<game-name>\saves` |
 | macOS | `~/Library/Application Support/<game-name>/saves` |
 
+(A game played in the editor saves in the editor's own folder for that project: [The
+editor › Play-testing](02-the-editor.md#play-testing).)
+
 ### When something goes wrong: the log
 
 The game writes what it finds wrong into the file `log.txt` in that folder, also when it stops with an error: the first lines say the

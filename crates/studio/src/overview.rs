@@ -23,6 +23,9 @@ impl Viewer<'_> {
         let cfg = &self.ws.project.config;
         ui.heading(&cfg.name);
         ui.weak(said_path(&self.ws.project_location()));
+        if let Some(saves) = self.ws.play_saves() {
+            ui.weak(format!("Play-tests save in {}", said_path(&saves))).on_hover_text("The games saved while you play it here (F5, Own window), and the log of its own window. They are no part of the project file");
+        }
         ui.add_space(8.0);
         ui.strong("Learn by doing");
         ui.weak("Three short tours through the editor: each shows its steps and points at what to click.");

@@ -340,6 +340,12 @@ game's own window, as players run it: for the last check). *Own window* refuses 
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg-game` mends it.
 
+What you **save while you play** here, in the Play tab or in *Own window*, is no part of the project file: it goes to a
+folder of the project's own, `~/.local/share/rustpg/games/<project>/saves` (Windows: `%LOCALAPPDATA%\rustpg\games\<project>\saves`,
+macOS: `~/Library/Application Support/rustpg/games/<project>/saves`), with autosaves, the pictures of the saves and the log of
+the own window (`log.txt`). `<project>` is the name the file had when it was made with some letters and digits behind it;
+the Overview says the whole path under the file's. A project worked on as a folder (`RUSTPG_FOLDER_PROJECTS=1`) saves in its own `saves/`.
+
 **Closing the Play tab stops the game**: its music and sounds end with it, and opening the tab
 again starts a new game. The same happens when the tab goes with a window of its own (closed by
 the cross on its tab there) or when the project is left. A Play tab only hidden behind another
@@ -370,7 +376,7 @@ nobody on the maps has is marked).
 Every change in the window is kept at once (*Forget it* empties it); the Play tab's *State* panel
 also keeps what a running game holds as the setup (*Keep as the test setup*). It is kept per
 project in the editor's settings (not in the project). The editor writes it as
-a save game (in its own settings folder, not the project's `saves/`) and starts the game with
+a save game (in its own settings folder, not among the project's saves) and starts the game with
 it, so the map's *Map enter* triggers don't run, as when a game is loaded.
 
 Play-tests run in developer mode:
@@ -418,8 +424,10 @@ textures/, materials/ the images (tilesets/: pictures of tiles from before 0.21,
 sounds/               WAV and Ogg Vorbis files
 fonts/                TTF / OTF fonts and their licence texts
 lang/<code>.ron       translations
-saves/                save games of play-tests (never exported)
 ```
+
+The games saved in play-tests are not among them ([Play-testing](#play-testing) says where they are); only a project worked on as
+a folder has them in it, in `saves/` (never exported).
 
 All text files are plain RON. To keep a project in version control as files, develop it as a
 folder: with the environment variable `RUSTPG_FOLDER_PROJECTS=1` the editor opens project

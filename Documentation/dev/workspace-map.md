@@ -35,7 +35,9 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         jobs), project_file.rs (projects are one file, <name>.rpgproject = the data.pack format: a working copy
                         in <data>/rustpg/work (`<RUSTPG_EDITOR_CONFIG>/work` in tests), packed again on a thread
                         when it changed, `.rpgwork` record, recovery, "(changed N)" copies; folders are converted on
-                        open unless RUSTPG_FOLDER_PROJECTS=1), files.rs (settings = <config>/editor.ron, recent, the bundled
+                        open unless RUSTPG_FOLDER_PROJECTS=1), playsaves.rs (where a project file's play-tests save:
+                        <data>/rustpg/games/<ProjectConfig::id>/saves, `<RUSTPG_EDITOR_CONFIG>/games` in tests; `settle` = the id
+                        found or made, a copy told from a moved file, old saves taken over; `Workspace::play_saves`), files.rs (settings = <config>/editor.ron, recent, the bundled
                         example of packaged R(ust)PG = packed into ~/rustpg/example_project.rpgproject), repo_mode.rs (repository
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
                         tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte)

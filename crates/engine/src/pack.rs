@@ -174,16 +174,30 @@ impl Pack {
 /// The files under `dir` for a pack: relative paths with `/` (sorted) and their contents. Hidden
 /// files and folders (a leading `.`) are left out.
 pub fn read_dir_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
-    let mut out = Vec::new();
-    for rel in dir_files(dir)? {
+    read_files(dir, dir_files(dir)?)
+}
+
+/// The files `rels` of `dir` with their contents.
+fn read_files(dir: &Path, rels: Vec<String>) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut out = Vec::with_capacity(rels.len());
+    for rel in rels {
         let data = std::fs::read(dir.join(&rel)).with_context(|| format!("reading {}", dir.join(&rel).display()))?;
         out.push((rel, data));
     }
     Ok(out)
 }
 
-/// The relative paths (with `/`, sorted) of the files under `dir`, without hidden ones and without the log a game wrote
-/// beside its saves there (`say.rs`: it names folders of this computer, and is no part of the project).
+/// A project folder's place for save games ([`crate::project::Project::saves_dir`]): the player's, no part of the project.
+pub const SAVES: &str = "saves";
+
+/// [`dir_files`] of a project folder: without its save games (and the log beside them), which no project file holds.
+pub fn project_files(dir: &Path) -> Result<Vec<String>> {
+    let mut files = dir_files(dir)?;
+    files.retain(|rel| rel.split('/').next() != Some(SAVES));
+    Ok(files)
+}
+
+/// The relative paths (with `/`, sorted) of the files under `dir`, without hidden ones.
 pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
     fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
         for e in std::fs::read_dir(dir).with_context(|| format!("reading the folder {}", dir.display()))? {
@@ -196,8 +210,6 @@ pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
             let ty = e.file_type()?;
             if ty.is_dir() {
                 walk(&e.path(), &rel, out)?;
-            } else if rel.strip_prefix("saves/") == Some(crate::say::LOG_FILE) {
-                continue;
             } else if ty.is_file() || e.path().is_file() {
                 out.push(rel);
             }
@@ -216,10 +228,15 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     crate::sys::write_synced(path, bytes).with_context(|| format!("writing {}", path.display()))
 }
 
-/// Packs the files under `dir` (see [`read_dir_files`]) into the pack file `dest` (written
+/// A project folder's files ([`project_files`]) as a pack's bytes.
+pub fn project_pack(dir: &Path) -> Result<Vec<u8>> {
+    write(&read_files(dir, project_files(dir)?)?)
+}
+
+/// Packs the project folder `dir` ([`project_files`]) into the pack file `dest` (written
 /// atomically). Returns how many files it holds.
 pub fn pack_dir(dir: &Path, dest: &Path) -> Result<usize> {
-    let files = read_dir_files(dir)?;
+    let files = read_files(dir, project_files(dir)?)?;
     write_atomic(dest, &write(&files)?)?;
     Ok(files.len())
 }
@@ -325,8 +342,9 @@ mod tests {
         std::fs::write(src.join("maps/start.map"), [1u8, 2, 3]).unwrap();
         std::fs::write(src.join(".git/HEAD"), "x").unwrap();
         std::fs::write(src.join(".hidden"), "x").unwrap();
-        // (A game's log beside its saves stays on this computer.)
+        // (The saves of whoever played it there are no part of it, nor the log beside them.)
         std::fs::create_dir_all(src.join("saves")).unwrap();
+        std::fs::write(src.join("saves/quick.ron"), "()").unwrap();
         std::fs::write(src.join("saves/log.txt"), "/home/somebody").unwrap();
         let file = base.join("game.rpgproject");
         assert_eq!(pack_dir(&src, &file).unwrap(), 2);

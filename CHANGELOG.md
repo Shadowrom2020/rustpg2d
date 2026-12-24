@@ -239,6 +239,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   refused, a process that dies ends the build instead of leaving it waiting, caches and the manifest are written whole, `--full`
   and `--check` really bake the light meshes and creatures again, and `reshape.py` and `tails.py` are among the sources whose
   change the kit's test notices. The built files are the same.
+- **What you save while playing a project in the editor is no longer in the project file:** the Play tab, *Own window* and
+  the agents' `play_test` save in a folder of the project's own, `~/.local/share/rustpg/games/<project>/saves` (Windows:
+  `%LOCALAPPDATA%\rustpg\games\…`, macOS: `~/Library/Application Support/rustpg/games/…`), with the log of the own window. Until now
+  every save had the whole `.rpgproject` file written again, and whoever got the file got the saves. A file that is moved
+  or renamed finds its saves again; a copy of it starts without saves, and the original keeps its own. Saves in a file
+  are moved to the new place when it is opened, and the status bar says so. The Overview says where they are. New for
+  this: `id` in `project.ron` (made by the editor) and the game's option `--saves DIR`. Projects worked on as folders and
+  exported games save where they did.
 - **The inventory window stays open** after a pack is unpacked or something is eaten from it, for the hero and for a party
   member alike (it used to close for the hero).
 - **The title screen's and the dialog box's previews show beside a running game:** they no longer wait until the game in the

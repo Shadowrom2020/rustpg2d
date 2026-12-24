@@ -49,7 +49,7 @@ impl LogFile {
 impl Messages {
     /// For a game of the project in this folder.
     pub fn of(project_dir: &std::path::Path) -> Messages {
-        Messages { log: LogFile { path: rustpg_engine::say::log_path(&project_dir.join("saves")), ..Default::default() }, ..Default::default() }
+        Messages { log: LogFile { path: rustpg_engine::say::log_path(&rustpg_engine::project::saves_dir_of(project_dir)), ..Default::default() }, ..Default::default() }
     }
 
     /// The game's lines that are shown, the newest last.
@@ -91,6 +91,9 @@ impl Messages {
             ui.toggle_value(&mut self.own_window, "From the own window").on_hover_text("What a game in its own window (Own window) said last, from its log file");
         });
         if self.own_window {
+            if let Some(path) = &self.log.path {
+                ui.weak(format!("Its log: {}", crate::shell::said_path(path)));
+            }
             self.show_log(ui);
         } else {
             self.show_game(ui, lines, asks);
@@ -242,6 +245,7 @@ mod ui_tests {
         let list = Messages { own_window: true, log: LogFile { path: Some(path.clone()), ..Default::default() }, ..Default::default() };
         let mut h = harness(list, Vec::new());
         assert!(h.query_by_label("Nothing yet: Own window starts the game that writes it.").is_some());
+        assert!(h.query_by_label(&format!("Its log: {}", crate::shell::said_path(&path))).is_some(), "where it is");
         std::fs::write(&path, "Glen: R(ust)PG\n1.0 s  village  [events] nobody\n2.0 s  [fx] none\n").unwrap();
         h.run();
         assert!(h.query_by_label("Glen: R(ust)PG").is_some() && h.query_by_label("2.0 s  [fx] none").is_some());

@@ -46,6 +46,7 @@ pub mod packjob;
 pub mod packs;
 pub mod interiorcheck;
 pub mod pixels;
+pub mod playsaves;
 pub mod plugins;
 pub mod problems;
 pub mod projectcheck;

@@ -97,7 +97,8 @@ the editor says so once when it opens it (*Your asset library was filled by a ve
 before 0.41.0…*), takes the starter out of its list of packs (nothing else in it is touched) and the
 Library tab offers it as a pack that isn't installed (*Take the one this editor has*): what the library
 lacks comes in, your own assets stay, and starter assets you changed are replaced only if you choose
-so (*Replace* for assets under the same id; *Keep*, the default, leaves them). When the editor carries a newer one, it **says so once** (a line in the status bar and a
+so (*Replace* for assets under the same id; *Keep*, the default, leaves them). (A library filled by 0.41.0 to 0.44.0
+needs nothing: its starter stays the installed pack, and a newer one is offered as its update.) When the editor carries a newer one, it **says so once** (a line in the status bar and a
 toast, not a window: *This editor has the starter library X; your asset library has Y…*), and
 **Update to X (this editor has it)** shows it as an update. A library without it offers it (*Take
 the one this editor has*, or *Download it*: the file of this editor's version, checked against the
@@ -292,7 +293,7 @@ An asset taken from a pack remembers it, and the Publishing page lists the packs
 their licences and credit lines, to put into the game's credits ([Publishing](14-publishing.md)).
 
 There is one file kind: a plugin shared on its own and the starter library are packs too (the
-release's `rustpg-starter-library-X.Y.Z.rpgpack`). Packs written before 0.41.0 (pack format 1, and
+release's `rustpg-starter-library-X.Y.Z.rpgpack`). Packs written before 0.45.0 (a pack format below 3, and
 0.35's asset packages, `.r2dplugin` plugin files and `.r2dlib` starter library files) are refused
 with one message ([Older projects](01-getting-started.md#older-projects)).
 

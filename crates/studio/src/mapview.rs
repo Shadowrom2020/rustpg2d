@@ -5234,7 +5234,7 @@ mod ui_tests {
         let other = ws.project.db.models.iter().find(|m| m.file != file && m.part.is_none() && m.clip_files.is_empty() && m.shared_clips.is_empty() && m.texture.is_empty()).unwrap().file.clone();
         let was = ws.assets.models.info(&id).unwrap().vertices;
         std::fs::copy(dir.join(&other), dir.join(&file)).unwrap();
-        rustpg_engine::render::shared::forget(&dir.join(&file));
+        rustpg_engine::sys::file_changed(&dir.join(&file));
         ws.reload_assets();
         assert_eq!(ws.assets.models.loaded_needs(), both, "what was shown is still loaded");
         assert!(ws.assets.models.is_loaded(&id) && ws.assets.models.info(&id).unwrap().vertices != was, "{id} read again from {other}");

@@ -218,7 +218,7 @@ fn remade(jobs: Vec<Job>, stop: &AtomicBool) -> Vec<Remade> {
     let watch = crate::perf::Watch::start();
     let read_again = jobs.iter().filter(|j| j.image.is_none()).count();
     let jobs: Vec<std::sync::Mutex<Option<Job>>> = jobs.into_iter().map(|j| std::sync::Mutex::new(Some(j))).collect();
-    let made: Vec<Remade> = super::loading::run_side_by_side(&jobs, super::loading::THREADS_BESIDE, &|j| {
+    let made: Vec<Remade> = crate::threads::run_side_by_side(&jobs, crate::threads::THREADS_BESIDE, &|j| {
         let j = j.lock().ok()?.take().filter(|_| !stop.load(Ordering::Relaxed))?;
         let read;
         let image = match &j.image {

@@ -350,7 +350,7 @@ impl Workspace {
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
         std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{} can't be deleted: {e}", path.display()))?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         self.close_map(name);
         self.maps.retain(|m| m != name);
         // (Its tabs close in the window.)

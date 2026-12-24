@@ -732,7 +732,7 @@ impl Bundle {
             let Ok(old_bytes) = std::fs::read(&path) else { continue };
             if extends(&old_bytes, new_bytes) {
                 rustpg_engine::sys::write(&path, new_bytes).with_context(|| format!("writing {old_rel}"))?;
-                rustpg_engine::render::shared::forget(&path);
+                rustpg_engine::sys::file_changed(&path);
                 upgraded.push(a);
             }
         }
@@ -756,7 +756,7 @@ impl Bundle {
                 std::fs::create_dir_all(dir)?;
             }
             rustpg_engine::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
-            rustpg_engine::render::shared::forget(&p);
+            rustpg_engine::sys::file_changed(&p);
             restored.push(rel);
         }
         // What is there already stays as it is, and is told: the same as here, or not.
@@ -813,7 +813,7 @@ impl Bundle {
                     std::fs::create_dir_all(dir)?;
                 }
                 rustpg_engine::sys::write(&p, bytes).with_context(|| format!("writing {rel}"))?;
-                rustpg_engine::render::shared::forget(&p);
+                rustpg_engine::sys::file_changed(&p);
                 report.files.push(rel.clone());
             }
         }
@@ -883,7 +883,7 @@ impl Bundle {
                         std::fs::create_dir_all(dir)?;
                     }
                     rustpg_engine::sys::write(&p, bytes).with_context(|| format!("writing {target}"))?;
-                    rustpg_engine::render::shared::forget(&p);
+                    rustpg_engine::sys::file_changed(&p);
                     report.files.push(target.clone());
                     break;
                 }
@@ -1017,7 +1017,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     for f in files_before.difference(&files_after) {
         if safe_rel(f) {
             let _ = std::fs::remove_file(project.root.join(f));
-            rustpg_engine::render::shared::forget(&project.root.join(f));
+            rustpg_engine::sys::file_changed(&project.root.join(f));
         }
     }
     prune_library_script(project)?;

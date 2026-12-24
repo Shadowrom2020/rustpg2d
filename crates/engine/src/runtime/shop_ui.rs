@@ -930,7 +930,7 @@ impl Game {
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
             let panel = Rect::new(f.x, f.y, width + 10.0, hint_top - 4.0 - f.y);
-            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &super::hints::expand_keys(&description), size, size, skin::dim());
+            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
         }
         if let Some((text, ok, t)) = &self.shop.msg {
             let age = (get_time() - t) as f32;

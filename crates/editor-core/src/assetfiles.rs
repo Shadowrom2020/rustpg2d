@@ -120,8 +120,8 @@ impl Workspace {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
         std::fs::rename(&from, &to).map_err(|e| format!("{old} can't be renamed: {e}"))?;
-        rustpg_engine::render::shared::forget(&from);
-        rustpg_engine::render::shared::forget(&to);
+        rustpg_engine::sys::file_changed(&from);
+        rustpg_engine::sys::file_changed(&to);
         self.begin(&format!("Rename the file {old} to {new}"));
         for (kind, id) in &users.defs {
             if let Some(mut v) = self.def_value(*kind, id) {
@@ -163,7 +163,7 @@ impl Workspace {
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join(&rel);
         std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {rel} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{rel} can't be deleted: {e}"))?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         self.begin(&format!("Delete the file {rel}"));
         self.db_hist.record(Extra::Written(Box::new(Written { files: vec![(path, Some(bytes))], docs: Vec::new() })));
         self.after_file_change();

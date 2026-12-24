@@ -56,7 +56,7 @@ impl Workspace {
                 Ok((mended, said)) if !said.is_empty() => {
                     eprintln!("[models] {rel} mended: {}", said.join("; "));
                     crate::files::write_file(&path, &mended)?;
-                    rustpg_engine::render::shared::forget(&path);
+                    rustpg_engine::sys::file_changed(&path);
                     bytes = mended;
                 }
                 Ok(_) => {}
@@ -66,7 +66,7 @@ impl Workspace {
         match rustpg_engine::model::compact(&bytes, keep_mesh) {
             Ok(small) if small.len() < bytes.len() => {
                 crate::files::write_file(&path, &small)?;
-                rustpg_engine::render::shared::forget(&path);
+                rustpg_engine::sys::file_changed(&path);
                 Ok(small)
             }
             Ok(_) => Ok(bytes),
@@ -109,7 +109,7 @@ impl Workspace {
         let write = |rel: &str, bytes: &[u8]| -> Result<(), String> {
             let path = root.join(rel);
             crate::files::write_file(&path, bytes).map_err(|e| format!("{rel}: {e}"))?;
-            rustpg_engine::render::shared::forget(&path);
+            rustpg_engine::sys::file_changed(&path);
             Ok(())
         };
         let mut tightened = 0;
@@ -527,7 +527,7 @@ impl Workspace {
             let path = self.project.root.join(&rel);
             let png = rustpg_engine::imageio::Rgba { w: CELL, h: CELL, px: icon.bytes.clone() }.encode().map_err(|e| format!("Writing the icon failed: {e:#}"))?;
             std::fs::create_dir_all(path.parent().expect("a folder")).and_then(|_| crate::files::write_file(&path, png)).map_err(|e| format!("Writing {rel} failed: {e}"))?;
-            rustpg_engine::render::shared::forget(&path);
+            rustpg_engine::sys::file_changed(&path);
             if let Some(d) = self.project.db.items.iter_mut().find(|d| d.id == *id) {
                 d.icon = rel;
             }

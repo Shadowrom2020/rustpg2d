@@ -475,7 +475,7 @@ impl Game {
                 }
             }
             // The key that focuses the bar, left of it.
-            if let (Some(first), Some(key)) = (rects.first(), super::hints::key_text("actions")) {
+            if let (Some(first), Some(key)) = (rects.first(), crate::keys::key_text("actions")) {
                 let t = format!("[{key}]");
                 let w = measure_text(&t, None, 15, 1.0).width;
                 let d = draw_text(&t, first.x - w - 6.0, first.y + 19.0, 15.0, skin::dim());

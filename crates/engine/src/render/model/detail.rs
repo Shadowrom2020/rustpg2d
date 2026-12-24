@@ -57,7 +57,7 @@ struct Remake {
 /// a remake's fifty at once held a frame up for 40 ms, six 11 ms (debug build).
 const ADOPT_PER_FRAME: usize = 3;
 
-/// Makes `jobs` on this thread and up to [`super::super::loading::THREADS_BESIDE`] more: the pictures let
+/// Makes `jobs` on this thread and up to [`crate::threads::THREADS_BESIDE`] more: the pictures let
 /// go of read again through `rework` (each model's once), then the textures made ready.
 /// `stop`: no longer wanted (another detail asked for): what is left is not made.
 fn remade(jobs: Vec<Remake>, rework: Option<super::super::loading::Work<Need, (Made, f64)>>, stop: &std::sync::atomic::AtomicBool) -> Vec<TextureMade> {
@@ -66,7 +66,7 @@ fn remade(jobs: Vec<Remake>, rework: Option<super::super::loading::Work<Need, (M
     let mut ids: Vec<String> = jobs.iter().filter_map(|j| j.reread.clone()).collect();
     ids.sort();
     ids.dedup();
-    let read = super::super::loading::run_side_by_side(&ids, super::super::loading::THREADS_BESIDE, &|id| match rework.as_ref().filter(|_| !stopped()).map(|w| w(&Need::Model(id.clone()))) {
+    let read = crate::threads::run_side_by_side(&ids, crate::threads::THREADS_BESIDE, &|id| match rework.as_ref().filter(|_| !stopped()).map(|w| w(&Need::Model(id.clone()))) {
         Some(Ok((Made::Model(core), _))) => core.texture.clone(),
         _ => None,
     });
@@ -79,7 +79,7 @@ fn remade(jobs: Vec<Remake>, rework: Option<super::super::loading::Work<Need, (M
             Some(std::sync::Mutex::new(Some(job)))
         })
         .collect();
-    let made: Vec<TextureMade> = super::super::loading::run_side_by_side(&jobs, super::super::loading::THREADS_BESIDE, &|j| j.lock().ok().and_then(|mut j| j.take()).filter(|_| !stopped()).map(TextureJob::make)).into_iter().flatten().collect();
+    let made: Vec<TextureMade> = crate::threads::run_side_by_side(&jobs, crate::threads::THREADS_BESIDE, &|j| j.lock().ok().and_then(|mut j| j.take()).filter(|_| !stopped()).map(TextureJob::make)).into_iter().flatten().collect();
     if stopped() {
         return Vec::new();
     }

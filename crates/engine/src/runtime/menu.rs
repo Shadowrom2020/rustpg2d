@@ -574,7 +574,7 @@ impl Game {
             if para.trim().is_empty() {
                 out.push(String::new());
             } else {
-                out.extend(crate::render::wrap_text(para, 20, W - 48.0));
+                out.extend(super::text::wrap(para, 20.0, W - 48.0));
             }
         }
         out

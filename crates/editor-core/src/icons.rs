@@ -60,7 +60,7 @@ impl Workspace {
                 failed = Some(format!("writing {rel}: {e}"));
                 break;
             }
-            rustpg_engine::render::shared::forget(&path);
+            rustpg_engine::sys::file_changed(&path);
             files.push((path, was));
         }
         if let Some(e) = failed {
@@ -175,8 +175,8 @@ impl Workspace {
             if !named || !a.is_file() || b.exists() || std::fs::create_dir_all(b.parent().expect("a folder")).and_then(|_| std::fs::rename(&a, &b)).is_err() {
                 continue;
             }
-            rustpg_engine::render::shared::forget(&a);
-            rustpg_engine::render::shared::forget(&b);
+            rustpg_engine::sys::file_changed(&a);
+            rustpg_engine::sys::file_changed(&b);
             // (The definition and the settings name the new place.)
             rustpg_engine::icons::for_each_mut(&mut self.project.db, &mut |f| {
                 if *f == from {

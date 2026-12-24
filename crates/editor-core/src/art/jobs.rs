@@ -171,7 +171,7 @@ impl Workspace {
         }
         std::fs::create_dir_all(self.project.root.join("textures"))?;
         crate::files::write_file(self.project.root.join(&rel), &png)?;
-        rustpg_engine::render::shared::forget(&self.project.root.join(&rel));
+        rustpg_engine::sys::file_changed(&self.project.root.join(&rel));
         let (fw, fh) = j.frame;
         let added = format!("texture {id} ({rel})");
         let db = &mut self.project.db;
@@ -208,7 +208,7 @@ impl Workspace {
         let path = self.project.root.join(&rel);
         std::fs::create_dir_all(path.parent().expect("a folder"))?;
         crate::files::write_file(&path, img.encode()?)?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         let mut added = vec![format!("the picture {rel}")];
         let name = id.replace('_', " ");
         let name = name[..1].to_uppercase() + &name[1..];
@@ -257,7 +257,7 @@ impl Workspace {
                 n += 1;
             }
             crate::files::write_file(ed.project.root.join(&rel), bytes)?;
-            rustpg_engine::render::shared::forget(&ed.project.root.join(&rel));
+            rustpg_engine::sys::file_changed(&ed.project.root.join(&rel));
             Ok(rel)
         };
         let mut added = Vec::new();

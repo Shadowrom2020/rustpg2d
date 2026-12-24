@@ -12,7 +12,6 @@ use super::input::{self, Act};
 use super::who::Who;
 use super::{skin, Game};
 use crate::defs::LightSpec;
-use crate::render::wrap_text;
 use crate::srd::abilities::{self, Ability, SKILLS};
 use super::text::{draw_text};
 
@@ -672,7 +671,7 @@ impl Game {
             info.push(crate::lang::tr(&d.duration));
         }
         // (Both lines wrap: a long duration or a spell of many parts is wider than the page.)
-        for line in wrap_text(&info.join("  -  "), 17, w) {
+        for line in super::text::wrap(&info.join("  -  "), 17.0, w) {
             super::text::draw_plain(&line, x, y, 17.0, skin::dim());
             y += 22.0;
         }
@@ -684,7 +683,7 @@ impl Game {
         let summary = self.spell_summary(who, d, if act.is_some() { d.level } else { self.skills.slot.max(d.level) });
         self.cast_ability.set(None);
         if !summary.is_empty() {
-            let lines = wrap_text(&summary, 17, w);
+            let lines = super::text::wrap(&summary, 17.0, w);
             let n = lines.len();
             for (i, line) in lines.into_iter().enumerate() {
                 super::text::draw_plain(&line, x, y, 17.0, skin::text(skin::Text::Dim, Color::new(0.85, 0.8, 0.6, 1.0)));
@@ -1019,7 +1018,7 @@ impl Game {
         draw_text("Conditions", lx, y, 15.0, skin::disabled());
         let names = self.sheet_conditions();
         let text = if names.is_empty() { crate::lang::tr_ui_in("None (conditions)", "None") } else { names.join(", ") };
-        for l in wrap_text(&text, 16, mx - lx - 24.0).into_iter().take(2) {
+        for l in super::text::wrap(&text, 16.0, mx - lx - 24.0).into_iter().take(2) {
             y += 19.0;
             super::text::draw_plain(&l, lx, y, 16.0, if names.is_empty() { skin::dim() } else { skin::highlight() });
         }
@@ -1048,7 +1047,7 @@ impl Game {
         };
         draw_text("Languages", rx, top, 15.0, skin::disabled());
         let mut yy = top + 20.0;
-        for l in wrap_text(&if langs.is_empty() { "-".to_string() } else { langs.join(", ") }, 16, cw).into_iter().take(3) {
+        for l in super::text::wrap(&if langs.is_empty() { "-".to_string() } else { langs.join(", ") }, 16.0, cw).into_iter().take(3) {
             super::text::draw_plain(&l, rx, yy, 16.0, skin::normal());
             yy += 18.0;
         }
@@ -1059,7 +1058,7 @@ impl Game {
         let profs: Vec<String> = own.iter().filter(|p| abilities::skill(p).is_none() && !p.starts_with("save:")).map(|p| crate::lang::tr_ui(&abilities::proficiency_name(p)).into_owned()).collect();
         draw_text("Proficiencies", rx, top + 84.0, 15.0, skin::disabled());
         let mut yy = top + 104.0;
-        for l in wrap_text(&if profs.is_empty() { "-".to_string() } else { profs.join(", ") }, 15, cw).into_iter().take(6) {
+        for l in super::text::wrap(&if profs.is_empty() { "-".to_string() } else { profs.join(", ") }, 15.0, cw).into_iter().take(6) {
             super::text::draw_plain(&l, rx, yy, 15.0, skin::normal());
             yy += 17.0;
         }

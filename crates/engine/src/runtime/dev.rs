@@ -21,7 +21,6 @@ use super::input;
 use super::Game;
 use crate::events::runner::{ActionCtx, ActionRunner};
 use crate::events::Action;
-use crate::render::wrap_text;
 
 /// Lines the console keeps.
 const LOG_MAX: usize = 500;
@@ -436,7 +435,7 @@ impl Game {
             if measure_text(l, None, FONT, 1.0).width <= sw - 2.0 * pad {
                 lines.push((l.clone(), col));
             } else {
-                for w in wrap_text(l, FONT, sw - 2.0 * pad) {
+                for w in super::text::wrap(l, FONT as f32, sw - 2.0 * pad) {
                     lines.push((w, col));
                 }
             }

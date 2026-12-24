@@ -450,12 +450,12 @@ impl Assets {
         let ts = crate::project::TILE_SIZE as f32;
         let mut errors = Vec::new();
         let mut watch = crate::perf::Watch::start();
-        let threads = loading::threads_now();
+        let threads = crate::threads::threads_now();
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
         let textured: Vec<&crate::ground::MaterialDef> = project.db.materials.iter().filter(|d| !d.texture.is_empty()).collect();
-        let decoded = loading::run_side_by_side(&textured, threads, &|def| {
+        let decoded = crate::threads::run_side_by_side(&textured, threads, &|def| {
             let mut errors = Vec::new();
             let image = load_image(project, &def.texture, &mut errors);
             let (fw, fh) = def.frame_size(image.width as u32, image.height as u32);
@@ -475,7 +475,7 @@ impl Assets {
         }
         // Their second textures and detail pictures, each file once.
         let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail, &d.wall_texture]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-        let decoded = loading::run_side_by_side(&extra_files, threads, &|file| {
+        let decoded = crate::threads::run_side_by_side(&extra_files, threads, &|file| {
             let mut errors = Vec::new();
             (load_image(project, file, &mut errors), errors)
         });
@@ -506,7 +506,7 @@ impl Assets {
         };
         let asked = keeps.is_some() && loading::only_asked();
         watch.step("load", "sheets_sorted", &format!("map={} later={}", follows.len(), later.len()));
-        let decoded = loading::run_side_by_side(&project.db.textures, threads, &|def| match shared_picture(project, def).or_else(|| (asked && keep_of(&def.id) == Keep::Size).then(|| waiting_picture(project, def, follows.get(&def.id).copied())).flatten()) {
+        let decoded = crate::threads::run_side_by_side(&project.db.textures, threads, &|def| match shared_picture(project, def).or_else(|| (asked && keep_of(&def.id) == Keep::Size).then(|| waiting_picture(project, def, follows.get(&def.id).copied())).flatten()) {
             Some(p) => (Ok(p), None),
             None => {
                 let image = decode_image(project, &def.image);
@@ -558,7 +558,7 @@ impl Assets {
     /// it is.
     pub fn load_icons(&mut self, project: &Project) {
         let mut errors = Vec::new();
-        self.icons = icons::Icons::load(project, loading::threads_now(), true, &mut errors);
+        self.icons = icons::Icons::load(project, crate::threads::threads_now(), true, &mut errors);
         for e in &errors {
             eprintln!("[assets] {e}");
         }
@@ -1501,12 +1501,6 @@ pub fn camera_view(cam: &Camera2D) -> Rect {
         hi = hi.max(p);
     }
     Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
-}
-
-/// Wraps `text` to `max_w` pixels for `draw_text` (measured in the current font role's font; at
-/// spaces, and between Chinese and Japanese characters: `runtime::text::wrap`).
-pub fn wrap_text(text: &str, font_size: u16, max_w: f32) -> Vec<String> {
-    crate::runtime::text::wrap(text, font_size as f32, max_w)
 }
 
 /// How high (world pixels at 32 px tiles) someone lying in a bed is drawn above the floor.

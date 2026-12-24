@@ -452,7 +452,7 @@ impl Game {
             draw_text(&d.name, f.x + 10.0, f.y + 22.0, 21.0, skin::highlight());
             // One line of the description (content: translated already); a longer one scrolls.
             let panel = Rect::new(f.x, f.y + 26.0, f.w, 22.0);
-            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &super::hints::expand_keys(&d.description), 17.0, 17.0, skin::dim());
+            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &crate::keys::expand_keys(&d.description), 17.0, 17.0, skin::dim());
         }
         if let Some((text, ok, t)) = &self.crafting.msg {
             let age = (get_time() - t) as f32;

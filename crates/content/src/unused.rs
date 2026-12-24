@@ -173,7 +173,7 @@ fn candidates(db: &Database) -> Result<Vec<Candidate>> {
         out.push(Candidate { kind, id: id.to_string(), strings, playable, tool, fits });
     };
     for d in &db.models {
-        add(RefKind::Model, &d.id, ron_text(d)?, d.playable || d.id == rustpg_engine::render::model::MANNEQUIN, d.part.as_ref().map(|p| p.fits.clone()));
+        add(RefKind::Model, &d.id, ron_text(d)?, d.playable || d.id == rustpg_engine::model::MANNEQUIN, d.part.as_ref().map(|p| p.fits.clone()));
     }
     for d in &db.textures {
         add(RefKind::Texture, &d.id, ron_text(d)?, d.kind == rustpg_engine::defs::TextureKind::Emotions, None);
@@ -385,7 +385,7 @@ pub fn delete(project: &mut Project, unused: &Unused, defs: &BTreeSet<(RefKind, 
         let p = project.root.join(rel);
         cleaned.bytes += std::fs::metadata(&p).map_or(0, |m| m.len());
         std::fs::remove_file(&p).with_context(|| format!("deleting {rel}"))?;
-        rustpg_engine::render::shared::forget(&p);
+        rustpg_engine::sys::file_changed(&p);
     }
     Ok(cleaned)
 }

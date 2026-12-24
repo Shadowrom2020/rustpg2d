@@ -205,7 +205,7 @@ impl Game {
                 prep.texturing = std::thread::Builder::new()
                     .name("rustpg-arrival-textures".into())
                     .spawn(move || {
-                        let made = render::loading::run_side_by_side(&jobs, render::loading::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
+                        let made = crate::threads::run_side_by_side(&jobs, crate::threads::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
                         made.into_iter().flatten().collect()
                     })
                     .ok();
@@ -363,7 +363,7 @@ impl Game {
         let jobs = self.assets.models.texture_jobs(&self.project.db, &self.figure_looks(&self.loaded.map), &[]);
         if !jobs.is_empty() {
             let jobs: Vec<std::sync::Mutex<Option<render::model::TextureJob>>> = jobs.into_iter().map(|j| std::sync::Mutex::new(Some(j))).collect();
-            let made = render::loading::run_side_by_side(&jobs, render::loading::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
+            let made = crate::threads::run_side_by_side(&jobs, crate::threads::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
             for t in made.into_iter().flatten() {
                 self.assets.models.adopt_texture(t);
             }

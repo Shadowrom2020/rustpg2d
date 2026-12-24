@@ -3638,13 +3638,13 @@ returning when it is open. What is drawn over what is a second list in `draw`, a
 place in the chain.
 *Change:* an enum `Screen` with the order, and for each: is it open, update, draw, what goes on beneath. The three lists become
 loops over it. *Risk:* the order is behaviour; a unit test that pins today's order before the change, and the play tests of the windows.
-*Resolved (2026-12-25):* `runtime/screens.rs`, one entry a screen (§4: twenty that stop the world, the console among them, and seven
+*Resolved (2026-12-24):* `runtime/screens.rs`, one entry a screen (§4: twenty that stop the world, the console among them, and seven
 windows of play); not three lists but twelve were kept by hand, and read it now. `screens_tests.rs` was written first, on the code as it was, and passed
 unchanged after. One thing it showed was mended: the timers counted on under the pause menu, against the manual. Left as they were:
 timers count on under every other screen but a dialog; move routes and a fight's rounds' time go on
 beneath them too; the formation window doesn't keep the HUD over a map change's black as the other windows do; plugins' exploring keys count
 under the chasm's menu, as no other choice lets them.
-*Mended (2026-12-26):* by four rules the maintainer agreed to. The world's time stands under all 27 (`Game::time_stands`; the
+*Mended (2026-12-24):* by four rules the maintainer agreed to. The world's time stands under all 27 (`Game::time_stands`; the
 clock did not under the seven windows of play either, and an event that would wait for it for ever goes on). One order: the list
 goes from the topmost down, asked so and drawn backwards, and `update_screens` ends at an open window of play. The chasm's menu
 shuts out the exploring keys. The formation window keeps the HUD, and `update_crafting_ui` is told when it or a member's window
@@ -3719,7 +3719,7 @@ them; making them private to `loading.rs` needs new functions there, not a move.
 | `render/water.rs` (2,295) | the field's making (`Grid`, `Made`, `Sampling`) apart from its drawing |
 | `studio/src/form.rs` (2,215) | the pickers and the combo of variants apart from the rows |
 
-*The engine's rows done (2026-12-25):* moves only, every line as it was, every path outside as before (lines with tests). Open: `studio/src/form.rs`.
+*The engine's rows done (2026-12-24):* moves only, every line as it was, every path outside as before (lines with tests). Open: `studio/src/form.rs`.
 - `defs.rs` (4,018) is `defs/`: `mod.rs` (154: lights, sounds), `items.rs` (900), `props.rs` (981), `buildings.rs` (227), `characters.rs` (224), `models.rs`
   (508), `textures.rs` (165), `shops.rs` (210, with loot), `database.rs` (728).
 - `render/scene3d.rs` (3,720) is `render/scene3d/`: `mod.rs` (769), `capture.rs` (487), `finish.rs` (1,007), `cover.rs` (427), `sky.rs` (190), `pictures.rs` (141),
@@ -3730,7 +3730,7 @@ them; making them private to `loading.rs` needs new functions there, not a move.
   (1,006). The rules have no unit tests yet.
 - `render/water.rs` (2,492) is `render/water/`: `mod.rs` (350: the field on the card, the frame's numbers), `making.rs` (1,431), `tests.rs` (719).
 
-*`mapview.rs` done (2026-12-25).* Every line moved as it was, blocks of `impl MapView`: `studio/src/mapview.rs` (5,693 lines,
+*`mapview.rs` done (2026-12-24).* Every line moved as it was, blocks of `impl MapView`: `studio/src/mapview.rs` (5,693 lines,
 4,470 without tests) is the folder `mapview/` (5,899 and 4,616): `mod.rs` (888 lines, 696 without tests: the struct, `Tool`, `Drag`, `Ask`, `Parts`, `show`, the
 camera, what is under a point), `draw.rs` (937, 868), `input.rs` (906, 785: `input_frame`, `keys`, the right button's menu), `inspector.rs` (949, 667),
 `outliner.rs` (514, 353), `panels.rs` (444, 293), `along.rs` (392, 217), `bar.rs` (316, 253), `press.rs` (247: what a press places, builds or paints),
@@ -3758,7 +3758,7 @@ runs (§5); each play test needs its own process (A12).
 `frame` and taken out at its end, as `gfx::with_screen` does with a view. The drawing functions keep their signatures. The dice
 become a field. *Risk:* a path that draws outside `frame` (the editor's previews) misses its look; `screen_*.png` and
 `dialogpreview::tests` catch those.
-*Resolved (2026-12-25):* `runtime/look.rs` (§4, *A game's own*): `Look` (skin with its colour names, fonts, language, units, contrast,
+*Resolved (2026-12-24):* `runtime/look.rs` (§4, *A game's own*): `Look` (skin with its colour names, fonts, language, units, contrast,
 the text's size), `keys::Keys` (the player's bindings, the plugins' keys and the player's choice of them), the dice, and with
 them gfx's random numbers (one generator for the process until then) and the swing of the figures' cloth (kept by who wears it: two
 games' heroes shared it). Every public function of `Game` that may ask for them puts them in place and takes them out; `Game::put_in_place` does
@@ -3781,7 +3781,7 @@ constants and lights from `render`; `library.rs` (five times) and `unused.rs` ca
 *Change:* key names and bindings into a module `keys.rs` below both; `render::loading`'s thread helpers into `threads.rs`; the view's
 constants (`iso::HEIGHT` and its like) into `grid.rs`; `forget` into `sys.rs` as "this file changed", to which the shared pictures
 listen. *Risk:* low, the compiler finds them.
-*Resolved (2026-12-25):* as proposed, and three more of the kind: `Light`, `daylight` and `is_night` (buildings, decks, scripts) are
+*Resolved (2026-12-24):* as proposed, and three more of the kind: `Light`, `daylight` and `is_night` (buildings, decks, scripts) are
 `light.rs`, the mannequin's id (the unused assets) is `model.rs`'s, `render::wrap_text`, which only passed on to `runtime::text`, is gone.
 The whole keyboard is `keys.rs` (scripts ask whether a plugin's key is held); `runtime/input.rs` has the mouse and typed text and hands
 the keys on to the runtime. `forget` is `sys::file_changed`, heard by `sys::changes_of`.
@@ -3805,7 +3805,7 @@ game collects, and not the `[events]` or `[travel]` line that explains a silent 
 *Change:* `perf.rs` has a neighbour `say.rs`: `say!(Events, "…")` prints as today, keeps the last few hundred lines with their
 kind, and the Play tab lists them (with the place, where known). The game writes them beside its saves. *Risk:* low; the smoke run greps some lines, so the
 text stays.
-*Resolved (2026-12-26):* `say.rs` (§4, *Messages*): the engine's 223 prints, `gfx`'s 11, `editor-core`'s 29, the editor window's 10,
+*Resolved (2026-12-24):* `say.rs` (§4, *Messages*): the engine's 223 prints, `gfx`'s 11, `editor-core`'s 29, the editor window's 10,
 `content`'s 2 and the runner's one are `say!` (in `gfx` `logging::warn!`) with the text they had; a game keeps its last 400 with kind, play time, map, thing
 and script function, also those of its loading threads; `status` counts them (`said=`), the autoplay's `said` prints them. The
 Play tab lists them (*Messages*) and the runner writes them to `log.txt` beside the saves, with a panic's message. Test `every_message_is_said`

@@ -322,7 +322,7 @@ a list the maintainer reads and decides on (what is mended in this release, what
 is). The later items are built from those decisions, so their *Design* blocks are filled in then. Engine and editor changes
 are this release's whole point: the maintainer's go-ahead is given per list, not per line.
 
-- [~] The architecture, revised — `feature/architecture-review`
+- [x] The architecture, revised — `feature/architecture-review`
 
   **Goal.** Know what the engine and the editor are today, against what `Documentation/architecture.md` says they are, and
   decide what their shape should be for 1.0.0.
@@ -344,7 +344,10 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **Verify.** The maintainer has read the review and marked each finding: now, backlog, or leave.
 
-- [ ] The complete test — `feature/complete-test`
+  **So far (2026-12-24).** The review is written (`Documentation/architecture.md`, *Review for 0.45.0*, with the target
+  picture); what became of each finding stands there and under *Technical debt* below.
+
+- [~] The complete test — `feature/complete-test`
 
   **Goal.** Everything the engine and the editor can do, tried once on purpose, and a map of what no test covers.
 
@@ -366,7 +369,12 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   **Verify.** The coverage map and the list of findings exist; the scripted playthrough is kept as a script that runs
   again (`scripts/`), so the next release can repeat it.
 
-- [ ] Weak spots — `feature/weak-spots`
+  **So far (2026-12-24).** Done: the playthrough (`scripts/playthrough/`), the editor walk (`scripts/editor-walk/`), both
+  with their findings (G1 to G28, E1 to E21) and hooks (H1 to H8) mended, and the coverage map
+  (`Documentation/dev/test-coverage.md`). Left: the long runs (`RUSTPG_PERF`, the stress project), and the exports for
+  Windows and macOS run on their platforms (`Documentation/dev/complete-test-editor.md`, *Exports*).
+
+- [~] Weak spots — `feature/weak-spots`
 
   **Goal.** Find where the game or the editor breaks, hangs, loses data or says nothing when something is wrong.
 
@@ -389,7 +397,34 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **Verify.** A test for each mended spot that fails without the mend.
 
-- [ ] Technical debt — `feature/tech-debt` (several branches: one per decided part)
+  **So far (2026-12-24).** The complete test's findings are mended. Open, found since (the grouping is a proposal):
+
+  *Plainly faults (to be fixed):*
+  - `sys::write` leaves a visible `<name>.tmp` beside the target when writing fails or is cut off.
+  - The Generate art page writes the API key file first and narrows its permissions afterwards.
+  - Adding library assets with *Keep* does not leave out the materials, fonts, models, scatter sets, skins and common
+    events the project has already (`Bundle::add_missing`).
+  - Typing a save's name adds to the default name instead of replacing it.
+  - A fall outside a fight hurts only the hero (Reverse Gravity with party members).
+  - Poison damage outside fights ignores a party member's resistances from buffs (`poison_damage`).
+  - The manual says in one place that a party member's temporary hit points last only for the fight
+    (`09-gameplay.md`), in others that they stay.
+  - A packed game's window title is probably "R(ust)PG": `window_conf` reads `project.ron` from the disk (read in the
+    code, not run).
+  - The `.rpgproject` file packs the working copy's `saves/` (all but the log).
+  - On the title screen nothing runs after a *Wait*.
+
+  *Choices for the maintainer:*
+  - The figure cards of the character workshop show no ids.
+  - A scroll hint touches the scroll bar (seen; not checked again).
+  - Warding Bond stays when its caster is at 0 hit points or more than 60 ft away (the damage is no longer shared at 0).
+  - Polymorph uses the beast's hit points where the SRD 5.2.1 gives temporary hit points.
+  - A scene's second line waits for the walk to end (seen; not checked again).
+  - In a fight a move route's waits and jumps run on real time (its steps and a patrol's pauses on the rounds' time).
+  - The rogue shows three features of level 3 as "not played out" (Steady Aim, Fast Hands, Second-Story Work).
+  - The editor's map view draws with the device's default graphics options.
+
+- [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
 
   **Goal.** Pay what the reviews found: the code easier to change, the same behaviour.
 
@@ -414,6 +449,33 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **Verify.** The whole test suite and the scripted playthrough of *The complete test* pass before and after each part;
   the kept pictures do not change; frame times and loading times measured with `scripts/perf/measure.sh` before and after.
+
+  **So far (2026-12-24).** Of the review's findings A1 to A3, A5 to A15 and A18 to A24 are done (A5, A6 and A23 with the
+  save's new layout were the one format break), A4 in its steps 1 to 6 and A16 in all its files but `studio/src/form.rs`;
+  the screens have one order and four rules (A11). Open: the rest of A4's step 7 (in work), A16's `form.rs`, A17, A25
+  and A26. Also noted (the grouping is a proposal):
+
+  *Plainly faults (to be fixed):*
+  - Doc comments that carry a neighbour's sentence, among them `set_language`, `Shell::play_asked`, `browser_scripts` and
+    `graph_word`.
+  - A doubled sentence in `Documentation/architecture.md` (§4, *Loading and threads*: "Each `Models` question…").
+  - `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit".
+  - The engine's `build.rs` fingerprints only the engine's `.rs` and `.wgsl` files: not `gfx`, not the `.ron` files.
+  - The test `project_files_are_written_whole` does not see a test module written `pub(crate) mod`.
+
+  *Choices for the maintainer:*
+  - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
+  - `food_tests` stands in `runtime/mod.rs`, away from what it tests.
+  - The shaders repeat `VertexOutput`.
+  - A15: `Models`' `loaded` and `items` maps are not private.
+  - `execute`, `Game::new` and `Game::update` are very long functions.
+  - The ground materials' pictures are decoded at every start.
+  - `Blow::by_player` and `by_npc` are never set.
+  - `StructureDef::capture` and `place` (`structure.rs`) and `plugins::install`, `install_from` and `remove` have no caller
+    in the game (they could live in `crates/content`; A9 says why `structure.rs` stayed).
+  - The character creator's rules have no unit tests.
+  - The twenty tests `Documentation/dev/test-coverage.md` proposes, first: a fight through its menu, every unused action
+    from one test map, every uncalled script function.
 
 ## 0.46.0 — Learning
 
@@ -683,12 +745,8 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   for outside agents exists.
 - **Linked structures** (left out of 0.36): placed copies of a structure that follow when the
   structure changes. Structures are stamps today; this needs the map to remember what was placed.
-- **World units in tiles or feet** (a proposal of 0.37's smooth renderer, which kept the world
-  pixel, 32 to a tile, as the unit: `Documentation/architecture.md` §4): positions, hitboxes,
-  building measures, light offsets and the script API counted in tiles or feet. It changes every
-  stored number of maps, definitions and saves, and 0.35's files in
-  `crates/engine/tests/fixtures/` would load with wrong sizes: it needs the user's word on the
-  fixtures, and would have to come before 1.0.0's format freeze.
+- **World units in tiles or feet:** not done: sizes stay in world pixels (the maintainer, 2026-12-24). It was a proposal of
+  0.37's smooth renderer (`Documentation/architecture.md` §4).
 - **Consoles:** not supported (the Steam Deck counts as one): the engine is mouse and keyboard only (the user, 2026-12-01).
 - **Visible quivers** (what is left of *Visible helmets, hats, backpacks and quivers*, moved from
   0.20.0): helmets, hats and armour show as the figure's pieces (`ItemDef.wear`), backpacks on the

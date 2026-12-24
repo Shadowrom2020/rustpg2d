@@ -4,7 +4,7 @@
 //!
 //! **What goes on beneath a screen.** One that stops the world ([`Asked::Stopping`]) ends the frame's update where it is
 //! asked: what [`Game::update`] does before that goes on (the sounds and the music, screen shake, the pictures and move
-//! routes of events, the camera, the timers of scripts, rolls and captions said), what
+//! routes of events, the camera, the timers of scripts (not under [`Rule::TimersWait`]), rolls and captions said), what
 //! comes after it stands (the play time, the clock, events, the UI's messages, everybody in the world). Under a window of
 //! play ([`Asked::InPlay`]) the frame goes on: the play time, the clock and the events run, the world's people stand still
 //! while [`Rule::StopsPlay`] says so.
@@ -99,6 +99,8 @@ pub(super) enum Rule {
     ClearsView,
     /// Not drawn while a screen with [`Rule::ClearsView`] is open.
     StepsAside,
+    /// The timers of scripts and events stand still, and what a fight's rounds gave the world waits with them.
+    TimersWait,
 }
 
 /// A screen's entry.
@@ -197,7 +199,7 @@ screens! {
     /// Text rolling up the screen (over the title screen too).
     ScrollText: Entry { open: Game::scroll_open, asked: Stopping(|g, f| g.update_scroll_text(f.dt)), layer: Layer::Roll, draw: |g| g.draw_scroll_text(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
     /// The pause menu, the title screen, the defeat menu.
-    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
+    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait, TimersWait] },
     /// The travel screen of a world map (a journey loaded with a game opens it).
     Travel: Entry { open: Game::travel_open, asked: Stopping(|g, f| g.update_travel(f.dt)), layer: Layer::Journey, draw: |g| g.draw_travel(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// The map (M).

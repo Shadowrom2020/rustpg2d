@@ -41,6 +41,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - A member's blow lands, and its shot leaves its hand, at the moment of the swing it is drawn with (a bow's owner striking
     in melee, a thrown weapon).
   - A spell that ends takes its effects from party members on another map too.
+- **Timers stand still under the pause menu**, as the manual says: until now a *Start timer* went on counting while the
+  game was paused, and could run out in it.
 - **What a playthrough of the whole example found:**
   - A game saved on a map whose encounters come back on entering (a cleared rat den) no longer starts the fight again
     when it is loaded: those who stood when it was saved are there, a respawn's countdown goes on.

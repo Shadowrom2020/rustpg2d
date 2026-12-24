@@ -1107,7 +1107,14 @@ impl Game {
         // A fight just over: what its last rounds gave and wasn't played yet, timers take at once
         // (they have no picture to jump); the characters walk on from where they stand. (Spawners
         // count by the clock itself: `update_spawners`.)
-        let (wdt, caught_up) = if self.fight.is_some() { (self.round_clock.take(dt), 0.0) } else { (dt, std::mem::take(&mut self.round_clock.owed)) };
+        // (Under the pause menu nothing of it is taken: the timers stand, and the rounds' time waits for them.)
+        let (wdt, caught_up) = if self.screen_says(Rule::TimersWait) {
+            (0.0, 0.0)
+        } else if self.fight.is_some() {
+            (self.round_clock.take(dt), 0.0)
+        } else {
+            (dt, std::mem::take(&mut self.round_clock.owed))
+        };
         self.update_timers(wdt + caught_up);
         self.show_new_rolls();
         self.update_battle(dt);

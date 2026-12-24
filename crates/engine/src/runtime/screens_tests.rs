@@ -64,7 +64,7 @@ input box     | none      | modal holds road                  | P   | --tb- | ti
 rest          | window    | modal holds road                  | P   | --tb- | title
 level-up      | window    |                                   | P   | --tb- | -
 scroll text   | none      | modal holds road                  | P   | --tb- | title
-menu          | none      | full                              | P   | --tb- | title
+menu          | none      | full                              | P   | ---b- | title
 travel        | window    |                                   |     | --tb- | -
 world map     | window    | full                              |     | --tb- | -
 dialog        | none      | modal holds road                  |     | pc-b- | title

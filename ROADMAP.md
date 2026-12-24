@@ -454,10 +454,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
   `project_files_are_written_whole` with any test module. Also noted (the grouping is a proposal):
 
-  *Decided (the maintainer, 2026-12-24):* the whole figure kit is built again as the last work of this release
-  (`scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models carry it; the kit's manifest has the
-  hashes of every output, so the name changes only with a full build). Before it, the kit's build system is reviewed and
-  improved.
+  *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
+  carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
+  kit's build system is done in this release.
 
   *Choices for the maintainer:*
   - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
@@ -515,6 +514,23 @@ filled in from that choice, and only then is it built.
   **Verify.** The study's list of wrong looks gone, garment by garment, in clips taken by autoplay on the example (the
   village street, a fight, the tavern's seats); frame times with the stress project before and after; the kept pictures
   blessed only after the maintainer has seen them.
+
+- [ ] The figure kit built again — `feature/kit-rebuild` (after *Cloth that moves well*)
+
+  **Goal.** Every figure, garment and clip of the kit built again in one run, once the cloth work has changed what the
+  kit makes (the maintainer's decision of 2026-12-24: one full build, after the cloth, not one for the name alone).
+
+  **Design.**
+  - **Before it:** the review of the kit's build system (0.45.0) is done and its improvements are in: what makes a
+    rebuild repeatable, what is rebuilt, one command with a report at its end, the runbook.
+  - **With it:** the changes the review kept for a full build, the maker's note in the built models ("rustpg2d figure
+    kit" becomes the present name), and whatever the cloth item needs built into the models and clips.
+  - **After it:** the dry run says no asset differs, the kit's test passes, contact sheets of every figure before and
+    after looked at, the example's list and the starter library's history written again.
+
+  **Engine.** None expected (scripts in `scripts/art/kit/`).
+
+  **Verify.** The runbook's checks; the playthrough; the pictures the maintainer has seen.
 
 - [ ] Buildings revised — `feature/buildings-revised` (a look study first)
 

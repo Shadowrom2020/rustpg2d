@@ -640,8 +640,10 @@ impl Game {
         // (Asleep from a poison: the hit wakes it.)
         self.wake_poisoned(Who::of(uid));
         // (A party member's temporary hit points go first, as the hero's, 0.44.)
+        let taken = hit;
         let hit = self.soak_temp_hp(Who::of(uid), hit);
         if hit <= 0 {
+            self.damage_taken(Who::of(uid), taken);
             return;
         }
         let e = &mut self.loaded.entities[i];
@@ -702,6 +704,19 @@ impl Game {
             // (Hurt and sick, a party member as the hero: a contagion's fit.)
             if self.loaded.entities.get(i).is_some_and(|e| e.companion.is_some()) {
                 self.disease_fit(Who::of(uid), &[blow.damage_type]);
+            }
+        }
+        self.damage_taken(who, taken);
+    }
+
+    /// `n` damage of type `t` to `who`, the hero or anyone else on the map, in a fight or not.
+    pub(super) fn hurt_who(&mut self, who: Who, n: i32, t: Option<crate::srd::DamageType>) {
+        match who {
+            Who::HERO => self.hurt_player_by(n, t),
+            _ => {
+                if let Some(i) = self.who_index(who) {
+                    self.strike_entity(i, n, Blow { damage_type: t, ..Default::default() });
+                }
             }
         }
     }
@@ -898,9 +913,11 @@ impl Game {
             }
         }
         // (Temporary hit points go first.)
+        let whole = taken;
         let taken = self.soak_temp_hp(Who::HERO, taken);
         if taken <= 0 {
             self.loaded.entities.hero.invuln = HURT_INVULN;
+            self.damage_taken(Who::HERO, whole);
             return;
         }
         // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
@@ -926,6 +943,7 @@ impl Game {
             // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
             self.disease_fit(Who::HERO, &[damage_type]);
         }
+        self.damage_taken(Who::HERO, whole);
     }
 
     /// The player's HP reached 0: the game-over screen, then the defeat menu.

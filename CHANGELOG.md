@@ -28,6 +28,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   fight did twice its damage to a paralyzed or unconscious character. It does it once now, as in a fight (SRD 5.2.1: an
   attack roll that hits from within 5 feet is critical, nothing else). The script hook `damage` gets `crit` true only for
   attacks.
+- **Being hurt outside a fight breaks concentration too:** the hero or a party member who takes damage while concentrating
+  on a spell (a trap, a fall, a burn, a script) makes the Constitution save, as in a fight: DC 10 or half the damage, at
+  most 30. *Warding Bond* shares the damage with its caster there too. In a fight and outside one the damage counts whole,
+  also what temporary hit points took of it; at 0 hit points the spell ends without a save, and a *Warding Bond* caster
+  who is down takes nothing more.
 - **A beast's shape ends at 0 hit points outside a fight too:** a character *Polymorph* or *Change shape* turned into a
   beast with the beast's hit points died (a party member fell) as the beast when a trap, a burn or a script took them
   outside a fight. It is itself again now and takes the rest of the damage, and the spell is over, as in a fight; only the

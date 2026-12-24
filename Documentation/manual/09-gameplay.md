@@ -1269,7 +1269,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   or loses the attack; attacking ends it), *Protection from Evil and Good* (aberrations,
   celestials, elementals, fey, fiends and undead attack with disadvantage), *Protection from Energy*
   (resistance to fire), *Death Ward* (the first drop to 0 HP leaves 1), *Warding Bond* (+1 AC and
-  saves, resistance to all damage; the caster takes the same damage), *Freedom of Movement* and
+  saves, resistance to all damage; the caster takes the same damage, outside fights too since 0.45), *Freedom of Movement* and
   *Mind Blank* (immunity to conditions: paralyzed and restrained, charmed).
 - **Ending spells**: *Greater Restoration* (charmed, petrified, a level of exhaustion; a *Cure*
   part's new switch), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
@@ -1326,7 +1326,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
-  ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30); a failure ends what the
+  ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30), in a fight and outside one
+  (since 0.45), also when temporary hit points take it; a failure, or falling to 0 hit points, ends what the
   spell gave everyone.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,

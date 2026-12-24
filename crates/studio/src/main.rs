@@ -61,6 +61,7 @@ mod nav;
 mod nodesview;
 mod overview;
 mod packspage;
+mod pagewords;
 mod palette;
 mod pick;
 mod pictures;

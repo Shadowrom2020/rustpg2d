@@ -1,9 +1,9 @@
 //! The script API as the editor and the tools see it: every function the engine registers
-//! (`script.rs`), its parameters with what each expects, and a one-line description. One table
+//! (the files of `script/`), its parameters with what each expects, and a one-line description. One table
 //! feeds the script editor's completion and signature hints, the agent server's API resource,
 //! the renames and the script check (which arguments are ids: [`api_ids`]), the translation
 //! templates (which arguments are texts) and the editor's flag / variable collectors. A test
-//! keeps it complete against `script.rs` and `Documentation/manual/08-scripting.md`.
+//! keeps it complete against `script/` and `Documentation/manual/08-scripting.md`.
 
 use std::sync::LazyLock;
 
@@ -732,7 +732,8 @@ mod tests {
     /// Every function the engine registers for scripts is in the completion table.
     #[test]
     fn api_table_is_complete() {
-        let src = include_str!("script.rs");
+        // (Every file of `script/`: the sections register their own.)
+        let src: String = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/script")).unwrap().map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()).collect();
         let registered: std::collections::BTreeSet<&str> = src.split("register_fn(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
         assert!(registered.len() > 60, "{registered:?}");
         let missing: Vec<&&str> = registered.iter().filter(|n| !API.iter().any(|f| f.name == **n)).collect();

@@ -391,7 +391,12 @@ crates/engine/src/      library: everything shared by game and editor
                         shadow map, gfx::scene::ShadowView); runtime/interiors.rs gathers it for a frame
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs); ActionCtx.subject = who set the event off
                         (Subject::Nobody / Hero / Member(uid), 0.44); speaker.rs (Speaker: a party member as conditions and scripts read it)
-  script.rs             Rhai engine and the script API
+  script/               mod.rs = Rhai engine (ScriptEngine, ScriptCtx, limits) and `register_api`, which calls the script API's
+                        sections: vars.rs (flags, variables, timers, chance), items.rs (items, money, equipment), player.rs (the hero),
+                        dialog.rs (say, ask, barks), entities.rs (placed things by name), party.rs (companions, members), travel.rs
+                        (maps, journeys), scenes.rs (cut-scenes, camera, fades, pictures), windows.rs (script windows, the HUD),
+                        system.rs (sounds, music, saves, plugins), quests.rs, time.rs (clock, weather), rules.rs (checks, damage, conditions), spells.rs,
+                        levels.rs (experience, classes, feats)
   unused.rs             unused assets: models / textures / sounds / materials / fonts nothing names (other defs, config,
                         maps' Meta as RON strings, script + plugin text as substrings; used assets add theirs until
                         stable; playable models, pieces fitting used bodies, mannequin, emotions textures by rule; rig_*

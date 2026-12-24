@@ -72,7 +72,7 @@ level-up      | window    |                                   |     | -------bs 
 heal pick     | window    | hud                               |     | -------bs | -
 orders        | window    | hud                               |     | -------bs | -
 lock menu     | window    |                                   |     | -------bs | -
-chasm menu    | exploring |                                   |     | -------bs | -
+chasm menu    | window    |                                   |     | -------bs | -
 world map     | window    | full                              |     | -------bs | -
 travel        | window    |                                   |     | -------bs | -
 action bar    | window    | modal road                        |     | -------bs | -

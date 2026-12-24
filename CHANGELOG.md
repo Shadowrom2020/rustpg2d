@@ -64,6 +64,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   moved its choice instead of the number, Esc closed it instead of skipping the credits), and lay over the text and the
   picture. A picture shown by an entry of the title screen lies over the title's menu, not behind it. The dark of a night's
   sleep covers an open window. A journey begun from the inventory closes it.
+- **A plugin's keys for exploring don't count while the menu of a chasm is open** (*Jump across*, *Climb out*), as under a lock's
+  menu, the orders and *Heal whom?*; a key that counts *Always* still does.
 - **What a fight's rounds give the world is no longer lost under a window:** the six seconds a round gives timers and the
   people outside the fight were used up while a window was open.
 - **What a playthrough of the whole example found:**

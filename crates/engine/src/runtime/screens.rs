@@ -198,7 +198,7 @@ screens! {
     /// What can be tried on a locked door or chest.
     LockMenu: Entry { open: Game::lock_menu_open, asked: Stopping(|g, _| g.update_lock_menu()), layer: Layer::Choice, draw: |g| g.draw_lock_menu(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// A jump across a chasm, a climb out of one.
-    ChasmMenu: Entry { open: Game::chasm_menu_open, asked: Stopping(|g, _| g.update_chasm_menu()), layer: Layer::Choice, draw: |g| g.draw_chasm_menu(), keys: Keys::AsBefore, rules: &[KeepsKeys] },
+    ChasmMenu: Entry { open: Game::chasm_menu_open, asked: Stopping(|g, _| g.update_chasm_menu()), layer: Layer::Choice, draw: |g| g.draw_chasm_menu(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// The map (M).
     WorldMap: Entry { open: Game::world_map_open, asked: Stopping(|g, f| g.update_world_map(f.dt)), layer: Layer::Map, draw: |g| g.draw_world_map(), keys: Keys::Window, rules: &[ToastsWait, KeepsKeys] },
     /// The party's formation.

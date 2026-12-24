@@ -479,8 +479,11 @@ crates/engine/src/      library: everything shared by game and editor
                         (wait_at, a member the player made who left: own_member_waits), WorldState.own_members = members made in
                         play (the map `@own`, their definitions synced into the db), join_anywhere / join_placed for `join_party`
                         from any map, ask_rejoin, the hooks party_join / party_leave / waiting_talk; status waiting=), turns/ (SRD
-                        turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
-                        opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
+                        turn-based fights: turns/mod.rs = Game.fight = Combat (not saved), whose turn (begin_turn, next_turn, update_turns);
+                        turns/begin.rs = start / join, initiative; turns/ending.rs = the end; turns/walking.rs = the walk with
+                        opportunity attacks, reachable; turns/attack.rs = weapon_spec, attacks, combat_damage; turns/downed.rs = falls,
+                        death saves, combat_heal; turns/command.rs = the autoplay's words and status; turns/asked.rs = the who_* functions
+                        a fight asks of a Who (0.45, A16: until then in mod.rs; who is who is runtime/who.rs); actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
                         (the bar's Class entry, uses in WorldState.spent / Companion.spent, rests), riders, reactions,
                         ClassFx (rage…), ai_class_step; casting.rs = spells (Aim::Cast(spell, slot)); status combat= / death_saves= / resources= / class_fx=,

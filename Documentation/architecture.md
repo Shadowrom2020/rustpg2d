@@ -524,7 +524,7 @@ and `coin_cp`; `Weapon` a `WeaponCategory`, `WeaponProperty`s, versatile dice an
 disadvantage. `srd/equipment.rs` holds the pure rules (`armor_class`, `armor_proficient`,
 `weapon_proficient`, `change`, `format_cp`, the `FOCUS` list); `runtime/equipment.rs` applies them to
 the hero (AC, training, the STR minimum through `hero_speed_ft`, `Training::armor_untrained` and
-`stealth_disadvantage` that `WorldState::check` reads) and `turns/mod.rs` `weapon_spec` builds the
+`stealth_disadvantage` that `WorldState::check` reads) and `turns/attack.rs` `weapon_spec` builds the
 attack (finesse, versatile, reach, thrown, heavy, loading). Money is coins: `WorldState::coins` (the
 project's coin ids by worth, filled when the world is prepared, not saved) lets `money_cp`, `pay_cp`
 (smallest coins first, change back, refused when the change wouldn't fit) and `give_cp` work in
@@ -818,7 +818,7 @@ schedule, activity, patrol, then a wander fallback. The chase AI (`ai.rs`) notic
 character that notices the player or a companion calls `start_combat`.
 
 Damage outside a fight never ends the game by itself (0.42, the SRD 5.2.1's dying): `hurt_player_by` and
-`damage_entity` call `falls_outside_fight` (`turns/mod.rs`) when the hero or a companion reaches 0 HP, which opens a
+`damage_entity` call `falls_outside_fight` (`turns/begin.rs`) when the hero or a companion reaches 0 HP, which opens a
 `Combat` whose order holds only the party (the hero and the companions near, `Side::Party`; no foes, so no *Combat
 start* / *Combat end* triggers): the fight's machinery then rolls the death saves (`Turn::save_due`, one a
 `SAVE_PAUSE` apart so each is seen), takes healing and first aid, and `check_over` ends it when nobody is dying

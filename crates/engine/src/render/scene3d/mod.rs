@@ -336,7 +336,7 @@ struct Entry {
 
 impl Entry {
     /// A still mesh sent to the graphics card.
-    pub(super) fn of(m: model::StillMesh) -> Option<Entry> {
+    fn of(m: model::StillMesh) -> Option<Entry> {
         let bounds = Bounds::of(&m)?;
         let parts = m
             .parts

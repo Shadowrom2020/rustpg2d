@@ -91,7 +91,7 @@ impl Game {
         if self.loaded.chasms.is_empty() {
             return 0.0;
         }
-        if self.world.in_chasm.is_some() && self.player.pos == feet {
+        if self.world.in_chasm.is_some() && self.player().pos == feet {
             return self.chasm_sink(super::turns::Who::Player);
         }
         self.loaded.entities.iter().find(|e| e.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(super::turns::Who::Npc(e.uid)))
@@ -161,7 +161,7 @@ impl Game {
     /// off decks; `/N` the decks of the map when there are any.
     pub(super) fn deck_status(&self) -> String {
         let n = self.loaded.decks.len();
-        match self.loaded.decks.at(self.player.pos) {
+        match self.loaded.decks.at(self.player().pos) {
             Some((_, h)) => format!("{h:.1}/{n}"),
             None if n > 0 => format!("-/{n}"),
             None => "-".to_string(),

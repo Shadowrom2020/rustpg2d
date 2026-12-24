@@ -75,14 +75,14 @@ impl Game {
     /// Whether `w` is on its way to a tile it will reach (`RtEntity::walks`).
     fn route_walking(&self, w: Walker) -> bool {
         match w {
-            Walker::Player => self.player.move_target.is_some(),
+            Walker::Player => self.player().move_target.is_some(),
             Walker::Entity(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.walks() && e.body.move_target.is_some()),
         }
     }
 
     fn walker_body(&mut self, w: Walker) -> Option<&mut Body> {
         match w {
-            Walker::Player => Some(&mut self.player),
+            Walker::Player => Some(self.player_mut()),
             Walker::Entity(uid) => self.loaded.entities.iter_mut().find(|e| e.uid == uid).map(|e| &mut e.body),
         }
     }
@@ -197,7 +197,7 @@ impl Game {
             return false;
         }
         let step = r.steps[r.idx].clone();
-        let player = self.player.pos;
+        let player = self.player().pos;
         match step {
             RouteStep::Move { .. } | RouteStep::Toward { .. } | RouteStep::Away { .. } => {
                 let total = match step {

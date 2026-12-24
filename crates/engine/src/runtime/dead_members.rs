@@ -174,7 +174,7 @@ impl Game {
         if map.is_empty() {
             return None;
         }
-        let (now, facing) = (self.world.total_hours(), self.player.facing);
+        let (now, facing) = (self.world.total_hours(), self.player().facing);
         let uid = self.world.next_corpse_uid(&map);
         let d = self.world.dead.iter_mut().find(|d| d.key() == key)?;
         let mut stacks = std::mem::take(&mut d.things);
@@ -409,7 +409,7 @@ impl Game {
         for (name, hp) in std::mem::take(&mut self.world.revive_asks) {
             match self.world.dead_named(&name).map(DeadMember::key) {
                 Some(key) => {
-                    self.raise_member(&key, hp, self.player.pos);
+                    self.raise_member(&key, hp, self.player().pos);
                 }
                 None => eprintln!("[script] revive: '{name}' is no dead party member"),
             }
@@ -420,7 +420,7 @@ impl Game {
         let Some((keys, hp)) = self.reviving.take() else { return };
         let chosen = self.world.vars.remove(REVIVE_ANSWER).and_then(|k| keys.get(k.max(0) as usize).cloned());
         if let Some(key) = chosen {
-            self.raise_member(&key, hp, self.player.pos);
+            self.raise_member(&key, hp, self.player().pos);
         }
     }
 

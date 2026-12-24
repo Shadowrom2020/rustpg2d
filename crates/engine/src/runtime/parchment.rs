@@ -706,7 +706,7 @@ impl Game {
     pub(super) fn prepare_ink_minimap(&mut self, look: &MapPics) {
         let Some((side, tiles)) = self.minimap_element() else { return };
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
-        let (zoom, _) = mapdraw::minimap_view(side, tiles, self.player.pos / self.ts(), mw, mh, true);
+        let (zoom, _) = mapdraw::minimap_view(side, tiles, self.player().pos / self.ts(), mw, mh, true);
         let name = self.loaded.map.name.clone();
         if self.worldmap.ink_mini.as_ref().is_some_and(|p| p.map == name && p.shown == zoom) {
             return;
@@ -729,7 +729,7 @@ impl Game {
         };
         // The bands round the hero first: the minimap shows as soon as those it shows are whole.
         let t = crate::perf::span("minimap_bands");
-        let whole = self.ink_picture_step(&mut pic, look, super::worldmap::PICTURE_BANDS_A_FRAME, Some(self.player.pos.y / self.ts()));
+        let whole = self.ink_picture_step(&mut pic, look, super::worldmap::PICTURE_BANDS_A_FRAME, Some(self.player().pos.y / self.ts()));
         drop(t);
         if !pic.said_shown && (whole || self.minimap_covered(&pic)) {
             pic.said_shown = true;
@@ -756,7 +756,7 @@ impl Game {
     pub fn minimap_picture_made(&mut self, near: Option<f32>, steps: u32, beside: bool) -> Option<Image> {
         let (side, tiles) = self.minimap_element()?;
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
-        let (zoom, _) = mapdraw::minimap_view(side, tiles, self.player.pos / self.ts(), mw, mh, true);
+        let (zoom, _) = mapdraw::minimap_view(side, tiles, self.player().pos / self.ts(), mw, mh, true);
         let pre = if beside {
             let map = std::mem::replace(&mut self.loaded.map, crate::map::Map::new("", 1, 1));
             self.start_minimap_pre(&map);
@@ -827,7 +827,7 @@ impl Game {
     fn minimap_covered(&self, pic: &InkPicture) -> bool {
         let Some((side, tiles)) = self.minimap_element() else { return pic.done() };
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
-        let (zoom, o) = mapdraw::minimap_view(side, tiles, self.player.pos / self.ts(), mw, mh, true);
+        let (zoom, o) = mapdraw::minimap_view(side, tiles, self.player().pos / self.ts(), mw, mh, true);
         pic.shows(o.y, o.y + side / zoom)
     }
 
@@ -849,7 +849,7 @@ impl Game {
         let inks = inks(look);
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
         let ts = self.ts();
-        let (zoom, o) = mapdraw::minimap_view(r.w, tiles, self.player.pos / ts, mw, mh, true);
+        let (zoom, o) = mapdraw::minimap_view(r.w, tiles, self.player().pos / ts, mw, mh, true);
         let to_screen = |t: Vec2| mapdraw::tile_to_view(t, r.point(), o, zoom);
         let pad = 7.0;
         let outer = Rect::new(r.x - pad, r.y - pad, r.w + 2.0 * pad, r.h + 2.0 * pad);
@@ -872,7 +872,7 @@ impl Game {
                 }
             }
         }
-        let pp = to_screen(self.player.pos / ts);
+        let pp = to_screen(self.player().pos / ts);
         if r.contains(pp) {
             pin(pp, 5.5, inks.red, inks.paper);
         }
@@ -919,7 +919,7 @@ impl Game {
         if let Some((k, _)) = key {
             blocked.push([k.x, k.y, k.w, k.h]);
         }
-        let pp = self.map_to_screen(self.player.pos / ts);
+        let pp = self.map_to_screen(self.player().pos / ts);
         blocked.push([pp.x - 7.0, pp.y - 20.0, 14.0, 22.0]);
         let things = self.worldmap.ink_screen.as_ref().map(|p| p.things.as_slice()).unwrap_or(&[]);
         let footprint = |t: &Thing| {

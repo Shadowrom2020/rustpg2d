@@ -353,9 +353,9 @@ impl Game {
         let spot = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(at, n), n) } else { feet_spot(at, ts) };
         match self.who_index(who) {
             None => {
-                self.player.pos = spot;
-                self.player.move_target = None;
-                self.player.moving = false;
+                self.player_mut().pos = spot;
+                self.player_mut().move_target = None;
+                self.player_mut().moving = false;
                 self.order = None;
                 self.chasms.leap = None;
             }
@@ -537,10 +537,10 @@ impl Game {
         let ts = self.ts();
         match self.who_index(who) {
             None => {
-                let p = self.free_spot(&self.player, feet_spot(to, ts), super::Mover::Player);
-                self.player.pos = if self.fight.is_some() { feet_spot(to, ts) } else { p };
-                self.player.move_target = None;
-                self.zones_inside = self.zones_at(self.player.pos);
+                let p = self.free_spot(self.player(), feet_spot(to, ts), super::Mover::Player);
+                self.player_mut().pos = if self.fight.is_some() { feet_spot(to, ts) } else { p };
+                self.player_mut().move_target = None;
+                self.zones_inside = self.zones_at(self.player().pos);
             }
             Some(i) => {
                 let body = self.loaded.entities[i].body.clone();
@@ -709,9 +709,9 @@ impl Game {
     /// the bottom already, falls (no save: nothing to catch): a flier whose flying ended, one put
     /// there by a script.
     fn over_chasms(&mut self) {
-        if self.game_over.is_none() && !self.in_chasm(Who::Player) && !self.hero_jumping() && self.player.move_target.is_none() && !self.who_flies(Who::Player) {
-            if let Some(c) = self.chasm_under(self.player.pos) {
-                let at = feet_tile(self.player.pos, self.ts());
+        if self.game_over.is_none() && !self.in_chasm(Who::Player) && !self.hero_jumping() && self.player().move_target.is_none() && !self.who_flies(Who::Player) {
+            if let Some(c) = self.chasm_under(self.player().pos) {
+                let at = feet_tile(self.player().pos, self.ts());
                 let rim = self.rim_near(at);
                 self.chasms.last = format!("over:{}", self.who_key(Who::Player));
                 self.fall_into_chasm(Who::Player, rim, at, c);
@@ -895,7 +895,7 @@ impl Game {
         let (u, ts) = (v.upright_scale(), self.ts());
         let (feet, lift) = match self.who_index(who) {
             Some(i) => (self.loaded.entities[i].body.pos, self.entity_lift(&self.loaded.entities[i])),
-            None => (self.player.pos, self.drawn_lift(super::Drawn::Player, self.player.pos)),
+            None => (self.player().pos, self.drawn_lift(super::Drawn::Player, self.player().pos)),
         };
         let n = self.space_n(who).max(1) as f32;
         let s = v.to_screen(feet) - vec2(0.0, lift * crate::render::iso::HEIGHT * u);
@@ -1087,7 +1087,7 @@ impl Game {
                             let e = &self.loaded.entities[i];
                             (self.entity_lift(e), Some(e.appearance.clone()), self.character_gear(self.gear_of(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)))
                         }
-                        None => (self.drawn_lift(super::Drawn::Player, self.player.pos), self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim())),
+                        None => (self.drawn_lift(super::Drawn::Player, self.player().pos), self.player_appearance(), self.player_gear(), (self.player().facing, self.player_anim())),
                     };
                     let low = look.as_ref().and_then(|a| self.model_cell(a, &gear, pose).map(|c| (c.feet.y - c.drawn.bottom()) / c.px.max(1e-3) * self.look_size(a)));
                     format!("lift={lift:.1} pose_low={}", low.map_or("-".into(), |l| format!("{l:.1}")))

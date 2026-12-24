@@ -66,8 +66,8 @@ impl Game {
                 return t;
             }
             let f = match caster {
-                Who::Player => self.player.facing,
-                w => self.who_index(w).map_or(self.player.facing, |i| self.loaded.entities[i].body.facing),
+                Who::Player => self.player().facing,
+                w => self.who_index(w).map_or(self.player().facing, |i| self.loaded.entities[i].body.facing),
             };
             let (dx, dy) = f.dir();
             (t.0 + dx.round() as i32 * 2, t.1 + dy.round() as i32 * 2)
@@ -307,7 +307,7 @@ impl Game {
     fn wall_tiles(&self, caster: Who, at: TilePos, len: i32) -> Vec<TilePos> {
         self.wall_line(caster, at, len)
             .into_iter()
-            .filter(|t| self.who_at(*t).is_none() && feet_tile(self.player.pos, self.ts()) != *t && !self.tile_solid(t.0, t.1))
+            .filter(|t| self.who_at(*t).is_none() && feet_tile(self.player().pos, self.ts()) != *t && !self.tile_solid(t.0, t.1))
             .collect()
     }
 

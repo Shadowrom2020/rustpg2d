@@ -260,7 +260,7 @@ impl Game {
     /// are.
     pub(super) fn place_party(&mut self) {
         if let Some(li) = self.leading_member() {
-            let (at, facing) = (self.player.pos, self.player.facing);
+            let (at, facing) = (self.player().pos, self.player().facing);
             let (body, uid) = (self.loaded.entities[li].body.clone(), self.loaded.entities[li].uid);
             let spot = self.free_spot(&body, at, Mover::Walked(uid));
             let e = &mut self.loaded.entities[li];
@@ -293,7 +293,7 @@ impl Game {
             .enumerate()
             .filter(|(j, e)| e.active && e.kind == crate::entity::EntityKind::Character && !e.away && !order.iter().skip(k).any(|w| *w == Some(*j)))
             .map(|(_, e)| e.body.pos)
-            .chain(hero.then_some(self.player.pos))
+            .chain(hero.then_some(self.player().pos))
             .collect();
         let at = self.tile_spot(goal);
         let fits = |p: Vec2| others.iter().all(|o| o.distance(p) >= APART * ts) && !self.rect_blocked(body.rect_at(p), mover, false);
@@ -323,9 +323,9 @@ impl Game {
     /// The hero (following a member who leads) onto the free spot nearest the `k`-th tile of the order.
     fn place_hero(&mut self, k: usize) {
         let goal = self.place_tile(k);
-        self.player.pos = self.spot_apart(k, goal, &self.player, Mover::Player);
-        self.player.facing = self.walked_body().facing;
-        self.player.moving = false;
+        self.player_mut().pos = self.spot_apart(k, goal, self.player(), Mover::Player);
+        self.player_mut().facing = self.walked_body().facing;
+        self.player_mut().moving = false;
         self.formation.hero = HeroFollow::default();
     }
 
@@ -412,13 +412,13 @@ impl Game {
 
     /// The hero follows the member who leads, to its slot or along the trail (as members do: `companion_step`).
     fn hero_follow(&mut self, dt: f32) {
-        if self.seat.is_some() || self.hero_jumping() || self.player.move_target.is_some() || self.world.in_chasm.is_some() || self.player_stunned() {
+        if self.seat.is_some() || self.hero_jumping() || self.player().move_target.is_some() || self.world.in_chasm.is_some() || self.player_stunned() {
             return;
         }
         let Some(k) = self.formation.order.iter().position(|w| w.is_none()) else { return };
         let ts = self.ts();
         let lead = self.walked_body().pos;
-        if self.player.pos.distance(lead) > CATCH_UP * ts {
+        if self.player().pos.distance(lead) > CATCH_UP * ts {
             self.place_hero(k);
             return;
         }
@@ -427,7 +427,7 @@ impl Game {
         if h.retry > 0.0 {
             h.retry -= dt;
             h.place = Place::Blocked;
-            self.player.moving = false;
+            self.player_mut().moving = false;
             return;
         }
         let (goal, trailing) = self.follow_goal(k);
@@ -437,8 +437,8 @@ impl Game {
             h.walker = Walker::default();
         }
         let mut walker = std::mem::take(&mut h.walker);
-        let far = self.player.pos.distance(self.tile_spot(goal)) > 2.0 * ts;
-        let speed = self.player.speed * self.speed_factor() * if far { 1.5 } else { 1.0 };
+        let far = self.player().pos.distance(self.tile_spot(goal)) > 2.0 * ts;
+        let speed = self.player().speed * self.speed_factor() * if far { 1.5 } else { 1.0 };
         let walked = self.hero_walk_to_tile(goal, &mut walker, speed, dt);
         let still = !self.walked_body().moving;
         let heading = self.party_heading();
@@ -453,7 +453,7 @@ impl Game {
                     h.place = Place::In;
                 }
                 if still {
-                    self.player.facing = Facing::from_vec(heading.0 as f32, heading.1 as f32).unwrap_or(self.player.facing);
+                    self.player_mut().facing = Facing::from_vec(heading.0 as f32, heading.1 as f32).unwrap_or(self.player().facing);
                 }
             }
             Walk::Unreachable | Walk::GaveUp => {

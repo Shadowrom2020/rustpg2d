@@ -282,37 +282,37 @@ impl Game {
     /// hero following the member who leads the party (`formation.rs`). It opens no doors (the leader ahead of it did);
     /// the party's members don't block it.
     pub(super) fn hero_walk_to_tile(&mut self, goal: TilePos, w: &mut Walker, speed: f32, dt: f32) -> Walk {
-        let pos = self.player.pos;
+        let pos = self.player().pos;
         let here = self.tile_of(pos);
         if w.path.is_empty() {
             let at_goal = pos.distance(self.tile_spot(goal)) < 2.0;
             if here == goal && at_goal {
-                self.player.moving = false;
+                self.player_mut().moving = false;
                 *w = Walker::default();
                 return Walk::Arrived;
             }
-            match self.plan_way(self.player.rect(), here, goal, &[], w.avoid) {
+            match self.plan_way(self.player().rect(), here, goal, &[], w.avoid) {
                 Some(path) if path.is_empty() && at_goal => {
-                    self.player.moving = false;
+                    self.player_mut().moving = false;
                     *w = Walker::default();
                     return Walk::Arrived;
                 }
                 Some(path) if path.is_empty() => w.path = vec![goal],
                 Some(path) => w.path = path,
                 None => {
-                    self.player.moving = false;
+                    self.player_mut().moving = false;
                     *w = Walker::default();
                     return Walk::Unreachable;
                 }
             }
         }
-        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), self.player.hitbox);
+        let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), self.player().hitbox);
         let step = (target - pos).clamp_length_max(speed * dt);
-        let new_pos = if step.length() > 0.0 { self.try_move(&self.player, step, Mover::Player, false) } else { pos };
-        self.player.facing = Facing::from_vec(step.x, step.y).unwrap_or(self.player.facing);
-        self.player.pos = new_pos;
-        self.player.moving = new_pos != pos;
-        self.player.animate(dt);
+        let new_pos = if step.length() > 0.0 { self.try_move(self.player(), step, Mover::Player, false) } else { pos };
+        self.player_mut().facing = Facing::from_vec(step.x, step.y).unwrap_or(self.player().facing);
+        self.player_mut().pos = new_pos;
+        self.player_mut().moving = new_pos != pos;
+        self.player_mut().animate(dt);
         if new_pos.distance(target) < 1.0 {
             w.path.remove(0);
             w.stuck = 0.0;

@@ -164,7 +164,7 @@ impl Game {
         // The stroke plays to its end; walking off ends it.
         let moving = match self.stroke.as_ref().and_then(|s| s.by) {
             Some(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.body.moving),
-            None => self.player.moving,
+            None => self.player().moving,
         };
         if let Some(s) = &mut self.stroke {
             s.t += dt;

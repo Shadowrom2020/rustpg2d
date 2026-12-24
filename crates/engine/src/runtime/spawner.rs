@@ -211,7 +211,7 @@ impl Game {
                 continue;
             }
             let pos = self.tile_spot((tx as i32, ty as i32));
-            if pos.distance(self.player.pos) < MIN_PLAYER_DIST * ts {
+            if pos.distance(self.player().pos) < MIN_PLAYER_DIST * ts {
                 continue;
             }
             let uid = self.next_spawn_uid;
@@ -291,7 +291,7 @@ impl Game {
             .entities
             .iter()
             .filter(|e| e.active && e.hostile)
-            .min_by(|a, b| a.body.pos.distance(self.player.pos).total_cmp(&b.body.pos.distance(self.player.pos)))
+            .min_by(|a, b| a.body.pos.distance(self.player().pos).total_cmp(&b.body.pos.distance(self.player().pos)))
             .map(|e| {
                 let t = crate::grid::feet_tile(e.body.pos, ts);
                 (t.0 as f32, t.1 as f32)

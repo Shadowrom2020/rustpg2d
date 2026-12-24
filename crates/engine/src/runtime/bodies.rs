@@ -179,15 +179,15 @@ impl Game {
             e.fall = fall;
         }
         // (Standing up: the fall played back, `RISE_TIME`.)
-        self.player_rise = self.player_rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
+        self.loaded.entities.hero.rise = self.loaded.entities.hero.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
         let dt = if self.held(super::turns::Who::Player) { 0.0 } else { dt * self.hero_fall_speed() };
-        self.player_fall = match (self.player_fall, self.player_down()) {
+        self.loaded.entities.hero.fall = match (self.loaded.entities.hero.fall, self.player_down()) {
             (None, true) => Some(Fall::default()),
             (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),
             (Some(f), false) => {
                 // (Up again: from as far as the fall had come.)
                 let len = self.player_appearance().and_then(|a| self.die_len(&a));
-                self.player_rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
+                self.loaded.entities.hero.rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
                 None
             }
             (None, false) => None,
@@ -201,17 +201,17 @@ impl Game {
             e.fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(e).then(Fall::lying) };
             e.rise = None;
         }
-        self.player_fall = self.player_down().then(Fall::lying);
-        self.player_rise = None;
+        self.loaded.entities.hero.fall = self.player_down().then(Fall::lying);
+        self.loaded.entities.hero.rise = None;
     }
 
     /// The seconds into the hero's `die` clip to draw them at: falling or lying, or standing up again (the clip played
     /// back from as far as the fall had come); None when they stand.
     pub(super) fn player_fall_t(&self) -> Option<f32> {
-        if let Some(f) = self.player_fall {
+        if let Some(f) = self.loaded.entities.hero.fall {
             return Some(f.t);
         }
-        let (t, from) = self.player_rise?;
+        let (t, from) = self.loaded.entities.hero.rise?;
         let len = self.player_appearance().and_then(|a| self.die_len(&a))?;
         Some(rise_time(t, from, len))
     }
@@ -237,7 +237,7 @@ impl Game {
     pub(super) fn fight_wait(&self) -> f32 {
         let entities = self.loaded.entities.iter().filter_map(|e| e.fall.map(|f| (f.t, self.die_len(&e.appearance))));
         // (The hero knocked prone or unconscious: their fall is seen to its end before the next turn.)
-        let hero = match self.player_fall.filter(|_| self.game_over.is_none()) {
+        let hero = match self.loaded.entities.hero.fall.filter(|_| self.game_over.is_none()) {
             Some(f) => wait_left(f.t, self.player_appearance().and_then(|a| self.die_len(&a)), f32::MAX) / self.hero_fall_speed(),
             None => 0.0,
         };
@@ -250,7 +250,7 @@ impl Game {
     /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
     /// [`GAME_OVER_WAIT`] from its start (seconds; 0 without a `die` clip or lying already).
     pub(super) fn game_over_wait(&mut self) -> f32 {
-        let fall = *self.player_fall.get_or_insert_with(Fall::default);
+        let fall = *self.loaded.entities.hero.fall.get_or_insert_with(Fall::default);
         wait_left(fall.t, self.player_appearance().and_then(|a| self.die_len(&a)), GAME_OVER_WAIT)
     }
 
@@ -315,10 +315,10 @@ impl Game {
             }
         };
         let mut out: Vec<String> = Vec::new();
-        if let (Some(f), Some(a)) = (self.player_fall, self.player_appearance()) {
+        if let (Some(f), Some(a)) = (self.loaded.entities.hero.fall, self.player_appearance()) {
             let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
             out.push(format!("player:{}", state(f, self.die_len(&a), self.game_over.is_some(), lying)));
-        } else if let Some((t, _)) = self.player_rise {
+        } else if let Some((t, _)) = self.loaded.entities.hero.rise {
             out.push(format!("player:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
         }
         for e in self.loaded.entities.iter() {

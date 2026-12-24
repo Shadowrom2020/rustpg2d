@@ -125,6 +125,7 @@ mod travel;
 mod roadside;
 mod vehicles;
 mod walking;
+mod who;
 mod waiting;
 mod party_builder;
 pub use roadside::RoadEncounters;
@@ -137,6 +138,7 @@ pub use entermap::Arrival;
 use entermap::{Fade, FADE_TIME};
 mod entity;
 use entity::{Body, FIGHT_WALK, Loaded, RtEntity, step_towards};
+use who::Entities;
 mod execute;
 mod firing;
 pub use firing::{EventAt, EventOwner};
@@ -318,10 +320,6 @@ pub struct Game {
     game_over: Option<f32>,
     /// The option *Keep it* of Heroic Inspiration as the last frame saw it (`inspiration.rs`).
     inspiration_kept: bool,
-    /// The hero fell: prone, unconscious or defeated (`bodies.rs`; not saved).
-    player_fall: Option<bodies::Fall>,
-    /// The hero standing up from lying (`bodies.rs`): seconds since, and the share of the `die` clip it rises from.
-    player_rise: Option<(f32, f32)>,
     /// Short-lived visual effects: (position, age).
     effects: Vec<(Vec2, f32)>,
     projectiles: Vec<Projectile>,
@@ -361,9 +359,6 @@ pub struct Game {
     minigame: Option<minigame::Minigame>,
     /// A picture of *Show image* (not saved).
     image: Option<image::ImageView>,
-    /// The emotion over the player's head.
-    player_emote: Option<emotions::Emote>,
-    player_bark: Option<barks::Bark>,
     last_barks: barks::LastBarks,
     /// Whose portrait the open dialog shows.
     portrait: Option<portraits::Speaker>,
@@ -553,7 +548,6 @@ pub struct Game {
     fullscreen: Option<bool>,
     loaded: Loaded,
     cache: VecDeque<Map>,
-    player: Body,
     zones_inside: HashSet<u32>,
     fade: Fade,
     /// The map entered in the last update lets go of the models the maps left behind in the next
@@ -692,19 +686,7 @@ impl Game {
             Some(c) => (vec2(c.hitbox[0], c.hitbox[1]), c.speed),
             None => (vec2(ts * 0.75, ts * 0.5), 70.0),
         };
-        let player = Body {
-            pos: Vec2::ZERO,
-            facing: Facing::Down,
-            hitbox,
-            speed,
-            moving: false,
-            anim: 0.0,
-            move_target: None,
-            heading: Vec2::ZERO,
-            step_from: Vec2::ZERO,
-            step_half: 0,
-            turned: 0.0,
-        };
+        let hero = RtEntity { name: "player".into(), def: project.config.player.clone(), ..RtEntity::bare(who::HERO_UID, EntityKind::Character, Body::at(Vec2::ZERO, Facing::Down, hitbox, speed)) };
         let languages = crate::lang::offered(&project.root, &project.config);
         let mut game = Game {
             db_original: project.db.clone(),
@@ -744,15 +726,13 @@ impl Game {
             read_back_ready: false,
             after_thumb: None,
             fullscreen: None,
-            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: vec![], tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), chasms: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), bridged: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
+            loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: Entities::new(hero, vec![]), tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), chasms: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), bridged: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
             project,
             assets,
             audio,
             combat,
             game_over: None,
             inspiration_kept: false,
-            player_fall: None,
-            player_rise: None,
             effects: Vec::new(),
             projectiles: Vec::new(),
             shown: Default::default(),
@@ -789,8 +769,6 @@ impl Game {
             ach: Default::default(),
             minigame: None,
             image: None,
-            player_emote: None,
-            player_bark: None,
             last_barks: Default::default(),
             portrait: None,
             seat: None,
@@ -870,7 +848,6 @@ impl Game {
             scripts,
             runner: ActionRunner::default(),
             cache: VecDeque::new(),
-            player,
             zones_inside: HashSet::new(),
             fade: Fade::In { t: FADE_TIME },
             let_go_due: false,
@@ -1109,8 +1086,7 @@ impl Game {
         // (Exhaustion 6 is death however it came: a script's set_exhaustion, a disease, a rage's frenzy. SRD 5.2.1.)
         self.exhaustion_death_check();
         self.inspiration_frame();
-        self.player.track_heading();
-        for e in &mut self.loaded.entities {
+        for e in self.loaded.entities.everyone_mut() {
             e.body.track_heading();
         }
         let t = crate::perf::span("sound");

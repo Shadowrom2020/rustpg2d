@@ -184,20 +184,11 @@ pub(super) struct PlayerCombat {
     /// Seconds until a held E works a tree or rock again (Hold to repeat).
     pub hold_e: f32,
     pub swing: f32,
-    pub invuln: f32,
     /// Sneaking (`stealth.rs`), and the Stealth roll made when it began (enemies' passive
     /// Perception has to reach it).
     pub sneak: bool,
     pub sneak_roll: i32,
-    /// The attack animation: seconds left of it, and how long it lasts (the weapon's cooldown,
-    /// 0.3 to 0.6 s; melee and shots alike).
-    pub strike: f32,
-    pub strike_len: f32,
-    /// A hit in a fight: seconds left of the hero's hurt clip and of the white flash over them (as a character's
-    /// `hurt` and `flash`).
-    pub hurt: f32,
-    pub flash: f32,
-    /// The strike is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
+    /// The attack animation (`RtEntity::strike` of the hero's entity) is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
     pub strike_whole: bool,
     /// Whether the timers ran this frame (the world wasn't held by a menu): the hero blinks after a
     /// hit only while they do, so a menu opened at once (a fall's climb) never holds it unseen.
@@ -215,13 +206,8 @@ impl PlayerCombat {
             cooldown: 0.0,
             swing: 0.0,
             hold_e: 0.0,
-            invuln: 0.0,
             sneak: false,
             sneak_roll: 0,
-            strike: 0.0,
-            strike_len: 0.5,
-            hurt: 0.0,
-            flash: 0.0,
             strike_whole: false,
             ran: false,
             swing_dir: vec2(0.0, 1.0),
@@ -235,7 +221,6 @@ impl PlayerCombat {
     pub fn reset(&mut self) {
         self.cooldown = 0.0;
         self.swing = 0.0;
-        self.invuln = 0.0;
     }
 }
 
@@ -306,6 +291,7 @@ impl Game {
         self.prepare_world();
         self.inv = Default::default();
         self.combat.reset();
+        self.loaded.entities.hero.invuln = 0.0;
         self.fight = None;
         self.runner.clear();
         self.ui = super::Ui::default();
@@ -319,11 +305,8 @@ impl Game {
         let c = &mut self.combat;
         c.cooldown = (c.cooldown - dt).max(0.0);
         c.swing = (c.swing - dt).max(0.0);
-        c.strike = (c.strike - dt).max(0.0);
-        (c.hurt, c.flash) = ((c.hurt - dt).max(0.0), (c.flash - dt).max(0.0));
-        c.invuln = (c.invuln - dt).max(0.0);
         c.ran = true;
-        for e in &mut self.loaded.entities {
+        for e in self.loaded.entities.everyone_mut() {
             e.invuln = (e.invuln - dt).max(0.0);
             e.flash = (e.flash - dt).max(0.0);
             e.hurt = (e.hurt - dt).max(0.0);
@@ -403,10 +386,10 @@ impl Game {
         let weapon = self.attack_weapon();
         let cooldown = weapon.swing_time();
         let ts = self.ts();
-        let center = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        let dir = aim.and_then(|t| (t - center).try_normalize()).unwrap_or_else(|| Vec2::from(self.player.facing.dir()));
+        let center = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0);
+        let dir = aim.and_then(|t| (t - center).try_normalize()).unwrap_or_else(|| Vec2::from(self.player().facing.dir()));
         if let Some(f) = Facing::from_vec(dir.x, dir.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         self.combat.cooldown = cooldown;
         self.start_strike(cooldown);
@@ -557,7 +540,7 @@ impl Game {
                 let e = &self.loaded.entities[i];
                 (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
             }
-            None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
+            None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player().facing, self.player_anim()), self.player().pos),
             None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
         };
         let base = self.deck_height(feet) - self.sunk_at(feet);
@@ -903,7 +886,7 @@ impl Game {
         // (Temporary hit points go first.)
         let taken = self.soak_temp_hp(super::turns::Who::Player, taken);
         if taken <= 0 {
-            self.combat.invuln = HURT_INVULN;
+            self.loaded.entities.hero.invuln = HURT_INVULN;
             return;
         }
         // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
@@ -915,10 +898,10 @@ impl Game {
         }
         self.world.player_hp = Some(hp);
         // (The hero blinks a moment: only the look, it doesn't protect.)
-        self.combat.invuln = HURT_INVULN;
+        self.loaded.entities.hero.invuln = HURT_INVULN;
         self.audio.play(&self.project.config.sfx.hurt);
         self.hurt_feedback();
-        let head = (self.player.pos, self.ts() * 1.1);
+        let head = (self.player().pos, self.ts() * 1.1);
         self.damage_number(head, taken, NumberKind::Hurt);
         if hp == 0 && crate::srd::combat::massive_damage(before, taken, self.player_max_hp()) {
             self.ui.toast(crate::lang::tr_ui("massive damage").into_owned());
@@ -970,7 +953,7 @@ impl Game {
     /// Starts the player's attack animation for a weapon with `cooldown` seconds between attacks.
     pub(super) fn start_strike(&mut self, cooldown: f32) {
         let len = cooldown.clamp(0.3, 0.6);
-        (self.combat.strike, self.combat.strike_len, self.combat.strike_whole) = (len, len, false);
+        (self.loaded.entities.hero.strike, self.loaded.entities.hero.strike_len, self.combat.strike_whole) = (len, len, false);
     }
 
     /// Starts `who`'s attack animation for an attack roll in a fight (once): its whole clip, the blow at the clip's
@@ -994,7 +977,7 @@ impl Game {
     /// `shown.rs`); it stands in its fighting stance meanwhile.
     pub(super) fn stop_fight_strike(&mut self, who: super::turns::Who) {
         match self.who_index(who) {
-            None if who == super::turns::Who::Player => (self.combat.strike, self.combat.strike_whole) = (0.0, false),
+            None if who == super::turns::Who::Player => (self.loaded.entities.hero.strike, self.combat.strike_whole) = (0.0, false),
             None => {}
             Some(i) => self.loaded.entities[i].strike = 0.0,
         }
@@ -1035,7 +1018,7 @@ impl Game {
                 let e = &self.loaded.entities[i];
                 (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), e.strike_len)
             }
-            None => (self.player_appearance(), self.player_gear(), self.combat.strike_len),
+            None => (self.player_appearance(), self.player_gear(), self.loaded.entities.hero.strike_len),
         };
         let share = look.map_or(crate::defs::DEFAULT_HIT, |a| self.assets.models.hit_share(&self.project.db, &self.look(&a), &gear));
         Some(share * len - (len - left)).filter(|t| *t > 0.0)
@@ -1044,7 +1027,7 @@ impl Game {
     /// Seconds left of `who`'s attack animation.
     pub(super) fn strike_left(&self, who: super::turns::Who) -> f32 {
         match self.who_index(who) {
-            None if who == super::turns::Who::Player => self.combat.strike,
+            None if who == super::turns::Who::Player => self.loaded.entities.hero.strike,
             None => 0.0,
             Some(i) => self.loaded.entities[i].strike,
         }
@@ -1056,7 +1039,7 @@ impl Game {
         let u = self.u();
         // (All of it stands upright at the feet it belongs to: `render::iso`.)
         if self.combat.swing > 0.0 {
-            self.upright(self.player.pos, || self.draw_swing());
+            self.upright(self.player().pos, || self.draw_swing());
         }
         let shown = |e: &super::RtEntity| self.shown_hp(super::turns::Who::Npc(e.uid)).0;
         for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.bar > 0.0 && !e.companion.as_ref().is_some_and(|l| l.down.is_some())) {
@@ -1105,7 +1088,7 @@ impl Game {
             let d = crate::render::iso::world_dir_to_screen(self.combat.swing_dir);
             let base = d.y.atan2(d.x);
             let arc = self.combat.swing_arc.min(1.4);
-            let center = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0 + 2.0 * u);
+            let center = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0 + 2.0 * u);
             let p = 1.0 - self.combat.swing / SWING_TIME;
             let (a0, a1) = (base - arc, base - arc + 2.0 * arc * p);
             let steps = 8;

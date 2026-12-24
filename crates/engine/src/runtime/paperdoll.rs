@@ -138,22 +138,22 @@ impl Game {
         if let Some(s) = self.stroke.as_ref().filter(|s| s.by.is_none()) {
             return s.anim();
         }
-        let c = &self.combat;
-        if c.strike > 0.0 {
-            let p = ((1.0 - c.strike / c.strike_len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16;
+        let e = &self.loaded.entities.hero;
+        if e.strike > 0.0 {
+            let p = ((1.0 - e.strike / e.strike_len.max(0.05)).clamp(0.0, 1.0) * 1000.0) as u16;
             // (In a fight the whole clip, its blow when what it does is shown; outside one the blow lands on the key press.)
-            return if c.strike_whole { Anim::Blow(p) } else { Anim::Strike(p) };
+            return if self.combat.strike_whole { Anim::Blow(p) } else { Anim::Strike(p) };
         }
-        if c.hurt > 0.0 || c.invuln > super::combat::HURT_INVULN - 0.25 {
+        if e.hurt > 0.0 || e.invuln > super::combat::HURT_INVULN - 0.25 {
             return Anim::Hurt;
         }
         // (Sneaking keeps its own clip.)
         let weapon = self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon);
-        let held = || self.player_appearance().and_then(|a| self.held_anim(&a, &self.world.player_carrying, weapon, || self.player_in_combat(), self.player.moving));
-        if let Some(a) = (!(self.player.moving && self.sneaking())).then(held).flatten() {
+        let held = || self.player_appearance().and_then(|a| self.held_anim(&a, &self.world.player_carrying, weapon, || self.player_in_combat(), self.player().moving));
+        if let Some(a) = (!(self.player().moving && self.sneaking())).then(held).flatten() {
             return a;
         }
-        if self.player.moving {
+        if self.player().moving {
             // Sneaking: the model's sneak clip, else the (slowed) walk.
             if self.sneaking() && self.player_appearance().is_some_and(|a| self.has_anim(&a, "sneak")) {
                 return Anim::Extra("sneak", 0);
@@ -162,7 +162,7 @@ impl Game {
             if self.hero_fast_pace() && self.player_appearance().is_some_and(|a| self.has_anim(&a, "run")) {
                 return Anim::Extra("run", 0);
             }
-            Anim::Walking((self.player.anim * 100.0) as u32)
+            Anim::Walking((self.player().anim * 100.0) as u32)
         } else {
             Anim::Idle(Self::breath(0))
         }
@@ -214,9 +214,9 @@ impl Game {
         };
         let anim = self.player_anim();
         let me = self.player_appearance().map_or(String::new(), |a| chosen(&a, &self.player_gear(), anim));
-        let mut out = vec![format!("player:{}{}{}", anim.name(), me, dir(&self.player, anim))];
+        let mut out = vec![format!("player:{}{}{}", anim.name(), me, dir(self.player(), anim))];
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts && e.npc_seat.is_none() {
+            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts && e.npc_seat.is_none() {
                 let anim = self.npc_anim(i);
                 let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.appearance, &gear, anim), dir(&e.body, anim)));
@@ -243,7 +243,7 @@ impl Game {
         let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &seated(self.player_gear(), self.seat.as_ref().map(|s| s.pose)))).into_iter().collect();
         let ts = self.ts();
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player.pos) < 8.0 * ts {
+            if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
                 out.extend(line(who, &e.appearance, &seated(self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()), e.npc_seat.as_ref().map(|s| s.pose))));
             }
@@ -279,14 +279,14 @@ impl Game {
             out
         };
         let mut out = match self.player_appearance() {
-            Some(a) => line("player", &a, &self.player_gear(), (self.player.facing, self.player_anim())),
+            Some(a) => line("player", &a, &self.player_gear(), (self.player().facing, self.player_anim())),
             None => Vec::new(),
         };
         let ts = self.ts();
         // (Near the hero, or near the member walked alone, whom the view follows.)
         let walked = self.walked_body().pos;
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            if e.active && e.kind == crate::entity::EntityKind::Character && (e.body.pos.distance(self.player.pos) < 8.0 * ts || e.body.pos.distance(walked) < 8.0 * ts) {
+            if e.active && e.kind == crate::entity::EntityKind::Character && (e.body.pos.distance(self.player().pos) < 8.0 * ts || e.body.pos.distance(walked) < 8.0 * ts) {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
                 let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));

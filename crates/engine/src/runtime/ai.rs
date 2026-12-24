@@ -198,7 +198,7 @@ impl Game {
             return;
         }
         let (uid, goal) = match to {
-            super::emotions::Who::Player => (None, self.player.pos),
+            super::emotions::Who::Player => (None, self.player().pos),
             super::emotions::Who::Entity(j) if j == i => return,
             super::emotions::Who::Entity(j) => (Some(self.loaded.entities[j].uid), self.loaded.entities[j].body.pos),
         };
@@ -279,12 +279,12 @@ impl Game {
         };
         let notices = |feet: Vec2, mid: Vec2| notices_within(feet, mid, sight * ts);
         let mut seen: Vec<(Foe, Vec2, Vec2)> = Vec::new();
-        let player_mid = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
+        let player_mid = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0);
         // The player and companions only when it is hostile to the player. The player is
         // noticed later while sneaking and in the dark (`stealth.rs`).
         if e.hostile && !charmed {
             if self.notices_hero(i, sight) {
-                seen.push((Foe::Player, self.player.pos, player_mid));
+                seen.push((Foe::Player, self.player().pos, player_mid));
             }
             let walked = self.walked();
             for &c in &look.party {
@@ -311,7 +311,7 @@ impl Game {
         }
         let nearest = seen.into_iter().min_by(|a, b| a.1.distance(pos).total_cmp(&b.1.distance(pos)));
         let sees = nearest.is_some();
-        let (foe, target, target_mid) = nearest.map_or((None, self.player.pos, player_mid), |(f, t, m)| (Some(f), t, m));
+        let (foe, target, target_mid) = nearest.map_or((None, self.player().pos, player_mid), |(f, t, m)| (Some(f), t, m));
         let to = target - pos;
         let dist = to.length();
         let hurt = frightened || (e.max_hp > 0 && flee_below > 0.0 && (e.hp as f32) < flee_below * e.max_hp as f32);
@@ -319,7 +319,7 @@ impl Game {
         // Sent somewhere (*Rush to*): where that one is now.
         let rush = self.loaded.entities[i].ai.rush.map(|(to, left)| {
             let goal = match to {
-                None => Some(self.player.pos),
+                None => Some(self.player().pos),
                 Some(uid) => self.loaded.entities.iter().find(|o| o.uid == uid && o.active).map(|o| o.body.pos),
             };
             (to, left, goal)

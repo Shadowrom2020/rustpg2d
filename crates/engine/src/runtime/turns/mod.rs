@@ -354,7 +354,7 @@ impl Game {
 
     pub(super) fn who_pos(&self, who: Who) -> Vec2 {
         match who {
-            Who::Player => self.player.pos,
+            Who::Player => self.player().pos,
             Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(Vec2::ZERO, |e| e.body.pos),
         }
     }
@@ -543,7 +543,7 @@ impl Game {
         }
         let ts = self.ts();
         // (Near the hero, or near a member walked alone (`walking.rs`): the fight starts where it is.)
-        let (here, walker) = (self.player.pos, self.walked_body().pos);
+        let (here, walker) = (self.player().pos, self.walked_body().pos);
         let near = |p: Vec2| p.distance(here) <= JOIN_TILES * ts || p.distance(walker) <= JOIN_TILES * ts;
         let mut order: Vec<Fighter> = Vec::new();
         let fighter = new_fighter;
@@ -621,15 +621,15 @@ impl Game {
             f.dex = self.who_dex(f.who);
             f.key = self.who_key(f.who);
         }
-        self.player.move_target = None;
-        self.player.moving = false;
+        self.player_mut().move_target = None;
+        self.player_mut().moving = false;
         // (What was clicked before the fight is forgotten: a talk or a walk pending would be carried out after it.)
         self.order = None;
         // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight. At the bottom of a
         // chasm: on its tile there.)
         let at_bottom = self.in_chasm(Who::Player);
-        let p = feet_spot(if at_bottom { feet_tile(self.player.pos, ts) } else { self.open_tile_near(feet_tile(self.player.pos, ts)) }, ts);
-        self.player.pos = p;
+        let p = feet_spot(if at_bottom { feet_tile(self.player().pos, ts) } else { self.open_tile_near(feet_tile(self.player().pos, ts)) }, ts);
+        self.player_mut().pos = p;
         for f in order.iter() {
             if let Some(i) = self.who_index(f.who) {
                 // (A big creature: its feet at the bottom middle of its square.)
@@ -653,7 +653,7 @@ impl Game {
         for f in order.iter_mut().filter(|f| f.who == Who::Player) {
             f.ai = self.hero_ai;
         }
-        let cursor = feet_tile(self.player.pos, self.ts());
+        let cursor = feet_tile(self.player().pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
         Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None }
@@ -670,7 +670,7 @@ impl Game {
         let fresh = self.fight.is_none();
         if fresh {
             let ts = self.ts();
-            let here = self.player.pos;
+            let here = self.player().pos;
             let mut order: Vec<Fighter> = Vec::new();
             if who != Who::Player {
                 order.push(new_fighter(Who::Player, Side::Party, false));
@@ -761,7 +761,7 @@ impl Game {
     /// came running, noticed it late): their initiative puts them at the end of the round.
     fn join_fight(&mut self, aware: bool) -> bool {
         let ts = self.ts();
-        let here = self.player.pos;
+        let here = self.player().pos;
         let new: Vec<usize> = (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
@@ -806,8 +806,8 @@ impl Game {
             return true;
         }
         let e = &self.loaded.entities[i];
-        let eye = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        hero_struck && e.body.pos.distance(self.player.pos) <= super::combat::ATTACK_SIGHT * self.ts() && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
+        let eye = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0);
+        hero_struck && e.body.pos.distance(self.player().pos) <= super::combat::ATTACK_SIGHT * self.ts() && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
     }
 
     /// Strength score of a fighter: the hero's (or its beast shape's), a stat block's.
@@ -1641,7 +1641,7 @@ impl Game {
         let fast = c.fast;
         // Still on the way to the last tile.
         let stepping = match self.who_index(who) {
-            None => self.player.move_target.is_some(),
+            None => self.player().move_target.is_some(),
             Some(i) => self.loaded.entities[i].body.move_target.is_some(),
         };
         if stepping {
@@ -1701,8 +1701,8 @@ impl Game {
         let n = self.space_n(who);
         let to = if n > 1 { self.space_feet(rules::space_anchor(next, n), n) } else { feet_spot(next, ts) };
         match self.who_index(who) {
-            None if fast => self.player.pos = to,
-            None => self.player.move_target = Some(to),
+            None if fast => self.player_mut().pos = to,
+            None => self.player_mut().move_target = Some(to),
             Some(i) => {
                 let e = &mut self.loaded.entities[i];
                 if fast {
@@ -1796,7 +1796,7 @@ impl Game {
         }
         let p = feet_spot(from, self.ts());
         match self.who_index(g) {
-            None => self.player.pos = p,
+            None => self.player_mut().pos = p,
             Some(i) => {
                 self.loaded.entities[i].body.pos = p;
                 self.occupy(i);
@@ -2343,7 +2343,7 @@ impl Game {
         let d = to - from;
         if let Some(f) = Facing::from_vec(d.x, d.y) {
             match self.who_index(who) {
-                None => self.player.facing = f,
+                None => self.player_mut().facing = f,
                 Some(i) => self.loaded.entities[i].body.facing = f,
             }
         }
@@ -3312,7 +3312,7 @@ impl Game {
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen,
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
-        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player) && self.player_rise.is_none()
+        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::Player) && self.loaded.entities.hero.rise.is_none()
     }
 
     /// Autoplay `answer`: a dialog box (a line or a choice) is open.

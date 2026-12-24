@@ -210,7 +210,7 @@ impl Game {
             }
         }
         let ts = self.ts();
-        let me = Rect::new(self.player.pos.x - ts / 2.0, self.player.pos.y - ts * 1.5, ts, ts * 1.5);
+        let me = Rect::new(self.player().pos.x - ts / 2.0, self.player().pos.y - ts * 1.5, ts, ts * 1.5);
         me.contains(w).then(|| pick.choices.iter().position(Option::is_none)).flatten()
     }
 
@@ -515,7 +515,7 @@ impl Game {
         super::hints::draw_hint(HINT, p.x + (p.w - hw) / 2.0, skin::hint_baseline(p.y + p.h), 16.0, skin::dim());
         // The chosen character on the map.
         let pos = match pick.choices[pick.sel] {
-            None => Some(self.player.pos),
+            None => Some(self.player().pos),
             Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map(|e: &RtEntity| e.body.pos),
         };
         if let Some(p) = pos {

@@ -244,7 +244,7 @@ impl Game {
     pub(super) fn refresh_player_size(&mut self) {
         let base = self.project.db.character(&self.project.config.player).map_or(vec2(self.ts() * 0.75, self.ts() * 0.5), |c| vec2(c.hitbox[0], c.hitbox[1]));
         let size = self.player_appearance().map_or(1.0, |a| self.look_size(&a));
-        self.player.hitbox = base * size;
+        self.player_mut().hitbox = base * size;
     }
 
     /// `race=` for `status`: the player's race and its effect, its size category and the traits

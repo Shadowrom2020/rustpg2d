@@ -92,14 +92,14 @@ impl Game {
     pub(super) fn walked_body(&self) -> &Body {
         match self.walked() {
             Some(i) => &self.loaded.entities[i].body,
-            None => &self.player,
+            None => self.player(),
         }
     }
 
     pub(super) fn walked_body_mut(&mut self) -> &mut Body {
         match self.walked() {
             Some(i) => &mut self.loaded.entities[i].body,
-            None => &mut self.player,
+            None => self.player_mut(),
         }
     }
 
@@ -117,8 +117,8 @@ impl Game {
     /// load; a member's by its own speed in feet (its load and conditions counted) against the hero's 30 ft.
     pub(super) fn walked_speed(&self) -> f32 {
         match self.walked() {
-            Some(i) => self.player.speed * self.who_speed(Who::Npc(self.loaded.entities[i].uid)) as f32 / 30.0,
-            None => self.player.speed * self.speed_factor(),
+            Some(i) => self.player().speed * self.who_speed(Who::Npc(self.loaded.entities[i].uid)) as f32 / 30.0,
+            None => self.player().speed * self.speed_factor(),
         }
     }
 

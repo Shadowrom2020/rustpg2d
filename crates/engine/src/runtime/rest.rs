@@ -49,7 +49,7 @@ impl Game {
     /// Why the hero can't rest now (None = they can): enemies close or a fight going on.
     pub(super) fn cant_rest(&self) -> Option<&'static str> {
         let ts = self.ts();
-        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.body.pos.distance(self.player.pos) < 8.0 * ts);
+        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.body.pos.distance(self.player().pos) < 8.0 * ts);
         if danger || self.player_in_combat() {
             Some("You can't rest with enemies nearby.")
         } else {

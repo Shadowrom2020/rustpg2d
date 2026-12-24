@@ -47,7 +47,7 @@ impl Game {
 
     /// Where spells leave the player (about chest height).
     pub(super) fn cast_origin(&self) -> Vec2 {
-        self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0 + 2.0)
+        self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0 + 2.0)
     }
 
     /// Sends an animated sprite from the player to tile point `tile`; `function(x, y)` runs when
@@ -72,7 +72,7 @@ impl Game {
         let origin = self.cast_origin();
         let target = tile * ts;
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         // Drawn from the hero's hand (its way over the ground and so its time as before), down to the
         // ground, or a deck's top, at the target.
@@ -108,7 +108,7 @@ impl Game {
     /// `center` (world pixels).
     pub(super) fn heal_area(&mut self, center: Vec2, radius: f32, amount: i32) {
         let r = radius.max(0.5) * self.ts();
-        if self.player.pos.distance(center) <= r {
+        if self.player().pos.distance(center) <= r {
             self.heal(amount);
         }
         for i in 0..self.loaded.entities.len() {
@@ -128,7 +128,7 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player.pos.x / ts, y: self.player.pos.y / ts, max_hp: self.player_max_hp(), facing: self.player.facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
+        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
             let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
             std::array::from_fn(|k| (max[k], left[k]))
         }, prepared: self.prepared_of(super::turns::Who::Player), preparable: self.preparable(super::turns::Who::Player), prepare_max: self.prepare_max(super::turns::Who::Player) };

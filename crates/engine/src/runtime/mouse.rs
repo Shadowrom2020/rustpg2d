@@ -914,7 +914,7 @@ impl Game {
                         self.attack_at(Some(target));
                     }
                     order.path.clear();
-                    self.player.moving = false;
+                    self.player_mut().moving = false;
                     return Some(Vec2::ZERO);
                 }
             }

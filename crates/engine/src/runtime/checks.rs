@@ -53,7 +53,7 @@ impl Game {
                 }
             }
             // (A member who acts or leads: the hero near it helps with what they are trained in, where nobody else does.)
-            if (mine.is_some() || lead.is_some()) && self.player.pos.distance(at) <= HELP_TILES * ts {
+            if (mine.is_some() || lead.is_some()) && self.player().pos.distance(at) <= HELP_TILES * ts {
                 let hero = self.world.player_name.clone();
                 for id in self.world.proficiencies.iter().filter(|id| crate::srd::abilities::skill(id).is_some() || crate::srd::abilities::tool(id).is_some()) {
                     help.entry(id.clone()).or_insert_with(|| hero.clone());

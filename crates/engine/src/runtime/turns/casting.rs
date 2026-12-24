@@ -939,7 +939,7 @@ impl Game {
     /// chest or gate within two tiles of the hero opens.
     fn knock(&mut self) {
         let ts = self.ts();
-        let p = self.player.pos;
+        let p = self.player().pos;
         let locked = |i: &usize| self.loaded.entities[*i].active && self.active_lock(*i).is_some();
         let chosen = self.knock_target.and_then(|uid| self.uid_index(uid)).filter(locked);
         let near = chosen.or_else(|| {
@@ -1261,7 +1261,7 @@ impl Game {
     pub(in crate::runtime) fn hop_free(&self, t: TilePos) -> bool {
         let ts = self.ts();
         let (w, h) = (self.loaded.map.width as i32, self.loaded.map.height as i32);
-        t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h && !self.tile_blocks_npc(t.0, t.1) && self.who_at(t).is_none() && feet_tile(self.player.pos, ts) != t && !self.loaded.entities.iter().any(|e| e.active && e.solid && feet_tile(e.body.pos, ts) == t)
+        t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h && !self.tile_blocks_npc(t.0, t.1) && self.who_at(t).is_none() && feet_tile(self.player().pos, ts) != t && !self.loaded.entities.iter().any(|e| e.active && e.solid && feet_tile(e.body.pos, ts) == t)
     }
 
     /// The tiles a teleport of `who` with spell `d` may end on in a fight now (the picker's overlay): free ones
@@ -1292,8 +1292,8 @@ impl Game {
             Some(p) => Some(p).filter(|p| free(self, *p)),
             None => {
                 let facing = match caster {
-                    Who::Player => self.player.facing,
-                    w => self.who_index(w).map_or(self.player.facing, |i| self.loaded.entities[i].body.facing),
+                    Who::Player => self.player().facing,
+                    w => self.who_index(w).map_or(self.player().facing, |i| self.loaded.entities[i].body.facing),
                 };
                 let (dx, dy) = facing.dir();
                 (1..=range).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).find(|t| free(self, *t))
@@ -1312,9 +1312,9 @@ impl Game {
         let (old, new) = (self.who_pos(caster), feet_spot(t, ts));
         match self.who_index(caster) {
             None => {
-                self.player.pos = new;
-                self.player.move_target = None;
-                self.player.moving = false;
+                self.player_mut().pos = new;
+                self.player_mut().move_target = None;
+                self.player_mut().moving = false;
             }
             Some(i) => {
                 let e = &mut self.loaded.entities[i];
@@ -1460,9 +1460,9 @@ impl Game {
             let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(last, n), n) } else { feet_spot(last, self.ts()) };
             match self.who_index(who) {
                 None => {
-                    self.player.pos = p;
-                    self.player.move_target = None;
-                    self.player.moving = false;
+                    self.player_mut().pos = p;
+                    self.player_mut().move_target = None;
+                    self.player_mut().moving = false;
                 }
                 Some(i) => {
                     let e = &mut self.loaded.entities[i];

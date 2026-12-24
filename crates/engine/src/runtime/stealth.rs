@@ -57,7 +57,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let me = match self.who_index(who) {
             Some(k) => &self.loaded.entities[k].body,
-            None => &self.player,
+            None => self.player(),
         };
         let ts = self.ts();
         let pos = e.body.pos;
@@ -138,7 +138,7 @@ impl Game {
         if crate::srd::conditions::has(self.who_conditions(who), crate::srd::Condition::Invisible) {
             return 0.0;
         }
-        let feet = self.who_index(who).map_or(self.player.pos, |k| self.loaded.entities[k].body.pos);
+        let feet = self.who_index(who).map_or(self.player().pos, |k| self.loaded.entities[k].body.pos);
         let light = DARK_SIGHT + (1.0 - DARK_SIGHT) * self.light_at_feet(feet);
         (sight * light).max(NEAR_NOTICE.min(sight)) * self.ts()
     }

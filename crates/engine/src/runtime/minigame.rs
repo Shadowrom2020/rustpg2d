@@ -251,7 +251,7 @@ impl Game {
                 // The line and the bobber in front of the player.
                 let cam = self.camera();
                 let ts = self.ts();
-                let me = f.by.and_then(|uid| self.loaded.entities.iter().find(|e| e.uid == uid)).map_or(&self.player, |e| &e.body);
+                let me = f.by.and_then(|uid| self.loaded.entities.iter().find(|e| e.uid == uid)).map_or(self.player(), |e| &e.body);
                 let dir = Vec2::from(me.facing.dir());
                 // From the rod's tip (or the hand when no rod is held; a member's hand).
                 // (The rod's tip and the hand stand with the player: their offsets as the upright
@@ -394,10 +394,10 @@ impl Game {
     fn rod_tip(&self) -> Vec2 {
         // The tip of the rod in the hand, else about where a held rod's tip is.
         let tool = self.player_tool_in_use();
-        let pose = (self.player.facing, self.player_anim());
+        let pose = (self.player().facing, self.player_anim());
         let gear = self.player_gear();
-        let tip = self.player_appearance().zip(tool.as_deref()).and_then(|(a, t)| self.held_tip(&a, self.player.pos, &gear, (pose, gfx::time::get_time() as f32), t));
-        tip.unwrap_or_else(|| super::activities::rod_tip(self.player.pos, self.player.facing, self.ts() / 32.0))
+        let tip = self.player_appearance().zip(tool.as_deref()).and_then(|(a, t)| self.held_tip(&a, self.player().pos, &gear, (pose, gfx::time::get_time() as f32), t));
+        tip.unwrap_or_else(|| super::activities::rod_tip(self.player().pos, self.player().facing, self.ts() / 32.0))
     }
 }
 

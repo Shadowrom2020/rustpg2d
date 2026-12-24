@@ -140,7 +140,7 @@ impl Game {
             }
             Show::HeroHurt => {
                 self.hurt_feedback();
-                (self.combat.hurt, self.combat.flash) = (0.25, super::juice::HIT_FLASH);
+                (self.loaded.entities.hero.hurt, self.loaded.entities.hero.flash) = (0.25, super::juice::HIT_FLASH);
             }
             Show::Burst(at) => self.effects.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),

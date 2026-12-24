@@ -256,9 +256,9 @@ impl Game {
         let origin = self.cast_origin();
         let ts = self.ts();
         // Straight ahead: five tiles in the facing direction.
-        let target = aim.unwrap_or_else(|| origin + Vec2::from(self.player.facing.dir()) * 5.0 * ts);
+        let target = aim.unwrap_or_else(|| origin + Vec2::from(self.player().facing.dir()) * 5.0 * ts);
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         let args = vec![rhai::Dynamic::from((target.x / ts) as f64), rhai::Dynamic::from((target.y / ts) as f64)];
         let actions = self.scripts.call_args(&mut self.world, &script, args, None);
@@ -334,7 +334,7 @@ impl Game {
     /// Damages every character within `radius` tiles of the player (`cast`: the player's spell,
     /// which the characters hurt notice; a scripted blast isn't).
     pub(super) fn damage_around(&mut self, damage: i32, radius: f32, cast: bool, damage_type: Option<crate::srd::DamageType>) {
-        self.damage_at(self.player.pos, damage, radius, cast, damage_type);
+        self.damage_at(self.player().pos, damage, radius, cast, damage_type);
     }
 
     /// Damages every character within `radius` tiles of `center` (world pixels); `cast` = the
@@ -348,7 +348,7 @@ impl Game {
                 e.active && e.hostile && e.max_hp > 0 && e.invuln <= 0.0 && e.body.pos.distance(center) <= radius.max(0.5) * ts
             })
             .collect();
-        let attacker = cast.then_some(self.player.pos);
+        let attacker = cast.then_some(self.player().pos);
         for i in targets {
             self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }

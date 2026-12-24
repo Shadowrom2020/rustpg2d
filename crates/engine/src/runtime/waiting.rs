@@ -201,7 +201,7 @@ impl Game {
                 if !e.active || e.away || e.hidden {
                     (e.active, e.away, e.hidden) = (true, false, false);
                     e.schedule = None;
-                    let spot = self.free_spot(&self.loaded.entities[j].body, self.player.pos, Mover::Npc(self.loaded.entities[j].uid));
+                    let spot = self.free_spot(&self.loaded.entities[j].body, self.player().pos, Mover::Npc(self.loaded.entities[j].uid));
                     let e = &mut self.loaded.entities[j];
                     (e.body.pos, e.home) = (spot, spot);
                     self.occupy(j);
@@ -217,8 +217,8 @@ impl Game {
                     return false;
                 }
                 let w = Waiting { map: map.to_string(), uid, ..Default::default() };
-                let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), self.player.pos) else { return false };
-                let spot = self.free_spot(&rt.body, self.player.pos, Mover::Npc(rt.uid));
+                let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), self.player().pos) else { return false };
+                let spot = self.free_spot(&rt.body, self.player().pos, Mover::Npc(rt.uid));
                 (rt.body.pos, rt.home) = (spot, spot);
                 self.loaded.entities.push(rt);
                 let j = self.loaded.entities.len() - 1;

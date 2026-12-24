@@ -90,7 +90,7 @@ impl Game {
         self.loaded
             .entities
             .iter()
-            .filter(|e| e.active && e.body.pos.distance(self.player.pos) <= reach)
+            .filter(|e| e.active && e.body.pos.distance(self.player().pos) <= reach)
             .filter_map(|e| {
                 let name = if e.name.is_empty() { &e.def } else { &e.name };
                 // A party member with a class: the block fights use (`class-ranger`).

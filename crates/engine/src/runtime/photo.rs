@@ -50,7 +50,7 @@ impl Game {
     }
 
     pub(super) fn start_photo(&mut self) {
-        let center = self.player.pos - vec2(0.0, 8.0);
+        let center = self.player().pos - vec2(0.0, 8.0);
         self.photo = Photo { on: true, center, zoom: 1.0, hour: self.world.hour, last: std::mem::take(&mut self.photo.last), since: SAVED_LINE, ..Default::default() };
     }
 

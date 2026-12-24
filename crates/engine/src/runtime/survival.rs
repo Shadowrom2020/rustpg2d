@@ -98,7 +98,7 @@ impl Game {
             Pace::Slow
         } else if self.hero_fast_pace() {
             Pace::Fast
-        } else if self.player.moving {
+        } else if self.player().moving {
             Pace::Normal
         } else {
             Pace::Still
@@ -115,7 +115,7 @@ impl Game {
 
     /// Whether the hero travels at the fast pace (running): −5 to their passive Perception.
     pub(super) fn hero_fast_pace(&self) -> bool {
-        !self.sneaking() && self.player.moving && super::input::act_down(super::input::Act::Run)
+        !self.sneaking() && self.player().moving && super::input::act_down(super::input::Act::Run)
     }
 
     /// The hero's passive Perception: 10 + Perception (±5 for advantage / disadvantage: dim

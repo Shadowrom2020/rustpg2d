@@ -22,12 +22,12 @@ impl Game {
         // they are (on furniture, in the air or walked by a script, as ever).
         let member = self.walked();
         if member.is_some() {
-            self.player.moving = false;
+            self.player_mut().moving = false;
         }
         // On furniture: stays there (frozen: dialogs) until a key stands the player up.
         if let Some(s) = &self.seat {
             if frozen {
-                (self.player.pos, self.player.moving) = (s.pos, false);
+                (self.player_mut().pos, self.player_mut().moving) = (s.pos, false);
                 return;
             }
             if member.is_none() && self.update_seat(key_consumed) {
@@ -44,15 +44,15 @@ impl Game {
         if self.route_jumping(self.walked_walker()) {
             return;
         }
-        if let Some(target) = self.player.move_target {
-            let speed = if self.fight.is_some() { self.player.speed.max(FIGHT_WALK * ts) } else { self.player.speed };
-            let (pos, done) = step_towards(self.player.pos, target, speed * dt);
-            self.player.facing = Facing::from_vec(target.x - pos.x, target.y - pos.y).unwrap_or(self.player.facing);
-            self.player.pos = pos;
-            self.player.moving = !done;
-            self.player.animate(dt);
+        if let Some(target) = self.player().move_target {
+            let speed = if self.fight.is_some() { self.player().speed.max(FIGHT_WALK * ts) } else { self.player().speed };
+            let (pos, done) = step_towards(self.player().pos, target, speed * dt);
+            self.player_mut().facing = Facing::from_vec(target.x - pos.x, target.y - pos.y).unwrap_or(self.player().facing);
+            self.player_mut().pos = pos;
+            self.player_mut().moving = !done;
+            self.player_mut().animate(dt);
             if done {
-                self.player.move_target = None;
+                self.player_mut().move_target = None;
             }
             // (A member walked alone walks on meanwhile.)
             if member.is_none() {

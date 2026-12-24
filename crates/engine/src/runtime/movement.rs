@@ -212,7 +212,7 @@ impl Game {
         if !map.is_empty() && map != self.loaded.map.name {
             self.transition(map, super::Arrival::Spawn(spawn.to_string()));
         } else if !spawn.is_empty() {
-            let at = self.player.pos;
+            let at = self.player().pos;
             let spot = self.loaded.map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Spawn) && z.name == spawn).map(|z| z.arrival_point(ts)).min_by(|a, b| a.distance_squared(at).total_cmp(&b.distance_squared(at)));
             match spot {
                 Some(p) => self.land_at(p),
@@ -232,10 +232,10 @@ impl Game {
 
     /// Puts the hero down at `pos` on this map (a free spot near it; the zones there don't fire).
     fn land_at(&mut self, pos: Vec2) {
-        self.player.pos = self.free_spot(&self.player, pos, super::Mover::Player);
-        self.player.move_target = None;
+        self.player_mut().pos = self.free_spot(self.player(), pos, super::Mover::Player);
+        self.player_mut().move_target = None;
         self.order = None;
-        self.zones_inside = self.zones_at(self.player.pos);
+        self.zones_inside = self.zones_at(self.player().pos);
         self.place_companions();
     }
 

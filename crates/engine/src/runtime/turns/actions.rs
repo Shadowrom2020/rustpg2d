@@ -711,7 +711,7 @@ impl Game {
         }
         let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(to, n), n) } else { feet_spot(to, self.ts()) };
         match self.who_index(target) {
-            None => self.player.pos = p,
+            None => self.player_mut().pos = p,
             Some(i) => {
                 self.loaded.entities[i].body.pos = p;
                 self.occupy(i);

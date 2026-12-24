@@ -693,7 +693,7 @@ impl ActionHost for Game {
             Action::Move { target, dx, dy } => {
                 let delta = vec2(*dx as f32, *dy as f32) * ts;
                 if target == "player" {
-                    self.player.move_target = Some(self.player.pos + delta);
+                    self.player_mut().move_target = Some(self.player().pos + delta);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     let b = &mut self.loaded.entities[i].body;
                     b.move_target = Some(b.pos + delta);
@@ -702,7 +702,7 @@ impl ActionHost for Game {
             }
             Action::Face { target, facing } => {
                 if target == "player" {
-                    self.player.facing = *facing;
+                    self.player_mut().facing = *facing;
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.loaded.entities[i].body.facing = *facing;
                 }
@@ -733,7 +733,7 @@ impl ActionHost for Game {
 
     fn blocked(&mut self) -> bool {
         // (Only those that really move: a stale target of one away or inactive would hold it for ever.)
-        let walking = self.player.move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
+        let walking = self.player().move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
         if !walking {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();

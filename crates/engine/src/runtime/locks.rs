@@ -45,7 +45,7 @@ impl Game {
         if matches!(lock.on_unlock, OnUnlock::ToState { .. }) && self.closed_solid(i) {
             let r = self.loaded.entities[i].body.rect();
             let uid = self.loaded.entities[i].uid;
-            let blocked = self.player.rect().overlaps(&r)
+            let blocked = self.player().rect().overlaps(&r)
                 || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == crate::entity::EntityKind::Character && e.body.rect().overlaps(&r));
             if blocked {
                 self.ui.toast("Something is in the way.".into());

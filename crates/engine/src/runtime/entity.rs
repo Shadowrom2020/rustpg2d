@@ -31,6 +31,11 @@ pub(super) struct Body {
 }
 
 impl Body {
+    /// Standing at `pos`.
+    pub(super) fn at(pos: Vec2, facing: Facing, hitbox: Vec2, speed: f32) -> Body {
+        Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0, turned: 0.0 }
+    }
+
     /// Advances the walk animation. Wrapped at a whole number of animation cycles (8 frames a
     /// second, up to 8 frames a cycle), so the timer keeps its precision in long sessions.
     pub(super) fn animate(&mut self, dt: f32) {
@@ -103,8 +108,8 @@ pub(super) struct RtEntity {
     /// A line it is saying (`barks.rs`).
     pub(super) bark: Option<Box<barks::Bark>>,
     pub(super) behavior: Behavior,
-    wander_timer: f32,
-    wander_dir: Vec2,
+    pub(super) wander_timer: f32,
+    pub(super) wander_dir: Vec2,
     // Combat (max_hp 0 = can't be damaged: no combatant).
     pub(super) hp: i32,
     pub(super) max_hp: i32,
@@ -213,6 +218,86 @@ pub(super) struct RtEntity {
 }
 
 impl RtEntity {
+    /// An entity with nothing said about it yet but who, what and where it is ([`Game::new_rt_entity`] fills it from its
+    /// definition; the hero's is this one).
+    pub(super) fn bare(uid: u32, kind: EntityKind, body: Body) -> RtEntity {
+        RtEntity {
+            uid,
+            kind,
+            def: String::new(),
+            name: String::new(),
+            home: body.pos,
+            act_facing: body.facing,
+            active: true,
+            hidden: false,
+            solid: false,
+            low: false,
+            flat: false,
+            strike: 0.0,
+            strike_len: 0.5,
+            strike_melee: false,
+            combat_t: 0.0,
+            emote: None,
+            bark: None,
+            behavior: Behavior::Static,
+            wander_timer: 0.0,
+            wander_dir: Vec2::ZERO,
+            hp: 0,
+            max_hp: 0,
+            hostile: false,
+            carrying: String::new(),
+            faction: None,
+            faction_placed: String::new(),
+            faction_set: None,
+            invuln: 0.0,
+            last_hit: 0,
+            portrait: None,
+            changed_at: None,
+            gather: None,
+            planted: None,
+            npc_seat: None,
+            coating: None,
+            visitor: None,
+            activity: None,
+            act_pause: 0.0,
+            act_cycle: 0,
+            work_from: None,
+            act_land: None,
+            item_cd: 0.0,
+            flash: 0.0,
+            hurt: 0.0,
+            bar: 0.0,
+            bar_lag: 0.0,
+            weapon: None,
+            spawned_by: None,
+            shape: None,
+            summon: None,
+            gone: false,
+            count: 1,
+            unlocked: false,
+            obj_hp: None,
+            state: 0,
+            by_hour: false,
+            patrol: None,
+            schedule: None,
+            away: false,
+            companion: None,
+            loot: Vec::new(),
+            light: None,
+            appearance: Default::default(),
+            things: Default::default(),
+            effects: Vec::new(),
+            ai: ai::Ai::default(),
+            knocked_out: false,
+            wakes: None,
+            in_chasm: None,
+            fall: None,
+            rise: None,
+            corpse: None,
+            body,
+        }
+    }
+
     /// Whether `update_entities` moves it this frame: a character that is here and active. Only
     /// such a one gets to its `move_target`; one that is away (indoors on its schedule) or
     /// inactive keeps a target it never reaches, so a cut-scene's wait for the walkers
@@ -232,7 +317,8 @@ pub(super) struct Loaded {
     /// Cells whose tiles stop shots and sight (solid tiles that aren't low; props are in
     /// `occupancy`, see [`Game::blocks_shot`]).
     pub(super) shot: Vec<bool>,
-    pub(super) entities: Vec<RtEntity>,
+    /// The hero and everybody and everything else (`who.rs`).
+    pub(super) entities: Entities,
     /// Lights of light-giving tiles (computed when the map is entered).
     pub(super) tile_lights: Vec<render::lighting::Light>,
     /// The scenery buildings' windows lit from inside at full strength: each one's light and its
@@ -340,82 +426,25 @@ impl Game {
             _ => (0, false),
         };
         let mut rt = RtEntity {
-            uid,
-            kind,
             def: def.to_string(),
             name: name.to_string(),
-            body: Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0, turned: 0.0 },
-            home: pos,
             active,
-            hidden: false,
             solid,
             low,
             flat,
-            strike: 0.0,
-            strike_len: 0.5,
-            strike_melee: false,
-            combat_t: 0.0,
-            emote: None,
-            bark: None,
             behavior,
             wander_timer: rand::gen_range(0.5, 2.0),
-            wander_dir: Vec2::ZERO,
             hp: max_hp,
             max_hp,
             hostile,
-            carrying: String::new(),
             faction: if kind == EntityKind::Character { self.factions.index(&self.project.db.faction_of(def)) } else { None },
-            faction_placed: String::new(),
-            faction_set: None,
-            invuln: 0.0,
-            last_hit: 0,
-            portrait: None,
-            changed_at: None,
-            gather: None,
-            planted: None,
-            npc_seat: None,
-            coating: None,
-            visitor: None,
-            activity: None,
-            act_facing: facing,
-            act_pause: 0.0,
-            act_cycle: 0,
-            work_from: None,
-            act_land: None,
-            item_cd: 0.0,
-            flash: 0.0,
-            hurt: 0.0,
-            bar: 0.0,
-            bar_lag: 0.0,
-            weapon: None,
-            spawned_by: None,
-            shape: None,
-            summon: None,
-            gone: false,
-            count: 1,
-            unlocked: false,
-            obj_hp: None,
-            state: 0,
-            by_hour: false,
-            patrol: None,
-            schedule: None,
-            away: false,
-            companion: None,
             loot: match (kind, self.project.db.character(def)) {
                 (EntityKind::Character, Some(d)) => d.loot.clone(),
                 _ => Vec::new(),
             },
-            light: None,
             appearance: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| d.appearance.clone()).unwrap_or_default(),
             things: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| crate::state::NpcItems { equipment: d.equipment.clone(), inventory: d.inventory.clone() }).unwrap_or_default(),
-            effects: Vec::new(),
-            ai: ai::Ai::default(),
-            knocked_out: false,
-            wakes: None,
-            in_chasm: None,
-            fall: None,
-            rise: None,
-            corpse: None,
+            ..RtEntity::bare(uid, kind, Body::at(pos, facing, hitbox, speed))
         };
         rt.weapon = self.weapon_in(&rt.things.equipment);
         rt

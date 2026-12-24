@@ -418,7 +418,7 @@ impl Game {
     /// Where what `who` drops lands: the tile in front of them if it is free, else at their feet.
     fn drop_position(&self, who: Who) -> Vec2 {
         let ts = self.ts();
-        let body = self.who_index(who).map_or(&self.player, |i| &self.loaded.entities[i].body);
+        let body = self.who_index(who).map_or(self.player(), |i| &self.loaded.entities[i].body);
         let (dx, dy) = body.facing.dir();
         let (tx, ty) = self.tile_of(body.pos + vec2(dx, dy) * ts * 0.9);
         let blocked = self.loaded.entities.iter().any(|e| e.active && e.solid && e.body.rect().contains(vec2((tx as f32 + 0.5) * ts, (ty as f32 + 0.8) * ts)));

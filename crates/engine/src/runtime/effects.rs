@@ -205,7 +205,7 @@ impl Game {
         }
         let hp = (self.hp() - n).max(0);
         self.world.player_hp = Some(hp);
-        let head = (self.player.pos, self.ts() * 1.1);
+        let head = (self.player().pos, self.ts() * 1.1);
         self.damage_number(head, n, super::juice::NumberKind::Hurt);
         if hp == 0 {
             self.player_defeated();
@@ -290,7 +290,7 @@ impl Game {
         if self.world.hero.effects.is_empty() || !conditions::has(&self.world.hero.effects, Condition::Blinded) || self.on_title() {
             return;
         }
-        let c = self.above(self.player.pos, self.player.hitbox.y);
+        let c = self.above(self.player().pos, self.player().hitbox.y);
         let scale = self.view_scale();
         let (r0, r1) = (45.0 * scale, 150.0 * scale);
         let far = (screen_width() + screen_height()) * 2.0;

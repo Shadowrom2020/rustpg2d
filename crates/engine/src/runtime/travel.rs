@@ -184,10 +184,10 @@ impl Game {
             self.world.know_place(world, &at);
             self.world.world_place = Some(WorldPlace { world: world.to_string(), place: at.clone() });
         }
-        // (A walk the player clicked for ends here: leaving the screen doesn't walk back in.)
-        self.player.move_target = None;
-        self.order = None;
         let picture = self.travel.take().and_then(|t| t.picture).filter(|(f, _)| *f == w.picture);
+        // (A walk the player clicked for ends here: leaving the screen doesn't walk back in.)
+        self.player_mut().move_target = None;
+        self.order = None;
         self.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture, cover: Cover::None });
         self.place_unplaced_vehicles();
         self.load_travel_picture();
@@ -483,8 +483,8 @@ impl Game {
         let ts = self.ts();
         let m = &self.loaded.map;
         if let Some(z) = t.exit.and_then(|uid| m.zones.iter().find(|z| z.uid == uid)) {
-            self.player.pos = z.beside_point(m.width, m.height, ts);
-            self.zones_inside = self.zones_at(self.player.pos);
+            self.player_mut().pos = z.beside_point(m.width, m.height, ts);
+            self.zones_inside = self.zones_at(self.player().pos);
         }
     }
 
@@ -1167,7 +1167,7 @@ impl Game {
         }
         let here = self.loaded.map.name.clone();
         if mark {
-            let p = self.player.pos;
+            let p = self.player().pos;
             self.world.marked_places.insert(spell.id.clone(), crate::state::MarkedPlace { map: here.clone(), x: p.x, y: p.y });
             let line = crate::lang::tr_ui("{}: this place is marked").replacen("{}", &crate::lang::tr(&spell.name), 1);
             self.trip_note(line);

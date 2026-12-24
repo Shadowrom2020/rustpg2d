@@ -176,7 +176,7 @@ impl Game {
         let name = self.who_name(Who::Player);
         let beast = self.project.db.character(form).map_or(form.to_string(), |c| crate::lang::tr(&c.name));
         self.shape_note(format!("{name} {} {beast}", tr_ui("takes the shape of")));
-        self.shape_puff(self.player.pos);
+        self.shape_puff(self.player().pos);
     }
 
     /// The hero's own shape is back (its hit points and scores). Returns its hit points.
@@ -188,7 +188,7 @@ impl Game {
         self.world.player_hp = Some(hp);
         let name = self.who_name(Who::Player);
         self.shape_note(format!("{name} {}", tr_ui("is back in their own shape")));
-        self.shape_puff(self.player.pos);
+        self.shape_puff(self.player().pos);
         hp
     }
 
@@ -490,7 +490,7 @@ impl Game {
     fn free_tile_near(&self, t: TilePos, taken: &[TilePos]) -> Option<TilePos> {
         let ts = self.ts();
         let busy = |p: TilePos| {
-            taken.contains(&p) || feet_tile(self.player.pos, ts) == p || self.loaded.entities.iter().any(|e| e.active && e.solid && e.kind == EntityKind::Character && feet_tile(e.body.pos, ts) == p) || self.who_at(p).is_some()
+            taken.contains(&p) || feet_tile(self.player().pos, ts) == p || self.loaded.entities.iter().any(|e| e.active && e.solid && e.kind == EntityKind::Character && feet_tile(e.body.pos, ts) == p) || self.who_at(p).is_some()
         };
         for r in 0..=3i32 {
             for dy in -r..=r {

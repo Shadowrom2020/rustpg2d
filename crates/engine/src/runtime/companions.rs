@@ -221,7 +221,7 @@ impl Game {
                     l.walker = Walker::default();
                 }
                 let mut walker = std::mem::take(&mut l.walker);
-                let walked = self.walk_to_tile(i, goal, &mut walker, self.player.speed * pace, dt);
+                let walked = self.walk_to_tile(i, goal, &mut walker, self.player().speed * pace, dt);
                 if let Some(l) = self.loaded.entities[i].companion.as_mut() {
                     l.walker = walker;
                     if walked != Walk::Walking {
@@ -237,7 +237,7 @@ impl Game {
             return true;
         }
         // The party's formation: its slot, or the leader's trail in narrow places (`formation.rs`).
-        self.member_follow(i, self.player.speed * pace, dt);
+        self.member_follow(i, self.player().speed * pace, dt);
         true
     }
 

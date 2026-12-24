@@ -67,7 +67,7 @@ impl Game {
         let m = &self.loaded.map;
         let c = crate::ground::CELL as f32;
         // (The feet point is the hitbox's bottom edge: the cell just above it.)
-        let v = m.ground.get((self.player.pos.x / c).floor() as i32, ((self.player.pos.y - 1.0) / c).floor() as i32);
+        let v = m.ground.get((self.player().pos.x / c).floor() as i32, ((self.player().pos.y - 1.0) / c).floor() as i32);
         format!("{}/{}", m.material_of(v).unwrap_or("-"), m.materials.len())
     }
 
@@ -234,7 +234,7 @@ impl Game {
                 }
             }
         }
-        if check_player && self.player.rect().overlaps(&r) {
+        if check_player && self.player().rect().overlaps(&r) {
             return true;
         }
         if self.loaded.occupancy.any_in(r, ts, occupancy::OCC_DECOR) && self.decor_blocks(r) {

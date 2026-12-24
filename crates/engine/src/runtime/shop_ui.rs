@@ -581,7 +581,7 @@ impl Game {
         let Some(at) = self.shop.open.and_then(|u| self.loaded.entities.iter().find(|e| e.uid == u)).map(|e| e.body.pos) else { return vec![self.shop.bag] };
         let near = NEAR_TILES * self.ts();
         let mut v: Vec<Option<u32>> = Vec::new();
-        if self.player.pos.distance(at) <= near || self.shop.bag.is_none() {
+        if self.player().pos.distance(at) <= near || self.shop.bag.is_none() {
             v.push(None);
         }
         for (i, e) in self.loaded.entities.iter().enumerate() {

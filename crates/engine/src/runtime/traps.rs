@@ -284,7 +284,7 @@ impl Game {
         if dmg > 0 {
             self.hurt_player_by(dmg, spec.damage_type);
         } else if spec.attack > 0 && !hit {
-            self.miss_number((self.player.pos, self.ts()));
+            self.miss_number((self.player().pos, self.ts()));
         }
         // The second part after a hit (the poison of darts and needles).
         if hit && self.game_over.is_none() {

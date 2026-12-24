@@ -201,19 +201,19 @@ impl Game {
     fn take_seat(&mut self, uid: u32, spot: &crate::defs::UseSpot, (offset, facing): ([f32; 2], Facing), prop_feet: Vec2) {
         let k = self.ts() / 32.0;
         let pos = prop_feet + vec2(offset[0], offset[1]) * k;
-        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player.pos, cover: spot.cover.clone(), prop_feet });
+        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player().pos, cover: spot.cover.clone(), prop_feet });
         self.order = None;
-        self.player.move_target = None;
-        self.player.pos = pos;
-        self.player.facing = facing;
-        self.player.moving = false;
+        self.player_mut().move_target = None;
+        self.player_mut().pos = pos;
+        self.player_mut().facing = facing;
+        self.player_mut().moving = false;
     }
 
     /// Back on one's feet where the player stood before.
     pub(super) fn stand_up(&mut self) {
         if let Some(s) = self.seat.take() {
-            self.player.pos = s.back;
-            self.player.moving = false;
+            self.player_mut().pos = s.back;
+            self.player_mut().moving = false;
         }
     }
 
@@ -231,9 +231,9 @@ impl Game {
             self.stand_up();
             return true;
         }
-        self.player.pos = seat.pos;
-        self.player.facing = seat.facing;
-        self.player.moving = false;
+        let (pos, facing) = (seat.pos, seat.facing);
+        let b = self.player_mut();
+        (b.pos, b.facing, b.moving) = (pos, facing, false);
         true
     }
 
@@ -241,7 +241,7 @@ impl Game {
     fn cant_sleep(&self) -> Option<&'static str> {
         let ts = self.ts();
         let at = self.walked_body().pos;
-        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && (e.body.pos.distance(self.player.pos) < UNSAFE * ts || e.body.pos.distance(at) < UNSAFE * ts));
+        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && (e.body.pos.distance(self.player().pos) < UNSAFE * ts || e.body.pos.distance(at) < UNSAFE * ts));
         if danger {
             Some("You can't sleep with enemies nearby.")
         } else if self.cutscene_active() {
@@ -363,7 +363,7 @@ impl Game {
     pub(super) fn player_sort_y(&self) -> f32 {
         match &self.seat {
             Some(s) => s.prop_feet.y + 0.5,
-            None => self.player.pos.y,
+            None => self.player().pos.y,
         }
     }
 

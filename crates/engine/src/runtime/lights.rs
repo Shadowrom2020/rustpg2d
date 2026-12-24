@@ -53,7 +53,7 @@ impl Game {
         out.extend(self.loaded.hours.lights.iter().cloned());
         if !self.on_title() {
             if let Some(l) = self.player_light() {
-                out.push(Light::of(self.player.pos, ts * 0.6, &l));
+                out.push(Light::of(self.player().pos, ts * 0.6, &l));
             }
             // (A party member's Light spell goes with it.)
             if let Some((at, l)) = self.member_light() {

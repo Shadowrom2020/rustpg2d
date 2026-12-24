@@ -71,7 +71,7 @@ impl Game {
             return;
         }
         let feet = match target {
-            AnimTarget::Player => Some(self.player.pos),
+            AnimTarget::Player => Some(self.player().pos),
             AnimTarget::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map(|e| e.body.pos),
         };
         if let Some(feet) = feet {

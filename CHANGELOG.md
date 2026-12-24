@@ -37,6 +37,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   beast with the beast's hit points died (a party member fell) as the beast when a trap, a burn or a script took them
   outside a fight. It is itself again now and takes the rest of the damage, and the spell is over, as in a fight; only the
   damage left over counts as massive damage, in a fight too.
+- **The labels under the equipment slots stay inside their panel:** in a party member's window long ones (*Rechte Hand*,
+  *Linke Hand*, *Werkzeug*, *Munition* in German) lay on the panel's frame. They start at their slot's edge now and go
+  towards the figure, in both windows and every built-in language, and the hands' labels are no smaller than the others.
 - **The editor without a window ends plainly on a project it can't open:** `rustpg-editor --headless PROJECT --mcp PORT`
   said why (made before 0.45.0, no project there) and then crashed (a segmentation fault). It says so and ends with exit
   code 1 now, no server started; a taken port does the same.

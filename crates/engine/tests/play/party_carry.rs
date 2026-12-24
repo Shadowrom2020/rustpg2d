@@ -349,3 +349,52 @@ fn a_members_window_does_what_the_heros_does() {
     assert_eq!(on_ground(g, "club"), 1, "dragged out: {} ({clubs} clubs before)", g.status());
     assert!(compwin(g).starts_with("kit"), "the window stays open");
 }
+
+/// The labels under the equipment slots in every built-in language and in English, in the hero's window and in a member's:
+/// whole, not small, between the slots' outer edges (a member's panel has its frame right beside them) and none on another.
+#[test]
+fn slot_labels_fit_in_both_windows_in_every_language() {
+    if !crate::common::start("party_carry::slot_labels_fit_in_both_windows_in_every_language", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_carry_labels");
+    let mut game = room(&tmp);
+    let g = &mut game;
+    let check = |g: &mut Game, window: &str| {
+        for code in std::iter::once("en").chain(rustpg_engine::lang::builtin_codes()) {
+            g.set_language(code);
+            frames(g, 1);
+            let captions = g.slot_captions();
+            let slots: Vec<Vec2> = (0..captions.len()).map(|k| g.slot_screen_pos("equip", k).expect("a slot of the figure")).collect();
+            assert!(captions.len() >= 15, "{window}: {} labels", captions.len());
+            let hand = rustpg_engine::lang::builtin_ui(code).remove("Right hand").unwrap_or("Right hand".into());
+            assert!(captions.iter().any(|c| c.0 == hand), "{window}: in the language {code} ({hand}): {captions:?}");
+            // (A slot is 48 wide around its middle, a worn one 38: the columns' outer edges.)
+            let left = slots.iter().take(8).map(|p| p.x).fold(f32::MAX, f32::min) - 24.0;
+            let right = slots.iter().take(8).map(|p| p.x).fold(f32::MIN, f32::max) + 24.0;
+            for (k, (label, drawn, size, [from, to], room)) in captions.iter().enumerate() {
+                let what = format!("{window}, {code}: {label:?} at {size} px from {from:.0} to {to:.0}, room {room:?}");
+                assert_eq!(drawn, label, "cut: {what}");
+                assert!(*size >= 10.0, "too small: {what}");
+                assert!(*from >= left - 0.5 && *to <= right + 0.5, "past the slots' edges {left} to {right}: {what}");
+                assert!(*from >= room[0] - 0.5 && *to <= room[1] + 0.5, "out of its room: {what}");
+                for (j, other) in captions.iter().enumerate().skip(k + 1).filter(|(j, _)| (slots[*j].y - slots[k].y).abs() < 1.0) {
+                    assert!(*to <= other.3[0] || other.3[1] <= *from, "{what} on {:?} ({j})", other.0);
+                }
+            }
+        }
+        g.set_language("en");
+    };
+    g.console_command(r#"open_companion("kit")"#);
+    assert!(until(g, 30, |g| compwin(g).starts_with("kit")), "Kit's window: {}", g.status());
+    check(g, "Kit's window");
+    inject(&[KeyCode::Escape], &[KeyCode::Escape]);
+    frames(g, 1);
+    inject(&[KeyCode::I], &[KeyCode::I]);
+    frames(g, 1);
+    inject(&[], &[]);
+    frames(g, 3);
+    assert_eq!(compwin(g), "-", "Kit's window is closed: {}", g.status());
+    assert_eq!(field(g, "window"), "character", "the hero's is open: {}", g.status());
+    check(g, "the hero's window");
+}

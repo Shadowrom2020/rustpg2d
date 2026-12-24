@@ -672,9 +672,9 @@ impl StatePanel {
                     ui.weak("The hero is alone.");
                 }
             });
-            let held = world.inventory.slots.iter().flatten().count();
+            let held = world.hero.inventory.slots.iter().flatten().count();
             egui::CollapsingHeader::new(format!("Bag ({held})")).default_open(true).show(ui, |ui| {
-                for stack in world.inventory.slots.iter_mut() {
+                for stack in world.hero.inventory.slots.iter_mut() {
                     let Some(st) = stack.as_mut().filter(|st| fits(&st.item)) else { continue };
                     let mut gone = false;
                     ui.horizontal(|ui| {
@@ -691,7 +691,7 @@ impl StatePanel {
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "An item to give"));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button("Give").clicked() || enter) && !add[2].trim().is_empty() {
-                        world.inventory.add(add[2].trim(), 1);
+                        world.hero.inventory.add(add[2].trim(), 1);
                         add[2].clear();
                     }
                 });
@@ -888,7 +888,7 @@ mod ui_tests {
         world.flags.insert("met_elder".into());
         world.vars.insert("gold_found".into(), 3);
         world.quests.insert("lost_ring".into(), rustpg_engine::quest::QuestProgress { stage: 1, ..Default::default() });
-        world.inventory.add("potion", 2);
+        world.hero.inventory.add("potion", 2);
         let state = S { panel: StatePanel::default(), world, setup: String::new(), asks: Vec::new() };
         let mut h = Harness::builder().with_size(egui::vec2(360.0, 700.0)).build_ui_state(|ui, s: &mut S| s.panel.show(ui, &mut s.world, &s.setup, &mut s.asks), state);
         h.run();
@@ -911,7 +911,7 @@ mod ui_tests {
         h.get_by_label("Give").click();
         h.run();
         assert!(h.state().world.flags.contains("gate_open"));
-        assert_eq!(h.state().world.inventory.count("apple"), 1);
+        assert_eq!(h.state().world.hero.inventory.count("apple"), 1);
         assert!(h.query_by_label("Flags (2)").is_some() && h.query_by_label("Bag (2)").is_some());
         // A flag unticked is cleared.
         h.get_by_label("met_elder").click();

@@ -306,9 +306,8 @@
         "Level {}!  {}": "Nível {}!  {}",
 
         // ---- companions
-        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clique duplo / {key:confirm} num item da bolsa: usar ou equipar · Arraste (botão direito: um): dar · Clique à direita: pegar · {key:take_all}: sintonizar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
+        "Double-click / {key:confirm}: use or equip · Drag (right-click: one): give · Click on the right: take · {key:drop}: drop · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Clique duplo / {key:confirm}: usar ou equipar · Arraste (botão direito: um): dar · Clique à direita: pegar · {key:drop}: largar · {key:take_all}: sintonizar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Clique duplo / {key:confirm}: usar ou equipar · Arraste: dar / pegar · {key:next_tab}: próximo painel · {key:cancel}: fechar",
-        "Their bag is full": "A bolsa está cheia",
         "That can't be worn or held.": "Isso não pode ser vestido nem segurado.",
         "{} can't wear gear.": "{} não pode usar equipamento.",
         "{} keeps what it wears.": "{} fica com o que está usando.",
@@ -318,7 +317,6 @@
         "{} dmg": "{} de dano",
         "Health  {} / {}": "Vida    {} / {}",
         "Defense {}": "Defesa  {}",
-        "Weapon  {}": "Arma    {}",
         "Can't wear gear": "Não pode usar equipamento",
         "{} is out of {}.": "{} ficou sem {}.",
         "The whole party walks.": "O grupo todo caminha.",
@@ -559,7 +557,6 @@
         "Head": "Cabeça",
         "Left hand": "Mão esquerda",
         "Weapon": "Arma",
-        "empty": "vazio",
         "bare hands": "mãos nuas",
         "shield / light": "escudo / luz",
         "fishing rod, ...": "vara de pesca, ...",

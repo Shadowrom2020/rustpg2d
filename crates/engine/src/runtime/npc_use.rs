@@ -80,7 +80,8 @@ impl Game {
         let down = self.is_down(i);
         let e = &mut self.loaded.entities[i];
         e.item_cd = (e.item_cd - dt).max(0.0);
-        if e.item_cd > 0.0 || e.inventory.is_empty() || e.max_hp <= 0 || e.hp <= 0 || down || !crate::srd::conditions::can_act(&e.effects) {
+        let e = &self.loaded.entities[i];
+        if e.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || e.hp <= 0 || down || !crate::srd::conditions::can_act(&e.effects) {
             return;
         }
         let e = &self.loaded.entities[i];
@@ -91,7 +92,7 @@ impl Game {
         // In a fight: hostile characters hunting the player; friendly ones with a hunting enemy close.
         let danger = if e.hostile { e.ai.aggro > 0.0 } else { self.loaded.entities.iter().any(|o| o.active && o.hostile && o.max_hp > 0 && o.ai.aggro > 0.0 && o.body.pos.distance(e.body.pos) <= BUFF_RANGE * ts) };
         let have: Vec<&str> = e.effects.iter().filter_map(active_buff).collect();
-        let items: Vec<String> = e.inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect();
+        let items: Vec<String> = self.bag_of(e).into_iter().map(|s| s.item.clone()).collect();
         let pick = items.into_iter().find(|item| {
             let u = self.item_uses(item);
             (hurt && u.heals > 0)
@@ -110,12 +111,12 @@ impl Game {
     /// critical or a condition troubles it (the *Utilize* action, SRD 5.2.1); whether it did.
     pub(super) fn npc_drink_now(&mut self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        if e.inventory.is_empty() || e.max_hp <= 0 || e.hp <= 0 {
+        if self.bag_of(e).is_empty() || e.max_hp <= 0 || e.hp <= 0 {
             return false;
         }
         let hurt = e.hp < e.max_hp && (e.hp as f32) <= CRITICAL * e.max_hp as f32;
         let bad: Vec<Condition> = e.effects.iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
-        let items: Vec<String> = e.inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect();
+        let items: Vec<String> = self.bag_of(e).into_iter().map(|s| s.item.clone()).collect();
         let pick = items.into_iter().find(|item| {
             let u = self.item_uses(item);
             (hurt && u.heals > 0) || (!bad.is_empty() && u.cures.iter().any(|c| c.is_none_or(|k| k == Condition::Any || bad.contains(&k))))
@@ -141,7 +142,7 @@ impl Game {
         }
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         if consumable {
-            self.npc_give(i, item, -1);
+            self.bag_remove(super::turns::Who::Npc(uid), item, 1);
         }
         self.loaded.entities[i].item_cd = USE_COOLDOWN;
         // Companions and friendly characters say what they do; enemies show it on the map.
@@ -155,14 +156,15 @@ impl Game {
     pub(super) fn companion_ammo(&self, i: usize) -> Option<(String, u32)> {
         let e = &self.loaded.entities[i];
         e.companion.as_ref()?;
-        let id = e.equipment.item(crate::defs::EquipSlot::Weapon)?;
+        let gear = self.gear_of(e);
+        let id = gear.item(crate::defs::EquipSlot::Weapon)?;
         let ammo = self.project.db.item(id)?.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
         if ammo.is_empty() {
             return None;
         }
         // (What its shots take: its ammunition slot's and its bag's that fit, 0.44.)
         let fits = |id: &str| self.project.db.ammo_fits(id, &ammo);
-        let n = e.equipment.ammo.iter().chain(&e.inventory).filter(|s| fits(&s.item)).map(|s| s.count).sum();
+        let n = gear.ammo.iter().chain(self.bag_of(e)).filter(|s| fits(&s.item)).map(|s| s.count).sum();
         Some((ammo, n))
     }
 }

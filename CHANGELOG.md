@@ -18,6 +18,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - A cursed magic item curses the party member who attunes to it (a message says so) and holds it to the item until the
     curse is lifted, which also ends the attunement; until now it did so to the hero alone.
   - An item only a race may attune to (`attune_by`) is open to a party member of that race; only its class and spells counted.
+- **A party member's bag and gear follow the hero's rules** (both stand in the character's own record now):
+  - Ammunition is put on by using it or with Enter, as anything else worn.
+  - A full backpack stays on against a script's `unequip` too ("Make room first").
+  - The charges used of a wand or staff stay used in a member's bag; they came back when its window was opened again.
+  - In a fight a member's gear changes as the hero's does: on its own turn, a weapon drawn or stowed once a turn for
+    nothing, the next and a shield for its action, armor not at all ("Takes minutes").
+  - What a member puts on, and why it can't, is said as for the hero ("Equipped Longbow", "The Longbow needs both hands: Shield put away").
+  - A script's `equip` for something a member doesn't carry gives it one only when its bag has room.
+  - Things picked up in a fight, or thrown and taken back, go into a member's bag as far as it has slots; the rest stays
+    on the ground.
+  - A bag keeps the order of its slots when its window is closed.
 - **A party member's things are used with the mouse:** in a member's window a double-click on an item of its bag
   uses it or puts it on, as in the hero's inventory (a starter pack is unpacked, a potion drunk). Until now only Enter
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
@@ -113,6 +124,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   took the keyboard away from the text.
 
 ### Changed
+- **A party member's window is the hero's inventory, opened for the member:** the same character sheet (the figure with
+  the slots around it, the attack with its bonus, speed, reach or range) and the same keys and clicks, with the bag to
+  hand things over beside it as before. New in it: G or a drag out of the window drops a stack at the member's feet
+  (Shift+G one item); T attunes to an item in its bag too, not only to one it wears; Shift with Enter or a
+  double-click holds a light weapon in the left hand; the arrow keys walk around the figure; a worn stack shows its
+  count; the details line says which items the member (not the hero) is attuned to. A click on something it wears now
+  selects it, as in the hero's window (a double-click, right-click or Enter takes it off), and a double-click on a
+  staff casts its spell (drag it into the hand to wield it). The names of what it wears are in the details line. A
+  summoned creature, which carries nothing of its own, has no such window.
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it
   wrote all 27 lists at each save. Version control and backups see only the files that really changed.
 

@@ -271,7 +271,7 @@ impl Game {
     pub(super) fn draw_body(&self, e: &RtEntity, tint: Color) -> bool {
         let Some(f) = e.fall else { return true };
         // (A corpse wears what it still holds.)
-        let worn = if e.corpse.is_some() { self.corpse_worn(e) } else { e.equipment.clone() };
+        let worn = if e.corpse.is_some() { self.corpse_worn(e) } else { self.gear_of(e).clone() };
         let Some(len) = self.die_len(&e.appearance) else {
             // A corpse of a figure without a `die` clip: its standing pose on its side.
             if e.corpse.is_some() {

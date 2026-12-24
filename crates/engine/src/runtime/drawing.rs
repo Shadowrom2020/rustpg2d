@@ -896,8 +896,6 @@ impl Game {
             self.draw_sleep();
             if self.formation_win_open() {
                 self.draw_formation_window();
-            } else if self.companion_win_open() {
-                self.draw_companion_window();
             } else if self.crafting_open() {
                 self.draw_crafting_ui();
             } else if self.shop_open() {
@@ -1147,12 +1145,12 @@ impl Game {
             // Lying (prone, unconscious) or down at 0 HP in a fight (a troll regenerating): its
             // `die` clip, else (lying) its standing pose on its side.
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
-                let gear = self.character_gear(&e.equipment, &e.carrying, None);
+                let gear = self.character_gear(self.gear_of(e), &e.carrying, None);
                 self.draw_fallen(&e.appearance, gear, bodies::holds_lying(&e.effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
             }
             // Standing up again: its fall played back (`bodies.rs`), holding what it held.
             EntityKind::Character if self.rise_t(e).is_some() => {
-                let gear = self.character_gear(&e.equipment, &e.carrying, None);
+                let gear = self.character_gear(self.gear_of(e), &e.carrying, None);
                 self.rise_t(e).is_some_and(|t| self.draw_fallen(&e.appearance, gear, true, e.body.facing, t, e.body.pos, tint, false))
             }
             EntityKind::Character => {
@@ -1192,7 +1190,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         match (&e.npc_seat, self.current_activity(i)) {
             (Some(s), _) => {
-                self.draw_on_furniture(&e.appearance, &self.character_gear(&e.equipment, &e.carrying, None), (s.pose, s.pos, s.facing), (&s.cover, s.prop_feet), tint);
+                self.draw_on_furniture(&e.appearance, &self.character_gear(self.gear_of(e), &e.carrying, None), (s.pose, s.pos, s.facing), (&s.cover, s.prop_feet), tint);
                 true
             }
             (None, Some((act, _))) => {
@@ -1200,13 +1198,13 @@ impl Game {
                 // long as the stroke meets its effects; figures swing their arms.
                 let col = self.activity_frame(i).unwrap_or(0);
                 let pose = (e.body.facing, paperdoll::Anim::Extra(self.activity_anim(i, &act), col));
-                let gear = self.character_gear(&e.equipment, &e.carrying, self.activity_tool(i).as_deref());
+                let gear = self.character_gear(self.gear_of(e), &e.carrying, self.activity_tool(i).as_deref());
                 self.draw_character_at(&e.appearance, &gear, pose, self.work_clock(i), e.body.pos, tint)
             }
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {
                     let anim = self.npc_anim(i);
-                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(&e.equipment, &e.carrying, None) });
+                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.gear_of(e), &e.carrying, None) });
                     self.draw_character_turned(&e.appearance, &gear, (e.body.facing, anim), self.walk_turn(&e.body, anim), e.body.pos, tint)
                 }
             }

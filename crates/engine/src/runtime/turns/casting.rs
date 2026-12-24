@@ -1033,14 +1033,9 @@ impl Game {
     /// The scroll of spell `id` that `who` read is used up (from the hero's inventory, a party member's own bag) once
     /// the spell is cast.
     pub(super) fn use_up_scroll(&mut self, who: Who, id: &str) {
-        let carried = self.carried_ids(who);
+        let carried = self.bag_ids(who);
         if let Some(item) = self.project.db.items.iter().find(|i| i.teaches == id && i.consumable && carried.contains(&i.id)).map(|i| i.id.clone()) {
-            match self.who_index(who) {
-                None => {
-                    self.world.take_item(&item, 1);
-                }
-                Some(i) => self.npc_give(i, &item, -1),
-            }
+            self.bag_take(who, &item, 1);
         }
         if let Some(c) = &mut self.fight {
             c.scroll = None;
@@ -1139,7 +1134,7 @@ impl Game {
             Who::Player => self.world.abilities.modifier(Ability::Dex),
             w => self.who_block(w).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
         };
-        let unarmored = who != Who::Player || self.world.equipment.item(crate::defs::EquipSlot::Body).is_none();
+        let unarmored = who != Who::Player || self.world.hero.equipment.item(crate::defs::EquipSlot::Body).is_none();
         let mut out = ac;
         for b in conditions::buffs(self.who_conditions(who)) {
             match b {

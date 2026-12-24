@@ -236,12 +236,13 @@ the player's look. Everything the player
 can change lives here; nothing else is persisted.
 What the hero and a party member have alike is one struct (`character.rs`, 0.45): `CharacterState` (class and
 levels, experience, hit dice spent, temporary hit points, resources, prepared spells and slots, concentration,
-shape, attuned items, conditions, coating, contagions, food and water), as `WorldState::hero` and as
+shape, attuned items, conditions, coating, contagions, food and water, the bag and the gear), as `WorldState::hero` and as
 `Companion::sheet`. In the file its fields still stand among those of the world and of the member's record
 (`xp: 300` beside `current_map: …`, no `hero: (…)`): `character::write_flat` / `read_flat`, which both structs'
 serde impls call, because serde's `flatten` writes and reads such a struct as a RON map and so reads no save
 (test `serdes_flatten_reads_no_save`). A field both have goes into `CharacterState`; one only the hero or only a
-member has stays with `WorldState` or `Companion`.
+member has stays with `WorldState` or `Companion`. The bag and the gear are in it too: a member's record without them
+(saves until 0.45) takes its things from `npc_items`, where they stood by the map and uid it is placed at (`Game::pack_members`).
 
 **Settings** (`settings.rs`): per user and game, `~/.config/rustpg/<game>/settings.ron`
 (`RUSTPG_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
@@ -3407,16 +3408,22 @@ every map change; contagions struck only the hero; packs in a member's window co
 targets). What catches it: the 18 `party*` play tests (5,098 lines), `save_round_trip`, `house.png`; before 3, a play test that does
 the same things with the hero and with a member and compares their `status`. Steps 1 to 5 are worth having without 6.
 
-*Steps 1, 2 and 3 done (2026-12-24);* 4 to 7 are open. The play test is `twins` (`tests/play/twins.rs`). Step 2: `character.rs`, 22 fields;
+*Steps 1 to 5 done (2026-12-24);* 6 and 7 are open. The play test is `twins` (`tests/play/twins.rs`). Step 2: `character.rs`, 22 fields;
 other than planned the save kept its layout and `SAVE_VERSION` 3 (*Save games* above). Step 3: `Game::sheet` / `sheet_mut`
 (`runtime/companions.rs`) in the four files. Rules only the hero had, mended on the way: *Arcane Recovery* for a
 member, a cursed item that curses and holds a member, an item only a race attunes to.
+Step 4: `inventory` and `equipment` in `CharacterState`; `runtime/things.rs` asks and changes what somebody wears and carries by
+who. A member's entity holds none of it (`RtEntity::things` is for everyone else, saved in `npc_items`); who leaves the party takes
+its things back there (`NpcItems::unpacked`). The hero's rules a member lacked: ammunition put on by using it, a full backpack held
+against a script, charges kept, object interactions in a fight. Step 5: `runtime/inventory_ui.rs` (what the window does) and
+`inventory_draw.rs` (how it lies and looks) are opened for a `Who`, with another's bag or a container beside it; `companion_ui.rs` is gone.
 Left as real differences:
 - a member's conditions and coating run on its `RtEntity` (`who_conditions`), the sheet's are the copy a save needs: step 7;
-- where the things are (`has_focus`, `has_costly`, `use_costly`, `equipment_of`, `charged_stacks`, `stack_mut`, `destroy_stack`, `item_casts`): step 4;
 - ability scores, proficiency, level, multiattack and race: the hero's own fields, a member's stat block and definition (`who_abilities`,
   `who_prof`, `caster_abilities`, `who_class_level`, `multiattack_of`, `breath_action`, `may_attune`'s race);
 - known spells: a set on `WorldState`, a list on `Companion` (`known_of`, `add_known`, `known_spells`); hit points and what 0 of them means (contagions);
+- using an item: `use_item` for the hero, `member_use_outside` / `member_use_item` for a member (whose event it is, "self" in the script API, and how
+  its toasts are said): the window has two ways there;
 - rules a member still lacks, each needing a field or a decision: the number of prepared spells changed after a rest
   (`WorldState::prepare_swaps`: a member changes them at any time) and the thing a mishap gives (`item_mishap`).
 

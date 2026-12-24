@@ -305,7 +305,7 @@ fn a_quest_step_is_met_by_a_members_key() {
     frames(&mut game, 3);
     click_tile(&mut game, 8, 6, MouseButton::Right);
     assert!(until(&mut game, 300, |g| g.status().contains("Edda takes ")), "Edda picks the key up: {}", toasts_text(&game));
-    assert_eq!(game.world.inventory.count("key"), 0, "into her bag, not the hero's");
+    assert_eq!(game.world.hero.inventory.count("key"), 0, "into her bag, not the hero's");
     let mut moved = false;
     for _ in 0..12 {
         frames(&mut game, 10);

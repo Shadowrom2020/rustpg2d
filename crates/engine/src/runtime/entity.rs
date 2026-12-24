@@ -157,7 +157,7 @@ pub(super) struct RtEntity {
     pub(super) last_hit: i32,
     /// Seconds before it uses another item it carries.
     pub(super) item_cd: f32,
-    /// The weapon in its hand (`npc_items::apply_gear`): fights' shots look like its projectile.
+    /// The weapon in its hand (`Game::things_changed`): fights' shots look like its projectile.
     pub(super) weapon: Option<Weapon>,
     /// Spawner zone uid for characters created by a spawner (not saved).
     pub(super) spawned_by: Option<u32>,
@@ -189,8 +189,7 @@ pub(super) struct RtEntity {
     /// Characters: the model (its definition's, or the placed character's own).
     pub(super) appearance: crate::defs::Appearance,
     /// Characters: what they wear and hold, and carry (dropped when defeated).
-    pub(super) equipment: crate::state::Equipment,
-    pub(super) inventory: Vec<crate::inventory::ItemStack>,
+    pub(super) things: crate::state::NpcItems,
     /// Running status effects (not saved, like the HP).
     pub(super) effects: Vec<crate::srd::ActiveCondition>,
     /// Chasing characters: hunting, returning home, fleeing (not saved).
@@ -408,8 +407,7 @@ impl Game {
             },
             light: None,
             appearance: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| d.appearance.clone()).unwrap_or_default(),
-            equipment: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| d.equipment.clone()).unwrap_or_default(),
-            inventory: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| d.inventory.clone()).unwrap_or_default(),
+            things: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| crate::state::NpcItems { equipment: d.equipment.clone(), inventory: d.inventory.clone() }).unwrap_or_default(),
             effects: Vec::new(),
             ai: ai::Ai::default(),
             knocked_out: false,
@@ -419,7 +417,7 @@ impl Game {
             rise: None,
             corpse: None,
         };
-        npc_items::apply_gear(&self.project.db, &mut rt);
+        rt.weapon = self.weapon_in(&rt.things.equipment);
         rt
     }
 
@@ -527,17 +525,8 @@ impl Game {
                 // (Its own looks; the size stays the definition's.)
                 rt.appearance = crate::defs::Appearance { size: rt.appearance.size, ..a.clone() };
             }
-            if let Some(eq) = &e.equipment {
-                rt.equipment = eq.clone();
-            }
-            if let Some(inv) = &e.inventory {
-                rt.inventory = inv.clone();
-            }
-            if let Some(saved) = self.world.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
-                rt.equipment = saved.equipment.clone();
-                rt.inventory = saved.inventory.clone();
-            }
-            npc_items::apply_gear(&self.project.db, &mut rt);
+            rt.things = self.placed_things(map, e);
+            rt.weapon = self.weapon_in(&rt.things.equipment);
             if let Some(ps) = st.and_then(|s| s.patrol.as_ref()) {
                 let p = rt.patrol.get_or_insert_with(Default::default);
                 p.restore(ps);
@@ -565,6 +554,19 @@ impl Game {
             }
         }
         rt
+    }
+
+    /// What character `e` placed on `map` wears and carries: what changed in this game, else its own, else its
+    /// definition's.
+    pub(super) fn placed_things(&self, map: &str, e: &crate::entity::EntityInstance) -> crate::state::NpcItems {
+        if let Some(saved) = self.world.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
+            return saved.clone();
+        }
+        let d = self.project.db.character(&e.def);
+        crate::state::NpcItems {
+            equipment: e.equipment.clone().or_else(|| d.map(|d| d.equipment.clone())).unwrap_or_default(),
+            inventory: e.inventory.clone().or_else(|| d.map(|d| d.inventory.clone())).unwrap_or_default(),
+        }
     }
 
     pub(super) fn entity_index(&self, target: &str, owner: Option<u32>) -> Option<usize> {

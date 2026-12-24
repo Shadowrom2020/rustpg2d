@@ -175,9 +175,9 @@ fn a_members_reaction_asks_the_player() {
     assert!(answers.is_empty(), "both answers were given: {answers:?}");
 }
 
-/// Arrows a member carries (its ammunition slot and bag), from its saved items.
+/// Arrows a member carries (its ammunition slot and bag).
 fn arrows(game: &Game) -> u32 {
-    game.world.npc_items.values().flat_map(|m| m.values()).map(|it| it.equipment.ammo.iter().chain(&it.inventory).filter(|s| s.item == "arrows").map(|s| s.count).sum::<u32>()).sum()
+    game.world.companions.iter().map(|c| c.sheet.equipment.ammo.iter().chain(c.sheet.inventory.slots.iter().flatten()).filter(|s| s.item == "arrows").map(|s| s.count).sum::<u32>()).sum()
 }
 
 #[test]

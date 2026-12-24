@@ -28,12 +28,12 @@ impl Game {
     pub(super) fn coat_with(&mut self, who: Who, item: &str) -> bool {
         let Some(p) = self.poison_of(item).filter(|p| p.kind.coats()) else { return false };
         let db = &self.project.db;
-        let weapon = self.weapon_of(who);
+        let weapon = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string);
         let w = weapon.as_deref().and_then(|id| db.item(id)).and_then(|d| d.weapon.clone());
         let ammo = w.as_ref().is_some_and(|w| w.ranged.as_ref().is_some_and(|r| !r.ammo.is_empty()));
         let on = match (&weapon, &w) {
             // A bow or crossbow: the ammunition it shoots next.
-            (Some(_), Some(w)) if ammo => w.ranged.as_ref().and_then(|r| self.ammo_of(who, &r.ammo)),
+            (Some(_), Some(w)) if ammo => w.ranged.as_ref().and_then(|r| self.next_ammo(who, &r.ammo).map(|(a, ..)| a)),
             (Some(id), Some(w)) if matches!(w.damage_type, Some(DamageType::Piercing | DamageType::Slashing)) => Some(id.clone()),
             _ => None,
         };
@@ -67,23 +67,6 @@ impl Game {
         true
     }
 
-    /// The weapon in `who`'s hand (its item).
-    fn weapon_of(&self, who: Who) -> Option<String> {
-        match self.who_index(who) {
-            Some(i) => self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-            None => self.world.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-        }
-    }
-
-    /// The ammunition `who` shoots next from a weapon that takes `weapon_ammo`: the hero's ([`Game::next_ammo`]), a
-    /// member's ammunition slot, else the first that fits in its bag.
-    fn ammo_of(&self, who: Who, weapon_ammo: &str) -> Option<String> {
-        let Some(i) = self.who_index(who) else { return self.next_ammo(weapon_ammo).map(|(a, ..)| a) };
-        let db = &self.project.db;
-        let e = &self.loaded.entities[i];
-        e.equipment.ammo.as_ref().filter(|q| q.count > 0 && db.ammo_fits(&q.item, weapon_ammo)).map(|q| q.item.clone()).or_else(|| e.inventory.iter().find(|s| s.count > 0 && db.ammo_fits(&s.item, weapon_ammo)).map(|s| s.item.clone()))
-    }
-
     /// The poison on an attack made of `made_of` (the weapon, the ammunition shot): the coating's
     /// item when it is on one of them.
     pub(super) fn coated_attack(&self, made_of: &[String]) -> String {
@@ -99,10 +82,10 @@ impl Game {
         let Some(i) = self.who_index(who) else { return String::new() };
         let e = &self.loaded.entities[i];
         let Some(c) = &e.coating else { return String::new() };
-        let weapon = e.equipment.item(crate::defs::EquipSlot::Weapon);
+        let weapon = self.gear_of(e).item(crate::defs::EquipSlot::Weapon);
         let ammo = weapon.and_then(|id| self.project.db.item(id)).and_then(|d| d.weapon.as_ref()?.ranged.as_ref().map(|r| r.ammo.clone())).filter(|a| !a.is_empty());
         let on = match (&ammo, ranged) {
-            (Some(a), true) => self.ammo_of(who, a),
+            (Some(a), true) => self.next_ammo(who, a).map(|(a, ..)| a),
             (None, false) => weapon.map(str::to_string),
             _ => None,
         };

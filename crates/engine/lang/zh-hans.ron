@@ -307,9 +307,8 @@
         "Level {}!  {}": "升到 {} 级！  {}",
 
         // ---- companions
-        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "在包里的物品上双击 / {key:confirm}：使用或装备 · 拖动（右键：一个）：给予 · 点击右栏：拿取 · {key:take_all}：同调 · {key:next_tab}：下一栏 · {key:cancel}：关闭",
+        "Double-click / {key:confirm}: use or equip · Drag (right-click: one): give · Click on the right: take · {key:drop}: drop · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "双击 / {key:confirm}：使用或装备 · 拖动（右键：一个）：给予 · 点击右栏：拿取 · {key:drop}：丢弃 · {key:take_all}：同调 · {key:next_tab}：下一栏 · {key:cancel}：关闭",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "双击 / {key:confirm}：使用或装备 · 拖动：给予 / 拿取 · {key:next_tab}：下一栏 · {key:cancel}：关闭",
-        "Their bag is full": "对方的包满了",
         "That can't be worn or held.": "这个既不能穿戴也不能手持。",
         "{} can't wear gear.": "{} 无法装备物品。",
         "{} keeps what it wears.": "{} 会保留自己穿戴的东西。",
@@ -319,7 +318,6 @@
         "{} dmg": "{} 伤害",
         "Health  {} / {}": "生命    {} / {}",
         "Defense {}": "防御    {}",
-        "Weapon  {}": "武器    {}",
         "Can't wear gear": "无法装备物品",
         "{} is out of {}.": "{} 的 {} 用完了。",
         "The whole party walks.": "全队一起行走。",
@@ -560,7 +558,6 @@
         "Head": "头部",
         "Left hand": "左手",
         "Weapon": "武器",
-        "empty": "空",
         "bare hands": "空手",
         "shield / light": "盾牌 / 光源",
         "fishing rod, ...": "钓竿等",

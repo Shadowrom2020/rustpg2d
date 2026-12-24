@@ -70,7 +70,7 @@ pub type ToolKinds = std::collections::HashMap<String, String>;
 /// Whether the player has a tool of `kind`: worn / held, or in the inventory.
 pub fn has_tool(world: &WorldState, kinds: &ToolKinds, kind: &str) -> bool {
     let is = |id: &str| kinds.get(id).is_some_and(|k| k.eq_ignore_ascii_case(kind));
-    world.equipment.stacks().any(|s| is(&s.item)) || world.inventory.item_ids().iter().any(|id| is(id))
+    world.hero.equipment.stacks().any(|s| is(&s.item)) || world.hero.inventory.item_ids().iter().any(|id| is(id))
 }
 
 fn one() -> u32 {
@@ -159,7 +159,7 @@ impl RecipeDef {
 
     /// Whether the result would fit into the inventory once the ingredients are used up.
     pub fn fits(&self, world: &WorldState) -> bool {
-        let mut w = WorldState { inventory: world.inventory.clone(), equipment: world.equipment.clone(), ..Default::default() };
+        let mut w = WorldState { hero: crate::character::CharacterState { inventory: world.hero.inventory.clone(), equipment: world.hero.equipment.clone(), ..Default::default() }, ..Default::default() };
         for s in self.ingredients.iter().filter(|s| !s.item.is_empty()) {
             w.take_item(&s.item, s.count);
         }
@@ -201,7 +201,7 @@ mod tests {
         assert_eq!((w.item_count("smith_hammer"), w.item_count("ingot")), (1, 1), "the tool stays");
         // Equipped counts too.
         w.take_item("smith_hammer", 1);
-        *w.equipment.slot_mut(crate::defs::EquipSlot::Tool) = Some(ItemStack::new("smith_hammer", 1));
+        *w.hero.equipment.slot_mut(crate::defs::EquipSlot::Tool) = Some(ItemStack::new("smith_hammer", 1));
         assert!(has_tool(&w, &kinds, "Hammer"));
     }
 
@@ -221,10 +221,10 @@ mod tests {
         assert_eq!(w.rolls.len(), 1, "the roll is in the log");
         // An equipped item can be an ingredient (upgrading it).
         let up = RecipeDef::new("up", "fine_sword", 1, vec![ItemStack::new("sword", 1), ItemStack::new("ingot", 1)], "anvil");
-        *w.equipment.slot_mut(crate::defs::EquipSlot::Weapon) = Some(ItemStack::new("sword", 1));
+        *w.hero.equipment.slot_mut(crate::defs::EquipSlot::Weapon) = Some(ItemStack::new("sword", 1));
         assert_eq!(up.missing(&w, &ToolKinds::new()), None);
         assert_eq!(up.craft(&mut w, &ToolKinds::new()).map(|c| c.lost), Ok(0));
-        assert_eq!(w.equipment.get(crate::defs::EquipSlot::Weapon), None);
+        assert_eq!(w.hero.equipment.get(crate::defs::EquipSlot::Weapon), None);
     }
 
     #[test]

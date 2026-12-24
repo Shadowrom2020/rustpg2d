@@ -70,7 +70,7 @@ impl TestSetup {
     /// quests, clock and party (*Keep as the test setup* of the Play panel's State).
     pub fn of(w: &WorldState) -> TestSetup {
         let mut items: BTreeMap<String, u32> = BTreeMap::new();
-        for st in w.inventory.slots.iter().flatten() {
+        for st in w.hero.inventory.slots.iter().flatten() {
             *items.entry(st.item.clone()).or_default() += st.count;
         }
         let mut quests: Vec<(&String, &QuestProgress)> = w.quests.iter().collect();
@@ -132,7 +132,7 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
             left -= k;
         }
     }
-    w.inventory = inv;
+    w.hero.inventory = inv;
     w.flags = setup.flags.iter().filter(|f| !f.trim().is_empty()).map(|f| f.trim().to_string()).collect();
     w.vars = setup.vars.iter().filter(|(v, _)| !v.trim().is_empty()).map(|(v, n)| (v.trim().to_string(), *n)).collect();
     for (k, (q, stage, done)) in setup.quests.iter().enumerate() {
@@ -244,7 +244,7 @@ mod tests {
         let (w, problems) = crafted_save(&project, &setup, "village", (10, 12));
         assert_eq!((w.current_map.as_str(), w.player_pos), ("village", (336.0, 400.0)));
         assert_eq!((w.hero.level, w.hero.xp > 0, w.hour, w.day), (3, true, 21.5, 3));
-        assert_eq!(w.inventory.count("bread"), 3);
+        assert_eq!(w.hero.inventory.count("bread"), 3);
         assert!(w.flags.contains("gate_open") && w.vars["gold_found"] == 7);
         assert_eq!(w.quests[&project.db.quests[0].id].stage, 2);
         assert_eq!(w.companions.len(), 1, "{problems:?}");
@@ -253,7 +253,7 @@ mod tests {
         // It reads back as a save, and a running game's state gives the setup back.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!(back.version, rustpg_engine::state::SAVE_VERSION);
-        assert_eq!(back.inventory.count("bread"), 3);
+        assert_eq!(back.hero.inventory.count("bread"), 3);
         let again = TestSetup::of(&back);
         assert_eq!((again.level, again.class.as_str(), again.hour, again.day), (3, setup.class.as_str(), Some(21.5), 3));
         assert_eq!(again.items, [("bread".to_string(), 3)]);

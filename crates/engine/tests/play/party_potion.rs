@@ -117,7 +117,7 @@ fn a_potion_raises_a_member_lying_stable() {
     press(&mut game, KeyCode::E);
     assert!(until(&mut game, 60, |g| hp(g, "kit") > 0), "Kit was healed: {}", companions(&game));
     frames(&mut game, 30);
-    assert_eq!(game.world.inventory.count("potion"), 0, "the potion was drunk");
+    assert_eq!(game.world.hero.inventory.count("potion"), 0, "the potion was drunk");
     let kit_hp = hp(&game, "kit");
     assert!(!member(&game, "kit").contains(":down"), "Kit got up with {kit_hp} HP: {}", companions(&game));
     assert!(!field(&game, "bodies").split(',').any(|b| b.starts_with("kit:") && !b.starts_with("kit:rising")), "Kit lies no more: bodies={}", field(&game, "bodies"));

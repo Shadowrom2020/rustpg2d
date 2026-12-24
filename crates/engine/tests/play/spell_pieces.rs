@@ -654,10 +654,10 @@ fn wear(game: &mut Game, id: &str) {
     game.console_command(&format!(r#"give_item("{id}", 1)"#));
     frames(game, 2);
     game.console_command(&format!(r#"attune("{id}")"#));
-    let stack = game.world.inventory.slots.iter_mut().find(|s| s.as_ref().is_some_and(|s| s.item == id)).and_then(|s| s.take());
+    let stack = game.world.hero.inventory.slots.iter_mut().find(|s| s.as_ref().is_some_and(|s| s.item == id)).and_then(|s| s.take());
     assert!(stack.is_some(), "{id} given");
     let slot = game.project.db.slot_of(id).expect("a slot");
-    *game.world.equipment.slot_mut(slot) = stack;
+    *game.world.hero.equipment.slot_mut(slot) = stack;
     frames(game, 4);
 }
 
@@ -675,7 +675,7 @@ fn the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer() {
     assert!(l.contains("Warned, advantage on Initiative: Alex"), "{l}");
     // The gloves: +5 to Sleight of Hand checks, in the roll's modifier; taken off, the 5 is gone.
     let with = game.world.check("sleight-of-hand", 10, rustpg_engine::srd::Mode::Normal, false).expect("a check").modifier;
-    *game.world.equipment.slot_mut(rustpg_engine::defs::EquipSlot::Hands) = None;
+    *game.world.hero.equipment.slot_mut(rustpg_engine::defs::EquipSlot::Hands) = None;
     frames(&mut game, 3);
     let without = game.world.check("sleight-of-hand", 10, rustpg_engine::srd::Mode::Normal, false).expect("a check").modifier;
     assert_eq!(with, without + 5, "with the gloves {with}, without {without}");

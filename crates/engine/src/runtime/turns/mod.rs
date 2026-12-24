@@ -1837,11 +1837,12 @@ impl Game {
                 let classed = !shaped && matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
                 let finesse = hand.is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
-                let weapon_icon = hand.and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
+                let gear = hand.map(|i| self.gear_of(&self.loaded.entities[i]));
+                let weapon_icon = gear.and_then(|g| g.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
                 let gone = self.thrown_attacks(who);
                 // (Magic Weapons, a magic or silvered weapon in its hand: through resistances to
                 // nonmagical attacks.)
-                let held = hand.and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id));
+                let held = gear.and_then(|g| g.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id));
                 let hit = if b.features.iter().any(|f| f.name.eq_ignore_ascii_case("Magic Weapons")) || held.is_some_and(|d| d.magic.is_some()) {
                     crate::srd::HitKind::Magical
                 } else if held.is_some_and(|d| d.silvered) {
@@ -1851,10 +1852,7 @@ impl Game {
                 };
                 // (Both hands free: a versatile weapon's two-handed damage, for a character whose
                 // equipment shows it: a weapon in hand, nothing in the left.)
-                let two_hands = hand.is_some_and(|i| {
-                    let eq = &self.loaded.entities[i].equipment;
-                    eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none()
-                });
+                let two_hands = gear.is_some_and(|eq| eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none());
                 let mut specs: Vec<AttackSpec> = b.attacks
                     .iter()
                     .filter(|a| !gone.contains(&a.name))
@@ -1985,7 +1983,7 @@ impl Game {
         if shillelagh.is_some() {
             m = m.max(self.spell_mod(Who::Player));
         }
-        let free_hand = self.world.equipment.item(crate::defs::EquipSlot::Offhand).is_none();
+        let free_hand = self.world.hero.equipment.item(crate::defs::EquipSlot::Offhand).is_none();
         let mut base_dice = if !offhand && !thrown && w.has(P::Versatile) && !w.versatile.is_empty() && free_hand { w.versatile.clone() } else { w.damage_dice() };
         if let Some(d) = &shillelagh {
             base_dice = d.clone();
@@ -1998,17 +1996,17 @@ impl Game {
         }
         // The proficiency bonus with proficiency in the weapon (bare hands always).
         let slot = if offhand { crate::defs::EquipSlot::Offhand } else { crate::defs::EquipSlot::Weapon };
-        let srd = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map_or(String::new(), |d| d.srd.clone());
+        let srd = self.world.hero.equipment.item(slot).and_then(|id| self.project.db.item(id)).map_or(String::new(), |d| d.srd.clone());
         let proficient = unarmed || crate::srd::equipment::weapon_proficient(|p| self.world.is_proficient(p), w, &srd);
         let prof = if proficient { crate::srd::abilities::proficiency_bonus(self.world.player_level()) } else { 0 };
         // The off-hand adds a positive modifier only with Two-Weapon Fighting.
         let dmg_mod = if offhand { crate::hands::offhand_damage_mod(m, t.styles.contains(&F::TwoWeaponFighting)) } else { m };
         // Magic: the weapon's +N (its ammunition's when shooting), the items' bonuses.
-        let mut magic = if unarmed { 0 } else { self.world.equipment.item(slot).map_or(0, |id| self.item_bonus(Who::Player, id)) };
+        let mut magic = if unarmed { 0 } else { self.world.hero.equipment.item(slot).map_or(0, |id| self.item_bonus(Who::Player, id)) };
         // What makes the hit: a magic or silvered weapon, or the ammunition shot.
-        let mut made_of: Vec<String> = if unarmed { Vec::new() } else { self.world.equipment.item(slot).map(str::to_string).into_iter().collect() };
+        let mut made_of: Vec<String> = if unarmed { Vec::new() } else { self.world.hero.equipment.item(slot).map(str::to_string).into_iter().collect() };
         if let Some(r) = w.ranged.as_ref().filter(|r| !r.ammo.is_empty() && !thrown) {
-            if let Some((ammo, ..)) = self.next_ammo(&r.ammo) {
+            if let Some((ammo, ..)) = self.next_ammo(Who::Player, &r.ammo) {
                 magic += self.item_bonus(Who::Player, &ammo);
                 made_of.push(ammo);
             }
@@ -2032,8 +2030,8 @@ impl Game {
         // (Heavy, SRD 5.2.1: disadvantage without Strength 13 for a melee weapon, Dexterity 13 for a ranged one.)
         let heavy = w.has(P::Heavy) && self.world.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
         // (Its mastery, when the hero's Weapon Mastery covers it; bare hands have none.)
-        let mastery = if unarmed { None } else { self.world.equipment.item(slot).and_then(|id| self.mastery_for(Who::Player, id)) };
-        let item_icon = self.world.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
+        let mastery = if unarmed { None } else { self.world.hero.equipment.item(slot).and_then(|id| self.mastery_for(Who::Player, id)) };
+        let item_icon = self.world.hero.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
         AttackSpec {
             name: String::new(),
             // (Archery: +2 to ranged attacks.)

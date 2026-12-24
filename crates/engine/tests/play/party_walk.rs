@@ -172,7 +172,7 @@ fn one_member_walks_alone() {
     game.console_command(r#"set_var("kit_apples", item_count("apple", "kit"))"#);
     frames(&mut game, 2);
     assert_eq!(var(&game, "kit_apples"), 3, "the apples are in Kit's bag: {}", game.status());
-    assert!(!game.world.inventory.slots.iter().flatten().any(|s| s.item == "apple"), "none in the hero's");
+    assert!(!game.world.hero.inventory.slots.iter().flatten().any(|s| s.item == "apple"), "none in the hero's");
     assert_eq!((hero_tile(&game), member_tile(&game, "pip")), (hero.clone(), Some(pip)), "the others stay");
 
     // Kit walks into the trap: it springs on Kit.

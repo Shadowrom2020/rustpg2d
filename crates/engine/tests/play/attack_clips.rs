@@ -287,7 +287,7 @@ fn attacks_in_a_fight_play_the_attack_clip_and_poison_leaves_bystanders_alone() 
     assert!(until(&mut game, 600, |g| field(g, "combat").contains("Target")), "the target fights: {}", game.status());
     assert!(until(&mut game, 2000, |g| g.heros_turn()), "the hero's turn: {}", game.status());
     let said = game.turn_command("attack Target throw");
-    let weapon = game.world.equipment.item(rustpg_engine::defs::EquipSlot::Weapon).map(str::to_string);
+    let weapon = game.world.hero.equipment.item(rustpg_engine::defs::EquipSlot::Weapon).map(str::to_string);
     assert_eq!(weapon, None, "the dagger left the inventory at the roll ({said}): {}", game.status());
     let held = |g: &Game| g.status().contains("player:dagger@");
     assert!(held(&game), "but it is seen in the hand ({said}): {}", game.status());

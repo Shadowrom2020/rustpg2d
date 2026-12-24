@@ -7,7 +7,6 @@ mod ai;
 mod charwin;
 mod chasms;
 mod combat;
-mod companion_ui;
 mod companions;
 mod companion_magic;
 mod camera;
@@ -24,10 +23,12 @@ mod gather;
 mod healing;
 mod inspiration;
 mod housing;
+mod hud_buttons;
 mod doors;
 mod formation;
 mod formwin;
 mod fx;
+mod inventory_draw;
 mod inventory_ui;
 mod journal;
 mod juice;
@@ -115,6 +116,7 @@ mod areas;
 mod detect;
 mod spawner;
 mod rolls;
+mod things;
 mod thumbs;
 mod weather;
 mod ui;
@@ -463,8 +465,6 @@ pub struct Game {
     poison_save: bool,
     /// A disease's fit is hurting the hero (`diseases.rs`: no fit of the fit).
     in_disease_fit: bool,
-    /// The open companion window (its gear and bag).
-    comp_win: Option<companion_ui::CompanionWin>,
     /// The open formation window (`formwin.rs`).
     form_win: Option<formwin::FormWin>,
     /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
@@ -625,7 +625,7 @@ impl Game {
         let mut first = needs::Needs::default();
         first.map(&project.db, &map);
         if let Some(d) = project.db.character(&project.config.player) {
-            let eq = save.as_ref().map_or(&d.equipment, |w| &w.equipment);
+            let eq = save.as_ref().map_or(&d.equipment, |w| &w.hero.equipment);
             first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
         }
         let first = first.into_list();
@@ -835,7 +835,6 @@ impl Game {
             magic_save: false,
             opportunity: false,
             in_disease_fit: false,
-            comp_win: None,
             form_win: None,
             hud_bottom: std::cell::Cell::new(80.0),
             hud_right: std::cell::Cell::new(0.0),
@@ -1345,7 +1344,7 @@ impl Game {
         let (k_key, k_mouse) = self.update_skills_ui(allow_windows && !self.shop_open() && !self.inv.is_open() && !self.journal_open(), input.consumed || shop_key || j_key);
         let (j_key, j_mouse) = (j_key || k_key, j_mouse || k_mouse);
         let others = self.shop_open() || self.journal_open() || self.skills_open();
-        let (inv_key, inv_mouse) = self.update_inventory_ui(allow_windows && !others, input.consumed || shop_key || j_key);
+        let (inv_key, inv_mouse) = self.update_inventory_ui(allow_windows && !others && !comp, input.consumed || shop_key || j_key);
         let (inv_key, inv_mouse) = (inv_key || shop_key || j_key, inv_mouse || shop_mouse || j_mouse);
         let (aim_key, aim_mouse) = self.update_aim(input.consumed || inv_key, input.mouse_consumed || inv_mouse);
         let consumed = input.consumed || inv_key || aim_key;

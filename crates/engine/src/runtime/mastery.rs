@@ -44,13 +44,12 @@ impl Game {
 
     /// The items in `who`'s hands (right, left).
     fn held_items(&self, who: Who) -> Vec<&ItemDef> {
-        let ids: Vec<String> = match who {
-            Who::Player => [EquipSlot::Weapon, EquipSlot::Offhand].into_iter().filter_map(|s| self.world.equipment.item(s).map(str::to_string)).collect(),
-            Who::Npc(_) => {
-                let right = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(EquipSlot::Weapon).map(str::to_string));
-                right.into_iter().chain(self.offhand_item(who)).collect()
-            }
+        let left = match who {
+            // (The kinds the hero practises follow what he holds, in a beast's shape too.)
+            Who::Player => self.worn(who, EquipSlot::Offhand).map(str::to_string),
+            Who::Npc(_) => self.offhand_item(who),
         };
+        let ids: Vec<String> = self.worn(who, EquipSlot::Weapon).map(str::to_string).into_iter().chain(left).collect();
         ids.iter().filter_map(|id| self.project.db.item(id)).collect()
     }
 

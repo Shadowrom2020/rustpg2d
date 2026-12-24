@@ -603,7 +603,7 @@ impl Game {
                         }
                         return;
                     }
-                    let left = self.world.inventory.add_stack(stack);
+                    let left = self.world.hero.inventory.add_stack(stack);
                     if left == count {
                         self.ui.toast("Inventory full".into());
                         return;
@@ -717,7 +717,7 @@ impl Game {
             return;
         }
         if self.project.db.slot_of(item).is_some() {
-            self.equip_item(item);
+            self.equip_item(super::turns::Who::Player, item);
             return;
         }
         // Scrolls and spell books (the SRD's rule): a wizard copies the spell, another caster

@@ -456,7 +456,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
-  kit's build system is done in this release.
+  kit's build system was done in this release (2026-12-24: a report at a build's end, `--jobs`, a failing worker ends the
+  build and is named, two holes in the manifest closed; a full build takes about 28 minutes).
 
   *Choices for the maintainer:*
   - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
@@ -525,6 +526,15 @@ filled in from that choice, and only then is it built.
     rebuild repeatable, what is rebuilt, one command with a report at its end, the runbook.
   - **With it:** the changes the review kept for a full build, the maker's note in the built models ("rustpg2d figure
     kit" becomes the present name), and whatever the cloth item needs built into the models and clips.
+  - **Kept for it by the review (2026-12-24),** since each changes built bytes or cache keys: the smoothing's cache key
+    with the file's name in it (`brute.glb` is a stale file today: its node is still named `troll`); one maker constant
+    in a module of its own, the rig's note changed with it; the cache keys' source lists taken from what a script
+    imports (`bodies.py`, `clips.py`, `creatures.py`, `face.py`, `figure.py` and numpy's version are missing from one or
+    both today); `kitlib`'s files written whole; Blender's version out of the smoothed files' own note.
+  - **To decide when it starts:** a cache for the mesh bodies (27 of the build's 28 minutes, no cache today; the risk is
+    a stale figure); building only the bodies named; Blender's and numpy's versions in the manifest; `build.py --check`
+    as a step of every release (the test never checks that the sources make the files); the orc-head and voxel-study
+    code and `bodystudy/` retired.
   - **After it:** the dry run says no asset differs, the kit's test passes, contact sheets of every figure before and
     after looked at, the example's list and the starter library's history written again.
 

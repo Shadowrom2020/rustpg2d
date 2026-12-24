@@ -954,6 +954,8 @@ impl Game {
         let blow = self.shown.hold.map_or(0.0, |h| h.land);
         self.game_over = Some(-self.game_over_wait() - blow);
         self.runner.clear();
+        // (With its event goes the line being read: the defeat menu takes the keys.)
+        self.ui.take_dialog();
         self.audio.stop_music();
     }
 

@@ -1,0 +1,354 @@
+//! What a player notices of the rules of the game's screens (`runtime/screens.rs`): the world's time stands under every
+//! one (a timer, a move route, the clock, what a fight's rounds gave the world), and whoever is drawn on top gets the
+//! keys and the mouse. Every screen's row is in `runtime/screens_tests.rs`; here they are opened and closed as a player does.
+
+use rustpg_engine::defs::Behavior;
+use rustpg_engine::entity::{EntityInstance, EntityKind};
+use rustpg_engine::gfx::prelude::{KeyCode, MouseButton, Vec2};
+use rustpg_engine::map::Map;
+use rustpg_engine::menus::MenuEntry;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
+use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::srd::{Abilities, StatBlock};
+
+use crate::common::{example_copy, field, frames, until, Scratch};
+
+/// The test room `scroom` (20 x 16 tiles of grass): the hero at 4,8, Kit standing at 4,4, Ansa at 4,12; with `goblin` one at 9,8 that
+/// can't hurt anyone much and takes long to fall.
+fn room(tmp: &Scratch, goblin: bool) -> Game {
+    let root = tmp.join("proj");
+    example_copy(&root);
+    rustpg_engine::srd::dice::seed(5);
+    let mut m = Map::new("scroom", 20, 16);
+    let grass = m.material_value("grass").unwrap();
+    m.ground.paint_rect((0.0, 0.0), (20.0 * 32.0, 16.0 * 32.0), grass);
+    let mut people = vec![("guard_f", "kit", (4, 4)), ("guard_f", "ansa", (4, 12))];
+    if goblin {
+        people.push(("goblin", "Gob", (9, 8)));
+        // (Who can't fight stays out of it.)
+        people.push(("merchant_f", "mira", (12, 3)));
+    }
+    for (def, name, (x, y)) in people {
+        let uid = m.alloc_uid();
+        let mut e = EntityInstance::new(uid, EntityKind::Character, def, x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
+        e.name = name.into();
+        e.behavior = Some(Behavior::Static);
+        m.entities.push(e);
+    }
+    rustpg_engine::map::io::save(&m, &root.join("maps/scroom.map")).unwrap();
+    std::fs::create_dir_all(root.join("saves")).unwrap();
+    let text = "(version: 4, flags: [], vars: {}, entities: {}, fired: [], current_map: \"scroom\", player_pos: (144.0, 272.0), player_facing: Right, day: 1, hour: 12.0)";
+    std::fs::write(root.join("saves/start.ron"), text).unwrap();
+    std::fs::write(root.join("scripts/screens_test.rhai"), SCRIPT).unwrap();
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.creation.enabled = false;
+    for c in project.db.characters.iter_mut() {
+        if c.id == "guard_f" {
+            c.triggers.clear();
+        } else if c.id == "goblin" {
+            let s = c.stats.get_or_insert_with(StatBlock::default);
+            (s.abilities, s.ac, s.hp) = (Abilities([1; 6]), 1, 300);
+        }
+    }
+    let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
+    assert!(until(&mut game, 200, |g| field(g, "map") == "scroom" && !g.fading()), "the test room: {}", game.status());
+    frames(&mut game, 4);
+    game
+}
+
+const SCRIPT: &str = r##"
+fn t_timer() { timer_start("fuse", 1.0, #{ run: "t_boom" }); }
+fn t_boom() { set_flag("boom", true); }
+fn t_patrol() { move_route("kit", ["move right 3", "move left 3"], #{ repeat: true }); }
+fn t_hop() { move_route("kit", ["jump 2,0", "wait 60"], #{ wait: false }); }
+fn t_walk() { move_route("kit", ["move right 2"]); }
+fn t_scene() {
+    move_route("kit", ["move right 4"], #{ wait: false });
+    say("Kit", "I'll be over there.");
+    say("Kit", "Here I am.");
+}
+fn t_sent() { move_route("mira", ["move right 2"]); say("Mira", "There."); }
+fn t_talk_window() { window_open("t", "A window", [#{ button: "A line", run: "t_line" }]); }
+fn t_line() { say("Kit", "A line of talk."); }
+fn t_title() {
+    say("Kit", "Welcome.");
+    choice("Which one?", ["This", "That"], "t_pick");
+    say("Kit", "So be it.");
+}
+fn t_window() {
+    window_open("t", "A window", [#{ button: "A number", run: "t_number" }, #{ button: "The credits", run: "t_credits" }, #{ button: "A picture", run: "t_picture" }]);
+}
+fn t_number() { input_number("How many?", "t_n", 0, 9); }
+fn t_credits() { scroll_text("# The credits\nA line\nAnother line", #{ speed: 10 }); }
+fn t_picture() { show_image("tilda_full"); }
+"##;
+
+fn press(game: &mut Game, key: KeyCode) {
+    inject(&[key], &[key]);
+    frames(game, 1);
+    inject(&[], &[]);
+    frames(game, 2);
+}
+
+/// A click of the left button at screen point `pos`; the pointer stays there.
+fn click(game: &mut Game, pos: Vec2) {
+    let b = MouseButton::Left;
+    inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
+    frames(game, 2);
+}
+
+/// Whether the window of the status field `name` is closed.
+fn closed(game: &Game, name: &str) -> bool {
+    field(game, name).trim_start_matches('{').starts_with("closed")
+}
+
+/// Where Kit stands, in tiles with their fractions.
+fn kit(game: &Game) -> Vec2 {
+    game.named_entity_feet("kit").expect("Kit")
+}
+
+#[test]
+fn a_timer_and_the_clock_wait_while_a_window_is_open() {
+    if !crate::common::start("screens::a_timer_and_the_clock_wait_while_a_window_is_open", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-timer");
+    let mut game = room(&tmp, false);
+    game.console_command("call t_timer");
+    frames(&mut game, 6);
+    // The inventory, the journal and the map, each open for two seconds: twice what the timer has.
+    for (key, open) in [(KeyCode::C, "window"), (KeyCode::J, "journal"), (KeyCode::M, "worldmap")] {
+        press(&mut game, key);
+        assert!(!closed(&game, open), "{open} opens: {}", game.status());
+        let was = (field(&game, "timers"), field(&game, "clock"), game.world.play_clock);
+        assert!(was.0.contains("fuse:0."), "the timer runs: {}", was.0);
+        frames(&mut game, 120);
+        assert_eq!((field(&game, "timers"), field(&game, "clock"), game.world.play_clock), was, "nothing runs out under {open}");
+        press(&mut game, KeyCode::Escape);
+        assert!(closed(&game, open), "{open} closes: {}", game.status());
+    }
+    assert!(!game.world.flag("boom"));
+    // Closed, it goes on and runs out.
+    assert!(until(&mut game, 70, |g| g.world.flag("boom")), "the timer runs out in play: {}", field(&game, "timers"));
+}
+
+#[test]
+fn a_move_route_stands_under_the_map_and_ends_its_step_under_the_inventory() {
+    if !crate::common::start("screens::a_move_route_stands_under_the_map_and_ends_its_step_under_the_inventory", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-route");
+    let mut game = room(&tmp, false);
+    game.console_command("call t_patrol");
+    let start = kit(&game);
+    assert!(until(&mut game, 120, |g| kit(g).x > start.x + 0.3), "Kit walks");
+    // The map stops her where she is.
+    press(&mut game, KeyCode::M);
+    let at = kit(&game);
+    let route = field(&game, "routes");
+    frames(&mut game, 120);
+    assert_eq!((kit(&game), field(&game, "routes")), (at, route), "Kit stands under the map");
+    press(&mut game, KeyCode::M);
+    assert!(until(&mut game, 60, |g| kit(g) != at), "and walks on after it");
+    // Under the inventory she ends the step she is on, then stands.
+    press(&mut game, KeyCode::C);
+    frames(&mut game, 60);
+    let at = kit(&game);
+    frames(&mut game, 120);
+    assert_eq!(kit(&game), at, "no new step under the inventory");
+    // An event begun meanwhile (a thing used there) plays: the window takes no key until it is over, so its walk isn't held.
+    game.console_command("call t_walk");
+    frames(&mut game, 2);
+    press(&mut game, KeyCode::Escape);
+    assert!(!closed(&game, "window"), "the window waits for the event: {}", game.status());
+    assert!(until(&mut game, 300, |g| !g.status().contains("move right 2")), "the event's walk ends: {}", field(&game, "routes"));
+    // (The patrol took a step of its own as the event began: two or three.)
+    assert!(kit(&game).x - at.x > 1.9, "two tiles on: {:?} from {at:?}", kit(&game));
+    frames(&mut game, 3);
+    press(&mut game, KeyCode::Escape);
+    assert!(closed(&game, "window"), "and the window closes again");
+    // Who is in the air when a window opens lands.
+    let at = kit(&game);
+    game.console_command("call t_hop");
+    assert!(until(&mut game, 30, |g| kit(g).x > at.x + 0.2), "Kit jumps");
+    press(&mut game, KeyCode::C);
+    frames(&mut game, 60);
+    assert!((kit(&game).x - at.x - 2.0).abs() < 0.1, "she lands under the window: {:?} from {at:?}", kit(&game));
+}
+
+#[test]
+fn a_fights_rounds_time_waits_under_a_window() {
+    if !crate::common::start("screens::a_fights_rounds_time_waits_under_a_window", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-fight");
+    let mut game = room(&tmp, true);
+    let owed = |g: &Game| field(g, "clock").split_once('+').and_then(|(_, s)| s.trim_end_matches('s').parse::<f32>().ok()).unwrap_or(0.0);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| g.heros_turn()), "the hero's turn: {}", field(&game, "combat"));
+    // Turns end until a round has: it gives the world six seconds, played out a frame at a time.
+    for _ in 0..4 {
+        if owed(&game) > 1.0 {
+            break;
+        }
+        game.turn_command("end");
+        until(&mut game, 900, |g| owed(g) > 1.0 || g.heros_turn());
+    }
+    assert!(owed(&game) > 1.0, "a round gave its six seconds: {}", field(&game, "clock"));
+    assert!(until(&mut game, 300, |g| g.heros_turn()), "the hero's turn again: {}", field(&game, "combat"));
+    press(&mut game, KeyCode::C);
+    assert!(!closed(&game, "window"), "the inventory opens in the hero's turn: {}", game.status());
+    let was = field(&game, "clock");
+    assert!(owed(&game) > 0.2, "some of it is left: {was}");
+    frames(&mut game, 200);
+    assert_eq!(field(&game, "clock"), was, "none of it is used up under the window");
+    press(&mut game, KeyCode::Escape);
+    let left = owed(&game);
+    assert!(until(&mut game, 60, |g| owed(g) < left), "and it is played out after it: {}", field(&game, "clock"));
+}
+
+#[test]
+fn what_a_scripts_window_opens_lies_over_it_and_takes_keys_and_mouse() {
+    if !crate::common::start("screens::what_a_scripts_window_opens_lies_over_it_and_takes_keys_and_mouse", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-top");
+    let mut game = room(&tmp, false);
+    // (A click beside a script's window closes it, when it is the topmost.)
+    let beside = Vec2::new(6.0, 6.0);
+    let script = |g: &Game| field(g, "script_window");
+    game.console_command("call t_window");
+    frames(&mut game, 3);
+    let open = script(&game);
+    assert!(open.starts_with("t["), "the window opens: {open}");
+
+    // A number is asked over it: Up counts, and neither key nor click reaches the window.
+    press(&mut game, KeyCode::Enter);
+    assert_eq!(field(&game, "input"), "number:t_n=0");
+    press(&mut game, KeyCode::Up);
+    press(&mut game, KeyCode::Up);
+    assert_eq!((field(&game, "input"), script(&game)), ("number:t_n=2".into(), open.clone()), "Up counts the number, the window's choice stays");
+    click(&mut game, beside);
+    assert_eq!((field(&game, "input"), script(&game)), ("number:t_n=2".into(), open.clone()), "a click beside both closes nothing");
+    press(&mut game, KeyCode::Enter);
+    assert_eq!((field(&game, "input"), script(&game), game.world.var("t_n")), ("-".into(), open, 2), "answered, the window is there again");
+
+    // The credits roll over it: a click leaves both, Esc skips them alone.
+    press(&mut game, KeyCode::Down);
+    let open = script(&game);
+    press(&mut game, KeyCode::Enter);
+    assert_ne!(field(&game, "scroll"), "-");
+    click(&mut game, beside);
+    assert!(field(&game, "scroll") != "-" && script(&game) == open, "a click closes nothing: {}", script(&game));
+    press(&mut game, KeyCode::Escape);
+    assert_eq!((field(&game, "scroll"), script(&game)), ("-".into(), open), "Esc skips the credits, the window stays");
+
+    // A picture over it: a click closes the picture alone; the next one beside the window closes that.
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    let open = script(&game);
+    assert!(field(&game, "image").starts_with("tilda_full:wait"), "{}", field(&game, "image"));
+    click(&mut game, beside);
+    assert_eq!((field(&game, "image"), script(&game)), ("-".into(), open), "the click closes the picture");
+    click(&mut game, beside);
+    assert_eq!(script(&game), "-", "now the window is on top");
+}
+
+#[test]
+fn whom_a_scene_sends_walks_on_while_its_line_is_read_and_a_patrol_stands() {
+    if !crate::common::start("screens::whom_a_scene_sends_walks_on_while_its_line_is_read_and_a_patrol_stands", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-scene");
+    let mut game = room(&tmp, false);
+    let ansa = |g: &Game| g.named_entity_feet("ansa").expect("Ansa");
+    // Ansa's patrol is another event's, over long ago.
+    game.console_command("move_route(\"ansa\", [\"move right 3\", \"move left 3\"], #{ repeat: true })");
+    let start = ansa(&game);
+    assert!(until(&mut game, 120, |g| ansa(g).x > start.x + 0.3), "Ansa walks: {}", field(&game, "routes"));
+    let from = kit(&game);
+    game.console_command("call t_scene");
+    // (She ends the step she is on.)
+    frames(&mut game, 60);
+    assert!(field(&game, "dialog") != "false", "the line is read: {}", game.status());
+    let stood = ansa(&game);
+    let clock = field(&game, "clock");
+    assert!(until(&mut game, 400, |g| kit(g).x > from.x + 3.99), "Kit gets there while her line is read: {:?} from {from:?}", kit(&game));
+    assert_eq!((ansa(&game), field(&game, "clock")), (stood, clock), "Ansa and the clock stand");
+    // Read, the scene goes on; over, Ansa walks again.
+    for _ in 0..4 {
+        press(&mut game, KeyCode::E);
+    }
+    assert!(until(&mut game, 120, |g| ansa(g) != stood), "Ansa walks on after it: {}", game.status());
+}
+
+#[test]
+fn whom_an_event_sends_gets_there_in_a_fight() {
+    if !crate::common::start("screens::whom_an_event_sends_gets_there_in_a_fight", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-sent");
+    let mut game = room(&tmp, true);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| g.heros_turn()), "the hero's turn: {}", field(&game, "combat"));
+    assert!(field(&game, "clock").ends_with("+0.0s"), "no round has given the world time: {}", field(&game, "clock"));
+    let mira = |g: &Game| g.named_entity_feet("mira").expect("Mira");
+    let from = mira(&game);
+    assert!(!field(&game, "combat").contains("mira"), "she is not in the fight");
+    game.console_command("call t_sent");
+    assert!(until(&mut game, 400, |g| field(g, "dialog") == "true"), "the event waits for her, who gets there: {:?} from {from:?}, {}", mira(&game), field(&game, "routes"));
+    assert!((mira(&game).x - from.x - 2.0).abs() < 0.1, "two tiles on: {:?} from {from:?}", mira(&game));
+    press(&mut game, KeyCode::E);
+    press(&mut game, KeyCode::E);
+    assert!(game.heros_turn(), "and the hero's turn goes on");
+}
+
+#[test]
+fn a_dialog_lies_over_the_window_or_the_title_that_opened_it() {
+    if !crate::common::start("screens::a_dialog_lies_over_the_window_or_the_title_that_opened_it", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-talk");
+    let mut game = room(&tmp, false);
+    let script = |g: &Game| field(g, "script_window");
+    game.console_command("call t_talk_window");
+    frames(&mut game, 3);
+    let open = script(&game);
+    press(&mut game, KeyCode::Enter);
+    let talks = |g: &Game| field(g, "dialog") != "false";
+    assert!(talks(&game), "the button says a line: {}", game.status());
+    for _ in 0..2 {
+        assert_eq!(script(&game), open, "the window waits under it");
+        press(&mut game, KeyCode::Enter);
+    }
+    assert!(!talks(&game) && script(&game) == open, "read, the window is there again: {}", game.status());
+    drop(game);
+
+    // An entry of the title screen: a line, a question, a line; read and answered over the menu, which is there again after.
+    let root = tmp.join("proj");
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.title.entries = vec![MenuEntry::Custom { label: "A word".into(), function: "t_title".into(), detail: String::new() }, MenuEntry::NewGame];
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    frames(&mut game, 30);
+    let menu = field(&game, "menu");
+    press(&mut game, KeyCode::Up);
+    press(&mut game, KeyCode::Up);
+    press(&mut game, KeyCode::Enter);
+    assert!(talks(&game), "the entry's line: {}", game.status());
+    press(&mut game, KeyCode::Enter); // (the whole line)
+    press(&mut game, KeyCode::Enter);
+    assert!(talks(&game), "then the question");
+    press(&mut game, KeyCode::Enter);
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    assert_eq!(game.world.var("t_pick"), 1, "answered over the title: {}", game.status());
+    press(&mut game, KeyCode::Enter);
+    press(&mut game, KeyCode::Enter);
+    assert!(!talks(&game) && field(&game, "menu") == menu, "and the title's menu is there: {}", game.status());
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    assert_ne!(field(&game, "creator"), "None", "which takes the keys again (New game opens the creator)");
+}

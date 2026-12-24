@@ -267,7 +267,11 @@ across map changes and in save games.
   blocked**: a step whose tile is taken (a wall, a prop, someone) is left out; off, it waits until
   the tile is free. **Repeat**: from the start again (the event doesn't wait for it); **Wait**:
   the event goes on when it is done. A new route replaces the character's current one; routes end
-  when the map changes. The example's guard hops for joy in the intro.
+  when the map changes. The example's guard hops for joy in the intro. Under every window, menu and dialog a
+  route **stands** (since 0.45): whoever is in the middle of a step or a jump ends it under a dialog or a window like the
+  inventory, and the route goes on when it is closed. One exception: **while a dialog of a scene is read, the routes that
+  scene started go on**, so someone can walk off or hop while a line is on the screen: *Move route* with *Wait* off, then
+  *Dialog*. Patrols, schedules and routes other events began stand meanwhile, and so does the scene's own once the scene is over.
 - **Camera**: the camera pans to **a tile**, to **a character** it then follows (*self* or a name),
   or back to **the player**, over some seconds with an easing, and can **zoom** (1 = usual, 2 =
   twice as close); **Wait** holds the event until it is there. It stays where the event put it
@@ -295,9 +299,10 @@ across map changes and in save games.
   asks for its name once it is yours (*Input text*, shown as `{house_name}`).
 - **Start timer** / **Stop timer**: a named countdown, **shown** at the top of the screen (minutes
   and seconds, the last ten in red) or hidden; when it runs out it runs a script function and / or
-  fires a custom event. Timers pause while a menu or a dialog is open and are saved; starting one
-  again restarts it; *Stop timer* ends it without running anything. The example's *Hot Soup*
-  errand (Greta, in the tavern) starts a shown timer in its first quest step: Elder Rowan's
+  fires a custom event. **Timers pause while any window, menu or dialog is open** (since 0.45 under the inventory, the
+  journal, the map, a shop, a script's window… too, not only the pause menu and dialogs) and are saved: a timed puzzle
+  waits while the player looks into the bag. So does the world's clock. Starting one again restarts it; *Stop timer*
+  ends it without running anything. The example's *Hot Soup* errand (Greta, in the tavern) starts a shown timer in its first quest step: Elder Rowan's
   *Talk* step only counts while the timer runs, and running out calls `soup_gone_cold()`, which
   fails the quest.
 - **Tint screen** (a colour over the whole screen, its opacity = how strongly, changing over some

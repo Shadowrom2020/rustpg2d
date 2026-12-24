@@ -725,13 +725,10 @@ impl Game {
             (_, Row::Custom(function)) => {
                 let run = [crate::events::Action::RunScript { function }];
                 if self.menu.title {
-                    // The title screen stays: instant actions (variables, sounds, toasts) run now;
-                    // what waits stays queued until the game starts.
+                    // The title screen stays: instant actions (variables, sounds, toasts) run now, and what
+                    // opens over it (a dialog, rolling text). What takes time isn't played.
                     self.runner.push(&run, &Default::default());
-                    let mut runner = std::mem::take(&mut self.runner);
-                    runner.update(self, 0.0);
-                    let queued = std::mem::replace(&mut self.runner, runner);
-                    self.runner.append(queued);
+                    self.run_event_now();
                 } else {
                     self.menu.open = false;
                     self.runner.push(&run, &Default::default());
@@ -1259,6 +1256,23 @@ impl Game {
             Page::Options => format!("options:{}", TABS[self.menu.tab].0.to_lowercase()),
             p => format!("{p:?}").to_lowercase(),
         }
+    }
+
+    /// Runs the queued event's actions at once, up to one that waits (the title screen's entries, a script window's buttons).
+    pub(super) fn run_event_now(&mut self) {
+        let mut runner = std::mem::take(&mut self.runner);
+        runner.update(self, 0.0);
+        let queued = std::mem::replace(&mut self.runner, runner);
+        self.runner.append(queued);
+    }
+
+    /// A dialog over the title screen, said by an entry of its own: it is read and answered there, and its event goes on
+    /// with the next line; nothing else does.
+    pub(super) fn update_title_dialog(&mut self, dt: f32) -> bool {
+        self.ui.text_speed = self.settings.text_speed;
+        self.ui.update(dt, &mut self.world);
+        self.run_event_now();
+        true
     }
 
     /// Handles Esc and the open menu. Returns true while the game is paused by it.

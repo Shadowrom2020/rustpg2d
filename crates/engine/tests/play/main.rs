@@ -99,6 +99,7 @@ mod said;
 mod save_round_trip;
 mod save_while_loading;
 mod scaling;
+mod screens;
 mod script_targets;
 mod shots;
 mod sleepers;

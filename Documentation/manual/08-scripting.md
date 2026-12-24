@@ -836,6 +836,8 @@ fn meet_tilda() {
 
 Options `#{ repeat: true` (again and again; the event doesn't wait) `, skip: false` (wait until a
 taken tile is free instead of leaving the step out) `, wait: false }`. *(queued)*
+A route stands while any window, menu or dialog is open, and goes on after it; only the routes the running event itself
+started go on under its dialogs (`wait: false`, then `say(…)`: someone walks while the line is read).
 
 ```rust
 fn guard_greets() {
@@ -848,7 +850,8 @@ fn guard_greets() {
 #### Timers
 
 A named countdown, shown at the top of the screen or hidden; when it runs out it runs a function
-and / or fires a custom event. Timers pause while a menu or a dialog is open, and are saved.
+and / or fires a custom event. Timers pause while any window, menu or dialog is open (the inventory, the map, a script's
+window…), and are saved.
 
 | Function | Description |
 |---|---|
@@ -947,7 +950,8 @@ A **window** is a panel in the middle of the screen with a title and rows: lines
 pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter or a
 click press it, Esc closes the window. A button runs a script function and
 the window stays open: the function can open it again with the same id to show new values (the
-selection stays), or close it. A pause-menu entry of your own
+selection stays), or close it. What the function opens itself (a dialog, a number asked, rolling text, a picture, a rest, a
+sleep) lies over the window and takes the keys and the mouse until it is done. A pause-menu entry of your own
 ([Title screen and menus](05-database.md#title-screen-and-menus)) can open a window as a page of
 the pause menu. Windows aren't saved.
 

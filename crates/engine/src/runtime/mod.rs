@@ -512,6 +512,8 @@ pub struct Game {
     /// *Run alongside*: queues started by events and cut-scene cues that run beside the main one
     /// until they are done (not saved).
     side_runs: Vec<ActionRunner>,
+    /// The running event's actions are being done now (or those running alongside it): a move route begun is the scene's.
+    scene_acts: bool,
     /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
     cutscene_from: Option<(String, f32)>,
     creator: Option<creator::Creator>,
@@ -844,6 +846,7 @@ impl Game {
             routes: Vec::new(),
             common_runs: Default::default(),
             side_runs: Vec::new(),
+            scene_acts: false,
             cutscene_from: None,
             cam: None,
             scroll: None,
@@ -1110,7 +1113,13 @@ impl Game {
         drop(t);
         self.update_juice(dt);
         self.update_pictures(dt);
-        self.update_routes(dt);
+        // Under every screen the world's time stands: move routes, timers, the clock (`screens.rs`).
+        let stands = self.time_stands();
+        // (While a scene's line is read, the routes that scene started go on.)
+        let scene_talks = self.scene_talks();
+        if !stands || scene_talks {
+            self.update_routes(dt, stands);
+        }
         self.update_camera(dt);
         // The world outside a fight runs on the fight's clock while one runs: what the rounds'
         // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
@@ -1118,15 +1127,17 @@ impl Game {
         // A fight just over: what its last rounds gave and wasn't played yet, timers take at once
         // (they have no picture to jump); the characters walk on from where they stand. (Spawners
         // count by the clock itself: `update_spawners`.)
-        // (Under the pause menu nothing of it is taken: the timers stand, and the rounds' time waits for them.)
-        let (wdt, caught_up) = if self.screen_says(Rule::TimersWait) {
+        // (Under a screen nothing of it is taken: the rounds' time waits until it is closed.)
+        let (wdt, caught_up) = if stands {
             (0.0, 0.0)
         } else if self.fight.is_some() {
             (self.round_clock.take(dt), 0.0)
         } else {
             (dt, std::mem::take(&mut self.round_clock.owed))
         };
-        self.update_timers(wdt + caught_up);
+        if !stands {
+            self.update_timers(wdt + caught_up);
+        }
         self.show_new_rolls();
         self.update_battle(dt);
         self.update_captions(dt);
@@ -1148,8 +1159,13 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
-        // (The play-time minute of Revivify: real seconds outside fights, a fight's rounds count six each, `round_passed`.)
-        if self.fight.is_none() {
+        // Who is in the air when a window of play opens lands (as a walker ends the step it is on).
+        if stands {
+            self.land_jumps(dt, scene_talks);
+        }
+        // (The play-time minute of Revivify: real seconds of play outside fights, none of them in a window; a fight's rounds
+        // count six each, `round_passed`.)
+        if self.fight.is_none() && !stands {
             self.world.play_clock += dt as f64;
         }
         // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
@@ -1157,7 +1173,7 @@ impl Game {
         self.update_bodies(dt);
         self.update_achievements(dt);
         // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
-        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() && !self.travel_open() {
+        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() && !stands && !self.travel_open() {
             let hours = dt * 24.0 / (self.project.config.day_minutes * 60.0);
             self.world.advance_hours(hours);
             self.water_crops(hours);
@@ -1167,12 +1183,13 @@ impl Game {
         // Corpses and left-behind loot go by the clock.
         self.update_corpses();
         // Chasms: a leap under way, a climb out, the rounds at the bottom, falls (`chasms.rs`).
-        self.update_chasms(dt);
+        let world_dt = if stands { 0.0 } else { dt };
+        self.update_chasms(world_dt);
         drop(t);
         self.update_survival();
         self.update_upkeep();
         // Once a second the hero's passive Perception looks for traps nearby.
-        self.trap_look -= dt;
+        self.trap_look -= world_dt;
         if self.trap_look <= 0.0 && !self.on_title() && self.fight.is_none() {
             self.trap_look = 1.0;
             self.notice_traps();
@@ -1221,14 +1238,15 @@ impl Game {
         self.ui.text_speed = self.settings.text_speed;
         let input = self.ui.update(dt, &mut self.world);
         let allow_windows = allow_inventory && !self.ui.dialog_open() && self.game_over.is_none();
-        // The companion window takes all input while open.
-        let comp = allow_windows && self.update_companion_window();
-        // So does the formation window.
-        let comp = comp || (allow_windows && self.update_formation_window());
+        // The formation window takes all input while open.
+        let comp = allow_windows && self.update_formation_window();
+        // So does the companion window (it waits while a window that lies over it is open).
+        let over = self.shop_open() || self.journal_open() || self.skills_open();
+        let comp = comp || (allow_windows && !over && self.update_companion_window());
         let (shop_key, shop_mouse) = self.update_shop_ui(allow_windows && !comp);
         let (shop_key, shop_mouse) = (shop_key || comp, shop_mouse || comp);
-        // The crafting window works like the trade window (they never are open together).
-        let (craft_key, craft_mouse) = self.update_crafting_ui(allow_windows && !self.shop.is_open());
+        // The crafting window works like the trade window; it lies under those before it, and is told when one took the input.
+        let (craft_key, craft_mouse) = self.update_crafting_ui(allow_windows && !shop_key && !self.shop.is_open());
         let (shop_key, shop_mouse) = (shop_key || craft_key, shop_mouse || craft_mouse);
         // The character window's tabs (C / I, K, L, Tab, tab clicks) before the tabs' contents.
         let (win_key, win_mouse) = self.update_window_tabs(allow_windows && !input.consumed, input.consumed || shop_key);
@@ -1277,7 +1295,9 @@ impl Game {
 
         let t = crate::perf::span("events");
         let mut runner = std::mem::take(&mut self.runner);
+        self.scene_acts = true;
         runner.update(self, dt);
+        self.scene_acts = false;
         // Actions queued while it ran (triggers fired by an action, e.g. the 'Defeated' triggers
         // of characters a 'Damage area' defeats) went to the stand-in runner: keep them.
         let queued = std::mem::replace(&mut self.runner, runner);
@@ -1287,9 +1307,14 @@ impl Game {
         if !self.runner.busy() {
             self.world.speaker.clear();
             self.world.speaker_sex = None;
+            self.scene_routes_over();
         }
-        self.update_side_runs(dt);
-        self.update_common_events(dt);
+        // (What runs alongside a scene goes on with it, its dialogs too; once the scene is over its waits stand under a
+        // window. A parallel event is the world's: its waits stand under both.)
+        self.scene_acts = self.runner.busy();
+        self.update_side_runs(if self.ui.dialog_open() || self.runner.busy() { dt } else { world_dt });
+        self.scene_acts = false;
+        self.update_common_events(world_dt);
         drop(t);
         self.take_window_request();
         self.furniture_answered();

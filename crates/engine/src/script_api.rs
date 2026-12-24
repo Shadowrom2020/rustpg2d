@@ -438,7 +438,7 @@ pub const API: &[ApiFn] = api! {
     "input_number"(text: Line, var: Var, min: Num, max: Num) "Asks the player for a whole number between min and max (a window with the text) and puts it into a variable; the event waits (queued)";
     "input_text"(text: Line, var: Text, max_length: Num) "Asks the player for a text (a name, a password; prefilled with the text variable's value) and puts it into a text variable; the event waits (queued)";
     "call_common"(id: Common) "Runs a common event's actions (Story \u{203A} Common events in the Project browser), as an action of this event would (queued)";
-    "timer_start"(name: Text, seconds: Num) "Starts (or restarts) a hidden timer; when it runs out nothing runs (check it with timer_left()). Timers pause while a menu or a dialog is open, and are saved (immediately)";
+    "timer_start"(name: Text, seconds: Num) "Starts (or restarts) a hidden timer; when it runs out nothing runs (check it with timer_left()). Timers pause while any window, menu or dialog is open, and are saved (immediately)";
     "timer_start"(name: Text, seconds: Num, options: Opts) "Like timer_start(); options #{ shown: true (at the top of the screen), run: \"function\" (runs when it runs out), event: \"name\" (fires that custom event) } (immediately)";
     "timer_left"(name: Text) -> Num "Seconds left on a timer (0 when it isn't running)";
     "timer_stop"(name: Text) "Stops a timer: nothing runs (immediately)";

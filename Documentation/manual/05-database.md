@@ -633,9 +633,9 @@ running in the Play tab too: each has its own look, fonts and language.
   quit* and *Quit* to the pause menu. A **custom entry** has a label (translated like dialogs), a
   line under it, and the script function it runs. In the pause menu, the menu closes and the
   function runs as from an event (dialogs included). On the title screen, the title stays: what the
-  function does at once (variables, sounds, a toast) happens, and anything that waits (a dialog, a
-  cut-scene) runs once the game starts; *Scroll text* is the exception: it rolls over the title
-  screen at once. The example's title screen has a custom *Credits* entry that runs
+  function does at once (variables, sounds, a toast) happens, and a dialog, a question, a number asked,
+  a picture or *Scroll text* it opens lies over the title and is read and answered there (after a dialog the function's next
+  action follows; after the others nothing more does). What takes time (a *Wait*, a cut-scene) isn't played on the title screen. The example's title screen has a custom *Credits* entry that runs
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling
   with Up / Down or the wheel). It is translated like dialogs.
@@ -822,7 +822,7 @@ as a trigger, and **Runs**:
   the caller's *self* (so `self_name()` and `"self"` targets mean the caller); a script calls it
   with `call_common("id")`.
 - **Parallel while flag**: while the flag is set, its actions run again and again beside play, in a
-  queue of their own (put a *Wait* in it); clearing the flag stops it at once. For a clock that
+  queue of their own (put a *Wait* in it; it doesn't run down while a window or dialog is open); clearing the flag stops it at once. For a clock that
   ticks, a rain dance, a bell every minute.
 - **Autorun while flag**: while the flag is set, its actions run whenever no other event is
   running, and the player waits for them. Clear the flag in its actions to end it, or it starts

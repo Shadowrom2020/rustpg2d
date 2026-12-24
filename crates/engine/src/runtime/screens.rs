@@ -2,12 +2,13 @@
 //! by hand before 0.45 are read from it: who is asked for the keys first ([`Game::update_screens`]), what lies over what
 //! ([`Game::draw_screens`]), and what each one holds back while it is open ([`Rule`], [`Keys`]).
 //!
-//! **What goes on beneath a screen.** One that stops the world ([`Asked::Stopping`]) ends the frame's update where it is
-//! asked: what [`Game::update`] does before that goes on (the sounds and the music, screen shake, the pictures and move
-//! routes of events, the camera, the timers of scripts (not under [`Rule::TimersWait`]), rolls and captions said), what
-//! comes after it stands (the play time, the clock, events, the UI's messages, everybody in the world). Under a window of
-//! play ([`Asked::InPlay`]) the frame goes on: the play time, the clock and the events run, the world's people stand still
-//! while [`Rule::StopsPlay`] says so.
+//! **What goes on beneath a screen.** The world's time stands under every one ([`Game::time_stands`]): the clock, the
+//! timers, the move routes, what a fight's rounds gave the world. What is only shown or heard goes on: the sounds and the
+//! music, screen shake and tints, the pictures of events, the camera, rolls and captions said. A screen that stops the
+//! world ([`Asked::Stopping`]) ends the frame's update where it is asked: nothing else goes on. Under a window of play
+//! ([`Asked::InPlay`]) the frame goes on: the play time counts and the running event plays, the world's people stand still
+//! while [`Rule::StopsPlay`] says so (who is in the middle of a step or a jump ends it). A move route the running scene
+//! started goes on under that scene's dialogs ([`Game::scene_talks`]).
 //!
 //! The behaviour is pinned by tables in `screens_tests.rs`.
 
@@ -32,40 +33,41 @@ enum Asked {
     InPlay,
 }
 
-/// Where a screen is drawn, the lowest first. Screens in one layer are drawn in the list's order, all that are open; of
-/// [`Layer::Window`] and [`Layer::Front`] only the first open one is.
+/// Where a screen is drawn, the lowest first: the list goes from the highest layer down (a test). Screens in one layer are
+/// drawn from the list's last up, all that are open; of [`Layer::Window`] and [`Layer::Front`] only the first open one is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub(super) enum Layer {
     /// A part of the HUD: drawn with it, not by [`Game::draw_screens`].
     Hud,
     /// The travel screen: a merchant met on the way opens a shop over it.
     Journey,
-    /// What the world itself shows: fishing, falling asleep.
-    Scene,
     /// The game's own windows.
     Window,
     Map,
-    /// Small menus and choices beside what they are about.
+    /// Small menus and choices beside what they are about. (The captions and toasts lie over them.)
     Choice,
-    /// The picture an event shows. (The captions and toasts lie over it.)
-    Picture,
     LevelUp,
-    Dialog,
     /// The creator's pages, the title screen and the pause menu. (The red of a defeat lies under them.)
     Front,
-    /// Text rolling up over black.
-    Roll,
-    /// What a script or the game asks.
+    /// What a script or the game asks: also over the title screen, whose entries run scripts.
     Ask,
+    /// A line of talk, a question: a button of a script's window or an entry of the title screen says one.
+    Dialog,
+    /// Text rolling up over black: a script's window has a button for it.
+    Roll,
+    /// The picture an event waits for, over whatever asked for it.
+    Picture,
+    /// Fishing, and the dark of a night's sleep.
+    Scene,
+    /// Photo mode's bar: nothing but the console is drawn with it.
+    Photo,
     /// (The achievements' cards lie under it.)
     Console,
-    /// Photo mode's bar: nothing else is drawn with it.
-    Photo,
 }
 
 impl Layer {
-    const ALL: [Layer; 14] = [
-        Layer::Hud, Layer::Journey, Layer::Scene, Layer::Window, Layer::Map, Layer::Choice, Layer::Picture, Layer::LevelUp, Layer::Dialog, Layer::Front, Layer::Roll, Layer::Ask, Layer::Console, Layer::Photo,
+    pub(super) const ALL: [Layer; 14] = [
+        Layer::Hud, Layer::Journey, Layer::Window, Layer::Map, Layer::Choice, Layer::LevelUp, Layer::Front, Layer::Ask, Layer::Dialog, Layer::Roll, Layer::Picture, Layer::Scene, Layer::Photo, Layer::Console,
     ];
 }
 
@@ -99,16 +101,14 @@ pub(super) enum Rule {
     ClearsView,
     /// Not drawn while a screen with [`Rule::ClearsView`] is open.
     StepsAside,
-    /// The timers of scripts and events stand still, and what a fight's rounds gave the world waits with them.
-    TimersWait,
 }
 
 /// A screen's entry.
-struct Entry {
+pub(super) struct Entry {
     /// Whether it is open.
     open: fn(&Game) -> bool,
     asked: Asked,
-    layer: Layer,
+    pub layer: Layer,
     /// Draws it (nothing when it is closed).
     draw: fn(&mut Game),
     keys: Keys,
@@ -118,10 +118,10 @@ struct Entry {
 /// Makes [`Screen`] and [`SCREENS`] of one list.
 macro_rules! screens {
     ($($(#[$doc:meta])* $name:ident: $entry:expr,)*) => {
-        /// Everything that opens over the world, in the order they are asked for the keys: while one that stops the
-        /// world is open, those after it are not asked.
+        /// Everything that opens over the world, the topmost first: in this order they are asked for the keys (while one
+        /// is open, those after it are not asked), and each is drawn over those after it.
         ///
-        /// **A new screen is one entry of this list**, at the place where it is to be asked, and its state in a field of
+        /// **A new screen is one entry of this list**, at the place where it is to lie, and its state in a field of
         /// [`Game`]. The entry says: `open`, whether it is; `asked`, [`Asked::Stopping`] with its update (which returns
         /// whether it is open) or [`Asked::InPlay`]; `layer` and `draw`, what it lies over ([`Layer`]) and its drawing;
         /// `keys`, whether plugins' keys count; `rules`, what it holds back ([`Rule`], none: `&[]`). (A window of play
@@ -133,7 +133,7 @@ macro_rules! screens {
         }
 
         /// The screens with their entries.
-        static SCREENS: &[(Screen, Entry)] = &[$((Screen::$name, $entry),)*];
+        pub(super) static SCREENS: &[(Screen, Entry)] = &[$((Screen::$name, $entry),)*];
     };
 }
 
@@ -158,26 +158,22 @@ screens! {
         keys: Keys::AsBefore,
         rules: &[],
     },
-    /// The character creator.
-    Creator: Entry { open: |g| g.creator.is_some(), asked: Stopping(|g, f| g.update_creator(f.dt)), layer: Layer::Front, draw: |g| g.draw_creator(), keys: Keys::None, rules: &[KeepsKeys] },
-    /// Its step *Your party*.
-    PartyBuilder: Entry { open: |g| g.party_builder.is_some(), asked: Stopping(|g, f| g.update_party_builder(f.dt)), layer: Layer::Front, draw: |g| g.draw_party_builder(), keys: Keys::None, rules: &[] },
-    /// A picture an event waits for. (One that doesn't wait is drawn too, and holds nothing.)
-    Image: Entry { open: Game::image_waiting, asked: Stopping(|g, f| g.update_image(f.dt)), layer: Layer::Picture, draw: |g| g.draw_image(), keys: Keys::None, rules: &[EventWaits, RoadWaits] },
-    /// Fishing (Esc gives up).
-    Minigame: Entry { open: Game::minigame_open, asked: Stopping(|g, f| g.update_minigame(f.dt)), layer: Layer::Scene, draw: |g| g.draw_minigame(), keys: Keys::None, rules: &[EventWaits, RoadWaits] },
     /// The night passes behind a dark screen.
     Sleep: Entry { open: Game::sleeping, asked: Stopping(|g, f| g.update_sleep(f.dt)), layer: Layer::Scene, draw: |g| g.draw_sleep(), keys: Keys::None, rules: &[EventWaits] },
-    /// *Heal whom?*
-    HealPick: Entry { open: Game::heal_picking, asked: Stopping(|g, _| g.update_heal_pick()), layer: Layer::Choice, draw: |g| g.draw_heal_pick(), keys: Keys::Window, rules: &[HudStays, ClearsView] },
-    /// The companions' orders (B).
-    Orders: Entry { open: Game::order_menu_open, asked: Stopping(|g, _| g.update_order_menu()), layer: Layer::Choice, draw: |g| g.draw_order_menu(), keys: Keys::Window, rules: &[HudStays, ClearsView] },
-    /// What can be tried on a locked door or chest.
-    LockMenu: Entry { open: Game::lock_menu_open, asked: Stopping(|g, _| g.update_lock_menu()), layer: Layer::Choice, draw: |g| g.draw_lock_menu(), keys: Keys::Window, rules: &[] },
-    /// A jump across a chasm, a climb out of one.
-    ChasmMenu: Entry { open: Game::chasm_menu_open, asked: Stopping(|g, _| g.update_chasm_menu()), layer: Layer::Choice, draw: |g| g.draw_chasm_menu(), keys: Keys::AsBefore, rules: &[] },
-    /// The action bar while it has the focus or a list of it is open.
-    ActionBar: Entry { open: |g| g.bar.focus.is_some() || g.bar.list.is_some(), asked: Stopping(|g, _| g.update_action_bar_modal()), layer: Layer::Hud, draw: |_| {}, keys: Keys::Window, rules: &[StopsPlay] },
+    /// Fishing (Esc gives up).
+    Minigame: Entry { open: Game::minigame_open, asked: Stopping(|g, f| g.update_minigame(f.dt)), layer: Layer::Scene, draw: |g| g.draw_minigame(), keys: Keys::None, rules: &[EventWaits, RoadWaits] },
+    /// A picture an event waits for. (One that doesn't wait lies under the dialogs and holds nothing: [`Game::draw_image`]
+    /// in `drawing.rs`.)
+    Image: Entry { open: Game::image_waiting, asked: Stopping(|g, f| g.update_image(f.dt)), layer: Layer::Picture, draw: |g| g.draw_image(true), keys: Keys::None, rules: &[EventWaits, RoadWaits] },
+    /// Text rolling up the screen (over the title screen too).
+    ScrollText: Entry { open: Game::scroll_open, asked: Stopping(|g, f| g.update_scroll_text(f.dt)), layer: Layer::Roll, draw: |g| g.draw_scroll_text(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
+    /// A line of talk or a question: over a script's window whose button says it, and over the title screen, where an entry
+    /// of its own does ([`Game::update_title_dialog`]).
+    Dialog: Entry { open: |g| g.ui.dialog_open(), asked: InPlay, layer: Layer::Dialog, draw: |g| g.draw_dialog(), keys: Keys::None, rules: &[StopsPlay, EventWaits, KeepsKeys] },
+    /// The short rest.
+    Rest: Entry { open: Game::rest_open, asked: Stopping(|g, _| g.update_rest()), layer: Layer::Ask, draw: |g| g.draw_rest(), keys: Keys::Window, rules: &[StopsPlay, EventWaits] },
+    /// *Input number*, *Input text*.
+    InputBox: Entry { open: Game::input_open, asked: Stopping(|g, _| g.update_input_box()), layer: Layer::Ask, draw: |g| g.draw_input_box(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
     /// A script's window.
     ScriptWindow: Entry {
         open: Game::script_window_open,
@@ -190,28 +186,30 @@ screens! {
         keys: Keys::Window,
         rules: &[StopsPlay],
     },
-    /// *Input number*, *Input text*.
-    InputBox: Entry { open: Game::input_open, asked: Stopping(|g, _| g.update_input_box()), layer: Layer::Ask, draw: |g| g.draw_input_box(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
-    /// The short rest.
-    Rest: Entry { open: Game::rest_open, asked: Stopping(|g, _| g.update_rest()), layer: Layer::Ask, draw: |g| g.draw_rest(), keys: Keys::Window, rules: &[StopsPlay, EventWaits] },
-    /// A level-up's choices (it opens by itself, between fights and dialogs).
-    LevelUp: Entry { open: |g| g.levelup.is_some(), asked: Stopping(|g, _| g.update_levelup()), layer: Layer::LevelUp, draw: |g| g.draw_levelup(), keys: Keys::Window, rules: &[] },
-    /// Text rolling up the screen (over the title screen too).
-    ScrollText: Entry { open: Game::scroll_open, asked: Stopping(|g, f| g.update_scroll_text(f.dt)), layer: Layer::Roll, draw: |g| g.draw_scroll_text(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
+    /// The character creator.
+    Creator: Entry { open: |g| g.creator.is_some(), asked: Stopping(|g, f| g.update_creator(f.dt)), layer: Layer::Front, draw: |g| g.draw_creator(), keys: Keys::None, rules: &[KeepsKeys] },
+    /// Its step *Your party*.
+    PartyBuilder: Entry { open: |g| g.party_builder.is_some(), asked: Stopping(|g, f| g.update_party_builder(f.dt)), layer: Layer::Front, draw: |g| g.draw_party_builder(), keys: Keys::None, rules: &[] },
     /// The pause menu, the title screen, the defeat menu.
-    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait, TimersWait] },
-    /// The travel screen of a world map (a journey loaded with a game opens it).
-    Travel: Entry { open: Game::travel_open, asked: Stopping(|g, f| g.update_travel(f.dt)), layer: Layer::Journey, draw: |g| g.draw_travel(), keys: Keys::Window, rules: &[KeepsKeys] },
+    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
+    /// A level-up's choices (it opens by itself, between fights and dialogs).
+    LevelUp: Entry { open: |g| g.levelup.is_some(), asked: Stopping(|g, _| g.update_levelup()), layer: Layer::LevelUp, draw: |g| g.draw_levelup(), keys: Keys::Window, rules: &[KeepsKeys] },
+    /// *Heal whom?*
+    HealPick: Entry { open: Game::heal_picking, asked: Stopping(|g, _| g.update_heal_pick()), layer: Layer::Choice, draw: |g| g.draw_heal_pick(), keys: Keys::Window, rules: &[HudStays, ClearsView, KeepsKeys] },
+    /// The companions' orders (B).
+    Orders: Entry { open: Game::order_menu_open, asked: Stopping(|g, _| g.update_order_menu()), layer: Layer::Choice, draw: |g| g.draw_order_menu(), keys: Keys::Window, rules: &[HudStays, ClearsView, KeepsKeys] },
+    /// What can be tried on a locked door or chest.
+    LockMenu: Entry { open: Game::lock_menu_open, asked: Stopping(|g, _| g.update_lock_menu()), layer: Layer::Choice, draw: |g| g.draw_lock_menu(), keys: Keys::Window, rules: &[KeepsKeys] },
+    /// A jump across a chasm, a climb out of one.
+    ChasmMenu: Entry { open: Game::chasm_menu_open, asked: Stopping(|g, _| g.update_chasm_menu()), layer: Layer::Choice, draw: |g| g.draw_chasm_menu(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// The map (M).
     WorldMap: Entry { open: Game::world_map_open, asked: Stopping(|g, f| g.update_world_map(f.dt)), layer: Layer::Map, draw: |g| g.draw_world_map(), keys: Keys::Window, rules: &[ToastsWait, KeepsKeys] },
-    /// A line of talk or a question.
-    Dialog: Entry { open: |g| g.ui.dialog_open(), asked: InPlay, layer: Layer::Dialog, draw: |g| g.draw_dialog(), keys: Keys::None, rules: &[StopsPlay, EventWaits, KeepsKeys] },
     /// The party's formation.
-    Formation: Entry { open: Game::formation_win_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_formation_window(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, KeepsKeys] },
-    /// A workbench's recipes.
-    Crafting: Entry { open: Game::crafting_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_crafting_ui(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
+    Formation: Entry { open: Game::formation_win_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_formation_window(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
     /// Buying and selling.
     Shop: Entry { open: |g| g.shop.is_open(), asked: InPlay, layer: Layer::Window, draw: |g| g.draw_shop_ui(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
+    /// A workbench's recipes.
+    Crafting: Entry { open: Game::crafting_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_crafting_ui(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
     /// The journal (J).
     Journal: Entry { open: Game::journal_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_journal(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
     /// The character window's skills and spells.
@@ -238,18 +236,26 @@ screens! {
         keys: Keys::Window,
         rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys, StepsAside],
     },
+    /// The travel screen of a world map (a journey loaded with a game opens it).
+    Travel: Entry { open: Game::travel_open, asked: Stopping(|g, f| g.update_travel(f.dt)), layer: Layer::Journey, draw: |g| g.draw_travel(), keys: Keys::Window, rules: &[KeepsKeys] },
+    /// The action bar while it has the focus or a list of it is open.
+    ActionBar: Entry { open: |g| g.bar.focus.is_some() || g.bar.list.is_some(), asked: Stopping(|g, _| g.update_action_bar_modal()), layer: Layer::Hud, draw: |_| {}, keys: Keys::Window, rules: &[StopsPlay, KeepsKeys] },
 }
 
 impl Game {
-    /// Asks the screens that stop the world, in order: whether one is open (the frame's update ends with it).
+    /// Asks the screens in order: whether one that stops the world is open (the frame's update ends with it). An open
+    /// window of play ends the asking too: the frame goes on and gives it the keys.
     pub(super) fn update_screens(&mut self, frame: &Frame) -> bool {
         for (screen, e) in SCREENS {
-            // The plugins' keys (`plugin_keys.rs`), before the first screen of play takes the keys.
-            if *screen == Screen::Image {
-                self.update_plugin_keys();
+            match e.asked {
+                Stopping(update) if update(self, frame) => return true,
+                // (On the title screen there is no world to go on with.)
+                InPlay if (e.open)(self) => return self.on_title() && self.update_title_dialog(frame.dt),
+                _ => {}
             }
-            if matches!(e.asked, Stopping(update) if update(self, frame)) {
-                return true;
+            // The plugins' keys (`plugin_keys.rs`), before the first screen of play takes the keys.
+            if *screen == Screen::Photo {
+                self.update_plugin_keys();
             }
         }
         false
@@ -274,9 +280,14 @@ impl Game {
                         (e.draw)(self);
                     }
                 }
-                _ => here.for_each(|e| (e.draw)(self)),
+                _ => here.rev().for_each(|e| (e.draw)(self)),
             }
         }
+    }
+
+    /// Whether a screen of `layers` is open.
+    pub(super) fn layer_open(&self, layers: RangeInclusive<Layer>) -> bool {
+        SCREENS.iter().any(|(_, e)| layers.contains(&e.layer) && (e.open)(self))
     }
 
     /// Whether an open screen says `rule`.
@@ -298,6 +309,29 @@ impl Game {
     /// Gameplay is paused while a dialog or a window is open.
     pub(super) fn modal(&self) -> bool {
         self.screen_says(StopsPlay)
+    }
+
+    /// Whether the world's time stands, as it does under every screen: the clock, timers, move routes and what a fight's
+    /// rounds gave the world wait until it is closed.
+    ///
+    /// Not while an event plays that would wait for them for ever: one on a journey (the travel screen stays open under it),
+    /// and one begun from one of the game's own windows (a thing used, bought or made there), which takes no key until the
+    /// event is over.
+    pub(super) fn time_stands(&self) -> bool {
+        SCREENS.iter().any(|(_, e)| {
+            let event_plays = match e.layer {
+                Layer::Journey => self.road_event_running(),
+                Layer::Window => self.runner.busy(),
+                _ => false,
+            };
+            (e.open)(self) && !event_plays
+        })
+    }
+
+    /// Whether the world's time stands only because a line of the running scene is read: the move routes the scene itself
+    /// started go on (someone walks off while another speaks), every other one stands ([`Game::update_routes`]).
+    pub(super) fn scene_talks(&self) -> bool {
+        self.runner.busy() && self.ui.dialog_open() && SCREENS.iter().all(|(_, e)| e.layer == Layer::Dialog || !(e.open)(self))
     }
 
     /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an

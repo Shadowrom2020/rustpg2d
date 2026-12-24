@@ -366,7 +366,7 @@ pub struct WorldState {
     #[serde(skip)]
     pub wait_asks: Vec<WaitAsk>,
     /// Seconds of play as the short limits of revival magic count them (Revivify's minute, 0.44): the real seconds
-    /// played outside fights, six a round in one.
+    /// played outside fights (none under an open window), six a round in one.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub play_clock: f64,
     /// `revive(name, hp)` of scripts: the dead members' names and hit points (0 = all) the game brings back once the

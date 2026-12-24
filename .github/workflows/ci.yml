@@ -136,7 +136,7 @@ jobs:
           RUSTPG_GPU_TESTS: 1
           RUSTPG_ALLOW_SOFTWARE: 1
       # The engine's tests with only the play tests of scripts/ci/play-tests.txt (each a game in a
-      # process of its own: the 77 of 2026-12-14 took 75 minutes on this software renderer; all 233 run in the
+      # process of its own: the 77 of 2026-12-14 took 75 minutes on this software renderer; all 240 run in the
       # checks before merging, on a graphics card).
       - if: steps.need.outputs.run == 'true'
         run: scripts/ci/engine-tests.sh

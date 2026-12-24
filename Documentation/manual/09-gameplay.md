@@ -1284,8 +1284,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   where a dead party member's body lies (or one next to it); outside fights it takes the body nearest
   the caster (within two tiles), else a body the caster carries in its bag. A member only down there
   gets up instead. The dead one comes back if it died at most the spell's time ago: *Revivify* a
-  minute (with 1 hit point; a minute of **real play**: 60 seconds outside fights, ten rounds in one,
-  whatever the clock does: every limit of a minute or less counts so), *Raise Dead* ten days (1 hit
+  minute (with 1 hit point; a minute of **real play**: 60 seconds outside fights (not counting
+  those with a window open), ten rounds in one, whatever the clock does: every limit of a minute or less counts so), *Raise Dead* ten days (1 hit
   point), *Resurrection* a century (all hit points), each in game time. A spell part with **Works
   without the body** (*True Resurrection*) needs none: with no body at hand the caster chooses among
   the dead party members, and the one chosen stands beside them. In a fight it is back in the order
@@ -2341,6 +2341,12 @@ of day* action, the *Time of day* condition, the *Time reached* event and the sc
 `is_night()` and `set_hour(h)` use it. How dark night gets is a map setting
 ([Maps › Lighting](03-maps.md#lighting)).
 
+**Under every window the world waits** (since 0.45): while the inventory, the character window, the journal, the map, a
+shop, a workbench, a dialog, a menu or any other window is open, the clock stands still, and with it everything that hangs
+on it (hunger, respawns, crops, contagions), the timers of events, the characters' move routes, and the minute of play in
+which *Revivify* works. Music, captions and pictures go on. What passes time by itself (sleeping, a journey) still does.
+An event begun from a window (a thing used there) plays with the clock running, and the window waits for it.
+
 **In a fight the clock follows the rounds**, as the SRD counts them: while a turn-based fight
 runs, the clock stands still however long a turn is thought about, and every round that ends
 moves it on by **six seconds**; the round the fight ends in counts as a whole one. After the fight
@@ -2348,7 +2354,7 @@ it runs as before. What hangs on the clock follows it: the hour and the light, r
 crops, hunger and thirst, contagions. The world outside the fight gets the same six seconds a round:
 characters not in the fight (on their schedules or patrols) stand still between rounds and walk on
 for six seconds after each, timers count down six seconds a round, spawners wait as long, and what
-a fight's last rounds gave is taken by timers and spawners when it ends. Durations counted in
+a fight's last rounds gave is taken by timers and spawners when it ends. Under a window it all waits. Durations counted in
 rounds (conditions, spells) stay rounds.
 
 ## Fast travel by signposts

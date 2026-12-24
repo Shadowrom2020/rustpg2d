@@ -961,8 +961,8 @@ pub enum Action {
         wait: bool,
     },
     /// Starts (or restarts) a named timer of `seconds`; `shown`: at the top of the screen. When it
-    /// runs out it runs `function` and / or fires the custom event `event`. Timers pause while a
-    /// menu or a dialog is open, and are saved.
+    /// runs out it runs `function` and / or fires the custom event `event`. Timers pause while
+    /// any window, menu or dialog is open, and are saved.
     StartTimer {
         name: String,
         seconds: f32,

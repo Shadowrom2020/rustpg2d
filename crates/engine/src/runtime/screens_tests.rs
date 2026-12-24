@@ -9,27 +9,33 @@
 use super::input::{self, inject};
 use super::*;
 use crate::entity::EntityInstance;
+use crate::routes::RouteStep;
 use crate::script_ui::{ScriptWindow, WindowRequest, WindowRow};
 
-/// The screens that stop the world, in the order [`Game::update`] asks them: while one is open those after it are not
-/// asked, and the world beneath stands.
+/// The screens that stop the world, in the order [`Game::update`] asks them, the topmost first: while one is open those
+/// after it are not asked, and the world beneath stands. A dialog comes before the rest and what follows it, the game's own windows before
+/// the travel screen ([`UNDER_DIALOG`], [`UNDER_WINDOWS`]).
 const ASKED: [&str; 20] = [
-    "console", "photo", "creator", "party builder", "image", "minigame", "sleep", "heal pick", "orders", "lock menu", "chasm menu", "action bar", "script window", "input box", "rest", "level-up",
-    "scroll text", "menu", "travel", "world map",
+    "console", "photo", "sleep", "minigame", "image", "scroll text", "rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu",
+    "world map", "travel", "action bar",
 ];
+/// Not asked while a dialog is open over them.
+const UNDER_DIALOG: [&str; 14] = ["rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu", "world map", "travel", "action bar"];
+/// Nor while one of the game's own windows is.
+const UNDER_WINDOWS: [&str; 2] = ["travel", "action bar"];
 
 /// The windows of play, which take the keys within the world's update (dialogs and the game's own windows).
-const IN_PLAY: [&str; 8] = ["dialog", "formation", "crafting", "shop", "journal", "skills", "companion", "inventory"];
+const IN_PLAY: [&str; 8] = ["dialog", "formation", "shop", "crafting", "journal", "skills", "companion", "inventory"];
 
 /// What is drawn over what, the lowest first. `own window` is one of [`OWN_WINDOWS`], `front` one of [`FRONT`]; `toasts`
 /// and `defeat` are no screens (the game's messages, the red of a defeat) and pin what lies between. Photo mode is drawn
-/// alone.
+/// alone, under the console.
 const DRAWN: [&str; 20] = [
-    "travel", "minigame", "sleep", "own window", "world map", "heal pick", "orders", "lock menu", "chasm menu", "image", "toasts", "level-up", "dialog", "defeat", "front", "scroll text", "script window",
-    "input box", "rest", "console",
+    "travel", "own window", "world map", "chasm menu", "lock menu", "orders", "heal pick", "toasts", "level-up", "defeat", "front", "script window", "input box", "rest", "dialog", "scroll text", "image",
+    "minigame", "sleep", "console",
 ];
 /// The game's own windows share one place: of several open the first is drawn alone (the action bar when none is).
-const OWN_WINDOWS: [&str; 7] = ["formation", "crafting", "shop", "journal", "skills", "companion", "action bar"];
+const OWN_WINDOWS: [&str; 7] = ["formation", "shop", "crafting", "journal", "skills", "companion", "action bar"];
 /// So do the creator, its party page and the menu.
 const FRONT: [&str; 3] = ["creator", "party builder", "menu"];
 /// The windows that step aside while someone is chosen to heal or to order (the others of [`OWN_WINDOWS`] stay).
@@ -42,39 +48,44 @@ const ASIDE: [&str; 4] = ["skills", "companion", "inventory", "action bar"];
 ///   on a journey is still on), `hud` (it keeps the HUD over a map change's black);
 /// - what can be opened over it: `P` photo mode ([`Game::can_photo`]; under a screen that stops the world its key is not
 ///   asked), `M` the map, `E` the pause menu by Esc;
-/// - what goes on beneath it in a frame: `p` the play time, `c` the world's clock, `t` the timers of scripts and events,
-///   `b` the battle's hold on the music, `w` the world's people and things;
+/// - what goes on beneath it in a frame. The world: `c` its clock (and with it hunger, respawns, corpses, crops…), `l` the
+///   seconds of play a spell's minute counts (Revivify), `t` the timers of scripts and events, `r` the move routes, `o` the
+///   time a fight's rounds gave the world is used up, `w` the world's people and things: none does under any screen. `e` is a
+///   route the running event started, while that event runs: it goes on under the event's own dialogs, and under a window of
+///   the game's that waits for the event (as all the world's time then does). What is
+///   only shown, heard or counted: `p` the play time a save shows (it counts in the windows of play), `b` the battle's hold
+///   on the music, `s` the screen's tint (as its shake, the pictures of events, the camera and the captions);
 /// - `title`: drawn on the title screen too.
 const TABLE: &str = "\
-nothing       | exploring |                                   | PME | pctbw | -
-console       | -         |                                   | P   | --tb- | title
-photo         | -         |                                   | P   | --tb- | title
-creator       | -         |                                   |     | --tb- | title
-party builder | -         |                                   | P   | --tb- | title
-image         | none      | holds road                        | P   | --tb- | title
-minigame      | none      | holds road                        | P   | --tb- | -
-sleep         | none      | holds                             | P   | --tb- | -
-heal pick     | window    | hud                               | P   | --tb- | -
-orders        | window    | hud                               | P   | --tb- | -
-lock menu     | window    |                                   | P   | --tb- | -
-chasm menu    | exploring |                                   | P   | --tb- | -
-action bar    | window    | modal road                        | P   | --tb- | -
-script window | window    | modal road                        | P   | --tb- | title
-input box     | none      | modal holds road                  | P   | --tb- | title
-rest          | window    | modal holds road                  | P   | --tb- | title
-level-up      | window    |                                   | P   | --tb- | -
-scroll text   | none      | modal holds road                  | P   | --tb- | title
-menu          | none      | full                              | P   | ---b- | title
-travel        | window    |                                   |     | --tb- | -
-world map     | window    | full                              |     | --tb- | -
-dialog        | none      | modal holds road                  |     | pc-b- | title
-formation     | window    | modal window full road            |     | pctb- | -
-crafting      | window    | modal window full road hud        |     | pctb- | -
-shop          | window    | modal window full road hud        |     | pctb- | -
-journal       | window    | modal window full road hud        |     | pctb- | -
-skills        | window    | modal window full road hud        |     | pctb- | -
-companion     | window    | modal window full road hud        |     | pctb- | -
-inventory     | window    | modal window full road hud        |     | pctb- | -
+nothing       | exploring |                                   | PME | cltroewpbs | -
+console       | -         |                                   | P   | --------bs | title
+photo         | -         |                                   | P   | --------bs | title
+sleep         | none      | holds                             | P   | --------bs | title
+minigame      | none      | holds road                        | P   | --------bs | title
+image         | none      | holds road                        | P   | --------bs | title
+scroll text   | none      | modal holds road                  | P   | --------bs | title
+rest          | window    | modal holds road                  | P   | --------bs | title
+input box     | none      | modal holds road                  | P   | --------bs | title
+script window | window    | modal road                        | P   | --------bs | title
+creator       | none      |                                   |     | --------bs | title
+party builder | none      |                                   | P   | --------bs | title
+menu          | none      | full                              | P   | --------bs | title
+level-up      | window    |                                   |     | --------bs | -
+heal pick     | window    | hud                               |     | --------bs | -
+orders        | window    | hud                               |     | --------bs | -
+lock menu     | window    |                                   |     | --------bs | -
+chasm menu    | window    |                                   |     | --------bs | -
+world map     | window    | full                              |     | --------bs | -
+travel        | window    |                                   |     | --------bs | -
+action bar    | window    | modal road                        |     | --------bs | -
+dialog        | none      | modal holds road                  |     | -----e-pbs | title
+formation     | window    | modal window full road hud        |     | -----e-pbs | -
+shop          | window    | modal window full road hud        |     | -----e-pbs | -
+crafting      | window    | modal window full road hud        |     | -----e-pbs | -
+journal       | window    | modal window full road hud        |     | -----e-pbs | -
+skills        | window    | modal window full road hud        |     | -----e-pbs | -
+companion     | window    | modal window full road hud        |     | -----e-pbs | -
+inventory     | window    | modal window full road hud        |     | -----e-pbs | -
 ";
 
 /// Everything a screen keeps while it is open: taken out of the game to close it, put back to open it again.
@@ -404,6 +415,39 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         g.ui.drop_toasts_after(0);
     }
 
+    // A window of play over screens that stop the world: it is asked, they are not.
+    let mut k = opened(g, &every);
+    for (window, under) in std::iter::once(("dialog", &UNDER_DIALOG[..])).chain(IN_PLAY[1..].iter().map(|w| (*w, &UNDER_WINDOWS[..]))) {
+        for s in under {
+            swap(g, &mut k, s);
+            swap(g, &mut k, window);
+            let before = state(g, s);
+            // (A dialog's line is shown whole first, then closed.)
+            for _ in 0..3 {
+                if is_open(g, window) {
+                    tick(g, &[if window == "dialog" { KeyCode::E } else { KeyCode::Escape }]);
+                    assert_eq!(state(g, s), before, "{s} is not asked under {window}");
+                }
+            }
+            assert!(!is_open(g, window), "{window} has the keys over {s}");
+            swap(g, &mut k, s);
+            assert!(!is_open(g, s));
+            g.ui.drop_toasts_after(0);
+            k = opened(g, &every);
+        }
+    }
+
+    // Two of the game's own windows: the one drawn is asked, the other keeps. (The journal and the skills never open with a
+    // character's bag open, nor a bag over them.)
+    for (top, under) in [("formation", "shop"), ("formation", "crafting"), ("formation", "companion"), ("shop", "crafting"), ("shop", "companion"), ("crafting", "companion")] {
+        swap(g, &mut k, under);
+        swap(g, &mut k, top);
+        tick(g, &[KeyCode::Escape]);
+        assert!(!is_open(g, top) && is_open(g, under), "Esc closes {top} alone, not {under} under it");
+        swap(g, &mut k, under);
+        k = opened(g, &every);
+    }
+
     // ---- each alone: what counts it as open, what goes on beneath
     let mut k = opened(g, &every);
     let mut table = String::new();
@@ -448,19 +492,44 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         // A frame beneath it.
         g.world.timers.insert("t".into(), crate::timers::Timer { left: 100.0, total: 100.0, shown: false, function: String::new(), event: String::new() });
         g.loaded.entities.hero.combat_t = 5.0;
+        g.round_clock.owed = 6.0;
+        g.world.screen.tint_to([1.0, 0.0, 0.0, 0.5], 9.0);
+        let kit = g.loaded.entities.iter().position(|e| e.def == "guard_f").map(|i| g.loaded.entities[i].who()).expect("Kit");
+        g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
         input::set_plugin_place(99);
-        let was = (g.world.play_time, g.world.total_hours(), g.regrow_timer);
+        let was = (g.world.play_time, g.world.total_hours(), g.regrow_timer, g.world.play_clock, g.routes_status(), format!("{:?}", g.world.screen));
         tick(g, &[]);
         let keys = keys_place();
         let went = [
-            ('p', g.world.play_time != was.0),
             ('c', g.world.total_hours() != was.1),
+            ('l', g.world.play_clock != was.3),
             ('t', g.world.timers["t"].left != 100.0),
-            ('b', g.loaded.entities.hero.combat_t != 5.0),
+            ('r', g.routes_status() != was.4),
+            ('o', g.round_clock.owed != 6.0),
             ('w', g.regrow_timer != was.2),
+            ('p', g.world.play_time != was.0),
+            ('b', g.loaded.entities.hero.combat_t != 5.0),
+            ('s', format!("{:?}", g.world.screen) != was.5),
         ];
+        // (After the frame above: the clock goes on under a window while an event plays.)
+        let of_scene = {
+            g.runner.push(&[Action::Wait { seconds: 100.0 }], &Default::default());
+            g.scene_acts = true;
+            g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
+            g.scene_acts = false;
+            let was = g.routes_status();
+            tick(g, &[]);
+            let on = g.routes_status() != was;
+            g.runner.clear();
+            on
+        };
+        let mut went = went.to_vec();
+        went.insert(5, ('e', of_scene));
         let went: String = went.iter().map(|(c, yes)| if *yes { *c } else { '-' }).collect();
         g.world.timers.clear();
+        g.clear_routes();
+        g.round_clock.owed = 0.0;
+        g.world.screen = Default::default();
         g.loaded.entities.hero.combat_t = 0.0;
         on(g, &mut k);
         // What a key opens over it (asked on a copy opened anew: the key may close it).
@@ -558,7 +627,16 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             assert_eq!(shown(g, &mut k, &[*w, c]), want, "{w} while {c} is open");
         }
     }
-    // Photo mode alone.
+    // Photo mode alone, the console over it.
     let rest: Vec<&str> = every.iter().filter(|s| **s != "companion").copied().collect();
-    assert_eq!(shown(g, &mut k, &rest), ["photo"]);
+    assert_eq!(shown(g, &mut k, &rest), ["photo", "console"]);
+}
+
+/// The list is one order for both: from the topmost layer down, as they are asked.
+#[test]
+fn who_is_drawn_on_top_is_asked_first() {
+    for w in screens::SCREENS.windows(2) {
+        assert!(w[0].1.layer >= w[1].1.layer, "{:?} is asked before {:?} and lies under it", w[0].0, w[1].0);
+    }
+    assert!(Layer::ALL.is_sorted(), "the layers are drawn from the lowest up");
 }

@@ -121,9 +121,10 @@ impl Game {
         }
     }
 
-    /// Draws the picture over the game, under the dialog box.
-    pub(super) fn draw_image(&self) {
-        let Some(v) = &self.image else { return };
+    /// Draws the picture when it is one an event waits for (`wait`: over all it was asked from, `screens.rs`), or one that
+    /// stays behind the dialogs.
+    pub(super) fn draw_image(&self, wait: bool) {
+        let Some(v) = self.image.as_ref().filter(|v| v.wait == wait) else { return };
         let Some(sheet) = self.assets.sheets.get(&v.texture) else { return };
         #[cfg(test)]
         super::text::note_drawn("the picture of an event");

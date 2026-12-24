@@ -182,7 +182,8 @@ pub fn read_dir_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
     Ok(out)
 }
 
-/// The relative paths (with `/`, sorted) of the files under `dir`, without hidden ones.
+/// The relative paths (with `/`, sorted) of the files under `dir`, without hidden ones and without the log a game wrote
+/// beside its saves there (`say.rs`: it names folders of this computer, and is no part of the project).
 pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
     fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<()> {
         for e in std::fs::read_dir(dir).with_context(|| format!("reading the folder {}", dir.display()))? {
@@ -195,6 +196,8 @@ pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
             let ty = e.file_type()?;
             if ty.is_dir() {
                 walk(&e.path(), &rel, out)?;
+            } else if rel.strip_prefix("saves/") == Some(crate::say::LOG_FILE) {
+                continue;
             } else if ty.is_file() || e.path().is_file() {
                 out.push(rel);
             }
@@ -322,13 +325,16 @@ mod tests {
         std::fs::write(src.join("maps/start.map"), [1u8, 2, 3]).unwrap();
         std::fs::write(src.join(".git/HEAD"), "x").unwrap();
         std::fs::write(src.join(".hidden"), "x").unwrap();
+        // (A game's log beside its saves stays on this computer.)
+        std::fs::create_dir_all(src.join("saves")).unwrap();
+        std::fs::write(src.join("saves/log.txt"), "/home/somebody").unwrap();
         let file = base.join("game.rpgproject");
         assert_eq!(pack_dir(&src, &file).unwrap(), 2);
         assert!(is_pack_file(&file) && !is_pack_file(&src.join("project.ron")));
         let out = base.join("out");
         assert_eq!(unpack(&file, &out).unwrap(), 2);
         assert_eq!(std::fs::read(out.join("maps/start.map")).unwrap(), [1u8, 2, 3]);
-        assert!(!out.join(".git").exists() && !out.join(".hidden").exists());
+        assert!(!out.join(".git").exists() && !out.join(".hidden").exists() && !out.join("saves").exists());
         // A pack with a path leading out of its folder is refused.
         let evil = base.join("evil.rpgproject");
         std::fs::write(&evil, write(&[("../escape.txt".to_string(), b"x".to_vec())]).unwrap()).unwrap();

@@ -326,7 +326,7 @@ impl Batch {
             return;
         }
         if vertices.len() > u16::MAX as usize {
-            eprintln!("[gfx] a mesh of {} vertices is too big for one draw call (65535)", vertices.len());
+            crate::logging::warn!("[gfx] a mesh of {} vertices is too big for one draw call (65535)", vertices.len());
             return;
         }
         if self.capture.is_some() && self.captured(vertices, indices) {

@@ -70,6 +70,7 @@ pub mod render;
 pub mod runtime;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod say;
 pub mod script;
 pub mod script_api;
 pub mod script_refs;

@@ -39,6 +39,7 @@ mod gallery;
 mod gamepages;
 mod graphview;
 mod helpview;
+mod homepage;
 mod iconblock;
 mod itemshop;
 mod keys;

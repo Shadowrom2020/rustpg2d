@@ -721,7 +721,7 @@ makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders
 `DEFAULT_SHADER`.
 
 **Text** (`text.rs`, `text/atlas.rs`) is macroquad's code over fontdue: glyphs are rasterised per
-size into an atlas texture, laid out as macroquad laid them out. The built-in font is ProggyClean
+size into an atlas texture, laid out as macroquad laid them out, and packed anew in the same order when it grows. The built-in font is ProggyClean
 (`crates/gfx/src/ProggyClean.ttf`, Latin-1 only); `load_ttf_font_from_bytes` loads a project's
 fonts. The engine's text layer (`runtime/text.rs`, `fonts.rs`) sits on top of it (§8).
 
@@ -782,15 +782,17 @@ after loading.
 The drawing functions, `lang::tr`, `keys::act_pressed` and `dice::die` take no game: they use what is in place on the thread. What
 belongs to a game is kept in it (`runtime/look.rs`, `Own`) and put in place while it runs: its `Look` (the skin with its colour names,
 the fonts, the language and units, high contrast, the text's size), its `keys::Keys` (the player's bindings, the plugins' keys), its
-dice (`srd::dice::Dice`) and `gfx::rand`'s numbers, and the swing of its figures' cloth (`render::sway::Cloth`). `Game::new` sets
+dice (`srd::dice::Dice`) and `gfx::rand`'s numbers, the swing of its figures' cloth (`render::sway::Cloth`) and its 3D scene
+(`render::scene3d::Own`: the player's *Shadows*, *Smoothing* and *Water reflections*, the meshes of its assets, what the last frame
+drew; the pipelines are the context's, shared). `Game::new` sets
 them up in place; `Game::frame`, `update`, `draw`, `status` and every other public function of `Game` that may ask for them begin
 with `let _in = self.put_in_place();`, whose guard takes them out at the end (also through a panic; nested calls do nothing). It is the
 way `gfx::with_screen` lends a view. So several games run in one process, each with its own (the Play tab, the title's and the
 dialog's preview; `tests/play/two_games.rs`), and outside a game's turn the thread's own holds: English, the built-in look without
-fonts, the default keys. Code outside `Game` that wants a game's (the autoplay's words, a test that seeds the dice after the game is
+fonts, the default keys, the scene of the editor's map view. Code outside `Game` that wants a game's (the autoplay's words, a test that seeds the dice after the game is
 made) holds `Game::put_in_place()` itself; `Game::seed(n)` seeds both kinds of random numbers. A game starts from the dice its thread
 has then, so `RUSTPG_SEED` and a `dice::seed` before `Game::new` hold for it, and the thread goes on with others. Not a game's: the keys,
-mouse and text an autoplay injects, and the 3D scene's state between two frames (`render/scene3d.rs`, A18 in §8).
+mouse and text an autoplay injects.
 
 ### Frame
 
@@ -3384,7 +3386,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
 | A16 | The other large files | M | low | |
 | A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
-| A18 | The look, language and keys are globals of a thread | M to L | medium | |
+| A18 | The look, language and keys are globals of a thread | M to L | medium | now |
 | A19 | Small leaks between the layers | S | low | now |
 | A20 | Messages are printed, not kept | M | low | |
 | A21 | Three functions that are lists written as code | S to M | low | now |
@@ -3726,18 +3728,20 @@ runs (§5); each play test needs its own process (A12).
 `frame` and taken out at its end, as `gfx::with_screen` does with a view. The drawing functions keep their signatures. The dice
 become a field. *Risk:* a path that draws outside `frame` (the editor's previews) misses its look; `screen_*.png` and
 `dialogpreview::tests` catch those.
-*Partly done (2026-12-25; the scene's values are left):* `runtime/look.rs` (§4, *A game's own*): `Look` (skin with its colour names, fonts, language, units, contrast,
+*Resolved (2026-12-25):* `runtime/look.rs` (§4, *A game's own*): `Look` (skin with its colour names, fonts, language, units, contrast,
 the text's size), `keys::Keys` (the player's bindings, the plugins' keys and the player's choice of them), the dice, and with
 them gfx's random numbers (one generator for the process until then) and the swing of the figures' cloth (kept by who wears it: two
 games' heroes shared it). Every public function of `Game` that may ask for them puts them in place and takes them out; `Game::put_in_place` does
 it for code outside. No drawing path outside a game asked for a look: the previews are games, the map view and the pictures of
 assets write no text with the runtime's. `tests/play/two_games.rs` runs two games in one process, their frames in turn, and compares
 each with itself alone. The title's and the dialog's preview no longer wait for the Play tab.
-*Left:* `scene3d.rs`'s `STATE`, `LAMPS_NOW` and `CHOICES` (*Shadows*, *Smoothing*, *Reflections* of whichever game took its options last), while that file is being
-split: every drawing sets the frame's part of them anew, so two games draw rightly; a game's `status` names the last drawn scene's numbers
-(`water=`), another game's when that drew last. What the pointer asks of the last drawing (`drawn_figure`) a game keeps itself
-(`Game::figures_drawn`). `turns/mod.rs`'s `turn_command` doesn't put the game in place itself yet (the same reason; the
-autoplay does it around its words). Keys, mouse and text an autoplay injects are the process's on purpose.
+The 3D scene is a game's too (`scene3d::Own`: `STATE`, `LAMPS_NOW` and the rest of a frame, the models' shapes, the choices of
+*Shadows*, *Smoothing* and *Water reflections*, a value of the process until then): each keeps its own meshes, which two games
+threw away for one another every frame, and its `status` (`water=`) and the pointer (`drawn_figure`) ask its own last frame. The
+pipelines are shared (the context's). The map view draws with the thread's scene, at the device's defaults. `turn_command` puts the
+game in place itself. On purpose the process's: the keys, mouse and text an autoplay injects.
+*Found with it:* a font's glyph atlas was packed anew in a `HashMap`'s order when it grew, so its size and the letters' edges changed from
+run to run, and a glyph missing a row's end by one pixel doubled it (`gfx/src/text/atlas.rs`, test `the_same_glyphs_make_the_same_atlas`).
 
 **A19. Small leaks between the layers.**
 *What:* `render/mod.rs` `wrap_text` calls `runtime::text`; `state.rs` asks `runtime::hints` for a key's name, `script.rs` and

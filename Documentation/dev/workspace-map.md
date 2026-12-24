@@ -402,9 +402,9 @@ crates/engine/src/      library: everything shared by game and editor
                         drawn again only when what casts or the sun changed (State.shadow_keys, a hash of the casting
                         groups; bones every BONES_EVERY frames; gfx::scene SceneFrame.shadow_redraw); faded things
                         cast through a dither at their fade's strength (fs_shadow); `lamps` hands the nearest LAMPS
-                        of the light map's circles (lighting.rs Light::now, `under` / `height`) to the shader, which
+                        of the light map's circles (light.rs Light::now, `under` / `height`) to the shader, which
                         lights the faces turned to them (solid_light); `options` = the environment, then the
-                        player's Options › Graphics › Shadows / Smoothing (set_choices from runtime/menu.rs
+                        player's Options › Graphics › Shadows / Smoothing (a game's own, scene3d::Own; set_choices from runtime/menu.rs
                         apply_settings), then the device (software: off);
                         `casts` says whether the soft patches under what stands (render/mod.rs contact shadows,
                         the figures' blobs) give way to the shadow map; tests a_wall_hides_a_card_behind_it,
@@ -510,7 +510,7 @@ crates/engine/src/      library: everything shared by game and editor
                         compass; RUSTPG_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
                         things (what somebody wears and carries, by who: a party member's in its sheet, anyone else's on its entity; moved between bags), npc_items (the things of those who aren't in the party: drops, saved changes), mouse (the pointer: `mouse_world_at` / `seen_on_screen` find a deck's top; `outline_target` = what is outlined and in which skin::Outline colour, `draw_door_outline` a building's doorway; status outline=), decks (what is walked on in play: refresh_decks, drawn_lift / entity_lift = how high a thing is drawn, on_deck / deck_shift / above = marks lifted, deck_step, status deck=),
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
-                        status encounters=), ui (dialogs, toasts), input (the mouse and typed text, + injection for autoplay; the keyboard is keys.rs), look (`Look`, keys, dice: what is a game's own, in place on the thread while it runs: `Game::put_in_place`), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
+                        status encounters=), ui (dialogs, toasts), input (the mouse and typed text, + injection for autoplay; the keyboard is keys.rs), look (`Look`, keys, dice, `scene3d::Own`: what is a game's own, in place on the thread while it runs: `Game::put_in_place`), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:
                         Act::Sneak toggle, light at the player, enemies' player_sight; a foe that hadn't noticed is surprised in the fight), movement (Drop
                         zones: falls, running jumps as a player route; climbable walls with PropDef.climb_dc;

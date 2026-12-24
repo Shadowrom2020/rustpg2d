@@ -17,6 +17,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   class feature, a trait and a feat, and *(text only)* beside such a feature in a class's list.
 
 ### Fixed
+- **Letters look the same in every run:** the picture a font's letters are drawn from was laid out by chance when it grew, so now and
+  then the top edge of every letter was drawn slightly otherwise, and the picture took four times the memory it needed.
 - **Damage every round (a poison, a burn) outside a fight no longer ends the game at once:** the hero it takes to 0 hit
   points falls unconscious and rolls death saving throws, as with any other damage; so does a party member, who died at
   once. Temporary hit points, a beast's shape, *Death Ward* and *Relentless Endurance* count against it too, and the

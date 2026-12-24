@@ -83,15 +83,18 @@ pub struct TitlePreview {
     pub live: u32,
     pub last_ms: f64,
     error: Option<String>,
-    /// When it was last drawn (the page in view), and the size it was drawn at (points).
-    drawn: Option<Instant>,
+    /// The window and its frame it was last drawn in (the page in view), and the size it was drawn at (points).
+    drawn: Option<(egui::ViewportId, u64)>,
     shown: (f32, f32),
 }
 
 impl TitlePreview {
     /// `shown|hidden|waiting WxH rebuilt=N live=L ms=M` for the script.
-    pub fn status(&self) -> String {
-        let state = if self.drawn.is_none_or(|t| t.elapsed().as_secs_f64() > 0.5) {
+    pub fn status(&self, ctx: &egui::Context) -> String {
+        // (Counted in frames: a slow window's may be seconds apart. Passed on by one or two: this frame's, before or after
+        // the page is drawn, or a second pass of it.)
+        let in_view = self.drawn.is_some_and(|(window, at)| ctx.cumulative_pass_nr_for(window).checked_sub(at).is_some_and(|n| n <= 2));
+        let state = if !in_view {
             "hidden"
         } else if self.debounce.waiting() || self.game.is_none() {
             "waiting"
@@ -104,14 +107,14 @@ impl TitlePreview {
 
     /// The preview with a line under it.
     pub fn show(&mut self, ui: &mut egui::Ui, ws: &editor_core::Workspace, rs: Option<&eframe::egui_wgpu::RenderState>) {
-        self.drawn = Some(Instant::now());
+        self.drawn = Some((ui.ctx().viewport_id(), ui.ctx().cumulative_pass_nr()));
         let width = ui.available_width().clamp(200.0, 640.0);
         let size = egui::vec2(width, width * SIZE.1 as f32 / SIZE.0 as f32);
         self.shown = (size.x, size.y);
         ui.label(egui::RichText::new("The title screen").strong());
         if self.root != ws.project.root {
             *self = TitlePreview { root: ws.project.root.clone(), ..Default::default() };
-            self.drawn = Some(Instant::now());
+            self.drawn = Some((ui.ctx().viewport_id(), ui.ctx().cumulative_pass_nr()));
             self.shown = (size.x, size.y);
         }
         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::hover());
@@ -161,8 +164,6 @@ impl TitlePreview {
             SIZE.0, SIZE.1, self.last_ms
         ));
         ui.add_space(6.0);
-        // (After a slow rebuild in this frame: the page was in view all along.)
-        self.drawn = Some(Instant::now());
     }
 
     /// A new game on the title screen from the workspace's settings and definitions as they are
@@ -192,6 +193,31 @@ impl TitlePreview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// In view while its page is drawn, however long a frame takes; hidden once other frames went by without it.
+    #[test]
+    fn it_is_in_view_by_frames_not_by_the_clock() {
+        let dir = std::env::temp_dir().join(format!("rustpg_titlepreview_{}", std::process::id()));
+        editor_core::files::create_project(&dir).unwrap();
+        let ws = editor_core::Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_ui_state(
+            |ui, (page, preview): &mut (bool, TitlePreview)| {
+                if *page {
+                    preview.show(ui, &ws, None);
+                }
+            },
+            (true, TitlePreview::default()),
+        );
+        h.run_steps(2);
+        std::thread::sleep(std::time::Duration::from_millis(700));
+        let said = h.state().1.status(&h.ctx);
+        assert!(said.starts_with("waiting 640x360"), "in view, without a device to draw it: {said}");
+        h.state_mut().0 = false;
+        h.run_steps(4);
+        assert!(h.state().1.status(&h.ctx).starts_with("hidden"));
+        drop(h);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn the_preview_is_made_at_once_then_half_a_second_after_the_last_change() {

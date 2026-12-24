@@ -60,4 +60,16 @@ fn an_event_that_does_nothing_says_why_and_where() {
     // The other game said nothing of it all.
     frames(&mut other, 2);
     assert!(of(&other, Kind::Events).is_empty() && of(&other, Kind::Script).is_empty(), "{:?}", other.said());
+    // The log: its first line, what is said from then on, a panic's message (this process is the test's own).
+    let log = tmp.join("log.txt");
+    rustpg_engine::say::open_log(&log, "The example").unwrap();
+    rustpg_engine::say::log_panics();
+    game.console_command("emote(\"no one\", \"happy\")");
+    frames(&mut game, 5);
+    let _ = std::panic::catch_unwind(|| panic!("on purpose"));
+    let text = std::fs::read_to_string(&log).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines[0], "The example");
+    assert!(lines.iter().any(|l| l.ends_with("house  [events] Show emotion: no character 'no one'")), "{text}");
+    assert!(lines.last().is_some_and(|l| l.starts_with("[panic] thread ") && l.contains("said.rs:") && l.ends_with(": on purpose")), "{text}");
 }

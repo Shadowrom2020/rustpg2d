@@ -164,7 +164,7 @@ pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) -> String {
             let mut out: Vec<String> = if p.messages.own_window {
                 p.messages.log_shown().iter().enumerate().map(|(k, l)| format!("{}: {l}", k + 1)).collect()
             } else {
-                p.messages.shown(&lines).iter().enumerate().map(|(k, l)| format!("{}: {}", k + 1, l.whole().replace('\n', " | "))).collect()
+                p.messages.shown(&lines).iter().enumerate().map(|(k, l)| format!("{}: {}", k + 1, l.whole())).collect()
             };
             out.push(p.messages.status(&lines));
             return out.join("\n[playmessages] ");

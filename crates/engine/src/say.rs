@@ -146,12 +146,13 @@ pub struct Line {
 }
 
 impl Line {
-    /// The line in a list or a file: `12.3 s  village, Mira  [events] Rush to: … (10 times)`.
+    /// The line in a list or a file: `12.3 s  village, Mira  [events] Rush to: … (10 times)`
+    /// (one line, also of a text of several: ` | ` between them).
     pub fn whole(&self) -> String {
         let place = self.place.said();
         let place = if place.is_empty() { String::new() } else { format!("{place}  ") };
         let times = if self.times > 1 { format!(" ({} times)", self.times) } else { String::new() };
-        format!("{:.1} s  {place}[{}] {}{times}", self.at, self.kind.prefix(), self.text)
+        format!("{:.1} s  {place}[{}] {}{times}", self.at, self.kind.prefix(), self.text.replace('\n', " | "))
     }
 }
 
@@ -453,7 +454,7 @@ mod tests {
     fn a_line_is_kept_with_its_kind_time_and_place() {
         let list = List::default();
         let _in = list.enter();
-        crate::say!(Defs, "items.ron: {} unread", 1);
+        crate::say!(Defs, "items.ron:\n{} unread", 1);
         list.now(12.34, "village");
         crate::say!(Game, at (7, "Mira"), "no way");
         {
@@ -463,7 +464,7 @@ mod tests {
             crate::say!(Events, "no emotion '{id}'");
         }
         crate::say!(Events, "no emotion");
-        assert_eq!(texts(&list), ["0.0 s  [defs] items.ron: 1 unread", "12.3 s  village, Mira  [game] no way", "12.3 s  village, gate, open_up()  [events] no emotion 'sad'", "12.3 s  village  [events] no emotion"]);
+        assert_eq!(texts(&list), ["0.0 s  [defs] items.ron: | 1 unread", "12.3 s  village, Mira  [game] no way", "12.3 s  village, gate, open_up()  [events] no emotion 'sad'", "12.3 s  village  [events] no emotion"]);
         assert_eq!(list.counts(), "defs:1,events:2,game:1");
         let lines = list.lines();
         assert_eq!((lines[1].place.placed(), lines[3].place.placed()), (Some(7), None));

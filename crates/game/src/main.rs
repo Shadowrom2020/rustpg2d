@@ -135,7 +135,7 @@ fn window_conf() -> gfx::conf::Conf {
     // is handed to `main` (it used to be loaded twice).
     // (A project of a version before 0.41.0 is refused in `game_main`, not read here.)
     let mut watch = rustpg_engine::perf::Watch::start();
-    let project = if rustpg_engine::project::made_before_041(&root) { None } else { Project::load(&root).ok() };
+    let project = if rustpg_engine::project::made_before_045(&root) { None } else { Project::load(&root).ok() };
     if let Some(p) = &project {
         watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.textures.len()));
     }

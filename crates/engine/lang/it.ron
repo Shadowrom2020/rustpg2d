@@ -84,7 +84,7 @@
         "Saved \"{}\"": "\"{}\" salvato",
         "Save failed: {}": "Salvataggio non riuscito: {}",
         "Load failed: {}": "Caricamento non riuscito: {}",
-        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "È stato creato con una versione di R(ust)PG precedente alla 0.41.0, che questa versione non può più leggere.",
+        "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.": "È stato creato con una versione di R(ust)PG precedente alla 0.45.0, che questa versione non può più leggere.",
         "There is no saved game yet.": "Non c'è ancora nessuna partita salvata.",
         "no saved game yet": "nessuna partita salvata",
         "You can't save in the middle of an event.": "Non puoi salvare durante un evento.",

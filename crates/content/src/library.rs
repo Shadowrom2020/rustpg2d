@@ -1098,7 +1098,7 @@ pub type LibraryFiles<'a> = [(&'a str, &'a [u8])];
 /// Opens the library at `dir`, creating it (empty) if needed. Nothing comes into it by itself:
 /// the editor installs the starter library into a new one as a pack (`editor_core::starter`),
 /// and every pack's new and changed assets come as an update the creator sees. A library an
-/// editor before 0.41.0 wrote (`project::made_before_041`) is opened too: the editor offers it
+/// editor before 0.41.0 wrote (`project::made_before_045`) is opened too: the editor offers it
 /// the starter library whole (`editor_core::starter::open_library`).
 pub fn open_library(dir: &Path) -> Result<Project> {
     if !dir.join("project.ron").exists() {

@@ -21,7 +21,7 @@
 //! `rustpg-starter-library-X.Y.Z.rpgpack`, [`starter_file_name`]).
 //!
 //! Packs of an older format (before 0.41.0) and the shared files of 0.35 are not read: they
-//! are refused with `project::MADE_BEFORE_041`.
+//! are refused with `project::MADE_BEFORE_045`.
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Read, Write};
@@ -36,7 +36,7 @@ pub const EXT: &str = "rpgpack";
 
 /// The version of the pack format itself (what the zip holds and how): 2 since 0.41.0. A reader
 /// refuses packs of a newer format instead of half-reading them, and those of an older one
-/// (`project::MADE_BEFORE_041`).
+/// (`project::MADE_BEFORE_045`).
 pub const FORMAT: u32 = 2;
 
 /// The id of the starter library as a pack.
@@ -201,7 +201,7 @@ impl PackManifest {
             bail!("{} is a pack of a newer R(ust)PG (pack format {}, this one reads {FORMAT})", self.title, self.format);
         }
         if self.format < FORMAT {
-            bail!("{}: {}", self.title, rustpg_engine::project::MADE_BEFORE_041);
+            bail!("{}: {}", self.title, rustpg_engine::project::MADE_BEFORE_045);
         }
         let ours = env!("CARGO_PKG_VERSION").split('-').next().unwrap_or_default();
         if !self.engine.is_empty() && compare_versions(ours, &self.engine) == std::cmp::Ordering::Less {
@@ -243,7 +243,7 @@ pub fn check_is_pack(bytes: &[u8]) -> Result<()> {
     let Ok(mut za) = zip::ZipArchive::new(Cursor::new(bytes)) else {
         // (0.35's plugin files: the `data.pack` format.)
         if rustpg_engine::pack::read_all(bytes).is_ok() {
-            bail!(rustpg_engine::project::MADE_BEFORE_041);
+            bail!(rustpg_engine::project::MADE_BEFORE_045);
         }
         bail!("this is no pack")
     };
@@ -252,7 +252,7 @@ pub fn check_is_pack(bytes: &[u8]) -> Result<()> {
     }
     // (0.35's asset packages and starter library files: zips without a pack.ron.)
     if za.by_name("manifest.ron").is_ok() || za.by_name("starter.ron").is_ok() {
-        bail!(rustpg_engine::project::MADE_BEFORE_041);
+        bail!(rustpg_engine::project::MADE_BEFORE_045);
     }
     bail!("this zip is no pack (it has no pack.ron)")
 }
@@ -614,16 +614,16 @@ mod tests {
     /// A pack of the format before 0.41.0, and a zip as 0.35 shared assets in (`manifest.ron`
     /// at its top, no `pack.ron`), are refused with the one message.
     #[test]
-    fn packs_of_before_0_41_are_refused() {
+    fn packs_of_before_0_45_are_refused() {
         let mut old = sample();
         old.manifest.format = FORMAT - 1;
-        assert!(old.manifest.fits().unwrap_err().to_string().contains(rustpg_engine::project::MADE_BEFORE_041));
+        assert!(old.manifest.fits().unwrap_err().to_string().contains(rustpg_engine::project::MADE_BEFORE_045));
         let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
         zw.start_file("manifest.ron", zip::write::SimpleFileOptions::default()).unwrap();
         zw.write_all(sample().assets.manifest_text().unwrap().as_bytes()).unwrap();
         let bytes = zw.finish().unwrap().into_inner();
-        assert_eq!(Pack::from_bytes(&bytes).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_041);
-        assert_eq!(Pack::manifest_of(&bytes).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_041);
+        assert_eq!(Pack::from_bytes(&bytes).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_045);
+        assert_eq!(Pack::manifest_of(&bytes).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_045);
     }
 
     #[test]

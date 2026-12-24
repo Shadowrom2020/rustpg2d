@@ -893,7 +893,7 @@ mod tests {
         let config = std::fs::read_to_string(old.join("project.ron")).unwrap();
         let unstamped: String = config.lines().filter(|l| !l.contains("engine_version")).map(|l| format!("{l}\n")).collect();
         std::fs::write(old.join("project.ron"), &unstamped).unwrap();
-        assert!(rustpg_engine::project::made_before_041(&old));
+        assert!(rustpg_engine::project::made_before_045(&old));
         let items = std::fs::read(old.join("defs/items.ron")).unwrap();
         ws.make_def(RefKind::Item, "Torch", None).unwrap();
         ws.save_defs().unwrap();
@@ -901,7 +901,7 @@ mod tests {
         let lib = crate::starter::open_library_with(&old, &three).unwrap();
         assert!(read_record(&old).is_empty() && !history_path(&old, packs::STARTER_ID).exists(), "the starter is offered as not installed");
         assert_eq!(std::fs::read(old.join("defs/items.ron")).unwrap(), items, "its assets aren't touched");
-        assert!(lib.db.item("candle").is_some() && !rustpg_engine::project::made_before_041(&old), "stamped now");
+        assert!(lib.db.item("candle").is_some() && !rustpg_engine::project::made_before_045(&old), "stamped now");
         assert!(crate::starter::older_news(&old, "1.2").is_some_and(|n| n.contains("before 0.41.0") && n.contains("1.2")));
         assert_eq!(crate::starter::older_news(&old, "1.2"), None, "said once");
         // Taken whole: what it doesn't have comes in, the rest stays as it is.

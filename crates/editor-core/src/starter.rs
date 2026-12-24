@@ -218,7 +218,7 @@ pub fn open_library(dir: &Path) -> Result<Project> {
 /// [`open_library`] with the starter library `starter` gives (asked only when it is needed).
 pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Starter>>) -> Result<Project> {
     let new = !dir.join("project.ron").exists();
-    let older = !new && rustpg_engine::project::made_before_041(dir);
+    let older = !new && rustpg_engine::project::made_before_045(dir);
     let mut lib = library::open_library(dir)?;
     if new {
         if let Some(s) = starter() {

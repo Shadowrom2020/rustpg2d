@@ -197,7 +197,7 @@ pub struct PatrolState {
 }
 
 /// The save game layout this version writes (`WorldState::version`): 3 since 0.41.0. A save of
-/// an older layout (or none) is refused with `project::MADE_BEFORE_041`; every field a save of
+/// an older layout (or none) is refused with `project::MADE_BEFORE_045`; every field a save of
 /// this layout lacks has a default.
 pub const SAVE_VERSION: u32 = 3;
 
@@ -1878,7 +1878,7 @@ impl WorldState {
         crate::project::ron_text(self)
     }
     /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.41.0) is
-    /// refused with `project::MADE_BEFORE_041`.
+    /// refused with `project::MADE_BEFORE_045`.
     pub fn from_ron(s: &str) -> anyhow::Result<Self> {
         /// The one field that says which layout it is (the rest is not read: an old save may not fit).
         #[derive(Deserialize)]
@@ -1887,7 +1887,7 @@ impl WorldState {
             version: u32,
         }
         if ron::from_str::<Stamp>(s).is_ok_and(|st| st.version < SAVE_VERSION) {
-            anyhow::bail!(crate::project::MADE_BEFORE_041);
+            anyhow::bail!(crate::project::MADE_BEFORE_045);
         }
         let mut w: WorldState = ron::from_str(s)?;
         let extra = w.dialog_log.len().saturating_sub(DIALOG_LOG_MAX);
@@ -1935,7 +1935,7 @@ mod tests {
         assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
         // Without the layout's number, or with an older one: a save of before 0.41.0, refused.
         for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,")] {
-            assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+            assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         }
     }
 

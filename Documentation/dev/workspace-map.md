@@ -16,7 +16,7 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
                         code), input.rs (Input: fed by the window or an embedder), window.rs (winit),
                         audio.rs (kira), time.rs (shader_time = the materials'
-                        `_Time.x`), gpu.rs, scene.rs
+                        `_Time.x`), rand.rs (random numbers for effects, a sequence a thread, exchanged with a game's), gpu.rs, scene.rs
                         (the 3D scene's pass, 0.39: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which

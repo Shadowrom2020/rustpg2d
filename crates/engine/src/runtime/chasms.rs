@@ -428,14 +428,7 @@ impl Game {
         if self.bystander(who) {
             return;
         }
-        match who {
-            Who::HERO => self.hurt_player_by(n, Some(t)),
-            _ => {
-                if let Some(i) = self.who_index(who) {
-                    self.strike_entity(i, n, super::combat::Blow { damage_type: Some(t), ..Default::default() });
-                }
-            }
-        }
+        self.hurt_who(who, n, Some(t));
     }
 
     /// Rolls `dice` for `who` (the hero's into the roll log).
@@ -985,6 +978,7 @@ impl Game {
     /// Where the open chasm menu's row `which` is (`jump`, `climb` or 0: the first; `stay` or 1),
     /// for autoplay's `chasmmenu`: the middle of its row on the screen.
     pub fn chasm_choice_pos(&self, which: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let m = self.chasms.menu.as_ref()?;
         let k = match which {
             "jump" | "climb" | "0" => 0,
@@ -1031,6 +1025,7 @@ impl Game {
     /// ground (world pixels, one decimal: below 0 at the bottom of a chasm). Returns what happened,
     /// then `chasm=`. A bystander is neither pushed nor dropped: `NAME is a bystander`.
     pub fn chasm_command(&mut self, line: &str) -> String {
+        let _in = self.put_in_place();
         let a: Vec<&str> = line.split_whitespace().collect();
         let arg = |k: usize| a.get(k).copied().unwrap_or("");
         let who = |g: &Game, key: &str| -> Option<Who> {

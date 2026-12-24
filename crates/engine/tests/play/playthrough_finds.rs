@@ -461,8 +461,8 @@ fn the_same_seed_is_the_same_fight() {
         let sub = Scratch::new(name);
         let mut game = room(&sub, &[("Mina", "guard_f", 4, 7), ("Rat", "giant-rat", 12, 5), ("Rat2", "giant-rat", 13, 8), ("Rat3", "giant-rat", 12, 9)], "");
         join(&mut game, "Mina");
-        rustpg_engine::srd::dice::seed(11);
-        rustpg_engine::gfx::rand::srand(11);
+        let _in = game.put_in_place();
+        game.seed(11);
         for line in ["ai player on", "ai Mina on", "fast", "start"] {
             game.turn_command(line);
         }

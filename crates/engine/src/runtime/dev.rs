@@ -21,7 +21,6 @@ use super::input;
 use super::Game;
 use crate::events::runner::{ActionCtx, ActionRunner};
 use crate::events::Action;
-use crate::render::wrap_text;
 
 /// Lines the console keeps.
 const LOG_MAX: usize = 500;
@@ -183,6 +182,7 @@ impl Game {
 
     /// Runs one console line (also the autoplay command `console LINE`).
     pub fn console_command(&mut self, line: &str) {
+        let _in = self.put_in_place();
         let line = line.trim();
         if !self.dev.on || line.is_empty() {
             return;
@@ -395,6 +395,7 @@ impl Game {
     /// scripts keep running), then those met while they were read and run (`file.rhai: … (line
     /// N, position M)`, `calling f(): … (line N, …)`).
     pub fn script_errors(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.dev.reload_errors.iter().chain(&self.scripts.errors).cloned().collect()
     }
 
@@ -436,7 +437,7 @@ impl Game {
             if measure_text(l, None, FONT, 1.0).width <= sw - 2.0 * pad {
                 lines.push((l.clone(), col));
             } else {
-                for w in wrap_text(l, FONT, sw - 2.0 * pad) {
+                for w in super::text::wrap(l, FONT as f32, sw - 2.0 * pad) {
                     lines.push((w, col));
                 }
             }

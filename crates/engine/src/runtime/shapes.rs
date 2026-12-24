@@ -354,6 +354,24 @@ impl Game {
         self.shape_puff(pos);
     }
 
+    /// Damage `n` that took character `i`, with `before` hit points, to 0 in a beast's shape (in a fight and outside one): it is
+    /// itself again, the rest of the damage taken by its own hit points, and the spell is over; one that took its hit
+    /// points into the shape (*Change shape*) is itself on 0. Returns (the HP before, the damage left) as the hero's
+    /// [`Self::shape_takes`]; unchanged when it is in none or still stands.
+    pub(super) fn npc_shape_takes(&mut self, i: usize, before: i32, n: i32) -> (i32, i32) {
+        let e = &self.loaded.entities[i];
+        let Some(s) = e.shape.as_ref().filter(|_| e.hp <= 0) else { return (before, n) };
+        let (source, own, keeps) = (s.source.clone(), s.orig.hp, s.keep_hp);
+        let over = n - before;
+        self.revert_npc(i, over);
+        self.spell_over(&source);
+        if keeps {
+            (before, n)
+        } else {
+            (own, over)
+        }
+    }
+
     /// *Change shape*: character `i` takes the shape of character definition `form`, or its own
     /// again (`form` empty or its own definition); `keep_hp` = its hit points go with it.
     pub(super) fn change_shape(&mut self, i: usize, form: &str, keep_hp: bool) {

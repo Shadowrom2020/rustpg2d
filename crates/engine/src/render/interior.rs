@@ -160,9 +160,9 @@ const SKY_IN: f32 = 0.35;
 const MOON_IN: f32 = 0.06;
 
 /// 0..1: how much the light is the low sun's (dawn and dusk: 1 when its ramp of
-/// [`super::lighting::daylight`] is half way).
+/// [`crate::light::daylight`] is half way).
 fn low_light(hour: f32) -> f32 {
-    let d = super::lighting::daylight(hour);
+    let d = crate::light::daylight(hour);
     (d * (1.0 - d) * 4.0).clamp(0.0, 1.0)
 }
 
@@ -170,7 +170,7 @@ fn low_light(hour: f32) -> f32 {
 /// it is (0..1), None when it is down: the outdoor sun (`scene3d::sun`).
 pub fn sun(hour: f32) -> Option<(Vec3, f32)> {
     let h = hour.rem_euclid(24.0);
-    let day = super::lighting::daylight(hour);
+    let day = crate::light::daylight(hour);
     if !(6.0..20.0).contains(&h) || day <= 0.01 {
         return None;
     }
@@ -183,7 +183,7 @@ pub fn sun(hour: f32) -> Option<(Vec3, f32)> {
 /// stopped where its room ends (`rooms`) and a little up the wall there.
 pub fn patches(windows: &[Window], rooms: &Rooms, hour: f32, rain: f32) -> Vec<Patch> {
     let rain = rain.clamp(0.0, 1.0);
-    let day = super::lighting::daylight(hour);
+    let day = crate::light::daylight(hour);
     let low = low_light(hour);
     let mut out = Vec::new();
     let sun = sun(hour);
@@ -238,7 +238,7 @@ const BEYOND: i32 = 3;
 /// sides for the walls the light map lights by the ground behind them) and their colour with its
 /// strength in the alpha. By day as strong as its windows let in, warm at dusk, none at night.
 pub fn fills(windows: &[Window], rooms: &Rooms, hour: f32, rain: f32) -> Vec<(Rect, Color)> {
-    let day = super::lighting::daylight(hour);
+    let day = crate::light::daylight(hour);
     if day <= 0.01 {
         return Vec::new();
     }
@@ -286,7 +286,7 @@ pub fn fill_of(windows: &[Window], room: Option<u16>, hour: f32, rain: f32) -> C
     let f = super::lighting::INDOOR_FILL;
     let base = Color::new(f.x, f.y, f.z, 1.0);
     let Some(room) = room else { return base };
-    let day = super::lighting::daylight(hour);
+    let day = crate::light::daylight(hour);
     let let_in: f32 = windows.iter().filter(|w| w.room == Some(room)).map(|w| w.strength).sum();
     if day <= 0.01 || let_in <= 0.0 {
         return base;
@@ -312,7 +312,7 @@ pub const CASTERS: usize = 2;
 /// How far from the hero a lamp casts at most, in its reaches.
 pub const NEAR: f32 = 3.0;
 
-/// A lamp's light stands at two thirds of its picture's height (`lighting::Light::of`), among its
+/// A lamp's light stands at two thirds of its picture's height (`crate::light::Light::of`), among its
 /// own arms and shade: its shadows are cast from just over its top instead, so the lamp itself
 /// casts none across the room.
 pub const OVER_THE_LAMP: f32 = 1.6;

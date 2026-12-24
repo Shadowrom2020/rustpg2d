@@ -257,6 +257,7 @@ impl Game {
     /// Autoplay `mastery [choose KIND | drop KIND | open | tactical push|sap|slow|off]`: what
     /// happened, or the `masteries=` field.
     pub fn mastery_command(&mut self, args: &str) -> String {
+        let _in = self.put_in_place();
         let mut it = args.split_whitespace();
         let (cmd, arg) = (it.next().unwrap_or(""), it.next().unwrap_or(""));
         let r = match cmd {

@@ -219,7 +219,7 @@ impl Workspace {
                     failed.push(format!("{} could not be put back: {e}", path.display()));
                 }
             }
-            rustpg_engine::render::shared::forget(path);
+            rustpg_engine::sys::file_changed(path);
             *bytes = now;
         }
         for (name, map, dirty) in &mut was.docs {

@@ -959,17 +959,37 @@ impl Game {
         }
     }
 
-    /// Damage while concentrating: a CON save (DC 10 or half the damage) or the spell ends.
-    pub(super) fn concentration_check(&mut self, who: Who, damage: i32) {
-        if damage <= 0 || self.concentration_of(who).is_none() {
+    /// What every damage brings with it, in a fight or not, whoever took it (`n`: after resistances; what temporary hit
+    /// points took of it is damage too, SRD 5.2.1): a Warding Bond's caster takes the same, and who concentrates
+    /// makes the save. Asked by all that deals damage: `combat_damage_parts`, `strike_entity`, `hurt_player_by`.
+    pub(in crate::runtime) fn damage_taken(&mut self, who: Who, n: i32) {
+        if n <= 0 || self.game_over.is_some() {
             return;
         }
-        let dc = concentration_dc(damage);
-        let ok = self.who_check(who, "con", dc, true).is_some_and(|r| r.success == Some(true));
+        self.share_bond(who, n);
+        self.concentration_check(who, n);
+    }
+
+    /// Damage while concentrating: a CON save (DC 10 or half the damage) or the spell ends; at 0 hit points it ends
+    /// without one (unconscious or dead).
+    fn concentration_check(&mut self, who: Who, damage: i32) {
+        if self.concentration_of(who).is_none() {
+            return;
+        }
+        let ok = self.who_hp(who).0 > 0 && self.who_check(who, "con", concentration_dc(damage), true).is_some_and(|r| r.success == Some(true));
         if !ok {
             let name = self.who_name(who);
-            self.fight_log(format!("{name}: {}", crate::lang::tr_ui("loses concentration")));
+            self.partys_note(who, format!("{name}: {}", crate::lang::tr_ui("loses concentration")));
             self.end_concentration(who);
+        }
+    }
+
+    /// Says `line` about `who`: into the fight's log, outside a fight a message when it is the hero or a party member.
+    fn partys_note(&mut self, who: Who, line: String) {
+        if self.fight.is_some() {
+            self.fight_log(line);
+        } else if self.sheet(who).is_some() {
+            self.ui.toast(line);
         }
     }
 
@@ -1674,19 +1694,16 @@ impl Game {
     }
 
     /// Warding Bond: the caster bound to `who` takes the same damage (`n`).
-    pub(super) fn share_bond(&mut self, who: Who, n: i32) {
-        if n <= 0 {
-            return;
-        }
+    fn share_bond(&mut self, who: Who, n: i32) {
         let tag = self.who_tag(who);
         let Some(by) = conditions::buffs(self.who_conditions(who)).find_map(|b| if let conditions::Buff::Bond { mark } = b { self.who_of_tag(mark) } else { None }) else { return };
-        // (Not back and forth between two bonded ones.)
-        if by == who || conditions::buffs(self.who_conditions(by)).any(|b| matches!(b, conditions::Buff::Bond { mark } if *mark == tag)) {
+        // (Not back and forth between two bonded ones; a caster down or dead holds no bond.)
+        if by == who || self.who_hp(by).0 <= 0 || conditions::buffs(self.who_conditions(by)).any(|b| matches!(b, conditions::Buff::Bond { mark } if *mark == tag)) {
             return;
         }
         let name = self.who_name(by);
-        self.fight_log(format!("{name}: {} ({n})", crate::lang::tr_ui("Warding Bond")));
-        self.combat_damage(by, n, None, false, None);
+        self.partys_note(by, format!("{name}: {} ({n})", crate::lang::tr_ui("Warding Bond")));
+        self.hurt_who(by, n, None);
     }
 
     /// What `caster`'s features add to spell `d`'s damage (Agonizing Blast, Empowered Evocation).

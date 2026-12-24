@@ -16,7 +16,7 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
                         code), input.rs (Input: fed by the window or an embedder), window.rs (winit),
                         audio.rs (kira), time.rs (shader_time = the materials'
-                        `_Time.x`), gpu.rs, scene.rs
+                        `_Time.x`), rand.rs (random numbers for effects, a sequence a thread, exchanged with a game's), gpu.rs, scene.rs
                         (the 3D scene's pass, 0.39: meshes kept on the card, instances, a depth
                         buffer, MSAA or a supersampled picture, a sun's shadow map; see-through meshes blended once, lit panes
                         into marks against the depth; begin_capture / end_capture keep what is drawn flat meanwhile, which
@@ -107,7 +107,7 @@ crates/engine/src/      library: everything shared by game and editor
                         ItemDef.magic: rarity, attunement (MAX_ATTUNED 3), bonus, effects = FeatureEffect, charges +
                         recharge at dawn (ItemStack.spent), ItemSpell, use_parts; SRD text parsers; runtime/magic_items.rs:
                         items in effect folded into hero_traits / who_traits, WorldState.attuned / ability_base, dawn,
-                        spells from items in the Cast window; EquipSlot::WORN = neck, cloak, belt, feet, hands, two rings), dice.rs (expressions `2d6+STR`, seedable thread-local Rng: `seed`,
+                        spells from items in the Cast window; EquipSlot::WORN = neck, cloak, belt, feet, hands, two rings), dice.rs (expressions `2d6+STR`, seedable, a game's own `Dice`: `seed`,
                         RUSTPG_SEED, autoplay starts at 1; advantage / disadvantage), abilities.rs (six abilities,
                         modifier, proficiency bonus, the 18 SKILLS and the TOOLS by SRD index id, proficiency_id),
                         check.rs (Spec = what a check rolls: skill / ability / ability:tool / save; RollRecord = the
@@ -238,7 +238,7 @@ crates/engine/src/      library: everything shared by game and editor
   plugins.rs            plugins: plugins/<id>/ (plugin.ron = PluginDef: version, api, parameters (ParamDef / ParamKind /
                         ParamValue), hooks, title / pause entries, hud, keys (KeyDef / KeyWhen); scripts/, defs/ with files relative to
                         the folder), ProjectConfig.plugins (PluginRef: id, enabled, parameter values, keys' defaults, load order);
-                        game_keys / keys_of = the keys a game has (PluginKey, id `plugin/name`); runtime/input.rs's
+                        game_keys / keys_of = the keys a game has (PluginKey, id `plugin/name`); keys.rs's
                         plugins' keys (Chord = a key with modifiers, set_plugin_keys / set_plugin_bindings, place,
                         plugin_conflicts / act_plugin_conflicts, default_clashes for release::check), runtime/plugin_keys.rs
                         (update_plugin_keys each frame: where the player is, calls the functions; status plugin_keys=,
@@ -402,9 +402,9 @@ crates/engine/src/      library: everything shared by game and editor
                         drawn again only when what casts or the sun changed (State.shadow_keys, a hash of the casting
                         groups; bones every BONES_EVERY frames; gfx::scene SceneFrame.shadow_redraw); faded things
                         cast through a dither at their fade's strength (fs_shadow); `lamps` hands the nearest LAMPS
-                        of the light map's circles (lighting.rs Light::now, `under` / `height`) to the shader, which
+                        of the light map's circles (light.rs Light::now, `under` / `height`) to the shader, which
                         lights the faces turned to them (solid_light); `options` = the environment, then the
-                        player's Options › Graphics › Shadows / Smoothing (set_choices from runtime/menu.rs
+                        player's Options › Graphics › Shadows / Smoothing (a game's own, scene3d::Own; set_choices from runtime/menu.rs
                         apply_settings), then the device (software: off);
                         `casts` says whether the soft patches under what stands (render/mod.rs contact shadows,
                         the figures' blobs) give way to the shadow map; tests a_wall_hides_a_card_behind_it,
@@ -510,7 +510,7 @@ crates/engine/src/      library: everything shared by game and editor
                         compass; RUSTPG_MAP_PICTURES writes the pictures), paperdoll (drawing characters: Game::look, model poses), needs (what a map shows, loaded before its first frame),
                         things (what somebody wears and carries, by who: a party member's in its sheet, anyone else's on its entity; moved between bags), npc_items (the things of those who aren't in the party: drops, saved changes), mouse (the pointer: `mouse_world_at` / `seen_on_screen` find a deck's top; `outline_target` = what is outlined and in which skin::Outline colour, `draw_door_outline` a building's doorway; status outline=), decks (what is walked on in play: refresh_decks, drawn_lift / entity_lift = how high a thing is drawn, on_deck / deck_shift / above = marks lifted, deck_step, status deck=),
                         spawner (spawner and encounter zones: groups, SpawnerRt.group, encounter_group = the budget pick;
-                        status encounters=), ui (dialogs, toasts), input (keys and mouse, + injection for autoplay), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
+                        status encounters=), ui (dialogs, toasts), input (the mouse and typed text, + injection for autoplay; the keyboard is keys.rs), look (`Look`, keys, dice, `scene3d::Own`: what is a game's own, in place on the thread while it runs: `Game::put_in_place`), hints (help lines naming the player's keys: `{key:ACTION}`), barks (speech
                         bubbles over heads), soundscape (Ambience zones, footsteps by material), stealth (sneaking:
                         Act::Sneak toggle, light at the player, enemies' player_sight; a foe that hadn't noticed is surprised in the fight), movement (Drop
                         zones: falls, running jumps as a player route; climbable walls with PropDef.climb_dc;
@@ -563,11 +563,11 @@ crates/engine/src/      library: everything shared by game and editor
   quest.rs, inventory.rs, entity.rs, path.rs (A*; `reachable` = the tiles its steps reach, for the editor's checks), render/ (Assets, chunked tile renderer;
                         shared.rs = what the editor and its Play tab load alike (models' `Core`, items' `ItemCore`, sheets' `SheetPicture`) shared by weak
                         references keyed by definition + file stamps; `shared::enable` (Workspace with a GPU), off in the game binary;
-                        loading.rs = loading beside the frame (0.36.2): `run_side_by_side` (scoped threads over a list), `Loader` (a queue
+                        loading.rs = loading beside the frame (0.36.2): `Loader` (a queue
                         worked off by background threads; asked twice = made once); the game's models
                         load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
                         the frame, unless `RUSTPG_LOAD=asked`, the play tests' way: `loading::only_asked`; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
-                        lighting.rs = day/night ambient, LightPass light map, tile_lights; window_light (lit windows'
+                        lighting.rs = day/night ambient (daylight and `Light`: light.rs), LightPass light map, tile_lights; window_light (lit windows'
                         strength by the hour), LitPane::draw_marked + pane_base / pane_mark (lit panes marked in the screen's alpha at
                         their strength, a faded building's too, lit again
                         after the multiply: LightPass::draw_with_panes; Assets::draw_lit_windows / lit_pane);
@@ -576,7 +576,7 @@ crates/engine/src/      library: everything shared by game and editor
                         over gfx::screen_copy), before the HUD;
                         iso.rs = the isometric view: normal_scale (the view's scale by the window's size:
                         VIEW_HEIGHT, DETAIL_HEIGHT, MORE_WORLD; Game::view_scale times Settings::view_size),
-                        project (x − y, (x + y) / 2), View (ground camera turned 45°
+                        project (x − y, (x + y) / 2; it, UPRIGHT, HEIGHT and STUB are grid.rs's), View (ground camera turned 45°
                         and squashed, upright cameras at feet, above() for screen overlays), order (depth by
                         feet, big footprints box to box), border_fade; Game::view / camera / upright; model.rs
                         ELEVATION 30° + ISO_TURN; keys move along the screen (screen_dir_to_world); draw_block = PropDef.block
@@ -598,7 +598,13 @@ crates/engine/src/      library: everything shared by game and editor
                         texts, `{}` templates), content_texts / template (translation templates);
                         runtime/text.rs = the draw_text / measure_text the runtime imports (translating)
   sys.rs                the game's file / clock access: std::fs (+ a mounted data.pack); use it, not
-                        std::fs, in game code
+                        std::fs, in game code; `file_changed` = this process wrote a file the game loads (heard by
+                        `changes_of`: render/shared.rs)
+  threads.rs            run_side_by_side (a list worked off on scoped threads), threads_now, THREADS_BESIDE
+  keys.rs               the keyboard, below render and runtime: every key's name, `Act` (what the player's keys drive),
+                        the bindings, the plugins' keys (`Chord`) and their clashes, `{key:ID}` in texts (key_text),
+                        held / pressed with autoplay's injected keys; `Keys` = one game's (runtime/look.rs)
+  light.rs              a light of the world (`Light`), daylight, is_night
   desktop.rs            Windows start-up of game and editor (attach console, panic message box);
                         icon.rs = window icons, hero_icon (icon.png, else the player portrait) /
                         fit_icon / emblem (also the packages' icons; exports write the icon as

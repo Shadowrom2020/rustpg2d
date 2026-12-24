@@ -523,7 +523,7 @@ impl Workspace {
             other => return Err(format!("unknown op \"{other}\": copy_row, clear_row, duplicate, nudge or replace_color")),
         };
         crate::files::write_file(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         self.reload_assets();
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
     }
@@ -1574,7 +1574,7 @@ impl Workspace {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
         crate::files::write_file(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         let db = &self.project.db;
         let users: Vec<String> = db
             .materials

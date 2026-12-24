@@ -29,6 +29,7 @@ pub mod material;
 pub mod math;
 pub mod models;
 pub mod prelude;
+pub mod rand;
 pub mod scene;
 pub mod shapes;
 pub mod text;
@@ -37,8 +38,6 @@ pub mod time;
 pub mod window;
 
 mod rect;
-
-pub use quad_rand as rand;
 
 use std::cell::Cell;
 use std::sync::Arc;

@@ -300,7 +300,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     // The enabled plugins' keys: their defaults in this game against the engine's keys and each
     // other's (a player changes them in Options › Controls, where clashes show too).
     let keys = rustpg_engine::plugins::game_keys(project);
-    let (clashes, bad) = rustpg_engine::runtime::input::default_clashes(&keys);
+    let (clashes, bad) = rustpg_engine::keys::default_clashes(&keys);
     for (id, key) in bad {
         c.warnings.push(format!("The plugin key '{id}' has the key '{key}', which is no key: write a key's name with Ctrl, Shift or Alt before it (n, alt+q, ctrl+shift+m); change it on the Scripts & plugins page."));
     }
@@ -309,9 +309,9 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
         let names: Vec<String> = found
             .iter()
             .filter_map(|cl| match cl {
-                rustpg_engine::runtime::input::Clash::Act(a) => Some(format!("the game's '{}'", a.label())),
-                rustpg_engine::runtime::input::Clash::Plugin(other) if *other > id => Some(format!("the plugin key '{other}'")),
-                rustpg_engine::runtime::input::Clash::Plugin(_) => None,
+                rustpg_engine::keys::Clash::Act(a) => Some(format!("the game's '{}'", a.label())),
+                rustpg_engine::keys::Clash::Plugin(other) if *other > id => Some(format!("the plugin key '{other}'")),
+                rustpg_engine::keys::Clash::Plugin(_) => None,
             })
             .collect();
         if names.is_empty() {

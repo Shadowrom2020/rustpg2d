@@ -287,6 +287,8 @@ fn the_hero_and_a_member_do_the_same_things() {
     }
     let tmp = Scratch::new("twins");
     let Room { mut game, sick, well } = room(&tmp, "", &[]);
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     let g = &mut game;
     frames(g, 5);
     compare(g, "the start", Default::default(), &[]);
@@ -344,14 +346,12 @@ fn the_hero_and_a_member_do_the_same_things() {
     compare(g, "a coated dagger", said, &[]);
 
     // ---- rests
-    g.walk_alone("party").expect("the party walks");
-    for who in TWINS {
-        // (Twice: the last temporary hit points go first.)
-        for _ in 0..2 {
-            g.console_command(&format!("poison(\"{who}\", \"test-venom\")"));
-            frames(g, 30);
-        }
+    // (Hurt twice: the last temporary hit points go first; each time the save for Expeditious Retreat, on the same dice.)
+    for seed in [12, 13] {
+        let said = each(g, seed, venom);
+        compare(g, "hurt while concentrating", said, &[]);
     }
+    g.walk_alone("party").expect("the party walks");
     g.console_command("short_rest()");
     assert!(until(g, 10, |g| field(g, "rest").ends_with(">player")), "the rest's window: {}", field(g, "rest"));
     for key in [None, Some(KeyCode::Down)] {
@@ -419,6 +419,8 @@ fn an_item_for_one_race_asks_for_the_race_of_whoever_attunes() {
     for (race, attuned) in [("elf", "test-ring"), ("", "")] {
         let tmp = Scratch::new("twinrace");
         let Room { mut game, .. } = room(&tmp, race, &["elf"]);
+        // (What the test asks the engine for itself, the dice above all, is this game's.)
+        let _in = game.put_in_place();
         let g = &mut game;
         frames(g, 5);
         each(g, 1, |g, who| {
@@ -504,6 +506,8 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
             m.entities.push(e);
         }
     });
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     let g = &mut game;
     frames(g, 5);
     let give = |g: &mut Game, item: &str, n: u32| {

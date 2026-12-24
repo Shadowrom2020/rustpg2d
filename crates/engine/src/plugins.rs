@@ -10,7 +10,7 @@
 //! The game adds the enabled ones when it starts ([`apply`]): their hooks, menu entries and
 //! definitions join the project's (definitions the project has keep the project's), their
 //! scripts are loaded after the project's and read parameters with `plugin_param(plugin, name)`.
-//! Their keys ([`KeyDef`], [`game_keys`]) go to `runtime::input`, where the player's own choices
+//! Their keys ([`KeyDef`], [`game_keys`]) go to `keys.rs`, where the player's own choices
 //! (`Settings::plugin_keys`) override them; a pressed key calls its script function.
 //! The editor never merges them into the project's files: they stay in their folder, and
 //! replacing the folder updates a plugin. Shared as a pack (`plugins.rs` of `rustpg-content`: a

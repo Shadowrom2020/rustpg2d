@@ -268,6 +268,7 @@ impl Game {
     /// Advances the clock by `hours` (counting days; automated play-throughs `settime +H`):
     /// regrowing props catch up at once.
     pub fn advance_time(&mut self, hours: f32) {
+        let _in = self.put_in_place();
         self.world.advance_hours(hours);
         self.water_crops(hours);
         self.update_regrow();

@@ -9,7 +9,7 @@ use gfx::prelude::*;
 use super::who::Who;
 use super::Game;
 use crate::defs::LightSpec;
-use crate::render::lighting::Light;
+use crate::light::Light;
 
 /// An animation playing.
 pub(super) struct AnimRun {

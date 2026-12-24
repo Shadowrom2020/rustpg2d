@@ -81,6 +81,33 @@ fn tmp_path(path: &Path) -> PathBuf {
     path.with_file_name(name)
 }
 
+/// How often this process said each file changed ([`file_changed`]), by the hash of its path.
+static CHANGED: std::sync::Mutex<Option<std::collections::HashMap<u64, u64>>> = std::sync::Mutex::new(None);
+
+/// The file at `path` was written (or deleted) by this process: what was loaded from it before
+/// is not taken again, whatever its modified time and length say (a file rewritten with the same
+/// length within the file system's time step looks unchanged). Whoever keeps things loaded from
+/// files listens by [`changes_of`] (the pictures and models the editor shares with its games,
+/// `render::shared`): the next load reads the file.
+pub fn file_changed(path: &Path) {
+    let mut map = CHANGED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *map.get_or_insert_with(Default::default).entry(path_hash(path)).or_insert(0) += 1;
+}
+
+/// The hash of `path` and how often [`file_changed`] was said of it.
+pub fn changes_of(path: &Path) -> (u64, u64) {
+    let hash = path_hash(path);
+    let map = CHANGED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    (hash, map.as_ref().and_then(|m| m.get(&hash).copied()).unwrap_or(0))
+}
+
+fn path_hash(path: &Path) -> u64 {
+    // (A path hashes by its parts: `a//b` and `a/./b` are `a/b`.)
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(path, &mut h);
+    std::hash::Hasher::finish(&h)
+}
+
 /// Hands a file to the player outside the game's own folders (a photo): written to `path` (its
 /// folder made). Returns where it went.
 pub fn give_player(path: &Path, data: &[u8]) -> io::Result<String> {

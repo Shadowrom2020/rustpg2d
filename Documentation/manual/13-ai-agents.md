@@ -22,7 +22,9 @@ The page also lists every call the agents made (tool, time, ok / error, the para
 keeps running when another project is opened in the window. Without a window (a server, a
 container): `rustpg-editor --headless PROJECT --mcp PORT`; without `PROJECT` (`rustpg-editor
 --headless --mcp PORT`) it starts with no project open and an agent makes one with
-`create_project`. Editor script words for tests: `agents
+`create_project`. A `PROJECT` that can't be opened (nothing there, or made by a version this one no
+longer reads) is said, the server doesn't start and the exit code is 1, as when the port is taken; an
+editor that ran until `--seconds N` was over ends with 0. Editor script words for tests: `agents
 start [PORT]`, `agents stop`, `agents autostart on|off`, `agents copy claude|cursor|desktop|ask`;
 `agents` prints `off` or the address and the number of calls.
 

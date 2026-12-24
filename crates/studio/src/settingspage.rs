@@ -31,11 +31,7 @@ impl Viewer<'_> {
         }
         // Title & menus: the title screen as the game draws it, before its fields.
         if page == "Title & menus" {
-            let mut stop = false;
-            self.pages.title_preview.show(ui, self.ws, self.rs, self.play.is_some(), &mut stop);
-            if stop {
-                *self.play = None;
-            }
+            self.pages.title_preview.show(ui, self.ws, self.rs);
         }
         // Scripts & plugins: the plugins, then the hooks with their functions.
         if page == "Scripts & plugins" {

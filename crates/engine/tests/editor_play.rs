@@ -190,7 +190,7 @@ fn the_editor_plays_one_event_and_shares_what_it_loaded() {
     std::fs::File::options().write(true).open(&file).unwrap().set_modified(before.modified().unwrap()).unwrap();
     let alike = Assets::load(&p2);
     assert!(alike.sheets["pic"].texture() == again.sheets["pic"].texture(), "the same stamp: the old picture is taken");
-    shared::forget(&file);
+    rustpg_engine::sys::file_changed(&file);
     let read = Assets::load(&p2);
     assert!(read.sheets["pic"].texture() != again.sheets["pic"].texture());
     assert_eq!(read.sheets["pic"].image.as_ref().unwrap().bytes[..4], [40, 40, 200, 255], "the new pixels");

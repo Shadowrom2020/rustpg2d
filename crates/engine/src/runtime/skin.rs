@@ -4,9 +4,9 @@
 //! were); a skin replaces only the parts it sets, so without a skin everything looks exactly as
 //! built in. High contrast (Options › Accessibility) always uses the built-in look.
 //!
-//! The skin is installed once per game start / hot reload ([`install`]); its pictures are
-//! resolved to textures then, so drawing needs no asset lookups. The editor installs a skin the
-//! same way for its preview.
+//! The skin is installed when a game is made ([`install`]); its pictures are resolved to textures
+//! then, so drawing needs no asset lookups. Each game has its own, in place while it runs
+//! (`look.rs`).
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -25,8 +25,9 @@ struct Pic {
     tile: bool,
 }
 
+/// A skin as it is drawn with.
 #[derive(Default)]
-struct Active {
+pub(super) struct Active {
     def: SkinDef,
     frame: Option<Pic>,
     section: Option<Pic>,
@@ -60,9 +61,9 @@ thread_local! {
     static BUILTIN: Rc<Active> = Rc::new(Active::default());
 }
 
-/// Lets go of the skin's pictures ([`super::release_graphics`]): the built-in look until [`install`].
-pub(crate) fn release() {
-    ACTIVE.with(|a| *a.borrow_mut() = Rc::new(Active::default()));
+/// Puts `skin` in place on this thread and the one that was there into `skin`.
+pub(super) fn exchange(skin: &mut Rc<Active>) {
+    ACTIVE.with_borrow_mut(|a| std::mem::swap(a, skin));
 }
 
 /// The skin to draw with now: the built-in look while high contrast is on.

@@ -329,6 +329,7 @@ impl Game {
 
     /// The HUD's badges as they read (tests: a contagion's, a curse's short one).
     pub fn hud_badges(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.effect_badges().into_iter().map(|b| b.0).collect()
     }
 

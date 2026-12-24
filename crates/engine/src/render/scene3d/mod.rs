@@ -92,18 +92,18 @@ pub struct Options {
 
 /// The player's choices in the Options (`Settings::shadows`, `smoothing`, `reflections`; None: the
 /// device's).
-static CHOICES: std::sync::Mutex<(Option<bool>, Option<bool>, Option<bool>)> = std::sync::Mutex::new((None, None, None));
+type Choices = (Option<bool>, Option<bool>, Option<bool>);
 
 /// The player's choices of *Shadows*, *Smoothing* and *Water reflections* (Options › Graphics;
 /// None: the device's default). The environment's options still go first.
 pub fn set_choices(shadows: Option<bool>, smoothing: Option<bool>, reflections: Option<bool>) {
-    *CHOICES.lock().unwrap_or_else(|e| e.into_inner()) = (shadows, smoothing, reflections);
+    CHOICES.set((shadows, smoothing, reflections));
 }
 
 /// Sets only the reflections' choice (None: the device's default), the others kept: the
 /// autoplay's `reflections on|off|auto`.
 pub fn set_reflections(reflections: Option<bool>) {
-    CHOICES.lock().unwrap_or_else(|e| e.into_inner()).2 = reflections;
+    CHOICES.with(|c| c.set((c.get().0, c.get().1, reflections)));
 }
 
 /// The environment's and the device's options: smoothing, shadows and reflections (None: not
@@ -130,7 +130,7 @@ pub fn options() -> Options {
         let size = option("RUSTPG_3D_SHADOW_SIZE").and_then(|v| v.parse().ok()).unwrap_or(2048).clamp(256, 4096);
         (aa, shadows, reflections, full, size)
     });
-    let (chosen_shadows, chosen_smoothing, chosen_reflections) = *CHOICES.lock().unwrap_or_else(|e| e.into_inner());
+    let (chosen_shadows, chosen_smoothing, chosen_reflections) = CHOICES.get();
     Options {
         smoothing: aa.unwrap_or(if chosen_smoothing.unwrap_or(full) { Smoothing::Msaa4 } else { Smoothing::None }),
         shadows: shadows.or(chosen_shadows).unwrap_or(full),
@@ -150,6 +150,39 @@ thread_local! {
     static CAPTURING: Cell<bool> = const { Cell::new(false) };
     static CAPTURE: RefCell<Option<Capture>> = const { RefCell::new(None) };
     static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    static CHOICES: Cell<Choices> = const { Cell::new((None, None, None)) };
+}
+
+/// What the scene keeps for who draws it: a game's own (`runtime::look`), the thread's for the editor's map view and the
+/// pictures of assets. The player's choices, the passes with the meshes of the one's assets, the frame being collected and
+/// what the last one drew. (The pipelines are the context's: `gfx::scene::prepare`.)
+#[derive(Default)]
+pub struct Own {
+    choices: Choices,
+    capturing: bool,
+    capture: Option<Capture>,
+    state: Option<State>,
+    layers: Layers,
+    lamps: LampsNow,
+    indoor: IndoorNow,
+    indoors: bool,
+    drawn: Vec<DrawnFigure>,
+    shapes: Shapes,
+}
+
+/// Puts `o` in place on this thread and what was there into `o`.
+pub fn exchange(o: &mut Own) {
+    use std::mem::swap;
+    o.choices = CHOICES.replace(o.choices);
+    o.capturing = CAPTURING.replace(o.capturing);
+    o.indoors = INDOORS.replace(o.indoors);
+    CAPTURE.with_borrow_mut(|c| swap(c, &mut o.capture));
+    STATE.with_borrow_mut(|s| swap(s, &mut o.state));
+    LAYERS.with_borrow_mut(|l| swap(l, &mut o.layers));
+    LAMPS_NOW.with_borrow_mut(|l| swap(l, &mut o.lamps));
+    INDOOR_NOW.with_borrow_mut(|i| swap(i, &mut o.indoor));
+    DRAWN.with_borrow_mut(|d| swap(d, &mut o.drawn));
+    SHAPES.with_borrow_mut(|s| swap(s, &mut o.shapes));
 }
 
 /// Lets go of the scene, its layers, the models' shapes and what was drawn ([`super::release`]):
@@ -257,7 +290,7 @@ pub type ModelMade = (String, model::StillGeometry, Option<model::StillTexture>)
 pub fn prepare_models(models: &model::Models, generation: u64, ids: &[String]) {
     let _t = crate::perf::span("prepare_models");
     let jobs: Vec<(String, model::StillJob)> = models_unprepared(generation, ids).into_iter().filter_map(|id| Some((id.clone(), models.still_job(&id)?))).collect();
-    let made: Vec<ModelMade> = super::loading::run_side_by_side(&jobs, super::loading::threads_now(), &|(id, job)| {
+    let made: Vec<ModelMade> = crate::threads::run_side_by_side(&jobs, crate::threads::threads_now(), &|(id, job)| {
         let (g, t) = job.make_all();
         (id.clone(), g, t)
     });

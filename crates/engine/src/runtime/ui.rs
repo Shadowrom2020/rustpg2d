@@ -155,6 +155,24 @@ thread_local! {
     static TEXT_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
 }
 
+/// How the player of a game reads (Options › Accessibility).
+pub(super) struct Reading {
+    contrast: bool,
+    text_scale: f32,
+}
+
+impl Default for Reading {
+    fn default() -> Reading {
+        Reading { contrast: false, text_scale: 1.0 }
+    }
+}
+
+/// Puts `r` in place on this thread and what was there into `r` (`look.rs`).
+pub(super) fn exchange(r: &mut Reading) {
+    r.contrast = CONTRAST.replace(r.contrast);
+    r.text_scale = TEXT_SCALE.replace(r.text_scale);
+}
+
 /// Switches the high-contrast look of panels, toasts and captions.
 pub(super) fn set_contrast(on: bool) {
     CONTRAST.with(|c| c.set(on));
@@ -910,7 +928,7 @@ pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, st
             let hint_lines = super::hints::hint_lines_in(hint, 16.0, width);
             let first = d.y + 44.0 * s;
             let last = super::skin::hint_baseline(d.y + d.h) - (hint_lines as f32 - 1.0) * 18.0 - 16.0;
-            let text = super::hints::expand_keys(&def.description);
+            let text = crate::keys::expand_keys(&def.description);
             // (Where the panel has room for a single line at the usual size, as at 1280 x 720, a
             // size smaller, down to 80 %, when that gives a second line: a short text then fits,
             // a long one scrolls two lines at a time.)

@@ -50,7 +50,9 @@ pub mod icons;
 pub mod imageio;
 pub mod inventory;
 pub mod item_category;
+pub mod keys;
 pub mod lang;
+pub mod light;
 pub mod map;
 pub mod mapdraw;
 pub mod model;
@@ -80,6 +82,7 @@ pub mod srd;
 pub mod state;
 pub mod sys;
 pub mod structure;
+pub mod threads;
 
 pub use gfx;
 

@@ -32,7 +32,7 @@ impl Models {
                 Some(std::sync::Mutex::new(Some((building_def(&id, &p.name, built.height), built.model))))
             })
             .collect();
-        let cores = super::super::loading::run_side_by_side(&built, super::super::loading::threads_now(), &|b| {
+        let cores = crate::threads::run_side_by_side(&built, crate::threads::threads_now(), &|b| {
             let (def, model) = b.lock().ok()?.take()?;
             Some(building_core(&def, model))
         });

@@ -475,7 +475,7 @@ impl Game {
                 }
             }
             // The key that focuses the bar, left of it.
-            if let (Some(first), Some(key)) = (rects.first(), super::hints::key_text("actions")) {
+            if let (Some(first), Some(key)) = (rects.first(), crate::keys::key_text("actions")) {
                 let t = format!("[{key}]");
                 let w = measure_text(&t, None, 15, 1.0).width;
                 let d = draw_text(&t, first.x - w - 6.0, first.y + 19.0, 15.0, skin::dim());
@@ -536,6 +536,7 @@ impl Game {
     /// Autoplay `bar ENTRY`: activates the entry with that id (`use`, `cast`, `rest`, a custom
     /// entry's function). False without it.
     pub fn bar_pick_entry(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         // (Under the pause menu the bar takes no click either.)
         if self.menu_open() {
             return false;
@@ -551,6 +552,7 @@ impl Game {
 
     /// Autoplay `barpick K`: row K of the open list.
     pub fn bar_pick_row(&mut self, k: usize) -> bool {
+        let _in = self.put_in_place();
         if self.menu_open() || self.bar.list.as_ref().is_none_or(|l| k >= l.rows.len()) {
             return false;
         }

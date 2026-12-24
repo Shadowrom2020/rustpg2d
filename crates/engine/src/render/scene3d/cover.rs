@@ -47,7 +47,7 @@ pub(super) struct Shape {
 }
 
 /// Models' shapes by id (None: no mesh) for an assets' generation.
-type Shapes = (u64, HashMap<String, Option<Rc<Shape>>>);
+pub(super) type Shapes = (u64, HashMap<String, Option<Rc<Shape>>>);
 
 thread_local! {
     /// Models' shapes for the assets' generation ([`drawn_rect`], [`model_cover`]).

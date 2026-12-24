@@ -202,7 +202,7 @@ impl Game {
                     let lift = self.assets.prop_lift(&self.project.db, p, d.state_index(), ts);
                     let feet = vec2(d.x as f32, d.y as f32);
                     let deck = if p.walk_on.is_some() { 0.0 } else { scenery_decks.height_at(crate::decks::prop_middle(p, feet, d.facing(), d.flip)) };
-                    tile_lights.push(crate::decks::raised_light(render::lighting::Light::of(feet, lift, l), deck));
+                    tile_lights.push(crate::decks::raised_light(crate::light::Light::of(feet, lift, l), deck));
                 }
             }
         }
@@ -312,6 +312,7 @@ impl Game {
 
     /// Starts a fade-out; the map switches when the screen is black.
     pub fn transition(&mut self, map: &str, arrival: Arrival) {
+        let _in = self.put_in_place();
         if matches!(self.fade, Fade::Out { .. }) || self.leaving.is_some() {
             return;
         }

@@ -118,7 +118,7 @@ impl Game {
         let Some(b) = &self.input_box else { return };
         let _font = role(Role::Dialog);
         let (sw, sh) = (screen_width(), screen_height());
-        let lines = crate::render::wrap_text(&b.prompt, 22, W - 48.0);
+        let lines = super::text::wrap(&b.prompt, 22.0, W - 48.0);
         let h = 70.0 + lines.len() as f32 * 26.0 + 60.0;
         let p = Rect::new(((sw - W) / 2.0).round(), ((sh - h) / 2.0).round(), W, h);
         skin::dialog_box(p.x, p.y, p.w, p.h);

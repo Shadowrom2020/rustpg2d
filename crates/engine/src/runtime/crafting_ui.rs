@@ -180,6 +180,7 @@ impl Game {
 
     /// The rows of the open crafting window as they are called (tests).
     pub fn crafting_rows(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         let all = self.crafting_recipes();
         all.iter().map(|r| self.recipe_name(r, &all)).collect()
     }
@@ -282,6 +283,7 @@ impl Game {
 
     /// Screen position of recipe row `k`'s *Make* button (for automated play-throughs).
     pub fn crafting_button_pos(&self, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let vis = k.checked_sub(self.crafting.list.scroll).filter(|v| *v < ROWS)?;
         (k < self.crafting_recipes().len()).then(|| button_rect(row_rect(layout().list, vis)).center())
     }
@@ -452,7 +454,7 @@ impl Game {
             draw_text(&d.name, f.x + 10.0, f.y + 22.0, 21.0, skin::highlight());
             // One line of the description (content: translated already); a longer one scrolls.
             let panel = Rect::new(f.x, f.y + 26.0, f.w, 22.0);
-            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &super::hints::expand_keys(&d.description), 17.0, 17.0, skin::dim());
+            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &crate::keys::expand_keys(&d.description), 17.0, 17.0, skin::dim());
         }
         if let Some((text, ok, t)) = &self.crafting.msg {
             let age = (get_time() - t) as f32;

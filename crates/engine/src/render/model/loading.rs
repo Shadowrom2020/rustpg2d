@@ -4,8 +4,7 @@
 
 use super::*;
 
-/// The model characters without one of their own are drawn as (a project may have its own).
-pub const MANNEQUIN: &str = "mannequin";
+use crate::model::MANNEQUIN;
 
 const BUILTIN: &str = "<engine>/mannequin.glb";
 
@@ -101,7 +100,7 @@ impl Models {
         let mut watch = crate::perf::Watch::start();
         m.add_mannequin(db);
         let needs: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
-        let made = super::super::loading::run_side_by_side(&needs, super::super::loading::threads_now(), &|n| make(n, &db.models, read, stamp));
+        let made = crate::threads::run_side_by_side(&needs, crate::threads::threads_now(), &|n| make(n, &db.models, read, stamp));
         let mut times = Vec::new();
         for (n, r) in needs.iter().zip(made) {
             if let Ok((_, ms)) = &r {
@@ -116,7 +115,7 @@ impl Models {
         m.add_buildings(db, &crate::building::picture_reader(db, read));
         watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
         let files = item_files(db);
-        let made = super::super::loading::run_side_by_side(&files, super::super::loading::threads_now(), &|n| make(n, &db.models, read, stamp));
+        let made = crate::threads::run_side_by_side(&files, crate::threads::threads_now(), &|n| make(n, &db.models, read, stamp));
         for (n, r) in files.iter().zip(made) {
             m.install_at_once(db, n, r);
         }
@@ -218,7 +217,7 @@ impl Models {
         let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
         let t0 = crate::perf::on().then(crate::sys::now_secs);
         let mut times = Vec::new();
-        for (n, r) in loader.take_many(&missing, super::super::loading::threads_now()) {
+        for (n, r) in loader.take_many(&missing, crate::threads::threads_now()) {
             if let Ok((_, ms)) = &r {
                 times.push((*ms, n.clone()));
             }
@@ -227,7 +226,7 @@ impl Models {
         if let Some(t0) = t0 {
             crate::perf::say(&format!("models needed={} loaded_now={} ms={:.1} waiting={}", needs.len(), missing.len(), (crate::sys::now_secs() - t0) * 1000.0, loader.pending()));
         }
-        loader.background(super::super::loading::THREADS_BESIDE);
+        loader.background(crate::threads::THREADS_BESIDE);
         times
     }
 
@@ -436,7 +435,7 @@ impl Models {
         let mut needs: Vec<Need> = db.models.iter().map(|d| Need::Model(d.id.clone())).collect();
         needs.extend(item_files(db));
         // (What was made is dropped in the thread that made it: only the error comes back.)
-        let failed = super::super::loading::run_side_by_side(&needs, threads.max(1), &|n| make(n, &db.models, read, stamp).err());
+        let failed = crate::threads::run_side_by_side(&needs, threads.max(1), &|n| make(n, &db.models, read, stamp).err());
         let mut out = Vec::new();
         for (n, e) in needs.iter().zip(failed) {
             let Some(e) = e else { continue };
@@ -628,7 +627,7 @@ impl Models {
             let asked: Vec<Need> = self.beside.borrow().iter().filter(|n| self.slot_empty(n)).cloned().collect();
             if !asked.is_empty() {
                 loader.queue_first(&asked);
-                loader.background(super::super::loading::THREADS_BESIDE);
+                loader.background(crate::threads::THREADS_BESIDE);
             }
             if crate::perf::on() {
                 crate::perf::say(&format!("models rest_stopped held_mb={:.0} asked={}", self.held_bytes() as f64 / (1024.0 * 1024.0), asked.len()));

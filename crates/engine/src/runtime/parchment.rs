@@ -754,6 +754,7 @@ impl Game {
     /// frame.
     #[doc(hidden)]
     pub fn minimap_picture_made(&mut self, near: Option<f32>, steps: u32, beside: bool) -> Option<Image> {
+        let _in = self.put_in_place();
         let (side, tiles) = self.minimap_element()?;
         let (mw, mh) = (self.loaded.map.width as f32, self.loaded.map.height as f32);
         let (zoom, _) = mapdraw::minimap_view(side, tiles, self.player().pos / self.ts(), mw, mh, true);

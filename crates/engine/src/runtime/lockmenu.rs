@@ -424,6 +424,7 @@ impl Game {
     /// The open lock menu's note above its rows (the reason a failed try still holds the lock, the
     /// lock's own words), as wrapped lines; empty without a menu or a note.
     pub fn lock_menu_note(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         let Some(m) = self.lock_menu.as_ref() else { return Vec::new() };
         self.uid_index(m.uid).map_or_else(Vec::new, |i| self.lock_layout(m, i).note)
     }
@@ -431,6 +432,7 @@ impl Game {
     /// Where the open lock menu's row `which` is (`key`, `pick`, `knock`, `force`, `leave`, or its
     /// number from 0), for autoplay's `lock`: the middle of its row on the screen.
     pub fn lock_choice_pos(&self, which: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let m = self.lock_menu.as_ref()?;
         let i = self.uid_index(m.uid)?;
         let k = which.parse::<usize>().ok().filter(|k| *k < m.choices.len()).or_else(|| m.choices.iter().position(|c| c.word().split(':').next() == Some(which)))?;

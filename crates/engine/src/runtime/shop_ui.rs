@@ -247,6 +247,7 @@ impl Game {
     /// Who trades: the placed character's own name (`beth` reads "Beth"), or its definition's where it has none or only a
     /// technical one (`farmer_2`).
     pub fn merchant_name(&self, uid: u32) -> String {
+        let _in = self.put_in_place();
         let Some((_, _, e)) = self.merchant_home(uid) else { return "Merchant".into() };
         let name = e.name.trim();
         if !name.is_empty() && !name.contains('_') {
@@ -257,6 +258,7 @@ impl Game {
 
     /// Window title: the shop's title (in the player's language) or the merchant's name.
     pub fn shop_title(&self, uid: u32) -> String {
+        let _in = self.put_in_place();
         match self.shop_spec(uid) {
             Some(s) if !s.title.is_empty() => crate::lang::tr(&s.title),
             _ => self.merchant_name(uid),
@@ -620,6 +622,7 @@ impl Game {
 
     /// Screen position of the right-hand list's title (autoplay's `shop bag`): a click passes the trading on.
     pub fn shop_bag_pos(&self) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.shop.open?;
         Some(self.trader_title_rect(&layout()).center())
     }
@@ -660,6 +663,7 @@ impl Game {
     /// Screen position of a filter tab (`all`, `weapons`…) of the open shop's merchant list or,
     /// with `sell`, of the player's (for automated play-throughs).
     pub fn shop_tab_pos(&self, id: &str, sell: bool) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.shop.open?;
         let side = if sell { ShopSide::Player } else { ShopSide::Merchant };
         self.shop_tab_rects(side, &layout()).into_iter().find(|(t, _)| t.id() == id).map(|(_, r)| r.center())
@@ -701,6 +705,7 @@ impl Game {
     /// Screen position of a row's trade button (for automated play-throughs):
     /// side "buy" or "sell", `k` = row index.
     pub fn shop_button_pos(&self, side: &str, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let side = if side == "sell" { ShopSide::Player } else { ShopSide::Merchant };
         let l = layout();
         let vis = k.checked_sub(self.shop.lists[side.idx()].scroll).filter(|v| *v < ROWS)?;
@@ -930,7 +935,7 @@ impl Game {
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
             let panel = Rect::new(f.x, f.y, width + 10.0, hint_top - 4.0 - f.y);
-            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &super::hints::expand_keys(&description), size, size, skin::dim());
+            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
         }
         if let Some((text, ok, t)) = &self.shop.msg {
             let age = (get_time() - t) as f32;

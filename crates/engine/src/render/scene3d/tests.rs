@@ -162,7 +162,7 @@ fn a_squashed_figure_faces_up() {
         use crate::entity::Facing;
         let db = Database::default();
         let models = model::Models::load(&db, &|_| Err(std::io::Error::other("none")));
-        let look = Appearance { model: model::MANNEQUIN.into(), ..Default::default() };
+        let look = Appearance { model: crate::model::MANNEQUIN.into(), ..Default::default() };
         let gear = Default::default();
         let req = model::PoseReq { look: &look, gear: &gear, anim: "idle", time: 0.0, once: false, facing: Facing::Down, turn: 0, bust: false };
         let live = models.pose_as(&db, &req, true).and_then(|c| c.live.clone()).expect("the live pose");
@@ -194,7 +194,7 @@ fn a_skinned_figure_stands_where_its_picture_stood() {
         let db = Database::default();
         let assets = super::super::Assets { models: model::Models::load(&db, &|_| Err(std::io::Error::other("none"))), ..super::super::Assets::empty(32.0) };
         let models = &assets.models;
-        let look = Appearance { model: model::MANNEQUIN.into(), ..Default::default() };
+        let look = Appearance { model: crate::model::MANNEQUIN.into(), ..Default::default() };
         let gear = Default::default();
         let req = model::PoseReq { look: &look, gear: &gear, anim: "walk", time: 0.3, once: false, facing: Facing::Right, turn: 0, bust: false };
         let picture = models.pose_as(&db, &req, false).expect("the pose's picture");
@@ -267,7 +267,7 @@ fn new_live_poses_wait_for_the_next_frame() {
         use crate::entity::Facing;
         let db = Database::default();
         let models = model::Models::load(&db, &|_| Err(std::io::Error::other("none")));
-        let look = Appearance { model: model::MANNEQUIN.into(), ..Default::default() };
+        let look = Appearance { model: crate::model::MANNEQUIN.into(), ..Default::default() };
         let gear = Default::default();
         let at = |time: f32| model::PoseReq { look: &look, gear: &gear, anim: "walk", time, once: false, facing: Facing::Right, turn: 0, bust: false };
         let times: Vec<f32> = (0..60).map(|i| i as f32 * 0.05).collect();
@@ -612,7 +612,7 @@ fn a_wide_flat_model_keeps_its_sides_in_its_picture() {
         assert!(hi.0 - lo.0 > 120, "the heap is drawn {} pixels wide: {lo:?} to {hi:?}", hi.0 - lo.0);
         assert!(lo.0 > 0 && hi.0 + 1 < cw && hi.1 + 1 < ch, "the heap is cut off by its {cw} x {ch} cell: {lo:?} to {hi:?} (frame {frame:?})");
         assert!(cw > frame.0 * 2, "the heap's cell grew past twice its frame {frame:?}: {cw} x {ch}");
-        let (frame, cell, ..) = sheet(model::MANNEQUIN);
+        let (frame, cell, ..) = sheet(crate::model::MANNEQUIN);
         assert_eq!(cell, (frame.0 * 2, frame.1 * 2), "a figure's cells are twice its frame");
     });
 }
@@ -721,7 +721,7 @@ fn a_lamp_lights_the_face_turned_to_it() {
             if lamp {
                 // (Half as strong: a full one's circle is its colour already, nothing brighter.)
                 let spec = crate::defs::LightSpec { flicker: false, intensity: 0.5, ..crate::defs::LightSpec::torch(8.0) };
-                let l = super::super::lighting::Light { under: vec2(260.0, pillar.center().y), height: 32.0, ..super::super::lighting::Light::new(pillar.center(), &spec) };
+                let l = crate::light::Light { under: vec2(260.0, pillar.center().y), height: 32.0, ..crate::light::Light::new(pillar.center(), &spec) };
                 lamps(Color::new(0.2, 0.2, 0.3, 1.0), &[l], 32.0, 0.0);
             }
             begin(v, &[]);

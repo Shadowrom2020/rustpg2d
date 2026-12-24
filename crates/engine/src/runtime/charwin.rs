@@ -131,6 +131,7 @@ impl Game {
 
     /// Screen center of a tab (automated play-throughs): "character", "skills", "spells".
     pub fn window_tab_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         // The Options page's tabs, then the open journal's (quests / bestiary).
         if let Some(p) = self.options_tab_pos(name) {
             return Some(p);

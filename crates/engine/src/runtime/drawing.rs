@@ -372,6 +372,7 @@ impl Game {
     }
 
     pub fn draw(&mut self) {
+        let _in = self.put_in_place();
         // (A frame nobody would see (`gfx::set_unseen`, the play tests) is one when a save's thumbnail or a photo is
         // taken of it.)
         if self.thumb_request.is_some() || self.photo_taken_now() {

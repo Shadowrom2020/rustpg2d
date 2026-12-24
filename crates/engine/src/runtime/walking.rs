@@ -167,6 +167,7 @@ impl Game {
     /// Walks `target` alone: "player" (or "hero") the hero, else a party member here by name (as scripts name it, or
     /// as the HUD shows it); "party" (or "") the whole party. Err says why not.
     pub fn walk_alone(&mut self, target: &str) -> Result<(), String> {
+        let _in = self.put_in_place();
         let t = target.trim();
         if t.is_empty() || t.eq_ignore_ascii_case("party") {
             self.set_walking(Walking::Party);

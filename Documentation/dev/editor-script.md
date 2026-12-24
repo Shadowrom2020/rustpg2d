@@ -333,8 +333,7 @@ with the tab not shown these say so and do nothing.
   game: `alt+q`, no key, turned off, back to the plugin's own); prints `[id:on|off:version …]
   keys=[plugin/name:KEY[!clash…] …] said=` (the enabled plugins' keys, `-` = none, `off`, each
   clash with the game's action or the other plugin key it names, spaces as `_`).
-- `titlepreview` the Title & menus page's preview: `shown|hidden|held|waiting WxH rebuilt=N live=L ms=M`,
-  `held` while the Play tab has a game.
+- `titlepreview` the Title & menus page's preview: `shown|hidden|waiting WxH rebuilt=N live=L ms=M`.
 - `findsetting TEXT…` prints the hits `K page pointer label`; `findsetting pick K` goes there and
   marks the field (command `settings.find TEXT`).
 - `cleanup` the clean-up of unused files: `cleanup open`, `cleanup pick KEY on|off` (keys

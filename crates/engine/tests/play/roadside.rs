@@ -89,7 +89,7 @@ fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("road_quiet".into()), ..Default::default() }).expect("the game starts");
     // (Dice where the SRD 5.2.1's Low group, a wolf for a level 1 hero, leaves the hero standing to step out: since 0.42;
     // on 38 its bite knocked the hero prone and the way out was too far.)
-    rustpg_engine::srd::dice::seed(39);
+    game.seed(39);
     game.set_road_encounters(mode);
     settled(&mut game);
     game.world.hour = 9.0;

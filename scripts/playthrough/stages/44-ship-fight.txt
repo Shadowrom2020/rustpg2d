@@ -8,4 +8,5 @@ waitpeace 120; wait 4; status; shot {shots}/cleared.png
 @expect * stop=encounter
 @expect * map=ship_deck
 @expect * combat=off
+@nolog battle map ship_deck: room for
 quit

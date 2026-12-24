@@ -217,15 +217,16 @@ pub(super) struct PendingBlow {
 
 /// Where a creature can walk this turn: the tiles it may end on (tile -> feet it costs, the tile
 /// before it; the map the overlay, clicks and the AI read) and the allies' tiles it only passes.
-/// (Until 0.31 a path through an ally's tile was lost: the walk didn't happen.)
+/// (Until 0.31 a path through an ally's tile was lost: the walk didn't happen.) Kept in the tiles' order: of tiles as good
+/// as one another the AI takes the first, so the same seed gives the same fight (a hash map's order differs every run).
 #[derive(Clone, Debug, Default)]
 pub(super) struct Reach {
-    pub tiles: std::collections::HashMap<TilePos, (u32, TilePos)>,
-    pub passed: std::collections::HashMap<TilePos, (u32, TilePos)>,
+    pub tiles: std::collections::BTreeMap<TilePos, (u32, TilePos)>,
+    pub passed: std::collections::BTreeMap<TilePos, (u32, TilePos)>,
 }
 
 impl std::ops::Deref for Reach {
-    type Target = std::collections::HashMap<TilePos, (u32, TilePos)>;
+    type Target = std::collections::BTreeMap<TilePos, (u32, TilePos)>;
     fn deref(&self) -> &Self::Target {
         &self.tiles
     }
@@ -940,7 +941,13 @@ impl Game {
                 }
             }
         }
+        // (What holds until someone's next turn, Shield's armour, has no turn left to end on; a spell still concentrated on
+        // keeps its time.)
+        let held: Vec<String> = std::iter::once(Who::Player).chain(self.npcs_concentrating().into_iter().map(Who::Npc)).filter_map(|w| self.concentration_of(w)).collect();
         for f in &c.order {
+            if let Some(list) = self.who_conditions_mut(f.who) {
+                list.retain(|a| a.remaining.is_none_or(|t| t > conditions::ROUND) || held.contains(&a.source));
+            }
             // (A knocked-out foe stays unconscious where it lies.)
             if self.who_index(f.who).is_some_and(|i| self.loaded.entities[i].knocked_out) {
                 continue;
@@ -1443,7 +1450,7 @@ impl Game {
         // (At the bottom of a chasm: nowhere but out, by climbing: `chasms.rs`.)
         if self.in_chasm(who) {
             out.insert(start, (0, start));
-            return Reach { tiles: out, passed: Default::default() };
+            return Reach { tiles: out.into_iter().collect(), passed: Default::default() };
         }
         let n = self.space_n(who);
         let my_size = self.who_size(who);

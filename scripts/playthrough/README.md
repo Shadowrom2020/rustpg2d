@@ -14,7 +14,9 @@ leaves), `shots/STAGE/` (pictures: look at them, a picture nobody looked at chec
 `logs/STAGE.log`, `home/`, `settings/`. `BIN=DIR` takes another game binary. Every stage runs with
 scratch `HOME`, `RUSTPG_SETTINGS_DIR`, `RUSTPG_MUTE=1`, `RUSTPG_OFFSCREEN=1280x720` and a fixed
 frame step. A stage starts from its own save alone (`saves/` of the copy is emptied first), so it
-can be run again by itself once the stages it starts from have run.
+can be run again by itself once the stages it starts from have run. Each begins with `seed N`, and the
+same seed gives the same dice, loot and wanderers (since 0.45), so a fight goes the same way in every run; a change of the
+game or its content that rolls one die more can still turn a stage's fight around: then it needs another seed.
 
 A whole run takes several minutes; a stage 2 to 60 seconds on the machine it was written on (debug
 build, the graphics card). The directives of a stage file (`@from`, `@save`, `@expect` …) are
@@ -49,7 +51,7 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 28-home | 17 | Home in Emberbrook: the house bought, named, unlocked and cleared, a chair placed |
 | 29-remedy, 30-bread | 28, 29 | Herbal Remedy (herbs, alchemy, Pip) and Festival Bread (flour, the oven) completed |
 | 31-rumours | 30 | Tavern Rumours: a round, Brom, the mine, the locket |
-| 32-elves, 33-wolves, 34-elves-done | 31 on | Friend of the Elves: the herbalist, a wolf pack, the pelts turned in |
+| 32-elves, 33-wolves, 34-elves-done | 31 on | Friend of the Elves: the herbalist, a wolf pack, the pelts taken from the wolves and turned in |
 | 35-shops-more | 34 | every shop 04 left out, bought from and sold to; the rowing boat bought |
 | 36-spider-lair, 37-orc-camp | 17 | the spider lair, the orc camp |
 | 38-level5, 39-reaction | 17, 38 | level 5 for all four; a reaction taken by hand |
@@ -57,6 +59,6 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 44-ship-fight | 38 | a fight on the passage to Gull Isle |
 | 45-crafting, 46-long-rest, 47-home-bed | 38, 45, 28 | every crafting station; camp, inn and own bed |
 | 48-gather-farm-fish, 49-vehicles-climbing | 38 | mining, felling, farming, fishing; boat, horse, stairs, rope |
-| 50 to 52 | 38 | stealth, traps, locks; a contagion; the ravine and the rope |
+| 50 to 52 | 38 | stealth, traps, locks; a contagion of the hero's and a member's, healed by Brother Ansel; the ravine and the rope |
 | 53-saves, 54-controls, 55-option-choices | 38 | save slots, delete, quit questions; rebinding and resets; every choice of the options |
 | 56-member-alone, 57-own-member | 38, new | a member walked alone; a self-made member |

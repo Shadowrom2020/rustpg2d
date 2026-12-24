@@ -4,7 +4,7 @@
 @from 05-gate
 @save 06-rats
 @timeout 200
-seed 11; wait 1; press f9; wait 4; status
+seed 2; wait 1; press f9; wait 4; status
 keydown down; wait 1; keyup down; click 8 34; wait 14; status; shot {shots}/to-den.png
 waitparty 30; status; shot {shots}/turn1.png
 turn specs; turn menu; turn log 5; status

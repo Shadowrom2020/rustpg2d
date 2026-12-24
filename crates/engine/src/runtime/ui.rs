@@ -221,6 +221,11 @@ impl Ui {
         self.toasts.len()
     }
 
+    /// The toasts made since there were `n`.
+    pub(super) fn toasts_after(&self, n: usize) -> Vec<String> {
+        self.toasts.iter().skip(n).map(|(t, _)| t.clone()).collect()
+    }
+
     /// Takes back the toasts made since there were `n` (what the game said while it stays quiet).
     pub(super) fn drop_toasts_after(&mut self, n: usize) {
         self.toasts.truncate(n);

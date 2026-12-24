@@ -273,7 +273,12 @@ async fn game_main() {
             }
             for (cmd, id) in std::mem::take(&mut a.skill_cmds) {
                 match cmd.as_str() {
-                    "seed" => rustpg_engine::srd::dice::seed(id.trim().parse().unwrap_or(1)),
+                    // (Both of the game's random numbers: the dice, and those of loot, where monsters stand, who wanders where.)
+                    "seed" => {
+                        let n = id.trim().parse().unwrap_or(1);
+                        rustpg_engine::srd::dice::seed(n);
+                        rustpg_engine::gfx::rand::srand(n);
+                    }
                     "call" => game.run_script(&id),
                     // encounters always|never|rolled: encounters on the way of a world map's journeys
                     "encounters" => game.set_road_encounters(match id.as_str() {
@@ -295,6 +300,8 @@ async fn game_main() {
                     "mastery" => say!("[autoplay] mastery {id}: {}", game.mastery_command(&id)),
                     "chasm" => say!("[autoplay] chasm {id}: {}", game.chasm_command(&id)),
                     "alignment" | "god" => say!("[autoplay] {cmd} {id}: {}", game.faith_command(&cmd, &id)),
+                    // lootbody [ITEM]: walks to the nearest body that still holds something (ITEM) and opens it
+                    "lootbody" => say!("[autoplay] lootbody: {}", game.loot_nearest_body(&id).unwrap_or_else(|why| why)),
                     // The action bar: an entry, a row of its list.
                     "bar" | "barpick" if game.menu_open() => say!("[autoplay] {cmd} {id}: refused, the pause menu is open"),
                     "bar" => say!("[autoplay] bar {id}: {}", game.bar_pick_entry(&id)),
@@ -536,11 +543,10 @@ impl Autoplay {
                     } else if arg(0) == "talkto" {
                         // (The rest of the line: names have spaces, "Warden Elm".)
                         let name = cmd[1.min(cmd.len())..].join(" ");
-                        let Some((x, y)) = game.named_entity_tile(&name) else {
+                        let Some(p) = game.talkto_point(&name) else {
                             say!("[autoplay] talkto: nobody named '{name}' here");
                             continue;
                         };
-                        let p = game.tile_to_screen(x, y);
                         // (The click is made all the same, as a player's would be; the script reads why nobody answers.)
                         if let Some(why) = game.talkto_misses(&name, p) {
                             say!("[autoplay] talkto: failed: '{name}' {why}");
@@ -1003,7 +1009,7 @@ impl Autoplay {
                 // attune ITEM / unattune ITEM: the hero attunes to a magic item / ends it
                 // use ITEM: uses an item from the bag (a potion, a wand: its spell; equips gear)
                 // equip ITEM: puts an item from the bag on (a ring into a free ring slot)
-                "seed" | "cast" | "learn" | "call" | "crit" | "encounters" | "attune" | "unattune" | "use" | "equip" | "prepare" | "unprepare" | "bar" | "barpick" => self.skill_cmds.push((arg(0).to_string(), arg(1).to_string())),
+                "seed" | "cast" | "learn" | "call" | "crit" | "encounters" | "lootbody" | "attune" | "unattune" | "use" | "equip" | "prepare" | "unprepare" | "bar" | "barpick" => self.skill_cmds.push((arg(0).to_string(), arg(1).to_string())),
                 "quit" => return false,
                 // close: as if the window's close button was clicked
                 "close" => {

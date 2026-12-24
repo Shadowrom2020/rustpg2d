@@ -1293,6 +1293,8 @@
         "{}: curse ended": "{}：恶咒解除",
         "You are cursed: {}.": "你中了恶咒：{}。",
         "Cursed: {}": "恶咒：{}",
+        "Contagion: {}": "疫病：{}",
+        "{} from {} (recipe)": "{}（用{}）",
         "The curse is lifted.": "恶咒已解除。",
         "A curse binds you to it.": "恶咒让你无法放下它。",
         "recharges": "已重新充能",

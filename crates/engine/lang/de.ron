@@ -1294,6 +1294,8 @@
         "{}: curse ended": "{}: Fluch gebrochen",
         "You are cursed: {}.": "Du bist verflucht: {}.",
         "Cursed: {}": "Verflucht: {}",
+        "Contagion: {}": "Ansteckung: {}",
+        "{} from {} (recipe)": "{} aus {}",
         "The curse is lifted.": "Der Fluch ist gebrochen.",
         "A curse binds you to it.": "Ein Fluch bindet dich daran.",
         "recharges": "lädt sich wieder auf",

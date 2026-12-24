@@ -9,3 +9,4 @@ wait 4; status; shot {shots}/back.png
 quit
 @expect * map=wayside
 @expect 3 map=village
+@nolog no world map

@@ -128,7 +128,7 @@ The order weighs how many creators each step unlocks against its size:
    user's request of 2026-11-26) and what testing it by hand turned up (*Finishing touches*),
    then the project made easier, faster and less fragile (*Solid ground*, the user's request of
    2026-11-30), a new look (painted and realistic instead of pixel art, the user's decision of
-   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, released with 0.42.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a party of four the player leads (*A party*, 0.44.0), then the big refactor and clean-up (*A firm base*, 0.45.0: the architecture revised, a complete test, weak spots and technical debt; the user's request of 2026-12-22), then a way in for new creators,
+   2026-12-01) and a world to explore (corpses, a world map, round ground), then the world drawn in three dimensions with the isometric look kept, finer shapes, a world more beautiful (water with depth, interiors with four walls, people who work and sit believably, figures made from base meshes, the harbour as a port town: 0.39.0 to 0.41.0, released with 0.42.0, the user's requests of 2026-12-04 to 2026-12-08), then the engine itself made faster and tidier now that the browser no longer holds it back (*Engine optimization*, 0.42.0: threads, refactorings, the ideas gathered there; the user's request of 2026-12-10), then ground that rises and falls (*More depth to the world*, 0.43.0: mountains, dunes, ridges and ravines, waterfalls and glaciers, rocks and hills to climb; the user's request of 2026-12-14), then a party of four the player leads (*A party*, 0.44.0), then the big refactor and clean-up (*A firm base*, 0.45.0: the architecture revised, a complete test, weak spots and technical debt; the user's request of 2026-12-22), then cloth that moves well and buildings with a distinctive fantasy look (*More beautiful*, 0.46.0; the user's request of 2026-12-24), then a way in for new creators,
    then the platforms
    (*Shipping*: Steam and signed downloads, just before 1.0.0; mouse and keyboard only, no
    controllers, touch or phones: the user's decisions of 2026-11-23 and 2026-12-01).
@@ -454,9 +454,12 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
   `project_files_are_written_whole` with any test module. Also noted (the grouping is a proposal):
 
+  *Decided (the maintainer, 2026-12-24):* the whole figure kit is built again as the last work of this release
+  (`scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models carry it; the kit's manifest has the
+  hashes of every output, so the name changes only with a full build). Before it, the kit's build system is reviewed and
+  improved.
+
   *Choices for the maintainer:*
-  - `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit": 853 built models carry it in their files and the kit's
-    manifest has the hashes of the sources and of every output, so it changes with the next full build of the kit, not alone.
   - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
   - `food_tests` stands in `runtime/mod.rs`, away from what it tests.
   - The shaders repeat `VertexOutput`.
@@ -470,7 +473,85 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   - The twenty tests `Documentation/dev/test-coverage.md` proposes, first: a fight through its menu, every unused action
     from one test map, every uncalled script function.
 
-## 0.46.0 — Learning
+## 0.46.0 — More beautiful
+
+What the player looks at longest, made more beautiful (the maintainer's request of 2026-12-24, in their words: "I want
+to make things more beautiful. The robes, skirts, cloaks and dresses still look strange when people move. The cloth
+simulation has to get much better. Buildings revised: The buildings in the game are too straight and sterile. I'd like
+more variety on wall textures and a more natural look to the buildings. The fantasy look isn't distinctive enough yet").
+*Learning* moved from 0.46.0 to 0.47.0 and *Shipping* from 0.47.0 to 0.48.0 for it, so the tutorials' pictures show the
+look that stays.
+
+**Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
+
+**How this release works.** Each item begins with a look study the maintainer sees and chooses from (pictures and short
+clips of the same figures and the same street, before and after, two or three ways side by side); its *Design* block is
+filled in from that choice, and only then is it built.
+
+- [ ] Cloth that moves well — `feature/cloth` (a look study first)
+
+  **Goal.** Robes, skirts, cloaks and dresses move believably when their wearer walks, runs, turns, fights, sits, climbs
+  and lies down: the cloth follows the legs and the wind of the movement, hangs when the figure stands, and never shows
+  the feet apart from the body, the legs through the cloth or the cloth through the ground.
+
+  **Design.** After the study. What it has to look at:
+  - **What is there:** how long clothes are made and moved today (the figure kit's long-clothes parts and their bones,
+    what the engine does with them per frame, the robe mend of 0.44.0), and a list with pictures of every way it looks
+    wrong today, by garment and by movement (walking, running, a turn on the spot, a blow, sitting, lying, a jump, a
+    fall, standing in wind).
+  - **Ways to do it,** each shown on the same three figures (a robe, a skirt or dress, a cloak): more and better placed
+    bones with the weights painted again; a simulation in the engine (chains or a sheet of points with stiffness,
+    damping and gravity, held off the legs and the body by simple shapes); the movement baked into the clips by the
+    kit's build; or a mix (baked for the walk, simulated for the rest). For each: how it looks, what it costs per figure
+    and per frame with a full street, and what a creator's own model needs to take part.
+  - **Every garment:** the kit's and the starter library's long clothes, on every build and both sexes, and worn
+    equipment that shows (cloaks over armour).
+  - **Creators:** how a model of their own says which parts are cloth (bones named by a rule, or a field of the
+    definition), with sensible behaviour when it says nothing.
+
+  **Engine.** Named by the study (cloth movement in `render/model/` or the kit's build; approved in direction with this
+  item, the details with the study's choice).
+
+  **Verify.** The study's list of wrong looks gone, garment by garment, in clips taken by autoplay on the example (the
+  village street, a fight, the tavern's seats); frame times with the stress project before and after; the kept pictures
+  blessed only after the maintainer has seen them.
+
+- [ ] Buildings revised — `feature/buildings-revised` (a look study first)
+
+  **Goal.** Buildings that look built by hand in a fantasy world, not drawn with a ruler: walls that are not perfectly
+  straight and clean, many more wall surfaces, and shapes and details that make a village, a port and a tower
+  unmistakably this world's.
+
+  **Design.** After the study. What it has to look at:
+  - **What is there:** how walls, roofs, doors and windows are made today (`render/scene3d/`, the building shapes, the
+    materials), and why they read as sterile: flat faces, one texture per wall repeated, right angles everywhere, no
+    wear.
+  - **More natural walls:** slight leaning and bulging, uneven edges and corners, timber frames that are not parallel,
+    stones standing out of plaster, sagging roof ridges, foundations of rough stone, each varied per building from its
+    place so that two houses of one kind differ and a house looks the same every time it is drawn.
+  - **More wall textures:** a list of new materials (several plasters and limewashes, timber frame with different
+    infills, brick, rough and cut stone, wood boards and shingles, daub, weathered and mossy and soot-stained variants)
+    and how one wall mixes them (a stone base under plaster, patches, stains under windows and eaves).
+  - **A distinctive fantasy look:** two or three directions shown on the same street, with reference boards made by us
+    (no existing game's buildings copied): for example crooked and overhanging storeys, steep and curved roofs, carved
+    beams and painted signs, towers and chimneys out of true, a style per place (Emberbrook, Brindle Cove, the wizard's
+    tower, the elves').
+  - **Details that break the lines:** ivy and vines, lean-tos, buttresses, dormers, shutters, lanterns, wood piles,
+    barrels under the eaves, as parts of a building's definition or as props placed by a scatter rule.
+  - **Where the art comes from:** what the engine can vary by itself, what needs new painted materials, what needs
+    models (Meshy stays a tool with the maintainer's word on the credits).
+  - **The editor:** how a creator chooses a style and how much unevenness, with a preview, and what happens to
+    buildings already on maps.
+
+  **Engine.** Named by the study (building shapes and materials in `render/scene3d/` and the definitions; approved in
+  direction with this item, the details with the study's choice).
+
+  **Verify.** The example's places before and after, by day and at night, in pictures the maintainer has seen;
+  interiors and their walls still fit their outsides, doors and windows still sit in their walls, mounted signs and
+  lamps still hang right; the walk through every map of the playthrough passes; frame and loading times before and
+  after; the kept pictures blessed only after the maintainer has seen them.
+
+## 0.47.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on
 2026-11-23, behind *The Studio* on 2026-11-26, so that they teach the new editor, behind
@@ -478,7 +559,7 @@ A way in for new creators: tutorials and small games to learn from (moved from 0
 *A world more beautiful* on 2026-12-08: it was 0.41.0 until then; behind *Engine optimization* on
 2026-12-10: it was 0.42.0 until then; behind *More depth to the world* on 2026-12-14: it was 0.43.0
 until then; behind *A party* on 2026-12-17: it was 0.44.0 until then; behind *A firm base* on 2026-12-22: it was
-0.45.0 until then).
+0.45.0 until then; behind *More beautiful* on 2026-12-24: it was 0.46.0 until then).
 
 **Compatibility:** not kept (*Compatibility until 1.0.0*): formats, settings and looks may change; what breaks is a **Breaking:** line in the CHANGELOG.
 
@@ -538,7 +619,7 @@ until then; behind *A party* on 2026-12-17: it was 0.44.0 until then; behind *A 
 
   **Verify.** None.
 
-## 0.47.0 — Shipping
+## 0.48.0 — Shipping
 
 Steam and signed downloads (called *Everywhere* until 2026-12-01: touch controls, phones in the
 browser and Android were dropped then, the user's decision: the engine is mouse and keyboard only;

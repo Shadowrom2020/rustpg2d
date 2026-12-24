@@ -47,6 +47,7 @@ mod kindpage;
 mod labels;
 mod langpage;
 mod layout;
+mod leaving;
 mod librarypage;
 mod logpage;
 mod mapview;
@@ -338,7 +339,7 @@ impl eframe::App for Studio {
         // about first (the window stays until they are answered).
         if ctx.input(|i| i.viewport().close_requested()) && !self.shell.quit_now {
             if !self.shell.leaving_asks() {
-                self.shell.leave(shell::Leaving::Quit);
+                self.shell.leave(crate::leaving::Leaving::Quit);
             }
             if !self.shell.quit_now {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);

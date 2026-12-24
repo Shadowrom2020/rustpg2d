@@ -213,9 +213,10 @@ by the game plays the rest:
   Holy Nimbus; the *Blessed Warrior* fighting-style option isn't offered.
 - Ranger: Relentless Hunter, Nature's Veil, Precise Hunter, Foe Slayer, Hunter's Lore, Horde
   Breaker, Multiattack Defense, Superior Hunter's Prey; the *Druidic Warrior* option isn't offered.
-- Rogue: Thieves' Cant, Steady Aim, Cunning Strike, Improved Cunning Strike, Devious Strikes,
-  Elusive, Stroke of Luck, Fast Hands, Second-Story Work, Supreme Sneak, Use Magic Device, Thief's
-  Reflexes.
+- Rogue: Thieves' Cant (an event's condition *Has feature* and `has_feature("thieves-cant")` give those who know it a line
+  of their own, since 0.45), Cunning Strike, Improved Cunning Strike, Devious Strikes, Elusive, Stroke of Luck, Supreme
+  Sneak, Use Magic Device, Thief's Reflexes. *Steady Aim*, *Fast Hands* (but picking a pocket) and *Second-Story Work* act
+  since 0.45.
 - Sorcerer: Innate Sorcery, Sorcerous Restoration, Sorcery Incarnate, Arcane Apotheosis, Dragon
   Wings, Dragon Companion, and the Metamagic options but Quickened Spell.
 - Warlock: Magical Cunning, Contact Patron (its spell isn't in the library), Mystic Arcanum,

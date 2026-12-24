@@ -274,7 +274,8 @@ round ([Time of day](#time-of-day)).
   but they **long-jump** one as part of their move: up to their Strength score in feet when the
   two tiles before the gap are walked straight at it this turn, half from standing, each foot
   jumped costing a foot of movement (the move overlay shows the tile past the gap; the log says
-  "jumps across"). Monsters jump too, with their stat block's Strength. A chasm is such a gap, but the
+  "jumps across"). Monsters jump too, with their stat block's Strength; a Thief's *Second-Story Work* counts its Dexterity
+  when that is higher (since 0.45, everywhere it jumps). A chasm is such a gap, but the
   hero is asked first ([Chasms and ravines](#chasms-and-ravines)).
 - **Getting away:** at the start of a new round the fight ends when every foe is 15 tiles or more
   from the whole party ("You got away."), or when no foe can get at the party any more: none can
@@ -461,7 +462,13 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     *Patient Defense* (Disengage free, or Disengage and Dodge for 1 point), *Step of the Wind* (Dash
     free, or Disengage and Dash for 1 point), the Open Hand's *Wholeness of Body* (bonus action: the
     martial arts die + WIS) and *Quivering Palm* (4 points: 10d12 force, a CON save halves);
-  - rogue: *Cunning Action* (Dash, Disengage or Hide as a bonus action);
+  - rogue: *Cunning Action* (Dash, Disengage or Hide as a bonus action), *Steady Aim* (since 0.45, bonus action: advantage on
+    the next attack roll of the turn; only before moving, and the speed is 0 until the turn ends; party members played by
+    the AI take it when they attack from where they stand), and the Thief's *Fast Hands*
+    (since 0.45, bonus action): *Fast Hands: Thieves' Tools* disarms a found trap or picks a lock within 5 ft (aimed at its
+    square, a trap first; the check of outside a fight, with thieves' tools), and **using an item** or casting from a wand or
+    staff takes the bonus action while it is free, else the action (a scroll takes the action; picking pockets is no part of
+    the game);
   - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
     *Abjure Foes* (Channel Divinity), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
   - ranger: *Favored Enemy* (Hunter's Mark without a slot, 2 to 6 times a long rest), *Tireless*
@@ -818,8 +825,9 @@ from a grapple.
 - A **short rest** (R on the character sheet, the *Short rest* action or `short_rest()`) opens a
   window where the party spends **hit dice**: a row for the hero and one for each party member on its feet (since
   0.44), each with its hit points and its hit dice left; Enter or a click on a row spends one of that one's dice, which
-  heals its die + its CON modifier (rolled into the roll log, a member's under its name). *Done* lets an hour pass. Not
-  with enemies nearby or in a fight.
+  heals its die + its CON modifier (rolled into the roll log, a member's under its name). *Done* lets an hour pass, for
+  what lasts too (since 0.45): conditions, spells and the concentration on them, shapes, summons and poison on weapons
+  run on by the hour, and what is shorter is over. Not with enemies nearby or in a fight.
 - **Hit dice:** one per level, of the class's size (a d10 for a hero without a class); several classes keep theirs
   apart and the largest is spent first. A party member has its own (since 0.44): its class's die for each of its
   levels; a member without a class takes the hit dice of its stat block (`2d8+2`: two d8), else a d8 for each level of
@@ -1269,7 +1277,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   or loses the attack; attacking ends it), *Protection from Evil and Good* (aberrations,
   celestials, elementals, fey, fiends and undead attack with disadvantage), *Protection from Energy*
   (resistance to fire), *Death Ward* (the first drop to 0 HP leaves 1), *Warding Bond* (+1 AC and
-  saves, resistance to all damage; the caster takes the same damage, outside fights too since 0.45), *Freedom of Movement* and
+  saves, resistance to all damage; the caster takes the same damage, outside fights too since 0.45; the bond ends when its caster is at 0 hit points, when the
+  two are more than 60 ft apart, or when it is cast again on either of them), *Freedom of Movement* and
   *Mind Blank* (immunity to conditions: paralyzed and restrained, charmed).
 - **Ending spells**: *Greater Restoration* (charmed, petrified, a level of exhaustion; a *Cure*
   part's new switch), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
@@ -1481,7 +1490,7 @@ up to triggers and scripts.
   party members have the same slots in their window.
 - **Attunement**: an item that requires it works only while its wearer is attuned to it. Select it
   in the character window and press **T** (*Take all*'s key): attuning
-  takes an hour (the SRD's short rest with the item), only outside fights, at most **three** items
+  takes an hour (the SRD's short rest with the item; conditions and spells run on by it), only outside fights, at most **three** items
   at a time, and only for those the item names (*by a wizard*, *by a spellcaster*, *by a dwarf*). T again ends
   it at once. A party member attunes the same way: T on its gear in its own window. Attuned items have a gold dot; the Sheet tab lists the magic items at work.
 - **What they do**, while worn or held (and attuned when they need it):
@@ -1860,7 +1869,7 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the
   the start of the hero's turn, or *Move* on the hero), and outside a fight a few seconds (offered
   as soon as the hero lands, again after a slip and after loading a game saved down there; after
   *Stay* or Esc it waits until the hero clicks anywhere or presses E). It is a Strength (Athletics) check, **DC 10** up to 20 ft deep,
-  **DC 15** deeper; a climbing speed (or *Spider Climb*) or flying needs no roll. A success stands it
+  **DC 15** deeper; a climbing speed (a Thief's *Second-Story Work* too, since 0.45; or *Spider Climb*) or flying needs no roll. A success stands it
   on the rim square it fell from (or the nearest free one); a failure leaves it down there, unhurt
   ("slips back"), to try again next turn. Monsters and AI companions try on each of their turns,
   and outside a fight every six seconds.
@@ -2100,7 +2109,7 @@ turns back with Wild Shape again (a bonus action), when its time is over (outsid
 points (it falls as itself), and before it leaves the party. Its shape is saved with it and goes along to
 other maps. `shape=` lists it as `NAME>wolf:HP/MAX:SECONDSs`.
 
-**Temporary hit points** (SRD 5.2.1; Wild Shape, *False Life*, *Heroism*, a feature such as the
+**Temporary hit points** (SRD 5.2.1; Wild Shape, *Polymorph*, *False Life*, *Heroism*, a feature such as the
 ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up
 (gaining more keeps the higher number), healing doesn't give them back, and a long rest ends them. The
 hero keeps theirs between fights (saved with the game); the HUD shows them after the hit points
@@ -2109,8 +2118,10 @@ hero keeps theirs between fights (saved with the game); the HUD shows them after
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
 or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a
 foe that fails its WIS save becomes the weakest beast it may (an orc warrior an owl), an ally the
-strongest. The shape lasts while the caster concentrates, and at 0 hit points the creature is
-itself again (the rest of the damage carried over) and the spell ends, in a fight and outside one.
+strongest. By the SRD 5.2.1 the creature keeps its own hit points and gets **temporary hit points**, as many
+as the beast has (since 0.45; before, the beast's hit points stood in for its own). The shape lasts while the caster
+concentrates and ends early when those temporary hit points are gone: the creature is itself again, the rest of the
+damage goes to its own hit points, and the spell is over, in a fight and outside one. A long rest ends it too.
 
 **Summons** (a spell part *Summon*: a character and how many): the creatures appear at the aimed
 tile, or next to the caster, on its side. The party's are companions the AI plays (the orders

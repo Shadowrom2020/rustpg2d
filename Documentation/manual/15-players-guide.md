@@ -67,7 +67,7 @@ now.").
 down only, slower); a rough wall needs an Athletics check, and when you find no hold, try again a
 moment later. Walking into a pit or over a ledge is a fall (damage by its height, a moment prone).
 Run at a narrow crack (Shift, or a few steps up to it) to jump it: you clear your Strength score
-in feet, half from standing. A **chasm** is never walked into: click its far side and, when it is
+in feet, half from standing (a Thief of level 3 their Dexterity score, and climbs without a check). A **chasm** is never walked into: click its far side and, when it is
 narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a click); the hero walks
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
 *Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
@@ -197,7 +197,7 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Your companions rest with you: the window has a row for you and one
+dice (each heals d10 + CON) and an hour passes, also for spells and conditions that last. Your companions rest with you: the window has a row for you and one
 for each of them, with their hit points and hit dice; Enter or a click on a row spends one of that one's dice.
 Sleeping in a bed is a **long rest** of 8 hours,
 whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
@@ -323,7 +323,8 @@ Outside fights too the world waits while a window is open: no clock and no count
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
-  actions that are bonus actions. A **smite spell** you know or prepared (*Divine Smite*, *Shining Smite*) is
+  actions that are bonus actions. A rogue of level 3 takes *Steady Aim* before moving (advantage on the next attack, no
+  movement this turn), and a Thief picks a lock, disarms a trap or uses an item with it (*Fast Hands*). A **smite spell** you know or prepared (*Divine Smite*, *Shining Smite*) is
   cast right after a melee hit: the Reaction window offers each once (a paladin's *Divine Smite (no slot)*
   once a long rest, else with a slot) or *Pass*. A spell that lasts and
   can be used again (*Spiritual Weapon*, *Flaming Sphere*, *Vampiric Touch*…) has a row *again* in

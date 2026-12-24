@@ -10,11 +10,24 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   name, mostly) is a warning in the project check, with the name that may be meant: *items.ron, potion: unknown field
   `max_stak` (did you mean `max_stack`?)*. The agent server's tools name such fields in their reply. The game goes on
   ignoring them.
-- **What the game doesn't play out says so:** some class features and racial traits are only told (Thieves' Cant, Steady
-  Aim, a goliath's Large Form). The character creator, the level-up window and the character sheet now say *Not played
+- **What the game doesn't play out says so:** some class features and racial traits are only told (Thieves' Cant,
+  Cunning Strike, a goliath's Large Form). The character creator, the level-up window and the character sheet now say *Not played
   out by the game: for the story only.* with their text, in every built-in language, instead of a bare *(Text.)* or
   nothing; the level-up window also names a level's features of that kind. For creators: the field **Text only** of a
   class feature, a trait and a feat, and *(text only)* beside such a feature in a class's list.
+- **A rogue's level 3 is played out** (SRD 5.2.1):
+  - **Steady Aim**, a bonus action before moving: advantage on the next attack roll of the turn, no speed until it ends.
+    Rogues played by the AI use it when they attack from where they stand.
+  - The Thief's **Fast Hands**: *Fast Hands: Thieves' Tools* picks a lock or disarms a found trap in reach during a fight
+    with the bonus action, and using an item or casting from a wand or staff takes the bonus action while it is free.
+  - The Thief's **Second-Story Work**: climbs walls and out of chasms without a check, and jumps as far as Dexterity
+    carries when that is higher than Strength.
+  - For creators: the feature effects *Bonus utilize*, *Climb speed* and *Jump by dexterity*, and the class actions
+    *Steady aim* and *Tools*, for any class, race, feat or item.
+- **Events know who has a feature:** the condition **Has feature** and `has_feature(id)` ask whether the one who set the
+  event off has a class feature or racial trait (*thieves-cant*); `has_feature(id, who)` asks for one of the party by name.
+  In the example, a rogue who knows Thieves' Cant can put a question of their own to Hask, who
+  pours at the Drowned Anchor.
 
 - **The game says why:** what a game finds wrong while it runs (an event that names somebody who isn't there, a journey to an
   unknown world map, a picture that can't be read) was only printed on a terminal, which on Windows a game started by a
@@ -28,6 +41,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For automated runs: the autoplay's `said [KIND]` prints them, and `status` counts them (`said=events:2,travel:1`).
 
 ### Fixed
+- **Warding Bond ends as the SRD 5.2.1 says:** when its caster drops to 0 hit points, when the two are more than 60 feet
+  apart, or when it is cast again on either of them, in a fight and outside one; a message says so.
+- **Polymorph gives temporary hit points** (SRD 5.2.1): the creature keeps its own hit points and gets the beast's as
+  temporary ones; when they are gone it is itself again, the rest of the damage is its own, and the spell is over.
+- **An hour's rest is an hour for what lasts:** a short rest, and attuning to an item, moved the clock on but no condition,
+  spell, concentration, shape, summoned creature or poisoned blade. They run on by the hour now.
+- **A script's `prepare_spell` counts as the *Spells* tab does:** the spells a class always has prepared (a Life cleric's)
+  took up the places, so it said `false` with places free.
+- **What the title screen can't play is skipped:** a *Teleport*, a move route waited for, a night's sleep, a fight or a shop
+  in a title entry's function held it for ever, and every other entry with it. Such an action is skipped with a message
+  now and the function goes on; what an entry starts with *Run alongside* plays. The manual lists the actions skipped.
 - **An event of the title screen goes on after a *Wait*:** what a title entry's function had after a *Wait*, a picture or
   *Scroll text* never came, nor did anything another entry asked for later.
 - **Typing a save's name replaces the one offered** (*Save 3*), which is marked; it was typed on behind it. Backspace takes
@@ -60,9 +84,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   most 30. *Warding Bond* shares the damage with its caster there too. In a fight and outside one the damage counts whole,
   also what temporary hit points took of it; at 0 hit points the spell ends without a save, and a *Warding Bond* caster
   who is down takes nothing more.
-- **A beast's shape ends at 0 hit points outside a fight too:** a character *Polymorph* or *Change shape* turned into a
+- **A beast's shape ends at 0 hit points outside a fight too:** a character *Change shape* turned into a
   beast with the beast's hit points died (a party member fell) as the beast when a trap, a burn or a script took them
-  outside a fight. It is itself again now and takes the rest of the damage, and the spell is over, as in a fight; only the
+  outside a fight. It is itself again now and takes the rest of the damage, as in a fight; only the
   damage left over counts as massive damage, in a fight too.
 - **The labels under the equipment slots stay inside their panel:** in a party member's window long ones (*Rechte Hand*,
   *Linke Hand*, *Werkzeug*, *Munition* in German) lay on the panel's frame. They start at their slot's edge now and go

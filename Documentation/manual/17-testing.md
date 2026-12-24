@@ -324,7 +324,7 @@ row chosen (`player`, a party member's name, `done`: Up / Down move it, Enter sp
 `alignment=` and `god=`: the hero's alignment and god ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods));
 `feats=`: the feats the hero has taken (ids, at level-ups, in the creator or given; a repeatable one as often as taken), then in brackets the party members on the map with feats (`archery[Finn=defense]`), `-` when the hero has none;
 `resources=`: the class resources of the hero (`player`) and the party members on the map, their uses left of the most (`player:rage:2/3`);
-`class_fx=`: what class features keep going in a fight: rounds of rage left, a frenzy, Reckless Attack, a Bardic Inspiration die held, Sacred Weapon's rounds, temporary hit points;
+`class_fx=`: what class features keep going in a fight: rounds of rage left, a frenzy, Reckless Attack, Steady Aim until its attack roll (`steady`), a Bardic Inspiration die held, Sacred Weapon's rounds, temporary hit points;
 `money=`: the hero's purse in copper pieces (`-` without coins);
 `weapon=`: the weapon in hand, its SRD item, category, properties and whether the hero is proficient;
 `masteries=`: the hero's Weapon Mastery: the kinds chosen with their mastery property (`longsword:sap`), those a free place takes from the weapons in hand marked `+` (`+dagger:nick`), how many kinds the class gives, the changes a long rest left (`changes=1`) and Tactical Master's property when one is set; `-` without the feature;

@@ -511,7 +511,7 @@ impl Game {
             debug: false,
             cutscene: Default::default(),
             lang,
-            plugins: Default::default(),
+            plugins: plugin_keys::Plugins { ids: plugins.ids.clone(), hud: plugins.hud.clone(), ..Default::default() },
             locks: Default::default(),
             races: Default::default(),
             seen: Default::default(),

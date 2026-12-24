@@ -411,7 +411,7 @@ choices wait in `WorldState::levelups` (`player` or a member's home `map:uid`, s
 runtime uid changes from map to map) for `runtime/levelup.rs`'s window, which opens only when no
 fight, event or dialog runs.
 
-A party member's state lives in its saved `Companion` (0.44, `runtime/member_state.rs`; its `CharacterState`, 0.45): its
+A party member's state lives in its saved `Companion` (0.44, `runtime/hitpoints.rs`, `survival.rs`; its `CharacterState`, 0.45): its
 conditions and weapon's poison (`effects`, `coating`; everyone else's conditions are `RtEntity::own_effects`: ask
 `Game::effects_of`), hit points (`hp`), `temp_hp`, `hit_dice_spent` and its own `survival` day. Everyone else's hit points are
 `RtEntity::own_hp`, a member's in a beast's shape with hit points of its own (Polymorph) too: `runtime/hitpoints.rs` asks and
@@ -3394,7 +3394,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A1 | A member's concentration is lost on loading, and its number changes between maps | S | low | now |
 | A2 | The editor writes many project files in place, not whole or not at all | S | low | now |
 | A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | now |
-| A4 | The hero and a party member are two kinds of thing | L | high | |
+| A4 | The hero and a party member are two kinds of thing | L | high | now |
 | A5 | The map file's frozen part lacks a field and is patched around | S | medium | now |
 | A6 | Readers for formats that are refused anyway | S | low | now |
 | A7 | A mistyped or unknown field is ignored silently | S to M | low | now |
@@ -3503,7 +3503,7 @@ who. A member's entity holds none of it (`RtEntity::things` is for everyone else
 its things back there (`NpcItems::unpacked`). The hero's rules a member lacked: ammunition put on by using it, a full backpack held
 against a script, charges kept, object interactions in a fight. Step 5: `runtime/inventory_ui.rs` (what the window does) and
 `inventory_draw.rs` (how it lies and looks) are opened for a `Who`, with another's bag or a container beside it; `companion_ui.rs` is gone.
-Left as real differences:
+Left as real differences then (what is left today: *Resolved* below):
 - ability scores, proficiency, level, multiattack and race: the hero's own fields, a member's stat block and definition (`who_abilities`,
   `who_prof`, `caster_abilities`, `who_class_level`, `multiattack_of`, `breath_action`, `may_attune`'s race);
 - known spells: a set on `WorldState`, a list on `Companion` (`known_of`, `add_known`, `known_spells`); hit points and what 0 of them means (contagions);
@@ -3520,7 +3520,7 @@ them ask about the others and the hero stays when the map changes (`take_hero`):
 One `walk_to_tile`, one `follow`, one formation order serve everyone. `player` as a bare name of a branch stood on 367 lines of 62 files
 before and `HERO` on 328 of 61 now; 177 functions branched on it, 121 do (counted by one script, so other than above).
 Step 7: a member's conditions and weapon's poison stand in its `CharacterState` alone (`effects_of`, `who_conditions`), copied nowhere;
-who joins brings its conditions there, who leaves and stays takes them back on its entity. *Left of 7:* the hit points, which run on the member's entity (as everyone's
+who joins brings its conditions there, who leaves and stays takes them back on its entity. *Left of 7 then:* the hit points, which run on the member's entity (as everyone's
 in a fight) and are written into `Companion::hp` by `sync_companion_hp` and read by `build_companions`; and `Speaker`, still a snapshot: a script
 borrows the world while conditions are asked. Real differences that stay after 6, each with its reason beside it in the code: hit points and
 name (`who_hp`, `who_name`), a chasm's rim (the hero's is saved with the world), the pose and gear by what the player does (the keys, a tool,
@@ -3528,7 +3528,34 @@ a seat), the hero's place in the drawing order (`Drawn::Player`), the hero's sha
 
 *The save's layout resolved (2026-12-24):* `SAVE_VERSION` 4: `CharacterState` is one value in the file, the hero's `hero: (…)` and a member's
 `sheet: (…)`; `write_flat` and `read_flat` are gone, and with them the reading of a member's things from `npc_items` and of members without a
-number. Left of the finding: the hit points' copying and `Speaker` (*Left of 7* above).
+number. Left of the finding then: the hit points' copying and `Speaker` (*Left of 7* above).
+
+*Resolved (2026-12-24):* the rest of step 7 and what the steps before had left.
+- Hit points stand in one place each (`runtime/hitpoints.rs`): the hero's and a member's on the sheet, everyone else's on the entity
+  (`RtEntity::own_hp`). Nothing copies them; `sync_companion_hp` is gone, `Companion::hp` too. That was a defect as well: entering a map or
+  loading gave a hurt member back what its classes give above its stat block.
+- `Speaker` names the member (its place in `companions`) and is read on its sheet; it keeps only what is worked out with the definitions.
+  A reference it can't be: a script owns the world while it runs and Rhai's functions are `'static` (`events/speaker.rs`, its first lines).
+- Using an item is one function by who (`use_item`, `runtime/item_use.rs`), in a fight and outside one; so are the survival rules and the
+  meals on the road (`survival.rs`; `member_state.rs` is gone), a condition given (`give_condition`: immunities, saving throw, script
+  hook), the class set (`set_class`), a level gained, long rests, hit dice, attuning (`Attuner`), masteries, inspiration, prepared spells'
+  changes and mishaps. The twin test (`tests/play/twins.rs`) does them with both.
+- Counted by one script (code without comments, strings and tests; the counts above were taken by others): `HERO` stood on 310 lines and
+  stands on 264; 165 functions branched on the hero, 132 do.
+
+What stays different is meant to, each with its reason beside it in the code:
+- *who they are:* the hero's scores, race, proficiencies and level are his own fields, raised for good; a member's come from its definition
+  and what its levels add (`who_block`, `who_abilities`, `who_prof`, `race_of`, `caster_abilities`), so his attacks, armor class and rolls are
+  worked out from his training, a member's from its block (`attack_specs`, `offhand_specs`, `who_ac`, `who_check_once`,
+  `mastery_allowed`: a block without proficiencies masters any weapon). His most hit points are worked out when asked for, a member's kept on
+  its entity (`who_max_hp`, `max_hp_changed`, `end_symptoms`);
+- *what the game is about:* the hero's death ends it (`dies`, `lost_in_chasm`, `player_defeated`), his hours unconscious pass at once where a
+  member lies them out (`expose_to_poison`, `wind_down`), and his first day is still to be eaten for where a member joins fed
+  (`update_survival`);
+- *who plays them:* the hero reads a scroll when the player says so, a member by itself when it gets one (`bag_add`, `companion_reads`); the
+  pose and gear by the keys, the camera, the drawing order; a member's shape and chasm rim are its entity's too (`pick_shape`, `chasm_rim`);
+- *what they are called:* `"player"` for scripts, "You …" for players (`said_of`, `named`, `who_key`). Some script functions mean the hero by
+  their documentation whoever speaks (`armor_class`, `slots`, `resource`, `set_ability`…): their meaning is the script API's, not a rule's.
 
 **A5. The map file's frozen part lacks a field and is patched around.**
 *What:* a map (`map/io.rs`, `FORMAT_VERSION` 4) is a postcard record, `Core3`, read by position, with everything else in `Meta` as

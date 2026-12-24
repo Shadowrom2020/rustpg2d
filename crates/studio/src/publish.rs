@@ -7,7 +7,7 @@ use eframe::egui;
 use editor_core::export::{ExportOpts, IconFrom, Preflight};
 use editor_core::package;
 use editor_core::Workspace;
-use rustpg_engine::release::Platform;
+use rustpg_content::release::Platform;
 
 #[derive(Default)]
 pub struct PublishPage {

@@ -2,7 +2,7 @@
 //! into the project and from the project into it.
 
 use anyhow::{Context, Result};
-use rustpg_engine::library::{self, AssetRef, Bundle};
+use rustpg_content::library::{self, AssetRef, Bundle};
 use rustpg_engine::project::Project;
 use rustpg_engine::refactor::RefKind;
 
@@ -210,9 +210,9 @@ pub struct LibAsset {
 
 impl LibAsset {
     /// Its look is a stand-in, replaced in a later release: it has the tag
-    /// [`rustpg_engine::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
+    /// [`rustpg_content::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
     pub fn placeholder(&self) -> bool {
-        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg_engine::packs::PLACEHOLDER_TAG))
+        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg_content::packs::PLACEHOLDER_TAG))
     }
 }
 
@@ -222,7 +222,7 @@ impl LibAsset {
 pub struct LibDetail {
     pub asset: LibAsset,
     /// Its pack's manifest (`None`: the creator's own).
-    pub pack: Option<rustpg_engine::packs::PackManifest>,
+    pub pack: Option<rustpg_content::packs::PackManifest>,
     /// The creator's own tags (the others are the pack's).
     pub own_tags: Vec<String>,
     /// What comes into a project with it (pictures, sounds, models, what it uses).
@@ -531,7 +531,7 @@ impl Workspace {
         self.lib.ensure_loaded();
         let mut said = Vec::new();
         let want: Vec<AssetRef> = match &self.lib.lib {
-            Some(lib) => BASICS.iter().map(|(k, id)| (*k, id.to_string())).filter(|a| rustpg_engine::library::exists(&lib.db, a)).collect(),
+            Some(lib) => BASICS.iter().map(|(k, id)| (*k, id.to_string())).filter(|a| rustpg_content::library::exists(&lib.db, a)).collect(),
             None => Vec::new(),
         };
         if want.is_empty() {

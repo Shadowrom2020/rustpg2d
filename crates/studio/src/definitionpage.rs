@@ -302,10 +302,10 @@ impl Viewer<'_> {
             if ui.button("Delete…").on_hover_text("Asks first when something uses it, and says where").clicked() {
                 self.asks.push(Ask::Delete(kind, id.to_string()));
             }
-            if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes it as a pack file with what it needs (pictures, sounds, models, the script functions its events call), under your name and a licence: to give to others, or to offer from a web address").clicked() {
+            if rustpg_content::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes it as a pack file with what it needs (pictures, sounds, models, the script functions its events call), under your name and a licence: to give to others, or to offer from a web address").clicked() {
                 self.asks.push(Ask::Share(vec![(kind, id.to_string())]));
             }
-            if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. When the library has it, or something it needs, in another version, you are asked whether to replace that or add copies.").clicked() {
+            if rustpg_content::library::KINDS.contains(&kind) && ui.button("Send to library").on_hover_text("Puts it into the asset library with what it needs (pictures, sounds, models, the script functions its events call), for your other projects. When the library has it, or something it needs, in another version, you are asked whether to replace that or add copies.").clicked() {
                 self.pages.library.send(self.ws, vec![(kind, id.to_string())]);
             }
             if ui.button("Find usages").clicked() {

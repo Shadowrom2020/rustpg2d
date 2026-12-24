@@ -6,7 +6,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use rustpg_engine::library::{self, kind_label, Bundle};
+use rustpg_content::library::{self, kind_label, Bundle};
 use rustpg_engine::project::Project;
 
 /// The id prefix of the example's ready-made party members, which the starter library doesn't get.
@@ -22,7 +22,7 @@ fn repo() -> PathBuf {
 /// tests are about the repository's files.)
 fn starter() -> Bundle {
     let repo = repo();
-    let pack = rustpg_engine::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
+    let pack = rustpg_content::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
     pack.assets
 }
 

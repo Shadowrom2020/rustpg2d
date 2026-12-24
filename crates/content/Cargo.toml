@@ -1,0 +1,15 @@
+[package]
+name = "rustpg-content"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "What the R(ust)PG editor does with a project's content and the game does not: the asset library and its bundles, packs, the starter's updates, unused assets, exported games."
+
+[dependencies]
+rustpg-engine.workspace = true
+anyhow.workspace = true
+ron.workspace = true
+serde.workspace = true
+# Zip files: packs (packs.rs) and exported games (release.rs).
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

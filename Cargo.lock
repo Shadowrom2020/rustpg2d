@@ -3653,6 +3653,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustpg-content"
+version = "0.44.0-beta.1"
+dependencies = [
+ "anyhow",
+ "ron",
+ "rustpg-engine",
+ "serde",
+ "zip",
+]
+
+[[package]]
 name = "rustpg-editor"
 version = "0.44.0-beta.1"
 dependencies = [
@@ -3663,6 +3674,7 @@ dependencies = [
  "egui_kittest",
  "rfd",
  "rmcp",
+ "rustpg-content",
  "rustpg-editor-core",
  "rustpg-engine",
  "rustpg-gfx",
@@ -3681,6 +3693,7 @@ dependencies = [
  "rhai",
  "rmcp",
  "ron",
+ "rustpg-content",
  "rustpg-engine",
  "rustpg-gfx",
  "rustpg-packaging",
@@ -3709,7 +3722,6 @@ dependencies = [
  "serde",
  "serde_json",
  "ttf-parser",
- "zip",
 ]
 
 [[package]]
@@ -5597,6 +5609,7 @@ name = "xtask"
 version = "0.44.0-beta.1"
 dependencies = [
  "anyhow",
+ "rustpg-content",
  "rustpg-editor-core",
  "rustpg-engine",
  "rustpg-packaging",

@@ -1591,12 +1591,11 @@ mod tests {
         assert!(c.portrait.is_empty() && c.moods.is_empty(), "old characters have none");
         c.portrait = "icons/portraits/elder.png".into();
         c.moods.insert("worried".into(), "icons/portraits/elder_worried.png".into());
-        // (Library export carries them as files: `library::asset_files`.)
+        // (Library export carries them as files: `library::asset_files`, tested there.)
         assert!(!refs_of_character(&c).iter().any(|(k, _)| *k == RefKind::Texture));
         let mut db = crate::defs::Database { characters: vec![c], ..Default::default() };
         let mut config = ProjectConfig { player_portrait: "icons/portraits/player.png".into(), ..ProjectConfig::new("t") };
         assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Texture, "faces", "portraits"), 0);
-        assert_eq!(crate::library::asset_files(&db).iter().filter(|f| f.starts_with("icons/")).count(), 2);
     }
 
 }

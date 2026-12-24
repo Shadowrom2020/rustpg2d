@@ -169,7 +169,7 @@ pub fn id_from(name: &str) -> String {
 
 /// Compares two versions part by part, numbers as numbers ("1.10" is newer than "1.9").
 pub fn compare_versions(a: &str, b: &str) -> std::cmp::Ordering {
-    crate::plugins::compare_versions(a, b)
+    rustpg_engine::plugins::compare_versions(a, b)
 }
 
 impl PackManifest {
@@ -201,7 +201,7 @@ impl PackManifest {
             bail!("{} is a pack of a newer R(ust)PG (pack format {}, this one reads {FORMAT})", self.title, self.format);
         }
         if self.format < FORMAT {
-            bail!("{}: {}", self.title, crate::project::MADE_BEFORE_041);
+            bail!("{}: {}", self.title, rustpg_engine::project::MADE_BEFORE_041);
         }
         let ours = env!("CARGO_PKG_VERSION").split('-').next().unwrap_or_default();
         if !self.engine.is_empty() && compare_versions(ours, &self.engine) == std::cmp::Ordering::Less {
@@ -242,8 +242,8 @@ pub struct Pack {
 pub fn check_is_pack(bytes: &[u8]) -> Result<()> {
     let Ok(mut za) = zip::ZipArchive::new(Cursor::new(bytes)) else {
         // (0.35's plugin files: the `data.pack` format.)
-        if crate::pack::read_all(bytes).is_ok() {
-            bail!(crate::project::MADE_BEFORE_041);
+        if rustpg_engine::pack::read_all(bytes).is_ok() {
+            bail!(rustpg_engine::project::MADE_BEFORE_041);
         }
         bail!("this is no pack")
     };
@@ -252,7 +252,7 @@ pub fn check_is_pack(bytes: &[u8]) -> Result<()> {
     }
     // (0.35's asset packages and starter library files: zips without a pack.ron.)
     if za.by_name("manifest.ron").is_ok() || za.by_name("starter.ron").is_ok() {
-        bail!(crate::project::MADE_BEFORE_041);
+        bail!(rustpg_engine::project::MADE_BEFORE_041);
     }
     bail!("this zip is no pack (it has no pack.ron)")
 }
@@ -301,13 +301,13 @@ impl Pack {
             zw.write_all(bytes)?;
             Ok(())
         };
-        put(&mut zw, "pack.ron".into(), crate::project::ron_text(&manifest)?.as_bytes())?;
+        put(&mut zw, "pack.ron".into(), rustpg_engine::project::ron_text(&manifest)?.as_bytes())?;
         put(&mut zw, "assets/manifest.ron".into(), self.assets.manifest_text()?.as_bytes())?;
         for (rel, bytes) in &self.assets.files {
             put(&mut zw, format!("assets/files/{rel}"), bytes)?;
         }
         for p in &self.plugins {
-            if !crate::plugins::valid_id(&p.id) {
+            if !rustpg_engine::plugins::valid_id(&p.id) {
                 bail!("\"{}\" is no plugin id", p.id);
             }
             for (rel, bytes) in &p.files {
@@ -315,7 +315,7 @@ impl Pack {
             }
         }
         for (name, bytes) in &self.previews {
-            if !crate::project::safe_rel(name) || name.contains('/') {
+            if !rustpg_engine::project::safe_rel(name) || name.contains('/') {
                 bail!("\"{name}\" is no name for a preview picture");
             }
             put(&mut zw, format!("previews/{name}"), bytes)?;
@@ -342,7 +342,7 @@ impl Pack {
 
     /// A plugin folder's files (`id`, its `plugin.ron` read as `def`) as a pack of its own: what
     /// a plugin is shared as.
-    pub fn of_plugin(id: &str, def: &crate::plugins::PluginDef, files: Vec<(String, Vec<u8>)>) -> Pack {
+    pub fn of_plugin(id: &str, def: &rustpg_engine::plugins::PluginDef, files: Vec<(String, Vec<u8>)>) -> Pack {
         let version = if def.version.trim().is_empty() { "0".to_string() } else { def.version.trim().to_string() };
         let manifest = PackManifest {
             format: FORMAT,
@@ -408,17 +408,17 @@ impl Pack {
                 Ok(std::mem::take(&mut data))
             };
             if let Some(rel) = name.strip_prefix("assets/files/") {
-                if !crate::project::safe_rel(rel) {
+                if !rustpg_engine::project::safe_rel(rel) {
                     bail!("unsafe path in the pack: {rel}");
                 }
                 files.insert(rel.to_string(), take(&mut f)?);
             } else if let Some((id, rel)) = name.strip_prefix("plugins/").and_then(|r| r.split_once('/')) {
-                if !crate::plugins::valid_id(id) || !crate::project::safe_rel(rel) {
+                if !rustpg_engine::plugins::valid_id(id) || !rustpg_engine::project::safe_rel(rel) {
                     bail!("unsafe path in the pack: {name}");
                 }
                 plugins.entry(id.to_string()).or_default().push((rel.to_string(), take(&mut f)?));
             } else if let Some(pic) = name.strip_prefix("previews/") {
-                if !crate::project::safe_rel(pic) || pic.contains('/') {
+                if !rustpg_engine::project::safe_rel(pic) || pic.contains('/') {
                     bail!("unsafe path in the pack: {name}");
                 }
                 previews.push((pic.to_string(), take(&mut f)?));
@@ -428,8 +428,8 @@ impl Pack {
             Some(text) => Bundle::from_manifest(&text, files).context("the pack's assets")?,
             None => Bundle::default(),
         };
-        if let Some((id, _)) = plugins.iter().find(|(_, files)| !files.iter().any(|(f, _)| f == crate::plugins::PLUGIN_FILE)) {
-            bail!("the pack's plugin {id} has no {}", crate::plugins::PLUGIN_FILE);
+        if let Some((id, _)) = plugins.iter().find(|(_, files)| !files.iter().any(|(f, _)| f == rustpg_engine::plugins::PLUGIN_FILE)) {
+            bail!("the pack's plugin {id} has no {}", rustpg_engine::plugins::PLUGIN_FILE);
         }
         // (In the manifest's order; pictures it doesn't list go last.)
         previews.sort_by_key(|(n, _)| manifest.previews.iter().position(|p| p == n).unwrap_or(usize::MAX));
@@ -464,12 +464,12 @@ pub struct SourceIndex {
 
 /// The SHA-256 of a file's bytes, in hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
-    crate::hash::hex(&crate::hash::sha256(bytes))
+    rustpg_engine::hash::hex(&rustpg_engine::hash::sha256(bytes))
 }
 
 /// What a pack holds, by kind: "12 props", "3 characters", "1 plugin".
 pub fn holds(pack: &Pack) -> Vec<String> {
-    let mut count: Vec<(crate::refactor::RefKind, usize)> = Vec::new();
+    let mut count: Vec<(rustpg_engine::refactor::RefKind, usize)> = Vec::new();
     for (kind, _) in crate::library::all_assets(&pack.assets.db) {
         match count.iter_mut().find(|c| c.0 == kind) {
             Some(c) => c.1 += 1,
@@ -523,7 +523,7 @@ impl SourceIndex {
     }
 
     pub fn to_text(&self) -> Result<String> {
-        crate::project::ron_text(self)
+        rustpg_engine::project::ron_text(self)
     }
 
     /// Adds a pack's entry, in place of the entry of the same pack and version; the newest
@@ -551,7 +551,7 @@ impl SourceIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{ItemDef, TextureDef};
+    use rustpg_engine::defs::{ItemDef, TextureDef};
 
     /// A pack with an item, its icon's sheet and file, a script function, a plugin and a preview.
     fn sample() -> Pack {
@@ -559,12 +559,12 @@ mod tests {
         assets.db.textures.push(TextureDef::new("charms", "textures/charms.png", 32, 32));
         assets.db.items.push(ItemDef { id: "moon_charm".into(), name: "Moon charm".into(), icon: "icons/items/moon_charm.png".into(), ..Default::default() });
         assets.db.reindex();
-        assets.files.insert("textures/charms.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
-        assets.files.insert("icons/items/moon_charm.png".into(), crate::imageio::Rgba::new(32, 32).encode().unwrap());
+        assets.files.insert("textures/charms.png".into(), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap());
+        assets.files.insert("icons/items/moon_charm.png".into(), rustpg_engine::imageio::Rgba::new(32, 32).encode().unwrap());
         assets.scripts.insert("moon_glow".into(), "fn moon_glow() { toast(\"It glows.\"); }".into());
         let plugin = PackedPlugin { id: "night_sky".into(), files: vec![("plugin.ron".into(), b"(name: \"Night sky\", version: \"1.2\", author: \"Anna\")".to_vec()), ("scripts/sky.rhai".into(), b"fn sky() {}".to_vec())] };
         let manifest = PackManifest { author: "Anna".into(), licence: "CC BY 4.0".into(), attribution: "Charms by Anna".into(), tags: vec!["jewellery".into()], needs: vec![Need { id: STARTER_ID.into(), version: "0.36".into() }], ..PackManifest::new("Anna's Moon Charms") };
-        Pack { manifest, assets, plugins: vec![plugin], previews: vec![("card.png".into(), crate::imageio::Rgba::new(8, 8).encode().unwrap())], history: None }
+        Pack { manifest, assets, plugins: vec![plugin], previews: vec![("card.png".into(), rustpg_engine::imageio::Rgba::new(8, 8).encode().unwrap())], history: None }
     }
 
     #[test]
@@ -617,13 +617,13 @@ mod tests {
     fn packs_of_before_0_41_are_refused() {
         let mut old = sample();
         old.manifest.format = FORMAT - 1;
-        assert!(old.manifest.fits().unwrap_err().to_string().contains(crate::project::MADE_BEFORE_041));
+        assert!(old.manifest.fits().unwrap_err().to_string().contains(rustpg_engine::project::MADE_BEFORE_041));
         let mut zw = zip::ZipWriter::new(Cursor::new(Vec::new()));
         zw.start_file("manifest.ron", zip::write::SimpleFileOptions::default()).unwrap();
         zw.write_all(sample().assets.manifest_text().unwrap().as_bytes()).unwrap();
         let bytes = zw.finish().unwrap().into_inner();
-        assert_eq!(Pack::from_bytes(&bytes).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
-        assert_eq!(Pack::manifest_of(&bytes).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+        assert_eq!(Pack::from_bytes(&bytes).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_041);
+        assert_eq!(Pack::manifest_of(&bytes).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_041);
     }
 
     #[test]
@@ -631,7 +631,7 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let pack = starter_from_dir(&root.join("starter_library"), &root.join("starter_history.ron"), "0.36.0").unwrap();
         assert!(pack.assets.db.character("hero").is_some() && pack.assets.db.props.len() > 100 && pack.history.is_some());
-        assert!(pack.plugins.iter().all(|p| p.files.iter().any(|(f, _)| f == crate::plugins::PLUGIN_FILE)));
+        assert!(pack.plugins.iter().all(|p| p.files.iter().any(|(f, _)| f == rustpg_engine::plugins::PLUGIN_FILE)));
         let written = pack.to_bytes().unwrap();
         check_is_pack(&written).unwrap();
         let m = Pack::manifest_of(&written).unwrap();
@@ -660,7 +660,7 @@ mod tests {
 
     #[test]
     fn a_plugin_is_shared_as_a_pack_of_its_own() {
-        let def = crate::plugins::PluginDef { name: "Night sky".into(), version: "1.2".into(), author: "Anna".into(), ..Default::default() };
+        let def = rustpg_engine::plugins::PluginDef { name: "Night sky".into(), version: "1.2".into(), author: "Anna".into(), ..Default::default() };
         let pack = Pack::of_plugin("night_sky", &def, sample().plugins[0].files.clone());
         assert_eq!((pack.manifest.id.as_str(), pack.manifest.title.as_str(), pack.manifest.version.as_str(), pack.manifest.tags.as_slice()), ("plugin.night_sky", "Night sky", "1.2", &[PLUGIN_TAG.to_string()][..]));
         let bytes = pack.to_bytes().unwrap();

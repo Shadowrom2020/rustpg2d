@@ -17,9 +17,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 
-use crate::defs::Database;
-use crate::project::{ron_text, Project, ProjectConfig, DEFS};
-use crate::refactor::RefKind;
+use rustpg_engine::defs::Database;
+use rustpg_engine::project::{ron_text, Project, ProjectConfig, DEFS};
+use rustpg_engine::refactor::RefKind;
 
 /// The kinds of definitions the cleanup looks at: those with files.
 pub const KINDS: [RefKind; 5] = [RefKind::Model, RefKind::Texture, RefKind::Sound, RefKind::Material, RefKind::Font];
@@ -173,10 +173,10 @@ fn candidates(db: &Database) -> Result<Vec<Candidate>> {
         out.push(Candidate { kind, id: id.to_string(), strings, playable, tool, fits });
     };
     for d in &db.models {
-        add(RefKind::Model, &d.id, ron_text(d)?, d.playable || d.id == crate::render::model::MANNEQUIN, d.part.as_ref().map(|p| p.fits.clone()));
+        add(RefKind::Model, &d.id, ron_text(d)?, d.playable || d.id == rustpg_engine::render::model::MANNEQUIN, d.part.as_ref().map(|p| p.fits.clone()));
     }
     for d in &db.textures {
-        add(RefKind::Texture, &d.id, ron_text(d)?, d.kind == crate::defs::TextureKind::Emotions, None);
+        add(RefKind::Texture, &d.id, ron_text(d)?, d.kind == rustpg_engine::defs::TextureKind::Emotions, None);
     }
     for d in &db.sounds {
         add(RefKind::Sound, &d.id, ron_text(d)?, false, None);
@@ -195,7 +195,7 @@ pub struct Sources<'a> {
     pub root: &'a Path,
     pub db: &'a Database,
     pub config: &'a ProjectConfig,
-    /// The RON text of each map's objects and settings ([`crate::map::io::Meta`]) with its
+    /// The RON text of each map's objects and settings ([`rustpg_engine::map::io::Meta`]) with its
     /// materials and decoration props.
     pub maps: Vec<String>,
     /// The text of the scripts and of the plugins' files.
@@ -215,7 +215,7 @@ impl<'a> Sources<'a> {
         for f in project.script_files() {
             texts.push(std::fs::read_to_string(&f).with_context(|| format!("reading {}", f.display()))?);
         }
-        let plugins = project.root.join(crate::plugins::PLUGINS_DIR);
+        let plugins = project.root.join(rustpg_engine::plugins::PLUGINS_DIR);
         for f in files_under(&plugins) {
             if let Ok(t) = std::fs::read_to_string(plugins.join(&f)) {
                 texts.push(t);
@@ -226,8 +226,8 @@ impl<'a> Sources<'a> {
 }
 
 /// What a map names: its objects and settings as RON, its materials and decoration props.
-pub fn map_text(map: &crate::map::Map) -> Result<String> {
-    let mut t = ron_text(&crate::map::io::Meta::of(map))?;
+pub fn map_text(map: &rustpg_engine::map::Map) -> Result<String> {
+    let mut t = ron_text(&rustpg_engine::map::io::Meta::of(map))?;
     t.push_str(&ron_text(&map.materials)?);
     t.push_str(&ron_text(&map.decor_defs)?);
     Ok(t)
@@ -294,7 +294,7 @@ pub fn find(src: &Sources) -> Result<Unused> {
         }
     }
     let size = |rel: &str| std::fs::metadata(src.root.join(rel)).map_or(0, |m| m.len());
-    let is_file = |s: &str| crate::project::safe_rel(s) && s.contains('/') && src.root.join(s).is_file();
+    let is_file = |s: &str| rustpg_engine::project::safe_rel(s) && s.contains('/') && src.root.join(s).is_file();
     let mut out = Unused::default();
     for (_, c) in cands.iter().enumerate().filter(|(k, _)| !used[*k]) {
         let mut files: Vec<String> = c.strings.iter().filter(|s| is_file(s) && !named.contains(*s) && !text.contains(s.as_str())).cloned().collect();
@@ -385,7 +385,7 @@ pub fn delete(project: &mut Project, unused: &Unused, defs: &BTreeSet<(RefKind, 
         let p = project.root.join(rel);
         cleaned.bytes += std::fs::metadata(&p).map_or(0, |m| m.len());
         std::fs::remove_file(&p).with_context(|| format!("deleting {rel}"))?;
-        crate::render::shared::forget(&p);
+        rustpg_engine::render::shared::forget(&p);
     }
     Ok(cleaned)
 }
@@ -393,7 +393,7 @@ pub fn delete(project: &mut Project, unused: &Unused, defs: &BTreeSet<(RefKind, 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{CharacterDef, ModelDef, ModelPart, TextureDef, SoundDef};
+    use rustpg_engine::defs::{CharacterDef, ModelDef, ModelPart, TextureDef, SoundDef};
 
     fn sound(id: &str, file: &str) -> SoundDef {
         SoundDef { id: id.into(), file: file.into(), volume: 1.0, caption: String::new(), loop_from: 0.0, loop_to: 0.0 }
@@ -407,21 +407,21 @@ mod tests {
             std::fs::write(root.join(f), b"12345").unwrap();
         }
         let mut used = ModelDef::new("used", "models/used.glb");
-        used.rig = Some(crate::defs::RigFit { template: "rig".into(), ..Default::default() });
+        used.rig = Some(rustpg_engine::defs::RigFit { template: "rig".into(), ..Default::default() });
         let hair = ModelDef { part: Some(ModelPart { slot: "hair".into(), fits: vec!["used".into()], ..Default::default() }), ..ModelDef::new("hair", "models/hair.glb") };
         let other_hair = ModelDef { part: Some(ModelPart { slot: "hair".into(), fits: vec!["unused".into()], ..Default::default() }), ..ModelDef::new("other_hair", "models/hair.glb") };
         let db = Database {
             models: vec![used, ModelDef::new("unused", "models/unused.glb"), ModelDef::new("rig", "models/rig.glb"), hair, other_hair, ModelDef::new("shares", "models/shared.glb"), ModelDef::new("shared", "models/shared.glb")],
             textures: vec![TextureDef { id: "coin_icon".into(), image: "textures/coin.png".into(), ..Default::default() }, TextureDef { id: "spare_icon".into(), image: "textures/spare.png".into(), ..Default::default() }],
             sounds: vec![sound("drum", "sounds/drum.ogg"), sound("chime", "sounds/script.ogg")],
-            characters: vec![CharacterDef { appearance: crate::defs::Appearance { model: "used".into(), ..Default::default() }, ..CharacterDef::fresh("guard") }],
-            items: vec![crate::defs::ItemDef { icon: "icons/items/coin.png".into(), ..crate::defs::ItemDef::fresh("coin") }],
-            props: vec![crate::defs::PropDef { texture: crate::defs::TextureRef::new("coin_icon", 0), ..crate::defs::PropDef::fresh("coin_heap") }],
+            characters: vec![CharacterDef { appearance: rustpg_engine::defs::Appearance { model: "used".into(), ..Default::default() }, ..CharacterDef::fresh("guard") }],
+            items: vec![rustpg_engine::defs::ItemDef { icon: "icons/items/coin.png".into(), ..rustpg_engine::defs::ItemDef::fresh("coin") }],
+            props: vec![rustpg_engine::defs::PropDef { texture: rustpg_engine::defs::TextureRef::new("coin_icon", 0), ..rustpg_engine::defs::PropDef::fresh("coin_heap") }],
             ..Default::default()
         };
         let config = ProjectConfig::new("T");
         let mut db = db;
-        db.characters.push(CharacterDef { appearance: crate::defs::Appearance { model: "shared".into(), ..Default::default() }, ..CharacterDef::fresh("twin") });
+        db.characters.push(CharacterDef { appearance: rustpg_engine::defs::Appearance { model: "shared".into(), ..Default::default() }, ..CharacterDef::fresh("twin") });
         Project { root, config, db }
     }
 
@@ -438,7 +438,7 @@ mod tests {
         assert!(u.defs.iter().find(|d| d.id == "other_hair").unwrap().files.is_empty(), "the hair file is the used piece's too");
         assert_eq!(u.files, vec![("icons/items/stray.png".to_string(), 5), ("models/stray.glb".to_string(), 5)], "files no definition names (an item's icon is named)");
         // A map's character and a material's footsteps make them used.
-        let mut map = crate::map::Map::new("m", 4, 4);
+        let mut map = rustpg_engine::map::Map::new("m", 4, 4);
         map.music = "drum".into();
         let src = Sources { maps: vec![map_text(&map).unwrap()], ..src };
         assert!(!find(&src).unwrap().has(RefKind::Sound, "drum"), "map music");

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use rustpg_engine::release::{self, Platform};
+use rustpg_content::release::{self, Platform};
 
 use crate::package;
 use crate::workspace::Workspace;
@@ -433,7 +433,7 @@ impl Workspace {
             p.notes.push(format!("{name}: {} of {} without a translation (players see them as written).", crate::words::count_of(missing, "text"), l.total));
         }
         // Files nothing uses: the export leaves them out; they can be cleaned up.
-        if let Ok(unused) = rustpg_engine::unused::find_in(&self.project) {
+        if let Ok(unused) = rustpg_content::unused::find_in(&self.project) {
             let files: usize = unused.defs.iter().filter(|d| !d.tool).map(|d| d.files.len()).sum::<usize>() + unused.files.len();
             let bytes: u64 = unused.defs.iter().filter(|d| !d.tool).map(|d| d.bytes).sum::<u64>() + unused.files.iter().map(|f| f.1).sum::<u64>();
             if files > 0 {

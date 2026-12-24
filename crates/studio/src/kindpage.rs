@@ -30,7 +30,7 @@ impl Viewer<'_> {
             if ui.button(format!("+ New {}", lower(kind.label()))).clicked() {
                 self.asks.push(Ask::New(Some(kind)));
             }
-            if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Add from the library…").on_hover_text(format!("The asset library's {}: filtered by what they are about, many ticked at once, added with what they need", lower(&plural(kind.label())))).clicked() {
+            if rustpg_content::library::KINDS.contains(&kind) && ui.button("Add from the library…").on_hover_text(format!("The asset library's {}: filtered by what they are about, many ticked at once, added with what they need", lower(&plural(kind.label())))).clicked() {
                 self.asks.push(Ask::Library(Some(kind)));
             }
         });
@@ -181,7 +181,7 @@ impl Viewer<'_> {
                         self.ws.meta_edit(kind, id, |m| m.favorite = true);
                     }
                 }
-                if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes those chosen as one pack file, each with what it needs").clicked() {
+                if rustpg_content::library::KINDS.contains(&kind) && ui.button("Share…").on_hover_text("Writes those chosen as one pack file, each with what it needs").clicked() {
                     self.asks.push(Ask::Share(chosen.iter().map(|id| (kind, id.clone())).collect()));
                 }
                 if ui.button("Delete").on_hover_text("Each is refused while something still uses it").clicked() {
@@ -211,7 +211,7 @@ impl Viewer<'_> {
                 if ui.button(format!("New {one}…")).on_hover_text("Blank, or from a file where the kind takes one").clicked() {
                     self.asks.push(Ask::New(Some(kind)));
                 }
-                if rustpg_engine::library::KINDS.contains(&kind) && ui.button("Take some from the asset library").on_hover_text("Ready-made ones: tick what you want, they come with what they need").clicked() {
+                if rustpg_content::library::KINDS.contains(&kind) && ui.button("Take some from the asset library").on_hover_text("Ready-made ones: tick what you want, they come with what they need").clicked() {
                     self.asks.push(Ask::Library(Some(kind)));
                 }
             });

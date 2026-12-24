@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use rustpg_content::release::{self, Platform};
 use rustpg_engine::project::Project;
-use rustpg_engine::release::{self, Platform};
 
 use crate::export::{game_binary, missing_runner, ExportOpts};
 use crate::package;

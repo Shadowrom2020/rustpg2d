@@ -595,7 +595,7 @@ impl Workspace {
         let mut warnings = Vec::new();
         for (kind, id) in rustpg_engine::refactor::refs_of_triggers(ts) {
             if !self.mcp_id_exists(kind, &id) {
-                return Err(format!("the triggers refer to {} \"{id}\", which doesn't exist.{}", rustpg_engine::library::kind_label(kind), suggestions(&id, self.mcp_ids_of(kind).iter().map(String::as_str))));
+                return Err(format!("the triggers refer to {} \"{id}\", which doesn't exist.{}", rustpg_content::library::kind_label(kind), suggestions(&id, self.mcp_ids_of(kind).iter().map(String::as_str))));
             }
         }
         for f in functions_in(ts) {
@@ -612,7 +612,7 @@ impl Workspace {
         }
         match kind {
             RefKind::Map => self.maps.contains(&id.to_string()),
-            _ => rustpg_engine::library::exists(&self.project.db, &(kind, id.to_string())),
+            _ => rustpg_content::library::exists(&self.project.db, &(kind, id.to_string())),
         }
     }
 
@@ -1140,7 +1140,7 @@ impl Workspace {
         self.mcp_writable()?;
         let kind = parse_ref_kind(&p.kind)?;
         if !self.mcp_id_exists(kind, &p.old) || p.old.is_empty() {
-            return Err(format!("{} \"{}\" doesn't exist.{}", rustpg_engine::library::kind_label(kind), p.old, suggestions(&p.old, self.mcp_ids_of(kind).iter().map(String::as_str))));
+            return Err(format!("{} \"{}\" doesn't exist.{}", rustpg_content::library::kind_label(kind), p.old, suggestions(&p.old, self.mcp_ids_of(kind).iter().map(String::as_str))));
         }
         // The status text uses the editor's icon font for its arrow.
         let msg = self.try_rename_id(kind, &p.old, &p.new)?.replace('\u{E13A}', "->");

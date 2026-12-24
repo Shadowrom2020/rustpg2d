@@ -136,6 +136,7 @@ pub const WORDS: &[(&str, Run)] = &[
     ("playflag", Window(Studio::play_bar_words)),
     ("playinspect", Window(Studio::play_bar_words)),
     ("playkeep", Window(Studio::playkeep_word)),
+    ("playmessages", Page(|s, _, a| crate::playmessages::script_word(s, a))),
     ("playspeed", Window(Studio::play_bar_words)),
     ("playstate", Window(Studio::play_bar_words)),
     ("playstep", Window(Studio::play_bar_words)),

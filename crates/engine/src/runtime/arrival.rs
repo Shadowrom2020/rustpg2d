@@ -97,7 +97,7 @@ impl Game {
         if let Some(m) = self.cache.iter().find(|m| m.name == prep.map) {
             if !m.ground.is_empty() && self.ground_draw.wants(m, &self.project.db, self.assets.generation) {
                 let (materials, inputs) = (m.materials.clone(), render::ground::AtlasInputs::of(&self.assets, &self.project.db));
-                prep.atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || render::ground::build_atlas(&materials, &inputs)).ok();
+                prep.atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(crate::say::carried(move || render::ground::build_atlas(&materials, &inputs))).ok();
             }
         }
     }
@@ -423,7 +423,7 @@ pub(super) fn arrival_point(m: &Map, arrival: Option<&super::Arrival>, ts: f32, 
         Some(Arrival::Spawn(name)) => {
             let spawn = m.spawn_point(name).or_else(|| m.zones.iter().find(|z| matches!(z.kind, ZoneKind::Spawn)));
             if spawn.is_none() && say {
-                eprintln!("[game] map '{}' has no spawn '{name}', using center", m.name);
+                crate::say!(Game, "map '{}' has no spawn '{name}', using center", m.name);
             }
             spawn.map_or(center, |z| z.arrival_point(ts))
         }
@@ -432,7 +432,7 @@ pub(super) fn arrival_point(m: &Map, arrival: Option<&super::Arrival>, ts: f32, 
             Some(z) => z.beside_point(m.width, m.height, ts),
             None => {
                 if say {
-                    eprintln!("[game] map '{}' has no transition zone '{name}', using center", m.name);
+                    crate::say!(Game, "map '{}' has no transition zone '{name}', using center", m.name);
                 }
                 center
             }

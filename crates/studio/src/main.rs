@@ -71,6 +71,7 @@ mod pick;
 mod pictures;
 mod pixeledit;
 mod play;
+mod playmessages;
 mod pluginspage;
 mod prefs;
 mod problemspage;
@@ -223,8 +224,8 @@ impl Studio {
         rustpg_engine::render::scene3d::prepare_pipelines();
         if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = rs.adapter.get_info();
-            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); the editor's window", i.name, i.backend, i.device_type, i.driver, i.driver_info);
-            eprintln!("[gfx] {}", gfx::gpu::limits_said(&rs.device));
+            rustpg_engine::say!(Gfx, "{} ({:?}, {:?}, driver {} {}); the editor's window", i.name, i.backend, i.device_type, i.driver, i.driver_info);
+            rustpg_engine::say!(Gfx, "{}", gfx::gpu::limits_said(&rs.device));
         }
         rustpg_engine::perf::say(&format!("editor window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
         let mut watch = rustpg_engine::perf::Watch::start();
@@ -403,7 +404,7 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     match done {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(why) => {
-            eprintln!("[studio] {why}");
+            rustpg_engine::say!(Studio, "{why}");
             std::process::ExitCode::FAILURE
         }
     }
@@ -415,12 +416,12 @@ fn serve(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> Result<()
     // (The size of the screen is no matter: map pictures are drawn into pictures of their own.)
     let gpu = match gfx::init_headless(64, 64) {
         Ok(()) => {
-            eprintln!("[studio] pictures: drawn without a window, on a graphics device of their own");
+            rustpg_engine::say!(Studio, "pictures: drawn without a window, on a graphics device of their own");
             rustpg_engine::render::scene3d::prepare_pipelines();
             Gpu::Yes
         }
         Err(e) => {
-            eprintln!("[studio] pictures: none ({e}); map pictures, model sheets and checks need a graphics device");
+            rustpg_engine::say!(Studio, "pictures: none ({e}); map pictures, model sheets and checks need a graphics device");
             Gpu::No
         }
     };
@@ -429,7 +430,7 @@ fn serve(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> Result<()
         None => {
             let mut ws = Workspace::empty();
             ws.gpu = gpu;
-            eprintln!("[studio] no project open: an agent makes one with create_project");
+            rustpg_engine::say!(Studio, "no project open: an agent makes one with create_project");
             ws
         }
         Some(project) => {

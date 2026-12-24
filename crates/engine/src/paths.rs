@@ -105,9 +105,9 @@ fn adopt(base: &std::path::Path, new: &str, old: &str) {
     let part = base.join(format!("{new}.taking-over"));
     let _ = std::fs::remove_dir_all(&part);
     match copy_tree(&old_dir, &part).and_then(|_| std::fs::rename(&part, &new_dir)) {
-        Ok(()) => eprintln!("[paths] took over {} as a copy in {} (the old folder is left as it is)", old_dir.display(), new_dir.display()),
+        Ok(()) => crate::say!(Paths, "took over {} as a copy in {} (the old folder is left as it is)", old_dir.display(), new_dir.display()),
         Err(e) => {
-            eprintln!("[paths] could not copy {} to {}: {e}; going on with an empty folder", old_dir.display(), new_dir.display());
+            crate::say!(Paths, "could not copy {} to {}: {e}; going on with an empty folder", old_dir.display(), new_dir.display());
             let _ = std::fs::remove_dir_all(&part);
             let _ = std::fs::create_dir_all(&new_dir);
         }
@@ -250,7 +250,7 @@ pub fn bundled_root() -> Option<PathBuf> {
             Some(root)
         }
         Err(e) => {
-            eprintln!("[game] {e:#}");
+            crate::say!(Game, "{e:#}");
             None
         }
     }

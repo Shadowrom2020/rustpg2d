@@ -282,7 +282,7 @@ impl Game {
     /// tool proficiencies; the level's choices wait for the level-up window.
     pub(super) fn set_hero_class(&mut self, class: &str) {
         let Some(c) = self.project.db.class(class).cloned() else {
-            eprintln!("[classes] no class '{class}'");
+            crate::say!(Classes, "no class '{class}'");
             return;
         };
         self.world.hero.class = Some(HeroClass { class: class.into(), ..Default::default() });
@@ -309,17 +309,17 @@ impl Game {
             return;
         }
         let Some(c) = self.project.db.class(class).cloned() else {
-            eprintln!("[classes] no class '{class}'");
+            crate::say!(Classes, "no class '{class}'");
             return;
         };
         let Some(i) = self.entity_index(target, owner) else {
-            eprintln!("[classes] Set class: no character '{target}' on this map");
+            crate::say!(Classes, "Set class: no character '{target}' on this map");
             return;
         };
         let e = &self.loaded.entities[i];
         let (uid, def_level) = (e.uid, self.project.db.character(&e.def).map_or(1, |d| d.level.max(1)));
         let Some(link) = e.companion.clone() else {
-            eprintln!("[classes] Set class: '{target}' is not a party member");
+            crate::say!(Classes, "Set class: '{target}' is not a party member");
             return;
         };
         let Some(m) = self.world.companions.iter_mut().find(|m| m.uid == link.uid && m.map == link.map) else { return };

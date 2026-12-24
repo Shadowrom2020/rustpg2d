@@ -504,6 +504,33 @@ impl Workspace {
         let start: usize = src.split_inclusive('\n').take(line.saturating_sub(1)).map(|l| l.chars().count()).sum();
         Some((file, start))
     }
+
+    /// Where a message of the running game was said (`Game::said`): a script error's line, the script function that ran,
+    /// the thing on its map whose event it was, else the map. `None`: it names no place of this project.
+    pub fn said_place(&self, line: &rustpg_engine::say::Line) -> Option<crate::search::Target> {
+        use crate::search::Target;
+        let place = &line.place;
+        if let Some((file, at)) = line.text.strip_prefix("error: ").and_then(|e| self.script_error_place(e)) {
+            return Some(Target::Script(file, at));
+        }
+        if !place.function.is_empty() {
+            let found = self.project.script_files().into_iter().find_map(|f| {
+                let at = crate::search::script_functions(&std::fs::read_to_string(&f).ok()?).into_iter().find(|(name, _)| *name == place.function)?.1;
+                Some(Target::Script(f, at))
+            });
+            if found.is_some() {
+                return found;
+            }
+        }
+        if !self.maps.contains(&place.map) {
+            return None;
+        }
+        let there = |uid: &u32| match &self.doc {
+            Some(d) if d.map.name == place.map => d.map.entity(*uid).is_some(),
+            _ => self.project.load_map(&place.map).is_ok_and(|m| m.entity(*uid).is_some()),
+        };
+        Some(place.placed().filter(there).map_or_else(|| Target::Map(place.map.clone()), |uid| Target::Entity(place.map.clone(), uid)))
+    }
 }
 
 /// Where an error of the game's scripts is, among `files` (path and text): the file and the
@@ -589,6 +616,32 @@ mod tests {
         assert_eq!(place(&console), Some(("util.rhai".into(), 3)), "{console}");
         assert_eq!(place(&format!("console nothing(): {}", host.eval(&mut world, "nothing()").0.unwrap_err())), None, "the typed line itself: no file");
         assert_eq!(place("something else entirely"), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_message_of_the_game_leads_to_its_script_its_thing_or_its_map() {
+        use crate::search::Target;
+        use rustpg_engine::say::{Kind, Line, Place};
+        let dir = std::env::temp_dir().join(format!("rustpg-said-place-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        std::fs::create_dir_all(dir.join("scripts")).unwrap();
+        std::fs::write(dir.join("scripts/util.rhai"), "// é\nfn helper() {\n    nope();\n}\n").unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let map = ws.maps[0].clone();
+        let mut m = ws.project.load_map(&map).unwrap();
+        let uid = m.alloc_uid();
+        m.entities.push(rustpg_engine::entity::EntityInstance::new(uid, rustpg_engine::entity::EntityKind::Prop, "none", 16.0, 16.0));
+        rustpg_engine::map::io::save(&m, &ws.project.map_path(&map)).unwrap();
+        ws.doc = None;
+        let at = |text: &str, thing: Option<u32>, function: &str, map: &str| ws.said_place(&Line { kind: Kind::Events, text: text.into(), at: 0.0, times: 1, place: Place { map: map.into(), thing: thing.map(|t| (t, String::new())), function: function.into() } });
+        let script = dir.join("scripts/util.rhai");
+        assert_eq!(at("error: calling helper(): Function not found: nope () (line 3, position 5)", Some(uid), "helper", &map), Some(Target::Script(script.clone(), 19)));
+        assert_eq!(at("revive: nobody", Some(uid), "helper", &map), Some(Target::Script(script, 5)));
+        assert_eq!(at("no character", Some(uid), "", &map), Some(Target::Entity(map.clone(), uid)));
+        assert_eq!(at("no character", Some(uid + 1), "gone", &map), Some(Target::Map(map.clone())), "what is gone leads to the map");
+        assert_eq!(at("no character", None, "", ""), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 

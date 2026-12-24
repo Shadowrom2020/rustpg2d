@@ -330,7 +330,11 @@ count, and shown by themselves when a new one comes; a click on one opens the sc
 a line run in the Console or by *Run in the game…* that fails is listed there too, as
 `console LINE: …`, at the line of the function it failed in; so is a script function whose
 calls keep taking more than 4 ms, as `calling NAME(): slow, …`: chapter 8, *Limits, errors and
-debugging*),
+debugging*), **Messages** (what the game found wrong while it ran, and why an event did nothing: *Show emotion: no character
+'Mira'*, *no world map 'north'*, a picture that can't be read; since 0.45. The newest is at the end, with the play time, how often it
+was said, and where: a click on the place opens the script function that ran, the character or prop whose event it was on
+its map, or the map. *Kind* shows one kind alone, *Clear* forgets them, and **From the own window** shows the log of a game
+started with *Own window* instead),
 *Test setup…* and *Own window* (the same start in the
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't

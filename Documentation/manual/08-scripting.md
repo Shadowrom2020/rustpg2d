@@ -1608,7 +1608,8 @@ read as conditions.
   (with `RUSTPG_PERF=1` the count begins again with each `[perf]` line).
 - **Errors never crash the game**. A script error (a typo in a function name, a wrong argument
   type, calling a function that doesn't exist) is printed on the game's console as
-  `[script] error: …` and the call is skipped; the game goes on.
+  `[script] error: …` and the call is skipped; the game goes on. It is also listed in the Play tab (*Script errors*, *Messages*)
+  and written into the game's log (`log.txt` beside its saves).
 - **Syntax errors** are reported by *Save & check* in the editor (and on the console when the
   game starts). A file with a syntax error is not loaded at all, so its functions are missing.
 - **`print(…)`** writes `[script] …` to the console: start the game from a terminal to see it.

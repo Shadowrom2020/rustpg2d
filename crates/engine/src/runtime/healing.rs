@@ -311,7 +311,7 @@ impl Game {
         } else if let Some(i) = self.entity_index(target, owner) {
             self.heal_entity(i, amount);
         } else {
-            eprintln!("[events] Heal character: no character '{target}' here");
+            crate::say!(Events, "Heal character: no character '{target}' here");
         }
     }
 

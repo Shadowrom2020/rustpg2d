@@ -132,7 +132,7 @@ impl Game {
         let mut out = Vec::new();
         for id in ids {
             let Some(p) = placed.iter().find(|p| p.def == id) else {
-                eprintln!("[game] Your party: the ready-made character '{id}' is placed on no map; it isn't offered");
+                crate::say!(Game, "Your party: the ready-made character '{id}' is placed on no map; it isn't offered");
                 continue;
             };
             let Some(d) = db.character(&id) else { continue };

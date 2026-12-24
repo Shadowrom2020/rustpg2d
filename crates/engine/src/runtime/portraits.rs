@@ -196,7 +196,7 @@ impl Game {
                 db.character(&target).or_else(|| db.characters.iter().find(|d| names_match(&d.name, &target))).map(|d| d.id.clone())
             });
         let Some(def) = def else {
-            eprintln!("[events] Set mood: no character '{target}'");
+            crate::say!(Events, "Set mood: no character '{target}'");
             return;
         };
         if mood.trim().is_empty() {

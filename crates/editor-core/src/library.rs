@@ -367,7 +367,7 @@ impl Workspace {
         self.refresh_refs();
         self.stale = true;
         if std::env::var_os("RUSTPG_PERF").is_some() {
-            eprintln!("[perf] library: {} added in {} ms", new.len(), started.elapsed().as_millis());
+            eprintln!("[perf] library: {} added in {} ms", new.len(), started.elapsed().as_millis()); // (Printed: an answer of RUSTPG_PERF, no message.)
         }
         Ok(if had.is_empty() { said } else { format!("{} (the project had {} already: left as {} {})", said.trim_end_matches(" Save the definitions to keep them."), had.len(), if had.len() == 1 { "it" } else { "they" }, if had.len() == 1 { "is" } else { "are" }) })
     }

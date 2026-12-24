@@ -176,7 +176,7 @@ impl Game {
     /// was opened by. False when there is no such world map.
     pub(super) fn open_travel(&mut self, world: &str, place: &str, exit: Option<u32>) -> bool {
         let Some(w) = self.project.db.world_map(world) else {
-            eprintln!("[travel] no world map '{world}'");
+            crate::say!(Travel, "no world map '{world}'");
             return false;
         };
         let at = self.travel_place_here(w, place);
@@ -212,7 +212,7 @@ impl Game {
             tex
         });
         if tex.is_none() {
-            eprintln!("[travel] the world map's picture {file} can't be read: plain parchment instead");
+            crate::say!(Travel, "the world map's picture {file} can't be read: plain parchment instead");
         }
         t.picture = Some((file, tex));
     }
@@ -239,7 +239,7 @@ impl Game {
             _ => return,
         };
         if w.place(travel_to).is_none() {
-            eprintln!("[travel] world map '{world}' has no place '{travel_to}'");
+            crate::say!(Travel, "world map '{world}' has no place '{travel_to}'");
             return;
         }
         // (The story's journey is on foot: a road, else any route between the places.)
@@ -260,7 +260,7 @@ impl Game {
             return place.to_string();
         }
         if !place.is_empty() {
-            eprintln!("[travel] world map '{}' has no place '{place}'", w.id);
+            crate::say!(Travel, "world map '{}' has no place '{place}'", w.id);
         }
         let last = self.world.world_place.as_ref().filter(|p| p.world == w.id && w.place(&p.place).is_some()).map(|p| p.place.clone());
         w.place_on_map(&self.loaded.map.name).map(|p| p.id.clone()).or(last).unwrap_or_default()
@@ -272,18 +272,18 @@ impl Game {
     /// journey. No such way, a closed route or too little money: a message, and nothing more.
     fn travel_by(&mut self, world: &str, place: &str, to: &str, by: &str) {
         let Some(w) = self.project.db.world_map(world).cloned() else {
-            eprintln!("[travel] no world map '{world}'");
+            crate::say!(Travel, "no world map '{world}'");
             return;
         };
         let at = self.travel_place_here(&w, place);
         if w.place(to).is_none() {
-            eprintln!("[travel] world map '{world}' has no place '{to}'");
+            crate::say!(Travel, "world map '{world}' has no place '{to}'");
             return;
         }
         let ways = if at.is_empty() { Vec::new() } else { self.ways_there(&w, &at, to) };
         let own = ways.iter().find(|x| matches!(&x.way, Way::Owned(v) if v == by));
         let Some(way) = own.or_else(|| ways.iter().find(|x| matches!(&x.way, Way::Passage(v) if v == by))).cloned() else {
-            eprintln!("[travel] no way by '{by}' from '{}' to '{to}' on world map '{world}'", if at.is_empty() { "-" } else { &at });
+            crate::say!(Travel, "no way by '{by}' from '{}' to '{to}' on world map '{world}'", if at.is_empty() { "-" } else { &at });
             return;
         };
         if let Some(why) = &way.refused {
@@ -500,7 +500,7 @@ impl Game {
         self.world.world_place = Some(WorldPlace { world: j.world.clone(), place: j.to.clone() });
         let Some(p) = self.project.db.world_map(&j.world).and_then(|w| w.place(&j.to)).cloned() else { return };
         if p.map.is_empty() {
-            eprintln!("[travel] place '{}' of world map '{}' leads to no map", p.id, j.world);
+            crate::say!(Travel, "place '{}' of world map '{}' leads to no map", p.id, j.world);
             return;
         }
         // The route's own arrival point at this end (a quay for the ship, a gate for the road), else the place's.
@@ -664,7 +664,7 @@ impl Game {
             let resume = self.world.journey.clone().filter(|j| j.fight.is_none() && !self.on_title() && matches!(self.fade, super::Fade::None) && !self.loaded.map.name.is_empty());
             let Some(j) = resume else { return false };
             if !self.open_travel(&j.world, &j.from, None) {
-                eprintln!("[travel] the journey's world map '{}' is gone: the journey ends", j.world);
+                crate::say!(Travel, "the journey's world map '{}' is gone: the journey ends", j.world);
                 self.world.journey = None;
                 return false;
             }

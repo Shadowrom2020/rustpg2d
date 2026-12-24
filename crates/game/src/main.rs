@@ -14,6 +14,7 @@ use gfx::prelude::*;
 use rustpg_engine::paths;
 use rustpg_engine::project::{Project, ProjectConfig};
 use rustpg_engine::runtime::{Game, StartOptions};
+use rustpg_engine::say::{log_note, log_panics, log_path, open_log, List};
 
 /// Output of automated runs and errors: the terminal.
 macro_rules! say {
@@ -50,6 +51,27 @@ fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
         }
     }
     None
+}
+
+/// Where the game named `name` in `root` keeps its save games: a released one in the user's data folder (it may lie in a
+/// read-only folder), any other in the project.
+fn saves_dir(root: &std::path::Path, name: &str) -> PathBuf {
+    let released = root_arg().is_none() && default_root().1;
+    released.then(|| paths::user_saves_dir(name)).flatten().unwrap_or_else(|| root.join("saves"))
+}
+
+/// Begins the game's log (`log.txt` beside its saves, `RUSTPG_LOG`: `say.rs`): what it says is lost where no terminal
+/// shows it. None for a folder that holds no project.
+fn begin_log(root: &std::path::Path, name: &str) {
+    if !rustpg_engine::sys::exists(&root.join("project.ron")) {
+        return;
+    }
+    let Some(path) = log_path(&saves_dir(root, name)) else { return };
+    let head = format!("{name}: R(ust)PG {}, engine build {}, {} {}", env!("CARGO_PKG_VERSION"), rustpg_engine::ENGINE_BUILD, std::env::consts::OS, std::env::consts::ARCH);
+    match open_log(&path, &head) {
+        Ok(()) => log_panics(),
+        Err(e) => rustpg_engine::say!(Game, "no log in {}: {e}", path.display()),
+    }
 }
 
 /// The project folder given on the command line, if any.
@@ -139,6 +161,7 @@ fn window_conf() -> gfx::conf::Conf {
     if let Some(p) = &project {
         watch.step("load", "project_read", &format!("maps={} models={} items={} props={} characters={} sheets={}", p.list_maps().len(), p.db.models.len(), p.db.items.len(), p.db.props.len(), p.db.characters.len(), p.db.textures.len()));
     }
+    begin_log(&root, project.as_ref().map_or(&title, |p| &p.config.name));
     let icon = project.as_ref().and_then(rustpg_engine::icon::hero_icon).unwrap_or_else(rustpg_engine::icon::emblem);
     watch.step("load", "window_icon", "");
     if let Some(p) = project {
@@ -157,6 +180,9 @@ fn window_conf() -> gfx::conf::Conf {
 }
 
 fn main() {
+    // What is said from the start on (the project being read) is the game's (`Game::said`).
+    let said = List::default();
+    let _said = said.enter();
     let conf = window_conf();
     // `RUSTPG_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
     // runs that need a screen of a given size whatever the desktop is: `shot` at 3840 x 2160).
@@ -186,6 +212,7 @@ fn failed_start() {
 }
 
 async fn game_main() {
+    log_note(&format!("[gfx] {}", gfx::gpu::adapter_said()));
     // (The window and the graphics device were made since `window_conf`.)
     rustpg_engine::perf::say(&format!("load window_ready ms={:.1}", rustpg_engine::perf::since_start_ms()));
     // `RUSTPG_FIXED_STEP=0.0166…`: every frame takes that long whatever the real clock says, so a
@@ -210,14 +237,12 @@ async fn game_main() {
         let (project, mut start) = project?;
         // A released game (the bundle next to the executable) never gets the developer console.
         if start.dev && root_arg().is_none() && default_root().1 {
-            eprintln!("[game] --dev is only for play-tests from the editor");
+            rustpg_engine::say!(Game, "--dev is only for play-tests from the editor");
             start.dev = false;
         }
         // A released game may live in a read-only folder: keep saves in the user's data folder.
         if root_arg().is_none() && default_root().1 {
-            if let Some(dir) = paths::user_saves_dir(&project.config.name) {
-                rustpg_engine::project::set_saves_dir(dir);
-            }
+            rustpg_engine::project::set_saves_dir(saves_dir(&project.root, &project.config.name));
         }
         Game::new(project, start)
     })();

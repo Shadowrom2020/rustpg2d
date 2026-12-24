@@ -221,7 +221,7 @@ impl Settings {
         let Some(path) = Self::dir(game_name).map(|d| d.join("settings.ron")) else { return Settings::default() };
         match crate::sys::read_to_string(&path) {
             Ok(s) => ron::from_str(&s).unwrap_or_else(|e| {
-                eprintln!("[settings] {}: {e}; using defaults", path.display());
+                crate::say!(Settings, "{}: {e}; using defaults", path.display());
                 Settings::default()
             }),
             Err(_) => Settings::default(),

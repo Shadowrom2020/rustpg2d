@@ -50,7 +50,7 @@ impl Game {
             return true;
         }
         if self.project.db.prop(&prop).is_none() {
-            eprintln!("[game] furniture item '{item}' places the unknown prop '{prop}'");
+            crate::say!(Game, "furniture item '{item}' places the unknown prop '{prop}'");
             self.ui.toast("Nothing happens.".into());
             return true;
         }

@@ -291,7 +291,7 @@ impl Game {
             let world = match crate::sys::read_to_string(&p).map_err(|e| e.to_string()).and_then(|s| crate::state::WorldState::from_ron(&s).map_err(|e| format!("{e:#}"))) {
                 Ok(w) => Some(w),
                 Err(e) => {
-                    eprintln!("[game] save {} is unreadable: {e}", p.display());
+                    crate::say!(Game, "save {} is unreadable: {e}", p.display());
                     None
                 }
             };

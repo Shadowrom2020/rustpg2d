@@ -216,7 +216,7 @@ impl Translations {
         if let Some(src) = builtin_src(code) {
             match ron::from_str::<LangFile>(src) {
                 Ok(f) => ui.extend(f.ui),
-                Err(e) => eprintln!("[lang] built-in {code}: {e}"),
+                Err(e) => crate::say!(Lang, "built-in {code}: {e}"),
             }
         }
         let project = project.unwrap_or_default();
@@ -447,7 +447,7 @@ pub fn load_file(root: &Path, code: &str) -> Option<LangFile> {
     match ron::from_str(&src) {
         Ok(f) => Some(f),
         Err(e) => {
-            eprintln!("[lang] {}: {e}", path.display());
+            crate::say!(Lang, "{}: {e}", path.display());
             None
         }
     }

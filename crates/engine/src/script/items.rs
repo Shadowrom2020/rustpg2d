@@ -130,11 +130,11 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("equip", with!(ctx, |c, t: &str, item: &str| c.actions.push(Action::Equip { target: t.into(), item: item.into(), slot: None })));
     engine.register_fn("equip", with!(ctx, |c, t: &str, item: &str, slot: &str| match crate::defs::EquipSlot::parse(slot) {
         Some(slot) => c.actions.push(Action::Equip { target: t.into(), item: item.into(), slot: Some(slot) }),
-        None => eprintln!("[script] equip: unknown slot '{slot}' (weapon, offhand, clothing, head, body, ring, ring2…)"),
+        None => crate::say!(Script, "equip: unknown slot '{slot}' (weapon, offhand, clothing, head, body, ring, ring2…)"),
     }));
     engine.register_fn("unequip", with!(ctx, |c, t: &str, slot: &str| match crate::defs::EquipSlot::parse(slot) {
         Some(slot) => c.actions.push(Action::Unequip { target: t.into(), slot }),
-        None => eprintln!("[script] unequip: unknown slot '{slot}' (clothing, head, body, weapon, offhand)"),
+        None => crate::say!(Script, "unequip: unknown slot '{slot}' (clothing, head, body, weapon, offhand)"),
     }));
     engine.register_fn("give_item_to", with!(ctx, |c, t: &str, item: &str, n: i64| c.actions.push(Action::GiveItemTo {
         target: t.into(),

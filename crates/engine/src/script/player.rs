@@ -30,21 +30,21 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("alignment_is", with!(ctx, |c, test: &str| match crate::alignment::parse_test(test) {
         Some((law, morality)) => crate::alignment::matches(alignment_of(&c), &law, &morality),
         None => {
-            eprintln!("[script] alignment_is: no alignment test '{test}'");
+            crate::say!(Script, "alignment_is: no alignment test '{test}'");
             false
         }
     }));
     engine.register_fn("set_alignment", with!(ctx, |c, text: &str| match crate::alignment::Alignment::parse(text) {
         Some(a) => c.actions.push(Action::SetAlignment { law: a.law(), morality: a.morality() }),
-        None => eprintln!("[script] set_alignment: no alignment '{text}'"),
+        None => crate::say!(Script, "set_alignment: no alignment '{text}'"),
     }));
     engine.register_fn("set_alignment_law", with!(ctx, |c, text: &str| match crate::alignment::Law::parse(text) {
         Some(l) => c.actions.push(Action::SetAlignment { law: Some(l), morality: None }),
-        None => eprintln!("[script] set_alignment_law: not lawful, neutral or chaotic: '{text}'"),
+        None => crate::say!(Script, "set_alignment_law: not lawful, neutral or chaotic: '{text}'"),
     }));
     engine.register_fn("set_alignment_morality", with!(ctx, |c, text: &str| match crate::alignment::Morality::parse(text) {
         Some(m) => c.actions.push(Action::SetAlignment { law: None, morality: Some(m) }),
-        None => eprintln!("[script] set_alignment_morality: not good, neutral or evil: '{text}'"),
+        None => crate::say!(Script, "set_alignment_morality: not good, neutral or evil: '{text}'"),
     }));
     // (A party member who set the event off worships no god of its own.)
     engine.register_fn("god", with!(ctx, |c| if c.speaker.is_some() { String::new() } else { c.world.god.clone() }));

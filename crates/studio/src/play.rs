@@ -23,6 +23,8 @@ pub enum PlayAsk {
     Place(Pointed),
     /// Go to where a script error of the game is (the error as the game has it).
     ScriptError(String),
+    /// Go to where a message of the game was said: its script's function, the thing on its map, the map.
+    Said(rustpg_engine::say::Line),
     /// Keep the running game's state as the project's test setup; forget the setup.
     KeepSetup(Box<editor_core::testsetup::TestSetup>),
     ForgetSetup,
@@ -67,6 +69,8 @@ pub struct PlayView {
     renderer: Option<std::sync::Arc<egui::mutex::RwLock<eframe::egui_wgpu::Renderer>>>,
     /// The bar's switches: paused, the speed, which panels are shown.
     pub bar: Bar,
+    /// The game's messages under it: which are shown.
+    pub messages: crate::playmessages::Messages,
     /// An event to raise once the game has run for a moment (*Try it*): seconds left, the
     /// event. Then what came of it.
     raise: Option<(f32, Tried)>,
@@ -101,6 +105,9 @@ pub fn call_soon(ctx: &egui::Context, line: String) {
 impl PlayView {
     pub fn open(project_dir: &Path, start: StartOptions) -> Result<PlayView> {
         let mut watch = rustpg_engine::perf::Watch::start();
+        // (What is said while the project is read is the game's too: it takes this list for its own.)
+        let said = rustpg_engine::say::List::default();
+        let _said = said.enter();
         let project = Project::load(project_dir).with_context(|| format!("loading {}", project_dir.display()))?;
         watch.step("play", "project_read", "");
         let mut screen = gfx::Screen::new(1280, 720, 1.0);
@@ -108,7 +115,7 @@ impl PlayView {
         // The game is made with its screen current: it sizes things by it.
         let game = gfx::with_screen(&mut screen, &mut input, || Game::new(project, start))?;
         watch.step("play", "game_made", "");
-        Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
+        Ok(PlayView { game, screen, input, texture: None, renderer: None, bar: Bar::default(), messages: crate::playmessages::Messages::of(project_dir), raise: None, raised: None, state: StatePanel::default(), tapped: Vec::new(), held: Vec::new(), frames: 0, console_input: String::new(), call: None, inspected: None })
     }
 
     /// The game's own `status` line, and `playsize=WxH` (the size in points the game lays out
@@ -120,7 +127,8 @@ impl PlayView {
         // the editor's window's.)
         let game = &self.game;
         let status = gfx::with_screen(&mut self.screen, &mut self.input, || game.status());
-        format!("{status} consolelines={} scripterrors={} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.console_lines().len(), self.game.script_errors().len())
+        let messages = format!("{}:{}", if self.bar.show_messages { "on" } else { "off" }, self.messages.status(&self.game.said()));
+        format!("{status} consolelines={} scripterrors={} messages={messages} inspected={inspected} playsize={w:.0}x{h:.0}", self.game.console_lines().len(), self.game.script_errors().len())
     }
 
     /// Runs a line in the game's developer console now (as typed into the Console panel):
@@ -140,6 +148,15 @@ impl PlayView {
     /// The scripts' errors in the running game.
     pub fn script_errors(&self) -> Vec<String> {
         self.game.script_errors()
+    }
+
+    /// The running game's messages, the newest last; and forgotten.
+    pub fn said(&self) -> Vec<rustpg_engine::say::Line> {
+        self.game.said()
+    }
+
+    pub fn clear_said(&self) {
+        self.game.clear_said();
     }
 
     /// What an *Inspect* click asked: `place` (its place on its map) or its definition, as the
@@ -214,8 +231,10 @@ impl PlayView {
             self.bar.show_errors = true;
         }
         self.bar.errors_seen = errors.len();
-        if self.bar.show_console || self.bar.show_errors {
-            egui::Panel::bottom("play console").default_size(170.0).resizable(true).show(ui, |ui| self.console_panels(ui, &errors, &mut asks));
+        let messages = self.game.said();
+        self.bar.messages_seen = messages.len();
+        if self.bar.show_console || self.bar.show_errors || self.bar.show_messages {
+            egui::Panel::bottom("play console").default_size(170.0).resizable(true).show(ui, |ui| self.console_panels(ui, &errors, &messages, &mut asks));
         }
         // A script's function to run (*Run in the game*): once the game has settled.
         if let Some(line) = ui.ctx().data_mut(|d| d.remove_temp::<Option<String>>(call_id())).flatten() {
@@ -227,10 +246,9 @@ impl PlayView {
         asks
     }
 
-    /// Under the game: the developer console (its lines and a line to type) and the scripts'
-    /// errors, each a link to its place in the script.
-    fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], asks: &mut Vec<PlayAsk>) {
-        let both = self.bar.show_console && self.bar.show_errors;
+    /// Under the game: the developer console (its lines and a line to type), the scripts'
+    /// errors, each a link to its place in the script, and the game's messages: those that are on, side by side.
+    fn console_panels(&mut self, ui: &mut egui::Ui, errors: &[String], messages: &[rustpg_engine::say::Line], asks: &mut Vec<PlayAsk>) {
         let console = |ui: &mut egui::Ui, this: &mut PlayView| {
             ui.horizontal(|ui| {
                 ui.strong("Console");
@@ -270,18 +288,27 @@ impl PlayView {
                 }
             });
         };
-        if both {
+        let shown: Vec<usize> = [self.bar.show_console, self.bar.show_errors, self.bar.show_messages].iter().enumerate().filter(|(_, on)| **on).map(|(k, _)| k).collect();
+        let mut panel = |ui: &mut egui::Ui, which: usize| match which {
+            0 => console(ui, self),
+            1 => errors_ui(ui, asks),
+            _ => {
+                if self.messages.show(ui, messages, asks) {
+                    self.game.clear_said();
+                }
+            }
+        };
+        if let [one] = shown[..] {
+            panel(ui, one);
+        } else {
             // (A column's own layout is justified: a line that wraps would have its words spread
             // over the whole width.)
             let left = egui::Layout::top_down(egui::Align::LEFT);
-            ui.columns(2, |cols| {
-                cols[0].with_layout(left, |ui| console(ui, self));
-                cols[1].with_layout(left, |ui| errors_ui(ui, asks));
+            ui.columns(shown.len(), |cols| {
+                for (ui, which) in cols.iter_mut().zip(shown) {
+                    ui.with_layout(left, |ui| panel(ui, which));
+                }
             });
-        } else if self.bar.show_console {
-            console(ui, self);
-        } else {
-            errors_ui(ui, asks);
         }
     }
 
@@ -512,13 +539,16 @@ pub struct Bar {
     /// The developer console's lines and the scripts' errors, as panels under the game.
     pub show_console: bool,
     pub show_errors: bool,
+    /// The game's messages (`playmessages.rs`), beside them, and how many there are (the button says them).
+    pub show_messages: bool,
+    pub messages_seen: usize,
     /// How many script errors there were when last looked (the button says them).
     pub errors_seen: usize,
 }
 
 impl Default for Bar {
     fn default() -> Self {
-        Bar { paused: false, speed: 1.0, step_once: false, inspect: false, show_state: false, show_console: false, show_errors: false, errors_seen: 0 }
+        Bar { paused: false, speed: 1.0, step_once: false, inspect: false, show_state: false, show_console: false, show_errors: false, show_messages: false, messages_seen: 0, errors_seen: 0 }
     }
 }
 
@@ -562,6 +592,8 @@ impl Bar {
             // blue was hard to read in either theme.)
             let label = if errors == 0 || self.show_errors { egui::RichText::new(label) } else { egui::RichText::new(label).color(ui.visuals().error_fg_color) };
             ui.toggle_value(&mut self.show_errors, label).on_hover_text("What went wrong in the scripts while the game ran: a click on one goes to its line");
+            let messages = if self.messages_seen == 0 { "Messages".to_string() } else { format!("Messages ({})", self.messages_seen) };
+            ui.toggle_value(&mut self.show_messages, messages).on_hover_text("What the game found wrong while it ran, and why an event did nothing: each with a link to its place");
             ui.separator();
             if ui.button("Test setup…").on_hover_text("What a test-play starts with: the hero's level, class and bag, flags, variables, quests, the hour, the party").clicked() {
                 asks.push(PlayAsk::EditSetup);
@@ -818,7 +850,7 @@ mod ui_tests {
                 PlayAsk::EditSetup => "edit the setup".to_string(),
                 PlayAsk::ForgetSetup => "forget the setup".to_string(),
                 PlayAsk::KeepSetup(s) => format!("keep flags={} items={:?} vars={:?}", s.flags.join(","), s.items, s.vars),
-                PlayAsk::Open(_) | PlayAsk::Place(_) | PlayAsk::ScriptError(_) => "other".to_string(),
+                PlayAsk::Open(_) | PlayAsk::Place(_) | PlayAsk::ScriptError(_) | PlayAsk::Said(_) => "other".to_string(),
             })
             .collect()
     }
@@ -833,7 +865,7 @@ mod ui_tests {
     fn the_bar_switches_how_the_game_runs_and_asks_the_window_the_rest() {
         let mut h = Harness::builder().with_size(egui::vec2(1100.0, 200.0)).build_ui_state(|ui, s: &mut (Bar, Vec<PlayAsk>)| s.0.show(ui, &mut s.1), (Bar::default(), Vec::new()));
         h.run();
-        for name in ["Restart", "Pause", "Step", "1/4", "1/2", "1x", "2x", "4x", "Inspect", "State", "Console", "Script errors", "Test setup…", "Own window"] {
+        for name in ["Restart", "Pause", "Step", "1/4", "1/2", "1x", "2x", "4x", "Inspect", "State", "Console", "Script errors", "Messages", "Test setup…", "Own window"] {
             assert!(h.query_by_label(name).is_some(), "the bar has {name}");
         }
         // Running: the clock at its own speed; Step only while paused.
@@ -851,17 +883,20 @@ mod ui_tests {
         assert_eq!(h.state().0.speed, 2.0);
         assert!(toggled(&h, "2x") && !toggled(&h, "1x"));
         // The switches of what a click does and of the panels.
-        for name in ["Inspect", "State", "Console", "Script errors"] {
+        for name in ["Inspect", "State", "Console", "Script errors", "Messages"] {
             h.get_by_label(name).click();
             h.run();
             assert!(toggled(&h, name), "{name} is on");
         }
         let b = &h.state().0;
-        assert!(b.inspect && b.show_state && b.show_console && b.show_errors);
+        assert!(b.inspect && b.show_state && b.show_console && b.show_errors && b.show_messages);
         // Errors the game had are counted on their button.
         h.state_mut().0.errors_seen = 2;
         h.run();
         assert!(h.query_by_label("Script errors (2)").is_some() && h.query_by_label("Script errors").is_none());
+        h.state_mut().0.messages_seen = 3;
+        h.run();
+        assert!(h.query_by_label("Messages (3)").is_some());
         // What the window does: a restart from its menu, the setup's form, the game's own window.
         h.get_by_label("Restart").click();
         h.run();

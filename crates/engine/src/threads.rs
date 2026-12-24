@@ -20,10 +20,13 @@ pub fn run_side_by_side<T: Sync, R: Send>(items: &[T], threads: usize, f: &(dyn 
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
     let mut out: Vec<Option<R>> = (0..items.len()).map(|_| None).collect();
+    let said = crate::say::here();
     let parts: Vec<Vec<(usize, R)>> = std::thread::scope(|s| {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
                 s.spawn(|| {
+                    // (What they say is said by who asked.)
+                    let _said = said.as_ref().map(crate::say::List::enter);
                     let mut mine = Vec::new();
                     loop {
                         let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

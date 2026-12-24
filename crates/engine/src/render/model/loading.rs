@@ -464,7 +464,7 @@ impl Models {
             Ok(core) => {
                 self.loaded.insert(MANNEQUIN.into(), ready(Loaded::of(core)));
             }
-            Err(e) => eprintln!("[models] the built-in mannequin: {e:#}"),
+            Err(e) => crate::say!(Models, "the built-in mannequin: {e:#}"),
         }
     }
 
@@ -485,7 +485,7 @@ impl Models {
             }
             (Need::Model(id), r) => {
                 let e = r.err().unwrap_or_default();
-                eprintln!("[models] {id}: {e}");
+                crate::say!(Models, "{id}: {e}");
                 self.errors.push(format!("model {id}: {e}"));
                 let slot = Slot::new();
                 let _ = slot.set(None);
@@ -494,7 +494,7 @@ impl Models {
             (Need::Item(file), r) => {
                 let e = r.err().unwrap_or_default();
                 for it in db.items.iter().filter(|it| it.model.as_ref().is_some_and(|m| &m.file == file)) {
-                    eprintln!("[models] item {}: {e}", it.id);
+                    crate::say!(Models, "item {}: {e}", it.id);
                     self.errors.push(format!("item model {} ({file}): {e}", it.id));
                 }
                 let slot = Slot::new();
@@ -555,7 +555,7 @@ impl Models {
             }
             r => {
                 let e = r.err().unwrap_or_else(|| "not a model".into());
-                eprintln!("[models] {id}: {e}");
+                crate::say!(Models, "{id}: {e}");
                 self.later.borrow_mut().push(format!("model {id}: {e}"));
                 None
             }
@@ -567,7 +567,7 @@ impl Models {
             Ok((Made::Item(core), _)) => Some(ItemMesh { core, texture: RefCell::new(None) }),
             r => {
                 let e = r.err().unwrap_or_else(|| "not an item model".into());
-                eprintln!("[models] item model {file}: {e}");
+                crate::say!(Models, "item model {file}: {e}");
                 self.later.borrow_mut().push(format!("item model {file}: {e}"));
                 None
             }

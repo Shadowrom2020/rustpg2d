@@ -380,7 +380,7 @@ impl Game {
                 self.set_trap_state(uid, st);
                 self.fire(GameEvent::TrapDisarmed, Self::source(at));
             }
-            None => eprintln!("[events] disarm_trap: no trap '{name}' on this map"),
+            None => crate::say!(Events, "disarm_trap: no trap '{name}' on this map"),
         }
     }
 

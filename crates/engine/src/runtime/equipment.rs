@@ -316,7 +316,7 @@ impl Game {
         // (A stack of none, as a save or a script may leave one, has nothing to take.)
         let Some(s) = self.sheet_mut(who) else { return false };
         let Some(one) = s.inventory.take_from_slot(i, Some(1)) else {
-            eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
+            crate::say!(Game, "inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
             return false;
         };
         if let Some(old) = s.equipment.slot_mut(slot).replace(one) {
@@ -364,7 +364,7 @@ impl Game {
             }
             _ => {
                 let Some(new) = s.inventory.take_from_slot(i, None) else {
-                    eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
+                    crate::say!(Game, "inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
                     return false;
                 };
                 if let Some(old) = s.equipment.ammo.replace(new) {

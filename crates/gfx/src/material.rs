@@ -244,12 +244,12 @@ impl Material {
     /// `Mat4` or the like, of exactly the declared size.
     pub fn set_uniform<T: bytemuck::NoUninit>(&self, name: &str, uniform: T) {
         let Some(slot) = self.0.slots.iter().find(|s| s.name == name) else {
-            eprintln!("[gfx] the material has no uniform {name}");
+            crate::logging::warn!("[gfx] the material has no uniform {name}");
             return;
         };
         let bytes = bytemuck::bytes_of(&uniform);
         if bytes.len() != slot.kind.size() {
-            eprintln!("[gfx] uniform {name} takes {} bytes, got {}", slot.kind.size(), bytes.len());
+            crate::logging::warn!("[gfx] uniform {name} takes {} bytes, got {}", slot.kind.size(), bytes.len());
             return;
         }
         let mut v = self.0.values.lock().unwrap_or_else(|e| e.into_inner());
@@ -263,7 +263,7 @@ impl Material {
     /// Sets one of the textures declared in [`MaterialParams::textures`].
     pub fn set_texture(&self, name: &str, texture: Texture2D) {
         let Some(k) = self.0.texture_names.iter().position(|n| n == name) else {
-            eprintln!("[gfx] the material has no texture {name} (it has {:?})", self.0.texture_names);
+            crate::logging::warn!("[gfx] the material has no texture {name} (it has {:?})", self.0.texture_names);
             return;
         };
         let mut v = self.0.values.lock().unwrap_or_else(|e| e.into_inner());

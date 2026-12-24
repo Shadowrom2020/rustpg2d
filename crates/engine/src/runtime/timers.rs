@@ -30,7 +30,7 @@ impl Game {
                 run.push(Action::Emit { name: t.event.clone() });
             }
             if run.is_empty() {
-                eprintln!("[timers] timer '{name}' ran out (it runs nothing)");
+                crate::say!(Timers, "timer '{name}' ran out (it runs nothing)");
             }
             self.runner.push(&run, &ActionCtx::default());
         }

@@ -38,7 +38,7 @@ while the bar of what a load left out shows, `Workspace.notices`; `nav=K/N` = ba
 written), and then, when they apply:
 
 - `[game]` the running game's own line in full (its clock, flags, variables…; ends with
-  `consolelines=N scripterrors=N inspected=DEF#UID|- playsize=WxH`, the game's screen in its points,
+  `consolelines=N scripterrors=N messages=on|off:all|KIND:N[:ownwindow] inspected=DEF#UID|- playsize=WxH`, the game's screen in its points,
   at least 1024 x 720: a smaller tab is scaled; with a saved size other than 100 % the script's
   `size W H` is in points); `play=none` without a game.
 - `[mapview]` the map in front: `map=NAME size=WxH`, the tool, `at=X,Y` (the tile in the middle of
@@ -520,5 +520,8 @@ Each of these works while its tab is in front.
   `playconsole on|off` shows it.
 - `playerrors` prints `[scripterror] K: …`, also a failed Console or *Run in the game* line as
   `console LINE: …`; `playerrors K` goes to the K-th's script.
+- `playmessages` the game's messages shown in the Play tab's *Messages*, a line each (`[playmessages] K: 12.3 s  village, Mira  [events] …`), then
+  `all|KIND:N[:ownwindow]`; `playmessages on|off` shows the panel, `kind KIND|-` one kind alone, `clear` forgets them,
+  `ownwindow on|off` the log of the game in its own window instead, `playmessages K` goes to the K-th's place (`gone to`).
 - `playkeep [-]` the running game's state as the test setup (`testsetup` prints it).
 - `status` adds the game's own line in full as `[game]`.

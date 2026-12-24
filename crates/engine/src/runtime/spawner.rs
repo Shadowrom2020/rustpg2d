@@ -10,7 +10,7 @@ use crate::map::{Respawn, ZoneKind};
 
 /// Spawned characters get uids from here up, so they never collide with placed entities.
 /// Spawned characters get uids from here (below `state::DROPPED_UID_BASE`).
-pub(super) const SPAWN_UID_BASE: u32 = 1 << 30;
+pub(super) const SPAWN_UID_BASE: u32 = crate::state::FIRST_UID_OF_PLAY;
 const _: () = assert!(SPAWN_UID_BASE < crate::state::DROPPED_UID_BASE);
 /// Respawns don't happen closer than this to the player (tiles).
 const MIN_PLAYER_DIST: f32 = 3.0;

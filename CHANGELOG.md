@@ -16,6 +16,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   nothing; the level-up window also names a level's features of that kind. For creators: the field **Text only** of a
   class feature, a trait and a feat, and *(text only)* beside such a feature in a class's list.
 
+- **The game says why:** what a game finds wrong while it runs (an event that names somebody who isn't there, a journey to an
+  unknown world map, a picture that can't be read) was only printed on a terminal, which on Windows a game started by a
+  click doesn't have. Now:
+  - **Messages** on the Play tab's bar lists them beside the script errors, with the play time, how often each was said, and its place as a
+    link: the script function, the character or prop whose event it was, or the map. One kind can be shown alone; the
+    log of a game started with *Own window* can be read there too.
+  - The game writes them into **`log.txt` beside its save games**, with its version, the graphics card and the message of a
+    crash, begun anew at each start: the file to send along with a bug report. `RUSTPG_LOG=0` writes none, `RUSTPG_LOG=PATH`
+    another file.
+  - For automated runs: the autoplay's `said [KIND]` prints them, and `status` counts them (`said=events:2,travel:1`).
+
 ### Fixed
 - **Letters look the same in every run:** the picture a font's letters are drawn from was laid out by chance when it grew, so now and
   then the top edge of every letter was drawn slightly otherwise, and the picture took four times the memory it needed.

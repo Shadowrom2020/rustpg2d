@@ -57,7 +57,7 @@ impl Game {
     /// The *Show image* action: false when the sheet doesn't exist (nothing to wait for).
     pub(super) fn show_image(&mut self, sheet: &str, wait: bool, scroll: bool, speed: f32, scale: f32) -> bool {
         let Some(tex) = self.assets.sheets.get(sheet) else {
-            eprintln!("[game] Show image: there is no texture '{sheet}'");
+            crate::say!(Game, "Show image: there is no texture '{sheet}'");
             return false;
         };
         let size = vec2(tex.width as f32, tex.height as f32);

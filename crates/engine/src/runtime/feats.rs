@@ -12,11 +12,11 @@ impl Game {
     /// the first list, cast with the first ability it allows.
     pub(super) fn give_feat(&mut self, id: &str) {
         let Some(f) = self.project.db.feat(id).cloned() else {
-            eprintln!("[feats] no feat '{id}'");
+            crate::say!(Feats, "no feat '{id}'");
             return;
         };
         if !f.repeatable && self.world.has_feat(id) {
-            eprintln!("[feats] the hero has the feat '{id}' already");
+            crate::say!(Feats, "the hero has the feat '{id}' already");
             return;
         }
         let mut abilities = *self.world.base_abilities_mut();

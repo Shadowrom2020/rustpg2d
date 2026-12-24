@@ -766,6 +766,10 @@ pub struct NpcItems {
     pub inventory: Vec<ItemStack>,
 }
 
+/// The first number of what comes in play (spawned, summoned, dropped, a party member away from its own map): those
+/// placed on a map file have lower ones.
+pub const FIRST_UID_OF_PLAY: u32 = 1 << 30;
+
 /// Uids of dropped items start here, far above the uids of map entities and of spawned
 /// characters (`0x4000_0000..`).
 pub const DROPPED_UID_BASE: u32 = 0x6000_0000;
@@ -1230,7 +1234,7 @@ impl WorldState {
     /// roll log and remembers it for *Check passed*. `None` (and an error line) = unknown name.
     pub fn check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode, save: bool) -> Option<crate::srd::RollRecord> {
         let Some(spec) = crate::srd::Spec::parse(what, save) else {
-            eprintln!("[rules] '{what}' is no {} (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)", if save { "saving throw" } else { "ability check" });
+            crate::say!(Rules, "'{what}' is no {} (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)", if save { "saving throw" } else { "ability check" });
             return None;
         };
         let (mode, fails, helper) = self.check_terms(&spec, mode);
@@ -1356,7 +1360,7 @@ impl WorldState {
     pub fn contest(&mut self, what: &str, name: &str, block: &crate::srd::StatBlock, against: &str) -> bool {
         let theirs = if against.trim().is_empty() { what } else { against };
         let Some(mut them) = crate::srd::check::roll_block(block, name, theirs, 0, crate::srd::Mode::Normal) else {
-            eprintln!("[rules] contest: '{theirs}' is no check");
+            crate::say!(Rules, "contest: '{theirs}' is no check");
             return false;
         };
         let Some(ours) = self.lead_check(what, them.total as i32 + 1, crate::srd::Mode::Normal) else { return false };
@@ -1444,7 +1448,7 @@ impl WorldState {
     /// log names it), as [`WorldState::lead_check`] makes the leader's: an event a member set off (0.44).
     pub fn check_as(&mut self, lead: &Leading, what: &str, dc: i32, mode: crate::srd::Mode, save: bool) -> Option<crate::srd::RollRecord> {
         let Some(spec) = crate::srd::Spec::parse(what, save) else {
-            eprintln!("[rules] '{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
+            crate::say!(Rules, "'{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
             return None;
         };
         let rec = self.lead_roll(lead, &spec, dc, mode);
@@ -1559,7 +1563,7 @@ impl WorldState {
         let e = match crate::srd::Expr::parse(expr) {
             Ok(e) => e,
             Err(err) => {
-                eprintln!("[rules] {err}");
+                crate::say!(Rules, "{err}");
                 return None;
             }
         };

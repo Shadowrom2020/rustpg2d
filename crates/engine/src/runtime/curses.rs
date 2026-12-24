@@ -71,7 +71,7 @@ impl Game {
     pub(super) fn curse_named(&mut self, target: &str, owner: Option<u32>, name: Option<(&str, f32)>) {
         let who = self.who_named(target, owner);
         let Some(who) = who else {
-            eprintln!("[events] curse: no character '{target}' on this map");
+            crate::say!(Events, "curse: no character '{target}' on this map");
             return;
         };
         match name {

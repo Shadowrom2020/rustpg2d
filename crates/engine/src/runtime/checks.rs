@@ -76,7 +76,7 @@ impl Game {
             let member = self.world.companions.iter().find(|c| crate::state::WorldState::member_key(&c.map, c.uid) == key);
             if member.is_none_or(|c| c.down.is_some()) {
                 let name = member.map(|c| c.name.clone()).unwrap_or_default();
-                eprintln!("[game] the hero leads again ({} no longer can)", if name.is_empty() { key.as_str() } else { name.as_str() });
+                crate::say!(Game, "the hero leads again ({} no longer can)", if name.is_empty() { key.as_str() } else { name.as_str() });
                 self.world.hero_leads();
             }
         }
@@ -161,7 +161,7 @@ impl Game {
     /// A contest (*Contest*) against the character `target` on this map (false without it).
     pub(super) fn contest(&mut self, what: &str, target: &str, against: &str, owner: Option<u32>) -> bool {
         let Some(i) = self.entity_index(target, owner) else {
-            eprintln!("[events] Contest: no character '{target}' on this map");
+            crate::say!(Events, "Contest: no character '{target}' on this map");
             return false;
         };
         let (uid, name) = (self.loaded.entities[i].uid, self.display_name(i));

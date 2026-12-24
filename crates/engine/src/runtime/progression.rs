@@ -271,12 +271,12 @@ impl Game {
             return;
         }
         let Some(i) = self.entity_index(target, owner).filter(|&i| self.loaded.entities[i].companion.is_some()) else {
-            eprintln!("[script] give_xp: '{target}' is no party member here; nothing happens");
+            crate::say!(Script, "give_xp: '{target}' is no party member here; nothing happens");
             return;
         };
         let uid = self.loaded.entities[i].uid;
         if self.member_class(uid).is_none_or(|(hc, _)| self.project.db.class(&hc.class).is_none()) {
-            eprintln!("[script] give_xp: '{target}' has no class to level in; nothing happens");
+            crate::say!(Script, "give_xp: '{target}' has no class to level in; nothing happens");
             return;
         }
         if n > 0 {

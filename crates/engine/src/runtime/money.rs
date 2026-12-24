@@ -53,7 +53,7 @@ impl Game {
     /// *Give money*: the coins, with the pickup sound and a toast ("Got 2 gp 5 sp").
     pub(super) fn give_money_action(&mut self, cp: u32) {
         if self.coin_kinds().is_empty() {
-            eprintln!("[events] Give money: the project has no coins (items with a coin worth)");
+            crate::say!(Events, "Give money: the project has no coins (items with a coin worth)");
             return;
         }
         let lost = self.give_cp(cp);
@@ -74,7 +74,7 @@ impl Game {
                 self.ui.toast(crate::lang::tr_ui("Paid {}").replacen("{}", &Self::format_cp(cp), 1));
             }
         } else {
-            eprintln!("[events] Take money: the hero has {} cp of {cp} (or the change doesn't fit): nothing taken", self.money_cp());
+            crate::say!(Events, "Take money: the hero has {} cp of {cp} (or the change doesn't fit): nothing taken", self.money_cp());
         }
     }
 }

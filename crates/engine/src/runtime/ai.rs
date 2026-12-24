@@ -185,7 +185,7 @@ impl Game {
     /// follows it for [`RUSH_TIME`], fighting whoever it sees on the way (`chase`).
     pub(super) fn rush_to(&mut self, i: usize, to: Who) {
         if chase_of(&self.loaded.entities[i].behavior).is_none() {
-            eprintln!("[events] Rush to: {} doesn't fight (no Chase behaviour)", self.loaded.entities[i].name);
+            crate::say!(Events, at self.loaded.entities[i].said_as(), "Rush to: {} doesn't fight (no Chase behaviour)", self.loaded.entities[i].name);
             return;
         }
         if to == self.loaded.entities[i].who() {

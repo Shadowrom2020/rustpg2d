@@ -413,7 +413,7 @@ impl Game {
             }
             // (A row of the Weapon Mastery list: `mastery.rs`.)
             other if self.mastery_act(other) => {}
-            other => eprintln!("[game] action bar: unknown action '{other}'"),
+            other => crate::say!(Game, "action bar: unknown action '{other}'"),
         }
     }
 

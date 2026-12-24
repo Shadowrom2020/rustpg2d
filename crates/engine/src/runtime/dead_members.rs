@@ -264,7 +264,7 @@ impl Game {
         let runtime_uid = self.world.companions.last().map_or(0, super::companions::member_uid);
         self.sync_body_defs();
         let Some(inst) = self.placed_instance(&map, placed) else {
-            eprintln!("[game] {key} is no longer placed: back in the party, it shows on the next map");
+            crate::say!(Game, "{key} is no longer placed: back in the party, it shows on the next map");
             return true;
         };
         let pos = match lay {
@@ -411,7 +411,7 @@ impl Game {
                 Some(key) => {
                     self.raise_member(&key, hp, self.player().pos);
                 }
-                None => eprintln!("[script] revive: '{name}' is no dead party member"),
+                None => crate::say!(Script, "revive: '{name}' is no dead party member"),
             }
         }
         if self.reviving.is_none() || self.runner.busy() || self.ui.dialog_open() {

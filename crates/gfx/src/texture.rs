@@ -292,7 +292,7 @@ impl Image {
             bytes.extend_from_slice(&self.bytes[y * row..(y + 1) * row]);
         }
         if let Err(e) = image::save_buffer(path, &bytes, self.width as _, self.height as _, image::ColorType::Rgba8) {
-            eprintln!("[gfx] {path}: {e}");
+            crate::logging::warn!("[gfx] {path}: {e}");
         }
     }
 }
@@ -537,7 +537,7 @@ impl Texture2D {
             crate::flush();
         }
         if x + width > self.0.width || y + height > self.0.height {
-            eprintln!("[gfx] texture update outside the texture ({x},{y} {width}x{height} in {}x{})", self.0.width, self.0.height);
+            crate::logging::warn!("[gfx] texture update outside the texture ({x},{y} {width}x{height} in {}x{})", self.0.width, self.0.height);
             return;
         }
         self.write(&ctx.gpu, x, y, width, height, bytes);
@@ -687,7 +687,7 @@ impl Texture2D {
                 bytes[y * w as usize * 4..(y + 1) * w as usize * 4].copy_from_slice(&data[at..at + w as usize * 4]);
             }
         } else {
-            eprintln!("[gfx] reading a texture back failed");
+            crate::logging::warn!("[gfx] reading a texture back failed");
         }
         buffer.unmap();
         Image { width: w as u16, height: h as u16, bytes }

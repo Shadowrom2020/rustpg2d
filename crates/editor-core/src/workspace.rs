@@ -378,7 +378,7 @@ impl Workspace {
         // (Definition warnings already start with their file.)
         let details: Vec<&str> = warnings.iter().map(|w| w.strip_prefix(rel.as_str()).map_or(w.as_str(), str::trim_start)).collect();
         for d in &details {
-            eprintln!("[editor] {rel}: {d}");
+            rustpg_engine::say!(Editor, "{rel}: {d}");
         }
         let backup = files::back_up_once(file).map(|b| format!(" (backup: {})", b.file_name().unwrap_or_default().to_string_lossy())).unwrap_or_default();
         let n = warnings.len();

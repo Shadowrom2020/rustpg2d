@@ -115,7 +115,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_LOG=0|PATH` (the game's log, by default `log.txt` beside its saves: `<project>/saves/`, so the real `example_project` gets one there); `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
   `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user
@@ -195,7 +195,9 @@ its autoplay), `crates/packaging`, `crates/checkout` (the example's files that a
 - Match the surrounding style: long lines (~160 chars) are normal here, `///` doc comments on
   items, short comments that explain *why*. Rust 2021; clippy must pass with `-D warnings`.
 - Errors: `anyhow::Result` with `.context(...)` in IO code; the game never panics on bad
-  data — log with `eprintln!` (prefix like `[game]`, `[events]`) and carry on.
+  data — say it with `say!(Kind, "…")` (`engine/src/say.rs`; prints `[game] …`, `[events] …` and keeps the line for the Play tab,
+  the autoplay's `said` and the game's log; `rustpg_engine::say!` in the other crates, `logging::warn!` in `gfx`) and carry on. Never
+  `eprintln!` outside tests (test `every_message_is_said`); work handed to a thread that may say something: `spawn(say::carried(…))`.
 - Don't add dependencies without a good reason. The stack: wgpu 30 (the version egui-wgpu uses:
   the editor hands its device to `gfx`), egui / eframe 0.38 (the editor), egui_dock 0.23, egui_kittest 0.38, winit 0.30, kira 0.12 (without its default
   features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views
@@ -381,8 +383,8 @@ itself is still built as content on top of it. The checklist below is for that c
   test), a label in `LABELS` when the field's name doesn't say it, and its line in `REFERENCES`
   (an id), `FILES` (a file) or `NAMES` (a flag, a variable) as it holds one. Then renames in
   `refactor.rs`, and dependencies in `refs_of_*` so library export carries what it needs.
-- **New screen or window of the game:** one entry of the list in `runtime/screens.rs` (`screens!`, at the place where it is
-  to be asked for the keys): whether it is open, its update, its drawing and layer, whether plugins' keys count, and what it
+- **New screen or window of the game:** one entry of the list in `runtime/screens.rs` (`screens!`, from the topmost
+  down: its place is both when it is asked for the keys and what it lies over, a test; time stands under every one): whether it is open, its update, its drawing and layer, whether plugins' keys count, and what it
   holds back (`Rule`: the world, the running event, toasts, the HUD, Esc / M / P). The frame's update, the drawing, `modal`
   and the other questions read that list: no second list is edited (only a window of play, `InPlay`, also has its call in
   `Game::update`, among the others that hand the keys on). Then its lines in `runtime/screens_tests.rs` (how it is

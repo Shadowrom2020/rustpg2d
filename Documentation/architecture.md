@@ -794,6 +794,25 @@ made) holds `Game::put_in_place()` itself; `Game::seed(n)` seeds both kinds of r
 has then, so `RUSTPG_SEED` and a `dice::seed` before `Game::new` hold for it, and the thread goes on with others. Not a game's: the keys,
 mouse and text an autoplay injects.
 
+### Messages
+
+The game never panics on bad data: it says so and carries on. `say!(Events, "…")` (`engine/src/say.rs`) prints `[events] …` on the
+error output, as the `eprintln!` it replaced (0.45), and keeps the line in a `List` with its `Kind`, the play time and its `Place`: the map,
+the thing whose event was running (`Game::execute` notes it with `say::about`) or that the caller names (`say!(Game, at e.said_as(),
+"…")`), and the script function (`ScriptHost::call_inner`, `say::in_function`). A list keeps 400 lines; one said again within the last 16
+is counted, not kept twice, so an event that tries each frame doesn't push the rest out.
+**Whose they are:** the game's, exchanged with its look (`look::Own`), because two games in the editor must not mix theirs.
+A list in place when a game is made becomes the game's, so the runner and the Play tab put one in place before they
+read the project, and its `[defs]` lines are the game's too. Threads that load take the asker's list along (`say::carried`, `run_side_by_side`,
+`Loader::background`). Without a list in place (the editor's own messages) lines go to one of the process, `say::outside()`. `gfx` lies
+below the engine and hands its warnings over (`gfx::logging::listen`).
+**The log:** the runner opens `log.txt` beside the saves (`begin_log`, before the window: a project that can't be read is in it), and
+everything said in the process is written there line by line; a line said over and over at 1, 10, 100… times; at 4 MB it says so and
+ends (what went wrong first tells most), but a panic is always written (`say::log_panics`, a hook before the one there was). The
+editor opens none: its lines are on the terminal, the Play tab's game in *Messages* (`studio/src/playmessages.rs`, places through
+`Workspace::said_place`). A `.rpgproject` leaves the log out (`pack::dir_files`). Answers are no messages and stay prints: `status`,
+`[autoplay]`, `[perf]`, scripts' `print`, a tool's usage.
+
 ### Frame
 
 The runner (`crates/game/src/main.rs`) is a future run by `gfx::window::run`: each turn it applies
@@ -3393,7 +3412,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
 | A18 | The look, language and keys are globals of a thread | M to L | medium | now |
 | A19 | Small leaks between the layers | S | low | now |
-| A20 | Messages are printed, not kept | M | low | |
+| A20 | Messages are printed, not kept | M | low | now |
 | A21 | Three functions that are lists written as code | S to M | low | now |
 | A22 | The figure kit has no dry run | M | low | now |
 | A23 | Old names inside the formats | S | low | now |
@@ -3786,6 +3805,11 @@ game collects, and not the `[events]` or `[travel]` line that explains a silent 
 *Change:* `perf.rs` has a neighbour `say.rs`: `say!(Events, "…")` prints as today, keeps the last few hundred lines with their
 kind, and the Play tab lists them (with the place, where known). The game writes them beside its saves. *Risk:* low; the smoke run greps some lines, so the
 text stays.
+*Resolved (2026-12-26):* `say.rs` (§4, *Messages*): the engine's 223 prints, `gfx`'s 11, `editor-core`'s 29, the editor window's 10,
+`content`'s 2 and the runner's one are `say!` (in `gfx` `logging::warn!`) with the text they had; a game keeps its last 400 with kind, play time, map, thing
+and script function, also those of its loading threads; `status` counts them (`said=`), the autoplay's `said` prints them. The
+Play tab lists them (*Messages*) and the runner writes them to `log.txt` beside the saves, with a panic's message. Test `every_message_is_said`
+finds an `eprintln!` that comes back.
 
 **A21. Three functions that are lists written as code.**
 *What:* `register_api` (`script.rs`) is one function of 1,179 lines with 379 `register_fn`; the window's `word`

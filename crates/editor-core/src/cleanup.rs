@@ -168,7 +168,7 @@ impl Workspace {
         let found = match found {
             Ok(u) => u.deletable(),
             Err(e) => {
-                eprintln!("[editor] the clean-up on leaving: {e:#}");
+                rustpg_engine::say!(Editor, "the clean-up on leaving: {e:#}");
                 return None;
             }
         };

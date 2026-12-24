@@ -1,5 +1,5 @@
 # The play tests CI runs (scripts/ci/engine-tests.sh): a name a line, as `cargo test -p rustpg-engine
-# --test play -- --list` prints them. The others (239 in all on 2026-12-26) run where there is a graphics card: the
+# --test play -- --list` prints them. The others (240 in all on 2026-12-26) run where there is a graphics card: the
 # checks before merging (AGENTS.md) run every one of them.
 #
 # Why only these: on CI's software renderer the 77 there were then took 75 of the job's 107 minutes (2026-12-14). Kept

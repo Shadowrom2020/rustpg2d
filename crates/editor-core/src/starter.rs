@@ -140,7 +140,7 @@ fn locate() -> Option<(Source, String)> {
         return match read_manifest(&p) {
             Ok(m) => Some((Source::Env(p), m.version)),
             Err(e) => {
-                eprintln!("[starter] RUSTPG_STARTER_PACK: {e:#}");
+                rustpg_engine::say!(Starter, "RUSTPG_STARTER_PACK: {e:#}");
                 None
             }
         };
@@ -156,7 +156,7 @@ fn locate() -> Option<(Source, String)> {
     if let Some(installed) = installed_path() {
         match read_manifest(&installed) {
             Ok(m) => return Some((Source::Installed(installed), m.version)),
-            Err(e) => eprintln!("[starter] the installed starter library can't be used: {e:#}"),
+            Err(e) => rustpg_engine::say!(Starter, "the installed starter library can't be used: {e:#}"),
         }
     }
     let dir = Path::new(SOURCE_DIR);
@@ -185,7 +185,7 @@ fn load() -> Option<Starter> {
     match pack {
         Ok(pack) => Some(Starter { pack: Arc::new(pack), source }),
         Err(e) => {
-            eprintln!("[starter] {e:#}");
+            rustpg_engine::say!(Starter, "{e:#}");
             None
         }
     }
@@ -229,21 +229,21 @@ pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Sta
     if new {
         if let Some(s) = starter() {
             match crate::packs::install_into(&mut lib, &s.pack, crate::packs::SameId::Keep, crate::packs::CAME_WITH_EDITOR, &|_| Ok(())) {
-                Ok(said) => eprintln!("[starter] a new asset library at {}: {said}", dir.display()),
-                Err(e) => eprintln!("[starter] filling the new asset library with the starter library: {e}"),
+                Ok(said) => rustpg_engine::say!(Starter, "a new asset library at {}: {said}", dir.display()),
+                Err(e) => rustpg_engine::say!(Starter, "filling the new asset library with the starter library: {e}"),
             }
         }
     } else if whole {
         match crate::packs::forget_starter(dir) {
-            Ok(had) => eprintln!("[starter] the asset library {} was filled by a version before 0.41.0{}: the starter library is offered whole", dir.display(), if had { " (its starter record taken out)" } else { "" }),
-            Err(e) => eprintln!("[starter] {e}"),
+            Ok(had) => rustpg_engine::say!(Starter, "the asset library {} was filled by a version before 0.41.0{}: the starter library is offered whole", dir.display(), if had { " (its starter record taken out)" } else { "" }),
+            Err(e) => rustpg_engine::say!(Starter, "{e}"),
         }
         lib.save_config()?;
         OLDER.lock().unwrap_or_else(|e| e.into_inner()).insert(dir.to_path_buf());
     } else if older {
         match crate::packs::take_over_starter(dir) {
-            Ok(had) => eprintln!("[starter] the asset library {} was written by a version before 0.45.0{}", dir.display(), if had { ": its starter library is known under its present id" } else { "" }),
-            Err(e) => eprintln!("[starter] {e}"),
+            Ok(had) => rustpg_engine::say!(Starter, "the asset library {} was written by a version before 0.45.0{}", dir.display(), if had { ": its starter library is known under its present id" } else { "" }),
+            Err(e) => rustpg_engine::say!(Starter, "{e}"),
         }
         lib.save_config()?;
     }

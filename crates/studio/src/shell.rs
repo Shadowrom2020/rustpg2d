@@ -1225,6 +1225,10 @@ impl Shell {
                 Some((path, at)) => self.go_to(&Target::Script(path, at)),
                 None => self.ws.set_status(format!("That error names no place in the scripts: {}", e.lines().next().unwrap_or(""))),
             },
+            PlayAsk::Said(line) => match self.ws.said_place(&line) {
+                Some(t) => self.go_to(&t),
+                None => self.ws.set_status("That message names no place"),
+            },
             _ => {}
         }
     }
@@ -2809,6 +2813,13 @@ impl Viewer<'_> {
                             Some((path, at)) => Ask::GoTo(Target::Script(path, at)),
                             None => {
                                 self.ws.set_status(format!("That error names no place in the scripts: {}", e.lines().next().unwrap_or("")));
+                                continue;
+                            }
+                        },
+                        PlayAsk::Said(line) => match self.ws.said_place(&line) {
+                            Some(t) => Ask::GoTo(t),
+                            None => {
+                                self.ws.set_status("That message names no place");
                                 continue;
                             }
                         },

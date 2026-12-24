@@ -57,7 +57,7 @@ impl Game {
         if !sprite.tag.is_empty() {
             match self.project.db.texture(&sprite.texture).and_then(|d| d.tags.iter().find(|t| t.name == sprite.tag)) {
                 Some(t) => (sprite.first, sprite.last, sprite.fps) = (t.first, t.last.max(t.first), t.fps.max(0.1)),
-                None => eprintln!("[fx] sheet '{}' has no animation '{}'", sprite.texture, sprite.tag),
+                None => crate::say!(Fx, "sheet '{}' has no animation '{}'", sprite.texture, sprite.tag),
             }
         }
         sprite
@@ -66,7 +66,7 @@ impl Game {
     pub(super) fn spawn_fly(&mut self, sprite: FxSprite, tile: Vec2, speed_tiles: f32, function: String) {
         let sprite = self.resolve_tag(sprite);
         if !self.assets.sheets.contains_key(&sprite.texture) {
-            eprintln!("[fx] fly: unknown sprite sheet '{}'", sprite.texture);
+            crate::say!(Fx, "fly: unknown sprite sheet '{}'", sprite.texture);
         }
         let ts = self.ts();
         let origin = self.cast_origin();
@@ -91,7 +91,7 @@ impl Game {
         }
         let sprite = self.resolve_tag(sprite);
         if !self.assets.sheets.contains_key(&sprite.texture) {
-            eprintln!("[fx] effect: unknown sprite sheet '{}'", sprite.texture);
+            crate::say!(Fx, "effect: unknown sprite sheet '{}'", sprite.texture);
         }
         let pos = tile * self.ts();
         // Explosions and the like can shake the screen (a bit harder than a hit).

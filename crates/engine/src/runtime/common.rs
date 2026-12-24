@@ -15,7 +15,7 @@ impl Game {
         match self.project.db.common_event(id) {
             Some(d) => d.actions.iter().map(|a| (a.clone(), ctx.clone())).collect(),
             None => {
-                eprintln!("[events] Call common event: no common event '{id}'");
+                crate::say!(Events, "Call common event: no common event '{id}'");
                 vec![]
             }
         }

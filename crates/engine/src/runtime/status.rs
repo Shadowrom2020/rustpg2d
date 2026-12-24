@@ -51,6 +51,7 @@ impl Game {
         let mut out = Status::default();
         out.part(self.dev_status());
         out.part(self.perf.borrow_mut().report());
+        out.put("said", self.said_status());
         out.put("weather", self.weather_status());
         out.put("wind", self.wind_status());
         out.put("menu", self.menu_status());

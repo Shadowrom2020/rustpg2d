@@ -213,7 +213,7 @@ impl Workspace {
                 None => std::fs::remove_file(&*path),
             };
             if let Err(e) = res {
-                eprintln!("[editor] putting back {}: {e}", path.display());
+                rustpg_engine::say!(Editor, "putting back {}: {e}", path.display());
                 // (Nothing there and nothing to be there is no failure.)
                 if now.is_some() || bytes.is_some() {
                     failed.push(format!("{} could not be put back: {e}", path.display()));

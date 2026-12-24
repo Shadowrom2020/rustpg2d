@@ -1,5 +1,5 @@
 //! What belongs to a game and not to the thread it runs on: its [`Look`] (the skin, the fonts, the
-//! language and its units, high contrast, the text's size), its keys ([`keys::Keys`]: the player's and
+//! language and its units, high contrast, the text's size), what it said ([`say::List`]), its keys ([`keys::Keys`]: the player's and
 //! the plugins'), its dice and other random numbers, the swing of its figures' cloth and its 3D scene
 //! ([`scene3d::Own`]: *Shadows*, *Smoothing* and *Water reflections*, the meshes, what the last frame drew).
 //!
@@ -16,7 +16,7 @@ use std::rc::Rc;
 use super::{skin, text, ui, Game};
 use crate::render::{scene3d, sway};
 use crate::srd::dice;
-use crate::{dialog_codes, keys, lang};
+use crate::{dialog_codes, keys, lang, say};
 
 /// How a game looks and speaks.
 #[derive(Default)]
@@ -49,6 +49,9 @@ pub(super) struct Own {
     cloth: sway::Cloth,
     /// The 3D scene: the player's choices for it, its passes and meshes, what the last frame drew.
     scene: scene3d::Own,
+    /// What it said (`say!`), and while it is in place the list that was there before.
+    said: say::List,
+    said_outside: Option<say::List>,
     in_place: bool,
 }
 
@@ -56,13 +59,14 @@ impl Own {
     /// A new game's: a plain look and default keys (the game sets its own up while they are in place), and
     /// the random numbers of the thread from where they are now, so what was seeded before a game is made
     /// (`RUSTPG_SEED`, a test's `dice::seed`) holds for it. The thread goes on with others: the next game
-    /// made on it rolls differently.
+    /// made on it rolls differently. A list of what is said that is in place on the thread becomes the game's: it has
+    /// what was said while the game's project was read.
     pub(super) fn new() -> Rc<RefCell<Own>> {
         let dice = dice::Dice::take();
         let mut picks = gfx::rand::RandGenerator::new();
         picks.srand(dice.next_seed());
         gfx::rand::exchange(&mut picks);
-        Rc::new(RefCell::new(Own { look: Look::default(), keys: Default::default(), dice, picks, cloth: Default::default(), scene: Default::default(), in_place: false }))
+        Rc::new(RefCell::new(Own { look: Look::default(), keys: Default::default(), dice, picks, cloth: Default::default(), scene: Default::default(), said: say::here().unwrap_or_default(), said_outside: None, in_place: false }))
     }
 
     fn exchange(&mut self) {
@@ -72,6 +76,10 @@ impl Own {
         gfx::rand::exchange(&mut self.picks);
         sway::exchange(&mut self.cloth);
         scene3d::exchange(&mut self.scene);
+        if !self.in_place {
+            self.said_outside = Some(self.said.clone());
+        }
+        say::exchange(&mut self.said_outside);
         self.in_place = !self.in_place;
     }
 
@@ -103,7 +111,32 @@ impl Game {
     /// dropped. The game's own functions do it themselves; needed around code outside the game that asks
     /// for them (`lang::tr_ui`, `keys::keys_of`, `dice::seed`: the autoplay's words, tests).
     pub fn put_in_place(&self) -> InPlace {
-        Own::place(&self.own)
+        let placed = Own::place(&self.own);
+        if placed.0.is_some() {
+            self.said_list().now(self.world.play_time, &self.loaded.map.name);
+        }
+        placed
+    }
+
+    /// The list of what the game said.
+    pub(super) fn said_list(&self) -> say::List {
+        self.own.borrow().said.clone()
+    }
+
+    /// What the game said (`say!`: bad data, an event that did nothing and why), the newest last: the last
+    /// [`say::KEPT`] lines, with their kind, play time and place.
+    pub fn said(&self) -> Vec<say::Line> {
+        self.said_list().lines()
+    }
+
+    /// Forgets what the game said until now.
+    pub fn clear_said(&self) {
+        self.said_list().clear();
+    }
+
+    /// `status()`: how often each kind of message was said, of the lines kept (`events:2,travel:1`; `-`: none).
+    pub(super) fn said_status(&self) -> String {
+        self.said_list().counts()
     }
 
     /// Makes the game's random numbers repeat from here on, both kinds: the dice, and those of loot, where

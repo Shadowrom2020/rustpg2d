@@ -211,7 +211,7 @@ impl Game {
             let spot = self.loaded.map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Spawn) && z.name == spawn).map(|z| z.arrival_point(ts)).min_by(|a, b| a.distance_squared(at).total_cmp(&b.distance_squared(at)));
             match spot {
                 Some(p) => self.land_at(p),
-                None => eprintln!("[game] Drop: map '{}' has no spawn '{spawn}'", self.loaded.map.name),
+                None => crate::say!(Game, "Drop: map '{}' has no spawn '{spawn}'", self.loaded.map.name),
             }
         } else if let Some(t) = beyond {
             self.land_at(crate::grid::feet_spot(t, ts));

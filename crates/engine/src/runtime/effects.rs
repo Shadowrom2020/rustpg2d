@@ -22,7 +22,7 @@ impl Game {
         } else if let Some(i) = self.character_index(target, owner) {
             self.apply_entity_effect(i, spec);
         } else {
-            eprintln!("[events] Apply condition: no character '{target}' on this map");
+            crate::say!(Events, "Apply condition: no character '{target}' on this map");
         }
     }
 
@@ -131,7 +131,7 @@ impl Game {
                 conditions::remove(list, kind);
             }
         } else {
-            eprintln!("[events] Remove condition: no character '{target}' on this map");
+            crate::say!(Events, "Remove condition: no character '{target}' on this map");
         }
     }
 

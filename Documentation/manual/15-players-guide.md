@@ -495,3 +495,10 @@ games.
 | Linux | `~/.local/share/<game-name>/saves` (Flatpak: `~/.var/app/<app id>/data/<game-name>/saves`) |
 | Windows | `%APPDATA%\<game-name>\saves` |
 | macOS | `~/Library/Application Support/<game-name>/saves` |
+
+### When something goes wrong: the log
+
+The game writes what it finds wrong into the file `log.txt` in that folder, also when it stops with an error: the first lines say the
+game, its version and your graphics card, then each message with the time you had played and the place. Each start begins the file
+anew, so copy it before you start again, and send it along when you report a problem to the game's maker. (It may name
+folders of your computer.) A game that writes no log: chapter 17, `RUSTPG_LOG`. *(Since 0.45.)*

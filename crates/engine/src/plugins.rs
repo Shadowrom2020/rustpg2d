@@ -440,7 +440,7 @@ pub fn apply(project: &mut Project) -> Applied {
     }
     project.db.reindex();
     for w in &applied.warnings {
-        eprintln!("[plugins] {w}");
+        crate::say!(Plugins, "{w}");
     }
     applied
 }

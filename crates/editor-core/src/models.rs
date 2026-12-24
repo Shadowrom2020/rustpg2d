@@ -54,13 +54,13 @@ impl Workspace {
         if keep_mesh {
             match rustpg_engine::model::mend(&bytes) {
                 Ok((mended, said)) if !said.is_empty() => {
-                    eprintln!("[models] {rel} mended: {}", said.join("; "));
+                    rustpg_engine::say!(Models, "{rel} mended: {}", said.join("; "));
                     crate::files::write_file(&path, &mended)?;
                     rustpg_engine::sys::file_changed(&path);
                     bytes = mended;
                 }
                 Ok(_) => {}
-                Err(e) => eprintln!("[models] {rel} not looked over for mending: {e:#}"),
+                Err(e) => rustpg_engine::say!(Models, "{rel} not looked over for mending: {e:#}"),
             }
         }
         match rustpg_engine::model::compact(&bytes, keep_mesh) {
@@ -71,7 +71,7 @@ impl Workspace {
             }
             Ok(_) => Ok(bytes),
             Err(e) => {
-                eprintln!("[models] {rel} not compacted: {e:#}");
+                rustpg_engine::say!(Models, "{rel} not compacted: {e:#}");
                 Ok(bytes)
             }
         }
@@ -128,7 +128,7 @@ impl Workspace {
                     tightened += 1;
                 }
                 Ok(_) => {}
-                Err(e) => eprintln!("[models] {f} not tightened: {e:#}"),
+                Err(e) => rustpg_engine::say!(Models, "{f} not tightened: {e:#}"),
             }
         }
         // A file that names its picture beside it (shared before) while its models don't name it (a

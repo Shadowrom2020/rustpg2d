@@ -44,11 +44,11 @@ impl Game {
     pub(super) fn npc_equip_to(&mut self, i: usize, item: &str, slot: Option<EquipSlot>) -> bool {
         let db = &self.project.db;
         if let Some(why) = slot.and_then(|s| crate::hands::slot_refusal(db, s, item)) {
-            eprintln!("[game] equip: {why}");
+            crate::say!(Game, "equip: {why}");
             return false;
         }
         let Some(into) = slot.or_else(|| db.slot_of(item)) else {
-            eprintln!("[game] equip: '{item}' can't be worn or held");
+            crate::say!(Game, "equip: '{item}' can't be worn or held");
             return false;
         };
         let who = self.loaded.entities[i].who();

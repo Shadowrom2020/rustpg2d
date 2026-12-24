@@ -217,6 +217,11 @@ pub(super) struct RtEntity {
 }
 
 impl RtEntity {
+    /// Who a message is about (`say!`): its number and its name, its definition's id without one.
+    pub(super) fn said_as(&self) -> (u32, String) {
+        (self.uid, if self.name.is_empty() { self.def.clone() } else { self.name.clone() })
+    }
+
     /// An entity with nothing said about it yet but who, what and where it is ([`Game::new_rt_entity`] fills it from its
     /// definition; the hero's is this one).
     pub(super) fn bare(uid: u32, kind: EntityKind, body: Body) -> RtEntity {
@@ -459,7 +464,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let Some(d) = self.project.db.prop(&e.def) else { return false };
         let Some(idx) = d.state_index(name) else {
-            eprintln!("[game] prop '{}' has no state '{name}'", e.def);
+            crate::say!(Game, at e.said_as(), "prop '{}' has no state '{name}'", e.def);
             return false;
         };
         let solid = d.state_look(idx).1;

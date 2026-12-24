@@ -224,7 +224,7 @@ impl ActionRunner {
                 },
             }
         }
-        eprintln!("[events] action runner hit {MAX_STEPS_PER_FRAME} steps in one frame; possible event loop");
+        crate::say!(Events, "action runner hit {MAX_STEPS_PER_FRAME} steps in one frame; possible event loop");
     }
 }
 

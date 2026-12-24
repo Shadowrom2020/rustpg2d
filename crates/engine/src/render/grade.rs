@@ -31,7 +31,7 @@ impl Grade {
             match load_material(ShaderSource::Wgsl { source: SHADER }, MaterialParams { uniforms: vec![UniformDesc::new("Aspect", UniformType::Float1)], ..Default::default() }) {
                 Ok(m) => self.material = Some(m),
                 Err(e) => {
-                    eprintln!("[render] colour grade shader: {e}");
+                    crate::say!(Render, "colour grade shader: {e}");
                     self.failed = true;
                 }
             }

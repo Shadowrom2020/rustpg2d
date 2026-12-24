@@ -49,7 +49,7 @@ impl Game {
         let db = &self.project.db;
         let e = &self.loaded.entities[i];
         let weigh = |s: &crate::inventory::ItemStack| db.item(&s.item).map_or(0.0, |d| d.weight * s.count as f32);
-        e.inventory.iter().map(weigh).sum::<f32>() + e.equipment.stacks().map(weigh).sum::<f32>()
+        self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).map(weigh).sum::<f32>()
     }
 
     /// Party member `i`'s carrying capacity: its own STR and size (its stat block, a member with a class as its levels
@@ -74,7 +74,7 @@ impl Game {
             .map(|i| {
                 let e = &self.loaded.entities[i];
                 let (carried, capacity, _) = self.member_load(i);
-                let items = e.inventory.iter().chain(e.equipment.stacks()).map(|s| (s.item.clone(), s.count)).collect();
+                let items = self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).map(|s| (s.item.clone(), s.count)).collect();
                 crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity }
             })
             .collect()

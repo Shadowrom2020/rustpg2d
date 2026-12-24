@@ -142,7 +142,7 @@ impl Game {
     fn npc_may_open(&self, i: usize, d: usize) -> bool {
         match self.active_lock(d) {
             None => true,
-            Some(l) => !l.key.is_empty() && self.loaded.entities[i].inventory.iter().any(|s| s.item == l.key),
+            Some(l) => !l.key.is_empty() && self.bag_of(&self.loaded.entities[i]).iter().any(|s| s.item == l.key),
         }
     }
 

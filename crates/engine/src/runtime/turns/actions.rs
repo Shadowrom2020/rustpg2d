@@ -684,9 +684,9 @@ impl Game {
     /// Whether `who` has a hand free to grapple with: nothing in its left hand, or nothing in its right.
     pub(super) fn has_free_hand(&self, who: Who) -> bool {
         let right = match who {
-            Who::Player => self.world.hero.shape.is_none() && self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).is_some(),
-            Who::Npc(_) => self.member_shape(who).is_none() && self.who_index(who).is_some_and(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).is_some()),
-        };
+            Who::Player => self.world.hero.shape.is_none(),
+            Who::Npc(_) => self.member_shape(who).is_none(),
+        } && self.worn(who, crate::defs::EquipSlot::Weapon).is_some();
         self.offhand_item(who).is_none() || !right
     }
 
@@ -802,7 +802,7 @@ impl Game {
         let name = self.who_name(who);
         let member = who != Who::Player && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.is_some());
         if who == Who::Player || member {
-            let kit = self.carried_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(who, id).unwrap_or(0) > 0);
+            let kit = self.bag_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(who, id).unwrap_or(0) > 0);
             if let Some(kit) = kit {
                 if self.spend_charges(who, &kit, 1).is_ok() {
                     let what = self.project.db.item(&kit).map_or(kit.clone(), |d| crate::lang::tr(&d.name));
@@ -819,18 +819,10 @@ impl Game {
         }
     }
 
-    /// The items `who` carries in its bag: the hero's inventory, a character's own (a party member's bag).
-    pub(in crate::runtime) fn carried_ids(&self, who: Who) -> Vec<String> {
-        match who {
-            Who::Player => self.world.hero.inventory.item_ids(),
-            Who::Npc(_) => self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).collect()).unwrap_or_default(),
-        }
-    }
-
     /// A healing potion `who` carries, to drink or give as a Bonus Action (SRD 5.2.1, *Potion of Healing*): the hero's
     /// from the inventory, a party member's from what it carries itself (where it drinks its own from too).
     pub(in crate::runtime) fn potion_of(&self, who: Who) -> Option<String> {
-        self.carried_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
+        self.bag_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
     }
 
     /// Party member `who` uses `item` from its own bag on its turn, which the player plays (0.44; the hero's are used
@@ -844,7 +836,7 @@ impl Game {
             return Err("Not your turn");
         }
         let (action, bonus) = (c.turn.action, c.turn.bonus);
-        if !self.carried_ids(who).iter().any(|id| id == item) {
+        if !self.bag_ids(who).iter().any(|id| id == item) {
             return Err("You don't have it");
         }
         let d = self.project.db.item(item).cloned().ok_or("No such item")?;
@@ -967,16 +959,8 @@ impl Game {
     /// on a party member: one that isn't used up stays in the bag.)
     pub(in crate::runtime) fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
-        match giver {
-            _ if !consumable => {}
-            Who::Player => {
-                self.world.take_item(item, 1);
-            }
-            Who::Npc(_) => {
-                if let Some(i) = self.who_index(giver) {
-                    self.npc_give(i, item, -1);
-                }
-            }
+        if consumable {
+            self.bag_take(giver, item, 1);
         }
         self.use_magic_item_by(item, giver, target);
         let owner = match target {
@@ -1016,25 +1000,25 @@ impl Game {
                 if r.ammo.is_empty() {
                     return true;
                 }
-                self.spend_ammo(&r.ammo)
+                self.spend_ammo(who, &r.ammo)
             }
             Who::Npc(_) => match self.member_ammo_kind(who) {
-                Some((i, ammo)) => self.member_spend_ammo(i, &ammo),
+                Some(ammo) => self.spend_ammo(who, &ammo),
                 None => true,
             },
         }
     }
 
-    /// The ammunition a party member's weapon in hand shoots (its entity index with it); None for a weapon that shoots
+    /// The ammunition a party member's weapon in hand shoots ; None for a weapon that shoots
     /// none, a beast's shape, or anyone not in the party.
-    pub(in crate::runtime) fn member_ammo_kind(&self, who: Who) -> Option<(usize, String)> {
+    pub(in crate::runtime) fn member_ammo_kind(&self, who: Who) -> Option<String> {
         let i = self.who_index(who)?;
         let e = &self.loaded.entities[i];
         if e.companion.is_none() || e.shape.is_some() || self.member_shape(who).is_some() {
             return None;
         }
-        let ammo = self.project.db.item(e.equipment.item(crate::defs::EquipSlot::Weapon)?)?.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
-        (!ammo.is_empty()).then_some((i, ammo))
+        let ammo = self.project.db.item(self.worn(who, crate::defs::EquipSlot::Weapon)?)?.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
+        (!ammo.is_empty()).then_some(ammo)
     }
 
     /// The weapon in `who`'s left hand (the hero's, a character's; none in a beast's shape).
@@ -1048,8 +1032,8 @@ impl Game {
         let slot = crate::defs::EquipSlot::Offhand;
         match who {
             Who::Player if self.world.hero.shape.is_some() => None,
-            Who::Player => self.world.hero.equipment.item(slot).map(str::to_string),
-            Who::Npc(_) => self.who_index(who).and_then(|i| (self.loaded.entities[i].shape.is_none() && self.member_shape(who).is_none()).then(|| self.loaded.entities[i].equipment.item(slot)).flatten().map(str::to_string)),
+            Who::Npc(_) if self.member_shape(who).is_some() || self.who_index(who).is_none_or(|i| self.loaded.entities[i].shape.is_some()) => None,
+            _ => self.worn(who, slot).map(str::to_string),
         }
     }
 

@@ -113,7 +113,7 @@ impl Game {
     fn stroke_point(&self, i: usize, a: &Activity, facing: Facing, at: f32) -> Option<Vec2> {
         let e = &self.loaded.entities[i];
         let tool = (!a.tool.is_empty()).then_some(a.tool.as_str());
-        let gear = self.character_gear(&e.equipment, &e.carrying, tool);
+        let gear = self.character_gear(self.gear_of(e), &e.carrying, tool);
         let cell = self.model_cell_at(&e.appearance, &gear, (facing, super::paperdoll::Anim::Extra(self.activity_anim(i, a), 0)), 0, at)?;
         let p = tool.and_then(|t| cell.tips.iter().find(|(id, _)| id == t)).map_or(cell.grips[0], |(_, p)| *p);
         Some(e.body.pos + (p - cell.feet) / cell.px * self.look_size(&e.appearance))
@@ -207,7 +207,7 @@ impl Game {
             match a.kind {
                 ActivityKind::Fish => {
                     let tool = self.activity_tool(i);
-                    let gear = self.character_gear(&e.equipment, &e.carrying, tool.as_deref());
+                    let gear = self.character_gear(self.gear_of(e), &e.carrying, tool.as_deref());
                     let pose = (facing, super::paperdoll::Anim::Extra(self.activity_anim(i, &a), self.activity_frame(i).unwrap_or(0)));
                     let tip = tool.as_deref().and_then(|t| self.held_tip(&e.appearance, e.body.pos, &gear, (pose, clock), t)).unwrap_or_else(|| rod_tip(e.body.pos, facing, k));
                     let bob = e.body.pos + dir * ts * 1.7 + vec2(0.0, (clock * 2.5).sin() * 1.5 * k);

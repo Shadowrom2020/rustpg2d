@@ -1837,11 +1837,12 @@ impl Game {
                 let classed = !shaped && matches!(who, Who::Npc(uid) if self.member_class(uid).is_some());
                 let finesse = hand.is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
-                let weapon_icon = hand.and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
+                let gear = hand.map(|i| self.gear_of(&self.loaded.entities[i]));
+                let weapon_icon = gear.and_then(|g| g.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
                 let gone = self.thrown_attacks(who);
                 // (Magic Weapons, a magic or silvered weapon in its hand: through resistances to
                 // nonmagical attacks.)
-                let held = hand.and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id));
+                let held = gear.and_then(|g| g.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id));
                 let hit = if b.features.iter().any(|f| f.name.eq_ignore_ascii_case("Magic Weapons")) || held.is_some_and(|d| d.magic.is_some()) {
                     crate::srd::HitKind::Magical
                 } else if held.is_some_and(|d| d.silvered) {
@@ -1851,10 +1852,7 @@ impl Game {
                 };
                 // (Both hands free: a versatile weapon's two-handed damage, for a character whose
                 // equipment shows it: a weapon in hand, nothing in the left.)
-                let two_hands = hand.is_some_and(|i| {
-                    let eq = &self.loaded.entities[i].equipment;
-                    eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none()
-                });
+                let two_hands = gear.is_some_and(|eq| eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none());
                 let mut specs: Vec<AttackSpec> = b.attacks
                     .iter()
                     .filter(|a| !gone.contains(&a.name))
@@ -2008,7 +2006,7 @@ impl Game {
         // What makes the hit: a magic or silvered weapon, or the ammunition shot.
         let mut made_of: Vec<String> = if unarmed { Vec::new() } else { self.world.hero.equipment.item(slot).map(str::to_string).into_iter().collect() };
         if let Some(r) = w.ranged.as_ref().filter(|r| !r.ammo.is_empty() && !thrown) {
-            if let Some((ammo, ..)) = self.next_ammo(&r.ammo) {
+            if let Some((ammo, ..)) = self.next_ammo(Who::Player, &r.ammo) {
                 magic += self.item_bonus(Who::Player, &ammo);
                 made_of.push(ammo);
             }

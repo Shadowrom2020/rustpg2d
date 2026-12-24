@@ -626,7 +626,7 @@ impl Game {
                 return;
             }
             let db = &self.project.db;
-            let pick = self.loaded.entities[i].inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone()).find(|id| {
+            let pick = self.bag_ids(who).into_iter().find(|id| {
                 let (f, w) = nourishment(db, id);
                 (need_food && f > 0.0) || (need_water && w > 0.0)
             });
@@ -644,12 +644,8 @@ impl Game {
                 self.bag_take(who, &id, 1);
             }
             // (What the use leaves stays in its bag, quietly as the hero's: an empty waterskin.)
-            if !left.is_empty() {
-                let mut bag = self.member_bag(i);
-                for (item, count) in left {
-                    bag.add(&item, count);
-                }
-                self.set_member_bag(i, &bag);
+            for (item, count) in left {
+                self.bag_add(who, crate::inventory::ItemStack::new(&item, count));
             }
             let s = &mut self.world.companions[k].sheet.survival;
             s.food += f;

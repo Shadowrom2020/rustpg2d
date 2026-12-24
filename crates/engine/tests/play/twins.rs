@@ -444,10 +444,8 @@ fn things(game: &Game, who: &str) -> Vec<(&'static str, String)> {
         entry(game, "npcs", "fen:").strip_prefix("fen:").and_then(|e| e.split('|').next()).unwrap_or_default().split(',').filter(|e| !e.is_empty()).map(str::to_string).collect()
     };
     let ammo = |a: &Option<ItemStack>| a.as_ref().map_or("-".to_string(), |s| format!("{}x{}", s.item, s.count));
-    let (gear, stacks): (&rustpg_engine::state::Equipment, Vec<&ItemStack>) = if hero { (&w.hero.equipment, w.hero.inventory.slots.iter().flatten().collect()) } else {
-        let n = w.npc_items.values().flat_map(|m| m.values()).next().expect("Fenwick's things");
-        (&n.equipment, n.inventory.iter().collect())
-    };
+    let of = if hero { &w.hero } else { &w.companions[0].sheet };
+    let (gear, stacks): (_, Vec<&ItemStack>) = (&of.equipment, of.inventory.slots.iter().flatten().collect());
     // (A stack a line or all of an item in one: counted together.)
     let mut bag = std::collections::BTreeMap::new();
     for s in &stacks {
@@ -530,15 +528,13 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
     for item in ["padded-armor", "small_backpack", "wool_cloak", "quarterstaff", "arrows"] {
         give(g, item, if item == "arrows" { 3 } else { 1 });
         let said = each(g, 2, |g, _| g.item_command("use", item));
-        // (Differs: a member can't put ammunition on by using it.)
-        let differs: &[_] = if item == "arrows" { &[("said", "used", "refused: Nothing happens"), ("worn", "arrows", ""), ("ammunition", "arrowsx3", "-"), ("bag", "", "arrowsx3"), ("slots", "6/30", "7/30")] } else { &[] };
-        bags(g, &format!("{item} put on"), said, differs);
+        bags(g, &format!("{item} put on"), said, &[]);
     }
 
     // ---- a pack unpacked, a potion
     give(g, "scholars-pack", 1);
     let said = each(g, 3, |g, _| g.item_command("use", "scholars-pack"));
-    bags(g, "a pack unpacked", said, &[("worn", "arrows", ""), ("ammunition", "arrowsx3", "-"), ("bag", "", "arrowsx3"), ("slots", "13/30", "14/30")]);
+    bags(g, "a pack unpacked", said, &[]);
     each(g, 4, |g, who| {
         let _ = g.item_command("use", "potion");
         frames(g, 2);
@@ -552,17 +548,17 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
         frames(g, 30);
         String::new()
     });
-    bags(g, "a potion drunk", Default::default(), &[("worn", "arrows", ""), ("ammunition", "arrowsx3", "-"), ("bag", "", "arrowsx3"), ("slots", "13/30", "14/30")]);
+    bags(g, "a potion drunk", Default::default(), &[]);
 
     // ---- more than an ammunition stack, a stack of a kind
     give(g, "arrows", 60);
     let said = each(g, 5, |g, _| g.item_command("use", "arrows"));
-    bags(g, "sixty more arrows", said, &[("said", "used", "refused: Nothing happens"), ("worn", "arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13", "arrowsx63")]);
+    bags(g, "sixty more arrows", said, &[]);
     give(g, "bow", 1);
     let said = each(g, 6, |g, _| g.item_command("use", "bow"));
-    bags(g, "a bow for the staff", said, &[("worn", "arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13", "arrowsx63")]);
+    bags(g, "a bow for the staff", said, &[]);
 
-    // ---- a full backpack stays on (differs: a script takes a member's off, its bag then holds more than it has slots)
+    // ---- a full backpack stays on
     let said = each(g, 7, |g, who| {
         for _ in 0..40 {
             let slots = things(g, who)[3].1.clone();
@@ -577,10 +573,10 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
         frames(g, 3);
         g.status().contains("Make room first").to_string()
     });
-    bags(g, "a full backpack kept on", said, &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "29/30", "30/24")]);
+    bags(g, "a full backpack kept on", said, &[]);
     g.console_command("take_item_from(\"player\", \"club\", 40); take_item_from(\"fen\", \"club\", 40)");
     frames(g, 3);
-    bags(g, "the clubs gone", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "16/30", "17/24")]);
+    bags(g, "the clubs gone", Default::default(), &[]);
 
     // ---- handed to the other, with the charges used of a wand
     g.walk_alone("party").expect("the party walks");
@@ -599,17 +595,25 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
     let (hero, fen) = (things(g, "player"), things(g, "fen"));
     assert!(!hero[2].1.contains("wand-of") && fen[2].1.contains("wand-of-magic-missilesx1"), "the wand is Fenwick's: {fen:?}");
     assert!(hero[2].1.contains("wheatx4") && fen[2].1.contains("wheatx4"), "a sheaf each way: {hero:?} {fen:?}");
-    // (The charges used go with it.)
+    // (The charges used go with it, and stay used when the window is opened again and something is moved in it.)
+    g.console_command("open_companion(\"fen\")");
+    assert!(until(g, 30, |g| field(g, "compwin").starts_with("fen")), "his window again: {}", field(g, "compwin"));
+    for side in ["bag", "player"] {
+        let at = g.slot_screen_pos(side, slot_of(g, side, "wheat")).expect("its slot");
+        click(g, at, MouseButton::Right);
+    }
+    press(g, KeyCode::Escape);
+    let (hero, fen) = (things(g, "player"), things(g, "fen"));
     assert_eq!((before[5].1.as_str(), hero[5].1.as_str(), fen[5].1.as_str()), ("wand-of-magic-missiles:4", "", "wand-of-magic-missiles:4"), "(before, the hero's, Fenwick's)");
     g.console_command("take_item_from(\"fen\", \"wand-of-magic-missiles\", 1)");
     frames(g, 3);
-    bags(g, "things handed over", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "16/30", "17/24")]);
+    bags(g, "things handed over", Default::default(), &[]);
 
     // ---- too much to carry
     give(g, "chest", 4);
-    bags(g, "a hundred pounds more", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "17/30", "18/24")]);
+    bags(g, "a hundred pounds more", Default::default(), &[]);
     give(g, "chest", 9);
-    bags(g, "too much", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "18/30", "19/24")]);
+    bags(g, "too much", Default::default(), &[]);
     assert!(things(g, "player")[4].1.contains(':'), "over the capacity: {:?}", things(g, "player"));
     g.console_command("take_item_from(\"player\", \"chest\", 13); take_item_from(\"fen\", \"chest\", 13)");
     frames(g, 3);
@@ -635,5 +639,5 @@ fn the_hero_and_a_member_carry_and_wear_the_same_things() {
         g.turn_command("end");
         frames(g, 2);
     }
-    bags(g, "an arrow shot", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx49", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx62,small_backpackx2"), ("slots", "16/30", "17/24")]);
+    bags(g, "an arrow shot", Default::default(), &[]);
 }

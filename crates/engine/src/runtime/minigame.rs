@@ -323,7 +323,7 @@ impl Game {
         }
         // (A member walked alone: its own rod, in its hand's Tool slot or put there from its bag.)
         if let Some(i) = self.walked() {
-            if !rod.is_empty() && self.loaded.entities[i].equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
+            if !rod.is_empty() && self.gear_of(&self.loaded.entities[i]).item(EquipSlot::Tool) != Some(rod.as_str()) {
                 let name = self.item_name(&rod);
                 if self.bag_count(super::turns::Who::Npc(self.loaded.entities[i].uid), &rod) == 0 {
                     self.ui.toast(format!("You need a {name} to fish here."));
@@ -344,7 +344,7 @@ impl Game {
                 self.ui.toast(format!("You need a {name} to fish here."));
                 return;
             }
-            if self.project.db.item(&rod).and_then(|d| d.equip_slot()) != Some(EquipSlot::Tool) || !self.equip_item(&rod) {
+            if self.project.db.item(&rod).and_then(|d| d.equip_slot()) != Some(EquipSlot::Tool) || !self.equip_item(super::turns::Who::Player, &rod) {
                 self.ui.toast(format!("Put the {name} into the Tool slot to fish here."));
                 return;
             }

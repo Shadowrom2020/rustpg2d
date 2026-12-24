@@ -108,6 +108,28 @@ pub struct CharacterState {
     pub survival: crate::srd::survival::Survival,
 }
 
+impl CharacterState {
+    /// Takes up to `count` of `item` from the bag, then from what is worn; how many were taken.
+    pub fn take(&mut self, item: &str, count: u32) -> u32 {
+        let mut taken = self.inventory.remove(item, count);
+        for slot in crate::defs::EquipSlot::ALL {
+            if taken == count {
+                break;
+            }
+            let s = self.equipment.slot_mut(slot);
+            if let Some(st) = s.as_mut().filter(|st| st.item == item) {
+                let n = (count - taken).min(st.count);
+                st.count -= n;
+                taken += n;
+                if st.count == 0 {
+                    *s = None;
+                }
+            }
+        }
+        taken
+    }
+}
+
 /// The bag of a save that has none.
 fn no_bag() -> Inventory {
     Inventory::new(0)

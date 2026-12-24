@@ -12,6 +12,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::ui::{panel, ListClick, ScrollList, PAD};
+use super::turns::Who;
 use super::{skin, Game};
 use crate::defs::{ShopEntry, ShopSpec};
 use super::text::{draw_text, measure_text};
@@ -307,12 +308,7 @@ impl Game {
             ShopSide::Player => {
                 let mut rows: Vec<Row> = Vec::new();
                 let purse = self.currency_worth(&spec.currency) > 0;
-                let member_bag = self.trader_index().map(|i| self.loaded.entities[i].inventory.clone()).unwrap_or_default();
-                let bag: Vec<&crate::inventory::ItemStack> = match self.trader_index() {
-                    Some(_) => member_bag.iter().filter(|s| s.count > 0).collect(),
-                    None => self.world.hero.inventory.slots.iter().flatten().collect(),
-                };
-                for s in bag {
+                for s in self.bag(self.trader()) {
                     // (The money itself isn't for sale: the currency, any coin in a purse shop.)
                     // (Nor is a dead member's body.)
                     if s.item == spec.currency || (purse && db.item(&s.item).is_some_and(|d| d.coin_cp > 0)) || crate::state::body_of(&s.item).is_some() {
@@ -561,26 +557,22 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
     }
 
+    /// Who trades.
+    fn trader(&self) -> Who {
+        self.trader_index().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid))
+    }
+
     /// One `item` bought into the trader's bag. True when it didn't fit (nothing changed then).
     fn trader_give(&mut self, item: &str) -> bool {
-        let Some(i) = self.trader_index() else { return self.world.give_item(item, 1) > 0 };
-        let mut bag = self.member_bag(i);
-        if bag.add(item, 1) > 0 {
-            return true;
-        }
-        self.set_member_bag(i, &bag);
-        false
+        self.who_gets(self.trader(), item, 1) > 0
     }
 
     /// One `item` sold out of the trader's bag (not what it wears). False when it has none.
     fn trader_take(&mut self, item: &str) -> bool {
-        let Some(i) = self.trader_index() else { return self.world.take_item(item, 1) > 0 };
-        let mut bag = self.member_bag(i);
-        if bag.remove(item, 1) == 0 {
-            return false;
+        match self.trader() {
+            Who::Player => self.world.take_item(item, 1) > 0,
+            who => self.bag_remove(who, item, 1) > 0,
         }
-        self.set_member_bag(i, &bag);
-        true
     }
 
     /// Who of the party may trade from their bag here: the hero, then each member on its feet, standing within

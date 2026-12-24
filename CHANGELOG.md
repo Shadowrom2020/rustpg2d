@@ -18,6 +18,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - A cursed magic item curses the party member who attunes to it (a message says so) and holds it to the item until the
     curse is lifted, which also ends the attunement; until now it did so to the hero alone.
   - An item only a race may attune to (`attune_by`) is open to a party member of that race; only its class and spells counted.
+- **A party member's bag and gear follow the hero's rules** (both stand in the character's own record now):
+  - Ammunition is put on by using it or with Enter, as anything else worn.
+  - A full backpack stays on against a script's `unequip` too ("Make room first").
+  - The charges used of a wand or staff stay used in a member's bag; they came back when its window was opened again.
+  - In a fight a member's gear changes as the hero's does: on its own turn, a weapon drawn or stowed once a turn for
+    nothing, the next and a shield for its action, armor not at all ("Takes minutes").
+  - What a member puts on, and why it can't, is said as for the hero ("Equipped Longbow", "The Longbow needs both hands: Shield put away").
+  - A script's `equip` for something a member doesn't carry gives it one only when its bag has room.
+  - Things picked up in a fight, or thrown and taken back, go into a member's bag as far as it has slots; the rest stays
+    on the ground.
+  - A bag keeps the order of its slots when its window is closed.
 - **A party member's things are used with the mouse:** in a member's window a double-click on an item of its bag
   uses it or puts it on, as in the hero's inventory (a starter pack is unpacked, a potion drunk). Until now only Enter
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the

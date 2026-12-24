@@ -149,7 +149,7 @@ impl super::Game {
         let mut needs = Needs::default();
         for e in &self.loaded.entities {
             match e.kind {
-                EntityKind::Character => needs.look(db, &e.appearance, &e.equipment),
+                EntityKind::Character => needs.look(db, &e.appearance, self.gear_of(e)),
                 EntityKind::Prop => needs.prop(db, &e.def),
                 EntityKind::Item => needs.item(db, &e.def),
             }

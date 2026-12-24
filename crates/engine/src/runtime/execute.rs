@@ -381,7 +381,7 @@ impl ActionHost for Game {
                     if self.world.item_count(item) == 0 {
                         self.world.give_item(item, 1);
                     }
-                    self.equip_item_to(item, *slot);
+                    self.equip_item_to(turns::Who::Player, item, *slot);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.npc_equip_to(i, item, *slot);
                 } else {
@@ -391,7 +391,7 @@ impl ActionHost for Game {
             }
             Action::Unequip { target, slot } => {
                 if target == "player" {
-                    self.unequip(*slot, None);
+                    self.unequip(turns::Who::Player, *slot, None);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.npc_unequip(i, *slot);
                 }
@@ -408,22 +408,18 @@ impl ActionHost for Game {
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     // (A party member's bag holds what fits, as its other ways in: the rest falls at its feet; coins go
                     // into the party's purse.)
-                    let member = give && self.loaded.entities[i].companion.is_some();
-                    if member && self.world.coin_worth(item).is_some() {
-                        self.world.give_item(item, *count);
-                    } else if member {
-                        let fits = self.member_bag(i).space_for(item).min(*count);
-                        if fits > 0 {
-                            self.npc_give(i, item, fits as i64);
-                        }
-                        if fits < *count {
-                            let name = self.display_name(i);
-                            self.ui.toast(crate::lang::tr_ui("{}'s bag is full.").replacen("{}", &name, 1));
+                    let who = turns::Who::Npc(self.loaded.entities[i].uid);
+                    if !give {
+                        self.bag_remove(who, item, *count);
+                    } else if self.sheet(who).is_some() {
+                        let left = self.who_gets(who, item, *count);
+                        if left > 0 {
+                            self.say_bag_full(who);
                             let at = self.loaded.entities[i].body.pos;
-                            self.place_drop(item, *count - fits, at);
+                            self.place_drop(item, left, at);
                         }
                     } else {
-                        self.npc_give(i, item, if give { *count as i64 } else { -(*count as i64) });
+                        self.bag_add(who, crate::inventory::ItemStack::new(item, *count));
                     }
                 } else {
                     eprintln!("[events] {}: no character '{target}' on this map", action.label());

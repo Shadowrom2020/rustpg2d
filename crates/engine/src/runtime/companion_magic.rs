@@ -59,12 +59,6 @@ impl Game {
         true
     }
 
-    /// Character `i` was given `item` (*Give item to character*, `give_item_to`): a party member
-    /// learns the spell a scroll or book teaches, when its class can.
-    pub(super) fn npc_received(&mut self, i: usize, item: &str) {
-        self.companion_reads(i, item);
-    }
-
     /// Companion `i` reads `item` it now carries: it learns the spell a scroll or book teaches; a
     /// scroll that is used up when read leaves its bag. True when one was used up.
     pub(super) fn companion_reads(&mut self, i: usize, item: &str) -> bool {
@@ -79,14 +73,7 @@ impl Game {
         if self.npc_spell_list(i).contains(&spell) || !self.teach_character(i, &spell) || !consumable {
             return false;
         }
-        let e = &mut self.loaded.entities[i];
-        if let Some(k) = e.inventory.iter().position(|s| s.item == item) {
-            e.inventory[k].count -= 1;
-            if e.inventory[k].count == 0 {
-                e.inventory.remove(k);
-            }
-        }
-        self.persist_npc_items(i);
+        self.bag_remove(super::turns::Who::Npc(self.loaded.entities[i].uid), item, 1);
         true
     }
 

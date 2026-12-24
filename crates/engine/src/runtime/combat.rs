@@ -555,7 +555,7 @@ impl Game {
         let (look, gear, pose, feet) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
+                (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
             }
             None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
             None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
@@ -1010,7 +1010,7 @@ impl Game {
         let (look, gear) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None)))
+                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(self.shown_gear(e), &e.carrying, None)))
             }
             None => (self.player_appearance(), self.player_gear()),
         };
@@ -1033,7 +1033,7 @@ impl Game {
         let (look, gear, len) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None), e.strike_len)
+                (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), e.strike_len)
             }
             None => (self.player_appearance(), self.player_gear(), self.combat.strike_len),
         };
@@ -1329,7 +1329,7 @@ impl Game {
             return None;
         }
         // (The ammunition the next shot takes, else the weapon's own at 0.)
-        let (id, n) = self.next_ammo(&ammo).map_or((ammo, 0), |(id, n, _)| (id, n));
+        let (id, n) = self.next_ammo(super::turns::Who::Player, &ammo).map_or((ammo, 0), |(id, n, _)| (id, n));
         Some((db.item(&id).map(|a| a.icon.clone()), n))
     }
 

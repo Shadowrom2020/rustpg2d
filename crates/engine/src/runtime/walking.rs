@@ -17,7 +17,7 @@ use gfx::prelude::*;
 use super::input::{self, Act};
 use super::turns::Who;
 use super::{Body, Game, Mover};
-use crate::inventory::{Inventory, ItemStack};
+use crate::inventory::ItemStack;
 use crate::lang::tr_ui;
 use crate::path::TilePos;
 
@@ -284,15 +284,12 @@ impl Game {
     /// fits; returns how many didn't. Said in a toast.
     pub(super) fn member_takes(&mut self, i: usize, stack: ItemStack) -> u32 {
         let (item, count) = (stack.item.clone(), stack.count);
-        let mut bag = self.member_bag(i);
-        let left = bag.add_stack(stack);
+        let left = self.bag_add(Who::Npc(self.loaded.entities[i].uid), stack);
         if left < count {
-            self.set_member_bag(i, &bag);
             self.say_taken(i, &[(item.clone(), count - left)]);
         }
         if left > 0 {
-            let name = self.display_name(i);
-            self.ui.toast(tr_ui("{}'s bag is full.").replacen("{}", &name, 1));
+            self.say_bag_full(Who::Npc(self.loaded.entities[i].uid));
         }
         left
     }
@@ -304,34 +301,32 @@ impl Game {
             return 0;
         }
         let map = self.loaded.map.name.clone();
-        let mut bag = self.member_bag(i);
+        let who = Who::Npc(self.loaded.entities[i].uid);
         let mut taken: Vec<(String, u32)> = Vec::new();
         let mut full = false;
-        if let Some(chest) = self.world.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
-            for k in 0..chest.slots.len() {
-                let Some(s) = chest.slots[k].clone() else { continue };
-                if crate::state::body_of(&s.item).is_some() {
-                    continue;
-                }
-                let moved = Inventory::transfer(chest, k, &mut bag, None);
-                full |= moved < s.count;
-                if moved > 0 {
-                    match taken.iter_mut().find(|t| t.0 == s.item) {
-                        Some(t) => t.1 += moved,
-                        None => taken.push((s.item.clone(), moved)),
-                    }
-                }
+        for k in 0..self.container_inv(uid).map_or(0, |c| c.slots.len()) {
+            let Some(s) = self.container_inv(uid).and_then(|c| c.slots[k].clone()).filter(|s| crate::state::body_of(&s.item).is_none()) else { continue };
+            let (item, count) = (s.item.clone(), s.count);
+            let left = self.bag_add(who, s);
+            full |= left > 0;
+            if left == count {
+                continue;
+            }
+            if let Some(chest) = self.world.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
+                chest.take_from_slot(k, Some(count - left));
+            }
+            match taken.iter_mut().find(|t| t.0 == item) {
+                Some(t) => t.1 += count - left,
+                None => taken.push((item, count - left)),
             }
         }
         let n = taken.iter().map(|t| t.1).sum();
         if n > 0 {
-            self.set_member_bag(i, &bag);
             self.audio.play(&self.project.config.sfx.pickup);
             self.say_taken(i, &taken);
         }
         if full {
-            let name = self.display_name(i);
-            self.ui.toast(tr_ui("{}'s bag is full.").replacen("{}", &name, 1));
+            self.say_bag_full(Who::Npc(self.loaded.entities[i].uid));
         }
         n
     }

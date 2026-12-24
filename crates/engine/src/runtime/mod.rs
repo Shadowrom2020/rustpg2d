@@ -115,6 +115,7 @@ mod areas;
 mod detect;
 mod spawner;
 mod rolls;
+mod things;
 mod thumbs;
 mod weather;
 mod ui;

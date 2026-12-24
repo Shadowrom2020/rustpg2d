@@ -49,7 +49,7 @@ impl Game {
             self.persist(i);
         }
         // (The seeds of the one who acts: a member walked alone plants from its own bag, 0.44.)
-        let seed = self.carried_ids(self.actor()).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.crop.as_ref().is_some_and(|c| !c.stages.is_empty())));
+        let seed = self.bag_ids(self.actor()).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.crop.as_ref().is_some_and(|c| !c.stages.is_empty())));
         match seed {
             Some(seed) => {
                 self.plant(i, &seed, self.actor());

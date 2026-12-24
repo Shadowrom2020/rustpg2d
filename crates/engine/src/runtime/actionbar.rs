@@ -433,7 +433,7 @@ impl Game {
         if !need.is_empty() {
             let is = |item: &str| item == need || self.project.db.item(item).is_some_and(|d| d.srd == need);
             let members = self.loaded.entities.iter().filter(|e| e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()));
-            let has = self.world.hero.inventory.slots.iter().flatten().any(|s| is(&s.item)) || members.flat_map(|e| e.inventory.iter()).any(|s| s.count > 0 && is(&s.item));
+            let has = self.world.hero.inventory.slots.iter().flatten().any(|s| is(&s.item)) || members.flat_map(|e| self.bag_of(e)).any(|s| is(&s.item));
             if !has {
                 return Some("You need a bedroll");
             }

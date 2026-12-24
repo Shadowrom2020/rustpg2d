@@ -108,22 +108,19 @@ impl Game {
         (member.sheet.effects, member.sheet.coating, member.sheet.temp_hp) = (Vec::new(), None, 0);
         let (now, map) = (self.world.total_hours(), self.loaded.map.name.clone());
         let e = &mut self.loaded.entities[i];
-        let worn = std::mem::take(&mut e.equipment);
-        let carried = std::mem::take(&mut e.inventory);
+        // (Its things are the body's now.)
+        let things = NpcItems::unpacked(&mut member.sheet);
         let (pos, facing, def, look, fall) = (e.body.pos, e.body.facing, e.def.clone(), e.appearance.clone(), e.fall.take());
         (e.hp, e.active, e.body.moving) = (0, false, false);
         e.effects.clear();
         e.weapon = None;
-        // (Its things are the body's now, not saved as its own.)
-        if let Some(m) = self.world.npc_items.get_mut(&link.map) {
-            m.remove(&link.uid);
-        }
         let weight = self.body_weight(&def, size);
         let mut dead = DeadMember { member, def: def.clone(), shown: name.clone(), at: now, play_at: self.world.play_clock, weight, ..Default::default() };
         dead.rt = Some((map.clone(), uid));
         let shown = dead.member.name.clone();
         self.world.dead.push(dead);
         self.sync_body_defs();
+        let NpcItems { equipment: worn, inventory: carried } = things;
         let mut stacks: Vec<ItemStack> = worn.stacks().cloned().collect();
         stacks.extend(carried);
         if body && self.project.config.corpse_minutes > 0 && !map.is_empty() {
@@ -207,13 +204,14 @@ impl Game {
             let worn = worn_still(&c.worn, &held);
             return (held, worn, Some((map, vec2(c.x, c.y))));
         }
-        // Carried: the hero's bag, a member's here (saved with it), anyone's saved items, a container.
+        // Carried: the hero's bag, a member's, someone else's here (saved with it), anyone's saved items, a container.
         let mut found = self.world.hero.inventory.remove(&id, 1) > 0;
         if !found {
-            if let Some(j) = self.loaded.entities.iter().position(|e| e.inventory.iter().any(|s| s.item == id)) {
-                self.loaded.entities[j].inventory.retain(|s| s.item != id);
-                self.persist_npc_items(j);
-                found = true;
+            found = self.world.companions.iter_mut().any(|c| c.sheet.inventory.remove(&id, 1) > 0);
+        }
+        if !found {
+            if let Some(uid) = self.loaded.entities.iter().find(|e| e.things.inventory.iter().any(|s| s.item == id)).map(|e| e.uid) {
+                found = self.bag_remove(Who::Npc(uid), &id, 1) > 0;
             }
         }
         if !found {
@@ -257,7 +255,8 @@ impl Game {
         }
         things.retain(|h| h.count > 0);
         let mut member = d.member.clone();
-        self.world.npc_items.entry(member.map.clone()).or_default().insert(member.uid, NpcItems { equipment, inventory: things });
+        (member.sheet.equipment, member.sheet.inventory) = self.packed(NpcItems { equipment, inventory: things });
+        let gear = member.sheet.equipment.clone();
         member.hp = None;
         let (map, placed) = (member.map.clone(), member.uid);
         self.world.companions.push(member);
@@ -276,6 +275,7 @@ impl Game {
         // (The entity it was where it died, when that is this map: its runtime uid, so a fight it fell in has it back.)
         let old = d.rt.as_ref().filter(|(m, _)| *m == self.loaded.map.name).and_then(|(_, u)| self.loaded.entities.iter().position(|e| e.uid == *u && !e.active && e.companion.is_none()));
         super::companions::make_companion(&mut rt, &map, inst.triggers.clone(), runtime_uid);
+        self.dress_member(&mut rt, &gear);
         let uid = rt.uid;
         let body = rt.body.clone();
         rt.body.pos = self.free_spot(&body, pos, Mover::Npc(uid));
@@ -347,11 +347,7 @@ impl Game {
         let lying = self.world.corpses.get(&map).into_iter().flatten().filter(|c| !c.member.is_empty()).filter_map(|c| near(self, vec2(c.x, c.y)).map(|d| (c.member.clone(), d))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         let down = self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active && e.companion.as_ref().is_some_and(|l| l.down.is_some())).filter_map(|(i, e)| near(self, e.body.pos).map(|d| (i, d))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         let carried = || -> Option<String> {
-            let bag: Vec<&ItemStack> = match caster {
-                Who::Player => self.world.hero.inventory.slots.iter().flatten().collect(),
-                Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(Vec::new(), |e| e.inventory.iter().collect()),
-            };
-            bag.into_iter().find_map(|s| body_of(&s.item).map(str::to_string))
+            self.bag(caster).into_iter().find_map(|s| body_of(&s.item).map(str::to_string))
         };
         let say = |g: &mut Game, line: String| if g.fight.is_some() { g.fight_log(line) } else { g.ui.toast(line) };
         let body = if down.is_some() && lying.is_none() { None } else { lying.or_else(carried) };
@@ -451,7 +447,7 @@ impl Game {
                     }
                 } else if self.world.hero.inventory.count(&id) > 0 {
                     "carried>player".into()
-                } else if let Some(j) = self.loaded.entities.iter().position(|e| e.companion.is_some() && e.inventory.iter().any(|s| s.item == id)) {
+                } else if let Some(j) = self.loaded.entities.iter().position(|e| e.companion.is_some() && self.bag_of(e).iter().any(|s| s.item == id)) {
                     let e = &self.loaded.entities[j];
                     format!("carried>{}", if e.name.is_empty() { self.display_name(j) } else { e.name.clone() }.replace(' ', "_"))
                 } else if self.world.containers.values().flat_map(|m| m.values()).any(|inv| inv.count(&id) > 0) || self.world.npc_items.values().flat_map(|m| m.values()).any(|n| n.inventory.iter().any(|s| s.item == id)) {

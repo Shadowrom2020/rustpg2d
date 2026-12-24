@@ -1864,22 +1864,7 @@ impl WorldState {
             self.money -= n * w;
             return n;
         }
-        let mut taken = self.hero.inventory.remove(item, count);
-        for slot in EquipSlot::ALL {
-            if taken == count {
-                break;
-            }
-            let s = self.hero.equipment.slot_mut(slot);
-            if let Some(st) = s.as_mut().filter(|st| st.item == item) {
-                let n = (count - taken).min(st.count);
-                st.count -= n;
-                taken += n;
-                if st.count == 0 {
-                    *s = None;
-                }
-            }
-        }
-        taken
+        self.hero.take(item, count)
     }
 
     pub fn entity_state(&self, map: &str, uid: u32) -> Option<&EntityState> {

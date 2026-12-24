@@ -179,17 +179,14 @@ impl Game {
         if c.once.contains(&(who, "nick")) {
             return false;
         }
-        let right = match who {
-            Who::Player => self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-            Who::Npc(_) => self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string)),
-        };
+        let right = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string);
         right.into_iter().chain(self.offhand_item(who)).any(|id| self.mastery_for(who, &id) == Some(Mastery::Nick))
     }
 
     /// The mastery and ability modifier of the attacks of a party member with a class, from the
     /// weapon in its right hand (monsters use none).
     pub(super) fn member_mastery(&self, who: Who, specs: &mut [AttackSpec]) {
-        let Some(item) = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string)) else { return };
+        let Some(item) = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string) else { return };
         let Some(m) = self.mastery_for(who, &item) else { return };
         let Some(b) = self.who_block(who) else { return };
         for s in specs.iter_mut().filter(|s| !s.spell) {

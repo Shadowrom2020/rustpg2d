@@ -9,6 +9,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::ui::{panel, slot_grid, slot_grid_size, DragState, SlotEvent, PAD, SLOT};
+use super::turns::Who;
 use super::{skin, Game};
 use crate::defs::EquipSlot;
 use crate::inventory::{Inventory, ItemStack};
@@ -555,14 +556,14 @@ impl Game {
                 // (A weapon onto the left hand: equipping says why when it can't go there.)
                 let fits = self.slot_item(Side::Player, from.1).and_then(|id| self.project.db.slot_of(&id)).is_some_and(|s| slot_takes(target, s) || (target == EquipSlot::Offhand && s == EquipSlot::Weapon));
                 if fits {
-                    self.equip_from_slot_to(from.1, Some(target));
+                    self.equip_from_slot_to(Who::Player, from.1, Some(target));
                 } else {
                     self.ui.toast(format!("That doesn't go in the {} slot", EQUIP_SLOTS[to.1].label().to_lowercase()));
                 }
                 return;
             }
             (Side::Equip, Side::Player) => {
-                self.unequip(EQUIP_SLOTS[from.1], Some(to.1));
+                self.unequip(Who::Player, EQUIP_SLOTS[from.1], Some(to.1));
                 return;
             }
             (Side::Equip, _) | (_, Side::Equip) => return,
@@ -592,7 +593,7 @@ impl Game {
     fn use_slot_left(&mut self, i: usize) {
         let weapon = self.slot_item(Side::Player, i).and_then(|id| self.project.db.slot_of(&id)) == Some(EquipSlot::Weapon);
         if weapon {
-            self.equip_from_slot_to(i, Some(EquipSlot::Offhand));
+            self.equip_from_slot_to(Who::Player, i, Some(EquipSlot::Offhand));
         } else {
             self.use_slot(i);
         }
@@ -603,7 +604,7 @@ impl Game {
         // Equipment goes into its slot (using the clicked stack); an item with spells (a staff)
         // casts instead: it is wielded by dragging it into the hand.
         if self.project.db.slot_of(&item).is_some() && self.project.db.item(&item).is_some_and(|d| d.magic.as_ref().is_none_or(|m| m.spells.is_empty())) {
-            self.equip_from_slot(i);
+            self.equip_from_slot(Who::Player, i);
             return;
         }
         self.use_item(&item);
@@ -617,7 +618,7 @@ impl Game {
     fn activate(&mut self, side: Side, i: usize, double: bool) {
         if side == Side::Equip {
             if double {
-                self.unequip(EQUIP_SLOTS[i], None);
+                self.unequip(Who::Player, EQUIP_SLOTS[i], None);
             }
             return;
         }
@@ -758,7 +759,7 @@ impl Game {
                 let i = self.inv.sel.unwrap().1;
                 if input::act_pressed(Act::Confirm) {
                     if side == Side::Equip {
-                        self.unequip(EQUIP_SLOTS[i], None);
+                        self.unequip(Who::Player, EQUIP_SLOTS[i], None);
                     } else if self.inv.loot.is_some() {
                         self.activate(side, i, false);
                     } else {
@@ -820,7 +821,7 @@ impl Game {
                 self.inv.sel = Some((side, i));
                 match (self.inv.loot.is_some(), side) {
                     (_, Side::Equip) => {
-                        self.unequip(EQUIP_SLOTS[i], None);
+                        self.unequip(Who::Player, EQUIP_SLOTS[i], None);
                     }
                     (true, _) => {
                         self.move_between(side, i, Some(1));

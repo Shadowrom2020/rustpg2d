@@ -6,7 +6,6 @@
 
 use crate::classes::{BonusTo, ClassTraits, FeatureEffect};
 use crate::defs::{EquipSlot, ItemDef};
-use crate::inventory::ItemStack;
 use crate::skills::{SpellDef, SpellRange};
 use crate::srd::magic_items::{ItemSpell, MAX_ATTUNED};
 use crate::srd::Ability;
@@ -31,13 +30,6 @@ const WORKING: [EquipSlot; 13] = [
     EquipSlot::Ring2,
 ];
 
-/// Where a stack of a character's items is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum StackAt {
-    Equip(EquipSlot),
-    Bag(usize),
-}
-
 /// A spell an item casts, as the Cast window offers it.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::runtime) struct ItemCast {
@@ -61,17 +53,10 @@ impl Game {
         self.sheet(who).is_some_and(|s| s.attuned.iter().any(|a| a == item))
     }
 
-    fn equipment_of(&self, who: Who) -> Option<&crate::state::Equipment> {
-        match who {
-            Who::Player => Some(&self.world.hero.equipment),
-            Who::Npc(_) => self.who_index(who).map(|i| &self.loaded.entities[i].equipment),
-        }
-    }
-
     /// The magic items working for `who`: equipped (a weapon in hand, armor, rings…), attuned
     /// when they need it.
     pub(super) fn magic_in_effect(&self, who: Who) -> Vec<&ItemDef> {
-        let Some(eq) = self.equipment_of(who) else { return Vec::new() };
+        let Some(eq) = self.gear(who) else { return Vec::new() };
         let attuned = self.attuned_of(who);
         WORKING
             .iter()
@@ -181,7 +166,7 @@ impl Game {
         if self.is_attuned(who, item) {
             return Err("Already attuned");
         }
-        if self.charged_stacks(who, item).is_empty() {
+        if self.carried_count(who, item) == 0 {
             return Err("You don't have it");
         }
         if self.fight.is_some() {
@@ -245,58 +230,10 @@ impl Game {
 
     // ------------------------------------------------------------------ charges
 
-    /// The stacks of `item` `who` has (worn first, then the bag) with their charges left.
-    fn charged_stacks(&self, who: Who, item: &str) -> Vec<(StackAt, u32)> {
-        let max = self.project.db.item(item).map_or(0, |d| d.max_charges());
-        let mut out = Vec::new();
-        let left = |s: &ItemStack| max.saturating_sub(s.spent);
-        if let Some(eq) = self.equipment_of(who) {
-            for slot in EquipSlot::ALL {
-                if let Some(s) = eq.get(slot).filter(|s| s.item == item) {
-                    out.push((StackAt::Equip(slot), left(s)));
-                }
-            }
-        }
-        match who {
-            Who::Player => {
-                for (k, s) in self.world.hero.inventory.slots.iter().enumerate() {
-                    if let Some(s) = s.as_ref().filter(|s| s.item == item) {
-                        out.push((StackAt::Bag(k), left(s)));
-                    }
-                }
-            }
-            Who::Npc(_) => {
-                if let Some(i) = self.who_index(who) {
-                    for (k, s) in self.loaded.entities[i].inventory.iter().enumerate().filter(|(_, s)| s.item == item) {
-                        out.push((StackAt::Bag(k), left(s)));
-                    }
-                }
-            }
-        }
-        out
-    }
-
     /// The most charges left on one of `who`'s stacks of `item` (None: it has none / no charges).
     pub(super) fn charges_left(&self, who: Who, item: &str) -> Option<u32> {
-        if self.project.db.item(item).is_none_or(|d| d.max_charges() == 0) {
-            return None;
-        }
-        self.charged_stacks(who, item).into_iter().map(|s| s.1).max()
-    }
-
-    fn stack_mut(&mut self, who: Who, at: StackAt) -> Option<&mut ItemStack> {
-        match (who, at) {
-            (Who::Player, StackAt::Equip(s)) => self.world.hero.equipment.slot_mut(s).as_mut(),
-            (Who::Player, StackAt::Bag(k)) => self.world.hero.inventory.slots.get_mut(k)?.as_mut(),
-            (Who::Npc(_), at) => {
-                let i = self.who_index(who)?;
-                let e = &mut self.loaded.entities[i];
-                match at {
-                    StackAt::Equip(s) => e.equipment.slot_mut(s).as_mut(),
-                    StackAt::Bag(k) => e.inventory.get_mut(k),
-                }
-            }
-        }
+        let max = self.project.db.item(item).map(|d| d.max_charges()).filter(|n| *n > 0)?;
+        self.gear(who)?.stacks().chain(self.bag(who)).filter(|s| s.item == item).map(|s| max.saturating_sub(s.spent)).max()
     }
 
     /// Spends `n` charges of `who`'s `item` (the stack with the most left). The last charge of
@@ -304,88 +241,43 @@ impl Game {
     pub(super) fn spend_charges(&mut self, who: Who, item: &str, n: u32) -> Result<(), &'static str> {
         let Some(d) = self.project.db.item(item).cloned() else { return Err("No such item") };
         let max = d.max_charges();
-        let Some((at, left)) = self.charged_stacks(who, item).into_iter().max_by_key(|s| s.1) else { return Err("You don't have it") };
+        let Some(s) = self.all_stacks_mut(who).into_iter().filter(|s| s.item == item).max_by_key(|s| max.saturating_sub(s.spent)) else { return Err("You don't have it") };
+        let left = max.saturating_sub(s.spent);
         if left < n {
             return Err("No charges left");
         }
-        if let Some(s) = self.stack_mut(who, at) {
-            s.spent = (s.spent + n).min(max);
+        s.spent = (s.spent + n).min(max);
+        let crumbles = left == n && d.magic.as_ref().is_some_and(|m| m.destroy_on_last) && crate::srd::dice::die(20) == 1;
+        // (A plain item's last use, a healer's kit's, uses it up.)
+        if crumbles || (left == n && d.magic.is_none() && d.uses > 0) {
+            s.count = s.count.saturating_sub(1);
+            self.drop_empty(who);
         }
-        if left == n && d.magic.as_ref().is_some_and(|m| m.destroy_on_last) && crate::srd::dice::die(20) == 1 {
-            self.destroy_stack(who, at);
+        if crumbles {
             self.ui.toast(crate::lang::tr_ui("The {} crumbles to dust").replacen("{}", &crate::lang::tr(&d.name), 1));
-        } else if left == n && d.magic.is_none() && d.uses > 0 {
-            // A plain item's last use (a healer's kit) uses it up.
-            self.destroy_stack(who, at);
         }
-        if let Some(i) = self.who_index(who) {
-            self.persist_npc_items(i);
-        }
+        self.things_changed(who);
         Ok(())
-    }
-
-    fn destroy_stack(&mut self, who: Who, at: StackAt) {
-        match (who, at) {
-            (Who::Player, StackAt::Equip(s)) => *self.world.hero.equipment.slot_mut(s) = None,
-            (Who::Player, StackAt::Bag(k)) => {
-                self.world.hero.inventory.take_from_slot(k, Some(1));
-            }
-            (Who::Npc(_), at) => {
-                let Some(i) = self.who_index(who) else { return };
-                let e = &mut self.loaded.entities[i];
-                match at {
-                    StackAt::Equip(s) => *e.equipment.slot_mut(s) = None,
-                    StackAt::Bag(k) => {
-                        if k < e.inventory.len() {
-                            e.inventory.remove(k);
-                        }
-                    }
-                }
-                crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-            }
-        }
     }
 
     /// Sets the charges left on the hero's first stack of `item` (scripts, the console).
     pub(super) fn set_charges(&mut self, item: &str, left: u32) -> bool {
         let max = self.project.db.item(item).map_or(0, |d| d.max_charges());
-        let Some((at, _)) = self.charged_stacks(Who::Player, item).into_iter().next() else { return false };
-        if let Some(s) = self.stack_mut(Who::Player, at) {
-            s.spent = max.saturating_sub(left.min(max));
-            return true;
-        }
-        false
+        let Some(s) = self.all_stacks_mut(Who::Player).into_iter().find(|s| s.item == item) else { return false };
+        s.spent = max.saturating_sub(left.min(max));
+        true
     }
 
-    /// Dawn: every charged item the hero and the party here carry regains its charges.
+    /// Dawn: every charged item the hero and the party members carry regains its charges.
     pub(super) fn recharge_items(&mut self) {
         let db = &self.project.db;
-        let regain = |s: &mut ItemStack| {
-            if s.spent == 0 {
-                return;
+        let members = self.world.companions.iter_mut().map(|c| &mut c.sheet);
+        for sheet in std::iter::once(&mut self.world.hero).chain(members) {
+            for s in sheet.equipment.stacks_mut().chain(sheet.inventory.slots.iter_mut().flatten()).filter(|s| s.spent > 0) {
+                if let Some(m) = db.item(&s.item).and_then(|d| d.magic.as_ref()) {
+                    s.spent = m.recharged(s.spent, |dice| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0) as u32).unwrap_or(0));
+                }
             }
-            if let Some(m) = db.item(&s.item).and_then(|d| d.magic.as_ref()) {
-                s.spent = m.recharged(s.spent, |dice| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0) as u32).unwrap_or(0));
-            }
-        };
-        for s in self.world.hero.equipment.stacks_mut() {
-            regain(s);
-        }
-        for s in self.world.hero.inventory.slots.iter_mut().flatten() {
-            regain(s);
-        }
-        let members: Vec<usize> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].companion.is_some()).collect();
-        for &i in &members {
-            let e = &mut self.loaded.entities[i];
-            for s in e.equipment.stacks_mut() {
-                regain(s);
-            }
-            for s in e.inventory.iter_mut() {
-                regain(s);
-            }
-        }
-        for i in members {
-            self.persist_npc_items(i);
         }
     }
 
@@ -450,13 +342,10 @@ impl Game {
     /// (a wand is held to use it: drawn as the action).
     pub(super) fn item_casts(&self, who: Who) -> Vec<(ItemCast, Option<&'static str>)> {
         let mut ids: Vec<String> = Vec::new();
-        if let Some(eq) = self.equipment_of(who) {
+        if let Some(eq) = self.gear(who) {
             ids.extend(EquipSlot::ALL.iter().filter_map(|s| eq.item(*s).map(str::to_string)));
         }
-        match who {
-            Who::Player => ids.extend(self.world.hero.inventory.item_ids()),
-            Who::Npc(_) => ids.extend(self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().map(|s| s.item.clone()).collect::<Vec<_>>()).unwrap_or_default()),
-        }
+        ids.extend(self.bag_ids(who));
         let mut seen = Vec::new();
         let attuned = self.attuned_of(who);
         let mut out = Vec::new();
@@ -628,7 +517,7 @@ impl Game {
                 Err(why) => why.into(),
             },
             "unattune" => if self.end_attunement(Who::Player, item) { "ok".into() } else { "not attuned".into() },
-            "equip" => if self.equip_item(item) { "ok".into() } else { "can't".into() },
+            "equip" => if self.equip_item(Who::Player, item) { "ok".into() } else { "can't".into() },
             _ => {
                 let (before, toasts) = (self.use_trace(), self.ui.toast_count());
                 // (A party member who acts uses its own bag's, 0.44.)
@@ -657,7 +546,7 @@ impl Game {
     /// What using an item can change, as text (autoplay's `use` compares it): the saved game, an event begun, a question
     /// asked (whom to heal, where to aim), the turn's actions.
     fn use_trace(&self) -> String {
-        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| format!("{:?}{:?}{:?}{}", e.inventory, e.equipment, e.coating, e.hp)).collect();
+        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| format!("{:?}{}", e.coating, e.hp)).collect();
         let turn = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus, c.menu.is_some(), c.aim.clone(), c.log.len()));
         format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.runner.busy(), self.heal_picking(), self.seat.is_some())
     }
@@ -671,16 +560,9 @@ impl Game {
 
     /// `charges=` for status: item:left/max of the hero's charged items.
     pub(super) fn charges_status(&self) -> String {
-        let mut ids: Vec<String> = self.world.hero.equipment.stacks().map(|s| s.item.clone()).chain(self.world.hero.inventory.item_ids()).collect();
-        ids.dedup();
-        let mut seen = Vec::new();
-        let v: Vec<String> = ids
+        let v: Vec<String> = self
+            .carried_all(Who::Player)
             .into_iter()
-            .filter(|id| {
-                let new = !seen.contains(id);
-                seen.push(id.clone());
-                new
-            })
             .filter_map(|id| {
                 let max = self.project.db.item(&id)?.max_charges();
                 (max > 0).then(|| format!("{id}:{}/{max}", self.charges_left(Who::Player, &id).unwrap_or(0)))

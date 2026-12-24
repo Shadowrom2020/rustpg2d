@@ -134,14 +134,14 @@ impl Game {
         }
         let (armor, weapon, shield) = starting_wear(&self.project.db, &items);
         if let Some(a) = armor.filter(|_| self.world.hero.equipment.item(EquipSlot::Body).is_none()) {
-            self.equip_item(&a);
+            self.equip_item(super::turns::Who::Player, &a);
         }
         if let Some(w) = weapon.filter(|_| self.world.hero.equipment.item(EquipSlot::Weapon).is_none()) {
-            self.equip_item(&w);
+            self.equip_item(super::turns::Who::Player, &w);
         }
         if let Some(s) = shield.filter(|_| self.world.hero.equipment.item(EquipSlot::Offhand).is_none()) {
             if !self.two_handed_equipped() {
-                self.equip_item(&s);
+                self.equip_item(super::turns::Who::Player, &s);
             }
         }
     }

@@ -741,10 +741,7 @@ impl Game {
         if !self.project.db.items.iter().any(|d| FOCUS.contains(&d.srd.as_str())) {
             return true;
         }
-        match who {
-            Who::Player => self.world.hero.inventory.slots.iter().flatten().any(|s| is_focus(&s.item)) || crate::defs::EquipSlot::ALL.iter().any(|s| self.world.hero.equipment.item(*s).is_some_and(is_focus)),
-            Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).is_some_and(|e| e.inventory.iter().any(|s| is_focus(&s.item)) || crate::defs::EquipSlot::ALL.iter().any(|s| e.equipment.item(*s).is_some_and(is_focus))),
-        }
+        self.carried_all(who).iter().any(|id| is_focus(id))
     }
 
     /// Whether a caster can cast `id` at all now (a slot left; a cantrip it knows).
@@ -1353,11 +1350,7 @@ impl Game {
         if self.monster_casting(who).is_some() {
             return true;
         }
-        let n = match who {
-            Who::Player => self.world.hero.inventory.count(&c.item),
-            w => self.who_index(w).map_or(0, |i| self.loaded.entities[i].inventory.iter().filter(|s| s.item == c.item).map(|s| s.count).sum()),
-        };
-        n >= c.count
+        self.bag_count(who, &c.item) >= c.count
     }
 
     /// Casting spell `d` uses up its costly component.
@@ -1366,21 +1359,6 @@ impl Game {
         if self.monster_casting(who).is_some() {
             return;
         }
-        match who {
-            Who::Player => {
-                self.world.hero.inventory.remove(&c.item, c.count);
-            }
-            w => {
-                if let Some(i) = self.who_index(w) {
-                    let mut left = c.count;
-                    for s in self.loaded.entities[i].inventory.iter_mut().filter(|s| s.item == c.item) {
-                        let n = s.count.min(left);
-                        s.count -= n;
-                        left -= n;
-                    }
-                    self.loaded.entities[i].inventory.retain(|s| s.count > 0);
-                }
-            }
-        }
+        self.bag_remove(who, &c.item, c.count);
     }
 }

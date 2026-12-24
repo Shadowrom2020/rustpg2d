@@ -20,6 +20,7 @@ use super::skin;
 
 use super::input::{self, Act};
 use super::ui::{panel, slot_grid, DragState, SlotEvent, PAD, SLOT};
+use super::turns::Who;
 use super::Game;
 use crate::defs::EquipSlot;
 use crate::inventory::{Inventory, ItemStack};
@@ -71,33 +72,14 @@ pub(super) enum Pane {
     Player,
 }
 
-/// Another party member whose bag the right-hand panel shows instead of the hero's inventory.
-struct Other {
-    /// Its runtime entity uid.
-    uid: u32,
-    /// Its carried items as slots (written back to it after every change, as the window's own member's).
-    bag: Inventory,
-}
-
 /// The open companion window.
 pub(super) struct CompanionWin {
     /// The companion (runtime entity uid).
     uid: u32,
-    /// Its carried items as slots (written back to the entity after every change).
-    bag: Inventory,
     sel: (Pane, usize),
     drag: DragState<Pane>,
     /// The right-hand panel shows this member's bag (None: the hero's inventory).
-    other: Option<Other>,
-}
-
-/// The window's own member's bag and the right-hand panel's inventory (the hero's, or the other member's bag).
-fn sides<'a>(w: &'a mut CompanionWin, hero: &'a mut Inventory) -> (&'a mut Inventory, &'a mut Inventory) {
-    let right = match &mut w.other {
-        Some(o) => &mut o.bag,
-        None => hero,
-    };
-    (&mut w.bag, right)
+    other: Option<u32>,
 }
 
 struct Layout {
@@ -139,48 +121,32 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
     }
 
-    /// Opens the window for companion `i` (`Action::OpenCompanion`, HUD row, orders menu).
+    /// Opens the window for companion `i` (`Action::OpenCompanion`, HUD row, orders menu); not for a summoned creature,
+    /// which has no bag of its own.
     pub(super) fn open_companion_window(&mut self, i: usize) {
-        let e = &self.loaded.entities[i];
-        if e.companion.is_none() {
+        let uid = self.loaded.entities[i].uid;
+        if self.member_of_uid(uid).is_none() {
             return;
         }
-        let (uid, bag) = (e.uid, self.member_bag(i));
         self.inv.close();
-        self.comp_win = Some(CompanionWin { uid, bag, sel: (Pane::Bag, 0), drag: DragState::default(), other: None });
+        self.comp_win = Some(CompanionWin { uid, sel: (Pane::Bag, 0), drag: DragState::default(), other: None });
         self.audio.play(&self.project.config.sfx.open_container);
     }
-
 
     /// Whether companion `i` may wear gear (`CharacterDef::gear_locked`).
     fn wears_gear(&self, i: usize) -> bool {
         !self.project.db.character(&self.loaded.entities[i].def).is_some_and(|d| d.gear_locked)
     }
 
-    /// Party member `i`'s carried items as the window's slots.
-    pub(super) fn member_bag(&self, i: usize) -> Inventory {
-        let e = &self.loaded.entities[i];
-        // (Its size, or more when it carries more than that: nothing is lost.)
-        let mut bag = Inventory::new(self.bag_size(i).max(Self::slots_for(&self.world.hero.inventory, &e.inventory)));
-        bag.set_limits(self.world.hero.inventory.limits());
-        for s in &e.inventory {
-            bag.add(&s.item, s.count);
-        }
-        bag
-    }
-
     /// The entity index of the other member whose bag the right-hand panel shows (None: the hero's inventory there).
     fn other_index(&self) -> Option<usize> {
-        let uid = self.comp_win.as_ref()?.other.as_ref()?.uid;
+        let uid = self.comp_win.as_ref()?.other?;
         self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
     }
 
-    /// The inventory the right-hand panel shows.
-    fn right_inv(&self) -> Option<&Inventory> {
-        Some(match &self.comp_win.as_ref()?.other {
-            Some(o) => &o.bag,
-            None => &self.world.hero.inventory,
-        })
+    /// Whose bags the window shows: the member's own, and on the right the hero's or another member's.
+    fn comp_whose(&self) -> Option<(Who, Who)> {
+        self.comp_win.as_ref().map(|w| (Who::Npc(w.uid), w.other.map_or(Who::Player, Who::Npc)))
     }
 
     /// Whose bag the right-hand panel may show: the hero (None), then every other party member on this map but the
@@ -201,9 +167,8 @@ impl Game {
 
     /// The right-hand panel shows `who`'s bag (a member's runtime uid), or the hero's inventory (None).
     fn show_right(&mut self, who: Option<u32>) {
-        let other = who.and_then(|uid| self.loaded.entities.iter().position(|e| e.uid == uid)).map(|j| Other { uid: self.loaded.entities[j].uid, bag: self.member_bag(j) });
         if let Some(w) = self.comp_win.as_mut() {
-            w.other = other;
+            w.other = who;
             w.sel = (Pane::Player, 0);
         }
     }
@@ -220,246 +185,47 @@ impl Game {
         self.comp_layout().tabs.iter().find(|(who, _)| *who == want).map(|(_, r)| r.center())
     }
 
-    /// Writes the window's bags back to their members (saved) and updates their fighting values.
-    fn store_bag(&mut self, i: usize) {
-        self.write_bag(i, false);
-        if let Some(j) = self.other_index() {
-            self.write_bag(j, true);
-        }
-    }
-
-    /// Puts what `bag` holds into party member `i`'s own bag (saved; what it wears and holds counted again); a scroll or
-    /// spell book it didn't carry before teaches it, as one handed over in its window does (`walking.rs`: what a member
-    /// walked alone takes).
-    pub(super) fn set_member_bag(&mut self, i: usize, bag: &Inventory) {
-        let mut list: Vec<ItemStack> = Vec::new();
-        for s in bag.slots.iter().flatten() {
-            match list.iter_mut().find(|x| x.item == s.item) {
-                Some(x) => x.count += s.count,
-                None => list.push(s.clone()),
-            }
-        }
-        let had = |item: &str| self.loaded.entities[i].inventory.iter().filter(|s| s.item == item).map(|s| s.count).sum::<u32>();
-        let gained: Vec<String> = list.iter().filter(|s| s.count > had(&s.item)).map(|s| s.item.clone()).collect();
-        self.loaded.entities[i].inventory = list;
-        super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-        self.persist_npc_items(i);
-        for item in gained {
-            self.companion_reads(i, &item);
-        }
-    }
-
-    /// Writes the window's own member's bag (or, `other`, the right-hand panel's member's) back to member `i`.
-    fn write_bag(&mut self, i: usize, other: bool) {
-        let Some(w) = &self.comp_win else { return };
-        let inv = match (&w.other, other) {
-            (_, false) => &w.bag,
-            (Some(o), true) => &o.bag,
-            (None, true) => return,
-        };
-        let mut list: Vec<ItemStack> = Vec::new();
-        for s in inv.slots.iter().flatten() {
-            match list.iter_mut().find(|x| x.item == s.item) {
-                Some(x) => x.count += s.count,
-                None => list.push(s.clone()),
-            }
-        }
-        // Items it didn't carry before (handed over now): a scroll or spell book teaches it.
-        let had = |item: &str| self.loaded.entities[i].inventory.iter().filter(|s| s.item == item).map(|s| s.count).sum::<u32>();
-        let gained: Vec<String> = list.iter().filter(|s| s.count > had(&s.item)).map(|s| s.item.clone()).collect();
-        self.loaded.entities[i].inventory = list;
-        super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-        self.persist_npc_items(i);
-        for item in gained {
-            // (A scroll that is used up leaves the bag the window shows too.)
-            if self.companion_reads(i, &item) {
-                if let Some(w) = self.comp_win.as_mut() {
-                    match (&mut w.other, other) {
-                        (_, false) => w.bag.remove(&item, 1),
-                        (Some(o), true) => o.bag.remove(&item, 1),
-                        (None, true) => 0,
-                    };
-                }
-            }
-        }
-    }
-
     fn pane_stack(&self, pane: Pane, k: usize) -> Option<ItemStack> {
-        let i = self.comp_index()?;
+        let (me, right) = self.comp_whose()?;
         match pane {
-            Pane::Gear => self.loaded.entities[i].equipment.get(*GEAR.get(k)?).cloned(),
-            Pane::Bag => self.comp_win.as_ref()?.bag.slots.get(k).cloned().flatten(),
-            Pane::Player => self.right_inv()?.slots.get(k).cloned().flatten(),
+            Pane::Gear => self.gear(me)?.get(*GEAR.get(k)?).cloned(),
+            Pane::Bag => self.bag_slots(me)?.slots.get(k).cloned().flatten(),
+            Pane::Player => self.bag_slots(right)?.slots.get(k).cloned().flatten(),
         }
     }
 
     /// Moves `count` (None = all) of a stack between the bag and the right-hand panel (the hero's inventory, or the
     /// other member's bag shown there).
     fn comp_move(&mut self, from: Pane, k: usize, count: Option<u32>) {
-        let Some(i) = self.comp_index() else { return };
-        if from == Pane::Gear {
-            self.comp_unequip(k, Pane::Bag, None);
-            return;
+        let Some((me, right)) = self.comp_whose().filter(|_| self.pane_stack(from, k).is_some()) else { return };
+        let (src, dst) = if from == Pane::Bag { (me, right) } else { (right, me) };
+        match self.between_bags(src, dst, |a, b| Inventory::transfer(a, k, b, count)) {
+            Some(0) => self.say_bag_full(dst),
+            Some(_) => self.audio.play(&self.project.config.sfx.pickup),
+            None => {}
         }
-        let Some(w) = self.comp_win.as_mut() else { return };
-        let right_full = if w.other.is_some() { "Their bag is full" } else { "Inventory full" };
-        let (bag, right) = sides(w, &mut self.world.hero.inventory);
-        let (src, dst) = if from == Pane::Bag { (bag, right) } else { (right, bag) };
-        let had = src.slots.get(k).is_some_and(|s| s.is_some());
-        let moved = Inventory::transfer(src, k, dst, count);
-        if had && moved == 0 {
-            self.ui.toast(if from == Pane::Bag { right_full.into() } else { "Their bag is full".into() });
-        } else if had {
-            self.audio.play(&self.project.config.sfx.pickup);
-        }
-        self.store_bag(i);
     }
 
-    /// Puts the item of `pane` slot `k` on the companion (into the slot it belongs in; a light
-    /// weapon into the left hand when `left`); what it wore there goes into its bag (or back to the
-    /// player when the bag is full), and so does what the other hand held when both are needed.
+    /// Puts the item of `pane` slot `k` on the member (into the slot it belongs in; a light weapon into the left hand when
+    /// `left`); what it wore there goes into its bag.
     fn comp_equip(&mut self, pane: Pane, k: usize, left: bool) {
-        let Some(i) = self.comp_index() else { return };
-        self.comp_keeping_room(i, |g| g.comp_equip_now(pane, k, left));
-    }
-
-    /// Runs a change of the window's member's gear; when the backpack it wears changed, its bag takes the backpack's
-    /// size, and a change that would leave things nowhere (a backpack taken off while its slots hold things) is undone,
-    /// as the hero's inventory does (`Game::keeping_room`).
-    fn comp_keeping_room(&mut self, i: usize, change: impl FnOnce(&mut Self)) {
-        let before_back = self.loaded.entities[i].equipment.item(EquipSlot::Back).map(str::to_string);
-        let snap = (self.comp_win.as_ref().map(|w| (w.bag.clone(), w.other.as_ref().map(|o| o.bag.clone()))), self.world.hero.inventory.clone(), self.loaded.entities[i].equipment.clone());
-        change(self);
-        let Some(i) = self.comp_index() else { return };
-        if self.loaded.entities[i].equipment.item(EquipSlot::Back).map(str::to_string) == before_back {
-            return;
-        }
-        let cap = self.bag_size(i);
-        let Some(w) = self.comp_win.as_mut() else { return };
-        match w.bag.packed_to(cap) {
-            Some(packed) => w.bag = packed,
-            None => {
-                if let Some((bag, other)) = snap.0 {
-                    w.bag = bag;
-                    if let (Some(o), Some(ob)) = (w.other.as_mut(), other) {
-                        o.bag = ob;
-                    }
-                }
-                self.world.hero.inventory = snap.1;
-                self.loaded.entities[i].equipment = snap.2;
-                self.ui.toast(crate::lang::tr_ui(super::member_use::MAKE_ROOM).into_owned());
-            }
-        }
-        self.store_bag(i);
-    }
-
-    fn comp_equip_now(&mut self, pane: Pane, k: usize, left: bool) {
-        let Some(i) = self.comp_index() else { return };
-        let Some(stack) = self.pane_stack(pane, k) else { return };
-        let Some(d) = self.project.db.item(&stack.item) else { return };
-        let Some(mut slot) = self.project.db.slot_of(&stack.item) else {
+        let Some((me, right)) = self.comp_whose() else { return };
+        if self.pane_stack(pane, k).is_some_and(|s| self.project.db.slot_of(&s.item).is_none()) {
             self.ui.toast("That can't be worn or held.".into());
             return;
+        }
+        let target = left.then_some(EquipSlot::Offhand);
+        match pane {
+            Pane::Bag => self.equip_from_slot_to(me, k, target),
+            Pane::Player => self.wear_from(me, right, k, target),
+            Pane::Gear => false,
         };
-        if left && slot == EquipSlot::Weapon {
-            if let Some(why) = crate::hands::left_hand_refusal(d) {
-                let toast = why.replace("{}", &d.name);
-                self.ui.toast(toast);
-                return;
-            }
-            slot = EquipSlot::Offhand;
-        }
-        if !self.wears_gear(i) {
-            let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
-            self.ui.toast(format!("{name} can't wear gear."));
-            return;
-        }
-        // A two-handed weapon and something in the left hand don't go together: the other one
-        // goes into its bag first.
-        if let Some(other) = crate::hands::hand_conflict(&self.project.db, &self.loaded.entities[i].equipment, &stack.item, slot) {
-            if let Some(k) = GEAR.iter().position(|s| *s == other) {
-                self.comp_unequip(k, Pane::Bag, None);
-            }
-            if self.loaded.entities[i].equipment.get(other).is_some() {
-                return;
-            }
-        }
-        let Some(w) = self.comp_win.as_mut() else { return };
-        // (Ammunition goes in whole stacks: onto the same kind already in the slot, as much as fits.)
-        let ammo = slot == EquipSlot::Ammo;
-        let worn_ammo = self.loaded.entities[i].equipment.ammo.clone().filter(|q| ammo && q.item == stack.item && q.spent == stack.spent);
-        let count = match &worn_ammo {
-            Some(q) => Some(self.project.db.item(&stack.item).map_or(1, |d| d.max_stack.max(1)).saturating_sub(q.count).min(stack.count)),
-            None if ammo => None,
-            None => Some(1),
-        };
-        if count == Some(0) {
-            return;
-        }
-        let taken = match pane {
-            Pane::Bag => w.bag.take_from_slot(k, count),
-            Pane::Player => sides(w, &mut self.world.hero.inventory).1.take_from_slot(k, count),
-            Pane::Gear => None,
-        };
-        let Some(one) = taken else { return };
-        if worn_ammo.is_some() {
-            if let Some(q) = self.loaded.entities[i].equipment.ammo.as_mut() {
-                q.count += one.count;
-            }
-            self.audio.play(&self.project.config.sfx.pickup);
-            self.store_bag(i);
-            return;
-        }
-        let old = self.loaded.entities[i].equipment.slot_mut(slot).replace(one);
-        if let Some(old) = old {
-            let w = self.comp_win.as_mut().expect("open");
-            let left = w.bag.add(&old.item, old.count);
-            if left > 0 {
-                let back = self.world.hero.inventory.add(&old.item, left);
-                if back > 0 {
-                    // Nowhere to put it: on the ground at the player's feet.
-                    let p = self.player.pos;
-                    self.place_drop(&old.item, back, p);
-                }
-            }
-        }
-        self.audio.play(&self.project.config.sfx.pickup);
-        self.store_bag(i);
     }
 
-    /// Takes off what the companion wears in gear slot `k` into `to` (slot `at`, or anywhere); not a backpack whose
-    /// slots hold things that don't fit without it.
+    /// Takes off what the member wears in gear slot `k` into `to` (slot `at`, or anywhere).
     fn comp_unequip(&mut self, k: usize, to: Pane, at: Option<usize>) {
-        let Some(i) = self.comp_index() else { return };
-        self.comp_keeping_room(i, |g| g.comp_unequip_now(k, to, at));
-    }
-
-    fn comp_unequip_now(&mut self, k: usize, to: Pane, at: Option<usize>) {
-        let Some(i) = self.comp_index() else { return };
-        let Some(slot) = GEAR.get(k).copied() else { return };
-        let Some(stack) = self.loaded.entities[i].equipment.get(slot).cloned() else { return };
-        if !self.wears_gear(i) {
-            let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
-            self.ui.toast(format!("{name} keeps what it wears."));
-            return;
-        }
-        let w = self.comp_win.as_mut().expect("open");
-        let right_full = if w.other.is_some() { "Their bag is full" } else { "Inventory full" };
-        let (bag, right) = sides(w, &mut self.world.hero.inventory);
-        let dst = if to == Pane::Player { right } else { bag };
-        let fits = match at {
-            Some(j) if dst.slots.get(j).is_some_and(|s| s.is_none()) => {
-                dst.slots[j] = Some(stack.clone());
-                true
-            }
-            _ => dst.add(&stack.item, stack.count) == 0,
-        };
-        if !fits {
-            self.ui.toast(if to == Pane::Player { right_full.into() } else { "Their bag is full".into() });
-            return;
-        }
-        self.loaded.entities[i].equipment.slot_mut(slot).take();
-        self.store_bag(i);
+        let (Some((me, right)), Some(slot)) = (self.comp_whose(), GEAR.get(k)) else { return };
+        self.unequip_into(me, *slot, if to == Pane::Player { right } else { me }, at);
     }
 
     /// Click / Enter on a slot: a worn item goes into the bag, a stack to the other side.
@@ -499,39 +265,7 @@ impl Game {
         if self.heal_picking() || self.lock_menu.is_some() || self.bar.list.is_some() {
             self.comp_win = None;
         }
-        self.comp_refresh();
         true
-    }
-
-    /// The window's bags read again from their members (what a use took or gave since).
-    fn comp_refresh(&mut self) {
-        let Some(i) = self.comp_index() else { return };
-        let bag = self.member_bag(i);
-        let other = self.other_index().map(|j| self.member_bag(j));
-        if let Some(w) = self.comp_win.as_mut() {
-            w.bag = bag;
-            if let (Some(o), Some(b)) = (w.other.as_mut(), other) {
-                o.bag = b;
-            }
-        }
-    }
-
-    /// Whether the window's bags hold what their members carry (else something else changed those).
-    fn comp_in_sync(&self) -> bool {
-        let Some(w) = &self.comp_win else { return true };
-        let same = |inv: &Inventory, j: Option<usize>| {
-            let Some(j) = j else { return true };
-            let mut held: Vec<(String, u32)> = Vec::new();
-            for s in inv.slots.iter().flatten() {
-                match held.iter_mut().find(|h| h.0 == s.item) {
-                    Some(h) => h.1 += s.count,
-                    None => held.push((s.item.clone(), s.count)),
-                }
-            }
-            let carried = &self.loaded.entities[j].inventory;
-            held.len() == carried.iter().filter(|s| s.count > 0).count() && held.iter().all(|(item, n)| carried.iter().filter(|s| s.item == *item).map(|s| s.count).sum::<u32>() == *n)
-        };
-        same(&w.bag, self.comp_index()) && w.other.as_ref().is_none_or(|o| same(&o.bag, self.other_index()))
     }
 
     /// Whether the item of the window's member's bag slot `k` is one to use (not gear: Enter puts that on).
@@ -547,7 +281,7 @@ impl Game {
         if from == to {
             return;
         }
-        let Some(i) = self.comp_index() else { return };
+        let Some((me, right)) = self.comp_whose() else { return };
         match (from.0, to.0) {
             (Pane::Bag | Pane::Player, Pane::Gear) => {
                 let slot = self.pane_stack(from.0, from.1).and_then(|s| self.project.db.slot_of(&s.item));
@@ -563,24 +297,22 @@ impl Game {
             (Pane::Gear, Pane::Bag | Pane::Player) => self.comp_unequip(from.1, to.0, Some(to.1)),
             (Pane::Gear, Pane::Gear) => {}
             (a, b) if a == b => {
-                let (bag, right) = sides(self.comp_win.as_mut().expect("open"), &mut self.world.hero.inventory);
-                let inv = if a == Pane::Bag { bag } else { right };
-                inv.move_slot(from.1, to.1);
-                self.store_bag(i);
+                if let Some(s) = self.sheet_mut(if a == Pane::Bag { me } else { right }) {
+                    s.inventory.move_slot(from.1, to.1);
+                }
             }
             (a, _) => {
-                let (bag, right) = sides(self.comp_win.as_mut().expect("open"), &mut self.world.hero.inventory);
-                let (src, dst) = if a == Pane::Bag { (bag, right) } else { (right, bag) };
-                Inventory::transfer_to_slot(src, from.1, dst, to.1);
-                self.store_bag(i);
+                let (src, dst) = if a == Pane::Bag { (me, right) } else { (right, me) };
+                self.between_bags(src, dst, |a, b| Inventory::transfer_to_slot(a, from.1, b, to.1));
             }
         }
     }
 
     fn comp_layout(&self) -> Layout {
         let (sw, sh) = (screen_width(), screen_height());
-        let cap = self.right_inv().map_or(self.world.hero.inventory.capacity(), |inv| inv.capacity());
-        let bag_n = self.comp_win.as_ref().map_or(self.project.config.inventory_size as usize, |w| w.bag.capacity());
+        let slots = |who: Option<Who>| who.and_then(|w| self.bag_slots(w)).map_or(1, |b| b.capacity());
+        let whose = self.comp_whose();
+        let (bag_n, cap) = (slots(whose.map(|w| w.0)), slots(whose.map(|w| w.1)));
         let (_, bag_size) = slot_grid(Vec2::ZERO, bag_n, bag_cols(bag_n));
         let (_, player_size) = slot_grid(Vec2::ZERO, cap, PLAYER_COLS);
         // (The names above the right-hand panel only when there is another member to choose.)
@@ -650,15 +382,11 @@ impl Game {
             return false;
         }
         // (The other member in the right-hand panel left the party, or died: the hero's inventory there again.)
-        let other = self.comp_win.as_ref().and_then(|w| w.other.as_ref().map(|o| o.uid));
+        let other = self.comp_win.as_ref().and_then(|w| w.other);
         if other.is_some() && !self.bag_choices().iter().any(|(who, _)| *who == other) {
             if let Some(w) = self.comp_win.as_mut() {
                 w.other = None;
             }
-        }
-        // (What changed a bag from outside since, an item's *Give item* run after its use: the window shows it.)
-        if !self.comp_in_sync() {
-            self.comp_refresh();
         }
         let l = self.comp_layout();
         let m = input::mouse_pos();
@@ -671,7 +399,7 @@ impl Game {
         if input::any_act_pressed(&[Act::NextTab]) {
             // (The right-hand panel name by name: the hero's inventory, then each other member's bag.)
             let choices: Vec<Option<u32>> = self.bag_choices().into_iter().map(|(who, _)| who).collect();
-            let shown = self.comp_win.as_ref().and_then(|w| w.other.as_ref().map(|o| o.uid));
+            let shown = self.comp_win.as_ref().and_then(|w| w.other);
             let next = choices.iter().position(|who| *who == shown).and_then(|n| choices.get(n + 1)).copied();
             match (pane, next) {
                 (Pane::Gear, _) => pane = Pane::Bag,
@@ -688,7 +416,7 @@ impl Game {
         }
         let cols = match pane {
             Pane::Gear => 1,
-            Pane::Bag => bag_cols(self.comp_win.as_ref().map_or(1, |w| w.bag.capacity())),
+            Pane::Bag => bag_cols(l.bag.len()),
             Pane::Player => PLAYER_COLS,
         } as i32;
         let n = l.slots(pane).len() as i32;
@@ -819,12 +547,13 @@ impl Game {
             None => name.clone(),
         };
         let other = self.other_index();
-        let right = self.right_inv().unwrap_or(&self.world.hero.inventory);
+        let Some((me, whose)) = self.comp_whose() else { return };
+        let (Some(bag), Some(right), Some(worn)) = (self.bag_slots(me), self.bag_slots(whose), self.gear(me)) else { return };
         let right_title = match other {
             Some(j) => crate::lang::tr_ui(&format!("{}'s bag", self.display_name(j))).into_owned(),
             None => crate::lang::tr_ui(&format!("Inventory  {}/{}", self.world.hero.inventory.used_slots(), self.world.hero.inventory.capacity())).into_owned(),
         };
-        let titles = [who, format!("{}  {}/{}", crate::lang::tr_ui(&format!("{name}'s bag")), w.bag.used_slots(), self.bag_size(i)), right_title];
+        let titles = [who, format!("{}  {}/{}", crate::lang::tr_ui(&format!("{name}'s bag")), bag.used_slots(), self.bag_size(me)), right_title];
         for (k, (p, t)) in l.panels.iter().zip(&titles).enumerate() {
             panel(p.x, p.y, p.w, p.h);
             // (Smaller, then cut, when wider than its panel; the last one has the close button.)
@@ -839,7 +568,7 @@ impl Game {
             let (fw, fh) = self.character_frame_size(&e.appearance);
             let s = ((pr.w - 8.0) / fw).min((pr.h - 8.0) / fh);
             let (dw, dh) = (fw * s, fh * s);
-            let gear = self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None);
+            let gear = self.character_gear(self.shown_gear(e), &e.carrying, None);
             self.draw_character_in(&e.appearance, &gear, Rect::new(pr.x + (pr.w - dw) / 2.0, pr.bottom() - 4.0 - dh, dw, dh));
         }
         let locked = !self.wears_gear(i);
@@ -852,7 +581,7 @@ impl Game {
             let room = l.panels[0].right() - skin::inset().max(PAD) - (r.x + r.w + 6.0);
             let size = super::text::fit_size(&label, 16.0, room, 11.0);
             super::text::draw_plain(&super::text::fit_plain(&label, size, room), r.x + r.w + 6.0, r.y + 18.0, size, skin::dim());
-            match e.equipment.get(slot).and_then(|s| self.project.db.item(&s.item)) {
+            match worn.get(slot).and_then(|s| self.project.db.item(&s.item)) {
                 Some(d) => {
                     let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                     self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), tint);
@@ -914,7 +643,7 @@ impl Game {
         }
         // Whose bag the right-hand panel shows: the hero's inventory or another member's.
         let choices = self.bag_choices();
-        let shown = w.other.as_ref().map(|o| o.uid);
+        let shown = w.other;
         for (who, b) in &l.tabs {
             let hot = b.contains(m);
             let on = *who == shown;
@@ -945,7 +674,7 @@ impl Game {
             let warn = load != crate::srd::survival::Load::Light;
             super::text::draw_plain(&value, p.right() - PAD - vw, y, 17.0, if warn { skin::highlight() } else { skin::normal() });
         }
-        for (pane, rects, inv) in [(Pane::Bag, &l.bag, &w.bag), (Pane::Player, &l.player, right)] {
+        for (pane, rects, inv) in [(Pane::Bag, &l.bag, bag), (Pane::Player, &l.player, right)] {
             for (k, r) in rects.iter().enumerate() {
                 let key = (pane, k);
                 self.comp_slot_frame(r, hover == Some(key), w.sel == key);
@@ -989,14 +718,14 @@ impl Game {
     pub(super) fn companion_win_status(&self) -> String {
         match (&self.comp_win, self.comp_index()) {
             (Some(w), Some(i)) => {
-                let said = |inv: &Inventory| inv.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect::<Vec<_>>().join(",");
+                let said = |who: Who| self.bag(who).into_iter().map(|s| format!("{}x{}", s.item, s.count)).collect::<Vec<_>>().join(",");
                 let align = self.companion_alignment(i).map_or(String::new(), |a| format!(":{}", a.short()));
                 // (Another member's bag in the right-hand panel: `>NAME[bag]`.)
-                let other = match (&w.other, self.other_index()) {
-                    (Some(o), Some(j)) => format!(">{}[{}]", self.loaded.entities[j].name, said(&o.bag)),
+                let other = match (w.other, self.other_index()) {
+                    (Some(o), Some(j)) => format!(">{}[{}]", self.loaded.entities[j].name, said(Who::Npc(o))),
                     _ => String::new(),
                 };
-                format!("{}{align}[{}]{other}", self.loaded.entities[i].name, said(&w.bag))
+                format!("{}{align}[{}]{other}", self.loaded.entities[i].name, said(Who::Npc(w.uid)))
             }
             _ => "-".into(),
         }

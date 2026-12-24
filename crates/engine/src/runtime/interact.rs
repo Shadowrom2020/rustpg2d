@@ -717,7 +717,7 @@ impl Game {
             return;
         }
         if self.project.db.slot_of(item).is_some() {
-            self.equip_item(item);
+            self.equip_item(super::turns::Who::Player, item);
             return;
         }
         // Scrolls and spell books (the SRD's rule): a wizard copies the spell, another caster

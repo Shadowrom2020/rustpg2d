@@ -86,7 +86,8 @@ impl Game {
     }
 
     /// Runtime entities of the companions (entering a map; placed around the player later).
-    pub(super) fn build_companions(&self) -> Vec<RtEntity> {
+    pub(super) fn build_companions(&mut self) -> Vec<RtEntity> {
+        self.pack_members();
         let mut out = Vec::new();
         for c in &self.world.companions {
             let Some(inst) = self.placed_instance(&c.map, c.uid) else {
@@ -95,6 +96,7 @@ impl Game {
             };
             let mut rt = self.build_placed(&c.map, &inst);
             make_companion(&mut rt, &c.map, inst.triggers.clone(), member_uid(c));
+            self.dress_member(&mut rt, &c.sheet.equipment);
             // (What its contagions took of its hit point maximum stays taken, 0.44.)
             let lost: i32 = c.sheet.diseases.iter().map(|d| d.hp_lost).sum();
             if lost > 0 {
@@ -300,7 +302,14 @@ impl Game {
         self.world.waiting.retain(|w| !(w.map == map && w.uid == placed));
         let e = &self.loaded.entities[i];
         let home = e.uid;
-        self.world.companions.push(Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() });
+        let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() };
+        // (What it wears and carries goes with it into its sheet.)
+        (member.sheet.equipment, member.sheet.inventory) = self.packed(e.things.clone());
+        self.loaded.entities[i].things = Default::default();
+        if let Some(m) = self.world.npc_items.get_mut(&map) {
+            m.remove(&placed);
+        }
+        self.world.companions.push(member);
         // Its runtime uid: by its own number, as long as it is a member.
         self.world.number_members();
         let runtime_uid = self.world.companions.last().map_or(COMPANION_UID_BASE, member_uid);
@@ -415,7 +424,13 @@ impl Game {
             self.revert_member(uid);
         }
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
-        let left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
+        let mut left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
+        // (What it wears and carries stays with it.)
+        if let Some(c) = &mut left {
+            let things = crate::state::NpcItems::unpacked(&mut c.sheet);
+            self.world.npc_items.entry(link.map.clone()).or_default().insert(link.uid, things.clone());
+            self.loaded.entities[i].things = things;
+        }
         // (The spell it concentrated on ends: nobody holds it any more.)
         if let Some((source, _)) = left.and_then(|c| c.sheet.concentration) {
             self.end_spell_of(&source);
@@ -864,7 +879,7 @@ impl Game {
         let grey = Color::new(0.62, 0.62, 0.7, 1.0);
         // Its `die` clip played as it fell, then its last frame (`bodies.rs`).
         if self.die_len(&e.appearance).is_some() {
-            let gear = self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None);
+            let gear = self.character_gear(self.shown_gear(e), &e.carrying, None);
             return self.draw_fallen(&e.appearance, gear, false, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
         }
         let (_, fh) = self.character_frame_size(&e.appearance);

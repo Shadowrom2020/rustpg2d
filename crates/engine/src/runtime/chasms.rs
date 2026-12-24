@@ -290,10 +290,7 @@ impl Game {
     /// Whether `who` carries a rope in its bag (an item whose SRD index is one of [`crate::srd::equipment::ROPES`]).
     fn holds_rope(&self, who: Who) -> bool {
         let rope = |id: &str| self.project.db.item(id).is_some_and(|d| crate::srd::equipment::ROPES.contains(&d.srd.as_str()));
-        match self.who_index(who) {
-            None => self.world.hero.inventory.slots.iter().flatten().any(|s| rope(&s.item)),
-            Some(i) => self.loaded.entities[i].inventory.iter().any(|s| rope(&s.item)),
-        }
+        self.bag(who).iter().any(|s| rope(&s.item))
     }
 
     /// The comrade who lets a rope down to `who` at the bottom of a chasm (0.44): one of the party on this map within
@@ -1088,7 +1085,7 @@ impl Game {
                     let (lift, look, gear, pose) = match self.who_index(w) {
                         Some(i) => {
                             let e = &self.loaded.entities[i];
-                            (self.entity_lift(e), Some(e.appearance.clone()), self.character_gear(&e.equipment, &e.carrying, None), (e.body.facing, self.npc_anim(i)))
+                            (self.entity_lift(e), Some(e.appearance.clone()), self.character_gear(self.gear_of(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)))
                         }
                         None => (self.drawn_lift(super::Drawn::Player, self.player.pos), self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim())),
                     };

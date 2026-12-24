@@ -2414,7 +2414,7 @@ and adds what only the editor knows, in tables: `LABELS`, `SECTIONS` (test
 definition; test `references_agree_with_renames` renames every kind through made-up values and
 fails unless the table lists exactly the texts that changed), `FILES` (fields naming a file of the
 project), `NAMES` (flags, variables, script functions) and `PAGES` (the settings' pages; test
-`every_setting_is_on_one_page`). A form (`studio/src/form.rs`) edits a definition's JSON value
+`every_setting_is_on_one_page`). A form (the folder `studio/src/form/`) edits a definition's JSON value
 (`Workspace::def_value`), choosing the control by the field's shape (a choice for an enum, a picker
 for an id, lists with add, remove and move, groups that fold); the workspace turns the value back
 into the definition and refuses what isn't one (`set_def_value`), and `history_frame` makes the
@@ -3424,7 +3424,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | now |
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
-| A16 | The other large files | M | low | |
+| A16 | The other large files | M | low | now |
 | A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | now |
 | A18 | The look, language and keys are globals of a thread | M to L | medium | now |
 | A19 | Small leaks between the layers | S | low | now |
@@ -3760,9 +3760,9 @@ them; making them private to `loading.rs` needs new functions there, not a move.
 | `runtime/turns/mod.rs` (3,492) | `who.rs` (the `who_*` functions, most of which A4 removes), `begin.rs` (starting and joining), `attack.rs`, `downed.rs`, `command.rs` (`turn_command`) |
 | `runtime/creator.rs` (2,931, no unit tests) | `creator/pages.rs` (what a page offers), `rules.rs` (points, picks, increases), `draw.rs`; the rules then get unit tests |
 | `render/water.rs` (2,295) | the field's making (`Grid`, `Made`, `Sampling`) apart from its drawing |
-| `studio/src/form.rs` (2,215) | the pickers and the combo of variants apart from the rows |
+| `studio/src/form.rs` (2,215), done | the pickers and the combo of variants apart from the rows |
 
-*The engine's rows done (2026-12-24):* moves only, every line as it was, every path outside as before (lines with tests). Open: `studio/src/form.rs`.
+*The engine's rows done (2026-12-24):* moves only, every line as it was, every path outside as before (lines with tests).
 - `defs.rs` (4,018) is `defs/`: `mod.rs` (154: lights, sounds), `items.rs` (900), `props.rs` (981), `buildings.rs` (227), `characters.rs` (224), `models.rs`
   (508), `textures.rs` (165), `shops.rs` (210, with loot), `database.rs` (728).
 - `render/scene3d.rs` (3,720) is `render/scene3d/`: `mod.rs` (769), `capture.rs` (487), `finish.rs` (1,007), `cover.rs` (427), `sky.rs` (190), `pictures.rs` (141),
@@ -3779,7 +3779,19 @@ camera, what is under a point), `draw.rs` (937, 868), `input.rs` (906, 785: `inp
 `outliner.rs` (514, 353), `panels.rs` (444, 293), `along.rs` (392, 217), `bar.rs` (316, 253), `press.rs` (247: what a press places, builds or paints),
 `acts.rs` (306, 237: `act`, turning, *Try it*). The tests moved with their code; the kept picture's, `the_canvas_draws_the_house_as_the_kept_picture`,
 stays in `mapview::ui_tests`. Its two longest functions, `input_frame` and `draw_map`, are as long as before: taking them apart is no move. No other
-file of the editor is over 2,500 lines without tests except `shell.rs` (A13), and `form.rs` (2,811, 2,179) waits for its own row.
+file of the editor is over 2,500 lines without tests except `shell.rs` (A13).
+
+*`form.rs` done (2026-12-24).* Every line moved as it was: `studio/src/form.rs` (2,811 lines, 2,179 without tests) is the folder `form/`
+(2,982 and 2,295): `mod.rs` (291: what a form is given and answers, `Cx`, `Ask`, `Pictures`, `Said`, `take`; `definition_ui`, `sections_ui`,
+`page_ui`), `rows.rs` (674, 600 without tests: a field under its label, groups, lists and maps, an enum's fields, where the editors of
+their own plug in, `hand_made` and `body`), `inline.rs` (384, 308: the controls that fit on a row, by what they hold; a table's cell),
+`pickers.rs` (664, 406: an id's picker, a name typed or picked, a choice of texts, *Last used*, the library's), `labels.rs` (314, 275: the label with its help
+and menu, the widths, a group's header, controls' names), `variants.rs` (117, 82: an enum's kinds), `problems.rs` (156, 134: the
+place in the value, what the check found there), `summary.rs` (121, 82: a folded row's words), `plain.rs` (117: a value without a schema) and
+`tests.rs` (144: the harnesses the files' `ui_tests` share, two tests of a whole form). `crate::form::X` is the same path for all that is used outside;
+the constants and `thread_local!` values stand with the functions that use them. The longest function, `rows::body`, is as long as before.
+
+*Resolved (2026-12-24):* all seven files of the table are split, by moves only; what each file holds is in the notes above.
 
 **A17. `Game` has 182 fields, `WorldState` 125, `RtEntity` 74.**
 *What:* flat lists in which a system's state is several neighbours. `Game` holds a few system structs already (`skills`, `ui`,

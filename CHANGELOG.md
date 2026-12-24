@@ -228,6 +228,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   took the keyboard away from the text.
 
 ### Changed
+- **The figure kit's build** (developers only): a full build ends with a table of its parts and the files that differ from the
+  manifest, `--jobs N` sets how many processes work side by side (the mesh bodies four by default, not one), a mistyped flag is
+  refused, a process that dies ends the build instead of leaving it waiting, caches and the manifest are written whole, `--full`
+  and `--check` really bake the light meshes and creatures again, and `reshape.py` and `tails.py` are among the sources whose
+  change the kit's test notices. The built files are the same.
 - **The inventory window stays open** after a pack is unpacked or something is eaten from it, for the hero and for a party
   member alike (it used to close for the hero).
 - **The title screen's and the dialog box's previews show beside a running game:** they no longer wait until the game in the

@@ -1,4 +1,8 @@
-"""build.py [--out DIR] [--check] [--full] [--voxel] [--mesh] [ID...]: builds the kit's models (all, or the named ones).
+"""build.py [--out DIR] [--check] [--full] [--voxel] [--mesh] [--jobs N] [ID...]: builds the kit's models (all, or the named ones).
+
+`--jobs N` sets both $KIT_JOBS (Blender processes) and $KIT_MESH_JOBS (the mesh bodies' processes, 4 by default). A build ends with a report: the time of each part, what was built and what was
+taken as it was, and which files differ from manifest.json; a build that fails says in which part, and running the same command again
+with the same DIR takes what was smoothed or baked already. Caches and manifest.json are written whole (beside, then renamed).
 
 The models are built from voxels, then smoothed by Blender (`smooth.py`, the painted figures'
 shapes; `blender` on the PATH or $BLENDER; `--voxel` leaves them as voxels, for trying things).
@@ -8,8 +12,8 @@ takes all of it into a project. Building everything also writes manifest.json be
 the hash of the kit's sources and of every output, which the repository's test compares (apply.py adds `stored`: a file's
 bytes once the editor's `compact_models` stored it tightly, its clips' keys thinned and its texture shared; the build keeps it
 while it makes the same bytes).
-`--check` builds into a temporary folder, everything smoothed again, and fails when the outputs
-differ from the manifest. The same sources always give the same bytes.
+`--check` builds into a temporary folder, everything smoothed and baked again, and fails when the outputs
+differ from the manifest (the fitted and Meshy files are taken from the library all the same). The same sources always give the same bytes.
 
 Only the smoothing needs Blender (figures, pieces and creatures; the gear, the wares and the clips
 are voxels written by Python, about forty seconds for all of them), and it is nearly all of the
@@ -39,10 +43,12 @@ voxels) are light meshes too
 the colour feature is `beasts.py`'s (the sculpt's colours, and the slime's mouth).
 
 The playable races (`kit.MESH_BODIES`: `hero`, `heroine`…, their builds `hero_strong`, `hero_heavy`… and the cast on them) are made from
-supplied base meshes (`meshfigures.py` over `bodies.py` and `reshape.py`, 0.41; numpy only, minutes a body, `$KIT_MESH_JOBS` side by side):
+supplied base meshes (`meshfigures.py` over `bodies.py` and `reshape.py`, 0.41; numpy only, minutes a body, `$KIT_MESH_JOBS` side by side,
+4 by default):
 their bodies, clip files, outfits, cloaks, hair, beards and headwear.
 `--mesh` builds only those into DIR and brings the manifest up to date (the files of models the kit no longer makes leave it, listed in
 DIR/gone.json), so they can be applied without building the rest (`apply.py --mesh`)."""
+import ast
 import hashlib
 import json
 import os
@@ -51,6 +57,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(f"{HERE}/../../..")
@@ -68,7 +75,7 @@ import lightgear  # noqa: E402
 SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
-           "bodies.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py",
+           "bodies.py", "reshape.py", "tails.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py",
            "meshyarmour.py", "meshyarmour_bl.py", "meshyhair.py", "meshyhair_bl.py"] + sorted(f"base/{f}" for f in os.listdir(f"{HERE}/base") if f.endswith(".glb")) \
     + sorted(f"heads/{f}" for f in os.listdir(f"{HERE}/heads") if f.endswith(".glb"))
 
@@ -92,7 +99,89 @@ BEAST_REACH = 7.0
 
 
 def sha(path):
-    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def missing_sources():
+    """The kit's modules the build imports, directly or through others, that `SOURCES` doesn't name: a change to one of those would
+    change what is built without the manifest or its test noticing."""
+    seen, todo = set(), ["build"]
+    while todo:
+        name = todo.pop()
+        path = f"{HERE}/{name}.py"
+        if name in seen or not os.path.isfile(path):
+            continue
+        seen.add(name)
+        for n in ast.walk(ast.parse(open(path, encoding="utf-8").read())):
+            if isinstance(n, ast.Import):
+                todo += [a.name for a in n.names]
+            elif isinstance(n, ast.ImportFrom) and n.module:
+                todo.append(n.module)
+            elif isinstance(n, ast.Call) and getattr(n.func, "id", None) == "__import__" and n.args and isinstance(n.args[0], ast.Constant):
+                todo.append(n.args[0].value)
+    return sorted(f"{n}.py" for n in seen if f"{n}.py" not in SOURCES)
+
+
+def copy_whole(src, dst):
+    """`src` copied beside `dst` and renamed onto it: a build that is cut short leaves no half file a later one would take."""
+    part = f"{dst}.{os.getpid()}.part"
+    shutil.copyfile(src, part)
+    os.replace(part, dst)
+
+
+def write_json(path, value, **how):
+    """`value` as JSON into `path`, whole (beside, then renamed)."""
+    part = f"{path}.{os.getpid()}.part"
+    with open(part, "w") as f:
+        json.dump(value, f, **how)
+    os.replace(part, path)
+
+
+class Report:
+    """What a build did: the parts with their times, and in each how many models were built and how many taken as they were."""
+
+    def __init__(self):
+        self.parts = []          # [name, seconds or None while it runs, built, taken]
+
+    def part(self, name):
+        self.end()
+        self.parts.append([name, None, 0, 0])
+        self.since = time.monotonic()
+        print(f"== {name}", flush=True)
+
+    def count(self, built=0, taken=0):
+        if self.parts:
+            self.parts[-1][2] += built
+            self.parts[-1][3] += taken
+
+    def end(self):
+        if self.parts and self.parts[-1][1] is None:
+            self.parts[-1][1] = time.monotonic() - self.since
+
+    def show(self, failed=False):
+        running = self.parts[-1][0] if self.parts and self.parts[-1][1] is None else None
+        self.end()
+        print(f"{'part':<28} {'seconds':>8} {'built':>6} {'taken':>6}")
+        for name, seconds, built, taken in self.parts:
+            print(f"{name:<28} {seconds:>8.1f} {built:>6} {taken:>6}{'  FAILED' if failed and name == running else ''}")
+        # (no sum of the counts: a smoothed model is made as voxels in one part and smoothed or taken in another)
+        print(f"{'total':<28} {sum(p[1] for p in self.parts):>8.1f}")
+
+
+REPORT = Report()
+
+
+def compared(files, known, everything):
+    """Says how what was built differs from the manifest's `known` files (`everything`: the whole kit was built, so what is missing
+    from it is no longer built)."""
+    new = sorted(k for k in files if k not in known)
+    changed = sorted(k for k in files if k in known and files[k].get("sha256") != known[k].get("sha256"))
+    gone = sorted(k for k in known if k not in files) if everything else []
+    print(f"against manifest.json: {len(files) - len(new) - len(changed)} files the same, {len(changed)} changed, {len(new)} new, {len(gone)} no longer built")
+    for word, names in (("changed", changed), ("new", new), ("no longer built", gone)):
+        if names:
+            print(f"  {word}: {', '.join(names[:20])}{f' … ({len(names)})' if len(names) > 20 else ''}")
 
 
 def source_hash():
@@ -210,13 +299,18 @@ def run_blender(blender, jobs, tmp, n, done_one):
         with open(f"{tmp}/err{k}.txt", "w") as err:
             p = subprocess.Popen([blender, "-b", "--factory-startup", "-P", f"{HERE}/smooth.py", "--", path], stdout=subprocess.PIPE, stderr=err, text=True)
             done = 0
-            for line in p.stdout:
-                if line.startswith("SMOOTHED "):
-                    _, file, mode, *_ = line.split()
-                    with lock:
-                        how[file] = mode
-                        done_one(file, mode)
-                        done += 1
+            try:
+                for line in p.stdout:
+                    if line.startswith("SMOOTHED "):
+                        _, file, mode, *_ = line.split()
+                        with lock:
+                            how[file] = mode
+                            done_one(file, mode)
+                            done += 1
+            except Exception as e:
+                p.kill()
+                with lock:
+                    errors.append(f"taking a smoothed model: {type(e).__name__}: {e}")
             p.wait()
         if p.returncode != 0 or done != len(share):
             with lock:
@@ -318,9 +412,11 @@ def smooth(out, files, models, previous=None, full=False):
                 too_big.append(f"{f}: {v} vertices and {t} triangles ({mode}), more than the engine draws in one piece")
                 return
             files[f].update(sha256=sha(file), vertices=v, triangles=t, shape=mode)
-            shutil.copyfile(file, f"{cache}/{files[f]['smoothed_from']}.glb")
-            json.dump(dict(vertices=v, triangles=t, shape=mode), open(f"{cache}/{files[f]['smoothed_from']}.json", "w"))
+            # (the model first: one without its counts is smoothed again)
+            copy_whole(file, f"{cache}/{files[f]['smoothed_from']}.glb")
+            write_json(f"{cache}/{files[f]['smoothed_from']}.json", dict(vertices=v, triangles=t, shape=mode))
             print(f"  {f}: {mode}, {v} vertices, {os.path.getsize(file) // 1024} KB", flush=True)
+        REPORT.count(built=len(jobs), taken=reused)
         if jobs:
             run_blender(blender, jobs, tmp, n, done_one)
         if too_big:
@@ -345,7 +441,7 @@ def light(out, files, jobs, previous, full=False):
         head = own[0] if own and own[0] else lowpoly.REPRESENTATIVE[kit.family(build)][int(bool(female))]
         key = hashlib.sha256(" ".join(common + [sha(lowpoly.head_file(head)), style, build, str(bool(female))]).encode()).hexdigest()
         files[rel] = dict(light=True, light_from=key)
-        was = previous.get(rel, {})
+        was = {} if full else previous.get(rel, {})          # (`--full`: nothing taken as it was, also not from the library)
         got = None
         if was.get("light_from") == key:
             got = next((c for c in [f"{d}/{key}.glb" for d in caches] + [f"{REPO}/{STARTER}/{rel}"] if os.path.exists(c) and sha(c) == was["sha256"]), None)
@@ -359,6 +455,7 @@ def light(out, files, jobs, previous, full=False):
         else:
             todo.append((f"{out}/{rel}", style, build, female, head))
     print(f"building {len(todo)} light meshes ({len(jobs) - len(todo)} built before from the same inputs)", flush=True)
+    REPORT.count(built=len(todo), taken=len(jobs) - len(todo))
 
     def done(path, c):
         rel = os.path.relpath(path, out)
@@ -366,11 +463,15 @@ def light(out, files, jobs, previous, full=False):
             raise SystemExit(f"{rel}: {c['vertices']} vertices and {c['triangles']} triangles, more than the engine draws in one piece")
         colours[rel] = c["colors"]
         files[rel].update(sha256=sha(path), vertices=c["vertices"], triangles=c["triangles"], colors=len(c["colors"]))
-        shutil.copyfile(path, f"{cache}/{files[rel]['light_from']}.glb")
+        copy_whole(path, f"{cache}/{files[rel]['light_from']}.glb")
         print(f"  {rel}: {c['vertices']} vertices, {c['triangles']} triangles, {os.path.getsize(path) // 1024} KB", flush=True)
     if todo:
         with tempfile.TemporaryDirectory() as tmp:
-            lowpoly.build_files(todo, blender, tmp, procs=min(2, int(os.environ.get("KIT_JOBS", 0)) or 2), done=done)
+            lowpoly.build_files(todo, blender, tmp, procs=min(4, int(os.environ.get("KIT_JOBS", 0)) or 2), done=done)
+        # (`done` runs in lowpoly's threads, where an error ends the thread and no more: every model must have come out)
+        lost = [os.path.relpath(path, out) for path, *_ in todo if "sha256" not in files[os.path.relpath(path, out)]]
+        if lost:
+            raise SystemExit(f"{len(lost)} light meshes didn't come out (the error is above): {', '.join(lost[:8])}")
     return colours
 
 
@@ -392,7 +493,7 @@ def light_creatures(out, files, made, previous, full=False):
         rel = f"models/{name}.glb"
         key = hashlib.sha256(" ".join(common + [name]).encode()).hexdigest()
         files[rel] = dict(light=True, light_from=key, creature=True)
-        was = previous.get(rel, {})
+        was = {} if full else previous.get(rel, {})          # (`--full`: nothing taken as it was, also not from the library)
         got = None
         if was.get("light_from") == key:
             got = next((c for c in [f"{d}/{key}.glb" for d in caches] + [f"{REPO}/{STARTER}/{rel}"] if os.path.exists(c) and sha(c) == was["sha256"]), None)
@@ -405,6 +506,7 @@ def light_creatures(out, files, made, previous, full=False):
         else:
             todo.append((rel, b, lo, hi))
     print(f"baking {len(todo)} light creatures ({len(made) - len(todo)} built before from the same inputs)", flush=True)
+    REPORT.count(built=len(todo), taken=len(made) - len(todo))
     if not todo:
         return
     with tempfile.TemporaryDirectory() as tmp:
@@ -412,7 +514,7 @@ def light_creatures(out, files, made, previous, full=False):
     for (rel, b, lo, hi), a in zip(todo, ao):
         st = lowbeast.write(b["mesh"], f"{out}/{rel}", a)
         files[rel].update(sha256=sha(f"{out}/{rel}"), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]))
-        shutil.copyfile(f"{out}/{rel}", f"{cache}/{files[rel]['light_from']}.glb")
+        copy_whole(f"{out}/{rel}", f"{cache}/{files[rel]['light_from']}.glb")
         print(f"  {rel}: {st['vertices']} vertices, {st['triangles']} triangles, {os.path.getsize(f'{out}/{rel}') // 1024} KB", flush=True)
 
 
@@ -430,11 +532,13 @@ def light_creature(made, file):
 def sculpt_all(only=None):
     """Sculpts the creatures' files side by side (each takes seconds at the kit's grain), into
     kit.sculpt's cache: the ones `only` names, or all."""
+    import concurrent.futures
     import multiprocessing
     wanted = sorted({c["file"] for cid, c in kit.CREATURE_MODELS.items() if not only or cid in only} - set(kit._SCULPTS))
     if len(wanted) < 2:
         return
-    with multiprocessing.get_context("fork").Pool(min(len(wanted), int(os.environ.get("KIT_JOBS", 0)) or 4)) as pool:
+    # (an executor, not multiprocessing's Pool: that one waits for ever for a process that was killed, e.g. out of memory)
+    with concurrent.futures.ProcessPoolExecutor(min(len(wanted), int(os.environ.get("KIT_JOBS", 0)) or 4), multiprocessing.get_context("fork")) as pool:
         for file, made in zip(wanted, pool.map(C.build, wanted)):
             kit._SCULPTS[file] = made
 
@@ -460,6 +564,7 @@ def no_such(ids):
 def build(out, only=None, voxel=False, previous=None, full=False):
     os.makedirs(f"{out}/models", exist_ok=True)
     models, fig = kit_models()
+    REPORT.part("sculpting creatures")
     sculpt_all(only)
     defs, files = [], {}
     lights, later = [], []          # (the light meshes, built together after the loop; their definitions' features wait for their colours)
@@ -468,6 +573,7 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     # (what the Meshy files were the last time: the manifest's, also when everything is smoothed again)
     known = previous if previous is not None else (json.load(open(f"{HERE}/manifest.json"))["files"] if os.path.exists(f"{HERE}/manifest.json") else {})
     mesh_at = []                    # (the figures on mesh bodies: their definitions wait for meshfigures.py, after the loop)
+    REPORT.part("voxel models and heads")
     for mid, make, d in models:
         if only and mid not in only:
             continue
@@ -547,7 +653,10 @@ def build(out, only=None, voxel=False, previous=None, full=False):
             d["stand"] = round(stand, 4)
             d["height"] = round(40 * stand / 1.70 * d.pop("_scale", 1.0) * 2) / 2
         defs.append(d)
+    # (heads, pieces, sculpts and the Meshy files so far; the smoothed ones of them are counted again where they are smoothed)
+    REPORT.count(built=sum(1 for v in files.values() if not v.get("meshy")), taken=sum(1 for v in files.values() if v.get("meshy")))
     # The gear: item models and how each is held (the items that use a file take these).
+    REPORT.part("gear and wares")
     holds = []
     for name in gear.GEAR:
         if only and name not in only:
@@ -568,9 +677,16 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         st = mesh.export(path)
         files[f"models/{wid}.glb"] = dict(sha256=sha(path), vertices=st["vertices"], triangles=st["triangles"], colors=len(st["colors"]), light=True)
         defs.append(d)
+    REPORT.count(built=sum(1 for k in files if os.path.basename(k)[:-4] in gear.GEAR or os.path.basename(k)[:-4] in wares.WARES))
     if mesh_at or not only or any(o.startswith(MESH_PREFIXES) for o in only):
+        REPORT.part("figures on mesh bodies")
+        before = len(files)
         mesh_defs(out, files, defs, mesh_at, models, known)
+        taken = sum(1 for v in files.values() if v.get("hair") or v.get("armour"))
+        REPORT.count(built=len(files) - before - taken, taken=taken)
+    REPORT.part("light meshes")
     colours = light(out, files, lights, known, full)
+    REPORT.part("light creatures")
     light_creatures(out, files, beast_made, known, full)
     for at, rel, d in later:
         feats = [kit.feature(name, shades, colours[rel], colors, default) for name, shades, colors, default in d.pop("_features")]
@@ -579,9 +695,12 @@ def build(out, only=None, voxel=False, previous=None, full=False):
     if only:
         no_such(unknown_ids(only, [d["id"] for d in defs] + [os.path.basename(f).split(".")[0] for f in files]))
     if not voxel:
+        REPORT.part("smoothing")
         smooth(out, files, models, previous, full)
     if not only:
+        REPORT.part("Meshy animals and clips")
         meshy_animals(out, files, known)
+        REPORT.count(built=1, taken=len(MESHY_ANIMALS))
         clips.write(f"{out}/{kit.CLIP_FILE}")
         files[kit.CLIP_FILE] = dict(sha256=sha(f"{out}/{kit.CLIP_FILE}"))
     json.dump(defs, open(f"{out}/kit.json", "w"), indent=1)
@@ -693,23 +812,54 @@ def mesh_only(out):
     kept = {k: v for k, v in old["files"].items() if k in made and not v.get("mesh")}
     gone = sorted(k for k in old["files"] if k not in kept and k not in files)
     kept.update(keep_stored(old["files"], files))
-    json.dump(dict(sources=source_hash(), source_files=SOURCES, files=kept), open(manifest, "w"), indent=1, sort_keys=True)
+    write_json(manifest, dict(sources=source_hash(), source_files=SOURCES, files=kept), indent=1, sort_keys=True)
     print(f"mesh bodies: {len(defs)} definitions, {len(files)} files into {out}; {len(gone)} files the kit no longer makes left the manifest")
     return gone
 
 
+def arguments(args):
+    """The command line: `flags`, `--out`'s folder, the ids. A word it doesn't know ends it, so a mistyped flag never starts a build."""
+    flags, out, only, it = set(), None, [], iter(args)
+    for a in it:
+        if a in ("--out", "--jobs"):
+            value = next(it, None)
+            if value is None or value.startswith("--"):
+                raise SystemExit(f"build.py: {a} needs a value")
+            if a == "--out":
+                out = value
+            elif value.isdigit() and int(value) > 0:
+                os.environ["KIT_JOBS"] = os.environ["KIT_MESH_JOBS"] = value
+            else:
+                raise SystemExit(f"build.py: --jobs takes a number of processes, not {value}")
+        elif a in ("--check", "--voxel", "--full", "--mesh"):
+            flags.add(a)
+        elif a in ("-h", "--help"):
+            print(__doc__)
+            raise SystemExit(0)
+        elif a.startswith("-"):
+            raise SystemExit(f"build.py: no flag {a} (--out DIR, --check, --full, --voxel, --mesh, --jobs N)")
+        else:
+            only.append(a)
+    if only and flags & {"--check", "--mesh"}:
+        raise SystemExit("build.py: --check and --mesh build all they build: name no IDs")
+    return flags, out, only
+
+
 def main():
-    args = sys.argv[1:]
-    check = "--check" in args
-    voxel = "--voxel" in args
-    out = args[args.index("--out") + 1] if "--out" in args else None
-    only = [a for k, a in enumerate(args) if not a.startswith("--") and (k == 0 or args[k - 1] != "--out")]
+    flags, out, only = arguments(sys.argv[1:])
+    # (the mesh bodies are most of a full build's time, and numpy only: four side by side unless told otherwise; one alone ran past the
+    # hour the editor gives `kit_build`. Their processes say what they do as they do it, also through a pipe.)
+    os.environ.setdefault("KIT_MESH_JOBS", str(min(4, os.cpu_count() or 1)))
+    os.environ["PYTHONUNBUFFERED"] = "1"
+    voxel = "--voxel" in flags
     manifest = f"{HERE}/manifest.json"
-    if check:
+    if missing_sources():
+        raise SystemExit(f"build.py: {', '.join(missing_sources())} take part in the build and SOURCES doesn't name them")
+    if "--check" in flags:
         # (Everything built and smoothed again; what the smoothing was keyed by isn't compared,
         # only what came out.)
         with tempfile.TemporaryDirectory() as tmp:
-            _, files = build(tmp, full=True)
+            _, files = reported(build, tmp, full=True)
         old = json.load(open(manifest))
 
         def outputs(fs):
@@ -722,18 +872,34 @@ def main():
         return
     if not out:
         raise SystemExit(__doc__)
-    if "--mesh" in args:
-        gone = mesh_only(out)
-        json.dump(gone, open(f"{out}/gone.json", "w"), indent=1)
+    if "--mesh" in flags:
+        gone = reported(mesh_only, out)
+        write_json(f"{out}/gone.json", gone, indent=1)
         return
     no_such(unknown_ids(only))
-    previous = None if "--full" in args or not os.path.exists(manifest) else json.load(open(manifest))["files"]
-    defs, files = build(out, only, voxel, previous, "--full" in args)
+    known = json.load(open(manifest))["files"] if os.path.exists(manifest) else {}
+    previous = None if "--full" in flags or not known else known
+    defs, files = reported(build, out, only, voxel, previous, "--full" in flags)
+    if not voxel:
+        compared(files, known, not only)
     if not only and not voxel:
-        keep_stored(json.load(open(manifest))["files"] if os.path.exists(manifest) else {}, files)
-        json.dump(dict(sources=source_hash(), source_files=SOURCES, files=files), open(manifest, "w"), indent=1, sort_keys=True)
+        keep_stored(known, files)
+        write_json(manifest, dict(sources=source_hash(), source_files=SOURCES, files=files), indent=1, sort_keys=True)
     size = sum(os.path.getsize(f"{out}/{f}") for f in files)
     print(f"built {len(defs)} figure and piece definitions and {len(files)} files into {out}: {size // 1024} KB, largest {max(v.get('vertices', 0) for v in files.values())} vertices")
+
+
+def reported(run, *args, **how):
+    """`run` with the report at its end, also when it fails or is stopped."""
+    try:
+        got = run(*args, **how)
+    except BaseException:
+        REPORT.show(failed=True)
+        print("the build FAILED: manifest.json is as it was; what was smoothed or baked is kept in DIR/.smoothed and DIR/.light, so "
+              "the same command with the same DIR goes on from there", flush=True)
+        raise
+    REPORT.show()
+    return got
 
 
 if __name__ == "__main__":

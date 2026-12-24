@@ -344,14 +344,12 @@ fn the_hero_and_a_member_do_the_same_things() {
     compare(g, "a coated dagger", said, &[]);
 
     // ---- rests
-    g.walk_alone("party").expect("the party walks");
-    for who in TWINS {
-        // (Twice: the last temporary hit points go first.)
-        for _ in 0..2 {
-            g.console_command(&format!("poison(\"{who}\", \"test-venom\")"));
-            frames(g, 30);
-        }
+    // (Hurt twice: the last temporary hit points go first; each time the save for Expeditious Retreat, on the same dice.)
+    for seed in [12, 13] {
+        let said = each(g, seed, venom);
+        compare(g, "hurt while concentrating", said, &[]);
     }
+    g.walk_alone("party").expect("the party walks");
     g.console_command("short_rest()");
     assert!(until(g, 10, |g| field(g, "rest").ends_with(">player")), "the rest's window: {}", field(g, "rest"));
     for key in [None, Some(KeyCode::Down)] {

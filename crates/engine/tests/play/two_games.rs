@@ -95,9 +95,7 @@ fn reds(picture: &[u8]) -> usize {
     picture.as_chunks::<4>().0.iter().filter(|p| p[0] > 180 && p[1] < 60 && p[2] < 60).count()
 }
 
-/// Where two pictures differ by more than the glyphs' edges: how many pixels, the box around them, by how much at most.
-/// (A font's glyph atlas packs its glyphs anew in the order of a `HashMap` when it grows: it ends 1024, 2048 or 4096
-/// wide by chance, and in the widest the top row of the letters is rounded otherwise, by 92 of 255 at most: also of a game alone.)
+/// Where two pictures differ: how many pixels, the box around them, by how much at most.
 fn differs(a: &[u8], b: &[u8]) -> Option<String> {
     let (mut n, mut most, mut min, mut max) = (0, 0, (usize::MAX, usize::MAX), (0, 0));
     for (k, (p, q)) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0).enumerate().filter(|(_, (p, q))| p != q) {
@@ -105,7 +103,7 @@ fn differs(a: &[u8], b: &[u8]) -> Option<String> {
         (n, min, max) = (n + 1, (min.0.min(x), min.1.min(y)), (max.0.max(x), max.1.max(y)));
         most = p.iter().zip(q).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0).max(most);
     }
-    (most > 100).then(|| format!("{n} pixels from {min:?} to {max:?}, by {most} at most"))
+    (n > 0).then(|| format!("{n} pixels from {min:?} to {max:?}, by {most} at most"))
 }
 
 #[test]
@@ -144,7 +142,7 @@ fn two_games_keep_their_own_look_keys_and_dice() {
     // The language, units, skin, keys and colour names of each.
     assert_eq!(a.own(), ("Save game".into(), "30 ft".into(), "leather".into(), false, vec![KeyCode::J], None));
     assert_eq!(b.own(), ("Spiel speichern".into(), "9 m".into(), "wood".into(), true, vec![KeyCode::F7], Some([255, 0, 0])));
-    // Their dialog boxes, drawn in turn, are those drawn alone.
+    // Their dialog boxes, drawn in turn, are to the pixel those drawn alone.
     for _ in 0..2 {
         for (k, line) in LINES.iter().enumerate() {
             assert_eq!(differs(&a.says(line), &alone[0].1[k]), None, "the first's box: {line}");

@@ -228,6 +228,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   took the keyboard away from the text.
 
 ### Changed
+- **The inventory window stays open** after a pack is unpacked or something is eaten from it, for the hero and for a party
+  member alike (it used to close for the hero).
 - **The title screen's and the dialog box's previews show beside a running game:** they no longer wait until the game in the
   Play tab ends. Each game in the editor has its own skin, fonts, language, keys and dice.
 - **Breaking:** projects, project files, maps, save games and packs written before 0.45.0 no longer load: the editor and the game refuse them with

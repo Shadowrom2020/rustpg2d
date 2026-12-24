@@ -20,7 +20,8 @@ class Display:
     """A compositor of the walk's own (mutter without a screen: a virtual 1920x1080 monitor), so
     the editor's windows draw at a steady rate and nobody's desktop or pointer is in the way. On a
     covered or blanked desktop the editor drew less than a frame a second. `WALK_DISPLAY=session`
-    (or no mutter on the machine) uses the display there is."""
+    (or no mutter on the machine) uses the display there is. With `RUSTPG_OFFSCREEN=WxH` set the editor
+    and the games open no window at all, so none is started."""
 
     name = f"rustpg-walk-{os.getpid()}"
     env = {}
@@ -28,6 +29,9 @@ class Display:
     def __enter__(self):
         self.process = None
         runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+        if os.environ.get("RUSTPG_OFFSCREEN"):
+            print(f"display: none, off screen at {os.environ['RUSTPG_OFFSCREEN']}")
+            return self
         if os.environ.get("WALK_DISPLAY") == "session" or not (runtime and shutil.which("mutter") and shutil.which("dbus-run-session")):
             print("display: the session's own")
             return self

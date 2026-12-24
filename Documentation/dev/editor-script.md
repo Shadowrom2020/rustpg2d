@@ -22,6 +22,12 @@ RUSTPG_STUDIO_SCRIPT="wait 2; status; tab def:item:potion; goto elder; pick 0; p
   `defs.make prop file:"/a b/c.png" Name`, `commands::words`).
 - Set the scratch `RUSTPG_EDITOR_CONFIG` / `RUSTPG_LIBRARY` / `RUSTPG_SETTINGS_DIR`,
   `RUSTPG_REPO=0` and `RUSTPG_FOLDER_PROJECTS=1` (and `HOME`, `RUSTPG_MUTE=1`) for test runs.
+- `RUSTPG_OFFSCREEN=WxH` runs the same without a window (0.45, `offscreen.rs`): the editor draws every frame into a
+  picture of W x H pixels at scale 1, nothing opens or flashes on the desktop, no display is needed, and the script
+  works as in a window (clicks, keys, typing, `shot`, the map view, the Play tab). What is otherwise: a tab torn off into a
+  window of its own is drawn inside the picture, the clipboard is the script's own, links aren't opened,
+  and the frame rate is 60 whatever the screen's (`RUSTPG_VSYNC=0`: as fast as it can). *Own window* games
+  started from it inherit the variable.
 - A window a script drives keeps the keyboard whatever window has the system's focus.
 - Build first (`cargo build -p rustpg-editor`): the script runs the binary, not the sources.
 - Words that want something not given say so and do nothing: no word panics on what is left out
@@ -63,7 +69,7 @@ written), and then, when they apply:
 - `status` prints the lines above.
 - `shot PATH` a picture of the whole window.
 - `windowshot K PATH` a torn-off window through ImageMagick `import` (eframe takes no picture of
-  immediate viewports).
+  immediate viewports; with `RUSTPG_OFFSCREEN` the part of the picture it is drawn in).
 - `mapshot X Y W H PATH [ZOOM]` a picture of tiles as agents get it.
 - `size W H` the window's size (in points with a saved size other than 100 %).
 - `quit` ends at once, never asks.

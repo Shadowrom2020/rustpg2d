@@ -458,13 +458,18 @@ impl Studio {
     }
 
     pub(crate) fn shot_word(&mut self, ctx: &egui::Context, cmd: &[String]) {
-        let arg = args(cmd);
-        let path = arg(1).to_string();
+        self.shot_of(ctx, "shot", args(cmd)(1).to_string(), None);
+    }
+
+    /// Writes a picture of the window (of `part` of it, in points) to `path` and says so as `word`.
+    fn shot_of(&mut self, ctx: &egui::Context, word: &'static str, path: String, part: Option<egui::Rect>) {
+        let ppp = ctx.pixels_per_point();
         ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::ScreenshotCallback::new(move |img: std::sync::Arc<egui::ColorImage>| {
-            let png = rgba_of(&img).encode();
+            let part = part.map(|r| r.intersect(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(img.width() as f32, img.height() as f32) / ppp)));
+            let png = rgba_of(&part.map_or_else(|| (*img).clone(), |r| img.region(&r, Some(ppp)))).encode();
             match png.map_err(|e| e.to_string()).and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string())) { // (Plain: a script's picture.)
-                Ok(()) => println!("[shot] {path}"),
-                Err(e) => println!("[shot] {path} failed: {e}"),
+                Ok(()) => println!("[{word}] {path}"),
+                Err(e) => println!("[{word}] {path} failed: {e}"),
             }
         })));
         // (The picture is taken with the next frame.)
@@ -779,9 +784,19 @@ impl Studio {
     }
 
     /// A picture of window K torn off: `windowshot K PATH` (through the system's X server:
-    /// ImageMagick's `import`, as eframe takes no pictures of windows drawn at once).
-    pub(crate) fn windowshot_word(&mut self, _ctx: &egui::Context, cmd: &[String]) {
+    /// ImageMagick's `import`, as eframe takes no pictures of windows drawn at once; off screen, where it is
+    /// drawn inside the picture, that part of it).
+    pub(crate) fn windowshot_word(&mut self, ctx: &egui::Context, cmd: &[String]) {
         let arg = args(cmd);
+        // (Never asked of the X server there: `import` waits for a click on a window when it finds none of that name.)
+        if gfx::window::off_screen_size().is_some() {
+            let window = arg(1).parse::<u64>().ok().and_then(|k| self.shell.windows.by_id(k)).map(|w| w.viewport());
+            match window.and_then(|w| ctx.memory(|m| m.area_rect(egui::Id::unique(w)))) {
+                Some(rect) => self.shot_of(ctx, "windowshot", arg(2).to_string(), Some(rect)),
+                None => println!("[windowshot] failed: there is no window {}: {}", arg(1), self.shell.windows.status()),
+            }
+            return;
+        }
         println!("[windowshot] {}", self.window_shot(arg(1), arg(2)));
     }
 

@@ -192,8 +192,8 @@ fn main() {
     let conf = window_conf();
     // `RUSTPG_OFFSCREEN=WxH`: no window, the game drawn off screen at exactly that size (scripted
     // runs that need a screen of a given size whatever the desktop is: `shot` at 3840 x 2160).
-    if let Some((w, h)) = std::env::var("RUSTPG_OFFSCREEN").ok().and_then(|v| v.split_once('x').and_then(|(w, h)| Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?)))) {
-        if let Err(e) = gfx::window::run_headless(w.max(1), h.max(1), game_main()) {
+    if let Some((w, h)) = gfx::window::off_screen_size() {
+        if let Err(e) = gfx::window::run_headless(w, h, game_main()) {
             rustpg_engine::desktop::fatal("The game", &format!("{e}"));
         }
         failed_start();

@@ -50,7 +50,7 @@ Rust 2021, the toolchain pinned in `rust-toolchain.toml` (`rust-version` 1.100),
   colours and rectangles are macroquad's own code (MIT OR Apache-2.0,
   `crates/gfx/LICENSE-macroquad-MIT`), and the drawing API keeps macroquad 0.4's names: the engine
   imports `gfx::prelude::*` where it imported macroquad's prelude.
-- **Engine:** **rhai 1.27** (the scripting language, `script.rs`); **serde + ron 0.12** for every
+- **Engine:** **rhai 1.27** (the scripting language, `script/`); **serde + ron 0.12** for every
   text format (project, definitions, map objects, saves, settings, translations); **postcard +
   lz4_flex** for the binary part of map files; **png 0.18** (`imageio.rs`) for pictures the engine
   and editor decode and write themselves (textures are decoded by gfx's `image`); **lewton 0.10**
@@ -224,7 +224,10 @@ with it (16 px and tile packages, frame offsets of props, 0.35's race speeds, se
 names, 0.27's effect names in scripts). An asset library of an older editor is the one exception:
 it is read, its starter record taken out, and the starter library offered whole (below).
 Unknown fields are still ignored when a file is read (no `deny_unknown_fields`), and fields this
-version's writer leaves out when they hold their default keep `serde(default)`.
+version's writer leaves out when they hold their default keep `serde(default)`. The editor says the
+unknown ones since 0.45 (`editor-core/src/unknownfields.rs`): the project check lists those of
+`project.ron`, the definitions and the maps' objects as warnings, and the agent server's tools name
+those in what they are given.
 
 **Save games** (`state.rs`): `WorldState` as RON in `saves/<slot>.ron` (plus `autosave`): flags,
 variables, inventory, equipment, quests, shops, containers, per-map entity states, dropped items,
@@ -1145,7 +1148,7 @@ Events: `fire(event, source)` collects matching triggers (definition, instance, 
 visitor triggers), checks `once` keys in `world.fired` and the conditions, and pushes the actions
 to the `ActionRunner` (`events/runner.rs`). The runner handles waits, `If`, variables and items
 itself and sends the rest to `Game::execute`, which answers Continue, Block (a dialog, a walk) or
-Insert (more actions). Scripts (`script.rs`) run in a Rhai engine limited to 2 million operations
+Insert (more actions). Scripts (`script/`) run in a Rhai engine limited to 2 million operations
 and 64 call levels; the `WorldState` is moved into the script context and back around each call.
 Queued script functions (`say`, `walk_to`, …) become actions on the runner; immediate ones read and
 change state directly. An action switched off in the editor is the variant `Action::Off { action }`
@@ -1646,7 +1649,10 @@ building depends only on the definitions (its shape, the shapes of the buildings
 the props, not from built models) and the sheets' pictures. The sheets it decodes and the pictures it
 cuts are kept while the buildings asked for are being built (a map's houses share walls and roofs)
 and let go of once they are all in (`Models::building_arrived`); a building is let go of with a left
-map's models and built again when needed again. The editor loads a model when it is first shown
+map's models and built again when needed again. With `RUSTPG_LOAD=asked` (`loading::only_asked`: the engine's
+play tests set it, `tests/play/common.rs` `start`) nothing is queued for later maps and a sheet's file
+is read for its size alone until something draws it (`waiting_picture`; one whose drawn pixels a prop's cover asks for
+is still decoded). The editor loads a model when it is first shown
 (`Assets::load_on_demand`, `Models::on_demand`: nothing queued beside the frame, buildings built by the
 kit as in the game): a map tab asks for its map's needs side by side before its first frame
 (`needs::map_needs` with the inactive things the editor draws too), a character's card for its look's
@@ -2642,7 +2648,7 @@ per format:
   Regenerate `starter_history.ron` whenever the starter set changes (the test says so); it keeps
   the fingerprints of versions this code can no longer read.
 - **Script API**: functions are never removed or change meaning within a major version; a new one
-  is registered in `script.rs` and described once in the `API` table of `script_api.rs` (parameter
+  is registered in its section's file in `script/` and described once in the `API` table of `script_api.rs` (parameter
   kinds: `Arg::Id` for ids, `Arg::Line` for a line players read, `Arg::Text` for other words),
   which drives the editor's completion, renames, the script check, translation templates and the
   flag / variable collectors; the manual's chapter 8 (`Documentation/manual/08-scripting.md`) must describe it too (a test checks).
@@ -3244,14 +3250,14 @@ in a place that depends on what is added, not at the end of a list:
   paragraph's lines are joined by a space, so it reads the same).
 - The editor's pages and workshops are `Pages` (one field each, alphabetical, `Default`), borrowed
   whole by `Viewer`; `Shell { … }` and `Viewer { … }` are written a field a line.
-- The pages' script words are `words.rs`'s table (alphabetical; a new page's adapter lives in the
-  page's own file); `run_script`'s `match` keeps the window's own words.
+- The script's words are `words.rs`'s table (alphabetical; a new page's adapter lives in the
+  page's own file, the window's own words in `windowwords.rs`; until 0.45 those were a `match`).
 - The editor's `mod` lines are in alphabetical order.
 
 What still meets: two additions beside the same neighbour (two status fields after `clock=`, two
 pages whose names sort together), `Shell`'s and `Game`'s own field lists, the `Tab` enum's
 matches (`title`, `name`, `tab_named`, `help_topic`: new tabs are rare), the game's autoplay
-commands (`crates/game/src/main.rs`: 2 of its 11 commits since 0.35 added one, no conflict seen),
+commands (`crates/game/src/words.rs`, an alphabetical table since 0.45: 2 of the 11 commits since 0.35 added one, no conflict seen),
 and the documents everyone writes into: `CHANGELOG.md` (the most frequent conflict: two entries
 added at the end of the same section) and `ROADMAP.md` (*Done* notes and status marks). For those
 the cure would cost more than the conflicts do: `merge=union` in `.gitattributes` keeps both sides'
@@ -3304,12 +3310,12 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A4 | The hero and a party member are two kinds of thing | L | high | |
 | A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
 | A6 | Readers for formats that are refused anyway | S | low | |
-| A7 | A mistyped or unknown field is ignored silently | S to M | low | |
+| A7 | A mistyped or unknown field is ignored silently | S to M | low | now |
 | A8 | `runtime/mod.rs` holds nine jobs | M | low | now |
 | A9 | The editor's tools live in the engine crate | M | low | |
 | A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
-| A12 | The play tests each load the whole example | M | medium | |
+| A12 | The play tests each load the whole example | M | medium | now |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
@@ -3318,7 +3324,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A18 | The look, language and keys are globals of a thread | M to L | medium | |
 | A19 | Small leaks between the layers | S | low | |
 | A20 | Messages are printed, not kept | M | low | |
-| A21 | Three functions that are lists written as code | S to M | low | |
+| A21 | Three functions that are lists written as code | S to M | low | now |
 | A22 | The figure kit has no dry run | M | low | |
 | A23 | Old names inside the formats | S | low | |
 | A24 | The example and the starter library are the same files twice | M | medium | |
@@ -3440,6 +3446,13 @@ project in an older editor loses fields on the next save without a word.
 *Change:* the editor compares a file's field names with the schema (`editor-core/src/schema.rs` knows them all) and lists the unknown
 ones under Problems; the agent tools' replies say them. The game goes on ignoring them. *Risk:* false alarms for flattened or hand-written
 types; a test that the example gives none.
+*Resolved (2026-12-24):* `editor-core/src/unknownfields.rs` walks a file's data beside the field schema and gives a warning a field, with the
+nearest known name ("items.ron, potion: unknown field `max_stak` (did you mean `max_stack`?)"): `project.ron`, every list of `defs/`, and
+the objects and settings in the maps' files (`map::io::load_with_meta`, read once with the map). RON is read by a small reader of its own,
+since `ron::Value` drops the names of enum variants. The two older names still read (`max_hp`, `reach`) are known, and a test finds a new
+`serde` alias or a flattened field. `upsert_def`, `edit_world_map` and the tools that patch or set objects, zones, triggers, map settings and
+project settings name what nobody reads in their reply. The example and the starter library have none (`the_example_and_the_starter_have_no_unknown_fields`),
+nor has the game `mcp_build` makes. The engine's loading is as it was. An unknown *value* read as another (`Condition`'s `Any`, A6) is not said yet.
 
 **A8. `runtime/mod.rs` holds nine jobs.**
 *What:* 6,736 lines, almost no tests. The longest functions: `execute` 727 lines, `draw` 581, `new` 391, `update` 380,
@@ -3501,6 +3514,11 @@ and keys are globals (A18). Most work on the example project (494 MB in git); th
 *Change:* a small project under `tests/fixtures/` (two maps, one figure kit body, a dozen definitions) made by a script, for every test about
 rules; the example only for tests about the example. Then several checks per start. Print each test's seconds (`common.rs`
 already does) and begin with the slowest ten. *Risk:* tests lose the accidents the big project gives them; keep the ones that found bugs there.
+*Resolved (2026-12-24):* no second project: a test's game loads only what it asks for (`RUSTPG_LOAD=asked`, §4; set by `common::start`, the tests
+about loading use `start_whole`). All of them on a graphics card, two at once: 1,107 processor seconds instead of 1,691 (219 seconds instead
+of 251, on a machine doing other work too); a test in a small room about 500 MB instead of 700, on a software renderer 740 to 970 instead of 1,270 to 1,300. One in the
+village gains next to nothing (2.3 GB there either way): there its price is its frames, not its loading. CI's list grew from eleven to 27 of 203; the
+sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are not measured yet.
 
 **A13. `studio/src/shell.rs` is the window and many of its pages.**
 *What:* 7,118 lines, 6,095 without tests. `Viewer`'s part (from line 3,930) draws whole pages: `browser`, `overview`, `problems`,
@@ -3591,6 +3609,11 @@ text stays.
 *Costs today:* a function of this size is compiled as one piece again for any change in it, and is hard to review.
 *Change:* `register_api` by the sections the `API` table has (party, items, time, windows…), each a function in `script/`; the
 other two as tables like `words.rs`. *Risk:* low; `api_table_is_complete` compares the table with what is registered.
+*Resolved (2026-12-24):* moves only, the bodies as they were. `register_api` is 17 lines that call `register` of fifteen files in `script/`, one
+a section of the manual's chapter 8 (the `API` table itself has no sections): `vars.rs`, `items.rs`, `player.rs`, `dialog.rs`, … The window's `word` is
+a look into the one table of `studio/src/words.rs` (118 words: those of the pages, and the window's own, whose functions are in
+`studio/src/windowwords.rs`); the game's `step` a look into `game/src/words.rs` (76 words). Both tables are alphabetical by test, and the tests
+that every word is documented read them.
 
 **A22. The figure kit has no dry run.**
 *What:* `scripts/art/kit` is 31,226 lines of Python around Blender. Building (`build.py`, or the agent tool `kit_build` in

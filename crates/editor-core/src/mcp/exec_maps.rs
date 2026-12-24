@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::workspace::Workspace;
 use crate::doc::Objects;
+use crate::{schema, unknownfields};
 
 use super::exec::{json, suggestions, text, Reply, ShotSpec};
 use super::tools::*;
@@ -688,7 +689,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + p.patch.as_ref().map(unknown_in_entity).unwrap_or_default().as_str())
     }
 
     pub(crate) fn mcp_update_entity(&mut self, p: UpdateParams) -> Result<Reply, String> {
@@ -716,7 +717,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknown_in_entity(&p.patch).as_str())
     }
 
     pub(crate) fn mcp_remove_entity(&mut self, p: ObjectParams) -> Result<Reply, String> {
@@ -821,7 +822,8 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        let given = serde_json::json!({"kind": p.kind, "triggers": p.triggers, "loot": p.loot});
+        self.mcp_after_write(msg + unknownfields::warnings(schema::zone(), &given).as_str())
     }
 
     /// The map an encounter tool means: the one named, else the open one.
@@ -881,7 +883,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknownfields::warnings(schema::zone(), &p.patch).as_str())
     }
 
     pub(crate) fn mcp_remove_zone(&mut self, p: ObjectParams) -> Result<Reply, String> {
@@ -1032,9 +1034,10 @@ impl Workspace {
         } else {
             self.mcp_target_map(&p.map)?;
         }
+        let unknown: String = p.triggers.iter().map(|t| unknownfields::warnings(schema::trigger(), t)).collect();
         let triggers: Vec<Trigger> = serde_json::from_value(Value::Array(p.triggers)).map_err(|e| format!("triggers: {e} (see events_reference)"))?;
         let msg = self.with_triggers(&p.owner, triggers, false)?;
-        self.mcp_after_write(format!("Triggers replaced: {msg}."))
+        self.mcp_after_write(format!("Triggers replaced: {msg}.{unknown}"))
     }
 
     pub(crate) fn mcp_add_trigger(&mut self, p: AddTriggerParams) -> Result<Reply, String> {
@@ -1043,9 +1046,10 @@ impl Workspace {
         } else {
             self.mcp_target_map(&p.map)?;
         }
+        let unknown = unknownfields::warnings(schema::trigger(), &p.trigger);
         let trigger: Trigger = serde_json::from_value(p.trigger).map_err(|e| format!("trigger: {e} (see events_reference)"))?;
         let msg = self.with_triggers(&p.owner, vec![trigger], true)?;
-        self.mcp_after_write(format!("Trigger added: {msg}."))
+        self.mcp_after_write(format!("Trigger added: {msg}.{unknown}"))
     }
 
     pub(crate) fn mcp_set_map_settings(&mut self, p: MapSettingsParams) -> Result<Reply, String> {
@@ -1086,7 +1090,7 @@ impl Workspace {
         doc.record_objects(before, "mcp-settings");
         let name = doc.map.name.clone();
         let changed: Vec<String> = p.patch.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-        self.mcp_after_write(format!("Map settings of \"{name}\" changed: {}.", changed.join(", ")))
+        self.mcp_after_write(format!("Map settings of \"{name}\" changed: {}.{}", changed.join(", "), unknownfields::warnings(schema::map_settings(), &p.patch)))
     }
 
     pub(crate) fn mcp_place_structure(&mut self, p: PlaceStructureParams) -> Result<Reply, String> {
@@ -1142,6 +1146,15 @@ impl Workspace {
         let msg = self.try_rename_id(kind, &p.old, &p.new)?.replace('\u{E13A}', "->");
         self.mcp_after_write(msg)
     }
+}
+
+/// What a patch of a placed object has that nothing reads (`tile_x` / `tile_y` are the tools' own: `patch::patch_entity`).
+fn unknown_in_entity(patch: &Value) -> String {
+    let mut p = patch.clone();
+    if let Value::Object(m) = &mut p {
+        m.retain(|k, _| k != "tile_x" && k != "tile_y");
+    }
+    unknownfields::warnings(schema::entity(), &p)
 }
 
 fn warn_text(w: &[String]) -> String {

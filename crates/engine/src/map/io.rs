@@ -72,6 +72,7 @@ struct Core3 {
 /// `map::MapObjects`) the editor's undo snapshot of it. A new map property is added here, in
 /// [`Meta::of`] and [`Meta::apply`], and nowhere else.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct Meta {
     pub entities: Vec<EntityInstance>,
@@ -263,6 +264,11 @@ pub fn decode(bytes: &[u8]) -> Result<Map> {
 
 /// [`decode`], reporting every object that was left out through `warn`.
 pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
+    decode_parts(bytes, warn).map(|(map, _)| map)
+}
+
+/// The map, and its objects and settings as the file writes them ([`Meta`] in RON).
+fn decode_parts(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<(Map, String)> {
     if bytes.len() < 14 || &bytes[..6] != MAGIC {
         bail!("not an R(ust)PG map file");
     }
@@ -324,7 +330,7 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
     if map.decor.iter().any(|d| d.def as usize >= map.decor_defs.len()) {
         bail!("corrupt map: a decoration without its prop");
     }
-    Ok(map)
+    Ok((map, c.meta))
 }
 
 pub fn save(map: &Map, path: &Path) -> Result<()> {
@@ -336,8 +342,14 @@ pub fn save(map: &Map, path: &Path) -> Result<()> {
 /// [`load`] with the objects that were left out reported through `warn` (the editor shows them
 /// and backs the file up before it saves without them).
 pub fn load_with(path: &Path, warn: &mut dyn FnMut(String)) -> Result<Map> {
+    load_with_meta(path, warn).map(|(map, _)| map)
+}
+
+/// [`load_with`], and the file's objects and settings as they are written there ([`Meta`] in RON): the editor looks for
+/// fields nobody reads in them.
+pub fn load_with_meta(path: &Path, warn: &mut dyn FnMut(String)) -> Result<(Map, String)> {
     let bytes = crate::sys::read(path).with_context(|| format!("reading {}", path.display()))?;
-    decode_with(&bytes, warn).with_context(|| format!("loading map {}", path.display()))
+    decode_parts(&bytes, warn).with_context(|| format!("loading map {}", path.display()))
 }
 
 pub fn load(path: &Path) -> Result<Map> {

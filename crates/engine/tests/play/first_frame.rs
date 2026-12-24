@@ -19,7 +19,7 @@ fn field(game: &Game, name: &str) -> String {
 
 #[test]
 fn first_frames_find_their_pipelines_ground_and_models_made() {
-    if !crate::common::start("first_frame::first_frames_find_their_pipelines_ground_and_models_made", 640, 360, 1.0 / 20.0) {
+    if !crate::common::start_whole("first_frame::first_frames_find_their_pipelines_ground_and_models_made", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("first_frame");

@@ -278,7 +278,7 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
 4. **Script word**: `mod <name>;` in its alphabetical place in `crates/studio/src/main.rs`; in
    the page's own file `pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) ->
    String` (the page's `word` on `shell.pages.<name>`, then its `status`, or `failed: …`); its line
-   `("word", |s, _, a| crate::<name>::script_word(s, a)),` in the alphabetical table of
+   `("word", Page(|s, _, a| crate::<name>::script_word(s, a))),` in the alphabetical table of
    `crates/studio/src/words.rs` (printed as `[word] …`; a test keeps it in order); and its entry
    in `Documentation/dev/editor-script.md` (`- \`word …\` what it does, what it prints`: a test
    fails without it).
@@ -360,8 +360,8 @@ itself is still built as content on top of it. The checklist below is for that c
   `runner::conditions_met`; its fields in the event sheet are a form made from the field schema
   (`studio/src/sheet.rs` over `form.rs`: doc comments on the variant's fields are its help, a field
   holding an id needs its line in `schema.rs`'s `REFERENCES`, a flag or variable its line in
-  `NAMES`), `refactor.rs` if it references ids, and a Rhai function in `script.rs` if useful.
-- **New script function:** register it in `script.rs` and add it to the `API` table in
+  `NAMES`), `refactor.rs` if it references ids, and a Rhai function in `script/` if useful.
+- **New script function:** register it in its section's file in `engine/src/script/` and add it to the `API` table in
   `engine/src/script_api.rs` (parameters with their `Arg` kinds, description, `[since "X.Y"]` = the
   release's MAJOR.MINOR and *since X.Y* in its manual row; a renamed one keeps the old name with
   `[deprecated "new(args)"]` and a **Deprecated** manual row, tests check both); a removed function goes into `script_api::REMOVED` (name, release, replacement): the script check and the game's error line then name the replacement — that one table
@@ -401,8 +401,8 @@ itself is still built as content on top of it. The checklist below is for that c
   rustpg-editor assets/starter_library`, or `--headless assets/starter_library --mcp PORT`). Keep `lang/de.ron` complete and without leftovers
   (`translation_template de`, `write_translation`; tests in `lang.rs`). Existing entities keep
   their uids (saves reference them): add new ones, don't delete and recreate.
-- **Testing hooks:** add autoplay commands and editor script words (`run_script` in
-  `crates/studio/src/main.rs`, or `words.rs` for a page's) and extend `Game::status()` so the
+- **Testing hooks:** add autoplay commands and editor script words (a line in the tables
+  `crates/game/src/words.rs` and `crates/studio/src/words.rs`) and extend `Game::status()` so the
   feature can be verified from a script: a field is a line in `runtime/status.rs`, put beside the
   fields it belongs with (not at the end), its `*_status` function in its system's file, and a
   line of its own in the status paragraph of the manual's `17-testing.md` (a field a line).
@@ -445,7 +445,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 - **Editor:** `RUSTPG_STUDIO_SCRIPT="wait 2; map.open village; status; shot /path/b.png; quit" target/debug/rustpg-editor <project>`
   with the scratch folders above; the script's words (real clicks, typing and keys in the window,
   the map view by tiles, each page's and workshop's words) and the status lines they print are in
-  `Documentation/dev/editor-script.md`, and in `run_script` (`crates/studio/src/main.rs`); a line
+  `Documentation/dev/editor-script.md`, and in the table `crates/studio/src/words.rs`; a line
   that is no script word is a command of the editor (`crates/editor-core/src/commands.rs`). Find a
   control's place in a screenshot (crop it with PIL when small). Its agent server: `agents start
   PORT` in the window, `--headless [PROJECT] --mcp PORT` without one; drive it with

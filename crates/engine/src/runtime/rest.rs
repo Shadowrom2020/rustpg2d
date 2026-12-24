@@ -9,7 +9,7 @@ use gfx::prelude::*;
 use super::input::{self, Act};
 use super::skin;
 use super::text::{draw_text, measure_text, role, Role};
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 /// The short rest's window.
@@ -78,15 +78,15 @@ impl Game {
 
     /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44).
     fn rest_party(&self) -> Vec<Who> {
-        let mut v = vec![Who::Player];
-        v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.loaded.entities[i].hp > 0 && !self.is_down(i)).map(|(i, _)| Who::Npc(self.loaded.entities[i].uid)));
+        let mut v = vec![Who::HERO];
+        v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.loaded.entities[i].hp > 0 && !self.is_down(i)).map(|(i, _)| self.loaded.entities[i].who()));
         v
     }
 
     fn can_spend(&self, who: Who) -> bool {
-        match who {
-            Who::Player => self.can_spend_hit_die(),
-            Who::Npc(uid) => self.member_can_spend_hit_die(uid),
+        match who.npc() {
+            None => self.can_spend_hit_die(),
+            Some(uid) => self.member_can_spend_hit_die(uid),
         }
     }
 
@@ -96,9 +96,9 @@ impl Game {
 
     /// `who` spends a hit die in the window: the hero's (below), a member's ([`Game::member_spend_hit_die`]).
     fn spend_hit_die_of(&mut self, who: Who) {
-        let gain = match who {
-            Who::Player => self.spend_hit_die(),
-            Who::Npc(uid) => self.member_spend_hit_die(uid),
+        let gain = match who.npc() {
+            None => self.spend_hit_die(),
+            Some(uid) => self.member_spend_hit_die(uid),
         };
         if let (Some(gain), Some(r)) = (gain, &mut self.rest) {
             let g = r.got(who);
@@ -125,7 +125,7 @@ impl Game {
         };
         let gain = self.world.roll_dice(&format!("1d{die}+CON")).map_or(0, |r| r.total.max(0) as i32);
         // (A disease halves it, or lets only magic heal.)
-        let gain = self.disease_hit_dice_heal(super::turns::Who::Player, gain);
+        let gain = self.disease_hit_dice_heal(super::who::Who::HERO, gain);
         let max = self.player_max_hp();
         let hp = (self.hp() + gain).min(max);
         self.world.player_hp = Some(hp);
@@ -144,8 +144,8 @@ impl Game {
             }
             let n = self.world.roll_dice(&format!("1d{die}")).map_or(0, |r| r.total.max(0) as i32);
             match who {
-                Who::Player => self.world.player_hp = Some((self.hp() + n).min(self.player_max_hp())),
-                Who::Npc(_) => {
+                Who::HERO => self.world.player_hp = Some((self.hp() + n).min(self.player_max_hp())),
+                _ => {
                     if let Some(i) = self.who_index(who) {
                         let e = &mut self.loaded.entities[i];
                         e.hp = (e.hp + n).min(e.max_hp);
@@ -153,7 +153,7 @@ impl Game {
                     }
                 }
             }
-            let name = if who == Who::Player { String::new() } else { format!("{}: ", self.who_name(who)) };
+            let name = if who == Who::HERO { String::new() } else { format!("{}: ", self.who_name(who)) };
             self.ui.toast(format!("{name}{} +{n}", crate::lang::tr_ui("Song of Rest")));
         }
         // (Arcane / Natural Recovery: before the resources come back.)
@@ -262,7 +262,7 @@ impl Game {
             Some(r) => {
                 let party = self.rest_party();
                 let at = match party.get(r.sel) {
-                    Some(Who::Player) => "player".to_string(),
+                    Some(&Who::HERO) => "player".to_string(),
                     Some(w) => self.who_index(*w).map_or("?".into(), |i| self.loaded.entities[i].name.replace(' ', "_")),
                     None => "done".into(),
                 };
@@ -294,23 +294,23 @@ impl Game {
         self.rest_resources(true);
         // (With food and water counting, only after eating and drinking that day.)
         // (A disease can keep its exhaustion: Cackle Fever's, Sewer Plague's.)
-        if self.rest_survival() && !self.disease_keeps_exhaustion(super::turns::Who::Player) {
+        if self.rest_survival() && !self.disease_keeps_exhaustion(super::who::Who::HERO) {
             crate::srd::conditions::lower_exhaustion(&mut self.world.hero.effects, 1);
         }
         crate::srd::conditions::pass_hours(&mut self.world.hero.effects, hours);
         if self.combat.enabled() {
             // (A disease can keep natural healing away: only magic heals.)
-            if !self.disease_blocks_rest_healing(super::turns::Who::Player) {
+            if !self.disease_blocks_rest_healing(super::who::Who::HERO) {
                 self.world.player_hp = Some(self.player_max_hp());
             }
         }
         // (The party members rest as the hero does, 0.44.)
         self.members_long_rest(hours);
         // Diseases run their course: a save against each one's DC (or worse sight), the hero's and each member's here.
-        self.rest_diseases(super::turns::Who::Player);
+        self.rest_diseases(super::who::Who::HERO);
         for (i, _) in self.members_here() {
             let uid = self.loaded.entities[i].uid;
-            self.rest_diseases(super::turns::Who::Npc(uid));
+            self.rest_diseases(super::who::Who::of(uid));
         }
         self.rest_slots(true);
         // (A night's rest lasts past dawn: the items' charges come back.)

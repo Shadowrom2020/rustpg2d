@@ -142,7 +142,7 @@ impl Game {
         }
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         if consumable {
-            self.bag_remove(super::turns::Who::Npc(uid), item, 1);
+            self.bag_remove(super::who::Who::of(uid), item, 1);
         }
         self.loaded.entities[i].item_cd = USE_COOLDOWN;
         // Companions and friendly characters say what they do; enemies show it on the map.

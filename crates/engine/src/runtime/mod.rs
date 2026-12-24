@@ -138,7 +138,7 @@ pub use entermap::Arrival;
 use entermap::{Fade, FADE_TIME};
 mod entity;
 use entity::{Body, FIGHT_WALK, Loaded, RtEntity, step_towards};
-use who::Entities;
+use who::{Entities, Who};
 mod execute;
 mod firing;
 pub use firing::{EventAt, EventOwner};
@@ -264,7 +264,7 @@ pub struct Game {
     fight: Option<Box<turns::Combat>>,
     /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
     /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
-    opening: Option<(turns::Aim, Option<u32>, turns::Who)>,
+    opening: Option<(turns::Aim, Option<u32>, who::Who)>,
     /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
     /// `member_use.rs`): they get it as `ActionCtx::subject`.
     item_user: Option<u32>,

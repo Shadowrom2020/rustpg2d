@@ -29,7 +29,7 @@ impl Game {
         }
         let limits = self.project.db.stack_limits();
         // (A save whose backpack's slots hold items keeps them: the size never drops items.)
-        let cap = self.bag_size(turns::Who::Player);
+        let cap = self.bag_size(who::Who::HERO);
         self.world.hero.inventory.resize(cap);
         self.world.hero.inventory.set_limits(limits.clone());
         for c in &mut self.world.companions {
@@ -40,7 +40,7 @@ impl Game {
         }
         self.dress_player();
         // (A player definition may start with a backpack on.)
-        let cap = self.bag_size(turns::Who::Player);
+        let cap = self.bag_size(who::Who::HERO);
         self.world.hero.inventory.resize(cap);
         // A new game is the player character's race (the creator may choose another).
         let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();

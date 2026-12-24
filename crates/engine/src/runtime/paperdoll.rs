@@ -131,7 +131,7 @@ impl Game {
 
     /// What the player shows: a strike, blocking, being hurt, sneaking, walking or breathing.
     pub(super) fn player_anim(&self) -> Anim {
-        if let Some(a) = self.route_anim(super::routes::Walker::Player) {
+        if let Some(a) = self.route_anim(crate::character::Who::HERO) {
             return a;
         }
         // A gathering stroke (felling, mining) plays over the swing it came with.
@@ -171,7 +171,7 @@ impl Game {
     /// What character `i`'s frame shows: its attack, being hurt, walking or breathing.
     pub(super) fn npc_anim(&self, i: usize) -> Anim {
         // A clip of a move route plays over anything else.
-        if let Some(a) = self.route_anim(self.entity_walker(i)) {
+        if let Some(a) = self.route_anim(self.loaded.entities[i].who()) {
             return a;
         }
         let e = &self.loaded.entities[i];
@@ -218,7 +218,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts && e.npc_seat.is_none() {
                 let anim = self.npc_anim(i);
-                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
+                let gear = self.thrown_back(e.who(), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.push(format!("{}:{}{}{}", if e.name.is_empty() { &e.def } else { &e.name }, anim.name(), chosen(&e.appearance, &gear, anim), dir(&e.body, anim)));
             }
         }
@@ -288,7 +288,7 @@ impl Game {
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && (e.body.pos.distance(self.player().pos) < 8.0 * ts || e.body.pos.distance(walked) < 8.0 * ts) {
                 let who = if e.name.is_empty() { &e.def } else { &e.name };
-                let gear = self.thrown_back(super::turns::Who::Npc(e.uid), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
+                let gear = self.thrown_back(e.who(), Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.shown_gear(e), &e.carrying, self.activity_tool(i).as_deref()) });
                 out.extend(line(who, &e.appearance, &gear, (e.body.facing, self.npc_anim(i))));
             }
         }
@@ -312,7 +312,7 @@ impl Game {
             return Gear::default();
         }
         // (A weapon thrown is seen in the hand until it leaves it: `shown.rs`.)
-        self.thrown_back(super::turns::Who::Player, Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.hero.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) })
+        self.thrown_back(super::who::Who::HERO, Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.hero.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) })
     }
 
     /// World size of a character's frame (32 x 48 without any model).

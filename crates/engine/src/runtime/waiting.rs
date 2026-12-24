@@ -135,7 +135,7 @@ impl Game {
             if !(WAITING_UID_BASE..crate::state::FURNITURE_UID_BASE).contains(&e.uid) || e.companion.is_some() || !e.active {
                 continue;
             }
-            let spot = self.free_spot(&e.body, e.body.pos, Mover::Npc(e.uid));
+            let spot = self.free_spot(&e.body, e.body.pos, Mover::itself(e.who()));
             let e = &mut self.loaded.entities[i];
             (e.body.pos, e.home) = (spot, spot);
             self.occupy(i);
@@ -201,7 +201,7 @@ impl Game {
                 if !e.active || e.away || e.hidden {
                     (e.active, e.away, e.hidden) = (true, false, false);
                     e.schedule = None;
-                    let spot = self.free_spot(&self.loaded.entities[j].body, self.player().pos, Mover::Npc(self.loaded.entities[j].uid));
+                    let spot = self.free_spot(&self.loaded.entities[j].body, self.player().pos, Mover::itself(self.loaded.entities[j].who()));
                     let e = &mut self.loaded.entities[j];
                     (e.body.pos, e.home) = (spot, spot);
                     self.occupy(j);
@@ -218,7 +218,7 @@ impl Game {
                 }
                 let w = Waiting { map: map.to_string(), uid, ..Default::default() };
                 let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), self.player().pos) else { return false };
-                let spot = self.free_spot(&rt.body, self.player().pos, Mover::Npc(rt.uid));
+                let spot = self.free_spot(&rt.body, self.player().pos, Mover::itself(rt.who()));
                 (rt.body.pos, rt.home) = (spot, spot);
                 self.loaded.entities.push(rt);
                 let j = self.loaded.entities.len() - 1;
@@ -343,7 +343,7 @@ impl Game {
             let n = self.world.waiting.iter().filter(|x| x.at_map == to && x.spawn == w.spawn).count() - 1;
             let pos = self.waiting_pos(&w, &self.loaded.map, n);
             if let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), pos) {
-                let spot = self.free_spot(&rt.body, pos, Mover::Npc(rt.uid));
+                let spot = self.free_spot(&rt.body, pos, Mover::itself(rt.who()));
                 (rt.body.pos, rt.home) = (spot, spot);
                 self.loaded.entities.push(rt);
                 let j = self.loaded.entities.len() - 1;

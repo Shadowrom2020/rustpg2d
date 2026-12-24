@@ -7,7 +7,7 @@
 //! condition). The hero's and a member's are their `CharacterState::diseases`; a member's run
 //! while it is on the map with the hero (one left elsewhere catches up when it is back).
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::diseases::{dawn_of, ActiveDisease, Course, DiseaseDef, RestOutcome};
 use crate::srd::conditions::{self, Condition, ConditionSpec};
@@ -25,14 +25,14 @@ impl Game {
 
     /// A party member's name in the toasts (None: the hero).
     fn patient_name(&self, who: Who) -> Option<String> {
-        let Who::Npc(uid) = who else { return None };
+        let Some(uid) = who.npc() else { return None };
         self.uid_index(uid).map(|i| self.display_name(i))
     }
 
     fn patient_effect(&mut self, who: Who, spec: &ConditionSpec) {
-        match who {
-            Who::Player => self.apply_player_effect(spec),
-            Who::Npc(uid) => {
+        match who.npc() {
+            None => self.apply_player_effect(spec),
+            Some(uid) => {
                 if let Some(i) = self.uid_index(uid) {
                     self.apply_entity_effect(i, spec);
                 }
@@ -138,7 +138,7 @@ impl Game {
             }
         }
         // (A member's hit point maximum comes back; the hero's is counted from the list: `player_max_hp`.)
-        if let (Who::Npc(uid), true) = (who, a.hp_lost > 0) {
+        if let (Some(uid), true) = (who.npc(), a.hp_lost > 0) {
             if let Some(i) = self.uid_index(uid) {
                 self.loaded.entities[i].max_hp += a.hp_lost;
                 self.sync_companion_hp(i);
@@ -149,9 +149,9 @@ impl Game {
     /// Every frame (cheap): onsets, the hit point maximum a contagion takes every 24 hours, and the
     /// saves of those fought off at dawn; the hero's and each party member's here.
     pub(super) fn update_diseases(&mut self) {
-        self.update_diseases_of(Who::Player);
+        self.update_diseases_of(Who::HERO);
         for uid in self.member_uids_here() {
-            self.update_diseases_of(Who::Npc(uid));
+            self.update_diseases_of(Who::of(uid));
         }
     }
 
@@ -207,13 +207,13 @@ impl Game {
                 let lost = crate::srd::Expr::parse(&def.max_hp_loss).map(|e| e.roll(&crate::srd::dice::NoMods).total as i32).unwrap_or(0).max(1);
                 let disease = crate::lang::tr(&def.name);
                 // (The hero's whole maximum before this loss: `player_max_hp` counts the losses.)
-                let raw = if who == Who::Player { self.player_max_hp() + self.disease_hp_lost(who) } else { 0 };
+                let raw = if who == Who::HERO { self.player_max_hp() + self.disease_hp_lost(who) } else { 0 };
                 if let Some(d) = self.sheet_mut(who).and_then(|s| s.diseases.get_mut(k)) {
                     d.hp_lost += lost;
                     d.last_loss = d.last_loss.map(|t| t + 24.0);
                 }
-                match who {
-                    Who::Player => {
+                match who.npc() {
+                    None => {
                         let left = raw - self.disease_hp_lost(who);
                         self.ui.toast(crate::lang::tr_ui("{} weakens you: -{} hit point maximum.").replacen("{}", &disease, 1).replacen("{}", &lost.to_string(), 1));
                         if left <= 0 {
@@ -226,7 +226,7 @@ impl Game {
                             self.world.player_hp = Some(max);
                         }
                     }
-                    Who::Npc(uid) => {
+                    Some(uid) => {
                         let Some(i) = self.uid_index(uid) else { return };
                         self.ui.toast(crate::lang::tr_ui("{} weakens {}: -{} hit point maximum.").replacen("{}", &disease, 1).replacen("{}", name.as_deref().unwrap_or_default(), 1).replacen("{}", &lost.to_string(), 1));
                         let e = &mut self.loaded.entities[i];
@@ -363,9 +363,9 @@ impl Game {
             });
             if !w.damage.is_empty() {
                 let n = crate::srd::Expr::parse(&w.damage).map(|e| e.roll(&crate::srd::dice::NoMods).total as i32).unwrap_or(0).max(1);
-                match who {
-                    Who::Player => self.hurt_player_by(n, w.damage_type),
-                    Who::Npc(uid) => {
+                match who.npc() {
+                    None => self.hurt_player_by(n, w.damage_type),
+                    Some(uid) => {
                         if let Some(i) = self.uid_index(uid) {
                             self.strike_entity(i, n, super::combat::Blow { damage_type: w.damage_type, ..Default::default() });
                         }
@@ -381,12 +381,12 @@ impl Game {
 
     /// The names of party member `uid`'s contagions whose effects show (its window's row, the badge over its head).
     pub(super) fn member_sick_with(&self, uid: u32) -> Vec<String> {
-        self.sick_with(Who::Npc(uid)).into_iter().map(|d| crate::lang::tr(&d.name)).collect()
+        self.sick_with(Who::of(uid)).into_iter().map(|d| crate::lang::tr(&d.name)).collect()
     }
 
     /// `diseases=` for status: `id:onset@HOURS` (incubating) or `id:sick:DC/SUCCESSES/-HP`.
     pub(super) fn diseases_status(&self) -> String {
-        self.diseases_list(Who::Player)
+        self.diseases_list(Who::HERO)
     }
 
     fn diseases_list(&self, who: Who) -> String {
@@ -406,7 +406,7 @@ impl Game {
             .into_iter()
             .map(|(i, _)| {
                 let e = &self.loaded.entities[i];
-                format!("{}[{}]", if e.name.is_empty() { &e.def } else { &e.name }, self.diseases_list(Who::Npc(e.uid)))
+                format!("{}[{}]", if e.name.is_empty() { &e.def } else { &e.name }, self.diseases_list(e.who()))
             })
             .collect();
         if said.is_empty() {

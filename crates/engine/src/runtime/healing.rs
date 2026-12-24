@@ -30,7 +30,7 @@ pub(super) enum HealSource {
 pub(super) struct HealPick {
     source: HealSource,
     /// Who heals: the hero, or the party member who casts or whose item it is (0.44).
-    by: super::turns::Who,
+    by: super::who::Who,
     /// The candidates: `None` = the player, else a companion's entity uid.
     choices: Vec<Option<u32>>,
     sel: usize,
@@ -78,12 +78,12 @@ impl Game {
     /// item went straight to its only possible target / can't be used); false = heal the player
     /// at once, as without companions.
     pub(super) fn start_heal_pick(&mut self, source: HealSource) -> bool {
-        self.start_heal_pick_by(super::turns::Who::Player, source)
+        self.start_heal_pick_by(super::who::Who::HERO, source)
     }
 
     /// [`Self::start_heal_pick`] for a heal by `by`: the hero, or a party member casting or using an item of its own bag
     /// (0.44; the hero is among those it may heal). False = `by` heals itself at once.
-    pub(super) fn start_heal_pick_by(&mut self, by: super::turns::Who, source: HealSource) -> bool {
+    pub(super) fn start_heal_pick_by(&mut self, by: super::who::Who, source: HealSource) -> bool {
         let use_on = match &source {
             HealSource::Item(id) => {
                 if !self.heals(id) {
@@ -100,7 +100,7 @@ impl Game {
         // In a fight a potion is given to an ally within reach (the SRD: an action within 5 ft).
         let fight_far = self.fight.is_some() && matches!(source, HealSource::Item(_)) && !choices.is_empty();
         if self.fight.is_some() && matches!(source, HealSource::Item(_)) {
-            choices.retain(|c| c.is_some_and(|uid| self.who_dist(super::turns::Who::Player, super::turns::Who::Npc(uid)) <= 1));
+            choices.retain(|c| c.is_some_and(|uid| self.who_dist(super::who::Who::HERO, super::who::Who::of(uid)) <= 1));
         }
         if use_on == UseTarget::Choose {
             choices.insert(0, None);
@@ -215,14 +215,14 @@ impl Game {
     }
 
     /// `by` heals `target` (None = the player) with the item or spell.
-    fn apply_heal(&mut self, source: &HealSource, by: super::turns::Who, target: Option<u32>) {
-        let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::turns::Who::Player, super::turns::Who::Npc);
+    fn apply_heal(&mut self, source: &HealSource, by: super::who::Who, target: Option<u32>) {
+        let who = target.filter(|uid| self.uid_index(*uid).is_some()).map_or(super::who::Who::HERO, super::who::Who::of);
         match source {
             HealSource::Spell(id) => {
                 self.cast_heal_on(id, by, who);
             }
             // (A member's item comes out of its own bag, 0.44.)
-            HealSource::Item(item) if by != super::turns::Who::Player => self.member_item_on(item, by, who),
+            HealSource::Item(item) if by != super::who::Who::HERO => self.member_item_on(item, by, who),
             HealSource::Item(item) => match target.and_then(|uid| self.uid_index(uid)) {
                 None => self.use_item_now(item),
                 Some(i) => self.use_item_on(item, i),
@@ -240,10 +240,10 @@ impl Game {
     fn use_item_on(&mut self, item: &str, i: usize) {
         let uid = self.loaded.entities[i].uid;
         let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
-        self.animate_on(&anim, super::animations::AnimTarget::Npc(uid));
+        self.animate_on(&anim, crate::character::Who::of(uid));
         let actions = self.collect(&GameEvent::UseItem { item: item.to_string() }, &Source::Item(item.to_string()));
         // A magic item's own effect (a potion's healing) on the character.
-        if self.use_magic_item(item, super::turns::Who::Npc(uid)) {
+        if self.use_magic_item(item, super::who::Who::of(uid)) {
             for (a, _) in actions {
                 let a = redirect_heals(a);
                 self.runner.push(&[a], &ActionCtx { owner: Some(uid), ..Default::default() });
@@ -284,7 +284,7 @@ impl Game {
         }
         // In a fight a fighter is healed the fight's way: at 0 HP it gets up again (no longer
         // unconscious, its death saves cleared), and keeps fighting.
-        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         if self.fight.as_ref().is_some_and(|c| c.fighter(who).is_some()) {
             self.combat_heal(who, amount);
         } else {
@@ -449,7 +449,7 @@ impl Game {
             self.draw_character_in(&a, &self.player_gear(), Rect::new(head.x + (head.w - w) / 2.0, head.bottom() - 1.0 - h, w, h));
         }
         let name = if self.world.player_name.trim().is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.player_name.trim().to_string() };
-        let (hp, max) = (self.shown_hp(super::turns::Who::Player).0.max(0), self.player_max_hp().max(1));
+        let (hp, max) = (self.shown_hp(super::who::Who::HERO).0.max(0), self.player_max_hp().max(1));
         let hp_text = format!("{hp}/{max}");
         let tx = head.right() + 6.0;
         let hp_w = super::text::measure_plain(&hp_text, 14.0).width;

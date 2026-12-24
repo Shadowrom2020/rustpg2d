@@ -56,7 +56,7 @@ impl Game {
         // A quest's giver or talk character: this one's placed name or its definition.
         let is_me = |who: &str| !who.is_empty() && (who == name || who == def_id);
         // (Whoever talks (0.44): a step's conditions and what it gives or takes are the one who acts.)
-        let ctx = ActionCtx { owner: Some(uid), subject: self.subject_who(self.actor()), ..Default::default() };
+        let ctx = ActionCtx { owner: Some(uid), subject: Some(self.subject_who(self.actor())), ..Default::default() };
         let own_name = self.quest_speaker(&def_id);
         // What the quest calls this character in its dialogs.
         let giver_speaker = |q: &QuestDef| if q.giver_name.trim().is_empty() { own_name.clone() } else { q.giver_name.clone() };
@@ -173,7 +173,7 @@ impl Game {
     /// step's done actions, the new step's start actions, and on completion the rewards (items,
     /// the reward actions). Run right after the Quest action, with the giver as
     /// owner when it is here.
-    pub(super) fn quest_follow_up(&mut self, quest: &str, before: Option<(u32, QuestStatus)>, subject: crate::events::runner::Subject) -> Vec<(Action, ActionCtx)> {
+    pub(super) fn quest_follow_up(&mut self, quest: &str, before: Option<(u32, QuestStatus)>, subject: Option<crate::character::Who>) -> Vec<(Action, ActionCtx)> {
         let Some(def) = self.project.db.quest(quest).cloned() else { return Vec::new() };
         let Some(now) = self.world.quest(quest).cloned() else { return Vec::new() };
         let acts = def.follow_up(before, &now);
@@ -230,7 +230,7 @@ impl Game {
         }
         let quests = self.project.db.quests.clone();
         let mut out = Vec::new();
-        let subject = self.subject_who(self.actor());
+        let subject = Some(self.subject_who(self.actor()));
         for (uid, def, name) in givers {
             if let Some(q) = quests.iter().find(|q| (q.giver == def || q.giver == name) && self.quest_offerable(q, &ActionCtx { owner: Some(uid), subject, ..Default::default() })) {
                 out.push((uid, q.id.clone()));
@@ -256,7 +256,7 @@ impl Game {
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active).cloned() else { continue };
             if let Some(StepGoal::Talk { when, .. }) = q.step(p.stage).map(|s| &s.done) {
                 let when = when.clone();
-                let ctx = ActionCtx { subject: self.subject_who(self.actor()), ..Default::default() };
+                let ctx = ActionCtx { subject: Some(self.subject_who(self.actor())), ..Default::default() };
                 if conditions_met(self, &when, &ctx) {
                     ready.push(q.id.clone());
                 }

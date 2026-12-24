@@ -53,7 +53,7 @@ impl Game {
     /// A combatant's proficiency bonus.
     pub(in crate::runtime) fn who_prof(&self, who: Who) -> i32 {
         match who {
-            Who::Player => crate::srd::abilities::proficiency_bonus(self.world.player_level()),
+            Who::HERO => crate::srd::abilities::proficiency_bonus(self.world.player_level()),
             w => self.who_block(w).map_or(2, |b| crate::srd::abilities::proficiency_bonus(b.proficiency_level())),
         }
     }
@@ -142,7 +142,7 @@ impl Game {
 
     pub(in crate::runtime) fn who_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who {
-            Who::Player => self.world.abilities,
+            Who::HERO => self.world.abilities,
             w => self.who_block(w).map(|b| b.abilities).unwrap_or_default(),
         }
     }
@@ -182,17 +182,17 @@ impl Game {
     /// The hero's resources and their uses left (scripts' `resource()`).
     pub(in crate::runtime) fn hero_uses(&self) -> Vec<(String, i64)> {
         let Some(t) = self.hero_traits() else { return Vec::new() };
-        t.resource_ids().into_iter().filter_map(|id| Some((id.clone(), self.uses(Who::Player, &id)?.0 as i64))).collect()
+        t.resource_ids().into_iter().filter_map(|id| Some((id.clone(), self.uses(Who::HERO, &id)?.0 as i64))).collect()
     }
 
     /// `resources=` for status: `who:id:left/max` of the hero and the party on the map.
     pub(in crate::runtime) fn resources_status(&self) -> Vec<String> {
         let mut out = Vec::new();
-        let mut whos = vec![Who::Player];
-        whos.extend(self.levelling_members().into_iter().map(Who::Npc));
+        let mut whos = vec![Who::HERO];
+        whos.extend(self.levelling_members().into_iter().map(Who::of));
         for w in whos {
             let Some(t) = self.who_traits(w) else { continue };
-            let key = if w == Who::Player { "player".to_string() } else { self.who_key(w) };
+            let key = self.who_key(w);
             for id in t.resource_ids() {
                 if let Some((left, max)) = self.uses(w, &id) {
                     out.push(format!("{key}:{id}:{left}/{max}"));
@@ -245,7 +245,7 @@ impl Game {
         // Wild Shape: the hero's and a party member's the player plays (0.44); in the shape it leaves it (a bonus action).
         if matches!(a.effect, ActEffect::Shape { .. }) {
             let member = self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai) && self.loaded.entities[i].shape.is_none());
-            if who != Who::Player && !member {
+            if who != Who::HERO && !member {
                 return Err("Only the party takes shapes");
             }
             if self.in_own_shape(who) {
@@ -321,7 +321,7 @@ impl Game {
         };
         // (Its animation on whom it is used.)
         if !a.anim.is_empty() {
-            self.animate_on(&a.anim, self.anim_target(target));
+            self.animate_on(&a.anim, target);
         }
         // (Its class's level: several classes count each its own.)
         let level = a.level.max(1) as i32;
@@ -560,7 +560,7 @@ impl Game {
             ActEffect::Script { function } => {
                 self.sync_script_player();
                 let t = self.who_tile(target);
-                let key = if me.who == Who::Player { "player".to_string() } else { self.who_key(me.who) };
+                let key = self.who_key(me.who);
                 let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5)];
                 let actions = self.scripts.call_args(&mut self.world, function, args, None);
                 self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
@@ -600,9 +600,9 @@ impl Game {
     fn breath_action(&self, who: Who, by_level: &[(u32, String)], line: bool) -> Option<crate::srd::StatAction> {
         use crate::skills::{Area, Shape};
         use crate::srd::DamageType as D;
-        let (race, choices, level) = match who {
-            Who::Player => (self.world.player_race.clone(), self.world.choices.clone(), self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level())),
-            Who::Npc(uid) => {
+        let (race, choices, level) = match who.npc() {
+            None => (self.world.player_race.clone(), self.world.choices.clone(), self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level())),
+            Some(uid) => {
                 let (race, picks) = self.member_race(uid)?;
                 (race.id.clone(), picks, self.who_traits(who).map_or(1, |t| t.level))
             }
@@ -731,9 +731,9 @@ impl Game {
                 let ts = self.ts();
                 let reach = *feet as f32 / 5.0 * ts;
                 let at = self.who_pos(who);
-                let mut allies = vec![Who::Player];
+                let mut allies = vec![Who::HERO];
                 allies.retain(|w| self.who_pos(*w).distance(at) <= reach);
-                allies.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && e.body.pos.distance(at) <= reach).map(|e| Who::Npc(e.uid)));
+                allies.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && e.body.pos.distance(at) <= reach).map(|e| e.who()));
                 allies.sort_by_key(|w| self.who_hp(*w).0);
                 let mut healed = 0;
                 for w in allies {
@@ -764,7 +764,7 @@ impl Game {
             ActEffect::Script { function } => {
                 self.sync_script_player();
                 let t = self.who_tile(who);
-                let key = if who == Who::Player { "player".to_string() } else { self.who_key(who) };
+                let key = self.who_key(who);
                 let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5)];
                 let actions = self.scripts.call_args(&mut self.world, function, args, None);
                 self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
@@ -846,7 +846,7 @@ impl Game {
 
     /// The attacks the Attack action makes (Extra Attack, Multiattack).
     pub(super) fn multiattack_of(&self, who: Who) -> u32 {
-        if who == Who::Player && self.world.hero.shape.is_none() {
+        if who == Who::HERO && self.world.hero.shape.is_none() {
             self.hero_traits().map_or(1, |t| t.attacks.max(1))
         } else {
             self.who_block(who).map_or(1, |b| b.multiattack.max(1))
@@ -917,7 +917,7 @@ impl Game {
                 conditions::apply(l, &ConditionSpec::new(Condition::Exhaustion, 0.0));
             }
             // (Exhaustion 6 is death, SRD 5.2.1: a party member's here, the hero's by the frame's check.)
-            if let (Who::Npc(uid), true) = (who, conditions::rules(self.who_conditions(who)).dead) {
+            if let (Some(uid), true) = (who.npc(), conditions::rules(self.who_conditions(who)).dead) {
                 if let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid) {
                     self.loaded.entities[i].hp = 0;
                     self.defeat(i);
@@ -1049,8 +1049,8 @@ impl Game {
 
     /// Song of Rest: the best die of the party's bards (the hero's or a companion's), 0 = none.
     pub(in crate::runtime) fn song_of_rest_die(&self) -> u32 {
-        let mut who = vec![Who::Player];
-        who.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).map(|e| Who::Npc(e.uid)));
+        let mut who = vec![Who::HERO];
+        who.extend(self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).map(|e| e.who()));
         who.into_iter().filter_map(|w| self.who_rider(w, |e| if let FeatureEffect::SongOfRest { die } = e { Some(*die) } else { None })).max().unwrap_or(0)
     }
 

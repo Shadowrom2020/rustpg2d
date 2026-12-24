@@ -8,7 +8,7 @@
 //! in hand, and a party member's always do (it uses the mastery of what it holds).
 
 use super::actionbar::{BarPick, BarRow};
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::defs::{EquipSlot, ItemDef, Mastery};
 
@@ -34,9 +34,9 @@ impl Game {
             return false;
         }
         match who {
-            Who::Player => crate::srd::equipment::weapon_proficient(|p| self.world.is_proficient(p), w, &d.srd),
+            Who::HERO => crate::srd::equipment::weapon_proficient(|p| self.world.is_proficient(p), w, &d.srd),
             // (A party member: its stat block's proficiencies; none listed = every weapon it holds.)
-            Who::Npc(_) => self.who_block(who).is_none_or(|b| {
+            _ => self.who_block(who).is_none_or(|b| {
                 b.proficiencies.is_empty() || crate::srd::equipment::weapon_proficient(|p| b.proficiencies.iter().any(|x| crate::srd::abilities::proficiency_id(x) == p), w, &d.srd)
             }),
         }
@@ -46,8 +46,8 @@ impl Game {
     fn held_items(&self, who: Who) -> Vec<&ItemDef> {
         let left = match who {
             // (The kinds the hero practises follow what he holds, in a beast's shape too.)
-            Who::Player => self.worn(who, EquipSlot::Offhand).map(str::to_string),
-            Who::Npc(_) => self.offhand_item(who),
+            Who::HERO => self.worn(who, EquipSlot::Offhand).map(str::to_string),
+            _ => self.offhand_item(who),
         };
         let ids: Vec<String> = self.worn(who, EquipSlot::Weapon).map(str::to_string).into_iter().chain(left).collect();
         ids.iter().filter_map(|id| self.project.db.item(id)).collect()
@@ -57,7 +57,7 @@ impl Game {
     /// from the weapons in hand: (chosen, in hand).
     pub(super) fn mastery_kinds(&self, who: Who) -> (Vec<String>, Vec<String>) {
         let Some((count, melee, _)) = self.mastery_feature(who) else { return (Vec::new(), Vec::new()) };
-        let chosen: Vec<String> = if who == Who::Player { self.world.masteries.iter().take(count as usize).cloned().collect() } else { Vec::new() };
+        let chosen: Vec<String> = if who == Who::HERO { self.world.masteries.iter().take(count as usize).cloned().collect() } else { Vec::new() };
         let mut held = Vec::new();
         for d in self.held_items(who) {
             let kind = weapon_kind(d).to_string();
@@ -88,17 +88,17 @@ impl Game {
 
     /// Tactical Master's choice of `who`: the hero's, a party member's own (0.44; `CharacterState::tactical_mastery`).
     pub(super) fn tactical_of(&self, who: Who) -> Option<Mastery> {
-        match who {
-            Who::Player => self.world.hero.tactical_mastery,
-            Who::Npc(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].sheet.tactical_mastery),
+        match who.npc() {
+            None => self.world.hero.tactical_mastery,
+            Some(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].sheet.tactical_mastery),
         }
     }
 
     /// Sets Tactical Master's choice of `who` (the hero's, a party member's).
     pub(super) fn set_tactical(&mut self, who: Who, m: Option<Mastery>) {
-        match who {
-            Who::Player => self.world.hero.tactical_mastery = m,
-            Who::Npc(uid) => {
+        match who.npc() {
+            None => self.world.hero.tactical_mastery = m,
+            Some(uid) => {
                 if let Some(k) = self.member_save_index(uid) {
                     self.world.companions[k].sheet.tactical_mastery = m;
                 }
@@ -119,7 +119,7 @@ impl Game {
     /// The kinds of weapons the project has that the hero may choose: (kind, its name, its mastery),
     /// by name.
     fn mastery_choices(&self) -> Vec<(String, String, Mastery)> {
-        let Some((_, melee, _)) = self.mastery_feature(Who::Player) else { return Vec::new() };
+        let Some((_, melee, _)) = self.mastery_feature(Who::HERO) else { return Vec::new() };
         let mut kinds: Vec<&str> = self.project.db.items.iter().filter(|d| d.weapon.as_ref().is_some_and(|w| w.mastery.is_some())).map(weapon_kind).collect();
         kinds.sort_unstable();
         kinds.dedup();
@@ -129,7 +129,7 @@ impl Game {
                 // (The plain item names the kind: a longsword rather than a flame tongue.)
                 let d = self.kind_item(kind)?;
                 let m = d.weapon.as_ref()?.mastery?;
-                self.mastery_allowed(Who::Player, d, melee).then(|| (kind.to_string(), crate::lang::tr(&d.name), m))
+                self.mastery_allowed(Who::HERO, d, melee).then(|| (kind.to_string(), crate::lang::tr(&d.name), m))
             })
             .collect();
         out.sort_by(|a, b| a.1.cmp(&b.1));
@@ -152,8 +152,8 @@ impl Game {
     /// The line the sheet adds to the Weapon Mastery feature: what is chosen, what follows the
     /// hands, the changes left.
     pub(super) fn mastery_sheet_line(&self) -> Option<String> {
-        let (count, ..) = self.mastery_feature(Who::Player)?;
-        let (chosen, held) = self.mastery_kinds(Who::Player);
+        let (count, ..) = self.mastery_feature(Who::HERO)?;
+        let (chosen, held) = self.mastery_kinds(Who::HERO);
         let mut parts: Vec<String> = chosen.iter().map(|k| self.kind_text(k)).collect();
         parts.extend(held.iter().map(|k| format!("{} - {}", self.kind_text(k), crate::lang::tr_ui("in hand"))));
         let free = count as usize - chosen.len();
@@ -169,11 +169,11 @@ impl Game {
     /// The hero's Weapon Mastery list (the sheet's M): the kinds to choose, Tactical Master's
     /// property first when the hero has it. False when the hero has no Weapon Mastery.
     pub(super) fn open_mastery_list(&mut self) -> bool {
-        let Some((count, ..)) = self.mastery_feature(Who::Player) else { return false };
-        let (chosen, held) = self.mastery_kinds(Who::Player);
+        let Some((count, ..)) = self.mastery_feature(Who::HERO) else { return false };
+        let (chosen, held) = self.mastery_kinds(Who::HERO);
         let full = chosen.len() >= count as usize;
         let mut rows = Vec::new();
-        if self.who_traits(Who::Player).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
+        if self.who_traits(Who::HERO).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
             let now = self.world.hero.tactical_mastery.map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), mastery_name);
             rows.push(BarRow { label: crate::lang::tr_ui("Tactical Master").into_owned(), detail: now, why: None, pick: BarPick::Act(format!("{ACT}tactical")) });
         }
@@ -226,7 +226,7 @@ impl Game {
 
     /// The hero chooses a kind of weapon for its mastery (a free place).
     pub(super) fn choose_mastery(&mut self, kind: &str) -> Result<(), &'static str> {
-        let (count, ..) = self.mastery_feature(Who::Player).ok_or("No Weapon Mastery")?;
+        let (count, ..) = self.mastery_feature(Who::HERO).ok_or("No Weapon Mastery")?;
         if !self.mastery_choices().iter().any(|c| c.0 == kind) {
             return Err("Not a weapon you can master");
         }
@@ -257,7 +257,7 @@ impl Game {
     /// fighter's one, the others' all).
     pub(super) fn mastery_after_long_rest(&mut self) {
         // (Choices above the number, from a level lost or a class changed, go.)
-        let (count, changes) = self.mastery_feature(Who::Player).map_or((0, 0), |m| (m.0, m.2));
+        let (count, changes) = self.mastery_feature(Who::HERO).map_or((0, 0), |m| (m.0, m.2));
         self.world.masteries.truncate(count as usize);
         self.world.mastery_changes = if changes == 0 { count } else { changes.min(count) };
     }
@@ -299,8 +299,8 @@ impl Game {
     /// place taken by a weapon in hand), the number, the changes left, Tactical Master's choice:
     /// `longsword:sap,+dagger:nick/3:changes=1[:tactical=push]`; `-` without Weapon Mastery.
     pub(super) fn masteries_status(&self) -> String {
-        let Some((count, ..)) = self.mastery_feature(Who::Player) else { return "-".into() };
-        let (chosen, held) = self.mastery_kinds(Who::Player);
+        let Some((count, ..)) = self.mastery_feature(Who::HERO) else { return "-".into() };
+        let (chosen, held) = self.mastery_kinds(Who::HERO);
         let prop = |k: &str| self.kind_item(k).and_then(|d| d.weapon.as_ref()?.mastery).map_or("-".to_string(), |m| m.id());
         let mut parts: Vec<String> = chosen.iter().map(|k| format!("{k}:{}", prop(k))).collect();
         parts.extend(held.iter().map(|k| format!("+{k}:{}", prop(k))));

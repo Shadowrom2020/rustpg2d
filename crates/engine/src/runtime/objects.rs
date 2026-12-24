@@ -36,7 +36,7 @@ impl Game {
     /// (the roll log has both rolls), damage past its threshold. True = it was an object.
     pub(super) fn strike_object(&mut self, i: usize) -> bool {
         let Some(o) = self.object_of(i) else { return false };
-        let spec = self.melee_spec(super::turns::Who::Player);
+        let spec = self.melee_spec(super::who::Who::HERO);
         let (bonus, dice, kind) = spec.map_or((self.world.check_bonus("str", false).unwrap_or(0) as i32, "1+STR".to_string(), Some(crate::srd::DamageType::Bludgeoning)), |s| (s.bonus, s.dice.clone(), s.damage_type));
         let pos = self.loaded.entities[i].body.pos - vec2(0.0, self.ts() * 0.6);
         let hit = self.world.roll_dice(&format!("1d20{bonus:+}")).map_or(0, |r| r.total);

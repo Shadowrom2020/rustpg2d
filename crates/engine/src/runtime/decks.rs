@@ -92,9 +92,9 @@ impl Game {
             return 0.0;
         }
         if self.world.in_chasm.is_some() && self.player().pos == feet {
-            return self.chasm_sink(super::turns::Who::Player);
+            return self.chasm_sink(super::who::Who::HERO);
         }
-        self.loaded.entities.iter().find(|e| e.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(super::turns::Who::Npc(e.uid)))
+        self.loaded.entities.iter().find(|e| e.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(e.who()))
     }
 
     /// How high what is drawn as `drawn` standing at `anchor` stands on a deck (world pixels): a
@@ -103,17 +103,17 @@ impl Game {
     pub(super) fn drawn_lift(&self, drawn: Drawn, anchor: Vec2) -> f32 {
         // (Levitate: a figure hanging in the air is drawn up there.)
         // (At the bottom of a chasm: down at its floor, `chasms.rs`.)
-        let hanging = |who: super::turns::Who| if self.aloft(who) { self.ts() * 1.5 } else { 0.0 } - self.chasm_sink(who);
+        let hanging = |who: super::who::Who| if self.aloft(who) { self.ts() * 1.5 } else { 0.0 } - self.chasm_sink(who);
         if self.loaded.decks.is_empty() {
             return match drawn {
-                Drawn::Player => hanging(super::turns::Who::Player),
+                Drawn::Player => hanging(super::who::Who::HERO),
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => self.entity_lift(&self.loaded.entities[i]),
                 _ => 0.0,
             };
         }
         let db = &self.project.db;
         match drawn {
-            Drawn::Player => self.deck_height(anchor) + hanging(super::turns::Who::Player),
+            Drawn::Player => self.deck_height(anchor) + hanging(super::who::Who::HERO),
             Drawn::Entity(i) => self.entity_lift(&self.loaded.entities[i]),
             Drawn::Decor(i) => {
                 let d = &self.loaded.map.decor[i];
@@ -130,7 +130,7 @@ impl Game {
     /// How high placed thing `e` stands on a deck ([`Self::drawn_lift`]).
     pub(super) fn entity_lift(&self, e: &RtEntity) -> f32 {
         let hanging = if e.kind == EntityKind::Character && crate::srd::conditions::buffs(&e.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Levitated { .. })) { self.ts() * 1.5 } else { 0.0 };
-        let who = super::turns::Who::Npc(e.uid);
+        let who = e.who();
         // (At the bottom of a chasm; a body over one (a corpse, one dying) lies down there too. Anyone
         // else stands at the rim's height: one who never fell, as a bystander standing at the edge.)
         let sunk = if e.in_chasm.is_some() {

@@ -4,7 +4,7 @@
 //! hero or a character: a Constitution save (with advantage from Antitoxin, Protection from
 //! Poison or a dwarf's resilience), the damage and the conditions.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::srd::conditions::{self, Buff, Condition};
 
@@ -60,7 +60,7 @@ impl Game {
         self.bag_take(who, item, 1);
         let name = crate::lang::tr(&self.project.db.item(&on).map_or(on.clone(), |d| d.name.clone())).to_string();
         let said = match who {
-            Who::Player => crate::lang::tr_ui("You coat your {}.").replacen("{}", &name, 1),
+            Who::HERO => crate::lang::tr_ui("You coat your {}.").replacen("{}", &name, 1),
             w => crate::lang::tr_ui("{} coats the {}.").replacen("{}", &self.who_name(w), 1).replacen("{}", &name, 1),
         };
         self.ui.toast(said);
@@ -114,7 +114,7 @@ impl Game {
 
     /// Outside fights: every party member's coating dries as time passes.
     pub(super) fn tick_member_coatings(&mut self, dt: f32) {
-        let coated: Vec<Who> = self.loaded.entities.iter().filter(|e| e.coating.is_some()).map(|e| Who::Npc(e.uid)).collect();
+        let coated: Vec<Who> = self.loaded.entities.iter().filter(|e| e.coating.is_some()).map(|e| e.who()).collect();
         for who in coated {
             self.tick_member_coating(who, dt);
         }
@@ -152,10 +152,10 @@ impl Game {
     pub(super) fn poison_save_mode(&self, who: Who) -> Mode {
         let buff = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::PoisonSaves));
         let resists = |r: &crate::races::RaceDef| r.resistances.iter().any(|t| t.eq_ignore_ascii_case("poison"));
-        let race = match who {
-            Who::Player => self.player_race().is_some_and(|r| resists(&r)),
+        let race = match who.npc() {
+            None => self.player_race().is_some_and(|r| resists(&r)),
             // (A party member's race, 0.44.)
-            Who::Npc(uid) => self.member_race(uid).is_some_and(|(r, _)| resists(&r)),
+            Some(uid) => self.member_race(uid).is_some_and(|(r, _)| resists(&r)),
         };
         if buff || race {
             Mode::Advantage
@@ -201,7 +201,7 @@ impl Game {
         }
         // The hero passing out outside a fight sleeps it off: the hours go by at once.
         let out = given.iter().filter(|c| c.condition == Some(Condition::Unconscious)).map(|c| c.seconds).fold(0.0, f32::max);
-        if target == Who::Player && self.fight.is_none() && out > 0.0 && !given.is_empty() {
+        if target == Who::HERO && self.fight.is_none() && out > 0.0 && !given.is_empty() {
             self.world.advance_hours(out / 3600.0);
             let hours = (out / 3600.0).round().max(1.0) as i64;
             self.ui.toast(crate::lang::tr_ui("You pass out and wake {} hours later.").replacen("{}", &hours.to_string(), 1));
@@ -213,8 +213,8 @@ impl Game {
         }
         for spec in given {
             match target {
-                Who::Player => self.apply_player_effect(&spec),
-                Who::Npc(_) => {
+                Who::HERO => self.apply_player_effect(&spec),
+                _ => {
                     if let Some(i) = self.who_index(target) {
                         self.apply_entity_effect(i, &spec);
                     }
@@ -254,10 +254,10 @@ impl Game {
             return;
         }
         match target {
-            Who::Player => {
+            Who::HERO => {
                 self.hurt_player_by(dmg, Some(DamageType::Poison));
             }
-            Who::Npc(_) => {
+            _ => {
                 let Some(i) = self.who_index(target) else { return };
                 let n = self.who_block(target).map_or(dmg, |b| b.defenses().apply(dmg, Some(DamageType::Poison)));
                 if n > 0 {
@@ -270,11 +270,7 @@ impl Game {
     /// *Expose to poison*: `target` is "player", "self" (the trigger's owner) or a character's
     /// name.
     pub(super) fn poison_named(&mut self, target: &str, owner: Option<u32>, item: &str) {
-        let who = if target == "player" {
-            Some(Who::Player)
-        } else {
-            self.entity_index(target, owner).map(|i| Who::Npc(self.loaded.entities[i].uid))
-        };
+        let who = self.who_named(target, owner);
         match who {
             Some(w) => {
                 self.expose_to_poison(w, item, None);
@@ -295,7 +291,7 @@ impl Game {
     /// `membercoating=` for status: each party member's coating as `coating=` says it (`kit:POISON>ITEM`, comma
     /// separated; 0.44), `-` = none.
     pub(super) fn member_coating_status(&self) -> String {
-        let v: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).filter_map(|e| Some(format!("{}:{}", self.who_key(Who::Npc(e.uid)), Self::coating_word(e.coating.as_ref()?)))).collect();
+        let v: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).filter_map(|e| Some(format!("{}:{}", self.who_key(e.who()), Self::coating_word(e.coating.as_ref()?)))).collect();
         if v.is_empty() { "-".into() } else { v.join(",") }
     }
 

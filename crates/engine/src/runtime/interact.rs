@@ -41,7 +41,7 @@ impl Game {
             }
         }
         // In the air (a jump over a pit or a chasm): the hop's route moves the one walked.
-        if self.route_jumping(self.walked_walker()) {
+        if self.route_jumping(self.walked_who()) {
             return;
         }
         if let Some(target) = self.player().move_target {
@@ -717,7 +717,7 @@ impl Game {
             return;
         }
         if self.project.db.slot_of(item).is_some() {
-            self.equip_item(super::turns::Who::Player, item);
+            self.equip_item(super::who::Who::HERO, item);
             return;
         }
         // Scrolls and spell books (the SRD's rule): a wizard copies the spell, another caster
@@ -730,7 +730,7 @@ impl Game {
             return;
         }
         // An injury or contact poison coats the weapon in hand.
-        if self.coat_with(turns::Who::Player, item) {
+        if self.coat_with(who::Who::HERO, item) {
             return;
         }
         // In a fight using an item is the action of the hero's turn (the Utilize action); a potion
@@ -758,7 +758,7 @@ impl Game {
             return;
         }
         // Seeds are planted on the farm plot in front.
-        if self.plant_on_facing(item, turns::Who::Player) {
+        if self.plant_on_facing(item, who::Who::HERO) {
             return;
         }
         // A healing item asks whom to heal while companions are around.
@@ -784,9 +784,9 @@ impl Game {
         // (Its animation on the hero when it does something.)
         let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
         // A magic item's own effect (a potion's healing), then its triggers.
-        let mut fired = self.use_magic_item(item, turns::Who::Player);
+        let mut fired = self.use_magic_item(item, who::Who::HERO);
         if fired {
-            self.animate_on(&anim, animations::AnimTarget::Player);
+            self.animate_on(&anim, crate::character::Who::HERO);
             self.fire_item_use(item);
             if self.project.db.item(item).is_some_and(|d| d.consumable) {
                 self.world.take_item(item, 1);
@@ -803,7 +803,7 @@ impl Game {
             self.ui.toast("Nothing happens.".into());
             return;
         }
-        self.animate_on(&anim, animations::AnimTarget::Player);
+        self.animate_on(&anim, crate::character::Who::HERO);
         if self.project.db.item(item).is_some_and(|d| d.consumable) {
             self.world.take_item(item, 1);
         }

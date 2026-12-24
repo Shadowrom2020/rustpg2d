@@ -76,7 +76,7 @@ impl Game {
         }
         // Drawn from the hero's hand (its way over the ground and so its time as before), down to the
         // ground, or a deck's top, at the target.
-        let (hand, _) = self.body_points(super::turns::Who::Player, false);
+        let (hand, _) = self.body_points(super::who::Who::HERO, false);
         let h = crate::render::iso::HEIGHT;
         let lift = (crate::render::iso::lay(hand.ground - origin) - vec2(0.0, hand.height * h), vec2(0.0, -self.deck_height(target) * h));
         let kind = FxKind::Fly { target, tile, speed: speed_tiles.max(0.5) * ts, function, lift, len: (target - origin).length() };
@@ -129,9 +129,9 @@ impl Game {
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
         let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
-            let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
+            let (max, left) = (self.slot_max(super::who::Who::HERO), self.slots_left(super::who::Who::HERO));
             std::array::from_fn(|k| (max[k], left[k]))
-        }, prepared: self.prepared_of(super::turns::Who::Player), preparable: self.preparable(super::turns::Who::Player), prepare_max: self.prepare_max(super::turns::Who::Player) };
+        }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) };
         self.scripts.set_player(info);
         self.scripts.set_party_max(self.party_max());
         let leads = self.lead_options();

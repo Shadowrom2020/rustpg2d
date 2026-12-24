@@ -1,5 +1,5 @@
 //! Whoever speaks (0.44): an event a party member set off (it talked, used or opened something, walked into a zone;
-//! [`super::runner::Subject::Member`]) reads that member, not the hero. [`Speaker`] is what the conditions and the
+//! `ActionCtx::member`) reads that member, not the hero. [`Speaker`] is what the conditions and the
 //! scripts read about it, gathered by the game when such an event's conditions are checked or its script runs.
 
 use super::Cond;

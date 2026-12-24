@@ -346,7 +346,7 @@ impl Game {
             };
             draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 2.0, col);
             // (A foe the hero can't see: a question mark over its space.)
-            if let Who::Npc(uid) = f.who {
+            if let Some(uid) = f.who.npc() {
                 if self.unseen_foe(uid) {
                     // (Standing over its space.)
                     let at = vec2(r.x + r.w / 2.0, r.bottom()) - self.deck_shift(r.center());

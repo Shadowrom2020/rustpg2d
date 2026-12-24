@@ -10,7 +10,8 @@ use gfx::prelude::*;
 
 use super::occupancy::{OCC_CHAR, OCC_PROP};
 use super::paperdoll::Anim;
-use super::{Body, Game};
+use super::who::Who;
+use super::Game;
 use crate::entity::Facing;
 use crate::events::runner::ActionCtx;
 use crate::events::Action;
@@ -30,15 +31,8 @@ pub(super) fn interned(clip: &str) -> &'static str {
     CLIPS.with(|c| *c.borrow_mut().entry(clip.to_string()).or_insert_with(|| Box::leak(clip.to_string().into_boxed_str())))
 }
 
-/// Who walks a route.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Walker {
-    Player,
-    Entity(u32),
-}
-
 pub(super) struct RouteRun {
-    who: Walker,
+    who: Who,
     steps: Vec<RouteStep>,
     idx: usize,
     repeat: bool,
@@ -58,39 +52,15 @@ pub(super) struct RouteRun {
 }
 
 impl Game {
-    fn walker(&self, target: &str, owner: Option<u32>) -> Option<Walker> {
-        if target == "player" {
-            return Some(Walker::Player);
-        }
-        self.entity_index(target, owner).map(|i| Walker::Entity(self.loaded.entities[i].uid))
-    }
-
-    fn walker_index(&self, w: Walker) -> Option<usize> {
-        match w {
-            Walker::Player => None,
-            Walker::Entity(uid) => self.loaded.entities.iter().position(|e| e.uid == uid),
-        }
-    }
-
-    /// Whether `w` is on its way to a tile it will reach (`RtEntity::walks`).
-    fn route_walking(&self, w: Walker) -> bool {
-        match w {
-            Walker::Player => self.player().move_target.is_some(),
-            Walker::Entity(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.walks() && e.body.move_target.is_some()),
-        }
-    }
-
-    fn walker_body(&mut self, w: Walker) -> Option<&mut Body> {
-        match w {
-            Walker::Player => Some(self.player_mut()),
-            Walker::Entity(uid) => self.loaded.entities.iter_mut().find(|e| e.uid == uid).map(|e| &mut e.body),
-        }
+    /// Whether `who` is on its way to a tile it will reach (`RtEntity::walks`).
+    fn route_walking(&self, who: Who) -> bool {
+        self.loaded.entities.who(who).is_some_and(|e| e.walks() && e.body.move_target.is_some())
     }
 
     /// *Move route*: starts a route (replacing the walker's current one). Returns whether the
     /// event should wait for it.
     pub(super) fn start_route(&mut self, target: &str, owner: Option<u32>, steps: &[RouteStep], repeat: bool, skip_blocked: bool, wait: bool) -> bool {
-        let Some(who) = self.walker(target, owner) else {
+        let Some(who) = self.who_named(target, owner) else {
             eprintln!("[routes] Move route: no character '{target}' here");
             return false;
         };
@@ -98,12 +68,12 @@ impl Game {
     }
 
     /// [`Game::start_route`] for walker `who` (the hero's or a member's hop over a gap).
-    pub(super) fn start_route_for(&mut self, who: Walker, steps: &[RouteStep], repeat: bool, skip_blocked: bool, wait: bool) -> bool {
+    pub(super) fn start_route_for(&mut self, who: Who, steps: &[RouteStep], repeat: bool, skip_blocked: bool, wait: bool) -> bool {
         self.end_route(who);
         if steps.is_empty() {
             return false;
         }
-        let base_speed = self.walker_body(who).map_or(70.0, |b| b.speed);
+        let base_speed = self.body_mut(who).map_or(70.0, |b| b.speed);
         // (A repeating route never ends: the event doesn't wait for it.)
         let waiting = wait && !repeat;
         self.routes.push(RouteRun { who, steps: steps.to_vec(), idx: 0, repeat, skip_blocked, waiting, through: false, base_speed, tiles_left: None, timer: 0.0, jump: None, anim: None });
@@ -111,10 +81,10 @@ impl Game {
     }
 
     /// Ends a walker's route (its speed back to usual).
-    fn end_route(&mut self, who: Walker) {
+    fn end_route(&mut self, who: Who) {
         if let Some(k) = self.routes.iter().position(|r| r.who == who) {
             let r = self.routes.remove(k);
-            if let Some(b) = self.walker_body(who) {
+            if let Some(b) = self.body_mut(who) {
                 b.speed = r.base_speed;
             }
         }
@@ -127,7 +97,7 @@ impl Game {
 
     /// Routes end with the map.
     pub(super) fn clear_routes(&mut self) {
-        let who: Vec<Walker> = self.routes.iter().map(|r| r.who).collect();
+        let who: Vec<Who> = self.routes.iter().map(|r| r.who).collect();
         for w in who {
             self.end_route(w);
         }
@@ -155,7 +125,7 @@ impl Game {
     fn advance_route(&mut self, k: usize, dt: f32) -> bool {
         let ts = self.ts();
         let who = self.routes[k].who;
-        let Some(pos) = self.walker_body(who).map(|b| b.pos) else { return false };
+        let Some(pos) = self.body_mut(who).map(|b| b.pos) else { return false };
         // A clip plays on while the route goes on.
         if let Some((_, left)) = &mut self.routes[k].anim {
             *left -= dt;
@@ -168,12 +138,12 @@ impl Game {
             let t = t + dt;
             let done = t >= JUMP_TIME;
             let p = if done { to } else { from.lerp(to, t / JUMP_TIME) };
-            if let Some(b) = self.walker_body(who) {
+            if let Some(b) = self.body_mut(who) {
                 b.pos = p;
             }
             if done {
                 self.routes[k].jump = None;
-                if let Some(i) = self.walker_index(who) {
+                if let Some(i) = self.who_index(who) {
                     self.occupy(i);
                 }
                 self.next_step(k);
@@ -229,14 +199,14 @@ impl Game {
                         }
                     }
                 };
-                let Some(dir) = dir.filter(|_| who != Walker::Player || !matches!(step, RouteStep::Toward { .. } | RouteStep::Away { .. })) else {
+                let Some(dir) = dir.filter(|_| who != Who::HERO || !matches!(step, RouteStep::Toward { .. } | RouteStep::Away { .. })) else {
                     // Already there (or the player walking toward itself).
                     self.next_step(k);
                     return true;
                 };
                 let (fx, fy) = dir.dir();
                 let next = (here.0 + fx as i32, here.1 + fy as i32);
-                if let Some(b) = self.walker_body(who) {
+                if let Some(b) = self.body_mut(who) {
                     b.facing = dir;
                 }
                 // (Or a thin wall on the way: the edge between the two tiles, `Occupancy::step_cut`.)
@@ -246,27 +216,27 @@ impl Game {
                     }
                     return true;
                 }
-                if let Some(b) = self.walker_body(who) {
+                if let Some(b) = self.body_mut(who) {
                     b.move_target = Some(feet_spot(next, ts));
                 }
                 self.routes[k].tiles_left = Some(left - 1);
             }
             RouteStep::Turn { dir } => {
-                if let Some(b) = self.walker_body(who) {
+                if let Some(b) = self.body_mut(who) {
                     b.facing = dir;
                 }
                 self.next_step(k);
             }
             RouteStep::TurnToPlayer => {
                 let d = player - pos;
-                if let (Some(f), Some(b)) = (Facing::from_vec(d.x, d.y), self.walker_body(who)) {
+                if let (Some(f), Some(b)) = (Facing::from_vec(d.x, d.y), self.body_mut(who)) {
                     b.facing = f;
                 }
                 self.next_step(k);
             }
             RouteStep::TurnRandom => {
                 let f = [Facing::Up, Facing::Down, Facing::Left, Facing::Right][rand::gen_range(0, 4)];
-                if let Some(b) = self.walker_body(who) {
+                if let Some(b) = self.body_mut(who) {
                     b.facing = f;
                 }
                 self.next_step(k);
@@ -286,14 +256,14 @@ impl Game {
                     }
                     return true;
                 }
-                if let (Some(f), Some(b)) = (Facing::from_vec(dx as f32, dy as f32), self.walker_body(who)) {
+                if let (Some(f), Some(b)) = (Facing::from_vec(dx as f32, dy as f32), self.body_mut(who)) {
                     b.facing = f;
                 }
                 self.routes[k].jump = Some((pos, feet_spot(land, ts), 0.0));
             }
             RouteStep::Speed { speed } => {
                 let s = self.routes[k].base_speed * speed.max(0.05);
-                if let Some(b) = self.walker_body(who) {
+                if let Some(b) = self.body_mut(who) {
                     b.speed = s;
                 }
                 self.next_step(k);
@@ -315,11 +285,7 @@ impl Game {
                 self.next_step(k);
             }
             RouteStep::Script { function } => {
-                let owner = match who {
-                    Walker::Entity(uid) => Some(uid),
-                    Walker::Player => None,
-                };
-                self.runner.push(&[Action::RunScript { function }], &ActionCtx { owner, ..Default::default() });
+                self.runner.push(&[Action::RunScript { function }], &ActionCtx { owner: who.npc(), ..Default::default() });
                 self.next_step(k);
             }
         }
@@ -334,30 +300,26 @@ impl Game {
     }
 
     /// The clip a route plays on a walker (overrides its animation).
-    pub(super) fn route_anim(&self, who: Walker) -> Option<Anim> {
+    pub(super) fn route_anim(&self, who: Who) -> Option<Anim> {
         self.routes.iter().find(|r| r.who == who).and_then(|r| r.anim).map(|(clip, _)| Anim::Extra(clip, 0))
     }
 
     /// Whether a walker has a route running (on its way, in the air or about to jump).
-    pub(super) fn route_running(&self, who: Walker) -> bool {
+    pub(super) fn route_running(&self, who: Who) -> bool {
         self.routes.iter().any(|r| r.who == who)
     }
 
     /// Whether a walker is in the air (a route's jump).
-    pub(super) fn route_jumping(&self, who: Walker) -> bool {
+    pub(super) fn route_jumping(&self, who: Who) -> bool {
         self.routes.iter().any(|r| r.who == who && r.jump.is_some())
     }
 
     /// How high a jumping walker is drawn above its feet (pixels; 0 = on the ground).
-    pub(super) fn route_hop(&self, who: Walker) -> f32 {
+    pub(super) fn route_hop(&self, who: Who) -> f32 {
         let Some((from, to, t)) = self.routes.iter().find(|r| r.who == who).and_then(|r| r.jump) else { return 0.0 };
         let k = (t / JUMP_TIME).clamp(0.0, 1.0);
         let height = 0.4 * self.ts() + from.distance(to) * 0.25;
         (std::f32::consts::PI * k).sin() * height
-    }
-
-    pub(super) fn entity_walker(&self, i: usize) -> Walker {
-        Walker::Entity(self.loaded.entities[i].uid)
     }
 
     /// For `status()`: `who:step/steps[:summary]` (`player` or the character's name / uid).
@@ -365,10 +327,8 @@ impl Game {
         self.routes
             .iter()
             .map(|r| {
-                let who = match r.who {
-                    Walker::Player => "player".to_string(),
-                    Walker::Entity(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(uid.to_string(), |e| if e.name.is_empty() { uid.to_string() } else { e.name.clone() }),
-                };
+                let uid = r.who.uid();
+                let who = self.loaded.entities.who(r.who).map(|e| &e.name).filter(|n| !n.is_empty()).map_or(uid.to_string(), |n| n.clone());
                 let now = r.steps.get(r.idx).map_or("end".to_string(), |s| s.summary());
                 format!("{who}:{}/{}:{now}{}", (r.idx + 1).min(r.steps.len()), r.steps.len(), if r.repeat { "+repeat" } else { "" })
             })

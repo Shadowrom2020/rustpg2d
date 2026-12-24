@@ -16,7 +16,7 @@ use gfx::prelude::*;
 
 use super::combat::{Aloft, ShotLook};
 use super::juice::NumberKind;
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 /// While an attack is made: seconds from now to its release (a shot leaves the hand, the blow comes down) and to
@@ -144,7 +144,7 @@ impl Game {
             }
             Show::Burst(at) => self.effects.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),
-            Show::Anim(id, who) => self.animate_on(&id, self.anim_target(who)),
+            Show::Anim(id, who) => self.animate_on(&id, who),
             Show::Release(who, _, item) => self.shown.swung = Some((who, item)),
             Show::Pile(_) => {}
             Show::Ask(kind, rows) => {
@@ -257,7 +257,7 @@ impl Game {
 
     /// Whether character `e` (or the one a corpse was) is held ([`Self::held`]).
     pub(super) fn held_figure(&self, e: &super::RtEntity) -> bool {
-        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(Who::Npc(e.uid)) || e.corpse.is_some_and(|of| self.held(Who::Npc(of))))
+        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(e.who()) || e.corpse.is_some_and(|of| self.held(Who::of(of))))
     }
 
     /// `who`'s hit points and their most as shown: those the first attack still to land found.

@@ -240,7 +240,7 @@ impl Game {
             }
             // (Without its saving throw: a script's infect() is always the hero's or the speaker's, and saves.)
             "infect" if !arg(2).is_empty() => {
-                let who = if arg(1) == "player" { Some(super::turns::Who::Player) } else { self.loaded.entities.iter().find(|e| e.active && e.companion.is_some() && e.name == arg(1)).map(|e| super::turns::Who::Npc(e.uid)) };
+                let who = if arg(1) == "player" { Some(super::who::Who::HERO) } else { self.loaded.entities.iter().find(|e| e.active && e.companion.is_some() && e.name == arg(1)).map(|e| e.who()) };
                 let line = match who {
                     None => format!("no party member '{}' here", arg(1)),
                     Some(_) if self.project.db.disease(arg(2)).is_none() => format!("no contagion '{}'", arg(2)),

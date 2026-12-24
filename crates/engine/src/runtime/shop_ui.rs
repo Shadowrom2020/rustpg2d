@@ -12,7 +12,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::ui::{panel, ListClick, ScrollList, PAD};
-use super::turns::Who;
+use super::who::Who;
 use super::{skin, Game};
 use crate::defs::{ShopEntry, ShopSpec};
 use super::text::{draw_text, measure_text};
@@ -559,7 +559,7 @@ impl Game {
 
     /// Who trades.
     fn trader(&self) -> Who {
-        self.trader_index().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid))
+        self.trader_index().map_or(Who::HERO, |i| self.loaded.entities[i].who())
     }
 
     /// One `item` bought into the trader's bag. True when it didn't fit (nothing changed then).
@@ -570,7 +570,7 @@ impl Game {
     /// One `item` sold out of the trader's bag (not what it wears). False when it has none.
     fn trader_take(&mut self, item: &str) -> bool {
         match self.trader() {
-            Who::Player => self.world.take_item(item, 1) > 0,
+            Who::HERO => self.world.take_item(item, 1) > 0,
             who => self.bag_remove(who, item, 1) > 0,
         }
     }
@@ -687,7 +687,7 @@ impl Game {
             "{} [{}] msg={msg:?} bag={} side={:?} sel={:?} scroll={:?} tabs={}|{} buttons={}|{}",
             self.shop_title(uid),
             list.join(" "),
-            self.trader_index().map_or_else(|| "player".to_string(), |i| self.who_key(super::turns::Who::Npc(self.loaded.entities[i].uid))),
+            self.trader_index().map_or_else(|| "player".to_string(), |i| self.who_key(self.loaded.entities[i].who())),
             self.shop.side,
             self.shop.lists.each_ref().map(|l| l.sel),
             self.shop.lists.each_ref().map(|l| l.scroll),
@@ -716,8 +716,8 @@ impl Game {
             self.inv.close();
             self.shop.open = Some(uid);
             // (Whoever opened it trades from its own bag: the one who acts.)
-            self.shop.bag = match self.actor() {
-                super::turns::Who::Npc(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
+            self.shop.bag = match self.actor().npc() {
+                Some(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
                 _ => None,
             };
             self.shop.side = Some(ShopSide::Merchant);

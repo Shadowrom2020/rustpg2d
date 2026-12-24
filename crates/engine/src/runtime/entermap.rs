@@ -260,7 +260,7 @@ impl Game {
             self.player_mut().pos = pos;
         } else {
             self.world.in_chasm = None;
-            self.player_mut().pos = self.free_spot(self.player(), pos, Mover::Player);
+            self.player_mut().pos = self.free_spot(self.player(), pos, Mover::HERO);
         }
         // (A map change ends walking alone: the whole party arrives, `walking.rs`.)
         self.walking = walking::Walking::Party;
@@ -359,12 +359,12 @@ impl Game {
             match self.walked() {
                 // (A member who leads the whole party: the party goes along, in formation, `formation.rs`.)
                 Some(_) if self.walking == walking::Walking::Party => {
-                    self.player_mut().pos = self.free_spot(self.player(), to, Mover::Player);
+                    self.player_mut().pos = self.free_spot(self.player(), to, Mover::HERO);
                     self.place_companions();
                 }
                 Some(i) => {
                     let body = self.loaded.entities[i].body.clone();
-                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::Walked(self.loaded.entities[i].uid));
+                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::walked(self.loaded.entities[i].who()));
                     self.occupy(i);
                 }
                 None => {

@@ -227,7 +227,7 @@ impl Game {
         let to = target - pos;
         let step = to.clamp_length_max(speed * dt);
         let (body, uid) = (e.body.clone(), e.uid);
-        let new_pos = if step.length() > 0.0 { self.try_move(&body, step, Mover::Npc(uid), !w.through_hero) } else { pos };
+        let new_pos = if step.length() > 0.0 { self.try_move(&body, step, Mover::itself(crate::character::Who::of(uid)), !w.through_hero) } else { pos };
         let e = &mut self.loaded.entities[i];
         e.body.facing = Facing::from_vec(step.x, step.y).unwrap_or(e.body.facing);
         e.body.pos = new_pos;
@@ -308,7 +308,7 @@ impl Game {
         }
         let target = self.clear_of_walls(w.path[0], self.tile_spot(w.path[0]), self.player().hitbox);
         let step = (target - pos).clamp_length_max(speed * dt);
-        let new_pos = if step.length() > 0.0 { self.try_move(self.player(), step, Mover::Player, false) } else { pos };
+        let new_pos = if step.length() > 0.0 { self.try_move(self.player(), step, Mover::HERO, false) } else { pos };
         self.player_mut().facing = Facing::from_vec(step.x, step.y).unwrap_or(self.player().facing);
         self.player_mut().pos = new_pos;
         self.player_mut().moving = new_pos != pos;

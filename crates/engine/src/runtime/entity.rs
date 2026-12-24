@@ -298,6 +298,11 @@ impl RtEntity {
         }
     }
 
+    /// Who it is.
+    pub(super) fn who(&self) -> Who {
+        Who::of(self.uid)
+    }
+
     /// Whether `update_entities` moves it this frame: a character that is here and active. Only
     /// such a one gets to its `move_target`; one that is away (indoors on its schedule) or
     /// inactive keeps a target it never reaches, so a cut-scene's wait for the walkers
@@ -794,7 +799,7 @@ impl Game {
             let (home, body, uid) = (e.home, e.body.clone(), e.uid);
             let next = body.pos + delta;
             let within = next.distance(home) <= radius * ts || next.distance(home) < body.pos.distance(home);
-            let new_pos = if within { self.try_move(&body, delta, Mover::Npc(uid), true) } else { body.pos };
+            let new_pos = if within { self.try_move(&body, delta, Mover::itself(crate::character::Who::of(uid)), true) } else { body.pos };
             let e = &mut self.loaded.entities[i];
             if new_pos == e.body.pos {
                 e.wander_dir = Vec2::ZERO; // bumped into something

@@ -6,27 +6,25 @@ use super::*;
 /// Seconds the player walks into a friendly character before it steps aside ([`Game::push_past`]).
 const STEP_ASIDE_AFTER: f32 = 0.4;
 
-/// Who moves: the player climbs ladders; a character keeps off them and doesn't block itself.
+/// Who moves, and whether the player walks it: that one (the hero, a member leading the walk or walked alone, `walking.rs`)
+/// climbs ladders, walks over a drop's edge (and jumps or falls) and flies over chasms; who walks by itself keeps off them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Mover {
-    Player,
-    Npc(u32),
-    /// A party member the player walks alone (`walking.rs`): it climbs ladders and walks over a drop's edge as the hero
-    /// does (and jumps or falls).
-    Walked(u32),
+pub(super) struct Mover {
+    who: Who,
+    walked: bool,
 }
 
 impl Mover {
-    /// The uid of the moving character (its own body doesn't block it).
-    fn ignore(self) -> Option<u32> {
-        match self {
-            Mover::Player => None,
-            Mover::Npc(uid) | Mover::Walked(uid) => Some(uid),
-        }
+    pub(super) const HERO: Mover = Mover { who: Who::HERO, walked: true };
+
+    /// `who` walked by the player.
+    pub(super) fn walked(who: Who) -> Mover {
+        Mover { who, walked: true }
     }
 
-    fn is_npc(self) -> bool {
-        matches!(self, Mover::Npc(_) | Mover::Walked(_))
+    /// `who` walking by itself.
+    pub(super) fn itself(who: Who) -> Mover {
+        Mover { who, walked: false }
     }
 }
 
@@ -212,24 +210,17 @@ impl Game {
     /// `rect_blocked`, except by entities overlapping `from` (where the mover stands now).
     fn rect_blocked_by(&self, r: Rect, mover: Mover, check_player: bool, from: Option<Rect>) -> bool {
         let ts = self.ts();
-        let (npc, ignore) = (mover.is_npc(), mover.ignore());
         let x0 = (r.x / ts).floor() as i32;
         let y0 = (r.y / ts).floor() as i32;
         let x1 = ((r.x + r.w - 0.001) / ts).floor() as i32;
         let y1 = ((r.y + r.h - 0.001) / ts).floor() as i32;
-        // (The hero flying crosses chasms: `chasms.rs`.)
-        // (A member walked alone flying too.)
-        let over = !self.loaded.chasms.is_empty()
-            && match mover {
-                Mover::Player => self.who_flies(turns::Who::Player),
-                Mover::Walked(uid) => self.who_flies(turns::Who::Npc(uid)),
-                Mover::Npc(_) => false,
-            };
+        // (The one the player walks crosses chasms flying: `chasms.rs`.)
+        let over = !self.loaded.chasms.is_empty() && mover.walked && self.who_flies(mover.who);
         // Characters keep off ladders and drops; the player climbs and falls.
         for ty in y0..=y1 {
             for tx in x0..=x1 {
                 let cells = if over { self.tile_solid_flying(tx, ty, r) } else { self.tile_solid_cells(tx, ty, r) };
-                if cells || (npc && !matches!(mover, Mover::Walked(_)) && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
+                if cells || (!mover.walked && (self.tile_ladder(tx, ty) || self.loaded.occupancy.has(tx, ty, occupancy::OCC_DROP))) {
                     return true;
                 }
             }
@@ -244,7 +235,7 @@ impl Game {
         if !self.loaded.occupancy.any_in(r, ts, occupancy::OCC_NEAR) {
             return false;
         }
-        self.any_near(r, |e| e.active && e.solid && Some(e.uid) != ignore && e.body.overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
+        self.any_near(r, |e| e.active && e.solid && e.who() != mover.who && e.body.overlaps(&r) && !from.is_some_and(|f| e.kind == EntityKind::Character && e.body.rect().overlaps(&f)))
     }
 
     /// Whether an entity that may overlap `r` (one listed near it by the occupancy, or added to
@@ -303,7 +294,7 @@ impl Game {
                 .collect();
             ring.sort_by(|a, b| a.distance_squared(pos).total_cmp(&b.distance_squared(pos)));
             if let Some(p) = ring.into_iter().find(|p| fits(*p)) {
-                if mover == Mover::Player {
+                if mover.who.is_hero() {
                     eprintln!("[game] arrival at {:.0},{:.0} on {} is blocked; moved to {:.0},{:.0}", pos.x, pos.y, self.loaded.map.name, p.x, p.y);
                 }
                 return p;
@@ -359,7 +350,7 @@ impl Game {
         [(side.0 * first, side.1 * first), (-side.0 * first, -side.1 * first), fwd]
             .into_iter()
             .map(|(dx, dy)| self.tile_spot((t.0 + dx, t.1 + dy)))
-            .find(|p| !self.rect_blocked(e.body.rect_at(*p), Mover::Npc(e.uid), true))
+            .find(|p| !self.rect_blocked(e.body.rect_at(*p), Mover::itself(e.who()), true))
     }
 
     /// Moves along each axis separately so actors slide along walls.

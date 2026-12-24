@@ -419,7 +419,7 @@ impl Game {
         if let Some(s) = self.loaded.entities[i].npc_seat.take() {
             // (Clear of the furniture, or it couldn't move.)
             let (body, uid) = (self.loaded.entities[i].body.clone(), self.loaded.entities[i].uid);
-            let p = self.free_spot(&body, s.stand, Mover::Npc(uid));
+            let p = self.free_spot(&body, s.stand, Mover::itself(crate::character::Who::of(uid)));
             self.loaded.entities[i].body.pos = p;
             self.occupy(i);
         }

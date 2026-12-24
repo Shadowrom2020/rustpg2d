@@ -35,7 +35,7 @@ impl Game {
         let hp = crate::progression::max_hp_die(self.hit_die(), level, con, &self.world.hero.hp_rolls, per_level) + extra + self.world.hero_own.max_hp;
         // (A disease can lower it: a diseased rat's bite; at 0 the hero dies.)
         // (SRD 5.2.1: exhaustion no longer lowers it.)
-        (hp - self.disease_hp_lost(super::turns::Who::Player)).max(1)
+        (hp - self.disease_hp_lost(super::who::Who::HERO)).max(1)
     }
 
     /// Hit points never stay above the maximum: whatever lowered it (a class or level set by a
@@ -57,9 +57,9 @@ impl Game {
     pub(super) fn levelled_class(&self, who: &str) -> String {
         let Some(w) = self.subject_of(who) else { return String::new() };
         let classes = self.who_classes(w);
-        let last = match w {
-            super::turns::Who::Player => self.world.hero.levelled_class.clone(),
-            super::turns::Who::Npc(uid) => self.member_save_index(uid).map_or(String::new(), |k| self.world.companions[k].sheet.levelled_class.clone()),
+        let last = match w.npc() {
+            None => self.world.hero.levelled_class.clone(),
+            Some(uid) => self.member_save_index(uid).map_or(String::new(), |k| self.world.companions[k].sheet.levelled_class.clone()),
         };
         classes.iter().find(|(hc, _)| hc.class == last).or(classes.first()).map_or(String::new(), |(hc, _)| hc.class.clone())
     }

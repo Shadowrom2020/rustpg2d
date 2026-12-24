@@ -618,7 +618,7 @@ impl Game {
     /// Party member `i` (save index `k`) eats and drinks from its own bag what its day lacks, as the hero's
     /// [`Game::travel_meals`].
     fn member_meals(&mut self, i: usize, k: usize) {
-        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         for _ in 0..8 {
             let s = &self.world.companions[k].sheet.survival;
             let (need_food, need_water) = (s.food < 1.0, s.water < 1.0);
@@ -1161,8 +1161,8 @@ impl Game {
     /// A spell's `SpellPart::Travel` cast by `caster` (only the hero's moves the party): `mark` marks where the hero
     /// stands as the spell's place, `marked` goes there, else the window asks where to go, among `places` or,
     /// with none, the world maps' places the party has found (not those on this map).
-    pub(super) fn spell_travel(&mut self, caster: super::turns::Who, spell: &crate::skills::SpellDef, places: &[crate::skills::SpellPlace], mark: bool, marked: bool) {
-        if caster != super::turns::Who::Player {
+    pub(super) fn spell_travel(&mut self, caster: super::who::Who, spell: &crate::skills::SpellDef, places: &[crate::skills::SpellPlace], mark: bool, marked: bool) {
+        if caster != super::who::Who::HERO {
             return;
         }
         let here = self.loaded.map.name.clone();

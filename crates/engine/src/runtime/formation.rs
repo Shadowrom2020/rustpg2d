@@ -262,7 +262,7 @@ impl Game {
         if let Some(li) = self.leading_member() {
             let (at, facing) = (self.player().pos, self.player().facing);
             let (body, uid) = (self.loaded.entities[li].body.clone(), self.loaded.entities[li].uid);
-            let spot = self.free_spot(&body, at, Mover::Walked(uid));
+            let spot = self.free_spot(&body, at, Mover::walked(crate::character::Who::of(uid)));
             let e = &mut self.loaded.entities[li];
             (e.body.pos, e.body.facing, e.body.moving, e.home) = (spot, facing, false, spot);
             self.forget_follow(li);
@@ -312,7 +312,7 @@ impl Game {
     fn place_member(&mut self, i: usize, k: usize) {
         let goal = self.place_tile(k);
         let (body, uid) = (self.loaded.entities[i].body.clone(), self.loaded.entities[i].uid);
-        let spot = self.spot_apart(k, goal, &body, Mover::Npc(uid));
+        let spot = self.spot_apart(k, goal, &body, Mover::itself(crate::character::Who::of(uid)));
         let facing = self.walked_body().facing;
         let e = &mut self.loaded.entities[i];
         (e.body.pos, e.body.facing, e.body.moving, e.home) = (spot, facing, false, spot);
@@ -323,7 +323,7 @@ impl Game {
     /// The hero (following a member who leads) onto the free spot nearest the `k`-th tile of the order.
     fn place_hero(&mut self, k: usize) {
         let goal = self.place_tile(k);
-        self.player_mut().pos = self.spot_apart(k, goal, self.player(), Mover::Player);
+        self.player_mut().pos = self.spot_apart(k, goal, self.player(), Mover::HERO);
         self.player_mut().facing = self.walked_body().facing;
         self.player_mut().moving = false;
         self.formation.hero = HeroFollow::default();

@@ -9,38 +9,7 @@
 
 use super::entity::{Body, RtEntity};
 
-/// The hero's uid: beyond every uid of placed things (counted up from 1) and of what the game makes (`COMPANION_UID_BASE`,
-/// `SPAWN_UID_BASE`…). In no map and no save, and no script sees it: they say `player`.
-pub(super) const HERO_UID: u32 = u32::MAX;
-
-/// Somebody: the hero, a party member, anyone else on the map, by runtime uid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) struct Who(u32);
-
-impl Who {
-    /// The hero.
-    pub(super) const HERO: Who = Who(HERO_UID);
-
-    /// Whoever has the runtime uid `uid`.
-    pub(super) fn of(uid: u32) -> Who {
-        Who(uid)
-    }
-
-    pub(super) fn is_hero(self) -> bool {
-        self == Who::HERO
-    }
-
-    /// The runtime uid of anyone but the hero: for the rules in which the hero really differs, and for what keeps `None`
-    /// as the hero (events, saves).
-    pub(super) fn npc(self) -> Option<u32> {
-        (!self.is_hero()).then_some(self.0)
-    }
-
-    /// The runtime uid ([`HERO_UID`] for the hero).
-    pub(super) fn uid(self) -> u32 {
-        self.0
-    }
-}
+pub(super) use crate::character::{Who, HERO_UID};
 
 /// Everybody and everything on the map, the hero apart from the others (see the module's text): as a list it is the others,
 /// in their order.
@@ -67,7 +36,7 @@ impl Entities {
         if who.is_hero() {
             return Some(&self.hero);
         }
-        self.others.iter().find(|e| e.uid == who.0)
+        self.others.iter().find(|e| e.uid == who.uid())
     }
 
     /// [`Entities::who`], to change it.
@@ -75,7 +44,7 @@ impl Entities {
         if who.is_hero() {
             return Some(&mut self.hero);
         }
-        self.others.iter_mut().find(|e| e.uid == who.0)
+        self.others.iter_mut().find(|e| e.uid == who.uid())
     }
 
     /// Everybody: the hero first, then the others in their order.
@@ -126,6 +95,14 @@ impl super::Game {
 
     pub(super) fn player_mut(&mut self) -> &mut Body {
         &mut self.loaded.entities.hero.body
+    }
+
+    /// Whom an event or a script names on this map: `player`, `self` or "" (`owner`, whose event it is), a placed name.
+    pub(super) fn who_named(&self, target: &str, owner: Option<u32>) -> Option<Who> {
+        if target == "player" {
+            return Some(Who::HERO);
+        }
+        self.entity_index(target, owner).map(|i| self.loaded.entities[i].who())
     }
 
     /// `who`'s body (None: nobody here by that uid).

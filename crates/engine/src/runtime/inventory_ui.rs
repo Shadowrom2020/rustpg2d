@@ -14,7 +14,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::inventory_draw::{equip_at, equip_cell, Layout, WORN_ROW};
-use super::turns::Who;
+use super::who::Who;
 use super::ui::{DragState, SlotEvent};
 use super::Game;
 use crate::defs::EquipSlot;
@@ -59,13 +59,13 @@ impl InvUi {
     }
     /// Whose bag and gear the window shows.
     pub(super) fn whose(&self) -> Who {
-        self.open.unwrap_or(Who::Player)
+        self.open.unwrap_or(Who::HERO)
     }
     /// The party member it is opened for.
     fn member(&self) -> Option<u32> {
-        match self.open? {
-            Who::Npc(uid) => Some(uid),
-            Who::Player => None,
+        match self.open?.npc() {
+            Some(uid) => Some(uid),
+            None => None,
         }
     }
     /// The uid of the container being looted.
@@ -112,9 +112,9 @@ impl Game {
 
     /// Opens the hero's inventory (Character tab) with slot 0 of `side` selected.
     pub(super) fn open_inventory(&mut self, side: Side) {
-        if self.inv.open != Some(Who::Player) {
+        if self.inv.open != Some(Who::HERO) {
             self.inv.close();
-            self.inv.open = Some(Who::Player);
+            self.inv.open = Some(Who::HERO);
             self.inv.sel = Some((side, 0));
         }
     }
@@ -127,7 +127,7 @@ impl Game {
             return;
         }
         self.inv.close();
-        (self.inv.open, self.inv.second, self.inv.sel) = (Some(Who::Npc(uid)), Some(Second::Bag(Who::Player)), Some((Side::Bag, 0)));
+        (self.inv.open, self.inv.second, self.inv.sel) = (Some(Who::of(uid)), Some(Second::Bag(Who::HERO)), Some((Side::Bag, 0)));
         self.audio.play(&self.project.config.sfx.open_container);
     }
 
@@ -150,10 +150,10 @@ impl Game {
     pub(super) fn bag_choices(&self) -> Vec<(Who, String)> {
         let Some(me) = self.inv.member() else { return Vec::new() };
         let hero = if self.world.player_name.is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.player_name.clone() };
-        let mut out = vec![(Who::Player, hero)];
+        let mut out = vec![(Who::HERO, hero)];
         for (j, e) in self.loaded.entities.iter().enumerate() {
             if e.uid != me && e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()) {
-                out.push((Who::Npc(e.uid), self.display_name(j)));
+                out.push((e.who(), self.display_name(j)));
             }
         }
         out
@@ -168,9 +168,9 @@ impl Game {
     pub fn bag_tab_pos(&self, name: &str) -> Option<Vec2> {
         self.comp_index()?;
         let want = if name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero") {
-            Who::Player
+            Who::HERO
         } else {
-            Who::Npc(self.loaded.entities.iter().enumerate().find(|(j, e)| e.companion.is_some() && (e.name.eq_ignore_ascii_case(name) || self.display_name(*j).eq_ignore_ascii_case(name)))?.1.uid)
+            Who::of(self.loaded.entities.iter().enumerate().find(|(j, e)| e.companion.is_some() && (e.name.eq_ignore_ascii_case(name) || self.display_name(*j).eq_ignore_ascii_case(name)))?.1.uid)
         };
         self.layout().tabs.iter().find(|(who, _)| *who == want).map(|(_, r)| r.center())
     }
@@ -475,8 +475,8 @@ impl Game {
             self.equip_from_slot(me, i);
             return;
         }
-        match me {
-            Who::Player => {
+        match me.npc() {
+            None => {
                 self.use_item(&item);
                 // Close so dialogs / effects triggered by the item are visible.
                 if self.runner.busy() {
@@ -484,12 +484,12 @@ impl Game {
                 }
             }
             // (In a fight on its own turn; the window closes, a scroll's or a wand's spell is aimed next.)
-            Who::Npc(_) if self.fight.is_some() => match self.member_use_item(me, &item) {
+            Some(_) if self.fight.is_some() => match self.member_use_item(me, &item) {
                 Ok(()) => self.inv.close(),
                 Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
             },
             // (The window stays, showing what the bag holds now; it closes for a choice of whom to heal.)
-            Who::Npc(uid) => {
+            Some(uid) => {
                 if let Err(why) = self.member_use_outside(uid, &item) {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
@@ -559,7 +559,7 @@ impl Game {
         }
         // (The other one whose bag is shown did: the hero's again.)
         if !self.bag_choices().iter().any(|(who, _)| Some(*who) == self.inv.other()) {
-            self.inv.second = Some(Second::Bag(Who::Player));
+            self.inv.second = Some(Second::Bag(Who::HERO));
         }
         self.window_input();
         true
@@ -601,7 +601,7 @@ impl Game {
             Side::Gear => Side::Bag,
             Side::Bag => {
                 if self.inv.other().is_some() {
-                    self.inv.second = Some(Second::Bag(Who::Player));
+                    self.inv.second = Some(Second::Bag(Who::HERO));
                 }
                 Side::Second
             }
@@ -786,7 +786,7 @@ impl Game {
         let said = |who: Who| self.bag(who).into_iter().map(|s| format!("{}x{}", s.item, s.count)).collect::<Vec<_>>().join(",");
         let align = self.companion_alignment(i).map_or(String::new(), |a| format!(":{}", a.short()));
         let other = match self.inv.other() {
-            Some(who @ Who::Npc(_)) => self.who_index(who).map_or(String::new(), |j| format!(">{}[{}]", self.loaded.entities[j].name, said(who))),
+            Some(who) if !who.is_hero() => self.who_index(who).map_or(String::new(), |j| format!(">{}[{}]", self.loaded.entities[j].name, said(who))),
             _ => String::new(),
         };
         format!("{}{align}[{}]{other}", self.loaded.entities[i].name, said(self.inv.whose()))

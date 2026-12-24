@@ -108,6 +108,39 @@ pub struct CharacterState {
     pub survival: crate::srd::survival::Survival,
 }
 
+/// The hero's uid: beyond every uid of placed things (counted up from 1) and of what the game makes (`COMPANION_UID_BASE`,
+/// `SPAWN_UID_BASE`…). In no map and no save, and no script sees it: they say `player`.
+pub const HERO_UID: u32 = u32::MAX;
+
+/// Somebody: the hero, a party member, anyone else on the map, by runtime uid (`Game::body(who)`, `Game::sheet(who)`…).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Who(u32);
+
+impl Who {
+    /// The hero.
+    pub const HERO: Who = Who(HERO_UID);
+
+    /// Whoever has the runtime uid `uid`.
+    pub fn of(uid: u32) -> Who {
+        Who(uid)
+    }
+
+    pub fn is_hero(self) -> bool {
+        self == Who::HERO
+    }
+
+    /// The runtime uid of anyone but the hero: for the rules in which the hero really differs, and for what keeps `None`
+    /// as the hero (events, saves).
+    pub fn npc(self) -> Option<u32> {
+        (!self.is_hero()).then_some(self.0)
+    }
+
+    /// The runtime uid ([`HERO_UID`] for the hero).
+    pub fn uid(self) -> u32 {
+        self.0
+    }
+}
+
 impl CharacterState {
     /// Takes up to `count` of `item` from the bag, then from what is worn; how many were taken.
     pub fn take(&mut self, item: &str, count: u32) -> u32 {

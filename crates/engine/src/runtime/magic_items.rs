@@ -10,7 +10,7 @@ use crate::skills::{SpellDef, SpellRange};
 use crate::srd::magic_items::{ItemSpell, MAX_ATTUNED};
 use crate::srd::Ability;
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 /// The slots whose items work while equipped (not the tool, which is only held while used).
@@ -100,7 +100,7 @@ impl Game {
     /// potion's): `world.abilities` holds the raised scores while `ability_base` keeps the base.
     /// Once a frame.
     pub(super) fn refresh_item_abilities(&mut self) {
-        let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::Player).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
+        let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::HERO).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
         floors.extend(crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
         let base = self.world.ability_base.unwrap_or(self.world.abilities);
         if floors.is_empty() {
@@ -146,9 +146,9 @@ impl Game {
             return true;
         }
         let class = self.who_classes(who).first().map(|c| c.0.class.clone()).unwrap_or_default();
-        let race = match who {
-            Who::Player => self.world.player_race.clone(),
-            Who::Npc(uid) => self.member_race(uid).map_or(String::new(), |r| r.0.id.clone()),
+        let race = match who.npc() {
+            None => self.world.player_race.clone(),
+            Some(uid) => self.member_race(uid).map_or(String::new(), |r| r.0.id.clone()),
         };
         m.attune_by.iter().any(|w| match w.as_str() {
             "spellcaster" => self.spellcasting(who).is_some(),
@@ -183,7 +183,7 @@ impl Game {
         }
         // (The SRD: a short rest focused on the item.)
         self.world.advance_hours(1.0);
-        if who == Who::Player {
+        if who == Who::HERO {
             self.refresh_training();
         }
         let name = crate::lang::tr(&d.name);
@@ -191,7 +191,7 @@ impl Game {
         // (A cursed item: its curse falls on whoever attunes, SRD 5.2.1 *Cursed Items*; `curse` tells the hero.)
         if d.magic.as_ref().is_some_and(|m| m.cursed) {
             self.curse(who, item, 0.0);
-            if who != Who::Player {
+            if who != Who::HERO {
                 self.ui.toast(format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Cursed: {}").replacen("{}", &name, 1)));
             }
         }
@@ -202,7 +202,7 @@ impl Game {
     pub(super) fn end_attunement(&mut self, who: Who, item: &str) -> bool {
         if self.cursed_item_holds(who, item) {
             let line = crate::lang::tr_ui("A curse binds you to it.").into_owned();
-            self.ui.toast(if who == Who::Player { line } else { format!("{}: {line}", self.who_name(who)) });
+            self.ui.toast(if who == Who::HERO { line } else { format!("{}: {line}", self.who_name(who)) });
             return false;
         }
         if !self.is_attuned(who, item) {
@@ -211,7 +211,7 @@ impl Game {
         if let Some(s) = self.sheet_mut(who) {
             s.attuned.retain(|a| a != item);
         }
-        if who == Who::Player {
+        if who == Who::HERO {
             self.refresh_training();
         }
         let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
@@ -263,7 +263,7 @@ impl Game {
     /// Sets the charges left on the hero's first stack of `item` (scripts, the console).
     pub(super) fn set_charges(&mut self, item: &str, left: u32) -> bool {
         let max = self.project.db.item(item).map_or(0, |d| d.max_charges());
-        let Some(s) = self.all_stacks_mut(Who::Player).into_iter().find(|s| s.item == item) else { return false };
+        let Some(s) = self.all_stacks_mut(Who::HERO).into_iter().find(|s| s.item == item) else { return false };
         s.spent = max.saturating_sub(left.min(max));
         true
     }
@@ -320,9 +320,9 @@ impl Game {
     /// Uses a magic item's parts on `target` (the hero or a party member). False when it has none.
     pub(super) fn use_magic_item(&mut self, item: &str, target: Who) -> bool {
         let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
-        self.resolve_spell(Who::Player, &s, 1, &[target], None);
+        self.resolve_spell(Who::HERO, &s, 1, &[target], None);
         if self.fight.is_some() {
-            let name = self.who_name(Who::Player);
+            let name = self.who_name(Who::HERO);
             self.fight_log(format!("{name}: {}", crate::lang::tr(&s.name)));
         }
         true
@@ -393,7 +393,7 @@ impl Game {
     /// The spells `who` knows (the hero's learned ones, a character's by its class or stat block).
     fn known_spells(&self, who: Who) -> Vec<String> {
         match who {
-            Who::Player => self.world.spells.iter().cloned().collect(),
+            Who::HERO => self.world.spells.iter().cloned().collect(),
             w => self.cast_options(w).into_iter().map(|(s, _)| s).collect(),
         }
     }
@@ -454,7 +454,7 @@ impl Game {
             d.duration_rounds = 1;
             self.resolve_spell(who, &d, 1, &[who], None);
         }
-        if !m.item.is_empty() && who == Who::Player {
+        if !m.item.is_empty() && who == Who::HERO {
             self.world.give_item(&m.item, 1);
             let what = self.project.db.item(&m.item).map_or(m.item.clone(), |d| crate::lang::tr(&d.name));
             let line = format!("{name}: +{what}");
@@ -467,7 +467,7 @@ impl Game {
         if !self.players_turn() {
             return;
         }
-        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
         let rows = self.item_cast_rows(who, Some(item));
         if !self.open_fight_menu(super::turns::menu::MenuKind::Cast, rows) {
             self.ui.toast(crate::lang::tr_ui("Nothing happens").into_owned());
@@ -481,7 +481,7 @@ impl Game {
 
     /// Casts an item's spell outside a fight (Use on a wand, a staff): charges instead of a slot.
     pub(super) fn cast_from_item_now(&mut self, item: &str) -> Result<(), &'static str> {
-        self.cast_from_item_by(Who::Player, item)
+        self.cast_from_item_by(Who::HERO, item)
     }
 
     /// [`Self::cast_from_item_now`] by `who` (a party member's own wand or staff, 0.44).
@@ -512,17 +512,17 @@ impl Game {
     /// Autoplay `attune ITEM`, `unattune ITEM`, `use ITEM`, `equip ITEM`: what happened.
     pub fn item_command(&mut self, cmd: &str, item: &str) -> String {
         match cmd {
-            "attune" => match self.attune(Who::Player, item) {
+            "attune" => match self.attune(Who::HERO, item) {
                 Ok(()) => "ok".into(),
                 Err(why) => why.into(),
             },
-            "unattune" => if self.end_attunement(Who::Player, item) { "ok".into() } else { "not attuned".into() },
-            "equip" => if self.equip_item(Who::Player, item) { "ok".into() } else { "can't".into() },
+            "unattune" => if self.end_attunement(Who::HERO, item) { "ok".into() } else { "not attuned".into() },
+            "equip" => if self.equip_item(Who::HERO, item) { "ok".into() } else { "can't".into() },
             _ => {
                 let (before, toasts) = (self.use_trace(), self.ui.toast_count());
                 // (A party member who acts uses its own bag's, 0.44.)
                 let actor = self.actor();
-                if let (Who::Npc(uid), true) = (actor, self.bag_count(actor, item) > 0) {
+                if let (Some(uid), true) = (actor.npc(), self.bag_count(actor, item) > 0) {
                     if let Err(why) = self.member_use_outside(uid, item) {
                         return format!("refused: {why}");
                     }
@@ -561,11 +561,11 @@ impl Game {
     /// `charges=` for status: item:left/max of the hero's charged items.
     pub(super) fn charges_status(&self) -> String {
         let v: Vec<String> = self
-            .carried_all(Who::Player)
+            .carried_all(Who::HERO)
             .into_iter()
             .filter_map(|id| {
                 let max = self.project.db.item(&id)?.max_charges();
-                (max > 0).then(|| format!("{id}:{}/{max}", self.charges_left(Who::Player, &id).unwrap_or(0)))
+                (max > 0).then(|| format!("{id}:{}/{max}", self.charges_left(Who::HERO, &id).unwrap_or(0)))
             })
             .collect();
         if v.is_empty() { "-".into() } else { v.join(",") }

@@ -9,7 +9,7 @@
 use gfx::prelude::*;
 
 use super::patrol::{Walk, Walker};
-use super::turns::Who;
+use super::who::Who;
 use super::{Game, RtEntity};
 use crate::character::CharacterState;
 use crate::entity::{EntityKind, Facing};
@@ -420,7 +420,7 @@ impl Game {
     pub(super) fn dismiss(&mut self, i: usize, knocked_out: bool) {
         // (In its Wild Shape: itself again first.)
         let uid = self.loaded.entities[i].uid;
-        if self.member_shape(super::turns::Who::Npc(uid)).is_some() {
+        if self.member_shape(super::who::Who::of(uid)).is_some() {
             self.revert_member(uid);
         }
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
@@ -716,7 +716,7 @@ impl Game {
                 let fighting = if l.is_some_and(|l| l.fighting) { ":fighting" } else { "" };
                 let magic = self.companion_magic_status(i);
                 // (Its Heroic Inspiration, 0.44: held, or armed to be spent.)
-                let who = super::turns::Who::Npc(e.uid);
+                let who = e.who();
                 let inspired = if !self.holds_inspiration(who) { "" } else if self.settings.keep_inspiration && self.inspiration_is_armed(who) { ":inspiration_armed" } else { ":inspiration" };
                 // (Its hit dice left / all and its temporary hit points, 0.44; a summoned creature has none.)
                 let own = l.is_some_and(|l| !l.map.is_empty());
@@ -758,25 +758,30 @@ impl Game {
     /// the party. A member's conditions and coating are its entity's while it is on this map (`who_conditions`), not the
     /// `effects` and `coating` here.
     pub(super) fn sheet(&self, who: Who) -> Option<&CharacterState> {
-        match who {
-            Who::Player => Some(&self.world.hero),
-            Who::Npc(uid) => self.member_of_uid(uid).map(|k| &self.world.companions[k].sheet),
+        match who.npc() {
+            None => Some(&self.world.hero),
+            Some(uid) => self.member_of_uid(uid).map(|k| &self.world.companions[k].sheet),
         }
     }
 
     /// [`Game::sheet`], to change it.
     pub(super) fn sheet_mut(&mut self, who: Who) -> Option<&mut CharacterState> {
-        match who {
-            Who::Player => Some(&mut self.world.hero),
-            Who::Npc(uid) => self.member_of_uid(uid).map(|k| &mut self.world.companions[k].sheet),
+        match who.npc() {
+            None => Some(&mut self.world.hero),
+            Some(uid) => self.member_of_uid(uid).map(|k| &mut self.world.companions[k].sheet),
         }
+    }
+
+    /// Whether `who` goes with the hero on this map: the hero, a party member, a summoned creature.
+    pub(super) fn in_party(&self, who: Who) -> bool {
+        who.is_hero() || self.loaded.entities.who(who).is_some_and(|e| e.companion.is_some())
     }
 
     /// Whom a rest counts for: the hero, the party members on this map, after a long one those elsewhere too.
     pub(super) fn who_rests(&self, long: bool) -> Vec<Who> {
         let here = |uid: u32| self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some());
         let members = self.world.companions.iter().map(member_uid).filter(|uid| long || here(*uid));
-        std::iter::once(Who::Player).chain(members.map(Who::Npc)).collect()
+        std::iter::once(Who::HERO).chain(members.map(Who::of)).collect()
     }
 }
 

@@ -180,7 +180,7 @@ impl Game {
         }
         // (Standing up: the fall played back, `RISE_TIME`.)
         self.loaded.entities.hero.rise = self.loaded.entities.hero.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
-        let dt = if self.held(super::turns::Who::Player) { 0.0 } else { dt * self.hero_fall_speed() };
+        let dt = if self.held(super::who::Who::HERO) { 0.0 } else { dt * self.hero_fall_speed() };
         self.loaded.entities.hero.fall = match (self.loaded.entities.hero.fall, self.player_down()) {
             (None, true) => Some(Fall::default()),
             (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),

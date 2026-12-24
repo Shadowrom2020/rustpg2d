@@ -20,7 +20,8 @@
 
 use gfx::prelude::*;
 
-use super::turns::{Side, Who};
+use super::turns::Side;
+use super::who::Who;
 use super::Game;
 use crate::grid::feet_tile;
 use crate::path::TilePos;
@@ -66,7 +67,7 @@ impl Game {
                 return t;
             }
             let f = match caster {
-                Who::Player => self.player().facing,
+                Who::HERO => self.player().facing,
                 w => self.who_index(w).map_or(self.player().facing, |i| self.loaded.entities[i].body.facing),
             };
             let (dx, dy) = f.dir();
@@ -338,7 +339,7 @@ impl Game {
         }
         let side = |w: Who| match &self.fight {
             Some(c) => c.fighter(w).map(|f| f.side),
-            None => Some(if w == Who::Player || self.who_index(w).is_some_and(|i| self.loaded.entities[i].companion.is_some()) { Side::Party } else { Side::Enemy }),
+            None => Some(if w == Who::HERO || self.who_index(w).is_some_and(|i| self.loaded.entities[i].companion.is_some()) { Side::Party } else { Side::Enemy }),
         };
         side(who) != side(a.caster)
     }
@@ -480,8 +481,8 @@ impl Game {
             self.areas_move(w);
         }
         for k in due {
-            let mut inside: Vec<Who> = vec![Who::Player];
-            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0).map(|e| Who::Npc(e.uid)));
+            let mut inside: Vec<Who> = vec![Who::HERO];
+            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0).map(|e| e.who()));
             let tiles = self.area_now(k);
             for w in inside {
                 if k < self.areas.len() && tiles.contains(&self.who_tile(w)) && self.area_touches(k, w) {

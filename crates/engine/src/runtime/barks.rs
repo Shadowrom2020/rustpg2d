@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use gfx::prelude::*;
 
-use super::emotions::Who;
+use super::who::Who;
 use super::text::{draw_text, measure_text};
 use super::Game;
 
@@ -117,32 +117,22 @@ fn tail_crosses(r: Rect, head: Vec2, tail: f32, others: impl Iterator<Item = Rec
     })
 }
 
-/// Who said what last (uid; the player is `u32::MAX`), so a list of lines doesn't repeat.
+/// Who said what last (by uid), so a list of lines doesn't repeat.
 pub(super) type LastBarks = HashMap<u32, String>;
 
 impl Game {
-    fn bark_key(&self, who: Who) -> u32 {
-        match who {
-            Who::Player => u32::MAX,
-            Who::Entity(i) => self.loaded.entities[i].uid,
-        }
-    }
-
     /// `who` says one of `lines` (see [`pick_line`]); false without a line to say, or when the
     /// character is too far from the player to be seen (a bark is for passing by).
     pub(super) fn start_bark(&mut self, who: Who, lines: &[String], seconds: f32) -> bool {
-        if let Who::Entity(i) = who {
-            if self.loaded.entities[i].body.pos.distance(self.player().pos) > HEARD_TILES * self.ts() {
-                return false;
-            }
+        if self.body(who).is_none_or(|b| b.pos.distance(self.player().pos) > HEARD_TILES * self.ts()) {
+            return false;
         }
-        let key = self.bark_key(who);
+        let key = who.uid();
         let Some(raw) = pick_line(lines, self.last_barks.get(&key).map(String::as_str), rand::gen_range(0, 1000)).map(str::to_string) else { return false };
         let text = self.world.expand_text(&raw);
         let b = Bark { seconds: bark_seconds(&text, seconds), text, t: 0.0 };
-        match who {
-            Who::Player => self.loaded.entities.hero.bark = Some(Box::new(b)),
-            Who::Entity(i) => self.loaded.entities[i].bark = Some(Box::new(b)),
+        if let Some(e) = self.loaded.entities.who_mut(who) {
+            e.bark = Some(Box::new(b));
         }
         self.last_barks.insert(key, raw);
         true

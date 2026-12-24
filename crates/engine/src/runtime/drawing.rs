@@ -184,7 +184,7 @@ impl Game {
             if let Some(i) = self.walked() {
                 watched.push(self.loaded.entities[i].body.pos);
             }
-            if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != turns::Who::Player) {
+            if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != who::Who::HERO) {
                 watched.push(self.who_pos(who));
             }
         }
@@ -687,7 +687,7 @@ impl Game {
                 }
             };
             // A walker jumping on a move route: drawn higher (the camera shifted for it alone).
-            let hop = self.route_hop(idx.map_or(routes::Walker::Player, |i| self.entity_walker(i)));
+            let hop = self.route_hop(idx.map_or(crate::character::Who::HERO, |i| self.loaded.entities[i].who()));
             if hop > 0.0 {
                 set_camera(&Camera2D { target: base.target + vec2(0.0, hop), ..base });
             }
@@ -710,7 +710,7 @@ impl Game {
                     let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
                     // (Held standing until the blow that fells the hero lands: `shown.rs`; prone, they keep hold of what is in their hands.)
                     let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.hero.effects, self.hp());
-                    let held = self.held(turns::Who::Player);
+                    let held = self.held(who::Who::HERO);
                     // (Standing up again: the fall played back, `bodies.rs`.)
                     let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player().facing, t, self.player().pos, tint, lying));
                     let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player().facing, anim), self.walk_turn(self.player(), anim), self.player().pos, tint));
@@ -721,7 +721,7 @@ impl Game {
                     // Just hit in a fight: the white flash over the hero, as over a character; an animation's flash: the
                     // hero shines in its colour.
                     let hit = (self.loaded.entities.hero.flash > 0.0 && self.loaded.entities.hero.fall.is_none()).then(|| Color::new(1.0, 1.0, 1.0, (self.loaded.entities.hero.flash / juice::HIT_FLASH).min(1.0) * 0.85));
-                    if let Some(c) = hit.or_else(|| self.tint_flash_of(animations::AnimTarget::Player)).filter(|_| drawn) {
+                    if let Some(c) = hit.or_else(|| self.tint_flash_of(crate::character::Who::HERO)).filter(|_| drawn) {
                         self.draw_white(|| {
                             if let Some(a) = self.player_appearance() {
                                 self.draw_character_turned(&a, &gear, (self.player().facing, anim), self.walk_turn(self.player(), anim), self.player().pos, c);
@@ -1163,7 +1163,7 @@ impl Game {
                     });
                 }
                 // An animation's flash: the figure shines in its colour.
-                if let Some(c) = self.tint_flash_of(animations::AnimTarget::Npc(e.uid)).filter(|_| ok) {
+                if let Some(c) = self.tint_flash_of(e.who()).filter(|_| ok) {
                     self.draw_white(|| {
                         self.draw_character_entity(i, c);
                     });
@@ -1204,7 +1204,7 @@ impl Game {
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {
                     let anim = self.npc_anim(i);
-                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.gear_of(e), &e.carrying, None) });
+                    let gear = self.thrown_back(e.who(), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.gear_of(e), &e.carrying, None) });
                     self.draw_character_turned(&e.appearance, &gear, (e.body.facing, anim), self.walk_turn(&e.body, anim), e.body.pos, tint)
                 }
             }

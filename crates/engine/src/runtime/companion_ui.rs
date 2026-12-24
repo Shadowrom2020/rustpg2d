@@ -713,7 +713,7 @@ impl Game {
             // T on a worn magic item: the companion attunes to it / ends it.
             if let (Some(st), Some(i)) = (self.pane_stack(pane, k), self.comp_index()) {
                 let uid = self.loaded.entities[i].uid;
-                self.toggle_member_attunement(uid, &st.item);
+                self.toggle_attunement(super::turns::Who::Npc(uid), &st.item);
             }
         }
         if input::act_pressed(Act::Confirm) {

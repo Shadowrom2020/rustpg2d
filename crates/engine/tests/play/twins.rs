@@ -31,8 +31,9 @@ struct Room {
 }
 
 /// The test room `twinroom`: the hero at 3,6 and Fenwick at 5,6, joined; two sticks of the example's as the stones. The
-/// clock stands still.
-fn room(tmp: &Scratch) -> Room {
+/// clock stands still. Both are of `race` ("" = none); the ring is for `ring_for`
+/// (`attune_by`; empty = anyone).
+fn room(tmp: &Scratch, race: &str, ring_for: &[&str]) -> Room {
     let root = tmp.join("proj");
     crate::common::example_copy(&root);
     dice::seed(5);
@@ -72,12 +73,14 @@ fn room(tmp: &Scratch) -> Room {
     project.db.items.push(venom);
     let mut ring = project.db.item("ring-of-protection").expect("the Ring of Protection").clone();
     ring.id = "test-ring".into();
-    ring.magic.as_mut().expect("a magic item").cursed = true;
+    let magic = ring.magic.as_mut().expect("a magic item");
+    magic.cursed = true;
+    magic.attune_by = ring_for.iter().map(|w| w.to_string()).collect();
     project.db.items.push(ring);
     let bag = || vec![ItemStack::new("component-pouch", 1), ItemStack::new("dagger", 1), ItemStack::new("potion", 2), ItemStack::new("poison-basic-vial", 1), ItemStack::new("test-ring", 1)];
     let mut twin = None;
     for c in project.db.characters.iter_mut().filter(|c| c.id == "party_wizard") {
-        c.race.clear();
+        c.race = race.into();
         c.triggers.clear();
         c.inventory = bag();
         c.equipment = Default::default();
@@ -98,7 +101,7 @@ fn room(tmp: &Scratch) -> Room {
     w.abilities = stats.abilities;
     w.proficiencies = proficiencies;
     w.hero.level = 1;
-    w.player_race.clear();
+    w.player_race = race.into();
     w.levelups.clear();
     w.equipment = Default::default();
     w.inventory = Default::default();
@@ -239,13 +242,31 @@ fn cast(game: &mut Game, spell: &str) -> String {
     format!("{:?}", game.cast_out_of_fight(spell, None, false))
 }
 
+/// `who` attunes to the test ring (`on`) or ends it: the hero by the command, Fenwick by T in his window.
+fn ring(g: &mut Game, who: &str, on: bool) -> String {
+    if who == "player" {
+        return g.item_command(if on { "attune" } else { "unattune" }, "test-ring");
+    }
+    g.console_command("open_companion(\"fen\")");
+    assert!(until(g, 30, |g| field(g, "compwin").starts_with("fen")), "his window: {}", field(g, "compwin"));
+    // (Bag, the right-hand panel, gear; there 13 down: the ring.)
+    press(g, KeyCode::Tab);
+    press(g, KeyCode::Tab);
+    for _ in 0..13 {
+        press(g, KeyCode::Down);
+    }
+    press(g, KeyCode::T);
+    press(g, KeyCode::Escape);
+    String::new()
+}
+
 #[test]
 fn the_hero_and_a_member_do_the_same_things() {
     if !crate::common::start("twins::the_hero_and_a_member_do_the_same_things", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("twins");
-    let Room { mut game, sick, well } = room(&tmp);
+    let Room { mut game, sick, well } = room(&tmp, "", &[]);
     let g = &mut game;
     frames(g, 5);
     compare(g, "the start", Default::default(), &[]);
@@ -343,41 +364,52 @@ fn the_hero_and_a_member_do_the_same_things() {
     let said = each(g, 14, |g, _| stone(g, well));
     compare(g, "its cure", said, &[]);
 
-    // ---- a cursed ring, attuned to: the hero by the command, Fenwick by T in his window
-    let ring = |g: &mut Game, who: &str, on: bool| {
-        if who == "player" {
-            return g.item_command(if on { "attune" } else { "unattune" }, "test-ring");
-        }
-        g.console_command("open_companion(\"fen\")");
-        assert!(until(g, 30, |g| field(g, "compwin").starts_with("fen")), "his window: {}", field(g, "compwin"));
-        // (Bag, the right-hand panel, gear; there 13 down: the ring.)
-        press(g, KeyCode::Tab);
-        press(g, KeyCode::Tab);
-        for _ in 0..13 {
-            press(g, KeyCode::Down);
-        }
-        press(g, KeyCode::T);
-        press(g, KeyCode::Escape);
-        String::new()
-    };
+    // ---- a cursed ring, attuned to
     each(g, 15, |g, who| {
         g.console_command(&format!("equip(\"{who}\", \"test-ring\")"));
         frames(g, 3);
         ring(g, who, true)
     });
-    // differs: the cursed ring curses the hero alone.
-    compare(g, "attuned to a cursed ring", Default::default(), &[("effects", "exhaustion2+buff", "exhaustion2")]);
+    // (The ring curses whoever attunes; until 0.45 the hero alone.)
+    compare(g, "attuned to a cursed ring", Default::default(), &[]);
+    assert_eq!(g.world.hero.attuned, ["test-ring"], "attuned");
     each(g, 16, |g, who| ring(g, who, false));
-    // differs: without a curse nothing holds Fenwick to the ring.
-    compare(g, "ending it while the curse holds", Default::default(), &[("effects", "exhaustion2+buff", "exhaustion2"), ("attuned", "test-ring", "")]);
+    // (Its curse holds both to it.)
+    compare(g, "ending it while the curse holds", Default::default(), &[]);
+    assert_eq!(g.world.hero.attuned, ["test-ring"], "still attuned");
     each(g, 17, |g, who| {
         g.console_command(&format!("remove_curse(\"{who}\")"));
         String::new()
     });
     compare(g, "the curse lifted", Default::default(), &[]);
+    assert!(g.world.hero.attuned.is_empty(), "the attunement ends with the curse");
 
     // ---- experience, shared: 300 each, a level
     g.console_command("give_xp(600)");
     frames(g, 5);
     compare(g, "a level", Default::default(), &[]);
+}
+
+/// An item only a race attunes to (`attune_by`): both elves may, both without a race may not.
+#[test]
+fn an_item_for_one_race_asks_for_the_race_of_whoever_attunes() {
+    if !crate::common::start("twins::an_item_for_one_race_asks_for_the_race_of_whoever_attunes", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    for (race, attuned) in [("elf", "test-ring"), ("", "")] {
+        let tmp = Scratch::new("twinrace");
+        let Room { mut game, .. } = room(&tmp, race, &["elf"]);
+        let g = &mut game;
+        frames(g, 5);
+        each(g, 1, |g, who| {
+            g.console_command(&format!("equip(\"{who}\", \"test-ring\")"));
+            frames(g, 3);
+            ring(g, who, true);
+            String::new()
+        });
+        for who in TWINS {
+            let has = sheet(g, who).into_iter().find(|x| x.0 == "attuned").unwrap().1;
+            assert_eq!(has, attuned, "{who} of race '{race}'");
+        }
+    }
 }

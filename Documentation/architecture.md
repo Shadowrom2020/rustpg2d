@@ -392,7 +392,7 @@ made; the runtime asks it whenever a number depends on the class (`runtime/class
 `srd::check::Training` that checks read: expertise, half proficiency, reliable talent, save
 advantage). The hero's `HeroClass` is `CharacterState::class` and their hit die replaces the d10
 (`progression::max_hp_die`). Party members carry theirs on `CharacterDef::class` / `level` and,
-once they joined, on the saved `Companion` (xp, level, hp rolls); `member_block` builds their
+once they joined, on the saved `Companion::sheet` (xp, level, hp rolls); `member_block` builds their
 stat block from class, level and gear, which fights use instead of the definition's. Level-ups with
 choices wait in `WorldState::levelups` (`player` or a member's home `map:uid`, since a companion's
 runtime uid changes from map to map) for `runtime/levelup.rs`'s window, which opens only when no
@@ -3400,6 +3400,19 @@ every map change; contagions struck only the hero; packs in a member's window co
 *Size:* 1 is S; 2, 3, 4 and 5 are M each; 6 is L. *Risk:* high in 4 and 6 (saves, script API meaning, drawing order, the AI's
 targets). What catches it: the 18 `party*` play tests (5,098 lines), `save_round_trip`, `house.png`; before 3, a play test that does
 the same things with the hero and with a member and compares their `status`. Steps 1 to 5 are worth having without 6.
+
+*Steps 1, 2 and 3 done (2026-12-24);* 4 to 7 are open. The play test is `twins` (`tests/play/twins.rs`). Step 2: `character.rs`, 22 fields;
+other than planned the save kept its layout and `SAVE_VERSION` 3 (*Save games* above). Step 3: `Game::sheet` / `sheet_mut`
+(`runtime/companions.rs`) in the four files. The twin test found rules only the hero had, mended on the way: *Arcane Recovery* for a
+member, a cursed item that curses and holds a member, an item only a race attunes to.
+Left as real differences:
+- a member's conditions and coating run on its `RtEntity` (`who_conditions`), the sheet's are the copy a save needs: step 7;
+- where the things are (`has_focus`, `has_costly`, `use_costly`, `equipment_of`, `charged_stacks`, `stack_mut`, `destroy_stack`, `item_casts`): step 4;
+- ability scores, proficiency, level, multiattack and race: the hero's own fields, a member's stat block and definition (`who_abilities`,
+  `who_prof`, `caster_abilities`, `who_class_level`, `multiattack_of`, `breath_action`, `may_attune`'s race);
+- known spells: a set on `WorldState`, a list on `Companion` (`known_of`, `add_known`, `known_spells`); hit points and what 0 of them means (contagions);
+- rules a member still lacks, each needing a field or a decision: the number of prepared spells changed after a rest
+  (`WorldState::prepare_swaps`: a member changes them at any time) and the thing a mishap gives (`item_mishap`).
 
 **A5. The map file's frozen part lacks a field and is patched around.**
 *What:* a map (`map/io.rs`, `FORMAT_VERSION` 4) is a postcard record, `Core3`, read by position, with everything else in `Meta` as

@@ -971,7 +971,8 @@ impl Workspace {
         Ok(())
     }
 
-    /// Adds a fresh definition (the values a new one starts with).
+    /// Adds a fresh definition (the values a new one starts with): the project has a change to save, and the
+    /// step the history finds next is named after it unless what called this gave it a name (a command's).
     pub fn new_def(&mut self, kind: RefKind, id: &str) -> Result<(), String> {
         if !crate::rename::valid_name(id) {
             return Err("ids use letters, digits, '_' and '-'".into());
@@ -987,6 +988,11 @@ impl Workspace {
         on_defs_opt!(db, kind, upsert(value, false)).ok_or_else(|| format!("{} has no definitions", kind.name()))??;
         self.project.db.reindex();
         self.def_changed(kind, id, true);
+        self.begin_unnamed(&format!("New {} \"{id}\"", kind.label().to_lowercase()));
+        self.defs_dirty = true;
+        self.stale = true;
+        self.search_stale = true;
+        self.problems.stale = true;
         Ok(())
     }
 

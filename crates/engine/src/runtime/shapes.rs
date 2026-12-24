@@ -225,7 +225,7 @@ impl Game {
     /// The beast's shape party member `who` is in (its Wild Shape, 0.44; saved with it in `CharacterState::shape`).
     pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
         let Who::Npc(uid) = who else { return None };
-        let k = self.member_save(uid)?;
+        let k = self.member_save_index(uid)?;
         self.world.companions[k].sheet.shape.as_ref()
     }
 
@@ -267,7 +267,7 @@ impl Game {
         if self.member_shape(who).is_some() {
             self.revert_member(uid);
         }
-        let (Some(k), Some(i)) = (self.member_save(uid), self.who_index(who)) else { return };
+        let (Some(k), Some(i)) = (self.member_save_index(uid), self.who_index(who)) else { return };
         let hp = self.loaded.entities[i].hp;
         self.world.companions[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
         if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
@@ -284,7 +284,7 @@ impl Game {
     /// Party member `uid` is itself again (its Wild Shape over): its own model; its hit points stay as they are.
     pub(super) fn revert_member(&mut self, uid: u32) {
         let who = Who::Npc(uid);
-        let Some(k) = self.member_save(uid) else { return };
+        let Some(k) = self.member_save_index(uid) else { return };
         if self.world.companions[k].sheet.shape.take().is_none() {
             return;
         }
@@ -652,7 +652,7 @@ impl Game {
                 self.revert_npc(i, 0);
             }
             // (A party member's Wild Shape: its time is kept with it, `CharacterState::shape`.)
-            if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save(self.loaded.entities[i].uid)).flatten() {
+            if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save_index(self.loaded.entities[i].uid)).flatten() {
                 let over = self.world.companions[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
                     s.seconds -= dt;
                     s.seconds <= 0.0

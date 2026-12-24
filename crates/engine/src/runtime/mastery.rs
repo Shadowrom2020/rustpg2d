@@ -91,7 +91,7 @@ impl Game {
     pub(super) fn tactical_of(&self, who: Who) -> Option<Mastery> {
         match who {
             Who::Player => self.world.hero.tactical_mastery,
-            Who::Npc(uid) => self.member_save(uid).and_then(|k| self.world.companions[k].sheet.tactical_mastery),
+            Who::Npc(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].sheet.tactical_mastery),
         }
     }
 
@@ -100,7 +100,7 @@ impl Game {
         match who {
             Who::Player => self.world.hero.tactical_mastery = m,
             Who::Npc(uid) => {
-                if let Some(k) = self.member_save(uid) {
+                if let Some(k) = self.member_save_index(uid) {
                     self.world.companions[k].sheet.tactical_mastery = m;
                 }
             }

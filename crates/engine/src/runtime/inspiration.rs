@@ -41,7 +41,7 @@ impl Game {
                 self.world.hero.inspiration_armed = true;
             }
             Who::Npc(uid) => {
-                let k = self.member_save(uid).filter(|k| self.world.companions[*k].inspiration).ok_or("No Heroic Inspiration")?;
+                let k = self.member_save_index(uid).filter(|k| self.world.companions[*k].inspiration).ok_or("No Heroic Inspiration")?;
                 self.world.companions[k].sheet.inspiration_armed = true;
             }
         }
@@ -58,7 +58,7 @@ impl Game {
     pub(super) fn holds_inspiration(&self, who: Who) -> bool {
         match who {
             Who::Player => self.world.heroic_inspiration,
-            Who::Npc(uid) => self.member_save(uid).is_some_and(|k| self.world.companions[k].inspiration),
+            Who::Npc(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration),
         }
     }
 
@@ -66,7 +66,7 @@ impl Game {
     pub(super) fn inspiration_is_armed(&self, who: Who) -> bool {
         match who {
             Who::Player => self.world.hero.inspiration_armed,
-            Who::Npc(uid) => self.member_save(uid).is_some_and(|k| self.world.companions[k].inspiration && (self.world.companions[k].sheet.inspiration_armed || !self.settings.keep_inspiration)),
+            Who::Npc(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration && (self.world.companions[k].sheet.inspiration_armed || !self.settings.keep_inspiration)),
         }
     }
 
@@ -77,7 +77,7 @@ impl Game {
         if !self.inspiration_is_armed(who) {
             return false;
         }
-        let Some(k) = self.member_save(uid) else { return false };
+        let Some(k) = self.member_save_index(uid) else { return false };
         let c = &mut self.world.companions[k];
         (c.inspiration, c.sheet.inspiration_armed) = (false, false);
         let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Heroic Inspiration: the roll is made again."));
@@ -97,7 +97,7 @@ impl Game {
             if !self.who_traits(Who::Npc(uid)).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
                 continue;
             }
-            let Some(k) = self.member_save(uid) else { continue };
+            let Some(k) = self.member_save_index(uid) else { continue };
             if !self.world.companions[k].inspiration {
                 self.world.companions[k].inspiration = true;
                 let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::Npc(uid)), 1);
@@ -108,7 +108,7 @@ impl Game {
 
     /// *Give Heroic Inspiration* for an event party member `uid` set off (0.44): it gains its own (said in a toast).
     pub(super) fn give_member_inspiration(&mut self, uid: u32) {
-        let Some(k) = self.member_save(uid) else { return };
+        let Some(k) = self.member_save_index(uid) else { return };
         if !self.world.companions[k].inspiration {
             self.world.companions[k].inspiration = true;
             let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::Npc(uid)), 1);

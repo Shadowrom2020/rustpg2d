@@ -399,8 +399,8 @@ is an ordinary SRD character from then on *(since 0.36.2;
 
 The classes follow the **SRD 5.2.1**: every class takes its **subclass at level 3**,
 every caster **prepares** its spells by its class table, and the paladin and ranger cast from
-level 1. The features the game can't play yet are named features with their text (marked *(Text.)*
-on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
+level 1. The features the game can't play yet are named features with their text; the creator, the
+level-up window and the sheet say of each *Not played out by the game: for the story only.* (since 0.45; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
 
 - **Starting**: the class's saving throws and armor, weapon and tool proficiencies, the skills
   picked in the creator and its starting equipment (the SRD's option A, mapped to the library's

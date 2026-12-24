@@ -205,6 +205,10 @@ pub struct FeatDef {
     /// What it does, as the player reads it when choosing.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Only told: the game doesn't play it out. The player's windows say so before its description (the level-up window,
+    /// the creator, the character sheet).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
     /// What a character needs to take it.
     #[serde(skip_serializing_if = "Prerequisite::is_empty")]
     pub prerequisite: Prerequisite,

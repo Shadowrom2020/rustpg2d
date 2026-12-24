@@ -397,6 +397,9 @@ fn every_species_trait_acts_or_is_known_as_text() {
         }
     }
     assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the traits that are text only");
+    // (Marked so: the player's windows say that the game doesn't play them out.)
+    let marked: BTreeSet<&str> = b.db.races.iter().flat_map(|r| &r.traits).filter(|t| t.text_only).map(|t| t.id.as_str()).collect();
+    assert_eq!(marked, text, "the traits marked *Text only*");
     // A human chooses a skill and an Origin feat, and gains heroic inspiration on a long rest.
     let human = b.db.race("human").unwrap();
     let kinds: Vec<_> = human.choices.iter().map(|c| c.kind).collect();
@@ -518,6 +521,15 @@ fn every_class_feature_acts_or_is_known_as_text() {
         }
     }
     assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the class features that are text only");
+    // Marked so (the player's windows say that the game doesn't play them out), but for two that say what of them another
+    // feature's dice play; no text says it by itself any more.
+    let in_part = ["improved-blessed-strikes", "improved-elemental-fury"];
+    let marked: BTreeSet<&str> = b.db.classes.iter().flat_map(|c| &c.features).filter(|f| f.text_only).map(|f| f.id.as_str()).chain(in_part).collect();
+    assert_eq!(marked, text, "the class features marked *Text only*");
+    for f in b.db.classes.iter().flat_map(|c| &c.features) {
+        assert!(!f.text.to_lowercase().contains("(text") && !f.text.contains("is text"), "{}: {}", f.id, f.text);
+    }
+    assert!(!b.db.feats.iter().any(|f| f.text_only), "every feat of the library is played out");
 }
 
 /// A row of the SRD's weapons table: kind, category, damage dice, damage type, properties, versatile

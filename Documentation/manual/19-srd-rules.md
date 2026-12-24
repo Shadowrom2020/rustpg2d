@@ -193,8 +193,9 @@ The twelve classes follow the SRD 5.2.1's class tables, each with its one subcla
 (Path of the Berserker, College of Lore, Life Domain, Circle of the Land, Champion, Warrior of the
 Open Hand, Oath of Devotion, Hunter, Thief, Draconic Sorcery, Fiend Patron, Evoker), taken at
 level 3. What acts is in [Gameplay › Classes and levels](09-gameplay.md#classes-and-levels). These
-features are their text only (the sheet marks them *(Text.)*); a feature whose text says *(Text.)*
-about one of its parts plays the rest:
+features are their text only: the player reads *Not played out by the game: for the story only.* with them (their
+definition is ticked *Text only*, since 0.45); a feature whose text says of one of its parts that it is not played out
+by the game plays the rest:
 
 - Barbarian: Instinctive Pounce, Brutal Strike and Improved Brutal Strike, Indomitable Might.
 - Bard: Countercharm, Magical Secrets (the bard list only), Superior Inspiration, Words of Creation

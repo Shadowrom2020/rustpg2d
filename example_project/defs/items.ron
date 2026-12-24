@@ -7328,7 +7328,7 @@
                 ),
                 (
                     weight: 20,
-                    text: "You cast Phantasmal Force: an illusion only the target sees (text in the game).",
+                    text: "You cast Phantasmal Force: an illusion only the target sees (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
@@ -7409,15 +7409,15 @@
                 ),
                 (
                     weight: 20,
-                    text: "A creature appears beside you, not under your control, and wanders off (text in the game).",
+                    text: "A creature appears beside you, not under your control, and wanders off (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
-                    text: "A Hostile Swarm of Bats flies out of the hat and flutters away (text in the game).",
+                    text: "A Hostile Swarm of Bats flies out of the hat and flutters away (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
-                    text: "A portal to another plane of existence opens near you and closes again (text in the game).",
+                    text: "A portal to another plane of existence opens near you and closes again (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,

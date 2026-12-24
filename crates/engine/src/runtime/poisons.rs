@@ -154,7 +154,7 @@ impl Game {
     /// such poison.
     pub(super) fn expose_to_poison(&mut self, target: Who, item: &str, by: Option<Who>) -> bool {
         let Some(p) = self.poison_of(item) else {
-            eprintln!("[events] Expose to poison: '{item}' is no poison");
+            crate::say!(Events, "Expose to poison: '{item}' is no poison");
             return false;
         };
         // A bystander (`CharacterDef::combatant` off: no hit points) is left alone: no save, no
@@ -260,7 +260,7 @@ impl Game {
             Some(w) => {
                 self.expose_to_poison(w, item, None);
             }
-            None => eprintln!("[events] Expose to poison: no character '{target}' on this map"),
+            None => crate::say!(Events, "Expose to poison: no character '{target}' on this map"),
         }
     }
 

@@ -190,7 +190,7 @@ impl Game {
             return true;
         }
         if self.world.dead.iter().any(|d| d.member.map == map && d.member.uid == uid) {
-            eprintln!("[game] Companion: {map}#{uid} is dead and can't join");
+            crate::say!(Game, "Companion: {map}#{uid} is dead and can't join");
             return false;
         }
         // On this map already (placed here, visiting, waiting here): it joins as it stands, shown again if it was away.
@@ -210,7 +210,7 @@ impl Game {
             }
             None => {
                 let Some(inst) = self.placed_instance(map, uid) else {
-                    eprintln!("[game] Companion: {map}#{uid} is placed nowhere; it can't join");
+                    crate::say!(Game, "Companion: {map}#{uid} is placed nowhere; it can't join");
                     return false;
                 };
                 if inst.kind != EntityKind::Character {
@@ -310,20 +310,20 @@ impl Game {
     /// `wait_at`: the character waits from now on at the map's spawn point (its placement away; here or there).
     fn apply_wait(&mut self, ask: WaitAsk) {
         let Some((map, uid, name)) = self.wait_target(&ask.target, ask.owner) else {
-            eprintln!("[script] wait_at: '{}' is no character this game knows", ask.target);
+            crate::say!(Script, "wait_at: '{}' is no character this game knows", ask.target);
             return;
         };
         if self.world.is_companion(&map, uid) {
-            eprintln!("[script] wait_at: '{name}' is in the party: leave_party(\"{name}\") first");
+            crate::say!(Script, "wait_at: '{name}' is in the party: leave_party(\"{name}\") first");
             return;
         }
         if self.world.dead.iter().any(|d| d.member.map == map && d.member.uid == uid) {
-            eprintln!("[script] wait_at: '{name}' is dead");
+            crate::say!(Script, "wait_at: '{name}' is dead");
             return;
         }
         let to = if ask.map.trim().is_empty() { self.loaded.map.name.clone() } else { ask.map.trim().to_string() };
         if to != self.loaded.map.name && !self.project.list_maps().contains(&to) {
-            eprintln!("[script] wait_at: there is no map '{to}'");
+            crate::say!(Script, "wait_at: there is no map '{to}'");
             return;
         }
         let w = Waiting { map: map.clone(), uid, name, at_map: to.clone(), spawn: ask.spawn.trim().to_string(), pos: None };

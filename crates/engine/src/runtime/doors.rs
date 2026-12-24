@@ -79,7 +79,7 @@ impl Game {
         }
         let e = &self.loaded.entities[i];
         if self.project.db.prop(&e.def).and_then(|d| d.state_index(OPEN)).is_none() {
-            eprintln!("[game] door '{}' has no \"{OPEN}\" state", e.def);
+            crate::say!(Game, at e.said_as(), "door '{}' has no \"{OPEN}\" state", e.def);
             return false;
         }
         let (uid, at) = (e.uid, e.body.pos);

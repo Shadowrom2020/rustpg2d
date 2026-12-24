@@ -248,7 +248,7 @@ impl Game {
     pub(super) fn check_walked(&mut self) {
         if let Some(r) = self.world.walk_request.take() {
             if let Err(e) = self.walk_alone(&r) {
-                eprintln!("[script] walk_alone: {e}");
+                crate::say!(Script, "walk_alone: {e}");
             }
         }
         let Walking::Alone(who) = self.walking else { return };

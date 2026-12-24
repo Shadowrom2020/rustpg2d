@@ -134,7 +134,7 @@ impl Game {
     pub fn learn_spell(&mut self, id: &str) -> bool {
         let _in = self.put_in_place();
         let Some(d) = self.project.db.spell(id).cloned() else {
-            eprintln!("[game] unknown spell '{id}'");
+            crate::say!(Game, "unknown spell '{id}'");
             return false;
         };
         let name = crate::lang::tr(&d.name);

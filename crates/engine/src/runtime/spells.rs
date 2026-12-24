@@ -624,16 +624,16 @@ impl Game {
         let mut prepared = self.prepared_list(who);
         for id in ids {
             let Some(d) = self.project.db.spell(&id) else {
-                eprintln!("[game] {name}: there is no spell '{id}'; it is skipped");
+                crate::say!(Game, "{name}: there is no spell '{id}'; it is skipped");
                 continue;
             };
             let classes: Vec<(&ClassDef, &Spellcasting)> = self.casting_classes(who).into_iter().filter(|(c, _, _)| d.classes.contains(&c.id)).map(|(c, sc, _)| (c, sc)).collect();
             if classes.is_empty() {
-                eprintln!("[game] {name}: '{id}' is on no list of its classes; it is skipped");
+                crate::say!(Game, "{name}: '{id}' is on no list of its classes; it is skipped");
                 continue;
             }
             if d.level > max {
-                eprintln!("[game] {name}: '{id}' is of level {}, its class has slots up to level {max}; it is skipped", d.level);
+                crate::say!(Game, "{name}: '{id}' is of level {}, its class has slots up to level {max}; it is skipped", d.level);
                 continue;
             }
             let learns = classes.iter().any(|(c, sc)| matches!(sc.kind, CasterKind::Known | CasterKind::Spellbook) || (sc.kind == CasterKind::Pact && !c.prepares()));
@@ -643,7 +643,7 @@ impl Game {
                 }
             } else if !prepared.contains(&id) {
                 if prepared.len() >= cap {
-                    eprintln!("[game] {name}: '{id}' is one more than the {cap} spells it prepares; it is skipped");
+                    crate::say!(Game, "{name}: '{id}' is one more than the {cap} spells it prepares; it is skipped");
                     continue;
                 }
                 prepared.push(id);
@@ -999,7 +999,7 @@ impl Game {
     /// `target` ("" = itself, "player" = the hero, or a character on this map), with its slot unless `free`.
     pub(super) fn cast_spell_action(&mut self, spell: &str, target: &str, free: bool, owner: Option<u32>, caster: Who) {
         let Some(d) = self.project.db.spell(spell).cloned() else {
-            eprintln!("[game] Cast spell: no spell '{spell}'");
+            crate::say!(Game, "Cast spell: no spell '{spell}'");
             return;
         };
         // (The caster is whoever set the event off, 0.44: "" aims at the caster itself, "player" at the hero.)
@@ -1011,7 +1011,7 @@ impl Game {
             match self.entity_index(target, owner) {
                 Some(i) => self.loaded.entities[i].who(),
                 None => {
-                    eprintln!("[game] Cast spell: no character '{target}' on this map");
+                    crate::say!(Game, "Cast spell: no character '{target}' on this map");
                     return;
                 }
             }
@@ -1076,7 +1076,7 @@ impl Game {
     /// [`Self::read_scroll`] by `who`: the hero or a party member reading one from its own bag (0.44).
     pub(super) fn read_scroll_by(&mut self, who: Who, spell: &str, consumable: bool) -> bool {
         let Some(d) = self.project.db.spell(spell).cloned() else {
-            eprintln!("[game] unknown spell '{spell}'");
+            crate::say!(Game, "unknown spell '{spell}'");
             return false;
         };
         let name = crate::lang::tr(&d.name);

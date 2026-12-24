@@ -168,7 +168,7 @@ impl Game {
     pub(super) fn write_waiting_save(&mut self) {
         let Some(slot) = self.save_waiting.take() else { return };
         if let Err(e) = self.write_save(&slot) {
-            eprintln!("[game] the save {slot} asked for while loading failed: {e:#}");
+            crate::say!(Game, "the save {slot} asked for while loading failed: {e:#}");
             self.ui.toast(format!("Save failed: {e}"));
         }
     }
@@ -212,7 +212,7 @@ impl Game {
         match self.write_save(AUTOSAVE) {
             Ok(()) => self.ui.toast("Autosaved".into()),
             Err(e) => {
-                eprintln!("[game] autosave failed: {e:#}");
+                crate::say!(Game, "autosave failed: {e:#}");
                 self.ui.toast(format!("Autosave failed: {e}"));
             }
         }

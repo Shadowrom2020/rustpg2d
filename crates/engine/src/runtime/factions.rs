@@ -47,7 +47,7 @@ impl Game {
     /// to its own.
     pub(super) fn set_faction(&mut self, target: &str, faction: &str, owner: Option<u32>) {
         if !faction.is_empty() && self.project.config.factions.get(faction).is_none() {
-            eprintln!("[events] Set faction: no faction '{faction}' among the project's factions (the World page)");
+            crate::say!(Events, "Set faction: no faction '{faction}' among the project's factions (the World page)");
         }
         if target == "player" {
             self.world.player_faction = faction.to_string();
@@ -55,7 +55,7 @@ impl Game {
             return;
         }
         let Some(i) = self.entity_index(target, owner).filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character) else {
-            eprintln!("[events] Set faction: '{target}' is not a character on this map");
+            crate::say!(Events, "Set faction: '{target}' is not a character on this map");
             return;
         };
         self.loaded.entities[i].faction_set = (!faction.is_empty()).then(|| faction.to_string());

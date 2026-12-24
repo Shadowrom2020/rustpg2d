@@ -26,7 +26,7 @@ impl Game {
     pub(super) fn set_god(&mut self, id: &str) {
         let id = id.trim();
         if !id.is_empty() && self.project.db.god(id).is_none() {
-            eprintln!("[events] Set god: no god '{id}'");
+            crate::say!(Events, "Set god: no god '{id}'");
             return;
         }
         self.world.god = id.to_string();

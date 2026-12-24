@@ -174,7 +174,7 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         match self.shop_stock(uid) {
             Some(stock) => apply_stock(stock, item, op, count, price),
-            None => eprintln!("[game] Shop stock: {} is no merchant", self.loaded.entities[i].def),
+            None => crate::say!(Game, at self.loaded.entities[i].said_as(), "Shop stock: {} is no merchant", self.loaded.entities[i].def),
         }
     }
 

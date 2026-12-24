@@ -86,7 +86,7 @@ impl Game {
             CameraAim::Follow { target } => match self.entity_index(target, owner) {
                 Some(i) => Aim::Entity(self.loaded.entities[i].uid),
                 None => {
-                    eprintln!("[camera] Camera: no character '{target}' here");
+                    crate::say!(Camera, "Camera: no character '{target}' here");
                     return false;
                 }
             },

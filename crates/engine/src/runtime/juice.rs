@@ -236,7 +236,7 @@ impl Game {
                 let blend = BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
                 let params = MaterialParams { pipeline_params: PipelineParams { color_blend: Some(blend), alpha_blend: Some(blend), ..Default::default() }, ..Default::default() };
                 load_material(ShaderSource::Wgsl { source: WHITE_SHADER }, params)
-                    .map_err(|e| eprintln!("[render] hit flash shader: {e}"))
+                    .map_err(|e| crate::say!(Render, "hit flash shader: {e}"))
                     .ok()
             })
             .as_ref()

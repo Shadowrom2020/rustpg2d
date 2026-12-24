@@ -86,7 +86,7 @@ impl Game {
     /// False when the project has no such emotion.
     pub(super) fn start_emote(&mut self, who: Who, name: &str, seconds: f32) -> bool {
         let Some((sheet, first, last, fps)) = self.find_emotion(name) else {
-            eprintln!("[game] no emotion '{name}' (a tag of an Emotions sprite sheet)");
+            crate::say!(Game, "no emotion '{name}' (a tag of an Emotions sprite sheet)");
             return false;
         };
         let seconds = if seconds < 0.0 { None } else if seconds == 0.0 { Some(DEFAULT_SECONDS) } else { Some(seconds) };

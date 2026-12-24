@@ -233,6 +233,8 @@ impl Game {
         // (The hero comes along.)
         let entities = Entities::new(self.loaded.entities.take_hero(), entities);
         let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, bridged: Default::default(), deck_defs, rooms, window_spots, ring_windows });
+        // (What is said from here on is said on this map.)
+        self.said_list().now(self.world.play_time, &self.loaded.map.name);
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.note_inside_ways();
@@ -396,12 +398,12 @@ impl Game {
                 }
             }
             Err(e) => {
-                eprintln!("[game] cannot load map '{map_name}': {e:#}");
+                crate::say!(Game, "cannot load map '{map_name}': {e:#}");
                 self.ui.toast(format!("Missing map: {map_name}"));
                 // (Otherwise the next real map change would skip its Map enter triggers too.)
                 self.resuming = false;
                 if let Some(slot) = self.save_waiting.take() {
-                    eprintln!("[game] the save {slot} asked for while loading is not written: the map {map_name} could not be read");
+                    crate::say!(Game, "the save {slot} asked for while loading is not written: the map {map_name} could not be read");
                     self.ui.toast(format!("Save failed: missing map {map_name}"));
                 }
             }

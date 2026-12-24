@@ -295,12 +295,12 @@ impl Game {
             ring.sort_by(|a, b| a.distance_squared(pos).total_cmp(&b.distance_squared(pos)));
             if let Some(p) = ring.into_iter().find(|p| fits(*p)) {
                 if mover.who.is_hero() {
-                    eprintln!("[game] arrival at {:.0},{:.0} on {} is blocked; moved to {:.0},{:.0}", pos.x, pos.y, self.loaded.map.name, p.x, p.y);
+                    crate::say!(Game, "arrival at {:.0},{:.0} on {} is blocked; moved to {:.0},{:.0}", pos.x, pos.y, self.loaded.map.name, p.x, p.y);
                 }
                 return p;
             }
         }
-        eprintln!("[game] no free spot near {:.0},{:.0} on {}", pos.x, pos.y, self.loaded.map.name);
+        crate::say!(Game, "no free spot near {:.0},{:.0} on {}", pos.x, pos.y, self.loaded.map.name);
         pos
     }
 

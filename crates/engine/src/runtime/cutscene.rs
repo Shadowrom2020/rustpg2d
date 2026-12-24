@@ -180,7 +180,7 @@ impl Game {
                 true
             }
             None => {
-                eprintln!("[cutscene] no character '{target}' on this map");
+                crate::say!(Cutscene, "no character '{target}' on this map");
                 false
             }
         }
@@ -196,7 +196,7 @@ impl Game {
     /// axis); both face each other once all walking is done. True = wait for the arrival.
     pub(super) fn approach(&mut self, target: &str, to: &str, ctx: &ActionCtx) -> bool {
         let (Some(a), Some(b)) = (self.target_pos(target, ctx), self.target_pos(to, ctx)) else {
-            eprintln!("[cutscene] approach: '{target}' or '{to}' isn't on this map");
+            crate::say!(Cutscene, "approach: '{target}' or '{to}' isn't on this map");
             return false;
         };
         let d = a - b;
@@ -233,7 +233,7 @@ impl Game {
                 self.occupy(i);
                 self.persist(i);
             }
-            None => eprintln!("[cutscene] place: no character named '{target}' or of that definition on this map"),
+            None => crate::say!(Cutscene, "place: no character named '{target}' or of that definition on this map"),
         }
     }
 

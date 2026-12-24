@@ -84,7 +84,7 @@ impl Game {
         // increase raises the scores).
         for f in &c.feats {
             if self.project.db.feat(&f.id).is_none() {
-                eprintln!("[feats] no feat '{}'", f.id);
+                crate::say!(Feats, "no feat '{}'", f.id);
                 continue;
             }
             crate::feats::raise(&self.project.db, self.world.base_abilities_mut(), &f.as_picks());
@@ -186,7 +186,7 @@ impl Game {
         }
         if let Some(hc) = d.class.as_ref().filter(|hc| !hc.class.is_empty()) {
             let Some(c) = self.project.db.class(&hc.class).cloned() else {
-                eprintln!("[classes] the player character's class '{}' doesn't exist", hc.class);
+                crate::say!(Classes, "the player character's class '{}' doesn't exist", hc.class);
                 return self.finish_defined_hero(d.stats.as_ref().map(|b| b.hp));
             };
             let level = d.level.max(1);

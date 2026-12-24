@@ -78,7 +78,7 @@ impl Game {
         let mut out = Vec::new();
         for c in &self.world.companions {
             let Some(inst) = self.placed_instance(&c.map, c.uid) else {
-                eprintln!("[game] companion {}#{} is no longer placed; it is left out", c.map, c.uid);
+                crate::say!(Game, "companion {}#{} is no longer placed; it is left out", c.map, c.uid);
                 continue;
             };
             let mut rt = self.build_placed(&c.map, &inst);
@@ -236,18 +236,18 @@ impl Game {
             return;
         }
         if e.kind != EntityKind::Character || e.spawned_by.is_some() || e.uid >= crate::state::DROPPED_UID_BASE || e.hostile {
-            eprintln!("[game] Companion: '{}' can't join (only placed, friendly characters can)", e.def);
+            crate::say!(Game, at e.said_as(), "Companion: '{}' can't join (only placed, friendly characters can)", e.def);
             return;
         }
         // (A character that doesn't fight has no hit points to fight with: a member with 0 / 0 would fall at once.)
         if self.project.db.character(&e.def).is_some_and(|d| !d.combatant) {
-            eprintln!("[game] Companion: '{}' can't join: its definition is no combatant (`combatant` is off)", e.def);
+            crate::say!(Game, at e.said_as(), "Companion: '{}' can't join: its definition is no combatant (`combatant` is off)", e.def);
             return;
         }
         // (The party's size: `ProjectConfig::party_size`, the hero included.)
         if self.party_full() {
             let name = self.display_name(i);
-            eprintln!("[game] Companion: '{name}' can't join: the party is full ({} of {})", self.party_count(), self.party_max());
+            crate::say!(Game, at self.loaded.entities[i].said_as(), "Companion: '{name}' can't join: the party is full ({} of {})", self.party_count(), self.party_max());
             self.ui.toast(tr_ui("The party is full: {} can't join.").replacen("{}", &name, 1));
             return;
         }
@@ -258,7 +258,7 @@ impl Game {
             Some(v) => (v.map.clone(), v.uid, v.triggers.clone()),
             None => {
                 let Some(inst) = self.loaded.map.entity(e.uid) else {
-                    eprintln!("[game] Companion: '{}' (uid {:#x}) can't join: it is not placed on this map", e.name, e.uid);
+                    crate::say!(Game, at e.said_as(), "Companion: '{}' (uid {:#x}) can't join: it is not placed on this map", e.name, e.uid);
                     return;
                 };
                 (self.loaded.map.name.clone(), e.uid, inst.triggers.clone())
@@ -559,7 +559,7 @@ impl Game {
             s => match crate::state::Order::from_id(s) {
                 Some(o) => (Some(o), None),
                 None => {
-                    eprintln!("[events] Companion order: unknown order '{order}' (attack, defend, passive, stay, follow)");
+                    crate::say!(Events, "Companion order: unknown order '{order}' (attack, defend, passive, stay, follow)");
                     return;
                 }
             },
@@ -570,7 +570,7 @@ impl Game {
             self.entity_index(target, owner).filter(|&i| self.loaded.entities[i].companion.is_some()).into_iter().collect()
         };
         if all.is_empty() {
-            eprintln!("[events] Companion order: '{target}' is no companion here");
+            crate::say!(Events, "Companion order: '{target}' is no companion here");
         }
         for i in all {
             self.give_order(i, o, stay);

@@ -634,18 +634,18 @@ impl Game {
         let first = first.into_list();
         // The sounds are decoded beside the pictures and models.
         let (assets, audio, atlas) = std::thread::scope(|s| {
-            let sounds = (!start.silent).then(|| s.spawn(|| {
+            let sounds = (!start.silent).then(|| s.spawn(crate::say::carried(|| {
                 let t0 = crate::sys::now_secs();
                 let audio = Audio::load(&project);
                 (audio, (crate::sys::now_secs() - t0) * 1000.0)
-            }));
+            })));
             // The first map's ground atlas is made on a thread of its own as soon as the ground's
             // pictures are loaded.
             let mut atlas = None;
             let assets = Assets::load_for_game_with(&project, &first, &mut |a| {
                 if !map.ground.is_empty() {
                     let (materials, inputs) = (map.materials.clone(), render::ground::AtlasInputs::of(a, &project.db));
-                    atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || render::ground::build_atlas(&materials, &inputs)).ok();
+                    atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(crate::say::carried(move || render::ground::build_atlas(&materials, &inputs))).ok();
                 }
             });
             // (The sum of its steps: sheets, materials, models (the first map's, with its item models), buildings.)
@@ -658,7 +658,7 @@ impl Game {
                 }
                 // (A panic while decoding a file was caught there already; this is anything else.)
                 Some(Err(_)) => {
-                    eprintln!("[audio] the sounds could not be loaded: the game is silent");
+                    crate::say!(Audio, "the sounds could not be loaded: the game is silent");
                     Audio::silent()
                 }
                 None if start.silent => Audio::silent(),
@@ -676,7 +676,7 @@ impl Game {
         watch.step("load", "fonts", &format!("n={}", project.db.fonts.len()));
         let skin = (!project.config.skin.is_empty()).then(|| project.db.skin(&project.config.skin)).flatten();
         if skin.is_none() && !project.config.skin.is_empty() {
-            eprintln!("[skin] the project's skin {:?} is not defined: using the built-in look", project.config.skin);
+            crate::say!(Skin, "the project's skin {:?} is not defined: using the built-in look", project.config.skin);
         }
         skin::install(skin, &|n| assets.sheets.get(&n.texture).filter(|s| n.frame < s.count.max(1)).map(|s| (s.texture().clone(), s.src_rect(n.frame))));
         let combat = PlayerCombat::new(project.db.character(&project.config.player));

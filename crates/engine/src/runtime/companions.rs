@@ -399,6 +399,7 @@ impl Game {
         if self.member_shape(super::who::Who::of(uid)).is_some() {
             self.revert_member(uid);
         }
+        self.sent_from_fight(super::who::Who::of(uid));
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
         let mut left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
         // (What it wears and carries stays with it.)

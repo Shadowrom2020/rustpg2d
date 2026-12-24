@@ -113,6 +113,7 @@ impl Game {
         let (pos, facing, def, look, fall) = (e.body.pos, e.body.facing, e.def.clone(), e.appearance.clone(), e.fall.take());
         (e.hp, e.active, e.body.moving) = (0, false, false);
         e.effects.clear();
+        e.follow = Default::default();
         e.weapon = None;
         let weight = self.body_weight(&def, size);
         let mut dead = DeadMember { member, def: def.clone(), shown: name.clone(), at: now, play_at: self.world.play_clock, weight, ..Default::default() };

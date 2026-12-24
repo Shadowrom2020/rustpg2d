@@ -339,6 +339,19 @@ impl Game {
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("got away")));
     }
 
+    /// A member who leaves the party in a fight (`leave_party`) leaves the fight too: its uid is a member's and names
+    /// nobody afterwards, so a turn of its own would never end.
+    pub(in crate::runtime) fn sent_from_fight(&mut self, who: Who) {
+        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)).filter(|f| !f.out) else { return };
+        f.out = true;
+        let line = format!("{} {}", self.who_name(who), crate::lang::tr_ui("stops fighting"));
+        self.fight_log(line);
+        self.check_over();
+        if self.fight.as_ref().is_some_and(|c| !c.over && c.current().who == who) {
+            self.next_turn();
+        }
+    }
+
     pub(in crate::runtime) fn fight_log(&mut self, line: String) {
         if let Some(c) = &mut self.fight {
             c.log(line);

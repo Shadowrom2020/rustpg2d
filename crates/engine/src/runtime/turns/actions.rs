@@ -1022,11 +1022,12 @@ impl Game {
     /// The item in `who`'s left hand (a shield, a light, a second weapon).
     pub(in crate::runtime) fn offhand_item(&self, who: Who) -> Option<String> {
         let slot = crate::defs::EquipSlot::Offhand;
-        match who {
-            Who::HERO if self.world.hero.shape.is_some() => None,
-            _ if self.member_shape(who).is_some() || self.who_index(who).is_none_or(|i| self.loaded.entities[i].shape.is_some()) => None,
-            _ => self.worn(who, slot).map(str::to_string),
+        // (A beast's shape holds nothing: a Wild Shape stands in the record, another's shape on its entity.)
+        let shaped = self.sheet(who).is_some_and(|s| s.shape.is_some()) || self.loaded.entities.who(who).is_none_or(|e| e.shape.is_some());
+        if shaped {
+            return None;
         }
+        self.worn(who, slot).map(str::to_string)
     }
 
     /// The hero used an item from the inventory during a fight: on their own turn it takes the

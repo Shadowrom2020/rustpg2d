@@ -126,6 +126,9 @@ mod walking;
 mod waiting;
 mod party_builder;
 pub use roadside::RoadEncounters;
+mod entermap;
+pub use entermap::Arrival;
+use entermap::{Fade, FADE_TIME};
 mod entity;
 use entity::{Body, FIGHT_WALK, Loaded, RtEntity, step_towards};
 
@@ -177,8 +180,6 @@ type TriggerSink<'a> = dyn FnMut(String, &[Trigger], Option<u32>) + 'a;
 const CLIMB_SPEED: f32 = 0.6;
 /// Seconds the player walks into a friendly character before it steps aside ([`Game::push_past`]).
 const STEP_ASIDE_AFTER: f32 = 0.4;
-/// How many recently left maps are kept in memory.
-const MAP_CACHE: usize = 4;
 
 /// Who moves: the player climbs ladders; a character keeps off them and doesn't block itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -203,7 +204,6 @@ impl Mover {
         matches!(self, Mover::Npc(_) | Mover::Walked(_))
     }
 }
-const FADE_TIME: f32 = 0.25;
 /// How black the fade has to be for a frame to count as covered (`render::model::Models::set_covered`):
 /// a figure left out of it for a frame is not seen.
 const COVERED: f32 = 0.9;
@@ -212,15 +212,6 @@ const COVERED: f32 = 0.9;
 const FIGURE_SHADOW: f32 = 0.55;
 /// Save slot of the autosaves (after map changes and the `Autosave` action).
 pub(super) const AUTOSAVE: &str = "autosave";
-
-#[derive(Clone, Debug)]
-pub enum Arrival {
-    Spawn(String),
-    /// Next to the named zone (the far end of a map transition).
-    Beside(String),
-    Pos(Vec2),
-    Edge { edge: Edge, pos: Vec2, link: EdgeLink },
-}
 
 /// Overrides where the game starts (used by the editor's play-test).
 #[derive(Clone, Debug, Default)]
@@ -301,12 +292,6 @@ fn frame_steps(real: f32, cutscene: bool) -> (u32, f32) {
     }
     let n = ((real / MAX_STEP).ceil() as u32).clamp(1, SLOW_FRAME_STEPS);
     (n, (real / n as f32).min(MAX_STEP))
-}
-
-enum Fade {
-    None,
-    Out { t: f32, map: String, arrival: Arrival },
-    In { t: f32 },
 }
 
 /// Frame timing since the last `status` (automated runs), and since the last `[perf]` line
@@ -1247,28 +1232,6 @@ impl Game {
         Ok(game)
     }
 
-    /// A frame of the fade-out before a map change: the map ahead made ready a step a frame
-    /// meanwhile; the screen stays black a little longer when that isn't done at the black point
-    /// (`arrival::ARRIVAL_WAIT`), then the map is changed.
-    fn fade_out(&mut self, dt: f32) {
-        let hold = self.arrival_hold;
-        let Fade::Out { t, .. } = &mut self.fade else { return };
-        *t += dt;
-        // (A hold asked for keeps the black at least that long: `loadsign.rs`.)
-        let (black, held, late) = (*t >= FADE_TIME, *t < FADE_TIME + hold, *t >= FADE_TIME + arrival::ARRIVAL_WAIT.max(hold));
-        // (A frame that made a step doesn't change the map too: the two would make one long frame.)
-        let stepped = !self.arrival_ready() && !late;
-        if stepped {
-            self.prepare_arrival();
-        }
-        self.update_loading_sign(dt);
-        if black && !held && ((self.arrival_ready() && !stepped) || late) {
-            if let Fade::Out { map, arrival, .. } = std::mem::replace(&mut self.fade, Fade::In { t: FADE_TIME }) {
-                self.finish_transition(map, arrival);
-            }
-        }
-    }
-
     /// Starts making what drawing the game needs before its first frame, beside whatever comes
     /// next: the 3D scene's pipelines for the player's options (`render::scene3d::prepare_pipelines`,
     /// on threads). [`Game::new`] calls it.
@@ -1320,371 +1283,10 @@ impl Game {
         }
     }
 
-    /// How black the fade makes the screen now (0..1).
-    pub(super) fn fade_cover(&self) -> f32 {
-        match &self.fade {
-            Fade::None => 0.0,
-            Fade::Out { t, .. } => (t / FADE_TIME).min(1.0),
-            Fade::In { t } => (t / FADE_TIME).max(0.0),
-        }
-    }
-
     /// One "art pixel" of the classic 16px tile grid: world-space sizes of effects, markers
     /// and knockback are given in these so they keep their proportions at any tile size.
     fn u(&self) -> f32 {
         self.ts() / 16.0
-    }
-
-    // ---------------------------------------------------------------- maps
-
-    fn take_map(&mut self, name: &str) -> Result<Map> {
-        if let Some(i) = self.cache.iter().position(|m| m.name == name) {
-            return Ok(self.cache.remove(i).unwrap());
-        }
-        // (Read while the screen faded out; one read for another map is let go.)
-        if let Some(read) = self.map_read.take().filter(|r| r.name() == name) {
-            let (map, grids) = read.take()?;
-            self.map_grids = Some((name.to_string(), grids));
-            return Ok(map);
-        }
-        self.project.load_map(name)
-    }
-
-    /// The map's *Map enter* triggers that run once and whose conditions hold now are recorded as
-    /// run, without running them (a start with a cut-scene instead of them).
-    fn map_enter_once_counted(&mut self) {
-        let name = self.loaded.map.name.clone();
-        let triggers = self.loaded.map.triggers.clone();
-        for (i, t) in triggers.iter().enumerate() {
-            if t.once && matches!(t.on, crate::events::TriggerOn::MapEnter) && conditions_met(self, &t.conditions, &ActionCtx::default()) {
-                self.world.fired.insert(format!("{name}/map/{i}"));
-            }
-        }
-    }
-
-    fn enter_map(&mut self, map: Map, arrival: Arrival) {
-        let watch = crate::perf::Watch::start();
-        let mut parts = crate::perf::Watch::start();
-        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
-        // What it shows loaded side by side first (the rest of the models arrive beside the frame).
-        let mut needs = needs::Needs::default();
-        needs.map(&self.project.db, &map);
-        if let Some(a) = self.player_appearance() {
-            needs.look(&self.project.db, &a, &self.world.equipment);
-        }
-        self.assets.models.need(&needs.into_list());
-        part(&mut parts, "enter_needs");
-        self.enter_map_now(map, arrival);
-        // (The models the maps left behind are let go of in the next update: 4 to 10 ms of a
-        // debug build, kept out of the frame that enters it.)
-        self.let_go_due = true;
-        self.prepare_view();
-        if crate::perf::on() {
-            let name = self.loaded.map.name.clone();
-            crate::perf::step("map", "enter", watch.total(), &format!("map={name} entities={}", self.loaded.entities.len()));
-            self.perf_memory(&format!("map:{name}"));
-            self.perf.borrow_mut().load.entered = Some((name, crate::perf::since_start_ms(), 0, 0.0, 0));
-        }
-    }
-
-    fn enter_map_now(&mut self, mut map: Map, arrival: Arrival) {
-        let mut leaving = crate::perf::Watch::start();
-        // (Leaving the map ends a fight: those who fought stay behind, the party gets up and is
-        // let go as when a fight ends; its events belong to the map left.)
-        self.wind_down();
-        // (For the map_enter hook: "" after loading or a new game, which clear it.)
-        let from = self.loaded.map.name.clone();
-        // The corpses of the map left go, their loot left on its ground (`corpses.rs`).
-        if !from.is_empty() && from != map.name {
-            self.corpses_left_behind(&from);
-        }
-        self.clear_routes();
-        self.reset_camera();
-        // Doors characters opened on the old map close behind them.
-        self.close_npc_doors_now();
-        // Furniture the player placed here joins the map's props (containers, states, locks).
-        map.entities.extend(self.furniture_instances(&map.name));
-        // Off any furniture (it belongs to the old map); pictures belong to the event before.
-        self.seat = None;
-        self.image = None;
-        // A loot window left open shows a container of the old map: its uid is another thing's here.
-        self.inv.leave_container();
-        // Patrolling characters continue where they were when the player comes back.
-        self.persist_patrols();
-        let ts = self.ts();
-        // (`RUSTPG_PERF`: the parts of entering, `[perf] map step=enter_PART`.)
-        let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
-        part(&mut leaving, "enter_leave");
-        let mut watch = crate::perf::Watch::start();
-        // Tiles painted solid in the collision layer; the painted ground adds tiles with half
-        // their cells blocked (for planning), decorations what they cover (occupancy).
-        // (Made beside the frame with the map when it was read there.)
-        let grids = self.map_grids.take().filter(|(name, _)| *name == map.name).map(|(_, g)| g).unwrap_or_else(|| crate::ground::TileGrids::of(&map, &self.project.db.materials));
-        let crate::ground::TileGrids { solid, shot, walls, table: materials, chasms } = grids;
-        let chasms = std::rc::Rc::new(chasms);
-        let mut ladder = vec![false; solid.len()];
-        let mut climb_dc = std::collections::HashMap::new();
-        part(&mut watch, "enter_solid");
-        let entities = self.build_entities(&map);
-        part(&mut watch, "enter_entities");
-        // What is walked on above the ground (piers, bridges).
-        let scenery_decks = crate::decks::Decks::of_map(&map, &self.project.db);
-        let deck_defs = self.project.db.props.iter().any(|p| p.walk_on.is_some());
-        let mut tile_lights = Vec::new();
-        let indoors = map.lighting.mode == crate::map::LightMode::Indoors;
-        let mut occupancy = occupancy::Occupancy::new(map.width, map.height);
-        // Decorations: solid ones are marked for good, ladders climbed, lamps lit.
-        let decor_looks: Vec<crate::decor::DecorLook> = map.decor_defs.iter().map(|id| crate::decor::DecorLook::of(&self.project.db, id, 0)).collect();
-        for d in &map.decor {
-            let Some(look) = decor_looks.get(d.def as usize) else { continue };
-            let (x, y, w, h) = look.rect_at(d);
-            if let (true, Some(ring)) = (look.solid, look.ring_at(d)) {
-                occupancy.add_ring(&ring, look.low, ts);
-            } else if let (true, Some(t)) = (look.solid, look.turned_at(d)) {
-                // (Turned by an angle: the tiles its turned hitbox covers; no thin edges.)
-                occupancy.add_decor_on(t.bounds(), t.covered_tiles(ts).into_iter(), std::iter::empty(), look.low, ts);
-            } else if look.solid {
-                // (A thin piece along a tile's side doesn't take the tile from planning: it cuts the
-                // edge it stands on, `decor::thin_sides`. With a room across, its tile still stops
-                // sight and closes in fights, as before; with the map's edge or solid ground across,
-                // nothing: `decor::on_closed_edge`.)
-                let r = Rect::new(x, y, w, h);
-                let closed = |cx: i32, cy: i32| !map.in_bounds(cx, cy) || solid[(cy as u32 * map.width + cx as u32) as usize];
-                let thin = |tx: i32, ty: i32| !look.round && !crate::decor::thin_sides(r, tx, ty, ts).is_empty();
-                let tiles = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| !thin(tx, ty));
-                let sight = crate::decor::covered_tiles(r, look.round, ts).filter(|&(tx, ty)| thin(tx, ty) && !crate::decor::on_closed_edge(r, tx, ty, ts, closed));
-                occupancy.add_decor_on(r, tiles, sight, look.low, ts);
-                if !look.round {
-                    occupancy.cut_edges(r, closed, |tx, ty| map.in_bounds(tx, ty) && map.collision_at(tx as u32, ty as u32) == crate::map::CollisionOverride::Walkable);
-                }
-            }
-            // Undergrowth and rubble (difficult in fights), bushes and tall grass (obscuring): the
-            // tiles of its hitbox, at least the one at its feet.
-            if look.difficult || look.obscures {
-                let flags = if look.difficult { occupancy::OCC_ROUGH } else { 0 } | if look.obscures { occupancy::OCC_FOLIAGE } else { 0 };
-                let mut tiles: Vec<(i32, i32)> = if w > 0.0 && h > 0.0 { crate::grid::tiles_of_rect(Rect::new(x, y, w, h), ts).collect() } else { Vec::new() };
-                tiles.push(crate::grid::feet_tile(vec2(d.x as f32, d.y as f32), ts));
-                for (tx, ty) in tiles {
-                    occupancy.mark(tx, ty, flags);
-                }
-            }
-            if look.climb {
-                for (tx, ty) in crate::grid::tiles_of_rect(Rect::new(x, y, w, h), ts) {
-                    if map.in_bounds(tx, ty) {
-                        ladder[(ty as u32 * map.width + tx as u32) as usize] = true;
-                        if look.climb_dc > 0 {
-                            climb_dc.insert((tx, ty), look.climb_dc);
-                        }
-                    }
-                }
-            }
-            // (Inside, a window's own light is not used: daylight comes through it, `render::interior`.)
-            if let Some(p) = self.project.db.prop(&map.decor_defs[d.def as usize]).filter(|p| !p.has_hours() && !(indoors && p.window > 0.0)) {
-                if let Some(l) = p.state_light(d.state_index()) {
-                    let lift = self.assets.prop_lift(&self.project.db, p, d.state_index(), ts);
-                    let feet = vec2(d.x as f32, d.y as f32);
-                    let deck = if p.walk_on.is_some() { 0.0 } else { scenery_decks.height_at(crate::decks::prop_middle(p, feet, d.facing(), d.flip)) };
-                    tile_lights.push(crate::decks::raised_light(render::lighting::Light::of(feet, lift, l), deck));
-                }
-            }
-        }
-        // Tiles painted walkable in the collision layer let everyone through.
-        for (i, _) in map.collision.iter().enumerate().filter(|(_, &c)| c == crate::map::CollisionOverride::Walkable as u8) {
-            occupancy.unmark((i as u32 % map.width) as i32, (i as u32 / map.width) as i32, occupancy::OCC_PROP | occupancy::OCC_HIGH);
-        }
-        // Drop zones: pits and ledges characters keep off.
-        for z in map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Drop { .. })) {
-            for ty in z.y..z.y + z.h {
-                for tx in (z.x..z.x + z.w).filter(|&tx| z.has_tile(tx as i32, ty as i32)) {
-                    occupancy.mark(tx as i32, ty as i32, occupancy::OCC_DROP);
-                }
-            }
-        }
-        occupancy.keep_as_base();
-        part(&mut watch, "enter_decor");
-        let decor_index = crate::decor::DecorIndex::build(&map.decor, map.width, map.height);
-        part(&mut watch, "enter_decor_index");
-        let hours = hours::Hours::of(&map, &self.project.db);
-        part(&mut watch, "enter_hours");
-        let dark_windows = self.dark_windows_of(&map, &entities);
-        let window_glows = crate::building::map_glows(&map, &self.project.db, |_| true, |i| dark_windows.contains(&lights::WindowsOf::Decor(i)));
-        // Inside: the rooms, and where the windows stand.
-        let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
-        let ring_windows = if indoors { crate::render::interior::ring_windows(&map, &self.project.db, &rooms) } else { Vec::new() };
-        part(&mut watch, "enter_windows");
-        let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, bridged: Default::default(), deck_defs, rooms, window_spots, ring_windows });
-        self.loaded.index_placed();
-        old.hours.restore(&mut old.map);
-        self.note_inside_ways();
-        self.follow_the_hour();
-        self.rebuild_occupancy();
-        // Quest objects show only once their quest is under way; offers and the markers' routes
-        // are found again for this map.
-        self.apply_quest_objects();
-        self.offer_check_timer = 0.0;
-        // Scheduled characters are where their day has taken them.
-        for i in 0..self.loaded.entities.len() {
-            self.place_on_schedule(i);
-        }
-        self.rebuild_occupancy();
-        part(&mut watch, "enter_placed");
-        if !old.map.name.is_empty() && old.map.name != self.loaded.map.name {
-            self.cache.push_front(old.map);
-            self.cache.truncate(MAP_CACHE);
-        }
-        let pos = arrival::arrival_point(&self.loaded.map, Some(&arrival), ts, true);
-        // Never inside something solid (a gate post at a map edge, a prop placed on a spawn); at
-        // the bottom of a chasm (a loaded game) where it lies, anywhere else up on the ground.
-        let ts_now = self.ts();
-        if self.world.in_chasm.is_some() && self.chasm_below(crate::grid::feet_tile(pos, ts_now)).is_some() {
-            self.player.pos = pos;
-        } else {
-            self.world.in_chasm = None;
-            self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
-        }
-        // (A map change ends walking alone: the whole party arrives, `walking.rs`.)
-        self.walking = walking::Walking::Party;
-        self.place_companions();
-        self.player.move_target = None;
-        self.world.current_map = self.loaded.map.name.clone();
-        // Zones we arrive in don't fire Enter (avoids bouncing back through portals).
-        self.zones_inside = self.zones_at(self.player.pos);
-        self.effects.clear();
-        self.projectiles.clear();
-        self.forget_shown();
-        self.fx.clear();
-        self.anims.clear();
-        self.tint_flashes.clear();
-        self.timed_lights.clear();
-        self.order = None;
-        self.setup_spawners();
-        // Veins and crops that regrew while the player was away.
-        self.update_regrow();
-        part(&mut watch, "enter_arrive");
-        let music = self.loaded.map.music.clone();
-        if !music.is_empty() {
-            self.set_peace_music(&music);
-        }
-        part(&mut watch, "enter_music");
-        // Loading a saved game resumes it: the player didn't enter the map, so its "Map enter"
-        // triggers don't run again (their effects are part of the save).
-        if std::mem::take(&mut self.resuming) {
-            self.pending_events.retain(|(e, _)| !matches!(e, GameEvent::MapEnter));
-        } else {
-            self.pending_events.push((GameEvent::MapEnter, Source::Map));
-        }
-        // A character's own *Map enter* triggers run also when a save is loaded: what they do to
-        // it (a lycanthrope's shape at night) isn't part of the save.
-        let entering: Vec<u32> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].active && self.listens(i, |t| matches!(t, crate::events::TriggerOn::MapEnter))).map(|i| self.loaded.entities[i].uid).collect();
-        self.pending_events.extend(entering.into_iter().map(|uid| (GameEvent::MapEnter, Source::Entity(uid))));
-        if self.hooked("map_enter") {
-            let name = self.loaded.map.name.clone();
-            self.hook("map_enter", crate::hooks::map([("map", name.into()), ("from", from.into())]));
-        }
-        // The world places this map is are known now.
-        self.discover_places_here();
-        // An encounter on the way: its monsters on its battle map (`roadside.rs`).
-        self.road_map_entered();
-        // Who lies here lies already (a downed companion, a hero loaded lying down).
-        self.settle_bodies();
-        part(&mut watch, "enter_events");
-    }
-
-    /// Starts a fade-out; the map switches when the screen is black.
-    pub fn transition(&mut self, map: &str, arrival: Arrival) {
-        if matches!(self.fade, Fade::Out { .. }) || self.leaving.is_some() {
-            return;
-        }
-        // Knocked-down companions can't come along: ask first (once; "Stay" holds still a moment
-        // so walking into the map's edge doesn't ask again at once).
-        // (Loading a save isn't leaving: the companions come from the save.)
-        let leaving_map = !map.is_empty() && map != self.loaded.map.name && !self.resuming;
-        if leaving_map && !self.downed_companions().is_empty() {
-            if self.leave_hold > 0.0 {
-                return;
-            }
-            self.ask_leave_behind(map, arrival);
-            return;
-        }
-        if leaving_map {
-            self.companions_follow_again();
-        }
-        self.read_map_beside(map);
-        self.start_arrival(map, &arrival);
-        self.fade = Fade::Out { t: 0.0, map: map.to_string(), arrival };
-    }
-
-    /// Starts reading map `name` on a thread for the change at the end of the fade-out
-    /// ([`Game::take_map`] takes it), unless it is the map here, kept in the cache, or read already.
-    fn read_map_beside(&mut self, name: &str) {
-        if name.is_empty() || name == self.loaded.map.name || self.cache.iter().any(|m| m.name == name) || self.map_read.as_ref().is_some_and(|r| r.name() == name) {
-            return;
-        }
-        self.map_read = mapread::MapRead::start(name, self.project.map_path(name), self.project.db.materials.clone());
-    }
-
-    fn finish_transition(&mut self, map_name: String, arrival: Arrival) {
-        if map_name.is_empty() || map_name == self.loaded.map.name {
-            // Same map: just reposition.
-            let ts = self.ts();
-            let m = &self.loaded.map;
-            // (A portal to another place of this map: the one walked alone goes, `walking.rs`.)
-            let from = self.walked_body().pos;
-            let to = match &arrival {
-                Arrival::Pos(p) => *p,
-                Arrival::Spawn(s) => m.spawn_point(s).map_or(from, |z| z.arrival_point(ts)),
-                Arrival::Beside(n) => m.zones.iter().find(|z| z.name == *n).map_or(from, |z| z.beside_point(m.width, m.height, ts)),
-                Arrival::Edge { .. } => from,
-            };
-            match self.walked() {
-                // (A member who leads the whole party: the party goes along, in formation, `formation.rs`.)
-                Some(_) if self.walking == walking::Walking::Party => {
-                    self.player.pos = self.free_spot(&self.player, to, Mover::Player);
-                    self.place_companions();
-                }
-                Some(i) => {
-                    let body = self.loaded.entities[i].body.clone();
-                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::Walked(self.loaded.entities[i].uid));
-                    self.occupy(i);
-                }
-                None => {
-                    self.player.pos = to;
-                    // (The whole party comes along, in formation.)
-                    if self.walking == walking::Walking::Party {
-                        self.place_companions();
-                    }
-                }
-            }
-            self.zones_inside = self.zones_at(self.walked_body().pos);
-            return;
-        }
-        // A real map change (not loading a save) is autosaved once its Map enter triggers ran.
-        if !self.resuming && !self.on_title() {
-            self.autosave_pending = true;
-        }
-        let mut watch = crate::perf::Watch::start();
-        // (What the fade-out made ready and didn't send to the card yet goes there now.)
-        self.finish_arrival();
-        match self.take_map(&map_name) {
-            Ok(map) => {
-                watch.step("map", "read", &format!("map={map_name}"));
-                self.enter_map(map, arrival);
-                self.write_waiting_save();
-                if crate::perf::on() {
-                    crate::perf::step("map", "change", watch.total(), &format!("map={map_name}"));
-                }
-            }
-            Err(e) => {
-                eprintln!("[game] cannot load map '{map_name}': {e:#}");
-                self.ui.toast(format!("Missing map: {map_name}"));
-                // (Otherwise the next real map change would skip its Map enter triggers too.)
-                self.resuming = false;
-                if let Some(slot) = self.save_waiting.take() {
-                    eprintln!("[game] the save {slot} asked for while loading is not written: the map {map_name} could not be read");
-                    self.ui.toast(format!("Save failed: missing map {map_name}"));
-                }
-            }
-        }
     }
 
     // ---------------------------------------------------------------- collision
@@ -3501,16 +3103,6 @@ impl Game {
                 a.flat.cmp(&b.flat).then(da.total_cmp(&db))
             })
             .map(|(i, _)| i)
-    }
-
-    fn fade_active(&self) -> bool {
-        !matches!(self.fade, Fade::None)
-    }
-
-    /// The screen fades in or out (the start, a map change): the world is frozen and the keys
-    /// that walk or use something do nothing. Autoplay's key presses wait for it.
-    pub fn fading(&self) -> bool {
-        self.fade_active()
     }
 
     /// What E uses right in front of the hero: only what does something ([`Self::reacts`], the

@@ -823,7 +823,7 @@ as a trigger, and **Runs**:
   the caller's *self* (so `self_name()` and `"self"` targets mean the caller); a script calls it
   with `call_common("id")`.
 - **Parallel while flag**: while the flag is set, its actions run again and again beside play, in a
-  queue of their own (put a *Wait* in it); clearing the flag stops it at once. For a clock that
+  queue of their own (put a *Wait* in it; it doesn't run down while a window or dialog is open); clearing the flag stops it at once. For a clock that
   ticks, a rain dance, a bell every minute.
 - **Autorun while flag**: while the flag is set, its actions run whenever no other event is
   running, and the player waits for them. Clear the flag in its actions to end it, or it starts

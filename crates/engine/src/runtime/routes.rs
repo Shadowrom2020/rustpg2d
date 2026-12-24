@@ -1,4 +1,4 @@
-//! Move routes (`crate::routes`): who walks which steps, advanced every frame. A walking step
+//! Move routes (`crate::routes`): who walks which steps, advanced every frame of the world's time (`Game::time_stands`). A walking step
 //! sets one tile's straight move (`Body::move_target`) at a time and waits for it; unless the route
 //! walks *through*, the tile ahead must be free (no solid ground, prop or character), else the
 //! step is skipped (`skip_blocked`) or waits. Routes end when the map changes.
@@ -121,6 +121,36 @@ impl Game {
         }
     }
 
+    /// The routes while the world's time stands under a window of play (`Game::time_stands`): who is in the air lands, no
+    /// route begins another step.
+    pub(super) fn land_jumps(&mut self, dt: f32) {
+        for k in 0..self.routes.len() {
+            self.fly_jump(k, dt);
+        }
+    }
+
+    /// Route `k`'s jump in the air, a frame on; false when there is none.
+    fn fly_jump(&mut self, k: usize, dt: f32) -> bool {
+        let who = self.routes[k].who;
+        let Some((from, to, t)) = self.routes[k].jump else { return false };
+        let t = t + dt;
+        let done = t >= JUMP_TIME;
+        let p = if done { to } else { from.lerp(to, t / JUMP_TIME) };
+        if let Some(b) = self.body_mut(who) {
+            b.pos = p;
+        }
+        if done {
+            self.routes[k].jump = None;
+            if let Some(i) = self.who_index(who) {
+                self.occupy(i);
+            }
+            self.next_step(k);
+        } else {
+            self.routes[k].jump = Some((from, to, t));
+        }
+        true
+    }
+
     /// One frame of route `k`; false when it is over (or its walker is gone).
     fn advance_route(&mut self, k: usize, dt: f32) -> bool {
         let ts = self.ts();
@@ -133,23 +163,7 @@ impl Game {
                 self.routes[k].anim = None;
             }
         }
-        // A jump in the air.
-        if let Some((from, to, t)) = self.routes[k].jump {
-            let t = t + dt;
-            let done = t >= JUMP_TIME;
-            let p = if done { to } else { from.lerp(to, t / JUMP_TIME) };
-            if let Some(b) = self.body_mut(who) {
-                b.pos = p;
-            }
-            if done {
-                self.routes[k].jump = None;
-                if let Some(i) = self.who_index(who) {
-                    self.occupy(i);
-                }
-                self.next_step(k);
-            } else {
-                self.routes[k].jump = Some((from, to, t));
-            }
+        if self.fly_jump(k, dt) {
             return true;
         }
         // Walking a tile: wait until it is there. (Only one that really moves: a character away

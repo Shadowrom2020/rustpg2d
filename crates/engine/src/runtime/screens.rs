@@ -2,12 +2,12 @@
 //! by hand before 0.45 are read from it: who is asked for the keys first ([`Game::update_screens`]), what lies over what
 //! ([`Game::draw_screens`]), and what each one holds back while it is open ([`Rule`], [`Keys`]).
 //!
-//! **What goes on beneath a screen.** One that stops the world ([`Asked::Stopping`]) ends the frame's update where it is
-//! asked: what [`Game::update`] does before that goes on (the sounds and the music, screen shake, the pictures and move
-//! routes of events, the camera, the timers of scripts (not under [`Rule::TimersWait`]), rolls and captions said), what
-//! comes after it stands (the play time, the clock, events, the UI's messages, everybody in the world). Under a window of
-//! play ([`Asked::InPlay`]) the frame goes on: the play time, the clock and the events run, the world's people stand still
-//! while [`Rule::StopsPlay`] says so.
+//! **What goes on beneath a screen.** The world's time stands under every one ([`Game::time_stands`]): the clock, the
+//! timers, the move routes, what a fight's rounds gave the world. What is only shown or heard goes on: the sounds and the
+//! music, screen shake and tints, the pictures of events, the camera, rolls and captions said. A screen that stops the
+//! world ([`Asked::Stopping`]) ends the frame's update where it is asked: nothing else goes on. Under a window of play
+//! ([`Asked::InPlay`]) the frame goes on: the play time counts and the running event plays, the world's people stand still
+//! while [`Rule::StopsPlay`] says so (who is in the middle of a step or a jump ends it).
 //!
 //! The behaviour is pinned by tables in `screens_tests.rs`.
 
@@ -99,8 +99,6 @@ pub(super) enum Rule {
     ClearsView,
     /// Not drawn while a screen with [`Rule::ClearsView`] is open.
     StepsAside,
-    /// The timers of scripts and events stand still, and what a fight's rounds gave the world waits with them.
-    TimersWait,
 }
 
 /// A screen's entry.
@@ -199,7 +197,7 @@ screens! {
     /// Text rolling up the screen (over the title screen too).
     ScrollText: Entry { open: Game::scroll_open, asked: Stopping(|g, f| g.update_scroll_text(f.dt)), layer: Layer::Roll, draw: |g| g.draw_scroll_text(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
     /// The pause menu, the title screen, the defeat menu.
-    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait, TimersWait] },
+    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
     /// The travel screen of a world map (a journey loaded with a game opens it).
     Travel: Entry { open: Game::travel_open, asked: Stopping(|g, f| g.update_travel(f.dt)), layer: Layer::Journey, draw: |g| g.draw_travel(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// The map (M).
@@ -298,6 +296,23 @@ impl Game {
     /// Gameplay is paused while a dialog or a window is open.
     pub(super) fn modal(&self) -> bool {
         self.screen_says(StopsPlay)
+    }
+
+    /// Whether the world's time stands, as it does under every screen: the clock, timers, move routes and what a fight's
+    /// rounds gave the world wait until it is closed.
+    ///
+    /// Not while an event plays that would wait for them for ever: one on a journey (the travel screen stays open under it),
+    /// and one begun from one of the game's own windows (a thing used, bought or made there), which takes no key until the
+    /// event is over.
+    pub(super) fn time_stands(&self) -> bool {
+        SCREENS.iter().any(|(_, e)| {
+            let event_plays = match e.layer {
+                Layer::Journey => self.road_event_running(),
+                Layer::Window => self.runner.busy(),
+                _ => false,
+            };
+            (e.open)(self) && !event_plays
+        })
     }
 
     /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an

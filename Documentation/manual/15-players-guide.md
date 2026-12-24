@@ -285,6 +285,7 @@ near rolls **initiative**; the **turn order** bar at the top shows who acts when
 hit points (green: your side, red: your enemies). Then everyone acts **in turns**, on the tiles of
 the map (a tile is 5 feet, 1.5 m). Take your time: while you fight, the world's clock stands still, and
 each round moves it on by six seconds (people elsewhere in the village, timers, the time of day).
+Outside fights too the world waits while a window is open: no clock and no countdown runs while you look into the bag or the map.
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 

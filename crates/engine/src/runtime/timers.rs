@@ -1,4 +1,4 @@
-//! Timers (`crate::timers`): counted down while no menu or dialog is open, drawn at the top of
+//! Timers (`crate::timers`): counted down while no screen is open (`Game::time_stands`), drawn at the top of
 //! the screen when shown, and what they run when they run out.
 
 use gfx::prelude::*;
@@ -15,10 +15,10 @@ impl Game {
         self.world.timers.insert(name.to_string(), crate::timers::Timer::new(seconds, shown, function, event));
     }
 
-    /// Counts the timers down (not while a dialog is open; under the pause menu `dt` is 0: `Rule::TimersWait`) and
-    /// queues what the ones that ran out run.
+    /// Counts the timers down (not asked while the world's time stands: `Game::time_stands`) and queues what the ones
+    /// that ran out run.
     pub(super) fn update_timers(&mut self, dt: f32) {
-        if self.world.timers.is_empty() || self.ui.dialog_open() {
+        if self.world.timers.is_empty() {
             return;
         }
         for (name, t) in crate::timers::tick(&mut self.world.timers, dt) {

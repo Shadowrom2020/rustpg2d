@@ -793,8 +793,11 @@ and `draw` on its own. `update` runs, in order:
    holds an entity's index at this point, as it may deep inside a fight's damage), the occupancy
    grid, screen shake, thumbnail capture, the script-side player mirror;
 2. the screens that pause the world (`update_screens`, below): the first one open takes the keys and the frame's update
-   ends there. What came before goes on beneath it: sounds and music, screen shake, pictures and move routes, the
-   camera, rolls and captions said, the timers (these not under the pause menu); all that follows stands;
+   ends there. What came before goes on beneath it: sounds and music, screen shake and tints, pictures, the camera, rolls
+   and captions said; all that follows stands. The world's time stands under every screen, a window of play too
+   (`Game::time_stands`, asked once at the frame's start): timers, move routes, the clock, the seconds of play Revivify
+   counts, a parallel event's waits, what a fight's rounds gave. Not while an event plays that would wait for them for ever:
+   on a journey, or begun from one of the game's own windows, which takes no key until it is over;
 3. play time, the bodies' falls (`bodies.rs`: a figure lying down starts its `die` clip, one
    up again stands, a defeated one's body goes after its clip), achievements, the clock (`advance_hours`, crops regrow), *Time reached* triggers,
    corpses and left-behind loot that go by the clock (`corpses.rs`; a corpse's *Looted* triggers when its window closed with things taken);
@@ -951,8 +954,7 @@ creator or the menu, rolling text, a script's window with the input box and the 
 
 **The screens are one list** (`runtime/screens.rs`, 0.45): `Screen` names the 27 in the order they are asked for the keys, and each
 one's entry says whether it is open, how it is asked, its layer and drawing, whether plugins' keys count under it, and what it
-holds back (`Rule`: the world, the running event, a journey's event, toasts, the HUD over a map change's black, Esc / M / P, the
-timers). `update_screens`, `draw_screens`, `modal`, `inventory_open`, `full_window_open`, `hud_under_fade`, `plugin_key_place`,
+holds back (`Rule`: the world, the running event, a journey's event, toasts, the HUD over a map change's black, Esc / M / P). `update_screens`, `draw_screens`, `modal`, `inventory_open`, `full_window_open`, `hud_under_fade`, `plugin_key_place`,
 `ActionHost::blocked`, `road_event_busy`, `can_photo` and the map's and the menu's opening read it. A new one is an entry there;
 only a window of play also has its call in `update`, among the others that hand the keys on (7). The order asked and the order drawn
 are not the same (the travel screen is asked near the end and lies lowest; the level-up is asked before the rolling text and lies

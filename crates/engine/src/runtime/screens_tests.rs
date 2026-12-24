@@ -9,6 +9,7 @@
 use super::input::{self, inject};
 use super::*;
 use crate::entity::EntityInstance;
+use crate::routes::RouteStep;
 use crate::script_ui::{ScriptWindow, WindowRequest, WindowRow};
 
 /// The screens that stop the world, in the order [`Game::update`] asks them: while one is open those after it are not
@@ -42,39 +43,42 @@ const ASIDE: [&str; 4] = ["skills", "companion", "inventory", "action bar"];
 ///   on a journey is still on), `hud` (it keeps the HUD over a map change's black);
 /// - what can be opened over it: `P` photo mode ([`Game::can_photo`]; under a screen that stops the world its key is not
 ///   asked), `M` the map, `E` the pause menu by Esc;
-/// - what goes on beneath it in a frame: `p` the play time, `c` the world's clock, `t` the timers of scripts and events,
-///   `b` the battle's hold on the music, `w` the world's people and things;
+/// - what goes on beneath it in a frame. The world: `c` its clock (and with it hunger, respawns, corpses, crops…), `l` the
+///   seconds of play a spell's minute counts (Revivify), `t` the timers of scripts and events, `r` the move routes, `o` the
+///   time a fight's rounds gave the world is used up, `w` the world's people and things: none does under any screen. What is
+///   only shown, heard or counted: `p` the play time a save shows (it counts in the windows of play), `b` the battle's hold
+///   on the music, `s` the screen's tint (as its shake, the pictures of events, the camera and the captions);
 /// - `title`: drawn on the title screen too.
 const TABLE: &str = "\
-nothing       | exploring |                                   | PME | pctbw | -
-console       | -         |                                   | P   | --tb- | title
-photo         | -         |                                   | P   | --tb- | title
-creator       | -         |                                   |     | --tb- | title
-party builder | -         |                                   | P   | --tb- | title
-image         | none      | holds road                        | P   | --tb- | title
-minigame      | none      | holds road                        | P   | --tb- | -
-sleep         | none      | holds                             | P   | --tb- | -
-heal pick     | window    | hud                               | P   | --tb- | -
-orders        | window    | hud                               | P   | --tb- | -
-lock menu     | window    |                                   | P   | --tb- | -
-chasm menu    | exploring |                                   | P   | --tb- | -
-action bar    | window    | modal road                        | P   | --tb- | -
-script window | window    | modal road                        | P   | --tb- | title
-input box     | none      | modal holds road                  | P   | --tb- | title
-rest          | window    | modal holds road                  | P   | --tb- | title
-level-up      | window    |                                   | P   | --tb- | -
-scroll text   | none      | modal holds road                  | P   | --tb- | title
-menu          | none      | full                              | P   | ---b- | title
-travel        | window    |                                   |     | --tb- | -
-world map     | window    | full                              |     | --tb- | -
-dialog        | none      | modal holds road                  |     | pc-b- | title
-formation     | window    | modal window full road            |     | pctb- | -
-crafting      | window    | modal window full road hud        |     | pctb- | -
-shop          | window    | modal window full road hud        |     | pctb- | -
-journal       | window    | modal window full road hud        |     | pctb- | -
-skills        | window    | modal window full road hud        |     | pctb- | -
-companion     | window    | modal window full road hud        |     | pctb- | -
-inventory     | window    | modal window full road hud        |     | pctb- | -
+nothing       | exploring |                                   | PME | cltrowpbs | -
+console       | -         |                                   | P   | -------bs | title
+photo         | -         |                                   | P   | -------bs | title
+creator       | -         |                                   |     | -------bs | title
+party builder | -         |                                   | P   | -------bs | title
+image         | none      | holds road                        | P   | -------bs | title
+minigame      | none      | holds road                        | P   | -------bs | -
+sleep         | none      | holds                             | P   | -------bs | -
+heal pick     | window    | hud                               | P   | -------bs | -
+orders        | window    | hud                               | P   | -------bs | -
+lock menu     | window    |                                   | P   | -------bs | -
+chasm menu    | exploring |                                   | P   | -------bs | -
+action bar    | window    | modal road                        | P   | -------bs | -
+script window | window    | modal road                        | P   | -------bs | title
+input box     | none      | modal holds road                  | P   | -------bs | title
+rest          | window    | modal holds road                  | P   | -------bs | title
+level-up      | window    |                                   | P   | -------bs | -
+scroll text   | none      | modal holds road                  | P   | -------bs | title
+menu          | none      | full                              | P   | -------bs | title
+travel        | window    |                                   |     | -------bs | -
+world map     | window    | full                              |     | -------bs | -
+dialog        | none      | modal holds road                  |     | ------pbs | title
+formation     | window    | modal window full road            |     | ------pbs | -
+crafting      | window    | modal window full road hud        |     | ------pbs | -
+shop          | window    | modal window full road hud        |     | ------pbs | -
+journal       | window    | modal window full road hud        |     | ------pbs | -
+skills        | window    | modal window full road hud        |     | ------pbs | -
+companion     | window    | modal window full road hud        |     | ------pbs | -
+inventory     | window    | modal window full road hud        |     | ------pbs | -
 ";
 
 /// Everything a screen keeps while it is open: taken out of the game to close it, put back to open it again.
@@ -447,19 +451,30 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         // A frame beneath it.
         g.world.timers.insert("t".into(), crate::timers::Timer { left: 100.0, total: 100.0, shown: false, function: String::new(), event: String::new() });
         g.loaded.entities.hero.combat_t = 5.0;
+        g.round_clock.owed = 6.0;
+        g.world.screen.tint_to([1.0, 0.0, 0.0, 0.5], 9.0);
+        let kit = g.loaded.entities.iter().position(|e| e.def == "guard_f").map(|i| g.loaded.entities[i].who()).expect("Kit");
+        g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
         input::set_plugin_place(99);
-        let was = (g.world.play_time, g.world.total_hours(), g.regrow_timer);
+        let was = (g.world.play_time, g.world.total_hours(), g.regrow_timer, g.world.play_clock, g.routes_status(), format!("{:?}", g.world.screen));
         tick(g, &[]);
         let keys = keys_place();
         let went = [
-            ('p', g.world.play_time != was.0),
             ('c', g.world.total_hours() != was.1),
+            ('l', g.world.play_clock != was.3),
             ('t', g.world.timers["t"].left != 100.0),
-            ('b', g.loaded.entities.hero.combat_t != 5.0),
+            ('r', g.routes_status() != was.4),
+            ('o', g.round_clock.owed != 6.0),
             ('w', g.regrow_timer != was.2),
+            ('p', g.world.play_time != was.0),
+            ('b', g.loaded.entities.hero.combat_t != 5.0),
+            ('s', format!("{:?}", g.world.screen) != was.5),
         ];
         let went: String = went.iter().map(|(c, yes)| if *yes { *c } else { '-' }).collect();
         g.world.timers.clear();
+        g.clear_routes();
+        g.round_clock.owed = 0.0;
+        g.world.screen = Default::default();
         g.loaded.entities.hero.combat_t = 0.0;
         on(g, &mut k);
         // What a key opens over it (asked on a copy opened anew: the key may close it).

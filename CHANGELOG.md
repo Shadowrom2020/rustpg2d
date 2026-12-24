@@ -53,8 +53,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - A member's blow lands, and its shot leaves its hand, at the moment of the swing it is drawn with (a bow's owner striking
     in melee, a thrown weapon).
   - A spell that ends takes its effects from party members on another map too.
-- **Timers stand still under the pause menu**, as the manual says: until now a *Start timer* went on counting while the
-  game was paused, and could run out in it.
+- **The world waits under every window:** while the inventory, the journal, the map, a shop, a workbench, a dialog, a
+  script's window, the pause menu or any other window is open, timers (*Start timer*), move routes, the world's clock and
+  the minute of play in which *Revivify* works stand still. Until now a timer went on under everything but a dialog and
+  could run out while the player read the map, and the clock ran on under the inventory and in dialogs. **For creators:** a
+  timed puzzle is now paused by the inventory too; a *Move route* that isn't waited for stands while the next line is read
+  (whoever is in the middle of a step or a jump ends it), and a parallel event's *Wait* doesn't run down under a window.
+- **What a fight's rounds give the world is no longer lost under a window:** the six seconds a round gives timers and the
+  people outside the fight were used up while a window was open.
 - **What a playthrough of the whole example found:**
   - A game saved on a map whose encounters come back on entering (a cleared rat den) no longer starts the fight again
     when it is loaded: those who stood when it was saved are there, a respawn's countdown goes on.

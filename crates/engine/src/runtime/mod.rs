@@ -1099,7 +1099,11 @@ impl Game {
         drop(t);
         self.update_juice(dt);
         self.update_pictures(dt);
-        self.update_routes(dt);
+        // Under every screen the world's time stands: move routes, timers, the clock (`screens.rs`).
+        let stands = self.time_stands();
+        if !stands {
+            self.update_routes(dt);
+        }
         self.update_camera(dt);
         // The world outside a fight runs on the fight's clock while one runs: what the rounds'
         // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
@@ -1107,15 +1111,17 @@ impl Game {
         // A fight just over: what its last rounds gave and wasn't played yet, timers take at once
         // (they have no picture to jump); the characters walk on from where they stand. (Spawners
         // count by the clock itself: `update_spawners`.)
-        // (Under the pause menu nothing of it is taken: the timers stand, and the rounds' time waits for them.)
-        let (wdt, caught_up) = if self.screen_says(Rule::TimersWait) {
+        // (Under a screen nothing of it is taken: the rounds' time waits until it is closed.)
+        let (wdt, caught_up) = if stands {
             (0.0, 0.0)
         } else if self.fight.is_some() {
             (self.round_clock.take(dt), 0.0)
         } else {
             (dt, std::mem::take(&mut self.round_clock.owed))
         };
-        self.update_timers(wdt + caught_up);
+        if !stands {
+            self.update_timers(wdt + caught_up);
+        }
         self.show_new_rolls();
         self.update_battle(dt);
         self.update_captions(dt);
@@ -1137,8 +1143,13 @@ impl Game {
             return;
         }
         self.world.play_time += dt as f64;
-        // (The play-time minute of Revivify: real seconds outside fights, a fight's rounds count six each, `round_passed`.)
-        if self.fight.is_none() {
+        // Who is in the air when a window of play opens lands (as a walker ends the step it is on).
+        if stands {
+            self.land_jumps(dt);
+        }
+        // (The play-time minute of Revivify: real seconds of play outside fights, none of them in a window; a fight's rounds
+        // count six each, `round_passed`.)
+        if self.fight.is_none() && !stands {
             self.world.play_clock += dt as f64;
         }
         // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
@@ -1146,7 +1157,7 @@ impl Game {
         self.update_bodies(dt);
         self.update_achievements(dt);
         // (In a fight the clock stands still: each round's end moves it on, `round_passed`.)
-        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() && !self.travel_open() {
+        if !self.on_title() && self.project.config.day_minutes > 0.0 && self.fight.is_none() && !stands && !self.travel_open() {
             let hours = dt * 24.0 / (self.project.config.day_minutes * 60.0);
             self.world.advance_hours(hours);
             self.water_crops(hours);
@@ -1156,12 +1167,13 @@ impl Game {
         // Corpses and left-behind loot go by the clock.
         self.update_corpses();
         // Chasms: a leap under way, a climb out, the rounds at the bottom, falls (`chasms.rs`).
-        self.update_chasms(dt);
+        let world_dt = if stands { 0.0 } else { dt };
+        self.update_chasms(world_dt);
         drop(t);
         self.update_survival();
         self.update_upkeep();
         // Once a second the hero's passive Perception looks for traps nearby.
-        self.trap_look -= dt;
+        self.trap_look -= world_dt;
         if self.trap_look <= 0.0 && !self.on_title() && self.fight.is_none() {
             self.trap_look = 1.0;
             self.notice_traps();
@@ -1277,8 +1289,10 @@ impl Game {
             self.world.speaker.clear();
             self.world.speaker_sex = None;
         }
-        self.update_side_runs(dt);
-        self.update_common_events(dt);
+        // (What runs alongside a scene goes on with it, its dialogs too; once the scene is over its waits stand under a
+        // window. A parallel event is the world's: its waits stand under both.)
+        self.update_side_runs(if self.ui.dialog_open() || self.runner.busy() { dt } else { world_dt });
+        self.update_common_events(world_dt);
         drop(t);
         self.take_window_request();
         self.furniture_answered();

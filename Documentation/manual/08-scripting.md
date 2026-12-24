@@ -836,6 +836,7 @@ fn meet_tilda() {
 
 Options `#{ repeat: true` (again and again; the event doesn't wait) `, skip: false` (wait until a
 taken tile is free instead of leaving the step out) `, wait: false }`. *(queued)*
+A route stands while any window, menu or dialog is open, and goes on after it.
 
 ```rust
 fn guard_greets() {
@@ -848,7 +849,8 @@ fn guard_greets() {
 #### Timers
 
 A named countdown, shown at the top of the screen or hidden; when it runs out it runs a function
-and / or fires a custom event. Timers pause while a menu or a dialog is open, and are saved.
+and / or fires a custom event. Timers pause while any window, menu or dialog is open (the inventory, the map, a script's
+window…), and are saved.
 
 | Function | Description |
 |---|---|

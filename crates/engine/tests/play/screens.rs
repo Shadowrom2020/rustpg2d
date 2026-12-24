@@ -4,10 +4,10 @@
 
 use rustpg_engine::defs::Behavior;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
-use rustpg_engine::gfx::prelude::{KeyCode, Vec2};
+use rustpg_engine::gfx::prelude::{KeyCode, MouseButton, Vec2};
 use rustpg_engine::map::Map;
 use rustpg_engine::project::Project;
-use rustpg_engine::runtime::input::inject;
+use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
 use rustpg_engine::runtime::{Game, StartOptions};
 use rustpg_engine::srd::{Abilities, StatBlock};
 
@@ -60,12 +60,27 @@ fn t_boom() { set_flag("boom", true); }
 fn t_patrol() { move_route("kit", ["move right 3", "move left 3"], #{ repeat: true }); }
 fn t_hop() { move_route("kit", ["jump 2,0", "wait 60"], #{ wait: false }); }
 fn t_walk() { move_route("kit", ["move right 2"]); }
+fn t_window() {
+    window_open("t", "A window", [#{ button: "A number", run: "t_number" }, #{ button: "The credits", run: "t_credits" }, #{ button: "A picture", run: "t_picture" }]);
+}
+fn t_number() { input_number("How many?", "t_n", 0, 9); }
+fn t_credits() { scroll_text("# The credits\nA line\nAnother line", #{ speed: 10 }); }
+fn t_picture() { show_image("tilda_full"); }
 "##;
 
 fn press(game: &mut Game, key: KeyCode) {
     inject(&[key], &[key]);
     frames(game, 1);
     inject(&[], &[]);
+    frames(game, 2);
+}
+
+/// A click of the left button at screen point `pos`; the pointer stays there.
+fn click(game: &mut Game, pos: Vec2) {
+    let b = MouseButton::Left;
+    inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
     frames(game, 2);
 }
 
@@ -177,4 +192,51 @@ fn a_fights_rounds_time_waits_under_a_window() {
     press(&mut game, KeyCode::Escape);
     let left = owed(&game);
     assert!(until(&mut game, 60, |g| owed(g) < left), "and it is played out after it: {}", field(&game, "clock"));
+}
+
+#[test]
+fn what_a_scripts_window_opens_lies_over_it_and_takes_keys_and_mouse() {
+    if !crate::common::start("screens::what_a_scripts_window_opens_lies_over_it_and_takes_keys_and_mouse", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-top");
+    let mut game = room(&tmp, false);
+    // (A click beside a script's window closes it, when it is the topmost.)
+    let beside = Vec2::new(6.0, 6.0);
+    let script = |g: &Game| field(g, "script_window");
+    game.console_command("call t_window");
+    frames(&mut game, 3);
+    let open = script(&game);
+    assert!(open.starts_with("t["), "the window opens: {open}");
+
+    // A number is asked over it: Up counts, and neither key nor click reaches the window.
+    press(&mut game, KeyCode::Enter);
+    assert_eq!(field(&game, "input"), "number:t_n=0");
+    press(&mut game, KeyCode::Up);
+    press(&mut game, KeyCode::Up);
+    assert_eq!((field(&game, "input"), script(&game)), ("number:t_n=2".into(), open.clone()), "Up counts the number, the window's choice stays");
+    click(&mut game, beside);
+    assert_eq!((field(&game, "input"), script(&game)), ("number:t_n=2".into(), open.clone()), "a click beside both closes nothing");
+    press(&mut game, KeyCode::Enter);
+    assert_eq!((field(&game, "input"), script(&game), game.world.var("t_n")), ("-".into(), open, 2), "answered, the window is there again");
+
+    // The credits roll over it: a click leaves both, Esc skips them alone.
+    press(&mut game, KeyCode::Down);
+    let open = script(&game);
+    press(&mut game, KeyCode::Enter);
+    assert_ne!(field(&game, "scroll"), "-");
+    click(&mut game, beside);
+    assert!(field(&game, "scroll") != "-" && script(&game) == open, "a click closes nothing: {}", script(&game));
+    press(&mut game, KeyCode::Escape);
+    assert_eq!((field(&game, "scroll"), script(&game)), ("-".into(), open), "Esc skips the credits, the window stays");
+
+    // A picture over it: a click closes the picture alone; the next one beside the window closes that.
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    let open = script(&game);
+    assert!(field(&game, "image").starts_with("tilda_full:wait"), "{}", field(&game, "image"));
+    click(&mut game, beside);
+    assert_eq!((field(&game, "image"), script(&game)), ("-".into(), open), "the click closes the picture");
+    click(&mut game, beside);
+    assert_eq!(script(&game), "-", "now the window is on top");
 }

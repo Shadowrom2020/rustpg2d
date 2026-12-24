@@ -949,7 +949,8 @@ A **window** is a panel in the middle of the screen with a title and rows: lines
 pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter or a
 click press it, Esc closes the window. A button runs a script function and
 the window stays open: the function can open it again with the same id to show new values (the
-selection stays), or close it. A pause-menu entry of your own
+selection stays), or close it. What the function opens itself (a number asked, rolling text, a picture, a rest, a
+sleep) lies over the window and takes the keys and the mouse until it is done. A pause-menu entry of your own
 ([Title screen and menus](05-database.md#title-screen-and-menus)) can open a window as a page of
 the pause menu. Windows aren't saved.
 

@@ -12,25 +12,30 @@ use crate::entity::EntityInstance;
 use crate::routes::RouteStep;
 use crate::script_ui::{ScriptWindow, WindowRequest, WindowRow};
 
-/// The screens that stop the world, in the order [`Game::update`] asks them: while one is open those after it are not
-/// asked, and the world beneath stands.
+/// The screens that stop the world, in the order [`Game::update`] asks them, the topmost first: while one is open those
+/// after it are not asked, and the world beneath stands. A dialog comes before the level-up, the game's own windows before
+/// the travel screen ([`UNDER_DIALOG`], [`UNDER_WINDOWS`]).
 const ASKED: [&str; 20] = [
-    "console", "photo", "creator", "party builder", "image", "minigame", "sleep", "heal pick", "orders", "lock menu", "chasm menu", "action bar", "script window", "input box", "rest", "level-up",
-    "scroll text", "menu", "travel", "world map",
+    "console", "photo", "sleep", "minigame", "image", "scroll text", "rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu",
+    "world map", "travel", "action bar",
 ];
+/// Not asked while a dialog is open over them.
+const UNDER_DIALOG: [&str; 8] = ["level-up", "heal pick", "orders", "lock menu", "chasm menu", "world map", "travel", "action bar"];
+/// Nor while one of the game's own windows is.
+const UNDER_WINDOWS: [&str; 2] = ["travel", "action bar"];
 
 /// The windows of play, which take the keys within the world's update (dialogs and the game's own windows).
-const IN_PLAY: [&str; 8] = ["dialog", "formation", "crafting", "shop", "journal", "skills", "companion", "inventory"];
+const IN_PLAY: [&str; 8] = ["dialog", "formation", "shop", "crafting", "journal", "skills", "companion", "inventory"];
 
 /// What is drawn over what, the lowest first. `own window` is one of [`OWN_WINDOWS`], `front` one of [`FRONT`]; `toasts`
 /// and `defeat` are no screens (the game's messages, the red of a defeat) and pin what lies between. Photo mode is drawn
-/// alone.
+/// alone, under the console.
 const DRAWN: [&str; 20] = [
-    "travel", "minigame", "sleep", "own window", "world map", "heal pick", "orders", "lock menu", "chasm menu", "image", "toasts", "level-up", "dialog", "defeat", "front", "scroll text", "script window",
-    "input box", "rest", "console",
+    "travel", "own window", "world map", "chasm menu", "lock menu", "orders", "heal pick", "toasts", "level-up", "dialog", "defeat", "front", "script window", "input box", "rest", "scroll text", "image",
+    "minigame", "sleep", "console",
 ];
 /// The game's own windows share one place: of several open the first is drawn alone (the action bar when none is).
-const OWN_WINDOWS: [&str; 7] = ["formation", "crafting", "shop", "journal", "skills", "companion", "action bar"];
+const OWN_WINDOWS: [&str; 7] = ["formation", "shop", "crafting", "journal", "skills", "companion", "action bar"];
 /// So do the creator, its party page and the menu.
 const FRONT: [&str; 3] = ["creator", "party builder", "menu"];
 /// The windows that step aside while someone is chosen to heal or to order (the others of [`OWN_WINDOWS`] stay).
@@ -53,28 +58,28 @@ const TABLE: &str = "\
 nothing       | exploring |                                   | PME | cltrowpbs | -
 console       | -         |                                   | P   | -------bs | title
 photo         | -         |                                   | P   | -------bs | title
-creator       | -         |                                   |     | -------bs | title
-party builder | -         |                                   | P   | -------bs | title
+sleep         | none      | holds                             | P   | -------bs | title
+minigame      | none      | holds road                        | P   | -------bs | title
 image         | none      | holds road                        | P   | -------bs | title
-minigame      | none      | holds road                        | P   | -------bs | -
-sleep         | none      | holds                             | P   | -------bs | -
-heal pick     | window    | hud                               | P   | -------bs | -
-orders        | window    | hud                               | P   | -------bs | -
-lock menu     | window    |                                   | P   | -------bs | -
-chasm menu    | exploring |                                   | P   | -------bs | -
-action bar    | window    | modal road                        | P   | -------bs | -
-script window | window    | modal road                        | P   | -------bs | title
-input box     | none      | modal holds road                  | P   | -------bs | title
-rest          | window    | modal holds road                  | P   | -------bs | title
-level-up      | window    |                                   | P   | -------bs | -
 scroll text   | none      | modal holds road                  | P   | -------bs | title
+rest          | window    | modal holds road                  | P   | -------bs | title
+input box     | none      | modal holds road                  | P   | -------bs | title
+script window | window    | modal road                        | P   | -------bs | title
+creator       | none      |                                   |     | -------bs | title
+party builder | none      |                                   | P   | -------bs | title
 menu          | none      | full                              | P   | -------bs | title
-travel        | window    |                                   |     | -------bs | -
+level-up      | window    |                                   |     | -------bs | -
+heal pick     | window    | hud                               |     | -------bs | -
+orders        | window    | hud                               |     | -------bs | -
+lock menu     | window    |                                   |     | -------bs | -
+chasm menu    | exploring |                                   |     | -------bs | -
 world map     | window    | full                              |     | -------bs | -
+travel        | window    |                                   |     | -------bs | -
+action bar    | window    | modal road                        |     | -------bs | -
 dialog        | none      | modal holds road                  |     | ------pbs | title
 formation     | window    | modal window full road            |     | ------pbs | -
-crafting      | window    | modal window full road hud        |     | ------pbs | -
 shop          | window    | modal window full road hud        |     | ------pbs | -
+crafting      | window    | modal window full road hud        |     | ------pbs | -
 journal       | window    | modal window full road hud        |     | ------pbs | -
 skills        | window    | modal window full road hud        |     | ------pbs | -
 companion     | window    | modal window full road hud        |     | ------pbs | -
@@ -407,6 +412,28 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         g.ui.drop_toasts_after(0);
     }
 
+    // A window of play over screens that stop the world: it is asked, they are not.
+    let mut k = opened(g, &every);
+    for (window, under) in std::iter::once(("dialog", &UNDER_DIALOG[..])).chain(IN_PLAY[1..].iter().map(|w| (*w, &UNDER_WINDOWS[..]))) {
+        for s in under {
+            swap(g, &mut k, s);
+            swap(g, &mut k, window);
+            let before = state(g, s);
+            // (A dialog's line is shown whole first, then closed.)
+            for _ in 0..3 {
+                if is_open(g, window) {
+                    tick(g, &[if window == "dialog" { KeyCode::E } else { KeyCode::Escape }]);
+                    assert_eq!(state(g, s), before, "{s} is not asked under {window}");
+                }
+            }
+            assert!(!is_open(g, window), "{window} has the keys over {s}");
+            swap(g, &mut k, s);
+            assert!(!is_open(g, s));
+            g.ui.drop_toasts_after(0);
+            k = opened(g, &every);
+        }
+    }
+
     // ---- each alone: what counts it as open, what goes on beneath
     let mut k = opened(g, &every);
     let mut table = String::new();
@@ -572,7 +599,16 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             assert_eq!(shown(g, &mut k, &[*w, c]), want, "{w} while {c} is open");
         }
     }
-    // Photo mode alone.
+    // Photo mode alone, the console over it.
     let rest: Vec<&str> = every.iter().filter(|s| **s != "companion").copied().collect();
-    assert_eq!(shown(g, &mut k, &rest), ["photo"]);
+    assert_eq!(shown(g, &mut k, &rest), ["photo", "console"]);
+}
+
+/// The list is one order for both: from the topmost layer down, as they are asked.
+#[test]
+fn who_is_drawn_on_top_is_asked_first() {
+    for w in screens::SCREENS.windows(2) {
+        assert!(w[0].1.layer >= w[1].1.layer, "{:?} is asked before {:?} and lies under it", w[0].0, w[1].0);
+    }
+    assert!(Layer::ALL.is_sorted(), "the layers are drawn from the lowest up");
 }

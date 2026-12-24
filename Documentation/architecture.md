@@ -948,17 +948,18 @@ what stands in its upright camera, and `Scene::entities_at` picks entities on th
 border's fade, fish shadows, flat props, figures' blob shadows, the contact shadows of 3D props and blocks (`Assets::draw_prop_contact`: `iso::contact_shadow` on the model's footprint, `Models::ground_rect`; none when `PropDef::shadow` is off), then entities, the player, sorted decorations and what
 flies in depth order (collected by the scene, `scene3d::begin` to `finish`: the shadows of what stands are the sun's), combat / the fight's tiles / gathering /
 activity / FX / mouse overlays, decorations above everyone, parallax above, the light pass when it is dark or the weather tints, weather, the save
-thumbnail, the debug overlay, the fade, HUD, then the screens by their `Layer`: travel, fishing and sleep, the game's own
-window, the map, the choices, an event's picture, (captions, toasts,) the level-up, the dialog, (the red of a defeat,) the
-creator or the menu, rolling text, a script's window with the input box and the rest, (achievements' cards,) the console.
+thumbnail, the debug overlay, the fade, HUD, then the screens by their `Layer`: travel, the game's own window, the map, the choices, (a
+picture that waits for nobody, captions, toasts,) the level-up, the dialog, (the red of a defeat,) the creator or the menu, a
+script's window with the input box and the rest, rolling text, the picture an event waits for, fishing and sleep, (captions
+again over those two, achievements' cards,) the console.
 
-**The screens are one list** (`runtime/screens.rs`, 0.45): `Screen` names the 27 in the order they are asked for the keys, and each
-one's entry says whether it is open, how it is asked, its layer and drawing, whether plugins' keys count under it, and what it
+**The screens are one list** (`runtime/screens.rs`, 0.45): `Screen` names the 27 from the topmost down, the order they are asked for the keys
+and, backwards, the one they are drawn in; each one's entry says whether it is open, how it is asked, its layer and drawing, whether plugins' keys count under it, and what it
 holds back (`Rule`: the world, the running event, a journey's event, toasts, the HUD over a map change's black, Esc / M / P). `update_screens`, `draw_screens`, `modal`, `inventory_open`, `full_window_open`, `hud_under_fade`, `plugin_key_place`,
 `ActionHost::blocked`, `road_event_busy`, `can_photo` and the map's and the menu's opening read it. A new one is an entry there;
-only a window of play also has its call in `update`, among the others that hand the keys on (7). The order asked and the order drawn
-are not the same (the travel screen is asked near the end and lies lowest; the level-up is asked before the rolling text and lies
-under it): `runtime/screens_tests.rs` pins both, and what goes on beneath each, on a real game.
+only a window of play also has its call in `update`, among the others that hand the keys on (7), and `update_screens` ends at an open one: what lies under it isn't asked. What opens by a key opens over no other screen
+(`Rule::KeepsKeys`), so two are open at once only when a script, an event or the game opens the second: it lies over what it was
+opened from. `runtime/screens_tests.rs` pins the order, and what goes on beneath each, on a real game.
 
 The windows share their building blocks in `runtime/ui.rs`: `ScrollList` (selection, scrolling,
 double-click; the trade, crafting and menu lists), `slot_grid` with `DragState` (the item slots of

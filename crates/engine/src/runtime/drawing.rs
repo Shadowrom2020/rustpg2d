@@ -836,7 +836,7 @@ impl Game {
             self.capture_photo();
             self.interface_on();
             set_default_camera();
-            self.draw_screens(Layer::Photo..=Layer::Photo);
+            self.draw_screens(Layer::Photo..=Layer::Console);
             return;
         }
 
@@ -888,8 +888,12 @@ impl Game {
         }
         self.draw_cutscene_bars();
         self.draw_fps();
-        self.draw_screens(Layer::Picture..=Layer::Picture);
-        self.draw_captions();
+        self.draw_image(false);
+        // (Over a picture an event waits for and the dark of a night's sleep, for those who read what is heard.)
+        let captions_last = self.layer_open(Layer::Picture..=Layer::Scene);
+        if !captions_last {
+            self.draw_captions();
+        }
         // (One stack at the top middle: shown timers, "Achievement unlocked", then the toasts.)
         for r in self.ui.draw_toasts(self.toasts_top()) {
             self.hud_part(r);
@@ -900,7 +904,10 @@ impl Game {
         }
         self.draw_screens(Layer::Dialog..=Layer::Dialog);
         self.draw_game_over();
-        self.draw_screens(Layer::Front..=Layer::Ask);
+        self.draw_screens(Layer::Front..=Layer::Scene);
+        if captions_last {
+            self.draw_captions();
+        }
         self.draw_achievement_toasts();
         self.draw_screens(Layer::Console..=Layer::Console);
         if self.debug {

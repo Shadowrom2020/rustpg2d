@@ -59,6 +59,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   could run out while the player read the map, and the clock ran on under the inventory and in dialogs. **For creators:** a
   timed puzzle is now paused by the inventory too; a *Move route* that isn't waited for stands while the next line is read
   (whoever is in the middle of a step or a jump ends it), and a parallel event's *Wait* doesn't run down under a window.
+- **Whoever is on top gets the keys and the mouse:** a number asked, a rest, rolling text or a picture opened by a button of
+  a script's window lies over that window and is answered first; until now the window under it took the keys (Up and Down
+  moved its choice instead of the number, Esc closed it instead of skipping the credits), and lay over the text and the
+  picture. A picture shown by an entry of the title screen lies over the title's menu, not behind it. The dark of a night's
+  sleep covers an open window. A journey begun from the inventory closes it.
 - **What a fight's rounds give the world is no longer lost under a window:** the six seconds a round gives timers and the
   people outside the fight were used up while a window was open.
 - **What a playthrough of the whole example found:**

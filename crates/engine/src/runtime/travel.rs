@@ -191,7 +191,10 @@ impl Game {
         self.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture, cover: Cover::None });
         self.place_unplaced_vehicles();
         self.load_travel_picture();
+        // (The windows make way: the journey is seen and asked at once, not after a window closed.)
         self.worldmap_close();
+        self.inv.close();
+        self.close_window();
         self.audio.play(&self.project.config.sfx.open_container);
         true
     }

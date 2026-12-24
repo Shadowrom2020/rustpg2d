@@ -1222,10 +1222,10 @@ impl Game {
         self.ui.text_speed = self.settings.text_speed;
         let input = self.ui.update(dt, &mut self.world);
         let allow_windows = allow_inventory && !self.ui.dialog_open() && self.game_over.is_none();
-        // The companion window takes all input while open.
-        let comp = allow_windows && self.update_companion_window();
-        // So does the formation window.
-        let comp = comp || (allow_windows && self.update_formation_window());
+        // The formation window takes all input while open.
+        let comp = allow_windows && self.update_formation_window();
+        // So does the companion window.
+        let comp = comp || (allow_windows && self.update_companion_window());
         let (shop_key, shop_mouse) = self.update_shop_ui(allow_windows && !comp);
         let (shop_key, shop_mouse) = (shop_key || comp, shop_mouse || comp);
         // The crafting window works like the trade window (they never are open together).

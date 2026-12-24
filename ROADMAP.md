@@ -447,9 +447,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   **Verify.** The whole test suite and the scripted playthrough of *The complete test* pass before and after each part;
   the kept pictures do not change; frame times and loading times measured with `scripts/perf/measure.sh` before and after.
 
-  **So far (2026-12-24).** Of the review's findings A1 to A3, A5 to A15 and A18 to A24 are done (A5, A6 and A23 with the
-  save's new layout were the one format break), A4 in its steps 1 to 6 and A16 in all its files but `studio/src/form.rs`;
-  the screens have one order and four rules (A11). Open: the rest of A4's step 7 (in work), A16's `form.rs`, A17, A25
+  **So far (2026-12-24).** Of the review's findings A1 to A3, A5 to A16 and A18 to A24 are done (A5, A6 and A23 with the
+  save's new layout were the one format break), A4 in its steps 1 to 6;
+  the screens have one order and four rules (A11). Open: the rest of A4's step 7 (in work), A17, A25
   and A26. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
   `project_files_are_written_whole` with any test module. Also noted (the grouping is a proposal):

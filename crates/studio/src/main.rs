@@ -29,6 +29,7 @@ mod charshop;
 mod classfeatures;
 mod classlevels;
 mod cleanupwin;
+mod definitionpage;
 mod defwin;
 mod dialogpreview;
 mod dragref;

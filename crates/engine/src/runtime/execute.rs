@@ -10,7 +10,7 @@ impl ActionHost for Game {
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
         let ts = self.ts();
         self.world.speaker = self.answerer(ctx);
-        self.world.speaker_sex = ctx.subject.member().and_then(|uid| self.member_sex(uid));
+        self.world.speaker_sex = ctx.member().and_then(|uid| self.member_sex(uid));
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -64,7 +64,7 @@ impl ActionHost for Game {
             }
             Action::Heal { amount } => {
                 // (Whoever set the event off: a party member who talks to the healer is healed, 0.44.)
-                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                match ctx.member().and_then(|uid| self.uid_index(uid)) {
                     Some(i) => self.heal_entity(i, *amount),
                     None => self.heal(*amount),
                 }
@@ -174,7 +174,11 @@ impl ActionHost for Game {
             }
             Action::RushTo { target, to } => {
                 match (self.emote_target(target, ctx.owner), self.emote_target(to, ctx.owner)) {
-                    (Some(emotions::Who::Entity(i)), Some(dest)) => self.rush_to(i, dest),
+                    (Some(who), Some(dest)) if !who.is_hero() => {
+                        if let Some(i) = self.who_index(who) {
+                            self.rush_to(i, dest);
+                        }
+                    }
                     (Some(_), Some(_)) => eprintln!("[events] Rush to: the player can't be sent ('{target}')"),
                     _ => eprintln!("[events] Rush to: no character '{target}' or '{to}'"),
                 }
@@ -329,7 +333,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::LearnSpell { spell } => {
-                match ctx.subject.member().and_then(|uid| self.uid_index(uid)) {
+                match ctx.member().and_then(|uid| self.uid_index(uid)) {
                     Some(i) => {
                         self.teach_character(i, spell);
                     }
@@ -381,7 +385,7 @@ impl ActionHost for Game {
                     if self.world.item_count(item) == 0 {
                         self.world.give_item(item, 1);
                     }
-                    self.equip_item_to(turns::Who::Player, item, *slot);
+                    self.equip_item_to(who::Who::HERO, item, *slot);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.npc_equip_to(i, item, *slot);
                 } else {
@@ -391,7 +395,7 @@ impl ActionHost for Game {
             }
             Action::Unequip { target, slot } => {
                 if target == "player" {
-                    self.unequip(turns::Who::Player, *slot, None);
+                    self.unequip(who::Who::HERO, *slot, None);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.npc_unequip(i, *slot);
                 }
@@ -408,7 +412,7 @@ impl ActionHost for Game {
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     // (A party member's bag holds what fits, as its other ways in: the rest falls at its feet; coins go
                     // into the party's purse.)
-                    let who = turns::Who::Npc(self.loaded.entities[i].uid);
+                    let who = self.loaded.entities[i].who();
                     if !give {
                         self.bag_remove(who, item, *count);
                     } else if self.sheet(who).is_some() {
@@ -552,7 +556,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::CastSpell { spell, target, free } => {
-                self.cast_spell_action(spell, target, *free, ctx.owner, Self::subject_as_who(ctx.subject));
+                self.cast_spell_action(spell, target, *free, ctx.owner, ctx.subject.unwrap_or(who::Who::HERO));
                 Step::Continue
             }
             Action::GiveMoney { cp } => {
@@ -569,7 +573,7 @@ impl ActionHost for Game {
             }
             Action::Nourish { food, water } => {
                 // (A party member eating or drinking from its own bag feeds itself, 0.44.)
-                match ctx.subject.member() {
+                match ctx.member() {
                     Some(uid) => self.nourish_member(uid, *food, *water),
                     None => self.nourish(*food, *water),
                 }
@@ -588,7 +592,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HeroicInspiration => {
-                match ctx.subject.member() {
+                match ctx.member() {
                     Some(uid) => self.give_member_inspiration(uid),
                     None => {
                         self.world.give_inspiration();
@@ -605,7 +609,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::ClimbOut { target } => {
-                let who = if target == "player" { Some(turns::Who::Player) } else { self.entity_index(target, ctx.owner).map(|i| turns::Who::Npc(self.loaded.entities[i].uid)) };
+                let who = self.who_named(target, ctx.owner);
                 match who {
                     Some(w) => {
                         if let Err(why) = self.climb_out(w) {
@@ -641,11 +645,11 @@ impl ActionHost for Game {
             }
             // (Set off by a party member: that member catches it, or is cured; 0.44.)
             Action::ExposeDisease { disease, save } => {
-                self.expose_disease(Self::subject_as_who(ctx.subject), disease, *save);
+                self.expose_disease(ctx.subject.unwrap_or(who::Who::HERO), disease, *save);
                 Step::Continue
             }
             Action::CureDisease { disease } => {
-                self.cure_disease(Self::subject_as_who(ctx.subject), disease);
+                self.cure_disease(ctx.subject.unwrap_or(who::Who::HERO), disease);
                 Step::Continue
             }
             // (The runner skips it; here for anything that executes actions on its own.)
@@ -693,7 +697,7 @@ impl ActionHost for Game {
             Action::Move { target, dx, dy } => {
                 let delta = vec2(*dx as f32, *dy as f32) * ts;
                 if target == "player" {
-                    self.player.move_target = Some(self.player.pos + delta);
+                    self.player_mut().move_target = Some(self.player().pos + delta);
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     let b = &mut self.loaded.entities[i].body;
                     b.move_target = Some(b.pos + delta);
@@ -702,7 +706,7 @@ impl ActionHost for Game {
             }
             Action::Face { target, facing } => {
                 if target == "player" {
-                    self.player.facing = *facing;
+                    self.player_mut().facing = *facing;
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.loaded.entities[i].body.facing = *facing;
                 }
@@ -733,7 +737,7 @@ impl ActionHost for Game {
 
     fn blocked(&mut self) -> bool {
         // (Only those that really move: a stale target of one away or inactive would hold it for ever.)
-        let walking = self.player.move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
+        let walking = self.player().move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
         if !walking {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();
@@ -784,7 +788,7 @@ impl ActionHost for Game {
             self.give_unpacked(ctx, item, count);
             return;
         }
-        match ctx.subject.member() {
+        match ctx.member() {
             Some(m) => self.give_member(m, item, count),
             None => {
                 let lost = self.world.give_item(item, count);
@@ -798,7 +802,7 @@ impl ActionHost for Game {
     }
 
     fn take_from_member(&mut self, member: u32, item: &str, count: u32) {
-        self.bag_take(turns::Who::Npc(member), item, count);
+        self.bag_take(who::Who::of(member), item, count);
     }
 
     fn member_condition(&mut self, member: u32, cond: &crate::events::Cond) -> Option<bool> {

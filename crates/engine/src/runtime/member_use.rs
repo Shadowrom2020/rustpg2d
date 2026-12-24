@@ -5,7 +5,7 @@
 //! *Give item*) goes into and out of its own bag (`ActionCtx::subject`). (What it carries: `things.rs`.)
 
 use super::healing::HealSource;
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::defs::EquipSlot;
 use crate::events::runner::ActionCtx;
@@ -62,7 +62,7 @@ impl Game {
         let Some(i) = self.uid_index(uid).filter(|&i| self.loaded.entities[i].companion.is_some() && self.world.coin_worth(item).is_none()) else {
             return (None, self.world.give_item(item, count));
         };
-        (Some(i), self.bag_add(Who::Npc(uid), crate::inventory::ItemStack::new(item, count)))
+        (Some(i), self.bag_add(Who::of(uid), crate::inventory::ItemStack::new(item, count)))
     }
 
     /// "Inventory full: Rope x2 lost", in the player's language.
@@ -74,7 +74,7 @@ impl Game {
     /// *Give item* of an item used (its *on use* event, `ActionCtx::item`): given without a line each, said at the
     /// frame's end in one ([`Game::say_unpacked`]: a pack's seven things make one toast, not seven).
     pub(super) fn give_unpacked(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
-        let (who, lost) = match ctx.subject.member() {
+        let (who, lost) = match ctx.member() {
             Some(uid) => (Some(uid), self.give_member_quiet(uid, item, count).1),
             None => (None, self.world.give_item(item, count)),
         };
@@ -130,7 +130,7 @@ impl Game {
     /// Party member `uid` uses `item` from its own bag: outside a fight as the hero uses the inventory (`use_item`); in a
     /// fight on its turn ([`Game::member_use_item`]). Why not, when it can't.
     pub(super) fn member_use_outside(&mut self, uid: u32, item: &str) -> Result<(), &'static str> {
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         if self.fight.is_some() {
             return self.member_use_item(who, item);
         }
@@ -192,7 +192,7 @@ impl Game {
     /// walked), the item's *on use* triggers (with it as "self"; what they give into its bag); used up when consumable.
     pub(super) fn member_use_now(&mut self, i: usize, item: &str) -> Result<(), &'static str> {
         let uid = self.loaded.entities[i].uid;
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         // (Used up first: a pack's things go into the slot it leaves.)
@@ -213,13 +213,13 @@ impl Game {
         if consumable {
             self.bag_take(who, item, 1);
         }
-        self.animate_on(&anim, super::animations::AnimTarget::Npc(uid));
+        self.animate_on(&anim, Who::of(uid));
         if own {
             self.use_magic_item_by(item, who, who);
         }
         for (a, _) in actions {
             let a = super::healing::redirect_heals(a);
-            self.runner.push(&[a], &ActionCtx { owner: Some(uid), item: item.to_string(), subject: crate::events::runner::Subject::Member(uid) });
+            self.runner.push(&[a], &ActionCtx { owner: Some(uid), item: item.to_string(), subject: Some(Who::of(uid)) });
         }
         Ok(())
     }
@@ -232,11 +232,7 @@ impl Game {
             return;
         }
         let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
-        let on = match target {
-            Who::Player => super::animations::AnimTarget::Player,
-            Who::Npc(uid) => super::animations::AnimTarget::Npc(uid),
-        };
-        self.animate_on(&anim, on);
+        self.animate_on(&anim, target);
         self.potion_on(item, by, target);
     }
 
@@ -246,7 +242,7 @@ impl Game {
         let v: Vec<String> = (0..self.loaded.entities.len())
             .filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()))
             .map(|i| {
-                let who = Who::Npc(self.loaded.entities[i].uid);
+                let who = self.loaded.entities[i].who();
                 let pack = self.worn(who, EquipSlot::Back).map_or(String::new(), |id| format!("+{id}"));
                 format!("{}:{}/{}{pack}", self.who_key(who), self.bag(who).len(), self.bag_size(who))
             })

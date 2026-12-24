@@ -167,7 +167,7 @@ impl Game {
     /// does; empty when the spell has no modes.
     pub(in crate::runtime) fn mode_rows(&self, id: &str, slot: u32) -> Vec<MenuRow> {
         let Some(d) = self.project.db.spell(id) else { return Vec::new() };
-        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
         d.modes()
             .iter()
             .enumerate()
@@ -225,7 +225,7 @@ impl Game {
             rows.push(MenuRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: MenuPick::Inspiration });
         }
         // (A party member's Tactical Master, 0.44: its own choice, free.)
-        if who != Who::Player && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
+        if who != Who::HERO && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
             let now = self.tactical_of(who).map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), crate::runtime::mastery::mastery_name);
             rows.push(MenuRow { label: crate::lang::tr_ui("Tactical Master").into_owned(), detail: now, why: None, pick: MenuPick::Tactical });
         }
@@ -364,7 +364,7 @@ impl Game {
                 }
             }
             MenuPick::ItemCast { item, spell, slot } => {
-                let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+                let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
                 let cast = self.item_casts(who).into_iter().map(|c| c.0).find(|c| c.item == item && c.spell.spell == spell && c.slot == slot).ok_or("No charges left")?;
                 if let Some(c) = &mut self.fight {
                     c.item_cast = Some(cast);

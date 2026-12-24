@@ -46,7 +46,7 @@ impl Status {
 impl Game {
     /// One-line summary of the game state (for logs and automated tests).
     pub fn status(&self) -> String {
-        let p = self.player.pos / self.ts();
+        let p = self.player().pos / self.ts();
         let mut out = Status::default();
         out.part(self.dev_status());
         out.part(self.perf.borrow_mut().report());

@@ -453,9 +453,9 @@ impl Game {
         let Some(first) = self.who_classes(w).first().map(|x| x.0.class.clone()) else { return };
         let from = if p.class.is_empty() { first.clone() } else { p.class.clone() };
         if from == to {
-            match w {
-                super::turns::Who::Player => self.world.hero.levelled_class = to.to_string(),
-                super::turns::Who::Npc(uid) => {
+            match w.npc() {
+                None => self.world.hero.levelled_class = to.to_string(),
+                Some(uid) => {
                     if let Some(k) = self.member_save_index(uid) {
                         self.world.companions[k].sheet.levelled_class = to.to_string();
                     }
@@ -486,9 +486,9 @@ impl Game {
                 }
             }
         };
-        let before = if w == super::turns::Who::Player { self.player_max_hp() } else { 0 };
-        match w {
-            super::turns::Who::Player => {
+        let before = if w == super::who::Who::HERO { self.player_max_hp() } else { 0 };
+        match w.npc() {
+            None => {
                 shift(&mut self.world.hero.more_classes);
                 self.world.hero.levelled_class = to.to_string();
                 if old != new && p.level > 1 {
@@ -503,7 +503,7 @@ impl Game {
                 }
                 self.refresh_training();
             }
-            super::turns::Who::Npc(uid) => {
+            Some(uid) => {
                 let Some(k) = self.member_save_index(uid) else { return };
                 let m = &mut self.world.companions[k];
                 shift(&mut m.sheet.more_classes);

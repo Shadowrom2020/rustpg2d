@@ -60,11 +60,12 @@ impl Game {
         };
         self.loaded.entities[i].faction_set = (!faction.is_empty()).then(|| faction.to_string());
         let (index, hostile) = self.faction_effect(&self.loaded.entities[i]);
+        let hunts_party = self.loaded.entities[i].ai.target.is_some_and(|w| self.in_party(w));
         let e = &mut self.loaded.entities[i];
         e.faction = index;
         if e.companion.is_none() && !e.knocked_out {
             // Calmed down: it stops hunting the player.
-            if e.hostile && !hostile && matches!(e.ai.target, Some(super::ai::Foe::Player) | Some(super::ai::Foe::Companion(_))) {
+            if e.hostile && !hostile && hunts_party {
                 e.ai = Default::default();
             }
             e.hostile = hostile;
@@ -94,10 +95,11 @@ impl Game {
                 continue;
             }
             let hostile = self.hostile_to_player(&e.def, &self.faction_id(e));
+            let hunts_party = e.ai.target.is_some_and(|w| self.in_party(w));
             let e = &mut self.loaded.entities[i];
             if e.hostile && !hostile {
                 // Calmed down: it stops hunting the player.
-                if matches!(e.ai.target, Some(super::ai::Foe::Player) | Some(super::ai::Foe::Companion(_))) {
+                if hunts_party {
                     e.ai = Default::default();
                 }
             }

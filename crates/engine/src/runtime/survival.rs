@@ -55,7 +55,7 @@ impl Game {
     /// Party member `i`'s carrying capacity: its own STR and size (its stat block, a member with a class as its levels
     /// raised it; without one the SRD's commoner).
     pub(super) fn member_capacity(&self, i: usize) -> f32 {
-        let b = self.who_block(super::turns::Who::Npc(self.loaded.entities[i].uid)).unwrap_or_else(crate::srd::commoner);
+        let b = self.who_block(self.loaded.entities[i].who()).unwrap_or_else(crate::srd::commoner);
         capacity_sized(b.abilities.score(Ability::Str), b.size)
     }
 
@@ -81,10 +81,10 @@ impl Game {
     }
 
     /// The load `who` carries: the hero's, a party member's (its own); anyone else carries nothing that slows it.
-    pub(super) fn who_load(&self, who: super::turns::Who) -> Load {
-        match who {
-            super::turns::Who::Player => self.moves.load,
-            super::turns::Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map_or(Load::Light, |l| l.load),
+    pub(super) fn who_load(&self, who: super::who::Who) -> Load {
+        match who.npc() {
+            None => self.moves.load,
+            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map_or(Load::Light, |l| l.load),
         }
     }
 
@@ -98,7 +98,7 @@ impl Game {
             Pace::Slow
         } else if self.hero_fast_pace() {
             Pace::Fast
-        } else if self.player.moving {
+        } else if self.player().moving {
             Pace::Normal
         } else {
             Pace::Still
@@ -115,7 +115,7 @@ impl Game {
 
     /// Whether the hero travels at the fast pace (running): −5 to their passive Perception.
     pub(super) fn hero_fast_pace(&self) -> bool {
-        !self.sneaking() && self.player.moving && super::input::act_down(super::input::Act::Run)
+        !self.sneaking() && self.player().moving && super::input::act_down(super::input::Act::Run)
     }
 
     /// The hero's passive Perception: 10 + Perception (±5 for advantage / disadvantage: dim

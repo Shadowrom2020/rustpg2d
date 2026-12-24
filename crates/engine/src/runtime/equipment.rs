@@ -3,7 +3,7 @@
 
 use gfx::prelude::*;
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::defs::{EquipSlot, Weapon};
 
@@ -37,12 +37,12 @@ impl Game {
     pub(super) fn armor_class(&self) -> i32 {
         // (A beast's shape: its natural armor.)
         if let Some(b) = self.hero_form_block() {
-            return self.buff_ac(super::turns::Who::Player, b.ac);
+            return self.buff_ac(super::who::Who::HERO, b.ac);
         }
         let dex = self.world.abilities.modifier(crate::srd::Ability::Dex);
         let (ac, body, shield) = crate::srd::equipment::armor_class(self.worn_armor(EquipSlot::Body), self.worn_armor(EquipSlot::Offhand), dex);
         // Magic armor and shields: their +N (on what they give); items: a Ring of Protection.
-        let me = super::turns::Who::Player;
+        let me = super::who::Who::HERO;
         let plus = |s: EquipSlot| self.world.hero.equipment.item(s).filter(|_| self.worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(me, id));
         let (ac, shield) = (ac + if body { plus(EquipSlot::Body) } else { 0 }, if shield > 0 { shield + plus(EquipSlot::Offhand) } else { 0 });
         let items = self.bonus_of(me, crate::classes::BonusTo::Ac);
@@ -88,10 +88,10 @@ impl Game {
 
     /// Whether a combatant wears armor or a shield it isn't proficient with (disadvantage on STR
     /// and DEX rolls and attacks, no spells): the hero's, a classed party member's.
-    pub(super) fn who_armor_untrained(&self, who: super::turns::Who) -> bool {
-        match who {
-            super::turns::Who::Player => !self.armor_trained(),
-            super::turns::Who::Npc(uid) => {
+    pub(super) fn who_armor_untrained(&self, who: super::who::Who) -> bool {
+        match who.npc() {
+            None => !self.armor_trained(),
+            Some(uid) => {
                 let Some(b) = self.member_block(uid) else { return false };
                 [EquipSlot::Body, EquipSlot::Offhand]
                     .into_iter()
@@ -132,7 +132,7 @@ impl Game {
 
     /// Whether the weapon in a hand of `who` is light (two-weapon fighting): the right hand's
     /// (a character's own weapon when it holds none: `RtEntity::weapon`), or the `left` one's.
-    pub(super) fn hand_light(&self, who: super::turns::Who, left: bool) -> bool {
+    pub(super) fn hand_light(&self, who: super::who::Who, left: bool) -> bool {
         let right = match self.who_index(who) {
             Some(i) => self.loaded.entities[i].weapon.clone(),
             None => self.current_weapon(),
@@ -212,7 +212,7 @@ impl Game {
 
     /// "Equipped Dagger" (a member's by an event or a script: unsaid).
     fn say_equipped(&mut self, who: Who, name: &str) {
-        if who == Who::Player || !self.runner.busy() {
+        if who == Who::HERO || !self.runner.busy() {
             self.ui.toast(format!("Equipped {name}"));
         }
     }
@@ -398,7 +398,7 @@ impl Game {
         let slot = self.world.hero.equipment.ammo.as_ref().map_or("-".to_string(), |s| format!("{}:{}", s.item, s.count));
         let weapon = self.world.hero.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id));
         match weapon.and_then(|d| d.weapon.as_ref()?.ranged.as_ref()).map(|r| r.ammo.clone()).filter(|a| !a.is_empty()) {
-            Some(a) => match self.next_ammo(Who::Player, &a) {
+            Some(a) => match self.next_ammo(Who::HERO, &a) {
                 Some((id, n, from_slot)) => format!("{slot}>{id}:{n}({})", if from_slot { "slot" } else { "bag" }),
                 None => format!("{slot}>none"),
             },
@@ -504,11 +504,11 @@ impl Game {
         let pos = ids.iter().position(|w| *w == cur).unwrap_or(0);
         let next = ids[(pos + 1) % ids.len()].clone();
         if next.is_empty() {
-            if self.unequip(Who::Player, EquipSlot::Weapon, None) {
+            if self.unequip(Who::HERO, EquipSlot::Weapon, None) {
                 self.ui.toast("Weapon: bare hands".into());
             }
         } else {
-            self.equip_item(Who::Player, &next);
+            self.equip_item(Who::HERO, &next);
         }
     }
 }

@@ -57,7 +57,7 @@ impl Game {
     fn doorway_taken(&self, i: usize) -> bool {
         let r = self.loaded.entities[i].body.rect();
         let uid = self.loaded.entities[i].uid;
-        self.player.rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
+        self.player().rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
     }
 
     /// Whether the player or a character stands in the opening of door `i`: their feet on a tile
@@ -68,7 +68,7 @@ impl Game {
         let tiles: Vec<TilePos> = Occupancy::covered(self.loaded.entities[i].body.rect(), ts).collect();
         let uid = self.loaded.entities[i].uid;
         let inside = |feet: Vec2| tiles.contains(&crate::grid::feet_tile(feet, ts));
-        inside(self.player.pos) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && inside(e.body.pos))
+        inside(self.player().pos) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && inside(e.body.pos))
     }
 
     /// E at door `i`: opens it (unlocking it first: its key or a lockpick) or closes it (with its

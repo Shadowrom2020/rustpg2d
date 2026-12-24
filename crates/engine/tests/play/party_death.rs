@@ -405,3 +405,43 @@ fn revivify_in_a_fight_at_the_square_of_the_body() {
     let status = game.status();
     assert!(status.contains("+kit:1/"), "back in the fight's order: {status}");
 }
+
+/// Passes turns in the fight until the hero's comes `times` times (the hero ends each, the others' are the AI's).
+fn hero_turns(game: &mut Game, times: usize) {
+    for k in 0..times {
+        let hero = |g: &Game| g.heros_turn();
+        assert!(until(game, 1200, hero), "the hero's turn {k}: {}", game.status());
+        assert_eq!(game.turn_command("end"), "ok", "{}", game.status());
+        frames(game, 2);
+    }
+}
+
+/// A member sent away (`leave_party`) and another killed: the turns go on without either, whether the first left
+/// before the fight or during it.
+#[test]
+fn a_fight_goes_on_after_one_left_and_one_died() {
+    if !crate::common::start("party_death::a_fight_goes_on_after_one_left_and_one_died", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_death_left");
+    for during in [false, true] {
+        let mut game = room_with(&tmp, true);
+        let leave = r#"leave_party("lin")"#;
+        if !during {
+            game.console_command(leave);
+        }
+        game.console_command("start_combat()");
+        assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+        for name in ["kit", "Gob"] {
+            game.turn_command(&format!("ai {name} on"));
+        }
+        if during {
+            game.console_command(leave);
+        }
+        frames(&mut game, 2);
+        assert_eq!(field(&game, "party"), "2/4", "Lin left (in the fight: {during}): {}", game.status());
+        game.console_command(r#"heal_character("kit", -500)"#);
+        assert!(until(&mut game, 60, |g| g.world.dead.len() == 1), "Kit died: {}", game.status());
+        hero_turns(&mut game, 3);
+    }
+}

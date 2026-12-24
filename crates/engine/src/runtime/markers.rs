@@ -85,7 +85,7 @@ impl Game {
             } else {
                 // Elsewhere: the nearest exit leading to its map, else to the first map on the
                 // way there (two maps away: the village's gate to the forest for the mine).
-                let me = self.player.pos;
+                let me = self.player().pos;
                 let way = self.marker_hops.get(map).map_or(map, String::as_str);
                 let exits = m.zones.iter().filter_map(|z| match &z.kind {
                     ZoneKind::Portal { target_map, .. } | ZoneKind::Transition { target_map, .. } if target_map == way => Some(z.pixel_rect(ts).center()),

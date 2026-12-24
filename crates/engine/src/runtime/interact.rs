@@ -22,12 +22,12 @@ impl Game {
         // they are (on furniture, in the air or walked by a script, as ever).
         let member = self.walked();
         if member.is_some() {
-            self.player.moving = false;
+            self.player_mut().moving = false;
         }
         // On furniture: stays there (frozen: dialogs) until a key stands the player up.
         if let Some(s) = &self.seat {
             if frozen {
-                (self.player.pos, self.player.moving) = (s.pos, false);
+                (self.player_mut().pos, self.player_mut().moving) = (s.pos, false);
                 return;
             }
             if member.is_none() && self.update_seat(key_consumed) {
@@ -41,18 +41,18 @@ impl Game {
             }
         }
         // In the air (a jump over a pit or a chasm): the hop's route moves the one walked.
-        if self.route_jumping(self.walked_walker()) {
+        if self.route_jumping(self.walked_who()) {
             return;
         }
-        if let Some(target) = self.player.move_target {
-            let speed = if self.fight.is_some() { self.player.speed.max(FIGHT_WALK * ts) } else { self.player.speed };
-            let (pos, done) = step_towards(self.player.pos, target, speed * dt);
-            self.player.facing = Facing::from_vec(target.x - pos.x, target.y - pos.y).unwrap_or(self.player.facing);
-            self.player.pos = pos;
-            self.player.moving = !done;
-            self.player.animate(dt);
+        if let Some(target) = self.player().move_target {
+            let speed = if self.fight.is_some() { self.player().speed.max(FIGHT_WALK * ts) } else { self.player().speed };
+            let (pos, done) = step_towards(self.player().pos, target, speed * dt);
+            self.player_mut().facing = Facing::from_vec(target.x - pos.x, target.y - pos.y).unwrap_or(self.player().facing);
+            self.player_mut().pos = pos;
+            self.player_mut().moving = !done;
+            self.player_mut().animate(dt);
             if done {
-                self.player.move_target = None;
+                self.player_mut().move_target = None;
             }
             // (A member walked alone walks on meanwhile.)
             if member.is_none() {
@@ -74,10 +74,7 @@ impl Game {
             return;
         }
         // Stunned: no moving, attacking or interacting until it wears off (a member walked alone: its own conditions).
-        let stunned = match member {
-            Some(i) => !crate::srd::conditions::can_act(&self.loaded.entities[i].effects),
-            None => self.player_stunned(),
-        };
+        let stunned = !crate::srd::conditions::can_act(self.who_conditions(member.map_or(who::Who::HERO, |i| self.loaded.entities[i].who())));
         if stunned {
             self.walked_body_mut().moving = false;
             self.order = None;
@@ -717,7 +714,7 @@ impl Game {
             return;
         }
         if self.project.db.slot_of(item).is_some() {
-            self.equip_item(super::turns::Who::Player, item);
+            self.equip_item(super::who::Who::HERO, item);
             return;
         }
         // Scrolls and spell books (the SRD's rule): a wizard copies the spell, another caster
@@ -730,7 +727,7 @@ impl Game {
             return;
         }
         // An injury or contact poison coats the weapon in hand.
-        if self.coat_with(turns::Who::Player, item) {
+        if self.coat_with(who::Who::HERO, item) {
             return;
         }
         // In a fight using an item is the action of the hero's turn (the Utilize action); a potion
@@ -758,7 +755,7 @@ impl Game {
             return;
         }
         // Seeds are planted on the farm plot in front.
-        if self.plant_on_facing(item, turns::Who::Player) {
+        if self.plant_on_facing(item, who::Who::HERO) {
             return;
         }
         // A healing item asks whom to heal while companions are around.
@@ -784,9 +781,9 @@ impl Game {
         // (Its animation on the hero when it does something.)
         let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
         // A magic item's own effect (a potion's healing), then its triggers.
-        let mut fired = self.use_magic_item(item, turns::Who::Player);
+        let mut fired = self.use_magic_item(item, who::Who::HERO);
         if fired {
-            self.animate_on(&anim, animations::AnimTarget::Player);
+            self.animate_on(&anim, crate::character::Who::HERO);
             self.fire_item_use(item);
             if self.project.db.item(item).is_some_and(|d| d.consumable) {
                 self.world.take_item(item, 1);
@@ -803,7 +800,7 @@ impl Game {
             self.ui.toast("Nothing happens.".into());
             return;
         }
-        self.animate_on(&anim, animations::AnimTarget::Player);
+        self.animate_on(&anim, crate::character::Who::HERO);
         if self.project.db.item(item).is_some_and(|d| d.consumable) {
             self.world.take_item(item, 1);
         }

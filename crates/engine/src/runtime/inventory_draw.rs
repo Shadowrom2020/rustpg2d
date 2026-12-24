@@ -7,7 +7,7 @@ use gfx::prelude::*;
 use super::input;
 use super::inventory_ui::Side;
 use super::text::{draw_text, measure_text};
-use super::turns::Who;
+use super::who::Who;
 use super::ui::{panel, slot_grid, slot_grid_size, PAD, SLOT};
 use super::{skin, Game};
 use crate::defs::EquipSlot;
@@ -178,7 +178,7 @@ impl Game {
     pub(super) fn layout(&self) -> Layout {
         match self.inv.looting_uid() {
             Some(uid) => self.loot_layout(uid),
-            None if self.inv.whose() == Who::Player => self.hero_layout(),
+            None if self.inv.whose() == Who::HERO => self.hero_layout(),
             None => self.member_layout(),
         }
     }
@@ -267,7 +267,7 @@ impl Game {
         let used = self.side_slots(Side::Bag).map_or(0, |b| b.used_slots());
         let mut bag = bag_grid(Side::Bag, format!("{}  {used}/{}", bag_title(&name), self.bag_size(self.inv.whose())), vec2(bx, top), n, bag_cols(n));
         let second = match self.inv.other() {
-            Some(who @ Who::Npc(_)) => self.who_index(who).map_or(String::new(), |j| bag_title(&self.display_name(j))),
+            Some(who) if !who.is_hero() => self.who_index(who).map_or(String::new(), |j| bag_title(&self.display_name(j))),
             _ => self.hero_bag_title(),
         };
         let mut second = bag_grid(Side::Second, second, vec2(sx, top + tabs_h), cap, COLS);
@@ -290,13 +290,13 @@ impl Game {
     /// Help line at the bottom of the window.
     fn window_hint(&self) -> &'static str {
         let selected = || self.inv.sel.filter(|(side, _)| *side == Side::Bag).and_then(|(side, i)| self.slot_stack(side, i));
-        match self.inv.whose() {
+        match self.inv.whose().npc() {
             _ if self.looting() => LOOT_HINT,
-            Who::Npc(uid) if self.played_member() == Some(uid) => TURN_HINT,
-            Who::Npc(_) => MEMBER_HINT,
+            Some(uid) if self.played_member() == Some(uid) => TURN_HINT,
+            Some(_) => MEMBER_HINT,
             // (A weapon the left hand takes: how it gets there.)
-            Who::Player if selected().is_some_and(|s| crate::hands::slot_takes(&self.project.db, EquipSlot::Offhand, &s.item)) => LEFT_HAND_HINT,
-            Who::Player => INVENTORY_HINT,
+            None if selected().is_some_and(|s| crate::hands::slot_takes(&self.project.db, EquipSlot::Offhand, &s.item)) => LEFT_HAND_HINT,
+            None => INVENTORY_HINT,
         }
     }
 
@@ -327,7 +327,7 @@ impl Game {
         for (k, g) in layout.grids.iter().enumerate() {
             let p = g.panel;
             // (Inside the character window its sides are sections of it; the others stand alone.)
-            if self.inv.whose() == Who::Player && !self.looting() {
+            if self.inv.whose() == Who::HERO && !self.looting() {
                 skin::section(p.x, p.y, p.w, p.h);
             } else {
                 panel(p.x, p.y, p.w, p.h);
@@ -345,7 +345,7 @@ impl Game {
                 self.draw_slot((g.side, i), r, hover, dragging);
             }
             if member {
-                self.draw_load(p, if k == 1 { Some(self.inv.whose()) } else { self.inv.other() }.unwrap_or(Who::Player));
+                self.draw_load(p, if k == 1 { Some(self.inv.whose()) } else { self.inv.other() }.unwrap_or(Who::HERO));
             }
         }
         if let Some(r) = layout.take_all {

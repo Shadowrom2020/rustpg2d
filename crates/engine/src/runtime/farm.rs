@@ -60,7 +60,7 @@ impl Game {
     }
 
     /// `who` uses a seed item of its bag: planted on the empty plot in front of the one walked. Returns true if so.
-    pub(super) fn plant_on_facing(&mut self, item: &str, who: super::turns::Who) -> bool {
+    pub(super) fn plant_on_facing(&mut self, item: &str, who: super::who::Who) -> bool {
         if !self.project.db.item(item).is_some_and(|d| d.crop.is_some()) {
             return false;
         }
@@ -76,7 +76,7 @@ impl Game {
     }
 
     /// Plants `seed` out of `who`'s bag on plot `i`.
-    fn plant(&mut self, i: usize, seed: &str, who: super::turns::Who) -> bool {
+    fn plant(&mut self, i: usize, seed: &str, who: super::who::Who) -> bool {
         if self.bag_take(who, seed, 1) == 0 {
             return false;
         }

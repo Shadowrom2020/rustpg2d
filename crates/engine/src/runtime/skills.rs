@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use gfx::prelude::*;
 
 use super::input::{self, Act};
-use super::turns::Who;
+use super::who::Who;
 use super::{skin, Game};
 use crate::defs::LightSpec;
 use crate::render::wrap_text;
@@ -96,10 +96,7 @@ impl Game {
     /// A Light spell's glow carried by `who` (the hero, a party member) for `seconds`.
     pub(super) fn carried_light_for(&mut self, who: Who, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
         self.player_light_for(radius, seconds, color, flicker);
-        self.skills.light_on = match who {
-            Who::Player => None,
-            Who::Npc(uid) => Some(uid),
-        };
+        self.skills.light_on = who.npc();
     }
 
     /// Once per frame: the light spell's timer, concentration outside fights.
@@ -145,11 +142,11 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("You already know {}").replace("{}", &name));
             return false;
         }
-        if !self.on_list(Who::Player, &d) {
+        if !self.on_list(Who::HERO, &d) {
             self.ui.toast(crate::lang::tr_ui("You can't make sense of it.").into_owned());
             return false;
         }
-        self.add_known(Who::Player, &[id.to_string()]);
+        self.add_known(Who::HERO, &[id.to_string()]);
         self.audio.play(&self.project.config.sfx.pickup);
         self.ui.toast(crate::lang::tr_ui("Learned {}").replace("{}", &name));
         true
@@ -256,9 +253,9 @@ impl Game {
         let origin = self.cast_origin();
         let ts = self.ts();
         // Straight ahead: five tiles in the facing direction.
-        let target = aim.unwrap_or_else(|| origin + Vec2::from(self.player.facing.dir()) * 5.0 * ts);
+        let target = aim.unwrap_or_else(|| origin + Vec2::from(self.player().facing.dir()) * 5.0 * ts);
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         let args = vec![rhai::Dynamic::from((target.x / ts) as f64), rhai::Dynamic::from((target.y / ts) as f64)];
         let actions = self.scripts.call_args(&mut self.world, &script, args, None);
@@ -334,7 +331,7 @@ impl Game {
     /// Damages every character within `radius` tiles of the player (`cast`: the player's spell,
     /// which the characters hurt notice; a scripted blast isn't).
     pub(super) fn damage_around(&mut self, damage: i32, radius: f32, cast: bool, damage_type: Option<crate::srd::DamageType>) {
-        self.damage_at(self.player.pos, damage, radius, cast, damage_type);
+        self.damage_at(self.player().pos, damage, radius, cast, damage_type);
     }
 
     /// Damages every character within `radius` tiles of `center` (world pixels); `cast` = the
@@ -348,7 +345,7 @@ impl Game {
                 e.active && e.hostile && e.max_hp > 0 && e.invuln <= 0.0 && e.body.pos.distance(center) <= radius.max(0.5) * ts
             })
             .collect();
-        let attacker = cast.then_some(self.player.pos);
+        let attacker = cast.then_some(self.player().pos);
         for i in targets {
             self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }
@@ -472,7 +469,7 @@ impl Game {
             return (true, true);
         }
         // M (or its button): the Weapon Mastery list (`mastery.rs`).
-        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && who == Who::Player && self.mastery_feature(who).is_some() {
+        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && who == Who::HERO && self.mastery_feature(who).is_some() {
             self.skills.open = false;
             self.open_mastery_list();
             return (true, true);
@@ -527,10 +524,10 @@ impl Game {
     /// The sheet's *Weapon mastery (M)* button, for a hero with the feature: right of the selected
     /// feature's name.
     fn mastery_button(&self) -> Option<Rect> {
-        if self.actor() != Who::Player {
+        if self.actor() != Who::HERO {
             return None;
         }
-        self.mastery_feature(Who::Player)?;
+        self.mastery_feature(Who::HERO)?;
         let r = self.skills_rect();
         Some(Rect::new(r.right() - PAD - 240.0, r.bottom() - 132.0 + 12.0, 240.0, 26.0))
     }
@@ -594,7 +591,7 @@ impl Game {
             }
         }
         // (A party member's spells, 0.44: its name first.)
-        if who != Who::Player {
+        if who != Who::HERO {
             head = format!("{}   {head}", self.who_name(who));
         }
         super::text::draw_plain(&head, r.x + PAD, r.y + 32.0, super::text::fit_size(&head, 19.0, r.w - 2.0 * PAD, 13.0), skin::dim());
@@ -804,7 +801,7 @@ impl Game {
                     let uses = f.effects.iter().find_map(|e| if let crate::classes::FeatureEffect::Resource { id, .. } = e { self.uses(who, id) } else { None });
                     let name = crate::lang::tr(&f.name);
                     // (Weapon Mastery: the kinds chosen first, the hero's.)
-                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. }) && who == Who::Player).then(|| self.mastery_sheet_line()).flatten();
+                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. }) && who == Who::HERO).then(|| self.mastery_sheet_line()).flatten();
                     let text = chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text)));
                     (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), text)
                 })
@@ -812,12 +809,12 @@ impl Game {
             _ => Vec::new(),
         });
         // (The race's traits it has: of the lineage picked, of the levels reached.)
-        match who {
-            Who::Player => {
+        match who.npc() {
+            None => {
                 let level = self.world.player_level();
                 v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))).collect::<Vec<_>>()));
             }
-            Who::Npc(uid) => {
+            Some(uid) => {
                 let level = self.who_class_level(who);
                 if let Some((r, choices)) = self.member_race(uid) {
                     v.extend(r.active_traits(&choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))));
@@ -853,7 +850,7 @@ impl Game {
     /// stat block (as its rolls count them, `Game::who_check`).
     fn sheet_bonus(&self, who: Who, what: &str, save: bool) -> (i64, bool) {
         let id = if save { format!("save:{what}") } else { what.to_string() };
-        let Who::Npc(_) = who else {
+        let Some(_) = who.npc() else {
             return (self.world.check_bonus(what, save).unwrap_or(0), self.world.is_proficient(&id));
         };
         let Some(block) = self.who_block(who) else { return (0, false) };
@@ -865,7 +862,7 @@ impl Game {
 
     /// The hero's initiative bonus: the DEX modifier, and the proficiency bonus with Alert.
     pub(super) fn hero_initiative_bonus(&self) -> i32 {
-        let who = super::turns::Who::Player;
+        let who = super::who::Who::HERO;
         let prof = if self.who_traits(who).is_some_and(|t| t.initiative_prof) { self.who_prof(who) } else { 0 };
         abilities::modifier(self.world.abilities.score(Ability::Dex)) + prof
     }
@@ -889,18 +886,18 @@ impl Game {
     fn draw_srd_page(&self) {
         // (The one who acts: the hero, or a party member walked alone, 0.44: its own sheet.)
         let actor = self.actor();
-        let member = match actor {
-            Who::Npc(uid) => self.uid_index(uid),
-            Who::Player => None,
+        let member = match actor.npc() {
+            Some(uid) => self.uid_index(uid),
+            None => None,
         };
         let r = self.skills_rect();
         let w = &self.world;
         let gold = skin::highlight();
         let (lx, mx, rx, top) = self.sheet_columns();
         // Who.
-        let race = match actor {
-            Who::Player => self.player_race(),
-            Who::Npc(uid) => self.member_race(uid).map(|(r, _)| r),
+        let race = match actor.npc() {
+            None => self.player_race(),
+            Some(uid) => self.member_race(uid).map(|(r, _)| r),
         };
         let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.player_name.clone() }];
         if let Some(r) = &race {

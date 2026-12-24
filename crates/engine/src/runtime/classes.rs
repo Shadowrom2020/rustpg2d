@@ -7,7 +7,7 @@
 use crate::classes::{ClassDef, ClassTraits, FeatureChoice, FightingStyle, HeroClass};
 use crate::srd::Ability;
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 /// A race's spell action cast with the race's spellcasting ability (`casting`) when it names none.
@@ -33,9 +33,9 @@ impl Game {
     /// A combatant's classes with their levels, the first class first (the hero's; a party
     /// member's); empty without a class.
     pub(super) fn who_classes(&self, who: Who) -> Vec<(HeroClass, u32)> {
-        match who {
-            Who::Player => self.world.class_levels().into_iter().map(|(h, l)| (h.clone(), l)).collect(),
-            Who::Npc(uid) => self.member_classes(uid),
+        match who.npc() {
+            None => self.world.class_levels().into_iter().map(|(h, l)| (h.clone(), l)).collect(),
+            Some(uid) => self.member_classes(uid),
         }
     }
 
@@ -68,14 +68,14 @@ impl Game {
     /// The hero's class features at their level (passive effects added up).
     /// With the worn magic items' effects (also for a hero without a class).
     pub(super) fn hero_traits(&self) -> Option<ClassTraits> {
-        let mut class = self.traits_of(&self.who_classes(Who::Player));
+        let mut class = self.traits_of(&self.who_classes(Who::HERO));
         // (The feats taken: also a hero without a class may have been given one.)
         let feats = self.world.taken_feats();
         if !feats.is_empty() {
             let t = class.get_or_insert_with(|| ClassTraits { level: self.world.player_level(), ..ClassTraits::plain() });
             crate::feats::add_traits(t, &self.project.db, &feats, self.hero_class());
         }
-        let t = self.with_items(Who::Player, class, self.world.player_level());
+        let t = self.with_items(Who::HERO, class, self.world.player_level());
         // (The race's traits that act: Lucky, Brave, Breath Weapon…; a lineage's only with it
         // chosen, its spells from their level, cast with the race's spellcasting choice.)
         let level = self.world.player_level();
@@ -100,7 +100,7 @@ impl Game {
 
     /// The hero's class feature ids at their levels (chosen options included; every class's).
     pub(super) fn hero_features(&self) -> Vec<String> {
-        self.who_classes(Who::Player).iter().filter_map(|(hc, l)| Some(self.project.db.class(&hc.class)?.feature_ids(*l, &hc.subclass, &hc.picks))).flatten().collect()
+        self.who_classes(Who::HERO).iter().filter_map(|(hc, l)| Some(self.project.db.class(&hc.class)?.feature_ids(*l, &hc.subclass, &hc.picks))).flatten().collect()
     }
 
     /// Whether a combatant has advantage against the creature it grapples (the Grappler feat).
@@ -111,9 +111,9 @@ impl Game {
     /// The feats a combatant has taken (the hero's: also those given; a party member's: its
     /// class choices').
     pub(super) fn who_feats(&self, who: Who) -> Vec<crate::feats::TakenFeat> {
-        match who {
-            Who::Player => self.world.taken_feats(),
-            Who::Npc(uid) => self.member_class(uid).map(|(hc, _)| crate::feats::in_picks(&hc.picks)).unwrap_or_default(),
+        match who.npc() {
+            None => self.world.taken_feats(),
+            Some(uid) => self.member_class(uid).map(|(hc, _)| crate::feats::in_picks(&hc.picks)).unwrap_or_default(),
         }
     }
 
@@ -126,7 +126,7 @@ impl Game {
     /// classes with that die, SRD 5.2.1), one entry for a hero of one class.
     pub(super) fn hit_dice_pool(&self) -> Vec<(u32, u32)> {
         let mut v: Vec<(u32, u32)> = Vec::new();
-        for (hc, l) in self.who_classes(Who::Player) {
+        for (hc, l) in self.who_classes(Who::HERO) {
             let die = self.project.db.class(&hc.class).map_or(crate::progression::HIT_DIE as u32, |c| c.hit_die);
             match v.iter_mut().find(|x| x.0 == die) {
                 Some(x) => x.1 += l,
@@ -180,9 +180,9 @@ impl Game {
         if own.is_empty() || !self.project.config.rules.multiclassing {
             return own;
         }
-        let abilities = match w {
-            Who::Player => self.world.abilities,
-            Who::Npc(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
+        let abilities = match w.npc() {
+            None => self.world.abilities,
+            Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
         };
         let ok = |id: &str| self.project.db.class(id).is_some_and(|c| c.multiclass_ok(&abilities));
         if !own.iter().all(|id| ok(id)) {
@@ -196,17 +196,17 @@ impl Game {
     /// The combatant a pending level-up's key stands for (`player`, a member's `map:uid`).
     pub(super) fn subject_of(&self, who: &str) -> Option<Who> {
         if who == "player" {
-            Some(Who::Player)
+            Some(Who::HERO)
         } else {
-            self.member_uid(who).map(Who::Npc)
+            self.member_uid(who).map(Who::of)
         }
     }
 
     /// A combatant's class features: the hero's, a party member's.
     pub(super) fn who_traits(&self, who: Who) -> Option<ClassTraits> {
-        match who {
-            Who::Player => self.hero_traits(),
-            Who::Npc(uid) => {
+        match who.npc() {
+            None => self.hero_traits(),
+            Some(uid) => {
                 let classes = self.member_classes(uid);
                 let level = self.member_class(uid).map_or(1, |m| m.1);
                 let class = self.traits_of(&classes).map(|mut t| {
@@ -352,7 +352,7 @@ impl Game {
     /// The hero's items' bonuses to the checks of a skill or tool (`FeatureEffect::CheckBonus`): skill, bonus, the
     /// item's name (said in the roll line).
     fn check_bonus_items(&self) -> Vec<(String, i32, String)> {
-        self.magic_in_effect(Who::Player)
+        self.magic_in_effect(Who::HERO)
             .into_iter()
             .flat_map(|d| {
                 let name = crate::lang::tr(&d.name);
@@ -431,7 +431,7 @@ impl Game {
     /// `fighter/champion:3+wizard:2`), and the party's with a class.
     pub(super) fn class_status(&self) -> String {
         let shown = |v: Vec<(HeroClass, u32)>| v.iter().map(|(hc, l)| format!("{}{}:{l}", hc.class, if hc.subclass.is_empty() { String::new() } else { format!("/{}", hc.subclass) })).collect::<Vec<_>>().join("+");
-        let hero = match self.who_classes(Who::Player) {
+        let hero = match self.who_classes(Who::HERO) {
             v if v.is_empty() => "-".into(),
             v => shown(v),
         };
@@ -487,7 +487,7 @@ impl Game {
             }
         }
         // (With its magic items' effects.)
-        let t = self.who_traits(Who::Npc(uid)).unwrap_or_else(|| ClassTraits::of(c, level, &hc));
+        let t = self.who_traits(Who::of(uid)).unwrap_or_else(|| ClassTraits::of(c, level, &hc));
         for (a, amount, max) in &t.ability_bonus {
             let v = b.abilities.score(*a);
             b.abilities.set(*a, (v + amount).min(*max));
@@ -526,7 +526,7 @@ impl Game {
             ac += 1;
         }
         // Magic armor's and shield's +N, items' bonuses (a Ring of Protection).
-        let plus = |s: crate::defs::EquipSlot| gear.item(s).filter(|_| worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(Who::Npc(uid), id));
+        let plus = |s: crate::defs::EquipSlot| gear.item(s).filter(|_| worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(Who::of(uid), id));
         ac += if body { plus(crate::defs::EquipSlot::Body) } else { 0 } + if shield > 0 { plus(crate::defs::EquipSlot::Offhand) } else { 0 } + t.bonus(crate::classes::BonusTo::Ac);
         b.ac = ac;
         b.speed_ft = b.speed_ft.max(5) + t.speed_ft + if body || shield > 0 { 0 } else { t.speed_unarmored_ft };
@@ -543,13 +543,13 @@ impl Game {
         let mut dice = w.as_ref().map_or_else(|| "1".to_string(), |w| if w.has(crate::defs::WeaponProperty::Versatile) && !w.versatile.is_empty() && free_hand { w.versatile.clone() } else { w.damage_dice() });
         if unarmed && t.martial_arts {
             ability = ability.max(m(Ability::Dex));
-            dice = format!("1d{}", self.who_number(Who::Npc(uid), "martial_arts.dice_value").max(4));
+            dice = format!("1d{}", self.who_number(Who::of(uid), "martial_arts.dice_value").max(4));
         }
         // The proficiency bonus only with proficiency in the weapon.
         let srd = gear.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map_or(String::new(), |d| d.srd.clone());
         let proficient = unarmed || w.as_ref().is_none_or(|w| crate::srd::equipment::weapon_proficient(|p| b.proficiencies.iter().any(|x| crate::srd::abilities::proficiency_id(x) == p), w, &srd));
         // (A magic weapon's +N on attack and damage, and the items' bonuses.)
-        let magic = gear.item(crate::defs::EquipSlot::Weapon).map_or(0, |id| self.item_bonus(Who::Npc(uid), id));
+        let magic = gear.item(crate::defs::EquipSlot::Weapon).map_or(0, |id| self.item_bonus(Who::of(uid), id));
         let mut bonus = if proficient { prof } else { 0 } + ability + magic + t.bonus(crate::classes::BonusTo::Attack);
         if ranged && t.styles.contains(&FightingStyle::Archery) {
             bonus += 2;
@@ -596,7 +596,7 @@ impl Game {
     /// choice): the max from its stat block (less what its contagions took), healed by as much as the max grew.
     pub(super) fn refresh_member(&mut self, uid: u32) {
         let Some(b) = self.member_block(uid) else { return };
-        let max = (b.hp - self.disease_hp_lost(Who::Npc(uid))).max(1);
+        let max = (b.hp - self.disease_hp_lost(Who::of(uid))).max(1);
         if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {
             let grew = (max - e.max_hp).max(0);
             e.max_hp = max;

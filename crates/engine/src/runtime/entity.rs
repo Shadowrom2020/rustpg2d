@@ -31,6 +31,11 @@ pub(super) struct Body {
 }
 
 impl Body {
+    /// Standing at `pos`.
+    pub(super) fn at(pos: Vec2, facing: Facing, hitbox: Vec2, speed: f32) -> Body {
+        Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0, turned: 0.0 }
+    }
+
     /// Advances the walk animation. Wrapped at a whole number of animation cycles (8 frames a
     /// second, up to 8 frames a cycle), so the timer keeps its precision in long sessions.
     pub(super) fn animate(&mut self, dt: f32) {
@@ -102,9 +107,11 @@ pub(super) struct RtEntity {
     pub(super) emote: Option<Box<emotions::Emote>>,
     /// A line it is saying (`barks.rs`).
     pub(super) bark: Option<Box<barks::Bark>>,
+    /// How it follows the party's leader (`formation.rs`).
+    pub(super) follow: formation::Following,
     pub(super) behavior: Behavior,
-    wander_timer: f32,
-    wander_dir: Vec2,
+    pub(super) wander_timer: f32,
+    pub(super) wander_dir: Vec2,
     // Combat (max_hp 0 = can't be damaged: no combatant).
     pub(super) hp: i32,
     pub(super) max_hp: i32,
@@ -140,9 +147,6 @@ pub(super) struct RtEntity {
     pub(super) act_land: Option<Vec2>,
     /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
     pub(super) npc_seat: Option<furniture::NpcSeat>,
-    /// The poison a party member coated its weapon or ammunition with (0.44: the hero's is `CharacterState::coating`).
-    /// Not saved.
-    pub(super) coating: Option<crate::srd::poisons::Coating>,
     /// A visitor from another map (its schedule brought it here).
     pub(super) visitor: Option<Box<schedule::Visitor>>,
     /// A seed growing on a farm plot.
@@ -190,8 +194,9 @@ pub(super) struct RtEntity {
     pub(super) appearance: crate::defs::Appearance,
     /// Characters: what they wear and hold, and carry (dropped when defeated).
     pub(super) things: crate::state::NpcItems,
-    /// Running status effects (not saved, like the HP).
-    pub(super) effects: Vec<crate::srd::ActiveCondition>,
+    /// Running status effects (not saved, like the HP) of who is not in the party: the hero's and a member's stand in
+    /// their record (`CharacterState::effects`). Ask `Game::effects_of` or `who_conditions`.
+    pub(super) own_effects: Vec<crate::srd::ActiveCondition>,
     /// Chasing characters: hunting, returning home, fleeing (not saved).
     pub(super) ai: ai::Ai,
     /// Knocked out in a fight: lies unconscious on 1 HP, saved as defeated (gone when the map is left before it wakes).
@@ -213,6 +218,91 @@ pub(super) struct RtEntity {
 }
 
 impl RtEntity {
+    /// An entity with nothing said about it yet but who, what and where it is ([`Game::new_rt_entity`] fills it from its
+    /// definition; the hero's is this one).
+    pub(super) fn bare(uid: u32, kind: EntityKind, body: Body) -> RtEntity {
+        RtEntity {
+            uid,
+            kind,
+            def: String::new(),
+            name: String::new(),
+            home: body.pos,
+            act_facing: body.facing,
+            active: true,
+            hidden: false,
+            solid: false,
+            low: false,
+            flat: false,
+            strike: 0.0,
+            strike_len: 0.5,
+            strike_melee: false,
+            combat_t: 0.0,
+            emote: None,
+            bark: None,
+            follow: Default::default(),
+            behavior: Behavior::Static,
+            wander_timer: 0.0,
+            wander_dir: Vec2::ZERO,
+            hp: 0,
+            max_hp: 0,
+            hostile: false,
+            carrying: String::new(),
+            faction: None,
+            faction_placed: String::new(),
+            faction_set: None,
+            invuln: 0.0,
+            last_hit: 0,
+            portrait: None,
+            changed_at: None,
+            gather: None,
+            planted: None,
+            npc_seat: None,
+            visitor: None,
+            activity: None,
+            act_pause: 0.0,
+            act_cycle: 0,
+            work_from: None,
+            act_land: None,
+            item_cd: 0.0,
+            flash: 0.0,
+            hurt: 0.0,
+            bar: 0.0,
+            bar_lag: 0.0,
+            weapon: None,
+            spawned_by: None,
+            shape: None,
+            summon: None,
+            gone: false,
+            count: 1,
+            unlocked: false,
+            obj_hp: None,
+            state: 0,
+            by_hour: false,
+            patrol: None,
+            schedule: None,
+            away: false,
+            companion: None,
+            loot: Vec::new(),
+            light: None,
+            appearance: Default::default(),
+            things: Default::default(),
+            own_effects: Vec::new(),
+            ai: ai::Ai::default(),
+            knocked_out: false,
+            wakes: None,
+            in_chasm: None,
+            fall: None,
+            rise: None,
+            corpse: None,
+            body,
+        }
+    }
+
+    /// Who it is.
+    pub(super) fn who(&self) -> Who {
+        Who::of(self.uid)
+    }
+
     /// Whether `update_entities` moves it this frame: a character that is here and active. Only
     /// such a one gets to its `move_target`; one that is away (indoors on its schedule) or
     /// inactive keeps a target it never reaches, so a cut-scene's wait for the walkers
@@ -232,7 +322,8 @@ pub(super) struct Loaded {
     /// Cells whose tiles stop shots and sight (solid tiles that aren't low; props are in
     /// `occupancy`, see [`Game::blocks_shot`]).
     pub(super) shot: Vec<bool>,
-    pub(super) entities: Vec<RtEntity>,
+    /// The hero and everybody and everything else (`who.rs`).
+    pub(super) entities: Entities,
     /// Lights of light-giving tiles (computed when the map is entered).
     pub(super) tile_lights: Vec<render::lighting::Light>,
     /// The scenery buildings' windows lit from inside at full strength: each one's light and its
@@ -340,82 +431,25 @@ impl Game {
             _ => (0, false),
         };
         let mut rt = RtEntity {
-            uid,
-            kind,
             def: def.to_string(),
             name: name.to_string(),
-            body: Body { pos, facing, hitbox, speed, moving: false, anim: 0.0, move_target: None, heading: Vec2::ZERO, step_from: pos, step_half: 0, turned: 0.0 },
-            home: pos,
             active,
-            hidden: false,
             solid,
             low,
             flat,
-            strike: 0.0,
-            strike_len: 0.5,
-            strike_melee: false,
-            combat_t: 0.0,
-            emote: None,
-            bark: None,
             behavior,
             wander_timer: rand::gen_range(0.5, 2.0),
-            wander_dir: Vec2::ZERO,
             hp: max_hp,
             max_hp,
             hostile,
-            carrying: String::new(),
             faction: if kind == EntityKind::Character { self.factions.index(&self.project.db.faction_of(def)) } else { None },
-            faction_placed: String::new(),
-            faction_set: None,
-            invuln: 0.0,
-            last_hit: 0,
-            portrait: None,
-            changed_at: None,
-            gather: None,
-            planted: None,
-            npc_seat: None,
-            coating: None,
-            visitor: None,
-            activity: None,
-            act_facing: facing,
-            act_pause: 0.0,
-            act_cycle: 0,
-            work_from: None,
-            act_land: None,
-            item_cd: 0.0,
-            flash: 0.0,
-            hurt: 0.0,
-            bar: 0.0,
-            bar_lag: 0.0,
-            weapon: None,
-            spawned_by: None,
-            shape: None,
-            summon: None,
-            gone: false,
-            count: 1,
-            unlocked: false,
-            obj_hp: None,
-            state: 0,
-            by_hour: false,
-            patrol: None,
-            schedule: None,
-            away: false,
-            companion: None,
             loot: match (kind, self.project.db.character(def)) {
                 (EntityKind::Character, Some(d)) => d.loot.clone(),
                 _ => Vec::new(),
             },
-            light: None,
             appearance: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| d.appearance.clone()).unwrap_or_default(),
             things: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| crate::state::NpcItems { equipment: d.equipment.clone(), inventory: d.inventory.clone() }).unwrap_or_default(),
-            effects: Vec::new(),
-            ai: ai::Ai::default(),
-            knocked_out: false,
-            wakes: None,
-            in_chasm: None,
-            fall: None,
-            rise: None,
-            corpse: None,
+            ..RtEntity::bare(uid, kind, Body::at(pos, facing, hitbox, speed))
         };
         rt.weapon = self.weapon_in(&rt.things.equipment);
         rt
@@ -765,7 +799,7 @@ impl Game {
             let (home, body, uid) = (e.home, e.body.clone(), e.uid);
             let next = body.pos + delta;
             let within = next.distance(home) <= radius * ts || next.distance(home) < body.pos.distance(home);
-            let new_pos = if within { self.try_move(&body, delta, Mover::Npc(uid), true) } else { body.pos };
+            let new_pos = if within { self.try_move(&body, delta, Mover::itself(crate::character::Who::of(uid)), true) } else { body.pos };
             let e = &mut self.loaded.entities[i];
             if new_pos == e.body.pos {
                 e.wander_dir = Vec2::ZERO; // bumped into something

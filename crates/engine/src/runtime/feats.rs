@@ -54,7 +54,7 @@ impl Game {
             .iter()
             .filter(|e| e.companion.is_some())
             .filter_map(|e| {
-                let v = ids(self.who_feats(super::turns::Who::Npc(e.uid)));
+                let v = ids(self.who_feats(e.who()));
                 (!v.is_empty()).then(|| format!("{}={v}", if e.name.is_empty() { &e.def } else { &e.name }))
             })
             .collect();

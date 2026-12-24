@@ -93,12 +93,12 @@ impl Game {
         // (Aura of Protection: a paladin's CHA on the saves of allies near it.)
         // (Bless / Bane on saves: a die, counted like the aura.)
         // (A party member's magic items on saves: the hero's are in its training.)
-        let items = if save && who != Who::Player { self.bonus_of(who, crate::classes::BonusTo::Saves) } else { 0 };
+        let items = if save && who != Who::HERO { self.bonus_of(who, crate::classes::BonusTo::Saves) } else { 0 };
         let aura = if save { self.aura_bonus(who) + self.buff_roll(who, false) + items } else { 0 };
         let mut rec = self.who_check_once(who, what, dc, save, aura, extra)?;
         // (A party member's Heroic Inspiration: its failed check or save is rolled again, 0.44; the hero's is in
         // `WorldState::check`.)
-        if who != Who::Player && rec.success == Some(false) && self.holds_inspiration(who) && self.spend_heroic(who) {
+        if who != Who::HERO && rec.success == Some(false) && self.holds_inspiration(who) && self.spend_heroic(who) {
             rec = self.who_check_once(who, what, dc, save, aura, extra)?;
             rec.label = format!("{} ({})", rec.label, crate::state::HEROIC_REROLL);
         }
@@ -109,7 +109,7 @@ impl Game {
                 return Some(r);
             }
             // (Legendary Resistance: a monster's failed save becomes a success.)
-            if rec.success == Some(false) && who != Who::Player && self.legendary_resist(who) {
+            if rec.success == Some(false) && who != Who::HERO && self.legendary_resist(who) {
                 rec.success = Some(true);
             }
         }
@@ -123,7 +123,7 @@ impl Game {
         // (Dodge: DEX saves with advantage, SRD 5.2.1.)
         let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.dodge_holds(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
         let class_mode = class_mode.combine(extra);
-        if who == Who::Player {
+        if who == Who::HERO {
             let mut rec = self.world.check(what, dc - aura, class_mode, save)?;
             if aura != 0 {
                 (rec.modifier, rec.total, rec.dc) = (rec.modifier + aura as i64, rec.total + aura as i64, dc);
@@ -187,7 +187,7 @@ impl Game {
                     return None;
                 }
                 let cha = match f.who {
-                    Who::Player => self.world.abilities.modifier(crate::srd::Ability::Cha),
+                    Who::HERO => self.world.abilities.modifier(crate::srd::Ability::Cha),
                     w => self.who_block(w).map_or(0, |b| b.abilities.modifier(crate::srd::Ability::Cha)),
                 };
                 Some(cha.max(1))
@@ -375,8 +375,8 @@ impl Game {
     /// moving, SRD 5.2.1: −5 running, +5 sneaking).
     pub(in crate::runtime) fn passive_of(&self, who: Who) -> i32 {
         let pace = match self.world.training.pace.mode("perception") {
-            Some(Mode::Disadvantage) if who == Who::Player => -5,
-            Some(Mode::Advantage) if who == Who::Player => 5,
+            Some(Mode::Disadvantage) if who == Who::HERO => -5,
+            Some(Mode::Advantage) if who == Who::HERO => 5,
             _ => 0,
         };
         10 + self.check_bonus(who, "perception") as i32 + pace
@@ -392,7 +392,7 @@ impl Game {
         // The hero struck without sneaking: who hadn't noticed them is surprised (no roll).
         if struck && !self.sneaking() {
             let unnoticed = c.unnoticed.clone();
-            let surprised: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Enemy && matches!(f.who, Who::Npc(u) if unnoticed.contains(&u))).map(|f| f.who).collect();
+            let surprised: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Enemy && f.who.npc().is_some_and(|u| unnoticed.contains(&u))).map(|f| f.who).collect();
             if surprised.is_empty() {
                 return;
             }
@@ -409,7 +409,7 @@ impl Game {
         let (hiders, seekers): (Vec<Who>, Vec<Who>) = if struck && self.sneaking() {
             (c.order.iter().filter(|f| f.side == Side::Party).map(|f| f.who).collect(), c.order.iter().filter(|f| f.side == Side::Enemy).map(|f| f.who).collect())
         } else if ambush {
-            let unseen: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Enemy).map(|f| f.who).filter(|w| self.cover(Who::Player, *w) == super::Cover::Total).collect();
+            let unseen: Vec<Who> = c.order.iter().filter(|f| f.side == Side::Enemy).map(|f| f.who).filter(|w| self.cover(Who::HERO, *w) == super::Cover::Total).collect();
             (unseen, c.order.iter().filter(|f| f.side == Side::Party).map(|f| f.who).collect())
         } else {
             return;
@@ -424,7 +424,7 @@ impl Game {
         let rolls: Vec<(Who, i32)> = hiders
             .iter()
             .map(|w| match (w, kept) {
-                (Who::Player, Some(r)) => (*w, r),
+                (&Who::HERO, Some(r)) => (*w, r),
                 _ => {
                     n += 1;
                     (*w, self.who_check(*w, "stealth", 0, false).map_or(0, |r| r.total as i32))
@@ -451,7 +451,7 @@ impl Game {
         if let Some(c) = &mut self.fight {
             for f in c.order.iter_mut() {
                 f.surprised = surprised.contains(&f.who);
-                if unseen && f.who == Who::Player {
+                if unseen && f.who == Who::HERO {
                     f.hidden = true;
                     f.hide_total = kept.unwrap_or(0);
                 }
@@ -673,7 +673,7 @@ impl Game {
     /// A saving throw's modifier for `who` (`dex`), without rolling.
     pub(super) fn save_bonus(&self, who: Who, ability: &str) -> i64 {
         let Some(spec) = crate::srd::Spec::parse(ability, true) else { return 0 };
-        if who == Who::Player {
+        if who == Who::HERO {
             return spec.modifier(&self.world.roller());
         }
         let Some(block) = self.who_block(who) else { return 0 };
@@ -684,8 +684,8 @@ impl Game {
     /// Whether `who` has a hand free to grapple with: nothing in its left hand, or nothing in its right.
     pub(super) fn has_free_hand(&self, who: Who) -> bool {
         let right = match who {
-            Who::Player => self.world.hero.shape.is_none(),
-            Who::Npc(_) => self.member_shape(who).is_none(),
+            Who::HERO => self.world.hero.shape.is_none(),
+            _ => self.member_shape(who).is_none(),
         } && self.worn(who, crate::defs::EquipSlot::Weapon).is_some();
         self.offhand_item(who).is_none() || !right
     }
@@ -711,7 +711,7 @@ impl Game {
         }
         let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(to, n), n) } else { feet_spot(to, self.ts()) };
         match self.who_index(target) {
-            None => self.player.pos = p,
+            None => self.player_mut().pos = p,
             Some(i) => {
                 self.loaded.entities[i].body.pos = p;
                 self.occupy(i);
@@ -723,7 +723,7 @@ impl Game {
     /// A check's modifier for `who` (`athletics`: its STR and proficiency), without rolling.
     pub(in crate::runtime) fn check_bonus(&self, who: Who, what: &str) -> i64 {
         let Some(spec) = crate::srd::Spec::parse(what, false) else { return 0 };
-        if who == Who::Player {
+        if who == Who::HERO {
             return spec.modifier(&self.world.roller());
         }
         let Some(block) = self.who_block(who) else { return 0 };
@@ -744,7 +744,7 @@ impl Game {
     /// The size of a combatant: the hero's race's, a stat block's (Medium when unknown).
     pub(super) fn who_size(&self, who: Who) -> crate::srd::Size {
         match who {
-            Who::Player if self.world.hero.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
+            Who::HERO if self.world.hero.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
             w => self.who_block(w).map_or(crate::srd::Size::Medium, |b| b.size),
         }
     }
@@ -800,8 +800,7 @@ impl Game {
     /// bag) makes it stable (a use spent), else a Medicine check (DC 10) does on a success.
     fn first_aid(&mut self, who: Who, target: Who) {
         let name = self.who_name(who);
-        let member = who != Who::Player && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.is_some());
-        if who == Who::Player || member {
+        if self.in_party(who) {
             let kit = self.bag_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.srd == "healers-kit" && d.max_charges() > 0) && self.charges_left(who, id).unwrap_or(0) > 0);
             if let Some(kit) = kit {
                 if self.spend_charges(who, &kit, 1).is_ok() {
@@ -832,7 +831,7 @@ impl Game {
     /// holds is put on in its window, not used.
     pub(in crate::runtime) fn member_use_item(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
         let c = self.fight.as_ref().ok_or("No fight")?;
-        if who == Who::Player || c.current().who != who || c.current().ai {
+        if who == Who::HERO || c.current().who != who || c.current().ai {
             return Err("Not your turn");
         }
         let (action, bonus) = (c.turn.action, c.turn.bonus);
@@ -886,8 +885,8 @@ impl Game {
         let what = crate::lang::tr(&d.name);
         let line = crate::lang::tr_ui(if drunk { "{} drinks {}." } else { "{} uses {}." }).replacen("{}", &self.who_name(who), 1).replacen("{}", &what, 1);
         self.fight_log(line);
-        if let Who::Npc(uid) = who {
-            self.animate_on(&d.use_anim, crate::runtime::animations::AnimTarget::Npc(uid));
+        if let Some(uid) = who.npc() {
+            self.animate_on(&d.use_anim, Who::of(uid));
         }
         self.potion_on(item, who, who);
         Ok(())
@@ -963,19 +962,12 @@ impl Game {
             self.bag_take(giver, item, 1);
         }
         self.use_magic_item_by(item, giver, target);
-        let owner = match target {
-            Who::Player => None,
-            Who::Npc(uid) => Some(uid),
-        };
+        let owner = target.npc();
         let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string()));
         for (a, _) in actions {
             let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
             // (What its triggers give or take: the giver's bag, when a member gives it, 0.44.)
-            let subject = match giver {
-                Who::Npc(uid) => crate::events::runner::Subject::Member(uid),
-                Who::Player => crate::events::runner::Subject::Hero,
-            };
-            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, subject, ..Default::default() });
+            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, subject: Some(giver), ..Default::default() });
         }
     }
 
@@ -995,14 +987,14 @@ impl Game {
             return true;
         }
         match who {
-            Who::Player => {
+            Who::HERO => {
                 let Some(r) = self.attack_weapon().ranged else { return true };
                 if r.ammo.is_empty() {
                     return true;
                 }
                 self.spend_ammo(who, &r.ammo)
             }
-            Who::Npc(_) => match self.member_ammo_kind(who) {
+            _ => match self.member_ammo_kind(who) {
                 Some(ammo) => self.spend_ammo(who, &ammo),
                 None => true,
             },
@@ -1030,18 +1022,19 @@ impl Game {
     /// The item in `who`'s left hand (a shield, a light, a second weapon).
     pub(in crate::runtime) fn offhand_item(&self, who: Who) -> Option<String> {
         let slot = crate::defs::EquipSlot::Offhand;
-        match who {
-            Who::Player if self.world.hero.shape.is_some() => None,
-            Who::Npc(_) if self.member_shape(who).is_some() || self.who_index(who).is_none_or(|i| self.loaded.entities[i].shape.is_some()) => None,
-            _ => self.worn(who, slot).map(str::to_string),
+        // (A beast's shape holds nothing: a Wild Shape stands in the record, another's shape on its entity.)
+        let shaped = self.sheet(who).is_some_and(|s| s.shape.is_some()) || self.loaded.entities.who(who).is_none_or(|e| e.shape.is_some());
+        if shaped {
+            return None;
         }
+        self.worn(who, slot).map(str::to_string)
     }
 
     /// The hero used an item from the inventory during a fight: on their own turn it takes the
     /// action (`Err` = not now).
     pub(in crate::runtime) fn fight_item_use(&mut self) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Ok(()) };
-        if c.current().who != Who::Player || c.current().ai {
+        if c.current().who != Who::HERO || c.current().ai {
             return Err("Not your turn");
         }
         if c.turn.action {
@@ -1054,7 +1047,7 @@ impl Game {
     /// The hero used an item that takes a Bonus Action during a fight (an injury poison applied,
     /// SRD 5.2.1): on their own turn it takes the bonus action (`Err` = not now).
     pub(in crate::runtime) fn fight_bonus_item_use(&mut self) -> Result<(), &'static str> {
-        self.fight_bonus_item_use_by(Who::Player)
+        self.fight_bonus_item_use_by(Who::HERO)
     }
 
     /// [`Self::fight_bonus_item_use`] of `who` (the hero, a party member on its turn the player plays).

@@ -55,12 +55,12 @@ impl Game {
             return true;
         }
         let ts = self.ts();
-        let (dx, dy) = self.player.facing.dir();
-        let tile = self.tile_of(self.player.pos + vec2(dx, dy) * ts * 0.9);
+        let (dx, dy) = self.player().facing.dir();
+        let tile = self.tile_of(self.player().pos + vec2(dx, dy) * ts * 0.9);
         let mut pos = self.tile_spot(tile);
         // Furniture wider (or deeper) than a tile reaches away from the player, not over them.
         let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true));
-        pos += match self.player.facing {
+        pos += match self.player().facing {
             Facing::Right => vec2((r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Left => vec2(-(r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Down => vec2(0.0, (r.h - ts).max(0.0)),
@@ -117,7 +117,7 @@ impl Game {
         if rt.flat {
             return !others.into_iter().any(|e| self.footprint(e).overlaps(&r));
         }
-        let player = Rect::new(self.player.pos.x - self.player.hitbox.x / 2.0, self.player.pos.y - self.player.hitbox.y, self.player.hitbox.x, self.player.hitbox.y);
+        let player = Rect::new(self.player().pos.x - self.player().hitbox.x / 2.0, self.player().pos.y - self.player().hitbox.y, self.player().hitbox.x, self.player().hitbox.y);
         !r.overlaps(&player) && !others.into_iter().any(|e| e.body.rect().overlaps(&r))
     }
 

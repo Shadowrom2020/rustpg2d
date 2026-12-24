@@ -29,7 +29,7 @@ impl Game {
         }
         let limits = self.project.db.stack_limits();
         // (A save whose backpack's slots hold items keeps them: the size never drops items.)
-        let cap = self.bag_size(turns::Who::Player);
+        let cap = self.bag_size(who::Who::HERO);
         self.world.hero.inventory.resize(cap);
         self.world.hero.inventory.set_limits(limits.clone());
         for c in &mut self.world.companions {
@@ -40,7 +40,7 @@ impl Game {
         }
         self.dress_player();
         // (A player definition may start with a backpack on.)
-        let cap = self.bag_size(turns::Who::Player);
+        let cap = self.bag_size(who::Who::HERO);
         self.world.hero.inventory.resize(cap);
         // A new game is the player character's race (the creator may choose another).
         let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();
@@ -88,9 +88,9 @@ impl Game {
         self.persist_patrols();
         self.world.current_map = self.loaded.map.name.clone();
         // On furniture, the spot it was used from (the furniture itself is solid).
-        let pos = self.seat.as_ref().map_or(self.player.pos, |s| s.back);
+        let pos = self.seat.as_ref().map_or(self.player().pos, |s| s.back);
         self.world.player_pos = (pos.x, pos.y);
-        self.world.player_facing = self.player.facing;
+        self.world.player_facing = self.player().facing;
         self.sync_spawners();
         self.road_sync();
     }
@@ -232,7 +232,7 @@ impl Game {
     /// Takes a loaded save's world over (a save, or `--load` at the start): the hero's derived
     /// state follows.
     pub(super) fn adopt_world(&mut self, world: WorldState) {
-        self.player.facing = world.player_facing;
+        self.player_mut().facing = world.player_facing;
         self.world = world;
         self.prepare_world();
         // (What the class adds to checks isn't saved: it follows from the class.)
@@ -271,6 +271,7 @@ impl Game {
         self.autosave_pending = false;
         self.clock_seen = None;
         self.combat.reset();
+        self.loaded.entities.hero.invuln = 0.0;
         // Rebuild the map from scratch so entity states from the save apply.
         self.cache.clear();
         self.cache.push_back(fresh);

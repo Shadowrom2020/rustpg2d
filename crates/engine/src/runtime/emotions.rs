@@ -7,6 +7,7 @@
 
 use gfx::prelude::*;
 
+use super::who::Who;
 use super::Game;
 use crate::defs::TextureKind;
 
@@ -49,13 +50,6 @@ impl Emote {
     }
 }
 
-/// Who shows an emotion.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Who {
-    Player,
-    Entity(usize),
-}
-
 impl Game {
     /// The animation of emotion `name` (a tag of an *Emotions* sheet; case doesn't matter).
     fn find_emotion(&self, name: &str) -> Option<(String, u32, u32, f32)> {
@@ -69,23 +63,23 @@ impl Game {
     pub(super) fn emote_target(&self, target: &str, owner: Option<u32>) -> Option<Who> {
         let t = target.trim();
         if t.eq_ignore_ascii_case("player") || (!self.world.player_name.is_empty() && t == self.world.player_name) {
-            return Some(Who::Player);
+            return Some(Who::HERO);
         }
         if let Some(uid) = t.strip_prefix("{uid:").and_then(|s| s.strip_suffix('}')).and_then(|s| s.parse::<u32>().ok()) {
-            return self.loaded.entities.iter().position(|e| e.uid == uid).map(Who::Entity);
+            return self.loaded.entities.iter().find(|e| e.uid == uid).map(|e| e.who());
         }
         if let Some(i) = self.entity_index(t, owner) {
-            return Some(Who::Entity(i));
+            return Some(self.loaded.entities[i].who());
         }
         let db = &self.project.db;
-        let near = |i: &usize| self.loaded.entities[*i].body.pos.distance(self.player.pos);
+        let near = |i: &usize| self.loaded.entities[*i].body.pos.distance(self.player().pos);
         (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
                 e.active && db.character(&e.def).is_some_and(|d| d.name.eq_ignore_ascii_case(t))
             })
             .min_by(|a, b| near(a).total_cmp(&near(b)))
-            .map(Who::Entity)
+            .map(|i| self.loaded.entities[i].who())
     }
 
     /// Shows emotion `name` over `who`: `seconds` 0 = the default, below 0 = until cleared.
@@ -97,17 +91,15 @@ impl Game {
         };
         let seconds = if seconds < 0.0 { None } else if seconds == 0.0 { Some(DEFAULT_SECONDS) } else { Some(seconds) };
         let e = Emote { name: name.trim().to_lowercase(), texture: sheet, first, last, fps, t: 0.0, seconds };
-        match who {
-            Who::Player => self.player_emote = Some(e),
-            Who::Entity(i) => self.loaded.entities[i].emote = Some(Box::new(e)),
+        if let Some(it) = self.loaded.entities.who_mut(who) {
+            it.emote = Some(Box::new(e));
         }
         true
     }
 
     pub(super) fn clear_emote(&mut self, who: Who) {
-        match who {
-            Who::Player => self.player_emote = None,
-            Who::Entity(i) => self.loaded.entities[i].emote = None,
+        if let Some(e) = self.loaded.entities.who_mut(who) {
+            e.emote = None;
         }
     }
 
@@ -117,20 +109,11 @@ impl Game {
         if !self.project.config.auto_emotions || self.loaded.entities[i].emote.is_some() || self.find_emotion(name).is_none() {
             return;
         }
-        self.start_emote(Who::Entity(i), name, AUTO_SECONDS);
+        self.start_emote(self.loaded.entities[i].who(), name, AUTO_SECONDS);
     }
 
     pub(super) fn update_emotes(&mut self, dt: f32) {
-        let tick = |e: &mut Option<Emote>| {
-            if let Some(m) = e {
-                m.t += dt;
-                if m.seconds.is_some_and(|s| m.t >= s) {
-                    *e = None;
-                }
-            }
-        };
-        tick(&mut self.player_emote);
-        for ent in &mut self.loaded.entities {
+        for ent in self.loaded.entities.everyone_mut() {
             if let Some(m) = &mut ent.emote {
                 m.t += dt;
                 if m.seconds.is_some_and(|s| m.t >= s) {
@@ -150,10 +133,10 @@ impl Game {
             let at = feet - vec2(0.0, height + 9.0 * u + bob);
             self.upright(feet, || self.assets.draw_frame_scaled(&m.texture, frame, at, 0.0, m.scale(), Color::new(1.0, 1.0, 1.0, m.alpha())));
         };
-        if let Some(m) = &self.player_emote {
+        if let Some(m) = &self.loaded.entities.hero.emote {
             if !self.on_title() {
                 let h = self.player_appearance().map_or(48.0, |a| self.character_frame_size(&a).1);
-                draw(m, self.player.pos, h);
+                draw(m, self.player().pos, h);
             }
         }
         // Sleepers (lying on furniture at night; a sick child resting by day doesn't snore) snore by themselves.
@@ -177,8 +160,6 @@ impl Game {
 
     /// `emotes=` for `status`: who:emotion.
     pub(super) fn emotes_status(&self) -> Vec<String> {
-        let mut out: Vec<String> = self.player_emote.iter().map(|m| format!("player:{}", m.name)).collect();
-        out.extend(self.loaded.entities.iter().filter_map(|e| e.emote.as_ref().map(|m| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, m.name))));
-        out
+        self.loaded.entities.everyone().filter_map(|e| e.emote.as_ref().map(|m| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, m.name))).collect()
     }
 }

@@ -139,7 +139,7 @@ impl Game {
     /// Whether the player decides `who`'s reactions (when asked at all): the hero, or a party member the player plays
     /// (0.44; not a summoned creature, nor one whose turns autoplay's `turn ai NAME on` gave to the AI, the hero's too).
     fn players_reactor(&self, who: Who) -> bool {
-        (who == Who::Player && !self.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
+        (who == Who::HERO && !self.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
     }
 
     /// `who` can react now: its reaction unused, standing, able to act.
@@ -220,7 +220,7 @@ impl Game {
         if !natural && roll.total < roll.ac + 5 && self.reaction_slot(target, "shield").is_some() {
             options.push(ReactChoice::Shield);
         }
-        let parry = if target == Who::Player { 0 } else { self.who_block(target).map_or(0, |b| b.parry()) };
+        let parry = if target == Who::HERO { 0 } else { self.who_block(target).map_or(0, |b| b.parry()) };
         if parry > 0 && !spec.ranged && !spec.spell && !natural && roll.total < roll.ac + parry && self.can_see(target, who) {
             options.push(ReactChoice::Parry);
         }
@@ -519,7 +519,7 @@ impl Game {
     /// The Reaction window's title: "Reaction", with the party member's name when it isn't the hero's (0.44).
     pub(in crate::runtime) fn reaction_title(&self) -> String {
         match self.reactor() {
-            Some(w @ Who::Npc(_)) => tr_ui("Reaction: {}").replacen("{}", &self.who_name(w), 1),
+            Some(w) if !w.is_hero() => tr_ui("Reaction: {}").replacen("{}", &self.who_name(w), 1),
             _ => tr_ui("Reaction").into_owned(),
         }
     }
@@ -530,7 +530,7 @@ impl Game {
         let Some(p) = self.fight.as_ref().and_then(|c| c.pending_react.as_ref()) else { return "-".into() };
         let rows = p.options.iter().map(|c| c.id()).chain(["pass"]).collect::<Vec<_>>().join("|");
         match self.reactor() {
-            Some(w @ Who::Npc(_)) => format!("{rows}@{}", self.who_key(w)),
+            Some(w) if !w.is_hero() => format!("{rows}@{}", self.who_key(w)),
             _ => rows,
         }
     }

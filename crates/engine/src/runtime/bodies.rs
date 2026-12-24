@@ -101,14 +101,14 @@ pub(super) fn body_alpha(t: f32, len: f32, stays: bool) -> f32 {
 /// Whether a placed character lies on the ground now (still in the game, not defeated): a downed
 /// companion, prone or unconscious ([`laid`]), or down at 0 hit points in a fight (a troll
 /// regenerating, a character rolling death saves).
-fn down(e: &RtEntity) -> bool {
-    e.active && e.kind == EntityKind::Character && (laid(e) || (e.max_hp > 0 && e.hp <= 0))
+fn down(e: &RtEntity, effects: &[crate::srd::ActiveCondition]) -> bool {
+    e.active && e.kind == EntityKind::Character && (laid(e, effects) || (e.max_hp > 0 && e.hp <= 0))
 }
 
 /// Whether a character lies on the ground whatever its model: a downed companion, prone or
 /// unconscious (without a `die` clip: its standing pose on its side; one only down at 0 HP stands).
-fn laid(e: &RtEntity) -> bool {
-    e.companion.as_ref().is_some_and(|l| l.down.is_some()) || (!e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying)
+fn laid(e: &RtEntity, effects: &[crate::srd::ActiveCondition]) -> bool {
+    e.companion.as_ref().is_some_and(|l| l.down.is_some()) || (!effects.is_empty() && crate::srd::conditions::rules(effects).lying)
 }
 
 /// What a fallen figure has on: what it wears, and in its hands what it still holds (`holds`: lying prone, awake),
@@ -158,7 +158,7 @@ impl Game {
             // (Held standing until the blow that fells it lands, `shown.rs`: its fall starts then.)
             let dt = if self.held_figure(e) { 0.0 } else { dt };
             let (old, len) = (e.fall, self.die_len(&e.appearance));
-            let fall = match (e.fall, e.active, down(e)) {
+            let fall = match (e.fall, e.active, down(e, self.effects_of(e))) {
                 (None, true, true) => Some(Fall::default()),
                 (Some(_), true, false) => None,
                 (Some(f), true, true) => Some(Fall { t: f.t + dt, ..f }),
@@ -179,15 +179,15 @@ impl Game {
             e.fall = fall;
         }
         // (Standing up: the fall played back, `RISE_TIME`.)
-        self.player_rise = self.player_rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
-        let dt = if self.held(super::turns::Who::Player) { 0.0 } else { dt * self.hero_fall_speed() };
-        self.player_fall = match (self.player_fall, self.player_down()) {
+        self.loaded.entities.hero.rise = self.loaded.entities.hero.rise.map(|(t, from)| (t + dt, from)).filter(|(t, _)| *t < RISE_TIME);
+        let dt = if self.held(super::who::Who::HERO) { 0.0 } else { dt * self.hero_fall_speed() };
+        self.loaded.entities.hero.fall = match (self.loaded.entities.hero.fall, self.player_down()) {
             (None, true) => Some(Fall::default()),
             (Some(f), true) => Some(Fall { t: f.t + dt, ..f }),
             (Some(f), false) => {
                 // (Up again: from as far as the fall had come.)
                 let len = self.player_appearance().and_then(|a| self.die_len(&a));
-                self.player_rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
+                self.loaded.entities.hero.rise = len.map(|l| (0.0, (f.t / l.max(1e-3)).min(1.0))).filter(|(_, from)| *from > 0.0);
                 None
             }
             (None, false) => None,
@@ -197,21 +197,24 @@ impl Game {
     /// Who lies on the ground when a map is entered or a save loaded lies already (no fall
     /// played again).
     pub(super) fn settle_bodies(&mut self) {
-        for e in &mut self.loaded.entities {
-            e.fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(e).then(Fall::lying) };
+        for i in 0..self.loaded.entities.len() {
+            let e = &self.loaded.entities[i];
+            let fall = if e.corpse.is_some() { Some(Fall { stays: true, ..Fall::lying() }) } else { down(e, self.effects_of(e)).then(Fall::lying) };
+            let e = &mut self.loaded.entities[i];
+            e.fall = fall;
             e.rise = None;
         }
-        self.player_fall = self.player_down().then(Fall::lying);
-        self.player_rise = None;
+        self.loaded.entities.hero.fall = self.player_down().then(Fall::lying);
+        self.loaded.entities.hero.rise = None;
     }
 
     /// The seconds into the hero's `die` clip to draw them at: falling or lying, or standing up again (the clip played
     /// back from as far as the fall had come); None when they stand.
     pub(super) fn player_fall_t(&self) -> Option<f32> {
-        if let Some(f) = self.player_fall {
+        if let Some(f) = self.loaded.entities.hero.fall {
             return Some(f.t);
         }
-        let (t, from) = self.player_rise?;
+        let (t, from) = self.loaded.entities.hero.rise?;
         let len = self.player_appearance().and_then(|a| self.die_len(&a))?;
         Some(rise_time(t, from, len))
     }
@@ -237,7 +240,7 @@ impl Game {
     pub(super) fn fight_wait(&self) -> f32 {
         let entities = self.loaded.entities.iter().filter_map(|e| e.fall.map(|f| (f.t, self.die_len(&e.appearance))));
         // (The hero knocked prone or unconscious: their fall is seen to its end before the next turn.)
-        let hero = match self.player_fall.filter(|_| self.game_over.is_none()) {
+        let hero = match self.loaded.entities.hero.fall.filter(|_| self.game_over.is_none()) {
             Some(f) => wait_left(f.t, self.player_appearance().and_then(|a| self.die_len(&a)), f32::MAX) / self.hero_fall_speed(),
             None => 0.0,
         };
@@ -250,7 +253,7 @@ impl Game {
     /// The hero defeated: the game-over screen waits for the rest of the hero's fall, at most
     /// [`GAME_OVER_WAIT`] from its start (seconds; 0 without a `die` clip or lying already).
     pub(super) fn game_over_wait(&mut self) -> f32 {
-        let fall = *self.player_fall.get_or_insert_with(Fall::default);
+        let fall = *self.loaded.entities.hero.fall.get_or_insert_with(Fall::default);
         wait_left(fall.t, self.player_appearance().and_then(|a| self.die_len(&a)), GAME_OVER_WAIT)
     }
 
@@ -315,16 +318,16 @@ impl Game {
             }
         };
         let mut out: Vec<String> = Vec::new();
-        if let (Some(f), Some(a)) = (self.player_fall, self.player_appearance()) {
+        if let (Some(f), Some(a)) = (self.loaded.entities.hero.fall, self.player_appearance()) {
             let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
             out.push(format!("player:{}", state(f, self.die_len(&a), self.game_over.is_some(), lying)));
-        } else if let Some((t, _)) = self.player_rise {
+        } else if let Some((t, _)) = self.loaded.entities.hero.rise {
             out.push(format!("player:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
         }
         for e in self.loaded.entities.iter() {
             let who = if e.name.is_empty() { &e.def } else { &e.name };
             if let Some(f) = e.fall {
-                out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(e) || e.corpse.is_some())));
+                out.push(format!("{who}:{}", state(f, self.die_len(&e.appearance), !e.active, laid(e, self.effects_of(e)) || e.corpse.is_some())));
             } else if let Some((t, _)) = e.rise.filter(|_| e.active) {
                 out.push(format!("{who}:rising@{}", (t / RISE_TIME * 100.0).min(100.0) as u32));
             }

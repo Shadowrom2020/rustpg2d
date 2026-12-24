@@ -103,7 +103,7 @@ impl Game {
             .entities
             .iter()
             .filter(|e| e.active && named(e))
-            .min_by(|a, b| a.body.pos.distance(self.player.pos).total_cmp(&b.body.pos.distance(self.player.pos)));
+            .min_by(|a, b| a.body.pos.distance(self.player().pos).total_cmp(&b.body.pos.distance(self.player().pos)));
         if let Some(e) = near {
             return Some(Speaker::Entity(e.uid));
         }

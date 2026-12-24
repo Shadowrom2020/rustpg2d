@@ -111,7 +111,7 @@ impl Game {
     /// proficiencies; with its entity index. None: the hero crafts (the world itself).
     fn crafter_view(&self) -> Option<(usize, crate::state::WorldState)> {
         let i = self.crafter_index()?;
-        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         let proficiencies = self.who_block(who).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
         let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
         Some((i, view))
@@ -141,7 +141,7 @@ impl Game {
             view.take_item(&s.item, s.count);
         }
         view.give_item(&result, count);
-        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         *self.sheet_mut(who)? = view.hero;
         self.things_changed(who);
         // (A scroll it made: its spell learnt, as from one it is given.)
@@ -276,7 +276,7 @@ impl Game {
         let (station, _) = self.crafting.open.as_ref()?;
         let ids: Vec<String> = self.crafting_recipes().iter().map(|r| if self.recipe_missing(r).is_none() { r.id.clone() } else { format!("{}(missing)", r.id) }).collect();
         let msg = self.crafting.msg.as_ref().map_or("", |m| m.0.as_str());
-        let by = self.crafter_index().map_or_else(|| "player".to_string(), |i| self.who_key(super::turns::Who::Npc(self.loaded.entities[i].uid)));
+        let by = self.crafter_index().map_or_else(|| "player".to_string(), |i| self.who_key(self.loaded.entities[i].who()));
         Some(format!("{station} [{}] sel={} msg={msg:?} by={by}", ids.join(" "), self.crafting.list.sel))
     }
 
@@ -296,10 +296,7 @@ impl Game {
             self.crafting.open = Some(open);
             self.crafting.prop = self.crafting.pending_prop.take();
             // (Whoever opened it crafts, from its own bag: the one who acts.)
-            self.crafting.who = match self.actor() {
-                super::turns::Who::Npc(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
-                _ => None,
-            };
+            self.crafting.who = self.actor().npc().filter(|m| self.in_party(super::who::Who::of(*m)));
             self.crafting.list = Default::default();
             self.crafting.msg = None;
             self.audio.play(&self.project.config.sfx.open_container);

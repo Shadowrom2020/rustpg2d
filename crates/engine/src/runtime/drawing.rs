@@ -179,12 +179,12 @@ impl Game {
     fn block_cuts(&self, items: &[(Drawn, Vec2, render::iso::Footprint)]) -> Vec<bool> {
         let mut watched = Vec::new();
         if !self.on_title() {
-            watched.push(self.player.pos);
+            watched.push(self.player().pos);
             // (A member walked alone: the walls before it are cut too, `walking.rs`.)
             if let Some(i) = self.walked() {
                 watched.push(self.loaded.entities[i].body.pos);
             }
-            if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != turns::Who::Player) {
+            if let Some(who) = self.fight.as_ref().and_then(|f| f.order.get(f.current)).map(|f| f.who).filter(|w| *w != who::Who::HERO) {
                 watched.push(self.who_pos(who));
             }
         }
@@ -472,7 +472,7 @@ impl Game {
             items.push((Drawn::Entity(i), p, self.entity_print(i)));
         }
         if !self.photo.hide_player || !self.photo_on() {
-            let p = self.player.pos;
+            let p = self.player().pos;
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
         // (What flies: in depth order by the ground point under it.)
@@ -530,7 +530,7 @@ impl Game {
         let share = render::scene3d::contact_share();
         for (drawn, _, _) in items.iter() {
             let (pos, hitbox) = match *drawn {
-                Drawn::Player if !self.on_title() => (self.player.pos, self.player.hitbox),
+                Drawn::Player if !self.on_title() => (self.player().pos, self.player().hitbox),
                 Drawn::Entity(i) if self.loaded.entities[i].kind == EntityKind::Character => (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.hitbox),
                 _ => continue,
             };
@@ -687,7 +687,7 @@ impl Game {
                 }
             };
             // A walker jumping on a move route: drawn higher (the camera shifted for it alone).
-            let hop = self.route_hop(idx.map_or(routes::Walker::Player, |i| self.entity_walker(i)));
+            let hop = self.route_hop(idx.map_or(crate::character::Who::HERO, |i| self.loaded.entities[i].who()));
             if hop > 0.0 {
                 set_camera(&Camera2D { target: base.target + vec2(0.0, hop), ..base });
             }
@@ -696,7 +696,7 @@ impl Game {
                 None => {
                     // Blink while invulnerable after being hit (not falling, nor while a menu holds
                     // the world: it would hold the hero unseen).
-                    if self.combat.ran && self.combat.invuln > 0.0 && (self.combat.invuln * 12.0) as i32 % 2 == 0 && self.player_fall.is_none() {
+                    if self.combat.ran && self.loaded.entities.hero.invuln > 0.0 && (self.loaded.entities.hero.invuln * 12.0) as i32 % 2 == 0 && self.loaded.entities.hero.fall.is_none() {
                         continue;
                     }
                     // (The hero's cloth swings on from frame to frame.)
@@ -710,21 +710,21 @@ impl Game {
                     let lying = !self.world.hero.effects.is_empty() && crate::srd::conditions::rules(&self.world.hero.effects).lying;
                     // (Held standing until the blow that fells the hero lands: `shown.rs`; prone, they keep hold of what is in their hands.)
                     let holds = self.game_over.is_none() && bodies::holds_lying(&self.world.hero.effects, self.hp());
-                    let held = self.held(turns::Who::Player);
+                    let held = self.held(who::Who::HERO);
                     // (Standing up again: the fall played back, `bodies.rs`.)
-                    let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player.facing, t, self.player.pos, tint, lying));
-                    let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, tint));
+                    let fallen = |a: &crate::defs::Appearance| !held && self.player_fall_t().is_some_and(|t| self.draw_fallen(a, gear.clone(), holds, self.player().facing, t, self.player().pos, tint, lying));
+                    let drawn = self.draw_seated_player(tint) || self.player_appearance().is_some_and(|a| fallen(&a)) || self.player_appearance().is_some_and(|a| self.draw_character_turned(&a, &gear, (self.player().facing, anim), self.walk_turn(self.player(), anim), self.player().pos, tint));
                     if !drawn {
-                        let r = self.player.rect();
+                        let r = self.player().rect();
                         draw_rectangle(r.x, r.y - ts * 0.5, r.w, r.h + ts * 0.5, YELLOW);
                     }
                     // Just hit in a fight: the white flash over the hero, as over a character; an animation's flash: the
                     // hero shines in its colour.
-                    let hit = (self.combat.flash > 0.0 && self.player_fall.is_none()).then(|| Color::new(1.0, 1.0, 1.0, (self.combat.flash / juice::HIT_FLASH).min(1.0) * 0.85));
-                    if let Some(c) = hit.or_else(|| self.tint_flash_of(animations::AnimTarget::Player)).filter(|_| drawn) {
+                    let hit = (self.loaded.entities.hero.flash > 0.0 && self.loaded.entities.hero.fall.is_none()).then(|| Color::new(1.0, 1.0, 1.0, (self.loaded.entities.hero.flash / juice::HIT_FLASH).min(1.0) * 0.85));
+                    if let Some(c) = hit.or_else(|| self.tint_flash_of(crate::character::Who::HERO)).filter(|_| drawn) {
                         self.draw_white(|| {
                             if let Some(a) = self.player_appearance() {
-                                self.draw_character_turned(&a, &gear, (self.player.facing, anim), self.walk_turn(&self.player, anim), self.player.pos, c);
+                                self.draw_character_turned(&a, &gear, (self.player().facing, anim), self.walk_turn(self.player(), anim), self.player().pos, c);
                             }
                         });
                     }
@@ -760,7 +760,7 @@ impl Game {
                 render::scene3d::lamps(base, &lights, ts, get_time());
             }
             if let Some(i) = &inside {
-                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player.pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.hour) } else { Vec::new() };
+                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player().pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.hour) } else { Vec::new() };
                 render::scene3d::indoor(i.patches.clone(), casters);
             }
             let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
@@ -954,7 +954,7 @@ impl Game {
         self.draw_achievement_toasts();
         self.draw_console();
         if self.debug {
-            let p = self.player.pos / ts;
+            let p = self.player().pos / ts;
             draw_text(
                 format!("{}  tile {:.0},{:.0}  fps {}", self.loaded.map.name, p.x.floor(), p.y.floor(), get_fps()),
                 8.0,
@@ -991,7 +991,7 @@ impl Game {
         let watched: Vec<(Rect, Vec2, bool)> = items
             .iter()
             .filter_map(|(drawn, at, _)| match *drawn {
-                Drawn::Player if !self.on_title() => Some((body(*at), *at, self.player_fall.is_some())),
+                Drawn::Player if !self.on_title() => Some((body(*at), *at, self.loaded.entities.hero.fall.is_some())),
                 Drawn::Entity(i) => {
                     let e = &self.loaded.entities[i];
                     // (A body falling near the hero too: its fall is seen through the trees.)
@@ -1119,13 +1119,14 @@ impl Game {
         let ts = self.ts();
         let db = &self.project.db;
         let e = &self.loaded.entities[i];
-        let mut tint = Self::effect_tint(&e.effects).unwrap_or(WHITE);
-        tint.a *= Self::effect_alpha(&e.effects);
+        let effects = self.effects_of(e);
+        let mut tint = Self::effect_tint(effects).unwrap_or(WHITE);
+        tint.a *= Self::effect_alpha(effects);
         // A foe the hero can't see in a fight (darkness, fog): drawn faded.
         if self.fight.is_some() && e.kind == EntityKind::Character && e.active && self.unseen_foe(e.uid) {
             tint.a *= 0.35;
         }
-        let lying = !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).lying;
+        let lying = !effects.is_empty() && crate::srd::conditions::rules(effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
                 let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
@@ -1146,7 +1147,7 @@ impl Game {
             // `die` clip, else (lying) its standing pose on its side.
             EntityKind::Character if lying || (e.fall.is_some() && self.die_len(&e.appearance).is_some()) => {
                 let gear = self.character_gear(self.gear_of(e), &e.carrying, None);
-                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(&e.effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
+                self.draw_fallen(&e.appearance, gear, bodies::holds_lying(effects, e.hp), e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, tint, true)
             }
             // Standing up again: its fall played back (`bodies.rs`), holding what it held.
             EntityKind::Character if self.rise_t(e).is_some() => {
@@ -1163,7 +1164,7 @@ impl Game {
                     });
                 }
                 // An animation's flash: the figure shines in its colour.
-                if let Some(c) = self.tint_flash_of(animations::AnimTarget::Npc(e.uid)).filter(|_| ok) {
+                if let Some(c) = self.tint_flash_of(e.who()).filter(|_| ok) {
                     self.draw_white(|| {
                         self.draw_character_entity(i, c);
                     });
@@ -1204,7 +1205,7 @@ impl Game {
             (None, None) => {
                 self.project.db.character(&e.def).is_some() && {
                     let anim = self.npc_anim(i);
-                    let gear = self.thrown_back(turns::Who::Npc(e.uid), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.gear_of(e), &e.carrying, None) });
+                    let gear = self.thrown_back(e.who(), render::model::Gear { ready: self.npc_in_combat(i), ..self.character_gear(self.gear_of(e), &e.carrying, None) });
                     self.draw_character_turned(&e.appearance, &gear, (e.body.facing, anim), self.walk_turn(&e.body, anim), e.body.pos, tint)
                 }
             }
@@ -1244,7 +1245,7 @@ impl Game {
             let r = e.body.rect();
             draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, ORANGE);
         }
-        let r = self.player.rect();
+        let r = self.player().rect();
         draw_rectangle_lines(r.x, r.y, r.w, r.h, 1.0, GREEN);
     }
 }

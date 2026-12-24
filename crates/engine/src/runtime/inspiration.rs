@@ -7,7 +7,7 @@
 //! its own (`Companion::inspiration`, 0.44): a human's at a long rest, spent on its own failed attack rolls, checks,
 //! saves and death saves the same way, armed in its Class window on its turn with *Keep it*; `companions=` says it.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 impl Game {
@@ -33,18 +33,10 @@ impl Game {
     /// list): the next failed d20 test of `who`'s (the hero's, or the party member's whose turn the player plays) is
     /// rolled again (a check or a saving throw outside fights; an attack roll and a death save too in one).
     pub(super) fn arm_inspiration(&mut self, who: Who) -> Result<(), &'static str> {
-        match who {
-            Who::Player => {
-                if !self.world.heroic_inspiration {
-                    return Err("No Heroic Inspiration");
-                }
-                self.world.hero.inspiration_armed = true;
-            }
-            Who::Npc(uid) => {
-                let k = self.member_save_index(uid).filter(|k| self.world.companions[*k].inspiration).ok_or("No Heroic Inspiration")?;
-                self.world.companions[k].sheet.inspiration_armed = true;
-            }
+        if !self.holds_inspiration(who) {
+            return Err("No Heroic Inspiration");
         }
+        self.sheet_mut(who).ok_or("No Heroic Inspiration")?.inspiration_armed = true;
         if self.fight.is_some() {
             let line = format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Heroic Inspiration ready"));
             self.fight_log(line);
@@ -56,24 +48,24 @@ impl Game {
 
     /// Whether `who` holds Heroic Inspiration: the hero's, a party member's own (0.44).
     pub(super) fn holds_inspiration(&self, who: Who) -> bool {
-        match who {
-            Who::Player => self.world.heroic_inspiration,
-            Who::Npc(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration),
+        match who.npc() {
+            None => self.world.heroic_inspiration,
+            Some(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration),
         }
     }
 
     /// Whether `who`'s Heroic Inspiration is armed (with *Auto* a held one always is).
     pub(super) fn inspiration_is_armed(&self, who: Who) -> bool {
-        match who {
-            Who::Player => self.world.hero.inspiration_armed,
-            Who::Npc(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration && (self.world.companions[k].sheet.inspiration_armed || !self.settings.keep_inspiration)),
+        match who.npc() {
+            None => self.world.hero.inspiration_armed,
+            Some(uid) => self.member_save_index(uid).is_some_and(|k| self.world.companions[k].inspiration && (self.world.companions[k].sheet.inspiration_armed || !self.settings.keep_inspiration)),
         }
     }
 
     /// Spends `who`'s Heroic Inspiration on a failed d20 test when it is held and armed: the hero's
     /// (`WorldState::spend_inspiration`), a party member's own (0.44; the game says so). Whether it was spent.
     pub(super) fn spend_heroic(&mut self, who: Who) -> bool {
-        let Who::Npc(uid) = who else { return self.world.spend_inspiration() };
+        let Some(uid) = who.npc() else { return self.world.spend_inspiration() };
         if !self.inspiration_is_armed(who) {
             return false;
         }
@@ -94,13 +86,13 @@ impl Game {
     pub(super) fn members_inspiration_on_rest(&mut self) {
         let uids: Vec<u32> = self.loaded.entities.iter().filter(|e| e.companion.as_ref().is_some_and(|l| !l.ai)).map(|e| e.uid).collect();
         for uid in uids {
-            if !self.who_traits(Who::Npc(uid)).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
+            if !self.who_traits(Who::of(uid)).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
                 continue;
             }
             let Some(k) = self.member_save_index(uid) else { continue };
             if !self.world.companions[k].inspiration {
                 self.world.companions[k].inspiration = true;
-                let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::Npc(uid)), 1);
+                let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::of(uid)), 1);
                 self.ui.toast(line);
             }
         }
@@ -111,7 +103,7 @@ impl Game {
         let Some(k) = self.member_save_index(uid) else { return };
         if !self.world.companions[k].inspiration {
             self.world.companions[k].inspiration = true;
-            let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::Npc(uid)), 1);
+            let line = crate::lang::tr_ui("{} gains Heroic Inspiration.").replacen("{}", &self.who_name(Who::of(uid)), 1);
             self.ui.toast(line);
         }
     }

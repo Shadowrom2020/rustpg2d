@@ -5,7 +5,7 @@
 //! `WorldState::npc_items`, `npc_items.rs`).
 
 use super::npc_items::{add_to, take_from};
-use super::turns::Who;
+use super::who::Who;
 use super::{Game, RtEntity};
 use crate::defs::EquipSlot;
 use crate::inventory::{Inventory, ItemStack};
@@ -30,6 +30,16 @@ impl Game {
         self.member_of_uid(e.uid).map_or(&e.things.equipment, |k| &self.world.companions[k].sheet.equipment)
     }
 
+    /// Entity `e`'s conditions: a party member's stand in its record (`CharacterState::effects`), anyone else's on it.
+    pub(super) fn effects_of<'a>(&'a self, e: &'a RtEntity) -> &'a [crate::srd::ActiveCondition] {
+        self.member_of_uid(e.uid).map_or(&e.own_effects, |k| &self.world.companions[k].sheet.effects)
+    }
+
+    /// The conditions of everybody on the map but the hero, to change them.
+    pub(super) fn all_effects_mut(&mut self) -> impl Iterator<Item = &mut Vec<crate::srd::ActiveCondition>> {
+        self.loaded.entities.iter_mut().map(|e| &mut e.own_effects).chain(self.world.companions.iter_mut().map(|c| &mut c.sheet.effects))
+    }
+
     /// The stacks entity `e` carries in its bag, in their order.
     pub(super) fn bag_of<'a>(&'a self, e: &'a RtEntity) -> Vec<&'a ItemStack> {
         match self.member_of_uid(e.uid) {
@@ -40,11 +50,7 @@ impl Game {
 
     /// What `who` wears and holds (None: nobody here by that uid).
     pub(super) fn gear(&self, who: Who) -> Option<&Equipment> {
-        match (self.sheet(who), who) {
-            (Some(s), _) => Some(&s.equipment),
-            (None, Who::Npc(uid)) => self.loaded.entities.iter().find(|e| e.uid == uid && !e.gone).map(|e| &e.things.equipment),
-            (None, Who::Player) => None,
-        }
+        self.sheet(who).map(|s| &s.equipment).or_else(|| self.who_index(who).map(|i| &self.loaded.entities[i].things.equipment))
     }
 
     /// The item `who` wears or holds in `slot`.
@@ -54,10 +60,10 @@ impl Game {
 
     /// The stacks in `who`'s bag, in their order.
     pub(super) fn bag(&self, who: Who) -> Vec<&ItemStack> {
-        match (self.sheet(who), who) {
+        match (self.sheet(who), self.who_index(who)) {
             (Some(s), _) => s.inventory.slots.iter().flatten().filter(|s| s.count > 0).collect(),
-            (None, Who::Npc(uid)) => self.loaded.entities.iter().find(|e| e.uid == uid && !e.gone).map_or(Vec::new(), |e| e.things.inventory.iter().filter(|s| s.count > 0).collect()),
-            (None, Who::Player) => Vec::new(),
+            (None, Some(i)) => self.loaded.entities[i].things.inventory.iter().filter(|s| s.count > 0).collect(),
+            (None, None) => Vec::new(),
         }
     }
 
@@ -116,7 +122,7 @@ impl Game {
     // ------------------------------------------------------------------ changed
 
     fn things_mut(&mut self, who: Who) -> Option<(&mut Equipment, BagMut<'_>)> {
-        let Who::Npc(uid) = who else { return Some((&mut self.world.hero.equipment, BagMut::Slots(&mut self.world.hero.inventory))) };
+        let Some(uid) = who.npc() else { return Some((&mut self.world.hero.equipment, BagMut::Slots(&mut self.world.hero.inventory))) };
         if let Some(k) = self.member_of_uid(uid) {
             let s = &mut self.world.companions[k].sheet;
             return Some((&mut s.equipment, BagMut::Slots(&mut s.inventory)));
@@ -193,7 +199,7 @@ impl Game {
 
     /// `who` gets `count` of `item`: into its bag, coins into the party's purse. How many didn't fit.
     pub(super) fn who_gets(&mut self, who: Who, item: &str, count: u32) -> u32 {
-        if who == Who::Player || self.world.coin_worth(item).is_some() {
+        if who == Who::HERO || self.world.coin_worth(item).is_some() {
             return self.world.give_item(item, count);
         }
         self.bag_add(who, ItemStack::new(item, count))
@@ -215,7 +221,7 @@ impl Game {
     /// Takes up to `count` of `item` out of `who`'s bag, then of what it wears; coins from the party's purse. Returns
     /// how many were taken.
     pub(super) fn bag_take(&mut self, who: Who, item: &str, count: u32) -> u32 {
-        if who == Who::Player || self.world.coin_worth(item).is_some() {
+        if who == Who::HERO || self.world.coin_worth(item).is_some() {
             return self.world.take_item(item, count);
         }
         let Some(s) = self.sheet_mut(who) else { return self.bag_remove(who, item, count) };
@@ -235,9 +241,9 @@ impl Game {
 
     /// The bags of two of the party, to move things from one to the other.
     fn two_bags(&mut self, a: Who, b: Who) -> Option<(&mut Inventory, &mut Inventory)> {
-        let at = |g: &Self, who: Who| match who {
-            Who::Player => Some(None),
-            Who::Npc(uid) => g.member_of_uid(uid).map(Some),
+        let at = |g: &Self, who: Who| match who.npc() {
+            None => Some(None),
+            Some(uid) => g.member_of_uid(uid).map(Some),
         };
         let (a, b) = (at(self, a)?, at(self, b)?);
         let w = &mut self.world;

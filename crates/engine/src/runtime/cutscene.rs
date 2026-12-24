@@ -162,7 +162,7 @@ impl Game {
     /// Where a target ("player", "self", a name) stands.
     fn target_pos(&self, target: &str, ctx: &ActionCtx) -> Option<Vec2> {
         if target == "player" {
-            return Some(self.player.pos);
+            return Some(self.player().pos);
         }
         self.entity_index(target, ctx.owner).map(|i| self.loaded.entities[i].body.pos)
     }
@@ -171,7 +171,7 @@ impl Game {
     /// target.
     fn walk_target(&mut self, target: &str, ctx: &ActionCtx, dest: Vec2) -> bool {
         if target == "player" {
-            self.player.move_target = Some(dest);
+            self.player_mut().move_target = Some(dest);
             return true;
         }
         match self.entity_index(target, ctx.owner) {
@@ -219,8 +219,8 @@ impl Game {
     pub(super) fn place(&mut self, target: &str, ctx: &ActionCtx, x: i32, y: i32) {
         let p = self.tile_spot((x, y));
         if target == "player" {
-            self.player.pos = p;
-            self.player.move_target = None;
+            self.player_mut().pos = p;
+            self.player_mut().move_target = None;
             return;
         }
         // A placed name first, then a character of that definition (one placed without a name, as the spawners' are).
@@ -241,7 +241,7 @@ impl Game {
     pub(super) fn apply_face_after(&mut self) {
         for (target, uid, facing) in std::mem::take(&mut self.cutscene.face_after) {
             if target == "player" {
-                self.player.facing = facing;
+                self.player_mut().facing = facing;
             } else if let Some(e) = self.loaded.entities.iter_mut().find(|e| Some(e.uid) == uid) {
                 e.body.facing = facing;
             }

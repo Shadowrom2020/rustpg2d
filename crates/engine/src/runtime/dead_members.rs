@@ -16,7 +16,7 @@
 
 use gfx::prelude::*;
 
-use super::turns::Who;
+use super::who::Who;
 use super::{Game, Mover};
 use crate::defs::{EquipSlot, ItemDef};
 use crate::inventory::ItemStack;
@@ -88,10 +88,10 @@ impl Game {
     pub(super) fn member_dies(&mut self, i: usize, body: bool) {
         let uid = self.loaded.entities[i].uid;
         // (In its Wild Shape: itself again, to lie as itself.)
-        if self.member_shape(Who::Npc(uid)).is_some() {
+        if self.member_shape(Who::of(uid)).is_some() {
             self.revert_member(uid);
         }
-        let size = self.who_block(Who::Npc(uid)).map(|b| b.size);
+        let size = self.who_block(Who::of(uid)).map(|b| b.size);
         let name = self.display_name(i);
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
         let Some(k) = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid) else { return };
@@ -112,7 +112,7 @@ impl Game {
         let things = NpcItems::unpacked(&mut member.sheet);
         let (pos, facing, def, look, fall) = (e.body.pos, e.body.facing, e.def.clone(), e.appearance.clone(), e.fall.take());
         (e.hp, e.active, e.body.moving) = (0, false, false);
-        e.effects.clear();
+        e.follow = Default::default();
         e.weapon = None;
         let weight = self.body_weight(&def, size);
         let mut dead = DeadMember { member, def: def.clone(), shown: name.clone(), at: now, play_at: self.world.play_clock, weight, ..Default::default() };
@@ -174,7 +174,7 @@ impl Game {
         if map.is_empty() {
             return None;
         }
-        let (now, facing) = (self.world.total_hours(), self.player.facing);
+        let (now, facing) = (self.world.total_hours(), self.player().facing);
         let uid = self.world.next_corpse_uid(&map);
         let d = self.world.dead.iter_mut().find(|d| d.key() == key)?;
         let mut stacks = std::mem::take(&mut d.things);
@@ -211,7 +211,7 @@ impl Game {
         }
         if !found {
             if let Some(uid) = self.loaded.entities.iter().find(|e| e.things.inventory.iter().any(|s| s.item == id)).map(|e| e.uid) {
-                found = self.bag_remove(Who::Npc(uid), &id, 1) > 0;
+                found = self.bag_remove(Who::of(uid), &id, 1) > 0;
             }
         }
         if !found {
@@ -278,7 +278,7 @@ impl Game {
         self.dress_member(&mut rt, &gear);
         let uid = rt.uid;
         let body = rt.body.clone();
-        rt.body.pos = self.free_spot(&body, pos, Mover::Npc(uid));
+        rt.body.pos = self.free_spot(&body, pos, Mover::itself(Who::of(uid)));
         rt.home = rt.body.pos;
         let i = match old {
             Some(j) => {
@@ -296,7 +296,7 @@ impl Game {
         self.sync_companion_hp(i);
         self.occupy(i);
         // (In a fight it is back in the order.)
-        if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::Npc(uid))) {
+        if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::of(uid))) {
             f.out = false;
             f.down = false;
             f.saves = Default::default();
@@ -366,10 +366,10 @@ impl Game {
             let uid = self.loaded.entities[i].uid;
             let max = self.loaded.entities[i].max_hp;
             self.loaded.entities[i].hp = if full { max } else { 1 };
-            if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::Npc(uid))) {
+            if let Some(f) = self.fight.as_mut().and_then(|c| c.order.iter_mut().find(|f| f.who == Who::of(uid))) {
                 (f.out, f.down, f.saves) = (false, false, Default::default());
             }
-            if let Some(l) = self.who_conditions_mut(Who::Npc(uid)) {
+            if let Some(l) = self.who_conditions_mut(Who::of(uid)) {
                 crate::srd::conditions::remove(l, crate::srd::Condition::Unconscious);
             }
             self.companion_healed(i);
@@ -409,7 +409,7 @@ impl Game {
         for (name, hp) in std::mem::take(&mut self.world.revive_asks) {
             match self.world.dead_named(&name).map(DeadMember::key) {
                 Some(key) => {
-                    self.raise_member(&key, hp, self.player.pos);
+                    self.raise_member(&key, hp, self.player().pos);
                 }
                 None => eprintln!("[script] revive: '{name}' is no dead party member"),
             }
@@ -420,7 +420,7 @@ impl Game {
         let Some((keys, hp)) = self.reviving.take() else { return };
         let chosen = self.world.vars.remove(REVIVE_ANSWER).and_then(|k| keys.get(k.max(0) as usize).cloned());
         if let Some(key) = chosen {
-            self.raise_member(&key, hp, self.player.pos);
+            self.raise_member(&key, hp, self.player().pos);
         }
     }
 

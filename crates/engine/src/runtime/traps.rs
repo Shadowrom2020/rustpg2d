@@ -284,13 +284,13 @@ impl Game {
         if dmg > 0 {
             self.hurt_player_by(dmg, spec.damage_type);
         } else if spec.attack > 0 && !hit {
-            self.miss_number((self.player.pos, self.ts()));
+            self.miss_number((self.player().pos, self.ts()));
         }
         // The second part after a hit (the poison of darts and needles).
         if hit && self.game_over.is_none() {
             if let Some(save) = spec.then_save {
                 // (A poison's save: Antitoxin and a dwarf's resilience give advantage.)
-                let mode = if spec.then_type == Some(crate::srd::DamageType::Poison) { self.poison_save_mode(super::turns::Who::Player) } else { Mode::Normal };
+                let mode = if spec.then_type == Some(crate::srd::DamageType::Poison) { self.poison_save_mode(super::who::Who::HERO) } else { Mode::Normal };
                 let saved = self.world.check(save.ability.id(), save.dc, mode, true).is_some_and(|r| r.success == Some(true));
                 let rolled = if spec.then_damage.is_empty() { 0 } else { self.world.roll_dice(&spec.then_damage).map_or(0, |r| r.total.max(0) as i32) };
                 let n = TrapSpec::after_save(rolled, saved, save.half);
@@ -314,7 +314,7 @@ impl Game {
     /// A trap springs on party member `v`, walked alone (`walking.rs`): its attack roll against the member's Armor Class,
     /// the saves the member's, the damage (through its resistances), the second save, the condition and a fall its.
     fn trap_hits_member(&mut self, v: usize, spec: &TrapSpec) {
-        let who = super::turns::Who::Npc(self.loaded.entities[v].uid);
+        let who = self.loaded.entities[v].who();
         let blow = |t: Option<crate::srd::DamageType>| super::combat::Blow { damage_type: t, ..Default::default() };
         let mut hit = true;
         let mut dmg = 0;

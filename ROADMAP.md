@@ -567,6 +567,24 @@ filled in from that choice, and only then is it built.
   lamps still hang right; the walk through every map of the playthrough passes; frame and loading times before and
   after; the kept pictures blessed only after the maintainer has seen them.
 
+- [ ] Left from *A firm base* — `feature/firm-base-rest` (the maintainer, 2026-12-24: into this version, not the backlog)
+
+  **Goal.** The two things 0.45.0 decided but did not build.
+
+  **Design.**
+  - **The ground materials' pictures are decoded once, not at every start** (about 125 ms of the 1.9 s to the first
+    frame on the example, measured 2026-12-24): kept decoded beside the other pictures the game keeps between starts,
+    made again when a material's file changes. Done together with whatever loading work the buildings' new materials
+    bring (*Buildings revised* adds many).
+  - **The other ten tests of the coverage map** (`Documentation/dev/test-coverage.md` proposes twenty, ordered by how
+    much untested code each reaches; 0.45.0 writes the first ten): written, and the map made again
+    (`scripts/coverage/map.py`).
+
+  **Engine.** The materials' cache (`render/`, approved with this item); the tests change nothing.
+
+  **Verify.** Loading times before and after with `scripts/perf/measure.sh` on the example and the stress project, cold
+  and warm; the new tests pass and the coverage map names what they reach.
+
 ## 0.47.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

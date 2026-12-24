@@ -503,7 +503,7 @@ crates/engine/src/      library: everything shared by game and editor
                         loading.rs = loading beside the frame (0.36.2): `run_side_by_side` (scoped threads over a list), `Loader` (a queue
                         worked off by background threads; asked twice = made once); the game's models
                         load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
-                        the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
+                        the frame, unless `RUSTPG_LOAD=asked`, the play tests' way: `loading::only_asked`; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
                         lighting.rs = day/night ambient, LightPass light map, tile_lights; window_light (lit windows'
                         strength by the hour), LitPane::draw_marked + pane_base / pane_mark (lit panes marked in the screen's alpha at
                         their strength, a faded building's too, lit again

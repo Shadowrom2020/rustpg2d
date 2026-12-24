@@ -74,6 +74,13 @@ impl Image {
         Ok(Image { width, height, bytes: img.into_raw() })
     }
 
+    /// The width and height a PNG or JPEG file's bytes say, its pixels not decoded.
+    pub fn size_in_file(bytes: &[u8]) -> Result<(u16, u16), Error> {
+        let reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| Error::Image(e.to_string()))?;
+        let (w, h) = reader.into_dimensions().map_err(|e| Error::Image(e.to_string()))?;
+        Ok((w as u16, h as u16))
+    }
+
     pub fn gen_image_color(width: u16, height: u16, color: Color) -> Image {
         let px: [u8; 4] = [(color.r * 255.) as u8, (color.g * 255.) as u8, (color.b * 255.) as u8, (color.a * 255.) as u8];
         let mut bytes = vec![0; width as usize * height as usize * 4];
@@ -1078,6 +1085,15 @@ mod tests {
                 eprintln!("skipped (no graphics adapter): {e}");
             }
         }
+    }
+
+    #[test]
+    fn a_pictures_size_is_read_without_its_pixels() {
+        let mut file = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(7, 3).write_to(&mut file, image::ImageFormat::Png).unwrap();
+        let file = file.into_inner();
+        assert_eq!(Image::size_in_file(&file).unwrap(), (7, 3));
+        assert!(Image::size_in_file(b"not a picture").is_err());
     }
 
     #[test]

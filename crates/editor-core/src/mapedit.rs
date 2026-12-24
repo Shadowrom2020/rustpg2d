@@ -345,7 +345,7 @@ impl Workspace {
             Workspace::save_doc(project, doc).map_err(|e| format!("{name} can't be written before it goes: {e:#}"))?;
         }
         let bytes = std::fs::read(&path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
         std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;

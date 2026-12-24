@@ -47,17 +47,12 @@ pub mod imageio;
 pub mod inventory;
 pub mod item_category;
 pub mod lang;
-// Asset library and game export: editor features (zip).
-pub mod library;
-pub mod macsign;
 pub mod map;
 pub mod mapdraw;
 pub mod model;
 pub mod path;
 pub mod perf;
 pub mod pack;
-// Packs (zip): what the editor installs, shares and offers from sources.
-pub mod packs;
 pub mod paths;
 pub mod progression;
 pub mod project;
@@ -65,7 +60,6 @@ pub mod quest;
 pub mod races;
 pub mod rooms;
 pub mod refactor;
-pub mod release;
 pub mod render;
 pub mod runtime;
 #[cfg(feature = "schema")]
@@ -73,15 +67,12 @@ pub mod schema;
 pub mod script;
 pub mod script_api;
 pub mod script_refs;
-pub mod unused;
 pub mod visual;
 pub mod worldmaps;
 pub mod vehicles;
 pub mod settings;
 pub mod skills;
 pub mod srd;
-pub mod starter_pack;
-pub mod starter_update;
 pub mod state;
 pub mod sys;
 pub mod structure;
@@ -99,6 +90,6 @@ pub(crate) fn is_zero<T: Default + PartialEq>(v: &T) -> bool {
 pub const ENGINE_BUILD: &str = env!("RUSTPG_ENGINE_BUILD");
 
 /// [`ENGINE_BUILD`] between markers, kept in every game runner binary (`rustpg-game` keeps it
-/// alive): game exports read it from the file ([`release::runner_build`]), which works for the
+/// alive): game exports read it from the file (`release::runner_build` of `rustpg-content`), which works for the
 /// runners of other platforms too (they can't be run here to ask them).
 pub static ENGINE_BUILD_TAG: &str = concat!("rustpg-engine-build:", env!("RUSTPG_ENGINE_BUILD"), ";");

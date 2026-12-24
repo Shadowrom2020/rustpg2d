@@ -193,7 +193,7 @@ pub(crate) enum Ask {
     /// Generate art for this thing of the project.
     Art(RefKind, String),
     /// *Share…*: these assets as a pack.
-    Share(Vec<rustpg_engine::library::AssetRef>),
+    Share(Vec<rustpg_content::library::AssetRef>),
     /// The manual at this chapter.
     Help(&'static str),
     /// *What's new*: the changelog's part for this version, and the news counted as seen.
@@ -1198,8 +1198,8 @@ impl Shell {
         if !self.ws.project_open {
             return Err("no project is open".into());
         }
-        let mut start: Vec<rustpg_engine::library::AssetRef> = match self.front_tab() {
-            Some(Tab::Def(kind, id)) if rustpg_engine::library::KINDS.contains(&kind) => vec![(kind, id)],
+        let mut start: Vec<rustpg_content::library::AssetRef> = match self.front_tab() {
+            Some(Tab::Def(kind, id)) if rustpg_content::library::KINDS.contains(&kind) => vec![(kind, id)],
             _ => Vec::new(),
         };
         let ticked: Vec<_> = self.pages.library.ticked.iter().filter(|a| self.ws.project.db.has(a.0, &a.1) && !start.contains(a)).cloned().collect();
@@ -1344,7 +1344,7 @@ impl Shell {
         if let Some(rest) = line.trim().strip_prefix("assets.library").filter(|r| r.is_empty() || r.starts_with(' ')) {
             let kind = match rest.trim() {
                 "" => None,
-                k => Some(RefKind::parse(k).filter(|k| rustpg_engine::library::KINDS.contains(k)).ok_or_else(|| format!("the library has no kind {k}"))?),
+                k => Some(RefKind::parse(k).filter(|k| rustpg_content::library::KINDS.contains(k)).ok_or_else(|| format!("the library has no kind {k}"))?),
             };
             self.open_library(kind);
             return Ok(match kind {
@@ -1599,7 +1599,7 @@ impl Shell {
                 return;
             }
         }
-        let runner = rustpg_engine::release::Platform::host().game_runner();
+        let runner = rustpg_content::release::Platform::host().game_runner();
         let Some(exe) = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()) else {
             self.ws.set_status(format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg-game`"));
             return;
@@ -1766,9 +1766,9 @@ impl Shell {
         }
     }
 
-    /// Looks for the definitions nothing uses (`engine::unused`).
+    /// Looks for the definitions nothing uses (`rustpg_content::unused`).
     fn find_unused(&mut self) {
-        match rustpg_engine::unused::find_in(&self.ws.project) {
+        match rustpg_content::unused::find_in(&self.ws.project) {
             Ok(u) => {
                 let mut unused: std::collections::HashSet<(RefKind, String)> = u.deletable().defs.into_iter().map(|d| (d.kind, d.id)).collect();
                 // (Items, props and characters: what no map places and nothing names.)

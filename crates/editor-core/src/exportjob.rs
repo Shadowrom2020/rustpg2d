@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use rustpg_content::release::{self, Platform};
 use rustpg_engine::project::Project;
-use rustpg_engine::release::{self, Platform};
 
 use crate::export::{game_binary, missing_runner, ExportOpts};
 use crate::package;
@@ -111,7 +111,7 @@ impl ExportJob {
     /// error names it first, then what was written ([`WRITTEN_BEFORE`]).
     pub fn run(self, progress: &dyn Fn(Progress), cancel: &AtomicBool) -> Result<String, String> {
         let total = self.steps.len();
-        let slug = release::slug(&self.name);
+        let slug = rustpg_engine::paths::slug(&self.name);
         // Nothing is written where something else of that name stands (not an earlier export).
         for step in &self.steps {
             if let Some(target) = self.target(*step, &slug) {

@@ -5,13 +5,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rustpg_content::library::{self, AssetRef};
 use rustpg_engine::achievements::AchievementDef;
 use rustpg_engine::crafting::RecipeDef;
 use rustpg_engine::defs::*;
 use rustpg_engine::defs::Def;
 use rustpg_engine::entity::EntityKind;
 use rustpg_engine::events::{Action, Cond, Trigger, TriggerOn, TriggerOwner};
-use rustpg_engine::library::{self, AssetRef};
 use rustpg_engine::quest::QuestDef;
 use rustpg_engine::refactor::RefKind;
 use rustpg_engine::skills::SpellDef;

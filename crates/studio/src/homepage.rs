@@ -33,7 +33,7 @@ impl Viewer<'_> {
         // Where it goes: beside the others, named after it, until another place is typed.
         if !h.new_at_typed {
             let base = rustpg_engine::paths::home().map(|d| d.join("rustpg")).unwrap_or_default();
-            let slug = rustpg_engine::release::slug(if h.new.name.trim().is_empty() { "my-game" } else { h.new.name.trim() });
+            let slug = rustpg_engine::paths::slug(if h.new.name.trim().is_empty() { "my-game" } else { h.new.name.trim() });
             let file = if editor_core::project_file::folders_allowed() { slug } else { format!("{slug}.{}", editor_core::project_file::EXT) };
             h.new_at = said_path(&base.join(file));
         }

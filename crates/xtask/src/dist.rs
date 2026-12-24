@@ -5,9 +5,9 @@
 //!   signs it with `codesign` and zips it as `rustpg-X.Y.Z-macos.zip` (`macos/macos-app.tar`
 //!   carries it there with its file modes);
 //! - `rustpg-starter-library-X.Y.Z.rpgpack`: the starter asset library as a pack
-//!   (`engine::packs::starter_from_dir`, id `rustpg2d.starter`), which the editors download or
+//!   (`rustpg_content::packs::starter_from_dir`, id `rustpg2d.starter`), which the editors download or
 //!   load from a file;
-//! - `index.ron`: the index of a source of packs (`engine::packs::SourceIndex`) naming the starter
+//! - `index.ron`: the index of a source of packs (`rustpg_content::packs::SourceIndex`) naming the starter
 //!   library with its size and SHA-256: the release's download folder is the editors' official
 //!   source (`editor_core::packs::official_source`);
 //! - `SHA256SUMS` of what it wrote.
@@ -202,7 +202,7 @@ pub fn dist(args: &[String]) -> Result<()> {
         put(&contents.join("MacOS/rustpg-game"), &std::fs::read(&mac_game)?, true)?;
         put(&contents.join("Info.plist"), mac_info_plist(&version).as_bytes(), false)?;
         put(&contents.join("PkgInfo"), b"APPL????", false)?;
-        put(&res.join("rustpg.icns"), &rustpg_engine::release::icns(&icon)?, false)?;
+        put(&res.join("rustpg.icns"), &rustpg_content::release::icns(&icon)?, false)?;
         put(&res.join("rustpg-game-linux"), &std::fs::read(&game)?, false)?;
         if windows {
             put(&res.join("rustpg-game.exe"), &std::fs::read(&win_game)?, false)?;
@@ -241,20 +241,20 @@ pub fn starter_pack(out: Option<&Path>) -> Result<PathBuf> {
     let version = workspace_version(&read(&root.join("Cargo.toml"))?)?;
     let out = out.map_or_else(|| root.join("dist"), Path::to_path_buf);
     std::fs::create_dir_all(&out)?;
-    let starter = rustpg_engine::packs::starter_from_dir(&root.join("assets/starter_library"), &root.join("assets/starter_history.ron"), &version)?;
-    let file = out.join(rustpg_engine::packs::starter_file_name(&version));
+    let starter = rustpg_content::packs::starter_from_dir(&root.join("assets/starter_library"), &root.join("assets/starter_history.ron"), &version)?;
+    let file = out.join(rustpg_content::packs::starter_file_name(&version));
     std::fs::write(&file, starter.to_bytes()?).with_context(|| format!("writing {}", file.display()))?;
-    let assets = rustpg_engine::library::all_assets(&starter.assets.db).len();
+    let assets = rustpg_content::library::all_assets(&starter.assets.db).len();
     println!("{} ({assets} assets, {} files, {} plugins, {:.1} MB)", file.display(), starter.assets.files.len(), starter.plugins.len(), std::fs::metadata(&file)?.len() as f64 / 1_048_576.0);
     Ok(file)
 }
 
 /// Writes `index.ron` beside the starter library's pack `pack_file`: the index of a source of
-/// packs (`engine::packs::SourceIndex`) whose one entry is that file, with its manifest, size,
+/// packs (`rustpg_content::packs::SourceIndex`) whose one entry is that file, with its manifest, size,
 /// SHA-256 and what it holds. Uploaded with the
 /// release, it makes the release's download folder the editors' official source.
 pub fn starter_index(pack_file: &Path) -> Result<PathBuf> {
-    use rustpg_engine::packs::{IndexEntry, Pack, SourceIndex, INDEX_FILE};
+    use rustpg_content::packs::{IndexEntry, Pack, SourceIndex, INDEX_FILE};
     let bytes = std::fs::read(pack_file).with_context(|| format!("reading {}", pack_file.display()))?;
     let pack = Pack::from_bytes(&bytes).with_context(|| format!("reading {} as a pack", pack_file.display()))?;
     let mut entry = IndexEntry::of(&pack, &bytes);
@@ -291,7 +291,7 @@ fn example_files(example: &Path) -> Result<Vec<(String, PathBuf)>> {
 /// A zip with everything under `top/`, Unix modes kept (the Linux runner stays executable).
 fn write_zip(path: &Path, top: &str, files: &[(String, Vec<u8>, u32)]) -> Result<()> {
     let mut zw = zip::ZipWriter::new(std::fs::File::create(path).with_context(|| format!("creating {}", path.display()))?);
-    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).system(zip::System::Unix).large_file(true).last_modified_time(rustpg_engine::release::zip_time());
+    let opts = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).system(zip::System::Unix).large_file(true).last_modified_time(rustpg_content::release::zip_time());
     for (name, bytes, mode) in files {
         zw.start_file(format!("{top}/{name}"), opts.unix_permissions(*mode))?;
         zw.write_all(bytes)?;
@@ -395,10 +395,10 @@ mod tests {
         let index_file = starter_index(&pack).unwrap();
         assert_eq!(index_file, dir.join("index.ron"));
         let bytes = std::fs::read(&pack).unwrap();
-        let index = rustpg_engine::packs::SourceIndex::from_text(&std::fs::read_to_string(&index_file).unwrap()).unwrap();
+        let index = rustpg_content::packs::SourceIndex::from_text(&std::fs::read_to_string(&index_file).unwrap()).unwrap();
         let [entry] = index.packs.as_slice() else { panic!("{} entries", index.packs.len()) };
         assert_eq!(entry.file, pack.file_name().unwrap().to_string_lossy());
-        assert_eq!(entry.manifest.id, rustpg_engine::packs::STARTER_ID);
+        assert_eq!(entry.manifest.id, rustpg_content::packs::STARTER_ID);
         assert_eq!(entry.manifest.version, workspace_version(&read(&root().join("Cargo.toml")).unwrap()).unwrap());
         assert!(entry.check(&bytes).is_ok() && entry.size == bytes.len() as u64);
         assert!(entry.holds.iter().any(|h| h.ends_with("props")), "{:?}", entry.holds);

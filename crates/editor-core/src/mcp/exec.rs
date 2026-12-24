@@ -252,7 +252,7 @@ impl Workspace {
                 .collect();
             s += &format!("Scripts: {}\n", parts.join(", "));
         }
-        s += &format!("Asset library: {} (library_list)\n", rustpg_engine::library::library_dir().display());
+        s += &format!("Asset library: {} (library_list)\n", rustpg_content::library::library_dir().display());
         s += &self.mcp_state_line();
         let check = self.project_check();
         if check.errors.is_empty() && check.warnings.is_empty() {

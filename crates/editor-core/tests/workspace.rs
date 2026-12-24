@@ -884,8 +884,8 @@ fn flags_and_variables_are_surveyed_and_renamed_everywhere() {
 
 #[test]
 fn the_preflight_says_what_stands_in_the_way_of_an_export() {
+    use rustpg_content::release::Platform;
     use rustpg_editor_core::export::{game_binary, ExportOpts};
-    use rustpg_engine::release::Platform;
     let dir = example_copy("export");
     let mut ws = Workspace::new(dir.clone(), Gpu::No).unwrap();
     ws.history_frame(None);

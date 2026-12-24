@@ -7,7 +7,7 @@ use eframe::egui;
 use editor_core::export::{ExportOpts, IconFrom, Preflight};
 use editor_core::package;
 use editor_core::Workspace;
-use rustpg_engine::release::Platform;
+use rustpg_content::release::Platform;
 
 #[derive(Default)]
 pub struct PublishPage {
@@ -313,7 +313,7 @@ impl PublishPage {
             });
         }
         if !self.app_id_edited {
-            self.opts.app_id = package::default_app_id(&rustpg_engine::release::slug(&self.name));
+            self.opts.app_id = package::default_app_id(&rustpg_engine::paths::slug(&self.name));
         }
         self.icon_row(ui, ws);
 

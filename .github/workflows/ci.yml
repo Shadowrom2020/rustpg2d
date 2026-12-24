@@ -224,7 +224,7 @@ jobs:
 
   macos:
     name: macOS
-    # Clippy for the editor (rustpg-editor) and the game and the engine's tests on a Mac (the
+    # Clippy for the editor (rustpg-editor) and the game and the tests of the engine and rustpg-content on a Mac (the
     # release builds are in builds.yml).
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))
     runs-on: macos-latest
@@ -241,8 +241,8 @@ jobs:
         with:
           shared-key: macos
       - run: cargo clippy --locked -p rustpg-game -p rustpg-editor -- -D warnings
-      # The engine's tests on macOS (paths, export, signing).
-      - run: cargo test --locked -p rustpg-engine --lib
+      # The tests of the engine and of rustpg-content on macOS (paths, export, signing).
+      - run: cargo test --locked -p rustpg-engine -p rustpg-content --lib
 
   builds:
     name: Release builds

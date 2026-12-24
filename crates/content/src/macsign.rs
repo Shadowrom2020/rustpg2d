@@ -15,7 +15,7 @@ use std::path::Path;
 
 use anyhow::{bail, ensure, Context, Result};
 
-use crate::hash::{base64, sha1, sha256};
+use rustpg_engine::hash::{base64, sha1, sha256};
 
 const PAGE_SHIFT: u8 = 12;
 const PAGE: usize = 1 << PAGE_SHIFT;

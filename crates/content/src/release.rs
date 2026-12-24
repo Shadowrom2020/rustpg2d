@@ -11,7 +11,7 @@
 //!                        runner; the game itself is licensed as its creator decides
 //! ```
 //! Started without arguments, the game binary looks for `data/` next to itself (see
-//! [`bundled_root`]) and keeps save games in the user's data folder (see [`user_saves_dir`]).
+//! [`bundled_root`](rustpg_engine::paths::bundled_root)) and keeps save games in the user's data folder (see [`user_saves_dir`](rustpg_engine::paths::user_saves_dir)).
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -21,10 +21,8 @@ use std::path::PathBuf;
 use anyhow::bail;
 use anyhow::{Context, Result};
 
-use crate::project::Project;
-
-/// Folder next to the executable that holds the project in a bundle.
-pub const DATA_DIR: &str = "data";
+use rustpg_engine::paths::{slug, DATA_DIR};
+use rustpg_engine::project::Project;
 
 /// R(ust)PG's license (the repository's LICENSE file), shipped with every exported game for the
 /// engine inside it, followed by the licences of the fonts built into it (`fonts::BUILTIN`).
@@ -32,17 +30,17 @@ pub const ENGINE_LICENSE: &str = concat!(
     include_str!("../../../LICENSE"),
     "\n\n---\n\nThe game runner has fonts built in, each under the SIL Open Font License 1.1: Alegreya Sans and Alegreya (by Juan Pablo del Peral, Huerta Tipográfica), Cinzel (by Natanael Gama), EB Garamond (by Georg Duffner and Octavio Pardo), IM FELL English Italic (by Igino Marini) and Noto Serif CJK (© 2017-2024 Adobe), the CJK fonts cut to the characters the runner's texts use. Their licences follow.\n\n",
     "--- Alegreya Sans ---\n\n",
-    include_str!("../fonts/AlegreyaSans-OFL.txt"),
+    include_str!("../../engine/fonts/AlegreyaSans-OFL.txt"),
     "\n\n--- Alegreya ---\n\n",
-    include_str!("../fonts/Alegreya-OFL.txt"),
+    include_str!("../../engine/fonts/Alegreya-OFL.txt"),
     "\n\n--- Cinzel ---\n\n",
-    include_str!("../fonts/Cinzel-OFL.txt"),
+    include_str!("../../engine/fonts/Cinzel-OFL.txt"),
     "\n\n--- EB Garamond ---\n\n",
-    include_str!("../fonts/EBGaramond-OFL.txt"),
+    include_str!("../../engine/fonts/EBGaramond-OFL.txt"),
     "\n\n--- IM FELL English Italic ---\n\n",
-    include_str!("../fonts/OFL.txt"),
+    include_str!("../../engine/fonts/OFL.txt"),
     "\n\n--- Noto Serif CJK ---\n\n",
-    include_str!("../fonts/NotoSerifCJK-OFL.txt")
+    include_str!("../../engine/fonts/NotoSerifCJK-OFL.txt")
 );
 /// Its file name in exports and game packages.
 pub const ENGINE_LICENSE_FILE: &str = "rustpg-LICENSE.txt";
@@ -150,7 +148,7 @@ impl Platform {
             }
         };
         let line_end = if self == Platform::Windows { "\r\n" } else { "\n" };
-        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.2.1 (CC BY 4.0): see {attribution}.\n", attribution = crate::srd::ATTRIBUTION_FILE).replace('\n', line_end)
+        format!("{name}\n\n{how}\n\nMade with R(ust)PG. The game executable is R(ust)PG's game runner, licensed under the MIT License: see {ENGINE_LICENSE_FILE}. Its rules include material of the System Reference Document 5.2.1 (CC BY 4.0): see {attribution}.\n", attribution = rustpg_engine::srd::ATTRIBUTION_FILE).replace('\n', line_end)
     }
 }
 
@@ -212,9 +210,9 @@ fn info_plist(name: &str, slug: &str, icon: bool) -> String {
 /// An `.icns` icon from a PNG of any size: the picture centred on a square, scaled (nearest
 /// neighbour, pixel art) to 128, 256 and 512 px PNG entries, which macOS 10.7+ reads.
 pub fn icns(png: &[u8]) -> Result<Vec<u8>> {
-    let img = crate::imageio::Rgba::decode(png).context("the icon isn't a PNG image")?;
+    let img = rustpg_engine::imageio::Rgba::decode(png).context("the icon isn't a PNG image")?;
     let side = img.w.max(img.h).max(1);
-    let mut square = crate::imageio::Rgba::new(side, side);
+    let mut square = rustpg_engine::imageio::Rgba::new(side, side);
     let (ox, oy) = (((side - img.w) / 2) as i32, ((side - img.h) / 2) as i32);
     for y in 0..img.h as i32 {
         for x in 0..img.w as i32 {
@@ -232,51 +230,6 @@ pub fn icns(png: &[u8]) -> Result<Vec<u8>> {
     out.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
     out.extend_from_slice(&body);
     Ok(out)
-}
-
-/// A file-name friendly version of a game name ("My Game!" → "my-game").
-pub fn slug(name: &str) -> String {
-    let mut s = String::new();
-    for c in name.trim().to_lowercase().chars() {
-        if c.is_ascii_alphanumeric() {
-            s.push(c);
-        } else if !s.ends_with('-') && !s.is_empty() {
-            s.push('-');
-        }
-    }
-    let s = s.trim_end_matches('-').to_string();
-    if s.is_empty() { "game".into() } else { s }
-}
-
-/// The project bundled with the running executable, if any: `data/` next to it, or in a macOS
-/// application bundle `Contents/Resources/data` (the executable is in `Contents/MacOS`); else
-/// `data.pack` in one of those places, mounted in `sys` as that `data` folder.
-pub fn bundled_root() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
-    let places = [dir.to_path_buf(), dir.join("..").join("Resources")];
-    if let Some(d) = places.iter().map(|p| p.join(DATA_DIR)).find(|d| d.join("project.ron").exists()) {
-        return Some(d);
-    }
-    // A packed game: its files are served from data.pack as if they were in the data folder.
-    let place = places.iter().find(|p| p.join(crate::pack::PACK_FILE).is_file())?;
-    match crate::pack::Pack::open(&place.join(crate::pack::PACK_FILE)) {
-        Ok(pack) => {
-            let root = place.join(DATA_DIR);
-            crate::sys::mount_pack(root.clone(), pack);
-            Some(root)
-        }
-        Err(e) => {
-            eprintln!("[game] {e:#}");
-            None
-        }
-    }
-}
-
-/// Where a released game keeps its save games: `$XDG_DATA_HOME/<slug>/saves` (default
-/// `~/.local/share/<slug>/saves`), on Windows `%APPDATA%\<slug>\saves`.
-pub fn user_saves_dir(game_name: &str) -> Option<PathBuf> {
-    Some(crate::paths::saves_base()?.join(slug(game_name)).join("saves"))
 }
 
 /// Problems found before exporting.
@@ -303,7 +256,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
             c.warnings.push(format!("The start map has no spawn point '{}'; the player starts in the map's center.", cfg.start_spawn));
         }
     }
-    if cfg.tile_size != crate::project::TILE_SIZE {
+    if cfg.tile_size != rustpg_engine::project::TILE_SIZE {
         c.errors.push(format!("The project uses {}px tiles; open it in the editor to convert it to 32px.", cfg.tile_size));
     }
     if cfg.player.is_empty() || project.db.character(&cfg.player).is_none() {
@@ -312,7 +265,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     let mut files: BTreeSet<String> = BTreeSet::new();
     files.insert("project.ron".into());
     // (Structures are the editor's; the visual scripts run as their Rhai, in scripts/.)
-    for d in crate::project::DEFS.iter().filter(|d| **d != "structures" && **d != "visual_scripts") {
+    for d in rustpg_engine::project::DEFS.iter().filter(|d| **d != "structures" && **d != "visual_scripts") {
         let rel = format!("defs/{d}.ron");
         if root.join(&rel).exists() {
             files.insert(rel);
@@ -335,19 +288,19 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     }
     // The enabled plugins: their whole folders (the game adds them when it starts).
     for r in cfg.plugins.iter().filter(|r| r.enabled) {
-        match crate::plugins::read_def(root, &r.id) {
-            Ok(d) if !crate::plugins::api_fits(&d.api) => c.errors.push(format!("The plugin '{}' needs script API {} (this engine has {}); update R(ust)PG or switch the plugin off.", r.id, d.api, crate::script_api::API_VERSION)),
-            Ok(_) => match crate::plugins::folder_files(root, &r.id) {
-                Ok(list) => files.extend(list.into_iter().map(|f| format!("{}/{}/{f}", crate::plugins::PLUGINS_DIR, r.id))),
+        match rustpg_engine::plugins::read_def(root, &r.id) {
+            Ok(d) if !rustpg_engine::plugins::api_fits(&d.api) => c.errors.push(format!("The plugin '{}' needs script API {} (this engine has {}); update R(ust)PG or switch the plugin off.", r.id, d.api, rustpg_engine::script_api::API_VERSION)),
+            Ok(_) => match rustpg_engine::plugins::folder_files(root, &r.id) {
+                Ok(list) => files.extend(list.into_iter().map(|f| format!("{}/{}/{f}", rustpg_engine::plugins::PLUGINS_DIR, r.id))),
                 Err(e) => c.warnings.push(format!("The plugin '{}' can't be read: {e:#}", r.id)),
             },
-            Err(_) => c.warnings.push(format!("The plugin '{}' is on but its folder ({}/{}) is missing; it will be left out.", r.id, crate::plugins::PLUGINS_DIR, r.id)),
+            Err(_) => c.warnings.push(format!("The plugin '{}' is on but its folder ({}/{}) is missing; it will be left out.", r.id, rustpg_engine::plugins::PLUGINS_DIR, r.id)),
         }
     }
     // The enabled plugins' keys: their defaults in this game against the engine's keys and each
     // other's (a player changes them in Options › Controls, where clashes show too).
-    let keys = crate::plugins::game_keys(project);
-    let (clashes, bad) = crate::runtime::input::default_clashes(&keys);
+    let keys = rustpg_engine::plugins::game_keys(project);
+    let (clashes, bad) = rustpg_engine::runtime::input::default_clashes(&keys);
     for (id, key) in bad {
         c.warnings.push(format!("The plugin key '{id}' has the key '{key}', which is no key: write a key's name with Ctrl, Shift or Alt before it (n, alt+q, ctrl+shift+m); change it on the Scripts & plugins page."));
     }
@@ -356,9 +309,9 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
         let names: Vec<String> = found
             .iter()
             .filter_map(|cl| match cl {
-                crate::runtime::input::Clash::Act(a) => Some(format!("the game's '{}'", a.label())),
-                crate::runtime::input::Clash::Plugin(other) if *other > id => Some(format!("the plugin key '{other}'")),
-                crate::runtime::input::Clash::Plugin(_) => None,
+                rustpg_engine::runtime::input::Clash::Act(a) => Some(format!("the game's '{}'", a.label())),
+                rustpg_engine::runtime::input::Clash::Plugin(other) if *other > id => Some(format!("the plugin key '{other}'")),
+                rustpg_engine::runtime::input::Clash::Plugin(_) => None,
             })
             .collect();
         if names.is_empty() {
@@ -384,11 +337,11 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     // Icons: those the definitions name (one missing is said), and every other picture in `icons/`
     // (a placed character's own portrait names one in a map). Not props' pictures: the game
     // never shows them (the editor's and the library's).
-    let named_icons = crate::icons::named(db);
-    let icons = named_icons.iter().filter(|(_, k, _)| *k != crate::refactor::RefKind::Prop).map(|(f, _, id)| (f, "icon of", id)).filter(|(f, ..)| !f.is_empty());
-    let props = format!("{}/", crate::icons::folder(crate::refactor::RefKind::Prop).unwrap_or("props"));
-    let prop_pictures: std::collections::HashSet<&String> = named_icons.iter().filter(|(_, k, _)| *k == crate::refactor::RefKind::Prop).map(|(f, ..)| f).collect();
-    files.extend(crate::unused::files_under(&root.join(crate::icons::DIR)).into_iter().filter(|f| f.to_ascii_lowercase().ends_with(".png") && !f.starts_with(&props)).map(|f| format!("{}/{f}", crate::icons::DIR)).filter(|f| !prop_pictures.contains(f)));
+    let named_icons = rustpg_engine::icons::named(db);
+    let icons = named_icons.iter().filter(|(_, k, _)| *k != rustpg_engine::refactor::RefKind::Prop).map(|(f, _, id)| (f, "icon of", id)).filter(|(f, ..)| !f.is_empty());
+    let props = format!("{}/", rustpg_engine::icons::folder(rustpg_engine::refactor::RefKind::Prop).unwrap_or("props"));
+    let prop_pictures: std::collections::HashSet<&String> = named_icons.iter().filter(|(_, k, _)| *k == rustpg_engine::refactor::RefKind::Prop).map(|(f, ..)| f).collect();
+    files.extend(crate::unused::files_under(&root.join(rustpg_engine::icons::DIR)).into_iter().filter(|f| f.to_ascii_lowercase().ends_with(".png") && !f.starts_with(&props)).map(|f| format!("{}/{f}", rustpg_engine::icons::DIR)).filter(|f| !prop_pictures.contains(f)));
     if !cfg.player_portrait.is_empty() {
         if root.join(&cfg.player_portrait).is_file() {
             files.insert(cfg.player_portrait.clone());
@@ -399,7 +352,7 @@ pub fn check(project: &Project) -> (Vec<String>, Check) {
     for (rel, kind, id) in assets.chain(fonts).chain(icons) {
         if rel.is_empty() || !root.join(rel).exists() {
             c.warnings.push(format!("The {kind} '{id}' has no file ({rel}); it will be missing in the game."));
-        } else if !crate::project::safe_rel(rel) {
+        } else if !rustpg_engine::project::safe_rel(rel) {
             c.errors.push(format!("The {kind} '{id}' uses a file outside the project ({rel}); import it into the project first."));
         } else {
             files.insert(rel.clone());
@@ -445,7 +398,7 @@ pub struct Exported {
     pub warnings: Vec<String>,
 }
 
-/// The engine build a game runner binary was made from ([`crate::ENGINE_BUILD_TAG`] in its
+/// The engine build a game runner binary was made from ([`rustpg_engine::ENGINE_BUILD_TAG`] in its
 /// bytes); None for runners older than the tag.
 pub fn runner_build(bytes: &[u8]) -> Option<&str> {
     const MARK: &[u8] = b"rustpg-engine-build:";
@@ -465,13 +418,13 @@ pub fn runner_build(bytes: &[u8]) -> Option<&str> {
 /// read the maps this editor writes (it would stop at "loading map ...").
 fn check_runner(bytes: &[u8], runner: &Path, rebuild: &str) -> Result<()> {
     match runner_build(bytes) {
-        Some(b) if b == crate::ENGINE_BUILD => Ok(()),
+        Some(b) if b == rustpg_engine::ENGINE_BUILD => Ok(()),
         found => bail!(
             "{} was built from {} than this editor (runner {}, editor {}), so the exported game might not read this project. Rebuild it from the editor's sources: {rebuild}",
             runner.display(),
             if found.is_some() { "another engine" } else { "an older engine" },
             found.unwrap_or("unknown"),
-            crate::ENGINE_BUILD
+            rustpg_engine::ENGINE_BUILD
         ),
     }
 }
@@ -534,14 +487,14 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
         for rel in files.iter().filter(|r| *r != "project.ron") {
             packed.push((rel.clone(), game_file(project, &defs, rel)?));
         }
-        packed.push(("project.ron".to_string(), crate::project::ron_text(&cfg)?.into_bytes()));
+        packed.push(("project.ron".to_string(), rustpg_engine::project::ron_text(&cfg)?.into_bytes()));
         // The icon the packages got, for the game's window (`icon::hero_icon` reads it first).
         if let Some(i) = icon {
-            packed.push((crate::icon::ICON_FILE.to_string(), i.to_vec()));
+            packed.push((rustpg_engine::icon::ICON_FILE.to_string(), i.to_vec()));
         }
-        let dest = data.parent().expect("the data folder has a parent").join(crate::pack::PACK_FILE);
+        let dest = data.parent().expect("the data folder has a parent").join(rustpg_engine::pack::PACK_FILE);
         std::fs::create_dir_all(dest.parent().unwrap())?;
-        let bytes_out = crate::pack::write(&packed)?;
+        let bytes_out = rustpg_engine::pack::write(&packed)?;
         std::fs::write(&dest, &bytes_out).with_context(|| format!("writing {}", dest.display()))?;
         bytes += bytes_out.len() as u64;
     } else {
@@ -557,10 +510,10 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
             // (Sizes from the files: `copy`'s return value is 0 under Wine.)
             bytes += std::fs::metadata(&dst).map_or(0, |m| m.len());
         }
-        crate::project::write_ron(&data.join("project.ron"), &cfg)?;
+        rustpg_engine::project::write_ron(&data.join("project.ron"), &cfg)?;
         // The icon the packages got, for the game's window (`icon::hero_icon` reads it first).
         if let Some(i) = icon {
-            std::fs::write(data.join(crate::icon::ICON_FILE), i)?;
+            std::fs::write(data.join(rustpg_engine::icon::ICON_FILE), i)?;
             extra += 1;
         }
     }
@@ -591,14 +544,14 @@ pub fn export(project: &Project, name: &str, platform: Platform, game_binary: &P
     std::fs::write(folder.join("README.txt"), platform.readme(name.trim(), &slug, pack))?;
     std::fs::write(folder.join(ENGINE_LICENSE_FILE), ENGINE_LICENSE)?;
     // The runner carries SRD 5.2.1 text (rules and stat blocks): its attribution goes with it.
-    std::fs::write(folder.join(crate::srd::ATTRIBUTION_FILE), crate::srd::ATTRIBUTION)?;
+    std::fs::write(folder.join(rustpg_engine::srd::ATTRIBUTION_FILE), rustpg_engine::srd::ATTRIBUTION)?;
     let archive = if zip { Some(write_zip(&folder, &slug, &exe_rel, &out_dir.join(platform.archive(&slug)))?) } else { None };
     Ok(Exported { folder, archive, files: files.len() + extra, bytes, warnings: check.warnings })
 }
 
 /// Whether `folder` holds an earlier export of a game (of any platform and app name): what a new export of that name may replace. Any other folder is left alone.
 pub fn is_earlier_export(folder: &std::path::Path) -> bool {
-    let game_in = |p: &std::path::Path| p.join(DATA_DIR).join("project.ron").exists() || p.join(crate::pack::PACK_FILE).is_file();
+    let game_in = |p: &std::path::Path| p.join(DATA_DIR).join("project.ron").exists() || p.join(rustpg_engine::pack::PACK_FILE).is_file();
     game_in(folder) || std::fs::read_dir(folder).into_iter().flatten().flatten().any(|e| e.path().extension().is_some_and(|x| x == "app") && game_in(&e.path().join("Contents/Resources")))
 }
 
@@ -646,33 +599,26 @@ fn write_zip(folder: &Path, slug: &str, exe_name: &str, path: &Path) -> Result<P
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::{Database, TextureDef};
-    use crate::map::{Map, Zone, ZoneKind};
-    use crate::project::ProjectConfig;
+    use rustpg_engine::defs::{Database, TextureDef};
+    use rustpg_engine::map::{Map, Zone, ZoneKind};
+    use rustpg_engine::project::ProjectConfig;
 
     /// A fake game runner: `head` plus this engine's build tag (as every real runner carries).
     fn tagged(head: &[u8]) -> Vec<u8> {
-        [head, crate::ENGINE_BUILD_TAG.as_bytes()].concat()
+        [head, rustpg_engine::ENGINE_BUILD_TAG.as_bytes()].concat()
     }
 
     #[test]
     fn exports_refuse_runners_of_another_engine() {
-        assert_eq!(runner_build(&tagged(b"\x7fELF")), Some(crate::ENGINE_BUILD));
+        assert_eq!(runner_build(&tagged(b"\x7fELF")), Some(rustpg_engine::ENGINE_BUILD));
         assert_eq!(runner_build(b"\x7fELF no tag here"), None);
         // A bare marker (the scanner's own constant in a debug binary) is skipped.
         assert_eq!(runner_build(b"rustpg-engine-build:xyz rustpg-engine-build:0123456789abcdef;"), Some("0123456789abcdef"));
         let old = check_runner(b"\x7fELF", Path::new("old"), "rebuild").unwrap_err().to_string();
         assert!(old.contains("an older engine") && old.contains("rebuild"), "{old}");
         let other = check_runner(b"rustpg-engine-build:0000000000000000;", Path::new("x"), "r").unwrap_err().to_string();
-        assert!(crate::ENGINE_BUILD == "0000000000000000" || other.contains("another engine"), "{other}");
+        assert!(rustpg_engine::ENGINE_BUILD == "0000000000000000" || other.contains("another engine"), "{other}");
         assert!(check_runner(&tagged(b"MZ"), Path::new("x"), "r").is_ok());
-    }
-
-    #[test]
-    fn slugs() {
-        assert_eq!(slug("My Game!"), "my-game");
-        assert_eq!(slug("  Ünïcode -- Quest 2 "), "n-code-quest-2");
-        assert_eq!(slug("!!!"), "game");
     }
 
     #[test]
@@ -708,13 +654,13 @@ mod tests {
         std::fs::write(root.join("models/m_clips.glb"), b"glb").unwrap();
         std::fs::write(root.join("models/sword.glb"), b"glb").unwrap();
         std::fs::write(root.join("models/spare.glb"), b"glb").unwrap();
-        let model = crate::defs::ModelDef { clip_files: vec!["models/m_clips.glb".into()], ..crate::defs::ModelDef::new("m", "models/m.glb") };
+        let model = rustpg_engine::defs::ModelDef { clip_files: vec!["models/m_clips.glb".into()], ..rustpg_engine::defs::ModelDef::new("m", "models/m.glb") };
         // A model no character uses stays out of the game.
-        let spare = crate::defs::ModelDef::new("spare", "models/spare.glb");
-        let guard = crate::defs::CharacterDef { appearance: crate::defs::Appearance { model: "m".into(), ..Default::default() }, ..crate::defs::CharacterDef::fresh("guard") };
-        let sword = crate::defs::ItemDef { model: Some(crate::defs::ItemModel::new("models/sword.glb")), icon: "icons/items/sword.png".into(), ..crate::defs::ItemDef::fresh("sword") };
+        let spare = rustpg_engine::defs::ModelDef::new("spare", "models/spare.glb");
+        let guard = rustpg_engine::defs::CharacterDef { appearance: rustpg_engine::defs::Appearance { model: "m".into(), ..Default::default() }, ..rustpg_engine::defs::CharacterDef::fresh("guard") };
+        let sword = rustpg_engine::defs::ItemDef { model: Some(rustpg_engine::defs::ItemModel::new("models/sword.glb")), icon: "icons/items/sword.png".into(), ..rustpg_engine::defs::ItemDef::fresh("sword") };
         // (A prop's picture: the sheet is used.)
-        let sign = crate::defs::PropDef { texture: crate::defs::TextureRef::new("a", 0), ..crate::defs::PropDef::fresh("sign") };
+        let sign = rustpg_engine::defs::PropDef { texture: rustpg_engine::defs::TextureRef::new("a", 0), ..rustpg_engine::defs::PropDef::fresh("sign") };
         let db = Database { textures: vec![TextureDef { id: "a".into(), image: "textures/a.png".into(), frame_w: 32, frame_h: 32, ..Default::default() }], models: vec![model, spare], items: vec![sword], props: vec![sign], characters: vec![guard], ..Default::default() };
         let mut p = Project { root: root.clone(), config: ProjectConfig::new("Test"), db };
         p.save_config().unwrap();
@@ -745,7 +691,7 @@ mod tests {
         assert!(r.warnings.iter().any(|w| w.contains("'fr'")), "a language without its file is reported");
         let lic = std::fs::read_to_string(f.join(ENGINE_LICENSE_FILE)).unwrap();
         assert!(lic.starts_with("MIT License") && lic.contains("Jürgen Herrmann"), "the engine's license ships with the game");
-        assert_eq!(std::fs::read_to_string(f.join(crate::srd::ATTRIBUTION_FILE)).unwrap(), crate::srd::ATTRIBUTION, "and the SRD's attribution (the runner's rules)");
+        assert_eq!(std::fs::read_to_string(f.join(rustpg_engine::srd::ATTRIBUTION_FILE)).unwrap(), rustpg_engine::srd::ATTRIBUTION, "and the SRD's attribution (the runner's rules)");
         assert!(!f.join("data/textures/unused.png").exists(), "only used files");
         assert!(!f.join("data/models/spare.glb").exists(), "nor unused models");
         let models = std::fs::read_to_string(f.join("data/defs/models.ron")).unwrap();
@@ -764,11 +710,11 @@ mod tests {
         drop(exe);
         // Packed: one data.pack instead of the data folder, with every file (the chosen name and the
         // icon too); exporting packed over a loose export replaces it.
-        let icon_png = crate::imageio::Rgba::new(4, 4).encode().unwrap();
+        let icon_png = rustpg_engine::imageio::Rgba::new(4, 4).encode().unwrap();
         export(&p, "Test Quest", Platform::Linux, &bin, &out, false, Some(&icon_png), true).unwrap();
-        assert!(!f.join("data").exists() && f.join(crate::pack::PACK_FILE).is_file() && f.join("test-quest").is_file());
-        let packed = crate::pack::Pack::open(&f.join(crate::pack::PACK_FILE)).unwrap();
-        for rel in ["maps/start.map", "models/sword.glb", "textures/a.png", "icons/items/sword.png", "lang/de.ron", crate::icon::ICON_FILE] {
+        assert!(!f.join("data").exists() && f.join(rustpg_engine::pack::PACK_FILE).is_file() && f.join("test-quest").is_file());
+        let packed = rustpg_engine::pack::Pack::open(&f.join(rustpg_engine::pack::PACK_FILE)).unwrap();
+        for rel in ["maps/start.map", "models/sword.glb", "textures/a.png", "icons/items/sword.png", "lang/de.ron", rustpg_engine::icon::ICON_FILE] {
             assert!(packed.read(rel).is_some(), "{rel} is in the pack");
         }
         let cfg: ProjectConfig = ron::from_str(&String::from_utf8(packed.read("project.ron").unwrap().unwrap()).unwrap()).unwrap();
@@ -797,7 +743,7 @@ mod tests {
         assert!(export(&p, "Test Quest", Platform::MacOS, &win, &out, false, None, false).is_err(), "not a Mach-O program");
         let mac = tmp.join("rustpg-game-macos");
         std::fs::write(&mac, tagged(&crate::macsign::tests::tiny_macho(true))).unwrap();
-        let icon = crate::imageio::Rgba::new(20, 32).encode().unwrap();
+        let icon = rustpg_engine::imageio::Rgba::new(20, 32).encode().unwrap();
         let r = export(&p, "Test: Quest", Platform::MacOS, &mac, &out, true, Some(&icon), false).unwrap();
         let m = out.join("test-quest-macos");
         assert_eq!(r.folder, m);
@@ -806,7 +752,7 @@ mod tests {
         assert_eq!(Project::load(&app.join("Resources/data")).unwrap().config.name, "Test: Quest");
         // The icon is in the data too: the game window shows it (hero_icon reads it first).
         assert_eq!(std::fs::read(app.join("Resources/data/icon.png")).unwrap(), icon);
-        assert_eq!(crate::icon::hero_icon(&Project::load(&app.join("Resources/data")).unwrap()).map(|i| (i.w, i.h)), Some((20, 32)));
+        assert_eq!(rustpg_engine::icon::hero_icon(&Project::load(&app.join("Resources/data")).unwrap()).map(|i| (i.w, i.h)), Some((20, 32)));
         let plist = std::fs::read_to_string(app.join("Info.plist")).unwrap();
         assert!(plist.contains("<string>test-quest</string>") && plist.contains("<string>Test: Quest</string>") && plist.contains("test-quest.icns"), "{plist}");
         let icns = std::fs::read(app.join("Resources/test-quest.icns")).unwrap();
@@ -824,7 +770,7 @@ mod tests {
         // Packed, the app keeps data.pack in its Resources, sealed with the rest.
         export(&p, "Test Quest!", Platform::MacOS, &mac, &out, false, None, true).unwrap();
         let res = m.join("Test Quest!.app/Contents/Resources");
-        assert!(res.join(crate::pack::PACK_FILE).is_file() && !res.join(DATA_DIR).exists());
+        assert!(res.join(rustpg_engine::pack::PACK_FILE).is_file() && !res.join(DATA_DIR).exists());
         assert!(std::fs::read_to_string(m.join("Test Quest!.app/Contents/_CodeSignature/CodeResources")).unwrap().contains("<key>Resources/data.pack</key>"));
         export(&p, "Test Quest!", Platform::MacOS, &mac, &out, false, None, false).unwrap();
         assert!(!m.join("Test Quest.app").exists() && m.join("Test Quest!.app/Contents/MacOS/test-quest").is_file());

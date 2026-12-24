@@ -133,6 +133,8 @@ mod collide;
 use collide::Mover;
 mod drawing;
 use drawing::Drawn;
+mod screens;
+use screens::{Layer, Rule};
 mod entermap;
 pub use entermap::Arrival;
 use entermap::{Fade, FADE_TIME};
@@ -1113,7 +1115,7 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.inventory_open() && !self.ui.dialog_open() && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && !self.world_map_open() && !self.travel_open() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
+        let can_open = !self.screen_says(Rule::KeepsKeys) && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
             if let Fade::In { t } = &mut self.fade {
@@ -1123,85 +1125,8 @@ impl Game {
                 }
             }
         }
-        // The developer console pauses everything while open.
-        if self.update_dev(dt) {
-            return;
-        }
-        // Photo mode: the world stands still, only the camera moves.
-        if self.photo_on() {
-            self.update_photo(dt);
-            return;
-        }
-        if self.update_creator(dt) {
-            return;
-        }
-        if self.update_party_builder(dt) {
-            return;
-        }
-        // The plugins' keys (`plugin_keys.rs`), before the windows that take the keys.
-        self.update_plugin_keys();
-        // A picture the event waits for pauses the world until the player closes it.
-        if self.update_image(dt) {
-            return;
-        }
-        // Lockpicking and fishing pause the world (Esc gives up instead of opening the menu).
-        if self.update_minigame(dt) {
-            return;
-        }
-        // Sleeping: the night passes behind a dark screen.
-        if self.update_sleep(dt) {
-            return;
-        }
-        // Choosing whom to heal pauses the world (Esc cancels it instead of opening the menu).
-        if self.update_heal_pick() {
-            return;
-        }
-        // So does the companions' orders menu (B).
-        if self.update_order_menu() {
-            return;
-        }
-        // And the lock menu of a locked door or chest.
-        if self.update_lock_menu() {
-            return;
-        }
-        // And the chasm's menu: a jump across, a climb out.
-        if self.update_chasm_menu() {
-            return;
-        }
-        // And the action bar while it has the focus or a list is open.
-        if self.update_action_bar_modal() {
-            return;
-        }
-        // A script's window pauses everything, the menus too.
-        self.take_window_request();
-        if self.update_script_window() {
-            return;
-        }
-        // Asking for a number or a text pauses everything too.
-        if self.update_input_box() {
-            return;
-        }
-        // And the short rest's window.
-        if self.update_rest() {
-            return;
-        }
-        // And the level-up window (between fights and dialogs).
-        if self.update_levelup() {
-            return;
-        }
-        // So does text rolling up the screen (also over the title screen).
-        if self.update_scroll_text(dt) {
-            return;
-        }
-        if self.update_menu(can_open) {
-            return;
-        }
-        // So does the travel screen of a world map (and a journey loaded with a game opens it).
-        if self.update_travel(dt) {
-            return;
-        }
-        // The map screen pauses the game like the menu.
-        if self.update_world_map(dt) {
+        // The screens that pause the world: the first one open takes the keys, and nothing below goes on.
+        if self.update_screens(&screens::Frame { dt, can_pause: can_open }) {
             return;
         }
         self.world.play_time += dt as f64;
@@ -1425,11 +1350,6 @@ impl Game {
                 self.click_marker = None;
             }
         }
-    }
-
-    /// Gameplay is paused while a dialog or an inventory window is open.
-    fn modal(&self) -> bool {
-        self.ui.dialog_open() || self.inventory_open() || self.script_window_open() || self.input_open() || self.scroll_open() || self.rest_open() || self.bar.focus.is_some() || self.bar.list.is_some()
     }
 
     /// The player chose Quit in the pause menu (*Save and exit* first waits for a save asked

@@ -303,13 +303,6 @@ impl Game {
     // ------------------------------------------------------------ drawing
 
     pub(super) fn draw_inventory_ui(&mut self) {
-        if !self.inv.is_open() {
-            // (Under a map change's black they were drawn before it: `Game::draw_hud_layer`.)
-            if !self.hud_under_fade() {
-                self.draw_bar_and_buttons();
-            }
-            return;
-        }
         let member = self.companion_win_open();
         if member {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 0.35));

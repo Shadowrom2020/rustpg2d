@@ -57,6 +57,13 @@ impl Game {
         }
         self.set_dialog_portrait(raw, &speaker, None);
         self.ui.reveal_dialog();
+        self.draw_dialog();
+        self.ui.put_back_dialog(kept);
+        self.portrait = kept_portrait;
+    }
+
+    /// The dialog box, its speaker's portrait and the items' icons in its text.
+    pub(super) fn draw_dialog(&mut self) {
         self.ui.draw_dialog();
         self.draw_dialog_portrait();
         for (id, r) in &self.ui.icon_spots {
@@ -64,8 +71,6 @@ impl Game {
                 self.assets.draw_icon_in(&d.icon, *r, WHITE);
             }
         }
-        self.ui.put_back_dialog(kept);
-        self.portrait = kept_portrait;
     }
 
     /// Finds who speaks: `raw` is the dialog's speaker as written ("{self}", "{player}", a

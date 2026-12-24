@@ -305,8 +305,8 @@ ITEM_WEAR = dict(guard_uniform="tabard", outfit_guard="tabard", baker_whites="ap
                  crier_coat="doublet", outfit_merchant="doublet", outfit_noble_m="doublet", outfit_bandit="leather_armor", outfit_bandit_f="leather_armor")
 # Models and characters of the library the kit replaced without a figure of the same id; the
 # lycanthropes' hybrid forms and their figures went in 0.35 (two forms: human and animal).
-RETIRED = ["hero_realistic", "elf_realistic", "elf_f_realistic", "werewolf-hybrid", "wererat-hybrid", "werebear-hybrid", "wereboar-hybrid", "weretiger-hybrid",
-           "werewolf", "wererat", "werebear", "wereboar", "weretiger"]
+# (`werewolf`, `wererat`… are not retired: those ids are SRD monsters of the library since the SRD 5.2.1 monsters.)
+RETIRED = ["hero_realistic", "elf_realistic", "elf_f_realistic", "werewolf-hybrid", "wererat-hybrid", "werebear-hybrid", "wereboar-hybrid", "weretiger-hybrid"]
 # The animations of every figure: (animation, clip of rig/human.glb or made by clips.py, frames per second);
 # besides, `sweep`, `die` and (since 0.41) `craft`, `farm`, `sit` and `knead` play their build's own clips (`build_clips`).
 CLIPS = [("walk", "Walking", 12), ("idle", "Idle_3", 8), ("hurt", "Hit_Reaction", 12), ("attack", "Right_Hand_Sword_Slash", 12), ("sneak", "Sneaky_Walk", 12),

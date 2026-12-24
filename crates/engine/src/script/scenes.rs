@@ -11,7 +11,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
                 let t = s.to_string();
                 let step = crate::routes::RouteStep::parse(&t);
                 if step.is_none() {
-                    eprintln!("[script] move_route: '{t}' is not a step (move up 2, toward 1, away 1, turn left, turn random, face player, wait 0.5, jump 1,0, speed 2, anim wave 1, sound blip, through on, script name)");
+                    crate::say!(Script, "move_route: '{t}' is not a step (move up 2, toward 1, away 1, turn left, turn random, face player, wait 0.5, jump 1,0, speed 2, anim wave 1, sound blip, through on, script name)");
                 }
                 step
             })

@@ -485,7 +485,7 @@ impl ScriptHost {
         let (ast, errors) = self.compile_dir(dir);
         if !errors.is_empty() {
             for e in &errors {
-                eprintln!("[script] error: {e}");
+                crate::say!(Script, "error: {e}");
             }
             return Err(errors);
         }
@@ -557,7 +557,7 @@ impl ScriptHost {
     pub(crate) fn report(&mut self, msg: String) {
         // (A call of a function the API no longer has says what replaces it.)
         let msg = format!("{msg}{}", crate::script_api::removed_hint(&msg));
-        eprintln!("[script] error: {msg}");
+        crate::say!(Script, "error: {msg}");
         self.errors.push(msg);
     }
 
@@ -604,7 +604,7 @@ impl ScriptHost {
         }
         if t.log && now - t.window_start >= 1.0 {
             let (calls, total) = t.window.values().fold((0, 0.0), |(c, s), f| (c + f.calls, s + f.total_ms));
-            eprintln!("[perf] scripts calls={calls} ms={total:.1} top: {}", t.top(5));
+            eprintln!("[perf] scripts calls={calls} ms={total:.1} top: {}", t.top(5)); // (Printed: an answer of RUSTPG_PERF, no message.)
             t.window.clear();
             t.window_start = now;
         }
@@ -613,12 +613,13 @@ impl ScriptHost {
             let msg = format!(
                 "calling {function}(): slow, {took} (a frame has 16.6 ms for everything; said once per function). The game stands still while a script runs: do less in one call (fewer loops over characters, tiles or items; stop a loop once found), or spread the work over several calls (a timer, a little each time)"
             );
-            eprintln!("[script] {msg}");
+            crate::say!(Script, "{msg}");
             self.errors.push(msg);
         }
     }
 
     fn call_inner(&mut self, world: &mut WorldState, function: &str, args: Vec<Dynamic>, owner: Option<u32>) -> Option<Dynamic> {
+        let _in = crate::say::in_function(function);
         {
             let mut c = self.ctx.borrow_mut();
             c.world = std::mem::take(world);
@@ -714,7 +715,7 @@ fn condition(name: &str) -> Option<crate::srd::Condition> {
     let k = crate::srd::Condition::parse(name);
     if k.is_none() {
         let names: Vec<&str> = crate::srd::Condition::ALL.iter().map(|k| k.id()).collect();
-        eprintln!("[script] unknown condition '{name}' (one of: {})", names.join(", "));
+        crate::say!(Script, "unknown condition '{name}' (one of: {})", names.join(", "));
     }
     k
 }
@@ -726,7 +727,7 @@ fn damage_type(name: &str) -> Option<crate::srd::DamageType> {
     }
     let t = crate::srd::DamageType::parse(name);
     if t.is_none() {
-        eprintln!("[script] unknown damage type '{name}' (acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder)");
+        crate::say!(Script, "unknown damage type '{name}' (acid, bludgeoning, cold, fire, force, lightning, necrotic, piercing, poison, psychic, radiant, slashing, thunder)");
     }
     t
 }
@@ -828,7 +829,7 @@ fn weather_action(map: &str, kind: &str, intensity: f32) -> Action {
         match WeatherKind::from_id(kind) {
             Some(k) => Some(Weather::new(k, intensity)),
             None => {
-                eprintln!("[script] set_weather: unknown weather '{kind}' (none, rain, snow, fog or default)");
+                crate::say!(Script, "set_weather: unknown weather '{kind}' (none, rain, snow, fog or default)");
                 return Action::Wait { seconds: 0.0 };
             }
         }

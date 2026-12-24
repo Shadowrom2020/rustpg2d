@@ -13,7 +13,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         if member {
             c.actions.push(Action::GiveXp { amount: n, target: if t == "player" { String::new() } else { t.into() } });
         } else {
-            eprintln!("[script] give_xp: '{t}' is no party member; nothing happens");
+            crate::say!(Script, "give_xp: '{t}' is no party member; nothing happens");
         }
     }));
     engine.register_fn("xp", with!(ctx, |c, t: &str| match t {

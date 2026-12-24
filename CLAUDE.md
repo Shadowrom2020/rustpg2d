@@ -211,14 +211,16 @@ its autoplay), `crates/packaging`, `crates/checkout` (the example's files that a
     at the end (map files store variant indices).
   - New fields get `#[serde(default)]` (or `default = "fn"`). New map object fields go in the
     RON `Meta` in `map/io.rs`. The postcard part of a map
-    (`Core3`: `Ground` / `GroundChunk`, `Decor`)
-    is stored by position without defaults and is frozen: a new property goes into `Meta`, or the
-    format version is bumped with a reader for the old one.
-  - Everything before 0.41.0 is refused with one message (`project::MADE_BEFORE_041`, decided 2026-12-15): `project.ron`
-    carries `engine_version` (a project or library without it is older: `project::made_before_041` / `refuse_older`), saves
-    `SAVE_VERSION` 3, maps `map::io::FORMAT_VERSION` 4, packs `packs::FORMAT` 2; a lower number is refused. There is no
+    (`Core`: `Ground` / `GroundChunk`, `FileDecor`)
+    is stored by position without defaults and is frozen: a new property goes into `Meta`, that of a decoration or a
+    ground chunk into its length-prefixed spare block, or the format version is raised.
+  - Everything before 0.45.0 is refused with one message (`project::MADE_BEFORE_045`, decided 2026-12-24): `project.ron`
+    carries `format` (`project::PROJECT_FORMAT` 2; a lower one or none is older: `project::made_before_045` / `refuse_older`;
+    `engine_version` only says who wrote it), saves `SAVE_VERSION` 4, maps `map::io::FORMAT_VERSION` 5, packs `packs::FORMAT` 3,
+    `data.pack` and `.rpgproject` the magic `RPGPAK2`; a lower number is refused. There is no
     converter: raise the number when a format breaks, so older files are refused plainly instead of half-read.
-  - Save games are `WorldState` RON: every new field needs a serde default.
+  - Save games are `WorldState` RON: every new field needs a serde default. What the hero and a party member both have is a
+    `CharacterState` (`character.rs`): `hero: (…)` in the save, a member's `sheet: (…)`.
   - `crates/engine/tests/fixtures/` holds the smallest save (`saves/minimal.ron`, every other field defaulted), the
     smoke run's save (`saves/save-current.ron`) and a two-bone model; its README says what each is for. Never edit one
     without the user's word.
@@ -567,7 +569,8 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 - Libraries take nothing by themselves: a new one is filled once by installing the starter pack
   (`editor-core/src/starter.rs` `open_library`, listed as *came with the editor*); a library filled
   before 0.41.0 (no `engine_version` in its `project.ron`) loses its starter record, its assets untouched
-  (`packs::forget_starter`), and is offered the starter whole (said once: `starter::older_news`); the starter's own folder, opened as the library in repository mode,
+  (`packs::forget_starter`), and is offered the starter whole (said once: `starter::older_news`); one of 0.41.0 to 0.44.0
+  has its record moved to the pack's present id `rustpg.starter` (`packs::take_over_starter`) and gets updates as usual; the starter's own folder, opened as the library in repository mode,
   is left alone. Newer starter assets arrive only as the pack's update, which the creator looks at
   first (the Library tab, asset by asset: `packs.rs` `update_in` / `update_pack`; the editor says
   once that it has a newer one: `starter_news`, `packs.ron`'s `told`). The update needs

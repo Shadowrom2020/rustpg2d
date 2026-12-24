@@ -69,7 +69,9 @@ mod tests {
         let [(id, back, files)]: [(String, PluginDef, Files); 1] = from_file(&bytes).unwrap().try_into().unwrap();
         // (A plugin file of 0.35 is refused with the one message.)
         let old: Vec<(String, Vec<u8>)> = files.iter().map(|(f, b)| (format!("test/{f}"), b.clone())).collect();
-        assert_eq!(from_file(&rustpg_engine::pack::write(&old).unwrap()).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_041);
+        let mut old = rustpg_engine::pack::write(&old).unwrap();
+        old[..8].copy_from_slice(b"R2DPAK1\0");
+        assert_eq!(from_file(&old).unwrap_err().to_string(), rustpg_engine::project::MADE_BEFORE_045);
         assert_eq!((id.as_str(), &back), ("test", &def));
         assert!(files.iter().any(|(p, _)| p == "scripts/test.rhai"));
         let proj_root = root.join("proj");

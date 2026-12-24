@@ -478,7 +478,6 @@ impl Game {
         let part = |watch: &mut crate::perf::Watch, name: &str| if crate::perf::on() { watch.step("map", name, "") };
         let mut out = self.build_map_entities(map);
         part(&mut watch, "entities_placed");
-        self.world.number_members();
         out.extend(self.build_companions());
         part(&mut watch, "entities_companions");
         out.extend(self.build_visitors(&map.name));
@@ -595,11 +594,7 @@ impl Game {
         if let Some(saved) = self.world.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
             return saved.clone();
         }
-        let d = self.project.db.character(&e.def);
-        crate::state::NpcItems {
-            equipment: e.equipment.clone().or_else(|| d.map(|d| d.equipment.clone())).unwrap_or_default(),
-            inventory: e.inventory.clone().or_else(|| d.map(|d| d.inventory.clone())).unwrap_or_default(),
-        }
+        crate::state::NpcItems::placed(&self.project, e)
     }
 
     pub(super) fn entity_index(&self, target: &str, owner: Option<u32>) -> Option<usize> {

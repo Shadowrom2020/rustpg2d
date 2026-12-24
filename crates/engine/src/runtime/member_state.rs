@@ -283,7 +283,7 @@ mod tests {
         assert_eq!(super::stat_block_dice("d8"), None);
     }
 
-    /// A member's own state goes into a save and comes back the same; a record without it (an older save) reads with
+    /// A member's own state goes into a save and comes back the same; a record without a sheet reads with
     /// nothing spent, no conditions and no food counted.
     #[test]
     fn a_members_own_state_is_saved() {
@@ -296,7 +296,7 @@ mod tests {
         let text = ron::to_string(&c).unwrap();
         let back: crate::state::Companion = ron::from_str(&text).unwrap();
         assert_eq!(back, c, "{text}");
-        let old: crate::state::Companion = ron::from_str("(map: \"village\", uid: 7)").unwrap();
+        let old: crate::state::Companion = ron::from_str("(map: \"village\", uid: 7, number: 0)").unwrap();
         assert!(old.sheet.hit_dice_spent.is_empty() && old.sheet.effects.is_empty() && old.sheet.coating.is_none() && old.sheet.temp_hp == 0 && old.sheet.survival == Default::default());
     }
 }

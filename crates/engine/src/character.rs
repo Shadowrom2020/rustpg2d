@@ -2,15 +2,11 @@
 //! slots, hit dice, conditions, contagions, the bag and what is worn… The hero's is [`crate::state::WorldState::hero`], a member's
 //! [`crate::state::Companion::sheet`]; the running game asks for either with `Game::sheet(who)`.
 //!
-//! In a save the fields stand among those of the hero's world and of the member's record, as they did when each had its
-//! own (`xp: 300` beside `current_map: …`; no `hero: (…)`): [`write_flat`] and [`read_flat`]. serde's own `flatten` can't
-//! do that in RON: it writes such a struct as a map (`{"xp": 300}`) and reads nothing else (the test
-//! `serdes_flatten_reads_no_save` in `tests/play/save_round_trip.rs`).
+//! In a save it is one value of its own: `hero: (…)` of the world, `sheet: (…)` of a member's record.
 
 use std::collections::BTreeMap;
 
-use serde::ser::{Error, Impossible, SerializeStruct};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 use crate::inventory::Inventory;
 use crate::state::{Equipment, HeroShape};
@@ -24,8 +20,7 @@ use crate::state::{Equipment, HeroShape};
 #[serde(default)]
 pub struct CharacterState {
     /// What it carries: its bag's slots (the hero's inventory), as many as the project says and those of the backpack it
-    /// wears. One of no slots at all: nothing was ever put in it (a save of before a member's was its own).
-    #[serde(default = "no_bag")]
+    /// wears.
     pub inventory: Inventory,
     /// What it wears and holds (not part of the bag's slots).
     pub equipment: Equipment,
@@ -163,146 +158,12 @@ impl CharacterState {
     }
 }
 
-/// The bag of a save that has none.
-fn no_bag() -> Inventory {
-    Inventory::new(0)
-}
-
 fn slots_unspent(s: &[u32; 9]) -> bool {
     s.iter().all(|n| *n == 0)
 }
 
 fn is_default_survival(s: &crate::srd::survival::Survival) -> bool {
     *s == crate::srd::survival::Survival::default()
-}
-
-// ------------------------------------------------------------------ two structs saved as one
-
-/// Reads a struct saved by [`write_flat`]: the same text read twice, each struct taking the fields it knows (unknown
-/// ones are ignored). `whole` is the derived reader of the outer one. RON alone (`RawValue`).
-pub(crate) fn read_flat<'de, D: Deserializer<'de>, T, P: serde::de::DeserializeOwned>(d: D, whole: impl FnOnce(&mut ron::Deserializer) -> ron::Result<T>) -> Result<(T, P), D::Error> {
-    use serde::de::Error;
-    let raw = <Box<ron::value::RawValue>>::deserialize(d)?;
-    let outer = ron::Deserializer::from_str(raw.get_ron()).map_err(D::Error::custom).and_then(|mut r| whole(&mut r).map_err(|e| D::Error::custom(r.span_error(e))))?;
-    let part = ron::from_str(raw.get_ron()).map_err(D::Error::custom)?;
-    Ok((outer, part))
-}
-
-/// The serializer that writes a struct with `part`'s fields after its own, as if they were its own: handed to the outer
-/// struct's derived writer.
-pub(crate) fn write_flat<S: Serializer, P: Serialize>(ser: S, part: &P) -> Outer<'_, S, P> {
-    Outer { ser, part }
-}
-
-pub(crate) struct Outer<'a, S, P> {
-    ser: S,
-    part: &'a P,
-}
-
-pub(crate) struct OuterFields<'a, F, P> {
-    fields: F,
-    part: &'a P,
-}
-
-/// Writes a struct's fields into another one that is being written.
-struct Into<'a, F>(&'a mut F);
-
-/// The methods of a serializer that takes nothing but a struct.
-macro_rules! only_a_struct {
-    ($ok:ty, $err:ty) => {
-        type Ok = $ok;
-        type Error = $err;
-        type SerializeSeq = Impossible<$ok, $err>;
-        type SerializeTuple = Impossible<$ok, $err>;
-        type SerializeTupleStruct = Impossible<$ok, $err>;
-        type SerializeTupleVariant = Impossible<$ok, $err>;
-        type SerializeMap = Impossible<$ok, $err>;
-        type SerializeStructVariant = Impossible<$ok, $err>;
-        only_a_struct!(plain serialize_bool bool, serialize_i8 i8, serialize_i16 i16, serialize_i32 i32, serialize_i64 i64, serialize_u8 u8, serialize_u16 u16, serialize_u32 u32, serialize_u64 u64, serialize_f32 f32, serialize_f64 f64, serialize_char char, serialize_str &str, serialize_bytes &[u8]);
-        fn serialize_none(self) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_some<T: ?Sized + Serialize>(self, _: &T) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_unit(self) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_unit_struct(self, _: &'static str) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_unit_variant(self, _: &'static str, _: u32, _: &'static str) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_newtype_struct<T: ?Sized + Serialize>(self, _: &'static str, _: &T) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_newtype_variant<T: ?Sized + Serialize>(self, _: &'static str, _: u32, _: &'static str, _: &T) -> Result<$ok, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_seq(self, _: Option<usize>) -> Result<Self::SerializeSeq, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_tuple(self, _: usize) -> Result<Self::SerializeTuple, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeTupleStruct, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_tuple_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeTupleVariant, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_map(self, _: Option<usize>) -> Result<Self::SerializeMap, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-        fn serialize_struct_variant(self, _: &'static str, _: u32, _: &'static str, _: usize) -> Result<Self::SerializeStructVariant, $err> {
-            Err(<$err>::custom("no struct"))
-        }
-    };
-    (plain $($name:ident $t:ty),*) => {
-        $(fn $name(self, _: $t) -> Result<Self::Ok, Self::Error> {
-            Err(Self::Error::custom("no struct"))
-        })*
-    };
-}
-
-impl<'a, S: Serializer, P: Serialize> Serializer for Outer<'a, S, P> {
-    only_a_struct!(S::Ok, S::Error);
-    type SerializeStruct = OuterFields<'a, S::SerializeStruct, P>;
-    fn serialize_struct(self, name: &'static str, len: usize) -> Result<Self::SerializeStruct, S::Error> {
-        Ok(OuterFields { fields: self.ser.serialize_struct(name, len)?, part: self.part })
-    }
-}
-
-impl<F: SerializeStruct, P: Serialize> SerializeStruct for OuterFields<'_, F, P> {
-    type Ok = F::Ok;
-    type Error = F::Error;
-    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), F::Error> {
-        self.fields.serialize_field(key, value)
-    }
-    fn end(mut self) -> Result<F::Ok, F::Error> {
-        self.part.serialize(Into(&mut self.fields))?;
-        self.fields.end()
-    }
-}
-
-impl<'a, F: SerializeStruct> Serializer for Into<'a, F> {
-    only_a_struct!((), F::Error);
-    type SerializeStruct = Into<'a, F>;
-    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self::SerializeStruct, F::Error> {
-        Ok(self)
-    }
-}
-
-impl<F: SerializeStruct> SerializeStruct for Into<'_, F> {
-    type Ok = ();
-    type Error = F::Error;
-    fn serialize_field<T: ?Sized + Serialize>(&mut self, key: &'static str, value: &T) -> Result<(), F::Error> {
-        self.0.serialize_field(key, value)
-    }
-    fn end(self) -> Result<(), F::Error> {
-        Ok(())
-    }
 }
 
 #[cfg(test)]
@@ -344,21 +205,19 @@ mod tests {
         }
     }
 
-    /// The hero's and a member's stand among the other fields of a save, as they did when each had its own, and are read
-    /// from there again; the save written again is the same.
+    /// The hero's and a member's are one value each in a save (`hero: (…)`, `sheet: (…)`), nothing of them beside it, and
+    /// read back the same; the save written again is the same.
     #[test]
     fn a_save_keeps_its_layout() {
         let mut w = WorldState { hero: full(), current_map: "village".into(), ..Default::default() };
         w.companions.push(Companion { map: "village".into(), uid: 7, name: "fen".into(), sheet: full(), ..Default::default() });
         w.dead.push(crate::state::DeadMember { member: w.companions[0].clone(), def: "party_wizard".into(), ..Default::default() });
         let text = w.to_ron().unwrap();
-        for hidden in ["hero:", "sheet:"] {
-            assert!(!text.contains(hidden), "{hidden} in {text}");
-        }
+        assert!(text.contains("\n    hero: (\n") && text.contains("\n            sheet: (\n"), "{text}");
         let fields = ["inventory:", "equipment:", "class: Some", "more_classes:", "levelled_class:", "xp: 6500", "level: 5", "hp_rolls:", "hit_dice_spent:", "temp_hp: 7", "spent:", "prepared:", "slots_spent:", "pact_spent:", "concentration:", "tactical_mastery:", "inspiration_armed:", "shape:", "attuned:", "effects:", "coating:", "diseases:", "immune_until:", "survival:"];
         for f in fields {
-            assert!(text.contains(&format!("\n    {f}")), "the hero's {f} beside current_map: {text}");
-            assert!(text.contains(&format!("\n            {f}")), "the member's {f} beside its map and uid: {text}");
+            assert!(text.contains(&format!("\n        {f}")) && !text.contains(&format!("\n    {f}")), "the hero's {f} in `hero`: {text}");
+            assert!(text.contains(&format!("\n                {f}")) && !text.contains(&format!("\n            {f}")), "the member's {f} in `sheet`: {text}");
         }
         let back = WorldState::from_ron(&text).unwrap();
         assert_eq!((&back.hero, &back.companions, &back.dead), (&w.hero, &w.companions, &w.dead));

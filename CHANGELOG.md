@@ -143,6 +143,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   took the keyboard away from the text.
 
 ### Changed
+- **Breaking:** projects, project files, maps, save games and packs written before 0.45.0 no longer load: the editor and the game refuse them with
+  one message (*This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.*) and leave
+  the file as it is. There is no converter; such a project stays with the version that made it. The formats change once for all of
+  0.45.0: a map is format 5 (the angle of a freely turned decoration has its place in it, and there is room for later properties), a
+  save game version 4 (the hero's own things together in `hero: (…)`, a party member's in `sheet: (…)`), a pack format 3, and
+  `project.ron` carries a number (`format: 2`). The names inside the files are the project's of today (`RPGMAP`, `RPGPAK2`, the pack
+  `rustpg.starter`), and words older versions wrote in definitions are gone (`max_hp` of a character, `reach` of a weapon, the
+  encounter levels Easy to Deadly, an alignment as `"lawful good"`). An asset library is still read: its starter library gets updates as before.
+- **A condition that is none of the SRD's is said:** a mistyped name (`Posioned`) still counts as *any condition* in the game,
+  which now says so once in its log; the project check and the agent server's tools name it with the one that may be meant.
 - **A party member's window is the hero's inventory, opened for the member:** the same character sheet (the figure with
   the slots around it, the attack with its bonus, speed, reach or range) and the same keys and clicks, with the bag to
   hand things over beside it as before. New in it: G or a drag out of the window drops a stack at the member's feet

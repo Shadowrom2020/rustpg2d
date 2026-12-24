@@ -13,9 +13,13 @@ use crate::map::{io as map_io, Map};
 pub struct ProjectConfig {
     pub name: String,
     /// The version of R(ust)PG that wrote the file (written by the editor whenever it saves the
-    /// settings). A project without it was made before 0.41.0 and is refused ([`refuse_older`]).
+    /// settings).
     #[serde(default, serialize_with = "write_engine_version")]
     pub engine_version: String,
+    /// The number of the project's format (written by the editor whenever it saves the settings). A project with a lower
+    /// one, or without it, was made before 0.45.0 and is refused.
+    #[serde(default, serialize_with = "write_format")]
+    pub format: u32,
     /// Always [`TILE_SIZE`].
     #[serde(default = "default_tile_size")]
     pub tile_size: u32,
@@ -374,29 +378,51 @@ fn write_engine_version<S: serde::Serializer>(_: &str, s: S) -> Result<S::Ok, S:
     s.serialize_str(ENGINE_VERSION)
 }
 
-/// The one answer to a file of a version before 0.41.0 (a project or library without
-/// [`ProjectConfig::engine_version`], a save, map or pack of an older format number): those
-/// versions are not read any more. (The game shows it in the player's language: a runtime text.)
-pub const MADE_BEFORE_041: &str = "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.";
+/// The number of the format of a project's (and a library's) files, [`ProjectConfig::format`]: 2 since 0.45.0 (1: 0.41.0
+/// to 0.44.0, which wrote none). Raised when files of before can't be read any more, so they are refused plainly.
+pub const PROJECT_FORMAT: u32 = 2;
 
-/// Whether the project (or library) at `root` was written by a version before 0.41.0: its
-/// `project.ron` has no [`ProjectConfig::engine_version`]. A folder without a `project.ron`, or
-/// one that can't be read, is not said to be older (loading it says what is wrong).
-pub fn made_before_041(root: &Path) -> bool {
-    /// The one field of `project.ron` that says it (the rest is not read: an old file may not fit).
-    #[derive(Deserialize)]
-    struct Stamp {
-        #[serde(default)]
-        engine_version: String,
-    }
-    let Ok(text) = crate::sys::read_to_string(&root.join("project.ron")) else { return false };
-    ron::from_str::<Stamp>(&text).is_ok_and(|s| s.engine_version.trim().is_empty())
+fn write_format<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_u32(PROJECT_FORMAT)
 }
 
-/// [`made_before_041`] as an error: [`MADE_BEFORE_041`].
+/// The one answer to a file of a version before 0.45.0 (a project, save, map or pack of an older format
+/// number, or without one): those versions are not read any more. (The game shows it in the player's
+/// language: a runtime text.)
+pub const MADE_BEFORE_045: &str = "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.";
+
+/// What `project.ron` says of who wrote it (the rest is not read: an old file may not fit).
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Stamp {
+    engine_version: String,
+    format: u32,
+}
+
+/// The [`Stamp`] of the project at `root`; None without a `project.ron`, or for one that can't be read
+/// (loading it says what is wrong).
+fn stamp(root: &Path) -> Option<Stamp> {
+    ron::from_str(&crate::sys::read_to_string(&root.join("project.ron")).ok()?).ok()
+}
+
+/// Whether the project (or library) at `root` was written by a version before 0.45.0: its
+/// `project.ron` has a lower [`ProjectConfig::format`] than [`PROJECT_FORMAT`], or none. A folder
+/// without a `project.ron`, or one that can't be read, is not said to be older.
+pub fn made_before_045(root: &Path) -> bool {
+    stamp(root).is_some_and(|s| s.format < PROJECT_FORMAT)
+}
+
+/// Whether the library at `root` was written by a version before 0.41.0 (its `project.ron` has no
+/// [`ProjectConfig::engine_version`]): a library is no project, it is opened all the same
+/// (`editor_core::starter::open_library`).
+pub fn library_before_041(root: &Path) -> bool {
+    stamp(root).is_some_and(|s| s.engine_version.trim().is_empty())
+}
+
+/// [`made_before_045`] as an error: [`MADE_BEFORE_045`].
 pub fn refuse_older(root: &Path) -> Result<()> {
-    if made_before_041(root) {
-        anyhow::bail!(MADE_BEFORE_041);
+    if made_before_045(root) {
+        anyhow::bail!(MADE_BEFORE_045);
     }
     Ok(())
 }
@@ -407,6 +433,7 @@ impl ProjectConfig {
         ProjectConfig {
             name: name.to_string(),
             engine_version: ENGINE_VERSION.to_string(),
+            format: PROJECT_FORMAT,
             tile_size: TILE_SIZE,
             start_map: "start".into(),
             start_spawn: "start".into(),
@@ -798,24 +825,27 @@ impl Project {
 mod tests {
     use super::*;
 
-    /// A project without the engine's version (written before 0.41.0) is refused with the one
+    /// A project without this version's format number (written before 0.45.0) is refused with the one
     /// message; one written now carries it, and one without a `project.ron` is not called older.
     #[test]
-    fn projects_before_0_41_are_refused() {
-        let root = std::env::temp_dir().join(format!("rustpg_before_041_{}", std::process::id()));
+    fn projects_before_0_45_are_refused() {
+        let root = std::env::temp_dir().join(format!("rustpg_before_045_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("defs")).unwrap();
-        assert!(!made_before_041(&root), "no project.ron");
+        assert!(!made_before_045(&root) && !library_before_041(&root), "no project.ron");
         let mut cfg = ProjectConfig::new("x");
-        cfg.engine_version = "typed over".into();
+        (cfg.engine_version, cfg.format) = ("typed over".into(), 1);
         write_ron(&root.join("project.ron"), &cfg).unwrap();
         let text = std::fs::read_to_string(root.join("project.ron")).unwrap();
-        assert!(text.contains(&format!("engine_version: \"{ENGINE_VERSION}\"")), "always written as this engine's: {text}");
-        assert!(!made_before_041(&root));
+        assert!(text.contains(&format!("engine_version: \"{ENGINE_VERSION}\"")) && text.contains(&format!("format: {PROJECT_FORMAT},")), "always written as this engine's: {text}");
+        assert!(!made_before_045(&root));
         refuse_older(&root).unwrap();
-        std::fs::write(root.join("project.ron"), "(name: \"x\", start_map: \"a\", start_spawn: \"b\", player: \"\")").unwrap();
-        assert!(made_before_041(&root));
-        assert_eq!(refuse_older(&root).unwrap_err().to_string(), MADE_BEFORE_041);
+        // (0.41.0 to 0.44.0 wrote their version alone, those before nothing.)
+        for (stamp, library_too) in [("engine_version: \"0.44.0\", ", false), ("engine_version: \"0.44.0\", format: 1, ", false), ("", true)] {
+            std::fs::write(root.join("project.ron"), format!("(name: \"x\", {stamp}start_map: \"a\", start_spawn: \"b\", player: \"\")")).unwrap();
+            assert_eq!((made_before_045(&root), library_before_041(&root)), (true, library_too), "{stamp}");
+            assert_eq!(refuse_older(&root).unwrap_err().to_string(), MADE_BEFORE_045);
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 

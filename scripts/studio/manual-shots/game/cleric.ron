@@ -1,64 +1,117 @@
 (
-    version: 3,
+    version: 4,
+    hero: (
+        inventory: (
+            slots: [
+                Some((
+                    item: "calligraphers-supplies",
+                    count: 1,
+                )),
+                Some((
+                    item: "book",
+                    count: 1,
+                )),
+                Some((
+                    item: "amulet",
+                    count: 2,
+                )),
+                Some((
+                    item: "parchment-one-sheet",
+                    count: 10,
+                )),
+                Some((
+                    item: "robes",
+                    count: 1,
+                )),
+                Some((
+                    item: "potion",
+                    count: 2,
+                )),
+                Some((
+                    item: "bread",
+                    count: 2,
+                )),
+                Some((
+                    item: "priests-pack",
+                    count: 1,
+                )),
+                Some((
+                    item: "lantern",
+                    count: 1,
+                )),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        ),
+        equipment: (
+            clothing: Some((
+                item: "tunic_blue",
+                count: 1,
+            )),
+            head: None,
+            body: Some((
+                item: "chain-shirt",
+                count: 1,
+            )),
+            weapon: Some((
+                item: "mace",
+                count: 1,
+            )),
+            offhand: Some((
+                item: "wooden_shield",
+                count: 1,
+            )),
+        ),
+        class: Some((
+            class: "cleric",
+            subclass: "life",
+            picks: {
+                "cleric-ability-score-improvement-1": [
+                    "feat:ability-score-improvement",
+                    "ability:wis",
+                    "ability:con",
+                ],
+                "divine-order": [
+                    "divine-order-protector",
+                ],
+            },
+        )),
+        levelled_class: "cleric",
+        xp: 6500,
+        level: 5,
+        hp_rolls: [
+            5,
+            5,
+            5,
+            5,
+        ],
+        survival: (
+            food: 0.0,
+            water: 0.0,
+            unfed: 0.0,
+            day: Some(0),
+            march: 0.0,
+            march_saves: 0,
+            fed_before: false,
+        ),
+    ),
     flags: [
         "calendar_on",
     ],
     vars: {},
-    inventory: (
-        slots: [
-            Some((
-                item: "calligraphers-supplies",
-                count: 1,
-            )),
-            Some((
-                item: "book",
-                count: 1,
-            )),
-            Some((
-                item: "amulet",
-                count: 2,
-            )),
-            Some((
-                item: "parchment-one-sheet",
-                count: 10,
-            )),
-            Some((
-                item: "robes",
-                count: 1,
-            )),
-            Some((
-                item: "potion",
-                count: 2,
-            )),
-            Some((
-                item: "bread",
-                count: 2,
-            )),
-            Some((
-                item: "priests-pack",
-                count: 1,
-            )),
-            Some((
-                item: "lantern",
-                count: 1,
-            )),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ],
-    ),
     entities: {
         "village": {
             121: (
@@ -87,25 +140,6 @@
     player_pos: (176.0, 991.0),
     player_facing: Right,
     player_hp: Some(43),
-    equipment: (
-        clothing: Some((
-            item: "tunic_blue",
-            count: 1,
-        )),
-        head: None,
-        body: Some((
-            item: "chain-shirt",
-            count: 1,
-        )),
-        weapon: Some((
-            item: "mace",
-            count: 1,
-        )),
-        offhand: Some((
-            item: "wooden_shield",
-            count: 1,
-        )),
-    ),
     saved_at: 1797444522,
     play_time: 32.93339762091637,
     hour: 8.073494,
@@ -179,29 +213,6 @@
         model: "dwarf",
     )),
     dressed: true,
-    xp: 6500,
-    level: 5,
-    hp_rolls: [
-        5,
-        5,
-        5,
-        5,
-    ],
-    class: Some((
-        class: "cleric",
-        subclass: "life",
-        picks: {
-            "cleric-ability-score-improvement-1": [
-                "feat:ability-score-improvement",
-                "ability:wis",
-                "ability:con",
-            ],
-            "divine-order": [
-                "divine-order-protector",
-            ],
-        },
-    )),
-    levelled_class: "cleric",
     feats: [
         (
             id: "magic-initiate",
@@ -216,15 +227,6 @@
     ],
     prepare_swaps: 99,
     last_dawn: Some(0),
-    survival: (
-        food: 0.0,
-        water: 0.0,
-        unfed: 0.0,
-        day: Some(0),
-        march: 0.0,
-        march_saves: 0,
-        fed_before: false,
-    ),
     money: 6000,
     dialog_log: [
         (

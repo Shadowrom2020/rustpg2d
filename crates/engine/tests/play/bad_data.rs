@@ -153,7 +153,7 @@ fn spoil(p: &mut Project, rng: &mut Rng, n: usize) -> Vec<String> {
             }
             25 if !other_maps.is_empty() => {
                 let (m, file) = &other_maps[rng.below(other_maps.len())];
-                let _ = std::fs::write(file, b"R2DMAP garbage");
+                let _ = std::fs::write(file, b"RPGMAP garbage");
                 format!("map {m} garbled")
             }
             _ => continue,

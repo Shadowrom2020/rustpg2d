@@ -62,7 +62,7 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
     let text = format!(
-        "(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{\"longfight\": {{{plot}: (active: true, frame: 0, x: {px:.1}, y: {py:.1}, facing: Down, planted: Some((seed: \"wheat_seeds\", at: 40.04, bonus: 0.0)))}}}}, fired: [], current_map: \"longfight\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 23.96)"
+        "(version: 4, flags: [], vars: {{}}, entities: {{\"longfight\": {{{plot}: (active: true, frame: 0, x: {px:.1}, y: {py:.1}, facing: Down, planted: Some((seed: \"wheat_seeds\", at: 40.04, bonus: 0.0)))}}}}, fired: [], current_map: \"longfight\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 23.96)"
     );
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");

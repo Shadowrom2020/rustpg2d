@@ -3,11 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use rustpg_engine::entity::EntityKind;
+use rustpg_engine::character::CharacterState;
+use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::inventory::{Inventory, ItemStack};
 use rustpg_engine::project::{Project, TILE_SIZE};
 use rustpg_engine::quest::{QuestProgress, QuestStatus};
-use rustpg_engine::state::{Companion, WorldState};
+use rustpg_engine::state::{Companion, NpcItems, WorldState};
 use serde::{Deserialize, Serialize};
 
 use crate::workspace::Workspace;
@@ -147,7 +148,7 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
         let mut maps = project.list_maps();
         // (The test map first: a name there wins.)
         maps.sort_by_key(|m| m != map);
-        let mut found: BTreeMap<String, (String, u32)> = BTreeMap::new();
+        let mut found: BTreeMap<String, (String, EntityInstance)> = BTreeMap::new();
         for m in maps {
             if setup.party.iter().all(|p| found.contains_key(p)) {
                 break;
@@ -155,13 +156,16 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
             let Ok(loaded) = project.load_map(&m) else { continue };
             for e in loaded.entities.iter().filter(|e| e.kind == EntityKind::Character) {
                 if setup.party.contains(&e.name) && !found.contains_key(&e.name) {
-                    found.insert(e.name.clone(), (m.clone(), e.uid));
+                    found.insert(e.name.clone(), (m.clone(), e.clone()));
                 }
             }
         }
         for name in &setup.party {
             match found.get(name) {
-                Some((m, uid)) => w.companions.push(Companion { map: m.clone(), uid: *uid, name: name.clone(), ..Default::default() }),
+                Some((m, e)) => {
+                    let (equipment, inventory) = NpcItems::placed(project, e).packed(project);
+                    w.add_member(Companion { map: m.clone(), uid: e.uid, name: name.clone(), sheet: CharacterState { equipment, inventory, ..Default::default() }, ..Default::default() });
+                }
                 None => problems.push(format!("no character named '{name}' on the maps")),
             }
         }
@@ -249,6 +253,7 @@ mod tests {
         assert_eq!(w.quests[&project.db.quests[0].id].stage, 2);
         assert_eq!(w.companions.len(), 1, "{problems:?}");
         assert_eq!(w.companions[0].map, "village");
+        assert!(w.companions[0].sheet.equipment.stacks().next().is_some(), "with what it wears");
         assert_eq!(problems, vec!["no item 'nonsense'".to_string()]);
         // It reads back as a save, and a running game's state gives the setup back.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();

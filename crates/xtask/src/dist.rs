@@ -5,7 +5,7 @@
 //!   signs it with `codesign` and zips it as `rustpg-X.Y.Z-macos.zip` (`macos/macos-app.tar`
 //!   carries it there with its file modes);
 //! - `rustpg-starter-library-X.Y.Z.rpgpack`: the starter asset library as a pack
-//!   (`rustpg_content::packs::starter_from_dir`, id `rustpg2d.starter`), which the editors download or
+//!   (`rustpg_content::packs::starter_from_dir`, id `rustpg.starter`), which the editors download or
 //!   load from a file;
 //! - `index.ron`: the index of a source of packs (`rustpg_content::packs::SourceIndex`) naming the starter
 //!   library with its size and SHA-256: the release's download folder is the editors' official

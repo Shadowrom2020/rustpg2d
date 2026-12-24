@@ -12,8 +12,8 @@ use super::damage::DamageType;
 pub const ROUND: f32 = 6.0;
 
 /// The SRD's conditions. `Any` stands for "every condition" in *Has condition* / *Remove
-/// condition*, and for a name that is none of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+/// condition*, and for a name that is none of them (read as such and said: its `Deserialize`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Condition {
     Blinded,
@@ -32,11 +32,62 @@ pub enum Condition {
     Unconscious,
     /// Levels 1 to 6 ([`ActiveCondition::level`]).
     Exhaustion,
-    #[serde(other)]
     Any,
 }
 
+/// Reads the variant's name. One that is none of the SRD's reads as `Any` (what holds it still loads), and is said once: an
+/// effect that names it does nothing, a condition or a cure that names it means every one.
+impl<'de> Deserialize<'de> for Condition {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Condition, D::Error> {
+        struct Name;
+        impl<'de> serde::de::DeserializeSeed<'de> for Name {
+            type Value = Condition;
+            fn deserialize<D: serde::Deserializer<'de>>(self, d: D) -> Result<Condition, D::Error> {
+                d.deserialize_identifier(self)
+            }
+        }
+        impl serde::de::Visitor<'_> for Name {
+            type Value = Condition;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a condition's name (Poisoned, Prone…)")
+            }
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<Condition, E> {
+                Ok(Condition::named(name).unwrap_or_else(|| {
+                    say_unknown(name);
+                    Condition::Any
+                }))
+            }
+        }
+        struct Variant;
+        impl<'de> serde::de::Visitor<'de> for Variant {
+            type Value = Condition;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a condition")
+            }
+            fn visit_enum<A: serde::de::EnumAccess<'de>>(self, a: A) -> Result<Condition, A::Error> {
+                let (condition, rest) = a.variant_seed(Name)?;
+                serde::de::VariantAccess::unit_variant(rest)?;
+                Ok(condition)
+            }
+        }
+        d.deserialize_enum("Condition", &[], Variant)
+    }
+}
+
+/// Says a condition's name that is none of the SRD's, once a run.
+fn say_unknown(name: &str) {
+    static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    if SAID.lock().is_ok_and(|mut s| s.insert(name.to_string())) {
+        eprintln!("[events] condition {name:?} is none of the SRD's (Poisoned, Prone, …): read as Any");
+    }
+}
+
 impl Condition {
+    /// By its name in files (`Poisoned`, `Any`).
+    fn named(name: &str) -> Option<Condition> {
+        Condition::ALL.into_iter().chain([Condition::Any]).find(|c| format!("{c:?}") == name)
+    }
+
     /// The conditions (without `Any`).
     pub const ALL: [Condition; 15] = [
         Condition::Blinded,
@@ -198,9 +249,9 @@ impl Ongoing {
 }
 
 /// What a weapon, a touch, an action or a script applies.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(from = "SpecRepr")]
+#[serde(default)]
 pub struct ConditionSpec {
     /// `None` = only the ongoing damage or healing.
     pub condition: Option<Condition>,
@@ -267,34 +318,10 @@ impl ConditionSpec {
     }
 }
 
-#[derive(Deserialize)]
+/// A condition that is running.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
-struct SpecRepr {
-    condition: Option<Condition>,
-    seconds: f32,
-    level: u8,
-    save: Option<SaveDc>,
-    ongoing: Option<Ongoing>,
-    buff: Option<Buff>,
-}
-
-impl Default for SpecRepr {
-    fn default() -> Self {
-        SpecRepr { condition: None, seconds: 0.0, level: 0, save: None, ongoing: None, buff: None }
-    }
-}
-
-impl From<SpecRepr> for ConditionSpec {
-    fn from(r: SpecRepr) -> Self {
-        ConditionSpec { condition: r.condition, seconds: r.seconds.max(0.0), level: r.level, save: r.save, ongoing: r.ongoing, buff: r.buff }
-    }
-}
-
-/// A condition that is running.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(from = "ActiveRepr")]
 pub struct ActiveCondition {
     pub condition: Option<Condition>,
     /// Exhaustion's level (1-6).
@@ -690,34 +717,6 @@ pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, sou
     };
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
     list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0, repeat: None });
-}
-
-#[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(default)]
-struct ActiveRepr {
-    condition: Option<Condition>,
-    level: u8,
-    remaining: Option<f32>,
-    ongoing: Option<Ongoing>,
-    next_round: f32,
-    source: String,
-    buff: Option<Buff>,
-    by: String,
-    escape: i32,
-    repeat: Option<RepeatSave>,
-}
-
-impl Default for ActiveRepr {
-    fn default() -> Self {
-        ActiveRepr { condition: None, level: 0, remaining: None, ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None }
-    }
-}
-
-impl From<ActiveRepr> for ActiveCondition {
-    fn from(r: ActiveRepr) -> Self {
-        ActiveCondition { condition: r.condition, level: r.level, remaining: r.remaining, ongoing: r.ongoing, next_round: r.next_round, source: r.source, buff: r.buff, by: r.by, escape: r.escape, repeat: r.repeat }
-    }
 }
 
 impl ActiveCondition {
@@ -1209,13 +1208,22 @@ mod tests {
         let mut l = Vec::new();
         apply(&mut l, &spec);
         assert_eq!((l.len(), l[0].buff.clone(), l[0].badge()), (1, Some(Buff::PoisonSaves), "PSN 3600".to_string()));
-        // (Old files without a boon read as before.)
         assert_eq!(ron::from_str::<ConditionSpec>("(condition: Some(Poisoned), seconds: 6.0)").unwrap().buff, None);
+    }
+
+    /// Every name reads back; one that is none of them is `Any` (and said).
+    #[test]
+    fn a_condition_that_is_none_reads_as_any() {
+        for c in Condition::ALL.into_iter().chain([Condition::Any]) {
+            assert_eq!(ron::from_str::<Condition>(&ron::to_string(&c).unwrap()).unwrap(), c);
+        }
+        let spec: ConditionSpec = ron::from_str("(condition: Some(Posioned), seconds: 6.0)").unwrap();
+        assert!(spec.condition == Some(Condition::Any) && spec.is_nothing());
+        assert!(ron::from_str::<Condition>("Poisoned(3)").is_err());
     }
 
     #[test]
     fn conditions_round_trip() {
-        // The new format round-trips.
         let s = ConditionSpec { level: 2, save: Some(SaveDc { ability: "con".into(), dc: 10 }), ongoing: Some(Ongoing { dice: "1d4".into(), damage_type: Some(DamageType::Acid) }), ..ConditionSpec::new(Condition::Exhaustion, 0.0) };
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);

@@ -149,7 +149,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let r = call_again(&client, "project_info", json!({})).await?;
     c.check("project_info: an empty project", text(&r).contains("Maps (1):") && text(&r).contains("0 items, 0 props, 0 characters"), text(&r).replace('\n', " | "));
     let r = call_again(&client, "pack_list", json!({"read_sources": false})).await?;
-    c.check("pack_list: the starter library is installed in the new library", text(&r).contains("(id rustpg2d.starter)"), text(&r).replace('\n', " | "));
+    c.check("pack_list: the starter library is installed in the new library", text(&r).contains("(id rustpg.starter)"), text(&r).replace('\n', " | "));
 
     // ------------------------------------------------------------ assets from the library
     let lib = |kind: &str, ids: &[&str]| ids.iter().map(|id| json!({"kind": kind, "id": id})).collect::<Vec<_>>();
@@ -162,7 +162,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     c.check("library_add: materials, scatter sets, the hero, the elder's look, the key's icon, a texture", text(&r).starts_with("Added to the project:") && !is_error(&r), text(&r));
     let mut assets = lib("structure", &["cottage", "pond", "pine_grove", "campsite"]);
     assets.extend(lib("prop", &["chest"]));
-    let r = call(&client, "pack_to_project", json!({"pack": "rustpg2d.starter", "assets": assets})).await?;
+    let r = call(&client, "pack_to_project", json!({"pack": "rustpg.starter", "assets": assets})).await?;
     c.check("pack_to_project: structures and the chest's models from the starter pack", text(&r).starts_with("Added to the project:") && !is_error(&r), text(&r));
 
     // ------------------------------------------------------------ the glen (the empty project's map)

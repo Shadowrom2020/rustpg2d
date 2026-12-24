@@ -1095,7 +1095,7 @@ a day (up to 20 hit points, only what is missing, and Heroic Inspiration) and st
 
 ### Projects of earlier versions
 
-A project made before 0.41.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's
+A project made before 0.45.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's
 proficiencies) is refused with one message ([Older projects](01-getting-started.md#older-projects)), and so is a
 save game of such a version: the game says so instead of loading it.
 

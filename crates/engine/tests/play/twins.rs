@@ -63,7 +63,7 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     rustpg_engine::map::io::save(&m, &root.join("maps/twinroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"twinroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"twinroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     project.config.creation.enabled = false;
     project.config.party_size = 4;

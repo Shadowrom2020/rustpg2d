@@ -99,19 +99,3 @@ fn a_save_loaded_and_saved_again_is_the_same() {
         panic!("the save written again differs ({} and {} lines):\n{}", one.lines().count(), two.lines().count(), differ.join("\n"));
     }
 }
-
-/// Why `WorldState` and `Companion` write and read their `CharacterState` by hand (`character.rs`) and not with serde's
-/// `flatten`: in RON such a struct is written as a map, and a save, whose structs are `(…)`, is refused.
-#[test]
-fn serdes_flatten_reads_no_save() {
-    use rustpg_engine::character::CharacterState;
-    #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
-    struct Flattened {
-        uid: u32,
-        #[serde(flatten)]
-        sheet: CharacterState,
-    }
-    let text = ron::to_string(&Flattened { uid: 7, sheet: CharacterState { xp: 300, ..Default::default() } }).unwrap();
-    assert!(text.starts_with(r#"{"uid":7,"#) && text.ends_with(r#","xp":300}"#), "{text}");
-    assert_eq!(ron::from_str::<Flattened>("(uid: 7, xp: 300)").unwrap_err().code, ron::Error::ExpectedMap);
-}

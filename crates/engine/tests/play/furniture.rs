@@ -50,7 +50,7 @@ fn crop(r: Rect) -> Vec<u8> {
 fn below_the_bed(root: &Path, map: &str, feet: Vec2) -> Game {
     let save = root.join("saves/bed_test.ron");
     std::fs::create_dir_all(save.parent().unwrap()).unwrap();
-    let state = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}, {}), player_facing: Up)", feet.x, feet.y + 64.0);
+    let state = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}, {}), player_facing: Up)", feet.x, feet.y + 64.0);
     std::fs::write(&save, state).unwrap();
     let start = StartOptions { load: Some(save), title: false, ..Default::default() };
     let mut game = Game::new(Project::load(root).expect("the example loads"), start).expect("the game starts");

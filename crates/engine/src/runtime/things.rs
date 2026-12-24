@@ -8,7 +8,9 @@ use super::npc_items::{add_to, take_from};
 use super::who::Who;
 use super::{Game, RtEntity};
 use crate::defs::EquipSlot;
+use crate::entity::EntityInstance;
 use crate::inventory::{Inventory, ItemStack};
+use crate::project::Project;
 use crate::state::{Equipment, NpcItems};
 
 /// Said when taking off a backpack (or swapping it for a smaller one) would leave its things nowhere.
@@ -110,8 +112,7 @@ impl Game {
 
     /// How many slots a bag has with `gear` worn: the project's, plus those of the backpack.
     fn slots_with(&self, gear: &Equipment) -> usize {
-        let pack = gear.item(EquipSlot::Back).and_then(|id| self.project.db.item(id)).map_or(0, |d| d.bag_slots);
-        (self.project.config.inventory_size.max(1) + pack) as usize
+        slots_with(&self.project, gear)
     }
 
     /// How many slots `who`'s bag has.
@@ -315,13 +316,34 @@ impl Game {
 
     // ------------------------------------------------------------------ into the party and out of it
 
-    /// What `things` are as a party member's: its gear, and its bag with the slots it has with that gear (more, when it
+    /// Party member `i`'s entity holds nothing itself: its sheet does. (The weapon in its hand: its sheet's.)
+    pub(super) fn dress_member(&self, e: &mut RtEntity, gear: &Equipment) {
+        e.things = Default::default();
+        e.weapon = self.weapon_in(gear);
+    }
+}
+
+fn slots_with(project: &Project, gear: &Equipment) -> usize {
+    let pack = gear.item(EquipSlot::Back).and_then(|id| project.db.item(id)).map_or(0, |d| d.bag_slots);
+    (project.config.inventory_size.max(1) + pack) as usize
+}
+
+impl NpcItems {
+    /// What the placed character `e` starts with: its own, else its definition's.
+    pub fn placed(project: &Project, e: &EntityInstance) -> NpcItems {
+        let d = project.db.character(&e.def);
+        NpcItems {
+            equipment: e.equipment.clone().or_else(|| d.map(|d| d.equipment.clone())).unwrap_or_default(),
+            inventory: e.inventory.clone().or_else(|| d.map(|d| d.inventory.clone())).unwrap_or_default(),
+        }
+    }
+
+    /// These things as a party member's: its gear, and its bag with the slots it has with that gear (more, when it
     /// carries more: nothing is lost).
-    pub(super) fn packed(&self, things: NpcItems) -> (Equipment, Inventory) {
-        let limits = self.project.db.stack_limits();
-        let mut bag = Inventory::new(self.slots_with(&things.equipment));
-        bag.set_limits(limits);
-        for s in things.inventory.into_iter().filter(|s| s.count > 0) {
+    pub fn packed(self, project: &Project) -> (Equipment, Inventory) {
+        let mut bag = Inventory::new(slots_with(project, &self.equipment));
+        bag.set_limits(project.db.stack_limits());
+        for s in self.inventory.into_iter().filter(|s| s.count > 0) {
             let n = s.count.div_ceil(bag.max_stack(&s.item)) as usize;
             let mut stack = s;
             stack.count = bag.add_stack(stack.clone());
@@ -331,38 +353,10 @@ impl Game {
             }
         }
         // (No more slots than are needed.)
-        bag.resize(self.slots_with(&things.equipment));
-        (things.equipment, bag)
+        bag.resize(slots_with(project, &self.equipment));
+        (self.equipment, bag)
     }
 
-    /// The members of a save written before a member's things were its own (0.45: until then they were saved by the map
-    /// and uid it is placed at, or, never changed, not at all): theirs from there, else what they are placed with.
-    pub(super) fn pack_members(&mut self) {
-        for k in 0..self.world.companions.len() {
-            let c = &self.world.companions[k];
-            if c.sheet.inventory.capacity() > 0 {
-                continue;
-            }
-            let (map, uid) = (c.map.clone(), c.uid);
-            let Some(inst) = self.placed_instance(&map, uid) else { continue };
-            let things = self.placed_things(&map, &inst);
-            if let Some(m) = self.world.npc_items.get_mut(&map) {
-                m.remove(&uid);
-            }
-            let (equipment, inventory) = self.packed(things);
-            let s = &mut self.world.companions[k].sheet;
-            (s.equipment, s.inventory) = (equipment, inventory);
-        }
-    }
-
-    /// Party member `i`'s entity holds nothing itself: its sheet does. (The weapon in its hand: its sheet's.)
-    pub(super) fn dress_member(&self, e: &mut RtEntity, gear: &Equipment) {
-        e.things = Default::default();
-        e.weapon = self.weapon_in(gear);
-    }
-}
-
-impl NpcItems {
     /// The things of a member who leaves the party, as its own again: a stack an item (one with used charges apart).
     pub(super) fn unpacked(sheet: &mut crate::character::CharacterState) -> NpcItems {
         let mut inventory = Vec::new();

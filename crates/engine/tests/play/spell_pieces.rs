@@ -50,7 +50,7 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
     rustpg_engine::map::io::save(&m, &root.join("maps/spellroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0{save})");
+    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0{save})");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -668,7 +668,7 @@ fn the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer() {
     }
     let tmp = Scratch::new("pieces_warning");
     // (Worn and attuned in the save the room starts from: the fight begins as the game does.)
-    let worn = r#", equipment: (weapon: Some((item: "weapon-of-warning", count: 1)), hands: Some((item: "gloves-of-thievery", count: 1))), attuned: ["weapon-of-warning"]"#;
+    let worn = r#", hero: (equipment: (weapon: Some((item: "weapon-of-warning", count: 1)), hands: Some((item: "gloves-of-thievery", count: 1))), attuned: ["weapon-of-warning"])"#;
     let mut game = room_prep(&tmp, "rogue", 5, &[], 300, |_| {}, worn, |_| {});
     // The weapon: Advantage on Initiative for its wearer (and the allies within 30 ft), said in the log.
     let l = log(&mut game);

@@ -735,9 +735,8 @@ pub struct Weapon {
     pub ranged: Option<Ranged>,
     /// A long weapon (spears, staffs, polearms): characters carry it in both hands while the left
     /// one is free, never at the hip, and thrust with it. Only the look: the *Reach* property is
-    /// what reaches 10 ft. (Files before 0.42 said `reach` in tiles: above 1.4 reads as long.)
-    #[serde(default, alias = "reach", deserialize_with = "long_or_reach", skip_serializing_if = "std::ops::Not::not")]
-    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    /// what reaches 10 ft.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub long: bool,
     /// A condition (and / or ongoing damage) for whoever the weapon hits (melee or projectile);
     /// until 0.27 a status effect.
@@ -888,21 +887,6 @@ impl WeaponProperty {
     pub fn parse(s: &str) -> Option<WeaponProperty> {
         WeaponProperty::ALL.into_iter().find(|p| p.label().eq_ignore_ascii_case(s) || p.label().to_ascii_lowercase().replace(' ', "-") == s.to_ascii_lowercase())
     }
-}
-
-/// `Weapon::long`: `true` / `false`, or the swing's reach in tiles files before 0.42 wrote as
-/// `reach` (above 1.4 = long).
-fn long_or_reach<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Either {
-        Long(bool),
-        Reach(f64),
-    }
-    Ok(match Either::deserialize(d)? {
-        Either::Long(on) => on,
-        Either::Reach(tiles) => tiles > 1.4,
-    })
 }
 
 impl Weapon {
@@ -2623,10 +2607,8 @@ pub struct CharacterDef {
     pub behavior: Behavior,
     /// It takes part in fights: it has hit points (its stat block's), can be hurt and attacks.
     /// Off: a bystander nothing harms (villagers, animals). The player's character: off = the
-    /// game has no fights (no hit points, no attacks). (Files before 0.42 said `max_hp`: a number
-    /// above 0 reads as on.)
-    #[serde(default, alias = "max_hp", deserialize_with = "combatant_or_hp")]
-    #[cfg_attr(feature = "schema", schemars(with = "bool"))]
+    /// game has no fights (no hit points, no attacks).
+    #[serde(default)]
     pub combatant: bool,
     /// Hostile to the player (with factions: also by its faction's attitude): it attacks the hero
     /// on sight.
@@ -2694,21 +2676,6 @@ pub struct CharacterDef {
     /// size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub weight: f32,
-}
-
-/// `CharacterDef::combatant`: `true` / `false`, or the hit points files before 0.42 wrote as
-/// `max_hp` (above 0 = a combatant).
-fn combatant_or_hp<'de, D: serde::Deserializer<'de>>(d: D) -> Result<bool, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Either {
-        On(bool),
-        Hp(i64),
-    }
-    Ok(match Either::deserialize(d)? {
-        Either::On(on) => on,
-        Either::Hp(hp) => hp > 0,
-    })
 }
 
 fn is_origin(v: &[f32; 2]) -> bool {
@@ -3603,17 +3570,15 @@ mod tests {
     #[test]
     fn items_name_their_animations_or_go_by_their_kind() {
         let item = |w: &str| ron::from_str::<ItemDef>(&format!("(id: \"x\", name: \"X\", icon: \"icons/items/s_0.png\", {w})")).unwrap();
-        // (The fields of files before 0.42 that are gone, damage and cooldown, are read past.)
-        let weapon = |extra: &str| item(&format!("weapon: Some((damage: 2, cooldown: 0.5, arc: 60.0, knockback: 1.0{extra}))"));
-        // Older files have no `anims`: estimated by the kind of weapon.
-        let sword = weapon(", reach: 1.0");
+        let weapon = |extra: &str| item(&format!("weapon: Some((dice: \"1d6\"{extra}))"));
+        // No `anims`: estimated by the kind of weapon.
+        let sword = weapon("");
         assert!(sword.anims.is_empty());
         assert_eq!(ItemAnims::of(&sword), ItemAnims { attack: "attack_1h".into(), idle: "idle_1h".into(), walk: String::new(), block: "block_weapon".into() });
-        let spear = weapon(", reach: 1.9, properties: [TwoHanded]");
-        assert!(spear.weapon.as_ref().unwrap().long, "an old swing reach above 1.4 tiles reads as long");
+        let spear = weapon(", long: true, properties: [TwoHanded]");
         assert_eq!((ItemAnims::of(&spear).attack.as_str(), ItemAnims::of(&spear).idle.as_str()), ("attack_thrust", "idle_spear"));
         assert_eq!(ItemAnims::of(&weapon(", long: false, properties: [TwoHanded]")).attack, "attack_2h");
-        let bow = weapon(", reach: 1.0, ranged: Some((projectile: \"icons/shots/arrow.png\", speed: 400.0, range: 8.0, ammo: \"arrows\"))");
+        let bow = weapon(", ranged: Some((projectile: \"icons/shots/arrow.png\", speed: 400.0, range: 8.0, ammo: \"arrows\"))");
         assert_eq!((ItemAnims::of(&bow).attack.as_str(), ItemAnims::of(&bow).idle.as_str()), ("attack_bow", "idle_bow"));
         let crossbow = ItemDef { name: "Heavy Crossbow".into(), ..bow.clone() };
         assert_eq!(ItemAnims::of(&crossbow).attack, "attack_crossbow");
@@ -3731,28 +3696,14 @@ mod tests {
         assert_eq!(back, hd);
     }
 
-    /// Weapons of files before 0.42 read without their real-time numbers (damage, cooldown, crit,
-    /// knockback): what is left is the SRD's; an improvised weapon without dice does 1d4.
+    /// An improvised weapon without dice does 1d4; only a long weapon says so.
     #[test]
-    fn weapons_of_older_files_read_without_the_real_time_numbers() {
-        let w: Weapon = ron::from_str("(damage: 2, dice: \"1d6\", cooldown: 0.4, crit: 0.1, knockback: 1.0, arc: 60.0, two_handed: false)").unwrap();
-        assert_eq!(w, Weapon::melee("1d6"));
-        assert_eq!(ron::from_str::<Weapon>("(damage: 3)").unwrap().damage_dice(), "1d4");
-        assert!(!ron::to_string(&Weapon::melee("1d8")).unwrap().contains("long"), "only a long weapon says so");
+    fn a_weapon_writes_what_it_is() {
+        assert_eq!(ron::from_str::<Weapon>("()").unwrap().damage_dice(), "1d4");
+        assert!(!ron::to_string(&Weapon::melee("1d8")).unwrap().contains("long"));
     }
 
-    /// Characters of files before 0.42: `max_hp` above 0 reads as a combatant, the real-time
-    /// fields (damage, defense, weapon, touch effect, wind-up, XP) are read past.
-    #[test]
-    fn characters_of_older_files_read_their_hit_points_as_combatant() {
-        let old = |hp: i32| ron::from_str::<CharacterDef>(&format!("(id: \"c\", name: \"C\", max_hp: {hp}, damage: 2, defense: 1, weapon: None, xp: 25, windup: 0.5)")).unwrap();
-        assert!(old(12).combatant && !old(0).combatant);
-        let new: CharacterDef = ron::from_str("(id: \"c\", name: \"C\", combatant: true)").unwrap();
-        assert!(new.combatant);
-        assert!(ron::to_string(&new).unwrap().contains("combatant:true"));
-    }
-
-    /// Chasers of older files fight as a group and alert their kind within 6 tiles, like
+    /// Chasers that say nothing of it fight as a group and alert their kind within 6 tiles, like
     /// `Behavior::chase`; both can be switched off.
     #[test]
     fn chase_group_defaults() {

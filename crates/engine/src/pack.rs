@@ -15,8 +15,10 @@ use anyhow::{Context, Result};
 
 /// The pack's file name.
 pub const PACK_FILE: &str = "data.pack";
-/// Start of a pack (the version is part of it).
-const MAGIC: &[u8; 8] = b"R2DPAK1\0";
+/// Start of a pack (the version is part of it): 2 since 0.45.0.
+const MAGIC: &[u8; 8] = b"RPGPAK2\0";
+/// How packs began before 0.45.0: known only to refuse them with the one message.
+const OLD_MAGIC: &[u8; 8] = b"R2DPAK1\0";
 
 /// The keystream's 8 bytes of block `block` (bytes `8 * block` to `8 * block + 7`).
 fn key_block(block: u64, salt: u64) -> u64 {
@@ -73,10 +75,22 @@ pub fn write(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// A file that begins as a pack does; else why not (one of before 0.45.0: `project::MADE_BEFORE_045`).
+fn begins_as_pack(head: &[u8]) -> Result<()> {
+    if head.starts_with(OLD_MAGIC) {
+        bail!(crate::project::MADE_BEFORE_045);
+    }
+    if !head.starts_with(MAGIC) {
+        bail!("not an R(ust)PG data.pack (or from another version)");
+    }
+    Ok(())
+}
+
 /// The index of a pack whose first bytes are `head` (at least the header and the index): the
 /// entries and where the file data starts.
 fn read_index(head: &[u8]) -> Result<(Vec<Entry>, u64)> {
-    let rest = head.strip_prefix(MAGIC.as_slice()).context("not an R(ust)PG data.pack (or from another version)")?;
+    begins_as_pack(head)?;
+    let rest = &head[MAGIC.len()..];
     let len = u64::from_le_bytes(rest.get(..8).context("data.pack is cut short")?.try_into().unwrap());
     let mut idx = rest.get(8..8 + len as usize).context("data.pack is cut short")?.to_vec();
     scramble(&mut idx, 0, INDEX_SALT);
@@ -112,9 +126,7 @@ impl Pack {
         let mut f = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
         let mut head = [0u8; 16];
         f.read_exact(&mut head).with_context(|| format!("{} is cut short", path.display()))?;
-        if &head[..8] != MAGIC {
-            bail!("{} is not an R(ust)PG data.pack (or from another version)", path.display());
-        }
+        begins_as_pack(&head).with_context(|| path.display().to_string())?;
         let len = u64::from_le_bytes(head[8..].try_into().unwrap());
         let mut bytes = head.to_vec();
         bytes.resize(16 + len as usize, 0);
@@ -232,11 +244,11 @@ pub fn unpack(pack: &Path, dir: &Path) -> Result<usize> {
     Ok(files.len())
 }
 
-/// Whether `path` is a pack file (it starts with the pack's magic).
+/// Whether `path` is a pack file (it starts with the pack's magic, or with the one of before 0.45.0: reading it says so).
 pub fn is_pack_file(path: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 8];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head == MAGIC
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && (&head == MAGIC || &head == OLD_MAGIC)
 }
 
 #[cfg(test)]
@@ -257,6 +269,9 @@ mod tests {
         let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
         assert!(!has(b"Test Quest") && !has(b"defs/items.ron") && !has(b"Sword"));
         assert!(read_all(b"not a pack").is_err());
+        // One of before 0.45.0: the one message.
+        let old = [OLD_MAGIC.as_slice(), &bytes[8..]].concat();
+        assert_eq!(read_all(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         // From disk: the index, then single files.
         let dir = std::env::temp_dir().join(format!("rustpg_pack_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

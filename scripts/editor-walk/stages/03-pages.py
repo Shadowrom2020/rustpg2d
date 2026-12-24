@@ -32,7 +32,7 @@ def stage(t):
     s.check("a setting that isn't there is refused", "setting /nothing 1", has="failed")
     s.check("find a setting", "findsetting volume", has="hit")
     s.check("find a setting goes there", ["findsetting pick 0", "wait 1.5", "findsetting"], has="marked")
-    s.check("settings.find as a command", "settings.find start", has="33 settings")
+    s.check("settings.find as a command", "settings.find start", has="34 settings")
     s.run()
 
     n = t.editor(t.example("names"), name="names")

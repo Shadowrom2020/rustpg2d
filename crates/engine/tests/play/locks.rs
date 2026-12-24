@@ -62,7 +62,7 @@ fn room(tmp: &Scratch) -> (Game, u32) {
     m.entities.push(EntityInstance::new(uid, EntityKind::Prop, "locked_chest", 5.0 * 32.0 + 16.0, 6.0 * 32.0 + 31.0));
     rustpg_engine::map::io::save(&m, &root.join("maps/lockroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"lockroom\", player_pos: (144.0, 208.0), player_facing: Right, day: 1, hour: 12.0)";
+    let text = "(version: 4, flags: [], vars: {}, entities: {}, fired: [], current_map: \"lockroom\", player_pos: (144.0, 208.0), player_facing: Right, day: 1, hour: 12.0)";
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;

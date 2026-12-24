@@ -1,73 +1,132 @@
 (
-    version: 3,
+    version: 4,
+    hero: (
+        inventory: (
+            slots: [
+                Some((
+                    item: "potion",
+                    count: 2,
+                )),
+                Some((
+                    item: "calligraphers-supplies",
+                    count: 1,
+                )),
+                Some((
+                    item: "book",
+                    count: 1,
+                )),
+                Some((
+                    item: "parchment-one-sheet",
+                    count: 8,
+                )),
+                Some((
+                    item: "robes",
+                    count: 1,
+                )),
+                Some((
+                    item: "dagger",
+                    count: 1,
+                )),
+                Some((
+                    item: "dagger",
+                    count: 1,
+                )),
+                Some((
+                    item: "quarterstaff",
+                    count: 1,
+                )),
+                Some((
+                    item: "scholars-pack",
+                    count: 1,
+                )),
+                Some((
+                    item: "spellbook",
+                    count: 1,
+                )),
+                Some((
+                    item: "component-pouch",
+                    count: 1,
+                )),
+                Some((
+                    item: "bread",
+                    count: 2,
+                )),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        ),
+        equipment: (
+            clothing: Some((
+                item: "tunic_blue",
+                count: 1,
+            )),
+            head: None,
+            body: None,
+            weapon: Some((
+                item: "quarterstaff",
+                count: 1,
+            )),
+            offhand: None,
+        ),
+        class: Some((
+            class: "wizard",
+            subclass: "evocation",
+            picks: {
+                "scholar": [
+                    "arcana",
+                ],
+                "wizard-ability-score-improvement-1": [
+                    "feat:ability-score-improvement",
+                    "ability:int",
+                    "ability:con",
+                ],
+            },
+        )),
+        levelled_class: "wizard",
+        xp: 6500,
+        level: 5,
+        hp_rolls: [
+            4,
+            4,
+            4,
+            4,
+        ],
+        prepared: [
+            "magic-missile",
+            "sleep",
+            "color-spray",
+            "grease",
+            "detect-magic",
+            "false-life",
+            "fog-cloud",
+            "mage-armor",
+            "burning-hands",
+            "fireball",
+        ],
+        survival: (
+            food: 0.0,
+            water: 0.0,
+            unfed: 0.0,
+            day: Some(0),
+            march: 0.0,
+            march_saves: 0,
+            fed_before: false,
+        ),
+    ),
     flags: [
         "calendar_on",
     ],
     vars: {},
-    inventory: (
-        slots: [
-            Some((
-                item: "potion",
-                count: 2,
-            )),
-            Some((
-                item: "calligraphers-supplies",
-                count: 1,
-            )),
-            Some((
-                item: "book",
-                count: 1,
-            )),
-            Some((
-                item: "parchment-one-sheet",
-                count: 8,
-            )),
-            Some((
-                item: "robes",
-                count: 1,
-            )),
-            Some((
-                item: "dagger",
-                count: 1,
-            )),
-            Some((
-                item: "dagger",
-                count: 1,
-            )),
-            Some((
-                item: "quarterstaff",
-                count: 1,
-            )),
-            Some((
-                item: "scholars-pack",
-                count: 1,
-            )),
-            Some((
-                item: "spellbook",
-                count: 1,
-            )),
-            Some((
-                item: "component-pouch",
-                count: 1,
-            )),
-            Some((
-                item: "bread",
-                count: 2,
-            )),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ],
-    ),
     entities: {
         "village": {
             121: (
@@ -96,19 +155,6 @@
     player_pos: (176.0, 991.0),
     player_facing: Right,
     player_hp: Some(37),
-    equipment: (
-        clothing: Some((
-            item: "tunic_blue",
-            count: 1,
-        )),
-        head: None,
-        body: None,
-        weapon: Some((
-            item: "quarterstaff",
-            count: 1,
-        )),
-        offhand: None,
-    ),
     saved_at: 1797444634,
     play_time: 32.950064320117235,
     hour: 8.073531,
@@ -197,29 +243,6 @@
         model: "hero",
     )),
     dressed: true,
-    xp: 6500,
-    level: 5,
-    hp_rolls: [
-        4,
-        4,
-        4,
-        4,
-    ],
-    class: Some((
-        class: "wizard",
-        subclass: "evocation",
-        picks: {
-            "scholar": [
-                "arcana",
-            ],
-            "wizard-ability-score-improvement-1": [
-                "feat:ability-score-improvement",
-                "ability:int",
-                "ability:con",
-            ],
-        },
-    )),
-    levelled_class: "wizard",
     feats: [
         (
             id: "magic-initiate",
@@ -235,29 +258,8 @@
             id: "alert",
         ),
     ],
-    prepared: [
-        "magic-missile",
-        "sleep",
-        "color-spray",
-        "grease",
-        "detect-magic",
-        "false-life",
-        "fog-cloud",
-        "mage-armor",
-        "burning-hands",
-        "fireball",
-    ],
     prepare_swaps: 98,
     last_dawn: Some(0),
-    survival: (
-        food: 0.0,
-        water: 0.0,
-        unfed: 0.0,
-        day: Some(0),
-        march: 0.0,
-        march_saves: 0,
-        fed_before: false,
-    ),
     money: 2800,
     dialog_log: [
         (

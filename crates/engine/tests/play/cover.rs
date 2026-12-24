@@ -26,7 +26,7 @@ fn a_stall_turns_see_through_over_the_hero_behind_it() {
     for (tile, feet, fades) in [((40, 25), (1296.0, 831.0), true), ((39, 24), (1264.0, 799.0), true), ((39, 29), (1264.0, 959.0), false)] {
         // A save standing there (loading runs no *Map enter* events: the village's are quiet).
         let slot = format!("at_{}_{}", tile.0, tile.1);
-        let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"village\", player_pos: ({:.1}, {:.1}), player_facing: Up, hour: 12.0)", feet.0, feet.1);
+        let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"village\", player_pos: ({:.1}, {:.1}), player_facing: Up, hour: 12.0)", feet.0, feet.1);
         std::fs::write(root.join("saves").join(format!("{slot}.ron")), text).unwrap();
         let game = match &mut game {
             Some(game) => {

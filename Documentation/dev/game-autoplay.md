@@ -47,8 +47,8 @@ adds what sessions verifying features use most, with the code that answers each 
   ft`, `walks away from the caster 30 ft`, `dances`, `Searing Smite 6` / `Searing Smite holds` (start of the target's turn),
   `Wolf: Fire Shield 5` (a melee attacker burnt), `Giant Rat: 100 HP` + `dies` (*Power Word Kill*), `Lia: Sculpt Spells`. A
   test room of one's own: `map.new arena 20 14 grass`, `map.place character goblin 7 7`, `map.set e9 /name "Lia"` (so
-  `console follow("Lia")` finds it) in the editor's script on a scratch copy, then a crafted save on `arena` with `class:
-  Some((class: "wizard", subclass: "evocation"))`, `level`, `abilities: (16, 12, 30, 20, 20, 20)`, `spells` and `prepared`;
+  `console follow("Lia")` finds it) in the editor's script on a scratch copy, then a crafted save on `arena` with `hero: (class:
+  Some((class: "wizard", subclass: "evocation")), level: 9, prepared: […])`, `abilities: (16, 12, 30, 20, 20, 20)` and `spells` beside it;
   `console start_combat()`.
 - `bar ENTRY` / `barpick K` print `refused, the pause menu is open` and do nothing while it is; `image=` in `status` is a
   *Show image* picture (`tilda_full:wait:scroll@106/816`), `pictures=` the picture layers.

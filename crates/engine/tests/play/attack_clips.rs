@@ -92,8 +92,8 @@ fn attacks_in_a_fight_play_the_attack_clip_and_poison_leaves_bystanders_alone() 
     rustpg_engine::map::io::save(&m, &root.join("maps/strikes.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save_at = |x: f32, y: f32, weapon: &str| {
-        let eq = if weapon.is_empty() { String::new() } else { format!("equipment: (weapon: Some((item: \"{weapon}\", count: 1))), ") };
-        format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"strikes\", player_pos: ({:.1}, {:.1}), player_facing: Right, {eq}day: 1, hour: 12.0)", x * 32.0 + 16.0, y * 32.0 + 16.0)
+        let eq = if weapon.is_empty() { String::new() } else { format!("hero: (equipment: (weapon: Some((item: \"{weapon}\", count: 1)))), ") };
+        format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"strikes\", player_pos: ({:.1}, {:.1}), player_facing: Right, {eq}day: 1, hour: 12.0)", x * 32.0 + 16.0, y * 32.0 + 16.0)
     };
     let save = |x: f32| save_at((x - 16.0) / 32.0, 6.0, "");
     std::fs::write(root.join("saves/start.ron"), save(43.0 * 32.0 + 16.0)).unwrap();

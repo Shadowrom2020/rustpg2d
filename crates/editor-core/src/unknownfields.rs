@@ -3,7 +3,7 @@
 //! files ([`Workspace::unknown_field_problems`]), the agent server's tools for what they are given ([`warnings`]).
 //!
 //! The names are the field schema's (`schema.rs`): a value is walked beside its schema, and a field of a struct the schema doesn't
-//! have is unknown. Where the schema says nothing (a value of any shape), nothing is said. RON is read into plain data first
+//! have is unknown; so is a condition that is none of the SRD's, which the game reads as `Any`. Where the schema says nothing (a value of any shape), nothing is said. RON is read into plain data first
 //! ([`ron_value`]): RON's own reader into plain data drops the names of enum variants.
 
 use std::collections::HashMap;
@@ -17,23 +17,34 @@ use crate::schema::{self, Node, Shape};
 use crate::search::Target;
 use crate::workspace::Workspace;
 
-/// The older names a field is still read under (`#[serde(alias = "…")]` on fields of the engine's types, which the schema
-/// doesn't hold): the field's place, the older name (the test `every_alias_is_known` finds the ones missing here).
-const ALIASES: &[(&str, &str)] = &[("CharacterDef.combatant", "max_hp"), ("Weapon.long", "reach")];
-
-/// A field that isn't known.
+/// A field that isn't known, or a condition's name.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unknown {
     /// Where it is, from the value looked at: `heal_dice`, `weapon.damge`, `on_use[0].actions[1].GiveItem.itme`.
     pub path: String,
-    /// The field that may be meant.
+    /// The field (the condition) that may be meant.
     pub near: Option<String>,
+    /// The field is known, its value is not: a name that is none of the SRD's conditions.
+    pub condition: Option<String>,
 }
 
 impl Unknown {
     /// "unknown field `heal_dice` (did you mean `heal`?)".
     pub fn said(&self) -> String {
-        format!("unknown field `{}`{}", self.path, self.near.as_ref().map(|n| format!(" (did you mean `{n}`?)")).unwrap_or_default())
+        let near = self.near.as_ref().map(|n| format!(" (did you mean `{n}`?)")).unwrap_or_default();
+        match &self.condition {
+            Some(name) => format!("unknown condition `{name}` in `{}`{near}", self.path),
+            None => format!("unknown field `{}`{near}", self.path),
+        }
+    }
+
+    /// What becomes of it: in a file (`given` false), in what a tool was given.
+    fn outcome(&self, given: bool) -> &'static str {
+        match (self.condition.is_some(), given) {
+            (true, _) => "the game reads it as Any",
+            (false, true) => "nothing reads it, so it was left out",
+            (false, false) => "the game ignores it, and saving leaves it out",
+        }
     }
 }
 
@@ -46,7 +57,7 @@ pub fn unknown_fields(node: Node, value: &Value) -> Vec<Unknown> {
 
 /// What an agent's tool says of the unknown fields in what it was given: a line each, starting with a new line ("" = none).
 pub fn warnings(node: Node, value: &Value) -> String {
-    unknown_fields(node, value).iter().map(|u| format!("\nWarning: {}: nothing reads it, so it was left out", u.said())).collect()
+    unknown_fields(node, value).iter().map(|u| format!("\nWarning: {}: {}", u.said(), u.outcome(true))).collect()
 }
 
 /// `value` at `pointer` as a patch of the whole: `/passage/0/fare` with 5 is `{"passage": [{"fare": 5}]}`.
@@ -57,14 +68,24 @@ pub fn at_pointer(pointer: &str, value: Value) -> Value {
     })
 }
 
+/// The SRD's conditions (by their names: the schema has another type called `Condition` beside them).
+fn of_conditions(variants: &[schema::Variant]) -> bool {
+    ["Poisoned", "Unconscious", "Any"].iter().all(|name| variants.iter().any(|v| v.name == *name))
+}
+
 fn walk(node: Node, value: &Value, path: &str, out: &mut Vec<Unknown>) {
-    // (Only what holds fields somewhere inside is looked at: most of a file is numbers and texts.)
-    if !matches!(value, Value::Object(_) | Value::Array(_)) {
+    // (Only what holds fields somewhere inside is looked at, and names: most of a file is numbers.)
+    if !matches!(value, Value::Object(_) | Value::Array(_) | Value::String(_)) {
         return;
     }
     let under = |key: &str| if path.is_empty() { key.to_string() } else { format!("{path}.{key}") };
     match (node.shape(), value) {
         (Shape::Optional(inner), v) => walk(inner, v, path, out),
+        (Shape::Choice(variants), Value::String(name)) if of_conditions(&variants) && variants.iter().all(|v| v.name != name) => {
+            let small: Vec<String> = variants.iter().map(|v| v.name.to_lowercase()).collect();
+            let near = nearest(name, small.iter().map(String::as_str)).and_then(|n| variants.iter().find(|v| v.name.to_lowercase() == n));
+            out.push(Unknown { path: path.to_string(), near: near.map(|v| v.name.to_string()), condition: Some(name.clone()) });
+        }
         // (A patch may take one variant away and set another: every key that is a variant.)
         (Shape::Choice(variants), Value::Object(m)) => {
             for (name, data) in m {
@@ -81,8 +102,7 @@ fn walk(node: Node, value: &Value, path: &str, out: &mut Vec<Unknown>) {
             for (key, v) in m {
                 match fields.iter().find(|f| f.key == key) {
                     Some(f) => walk(f.node, v, &under(key), out),
-                    None if fields.iter().any(|f| ALIASES.contains(&(f.site().as_str(), key))) => {}
-                    None => out.push(Unknown { path: under(key), near: nearest(key, fields.iter().map(|f| f.key)) }),
+                    None => out.push(Unknown { path: under(key), near: nearest(key, fields.iter().map(|f| f.key)), condition: None }),
                 }
             }
         }
@@ -406,7 +426,7 @@ impl Workspace {
 
 fn problem(area: Area, f: &InFile) -> Problem {
     // (The same words at the end of each: the list folds many of a kind, `Problem::kind`.)
-    Problem { severity: Severity::Warning, area, place: f.place.clone(), text: format!("{}: the game ignores it, and saving leaves it out", f.unknown.said()), target: f.target.clone() }
+    Problem { severity: Severity::Warning, area, place: f.place.clone(), text: format!("{}: {}", f.unknown.said(), f.unknown.outcome(false)), target: f.target.clone() }
 }
 
 /// A file's time (to the nanosecond: a file written twice in a second) and length.
@@ -439,13 +459,13 @@ mod tests {
         }
     }
 
-    /// A mistyped name is found where it stands, with the name that is meant; older names, variants written either way and what
+    /// A mistyped name is found where it stands, with the name that is meant; variants written either way and what
     /// holds anything are no mistakes.
     #[test]
     fn mistyped_fields_are_found_where_they_stand() {
         let items = r#"[
             (id: "potion", name: "Potion", heal_dice: "2d4", max_stak: 5, on_use: [(on: Interact, actions: [GiveItem(itme: "x", count: 1), Dialog((speaker: "", text: ""))])]),
-            (id: "sword", name: "Sword", weapon: Some((propertys: [], reach: 2.0, dice: "1d8"))),
+            (id: "sword", name: "Sword", weapon: Some((propertys: [], long: true, dice: "1d8"))),
         ]"#;
         assert_eq!(
             said(&in_definitions(RefKind::Item, items)),
@@ -456,7 +476,7 @@ mod tests {
                 "items.ron, sword: unknown field `weapon.propertys` (did you mean `properties`?)"
             ]
         );
-        assert_eq!(said(&in_definitions(RefKind::Character, r#"[(id: "elm", name: "Elm", max_hp: 12, stats: Some((template: "guard", hitpoints: 3)))]"#)).len(), 1);
+        assert_eq!(said(&in_definitions(RefKind::Character, r#"[(id: "elm", name: "Elm", combatant: true, stats: Some((template: "guard", hitpoints: 3)))]"#)).len(), 1);
         assert_eq!(said(&in_settings("(name: \"x\", start_mpa: \"village\")")), ["project.ron: unknown field `start_mpa` (did you mean `start_map`?)"]);
         assert!(in_settings("(name: ").is_empty(), "what isn't RON is said by loading it");
     }
@@ -558,9 +578,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Every `#[serde(alias = "…")]` of a field in the engine is in [`ALIASES`], or its older name would be said to be unknown.
+    /// No field of the engine's types is read under a second name or flattened: the schema wouldn't hold it, and it would be said
+    /// to be unknown.
     #[test]
-    fn every_alias_is_known() {
+    fn a_field_has_one_name() {
         fn sources(dir: &Path, out: &mut Vec<String>) {
             for f in std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path()) {
                 if f.is_dir() {
@@ -572,21 +593,24 @@ mod tests {
         }
         let mut files = Vec::new();
         sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/src"), &mut files);
-        let mut found = Vec::new();
         for src in &files {
             assert!(!src.contains(concat!("serde(", "flatten")), "a flattened field: its fields belong to the struct around it, which the schema must show");
-            for (i, _) in src.match_indices("alias = \"") {
-                let name = src[i + 9..].split('"').next().unwrap();
-                // (A variant's older name starts with a capital: a value, not a field.)
-                if name.starts_with(|c: char| c.is_lowercase()) {
-                    let field = src[i..].lines().skip(1).map(str::trim).find(|l| !l.starts_with(['#', '/'])).and_then(|l| l.trim_start_matches("pub ").split(':').next()).unwrap().to_string();
-                    found.push((field, name.to_string()));
-                }
-            }
+            assert!(!src.contains(concat!("alias", " = \"")), "a field with a second name");
         }
-        found.sort();
-        let mut mine: Vec<(String, String)> = ALIASES.iter().map(|(site, old)| (site.rsplit('.').next().unwrap().to_string(), old.to_string())).collect();
-        mine.sort();
-        assert_eq!(found, mine);
+    }
+
+    /// A condition that is none of the SRD's: said with the one that is meant, wherever a condition is named.
+    #[test]
+    fn a_mistyped_condition_is_said() {
+        let items = r#"[
+            (id: "dagger", name: "Dagger", weapon: Some((dice: "1d4", effect: Some((condition: Some(Posioned), seconds: 6.0))))),
+            (id: "good", name: "Good", weapon: Some((dice: "1d4", effect: Some((condition: Some(Poisoned)))))),
+        ]"#;
+        let found = in_definitions(RefKind::Item, items);
+        assert_eq!(said(&found), ["items.ron, dagger: unknown condition `Posioned` in `weapon.effect.condition` (did you mean `Poisoned`?)"]);
+        assert!(problem(Area::Definitions, &found[0]).text.ends_with(": the game reads it as Any"));
+        assert_eq!(serde_json::from_value::<rustpg_engine::srd::Condition>(json!("Prone")).unwrap(), rustpg_engine::srd::Condition::Prone, "an agent's JSON");
+        let given = json!({"weapon": {"effect": {"condition": "Prne"}}});
+        assert!(warnings(schema::of_kind(RefKind::Item).unwrap(), &given).ends_with("unknown condition `Prne` in `weapon.effect.condition` (did you mean `Prone`?): the game reads it as Any"));
     }
 }

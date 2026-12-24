@@ -228,9 +228,7 @@ tactics and some luck.
 | 20 | 6,400 XP | 13,200 XP | 22,000 XP |
 
 The figures are per member: a companion doubles the budget, two triple it (a level 3 hero with two
-companions, Moderate: 3 x 225 = 675 XP). Zones made before 0.42 named the levels Easy, Medium, Hard
-and Deadly with a budget of the engine's own; they are read as Low (Easy and Medium), Moderate
-(Hard) and High (Deadly) and saved under the new names.
+companions, Moderate: 3 x 225 = 675 XP).
 
 ### How hard it is for the party
 

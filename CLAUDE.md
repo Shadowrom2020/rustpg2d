@@ -356,7 +356,7 @@ itself is still built as content on top of it. The checklist below is for that c
 - **New `Action` / `Cond` variant:** `events/mod.rs` (variant at the end, `label()`,
   `templates()`), the action's group in `editor-core/src/events.rs` (`ACTION_GROUPS`: a test fails
   until it is in one) and, when it deserves words of its own, its line in `action_summary` /
-  `condition_summary` there (the event sheet's rows), execution in `runtime/mod.rs` (`execute`) or `Condition::eval` /
+  `condition_summary` there (the event sheet's rows), execution in `runtime/execute.rs` (`execute`) or `Condition::eval` /
   `runner::conditions_met`; its fields in the event sheet are a form made from the field schema
   (`studio/src/sheet.rs` over `form.rs`: doc comments on the variant's fields are its help, a field
   holding an id needs its line in `schema.rs`'s `REFERENCES`, a flag or variable its line in

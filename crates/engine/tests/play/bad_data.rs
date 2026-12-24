@@ -170,7 +170,7 @@ const KEYS: [KeyCode; 8] = [KeyCode::Up, KeyCode::Down, KeyCode::Left, KeyCode::
 
 #[test]
 fn spoiled_projects_start_and_play_without_panicking() {
-    if !crate::common::start("bad_data::spoiled_projects_start_and_play_without_panicking", 640, 360, 1.0 / 20.0) {
+    if !crate::common::start_whole("bad_data::spoiled_projects_start_and_play_without_panicking", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("bad-data");

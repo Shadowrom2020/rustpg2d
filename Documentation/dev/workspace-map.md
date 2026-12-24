@@ -404,7 +404,17 @@ crates/engine/src/      library: everything shared by game and editor
                         delete (backup first); the editor's cleanup.rs / cleanupwin.rs (Assets menu, when a project is left)
   script_refs.rs        ids inside scripts: string arguments of API calls (API_IDS), used for
                         renames (rename_in_script) and the editor's script check
-  runtime/              Game: mod.rs (loop, actions, drawing), status.rs (`Game::status`: the status line written a field a line), writer.rs (save games, thumbnails and photos encoded and written by one thread, in order; `Game::finish_writes`), mapread.rs (the next map read and its `ground::TileGrids` made on a thread while the screen fades out), minipre.rs (the minimap's signs and ground masks of the map about to be shown made on a thread: `start`, `make`), arrival.rs (what a map's first frame would make, made before it: `Game::prepare_view` as a map is entered, `prepare_arrival` a step a frame of a change's fade-out, `draw_ahead`; `ground_ready` / `models_ready` for tests), loadsign.rs (the sign on a long map change's black: the map's title and a moving mark, `ProjectConfig::loading_sign`, `RUSTPG_ARRIVAL_HOLD` / `Game::hold_arrival`, `loading_sign=`), charwin (the tabbed character window:
+  runtime/              Game: mod.rs (the struct, `new`, the frame's order: `frame`, `step`, `update`), and its jobs beside it:
+                        runtime/entity.rs (`Body`, `RtEntity`, `Loaded`: made (`new_rt_entity`, `build_placed`), found by name, moved (`update_entities`), kept (`persist`)),
+                        runtime/entermap.rs (`Arrival`, `Fade`, `take_map`, `enter_map`, `transition`, `finish_transition`),
+                        runtime/collide.rs (`Mover`, `tile_solid`, `rebuild_occupancy`, `rect_blocked_by`, `free_spot`, `try_move`),
+                        runtime/firing.rs (`Source`, `zones_at`, `collect`, `fire`, `check_clock`; *Try it*: `raise`, `raise_one`, `add_stand_in`),
+                        runtime/interact.rs (`update_player`, counters, what is in front and in reach, `interact_entity`, `use_item`),
+                        runtime/saves.rs (`save_game`, `write_save`, the autosave, `adopt_world`, `load_game`, `prepare_world`),
+                        runtime/drawing.rs (the view and cameras, `draw`, decorations and blocks, `update_cover`, `draw_entity`, `draw_debug`),
+                        runtime/execute.rs (`impl ActionHost for Game`: `execute`, every action),
+                        runtime/timing.rs (`Perf`: frame times, the loading report, memory: `RUSTPG_PERF`'s lines);
+                        then status.rs (`Game::status`: the status line written a field a line), writer.rs (save games, thumbnails and photos encoded and written by one thread, in order; `Game::finish_writes`), mapread.rs (the next map read and its `ground::TileGrids` made on a thread while the screen fades out), minipre.rs (the minimap's signs and ground masks of the map about to be shown made on a thread: `start`, `make`), arrival.rs (what a map's first frame would make, made before it: `Game::prepare_view` as a map is entered, `prepare_arrival` a step a frame of a change's fade-out, `draw_ahead`; `ground_ready` / `models_ready` for tests), loadsign.rs (the sign on a long map change's black: the map's title and a moving mark, `ProjectConfig::loading_sign`, `RUSTPG_ARRIVAL_HOLD` / `Game::hold_arrival`, `loading_sign=`), charwin (the tabbed character window:
                         Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
                         cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), bodies (falling
                         and lying: the model's `die` clip played once and held, RtEntity.fall / Game.player_fall, a defeated body
@@ -498,7 +508,7 @@ crates/engine/src/      library: everything shared by game and editor
                         loading.rs = loading beside the frame (0.36.2): `run_side_by_side` (scoped threads over a list), `Loader` (a queue
                         worked off by background threads; asked twice = made once); the game's models
                         load on demand (`Models::lazy`: the first map's needs side by side, runtime/needs.rs lists them; the rest beside
-                        the frame; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
+                        the frame, unless `RUSTPG_LOAD=asked`, the play tests' way: `loading::only_asked`; `Models::get` loads one not arrived yet when asked), the editor's all at once (`Models::load_shared`, side by side);
                         lighting.rs = day/night ambient, LightPass light map, tile_lights; window_light (lit windows'
                         strength by the hour), LitPane::draw_marked + pane_base / pane_mark (lit panes marked in the screen's alpha at
                         their strength, a faded building's too, lit again

@@ -57,7 +57,20 @@ impl Drop for Turn {
 ///   seconds, `true`. Without a graphics adapter `false`: the test is skipped, unless
 ///   `RUSTPG_GPU_TESTS=1` asks for it (CI does, with Vulkan's software renderer:
 ///   `RUSTPG_ALLOW_SOFTWARE=1`), which fails it.
+///
+/// The test's game loads only what it asks for (`RUSTPG_LOAD=asked`, `render::loading::only_asked`):
+/// a test about loading itself, or about what is ready before it is drawn, calls [`start_whole`].
 pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
+    start_with(name, (width, height), step, "asked")
+}
+
+/// [`start`], the game loading as it does for a player: every texture at the start, the models of
+/// the other maps beside the frame.
+pub fn start_whole(name: &str, width: u32, height: u32, step: f32) -> bool {
+    start_with(name, (width, height), step, "whole")
+}
+
+fn start_with(name: &str, (width, height): (u32, u32), step: f32, load: &str) -> bool {
     if std::env::var(OWN_PROCESS).ok().as_deref() != Some(name) {
         // (The harness runs a test on a thread named as the test: a name copied from another test
         // would run that one instead.)
@@ -74,6 +87,7 @@ pub fn start(name: &str, width: u32, height: u32, step: f32) -> bool {
             .args([name, "--exact", "--nocapture", "--test-threads", "1"])
             .env(OWN_PROCESS, name)
             .env("RUSTPG_MUTE", "1")
+            .env("RUSTPG_LOAD", load)
             .env("RUSTPG_SETTINGS_DIR", &settings)
             .output()
             .expect("the test's own process starts");

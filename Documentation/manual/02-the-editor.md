@@ -286,7 +286,12 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   no doorway, on a map that has a way away), a door between two walls with no room on either side,
   a map with no lamp, candle, fire or window (dark but for the dim fill), a window on an inner
   wall (one with a room on both sides: no day comes through it), and a stair or portal up or down
-  to another indoor map with nothing there leading back.
+  to another indoor map with nothing there leading back;
+  and **unknown fields** (since 0.45): a field in `project.ron`, a file of `defs/` or a map that the game
+  doesn't know, mostly a name mistyped in a hand edit or by a tool. It is said where it stands, with the
+  name that may be meant: *items.ron, potion: unknown field `max_stak` (did you mean `max_stack`?)*. The game
+  ignores such a field, and the editor leaves it out the next time it saves the file: put its value
+  under the right name first.
 
 A click on the place goes there: a definition opens, a thing or zone is selected on its map, a
 script opens at the line. Errors come first, then warnings, each by area; more than twenty of one

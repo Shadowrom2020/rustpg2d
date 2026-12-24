@@ -5,6 +5,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ## Unreleased
 
+### Added
+- **Unknown fields are said:** a field the game doesn't know in `project.ron`, a definitions file or a map (a mistyped
+  name, mostly) is a warning in the project check, with the name that may be meant: *items.ron, potion: unknown field
+  `max_stak` (did you mean `max_stack`?)*. The agent server's tools name such fields in their reply. The game goes on
+  ignoring them.
+
 ### Fixed
 - **A party member's things are used with the mouse:** in a member's window a double-click on an item of its bag
   uses it or puts it on, as in the hero's inventory (a starter pack is unpacked, a potion drunk). Until now only Enter

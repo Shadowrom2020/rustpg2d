@@ -263,6 +263,8 @@ struct MapFile {
     map: Option<Map>,
     /// What loading left out, or why it failed.
     warnings: Vec<String>,
+    /// Fields the game doesn't know (`unknownfields.rs`).
+    unknown: Vec<crate::unknownfields::InFile>,
 }
 
 /// The *Problems* panel.
@@ -288,6 +290,8 @@ pub struct Problems {
     pub unfolded: BTreeSet<String>,
     /// The export's project check, asked again only when what it reads changed (`projectcheck.rs`).
     pub check_memo: crate::projectcheck::CheckMemo,
+    /// The fields the game doesn't know in `project.ron` and the definitions' files, as they were read (`unknownfields.rs`).
+    pub(crate) unknown_fields: crate::unknownfields::FilesRead,
     /// The clips in each model's files, for the models not loaded (`Workspace::problem_clips`).
     clips: HashMap<String, ClipsRead>,
 }
@@ -306,6 +310,13 @@ pub const FOLD_AFTER: usize = 20;
 impl Problems {
     pub fn new() -> Self {
         Problems { show_errors: true, show_warnings: true, ..Default::default() }
+    }
+
+    /// The fields the game doesn't know in the maps' files, by map.
+    pub(crate) fn unknown_map_fields(&self) -> impl Iterator<Item = &crate::unknownfields::InFile> {
+        let mut maps: Vec<_> = self.maps.iter().collect();
+        maps.sort_by_key(|(name, _)| *name);
+        maps.into_iter().flat_map(|(_, f)| &f.unknown)
     }
 
     pub fn counts(&self) -> (usize, usize) {
@@ -720,14 +731,18 @@ impl Workspace {
                 continue;
             }
             let mut warnings = Vec::new();
-            let map = match rustpg_engine::map::io::load_with(&path, &mut |w| warnings.push(w)) {
-                Ok(m) => Some(m),
+            let mut unknown = Vec::new();
+            let map = match rustpg_engine::map::io::load_with_meta(&path, &mut |w| warnings.push(w)) {
+                Ok((m, meta)) => {
+                    unknown = crate::unknownfields::in_map(&name, &meta);
+                    Some(m)
+                }
                 Err(e) => {
                     warnings.push(crate::project_file::creator_words(&format!("{e:#}")));
                     None
                 }
             };
-            self.problems.maps.insert(name, MapFile { stamp, map, warnings });
+            self.problems.maps.insert(name, MapFile { stamp, map, warnings, unknown });
         }
     }
 
@@ -746,6 +761,7 @@ impl Workspace {
         self.interior_problems(&mut out);
         self.world_map_problems(&mut out);
         self.vehicle_problems(&mut out);
+        self.unknown_field_problems(&mut out);
         // Icons: none, a file missing, not a picture or too large (the game shows a stand-in).
         for (kind, id, text) in self.icon_problems() {
             out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: format!("{} {id}", kind.name()), text, target: Target::Def(kind, id) });

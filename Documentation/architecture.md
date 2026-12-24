@@ -3789,6 +3789,19 @@ file of the editor is over 2,500 lines without tests except `shell.rs` (A13), an
 *Change:* a struct per system, in its file, with `entering_map()` and `new_world()` of its own, called from one list. `WorldState`'s hero
 part goes with A4's step 2. `RtEntity`: the parts only characters or only props have into two boxed structs. *Risk:* medium for `WorldState` (the
 save's layout: before 1.0.0 or never), low for the others.
+*Resolved (2026-12-24):* fields moved and the ways to them followed; nothing plays differently.
+- `Game` has 66 fields instead of 179 (three had gone with A4): 136 loose ones went into 25 structs, each in its system's file (§4; the list is in
+  `Documentation/dev/workspace-map.md`), two of them (the pointer's order and mark) into `MouseState`, which was there. What belongs to
+  the whole game stays loose (project, assets, sound, world, map, scripts, settings, `game_over`), and so do systems that have one field only: a struct of their own
+  already (`skills`, `chasms`, `bar`, `menu`…), `fight`, or a single list or timer (`areas`, `npc_doors`, `trap_look`, `cam`, `fullscreen`).
+- `WorldState` has 14 fields instead of 97: `version`, `saved_at`, ten parts (§2, *Save games*) and two things that are not saved (`asks`, `speaking`).
+  `SAVE_VERSION` stays 4 (0.45.0 is one break); a save from while 0.45.0 was made has no `place` and is refused, not half read.
+- `RtEntity` has 36 fields instead of 73 and takes 312 bytes instead of 2,040: `Rare<T>` parts on the heap (§4), made only for who has
+  something in them. In the example's village none of the 102 props has one; each of the 31 characters has three (`person`, `routine`,
+  `fighter`). Test `the_common_entity_is_small`.
+
+Not done of the change proposed: one list that clears every system for a new map or a new world. `enter_map_now`, `reset_world` (a new game) and
+`load_game` clear in their own order and not the same things, so one list would change what happens; only `Effects` has its `entering_map()`.
 
 **A18. The look, language and keys are globals of a thread.**
 *What:* the crates have 71 thread-local values and many statics. Of the thread-local ones these belong to a game, not to a

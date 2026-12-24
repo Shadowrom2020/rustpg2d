@@ -36,7 +36,7 @@ impl Game {
         let w = self.weather();
         let view = render::camera_view(&self.camera());
         let scale = self.ts() / 32.0;
-        self.weather_fx.update(dt, w, self.wind(), view, scale);
+        self.painters.weather.update(dt, w, self.wind(), view, scale);
         let rain = if w.kind == WeatherKind::Rain && !self.on_title() { 0.1 + 0.2 * w.intensity } else { 0.0 };
         // (Inside a building it rains outside: heard on the roof, quieter.)
         let rain = if self.indoors() { rain * 0.5 } else { rain };
@@ -63,7 +63,7 @@ impl Game {
         }
         let brightness = ambient.map_or(1.0, |c| (c.r + c.g + c.b) / 3.0);
         let scale = self.ts() / 32.0;
-        self.weather_fx.draw(w, view, scale, brightness);
+        self.painters.weather.draw(w, view, scale, brightness);
     }
 
     /// `status()`: `weather=rain:0.60(map)` (or `(set)` for an override), `none` when clear.
@@ -73,6 +73,6 @@ impl Game {
             return "none".into();
         }
         let from = if self.world.weather.contains_key(&self.loaded.map.name) { "set" } else { "map" };
-        format!("{}:{:.2}({from}) particles={} rain_sound={:.2}", w.kind.id(), w.intensity, self.weather_fx.count(), self.audio.rain_volume())
+        format!("{}:{:.2}({from}) particles={} rain_sound={:.2}", w.kind.id(), w.intensity, self.painters.weather.count(), self.audio.rain_volume())
     }
 }

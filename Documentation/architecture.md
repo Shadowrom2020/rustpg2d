@@ -363,7 +363,7 @@ and `hero_traits` takes only the active ones, with a race's spells cast with its
 backgrounds are a definition kind of their own (`backgrounds.rs`: the 5.2.1 shape, three abilities whose
 increase the creator places as `choices["background-abilities"]`, an Origin feat given at the start with its
 picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
-long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); both
+long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game.resolving.ability`); both
 are written from the SRD 5.2.1 document since 0.42 (the import that read the SRD 5.1's data from
 5e-database was removed then); the creator (`runtime/creator/`) has one page for the background and the scores
 (since 0.42: the increase shows beside each score as it is placed, `Page::Background`, its left column
@@ -541,7 +541,7 @@ of items and potions raise `WorldState::abilities` in place once a frame (`refre
 `WorldState::base_abilities_mut`. Charges are per stack: `ItemStack::spent` (never merged; kept by
 `Inventory::add_stack`, `take_from_slot`, transfers and `DroppedItem::spent`); `check_dawn` compares
 the dawns passed with `WorldState::last_dawn`. Using an item builds a throw-away `SpellDef` from its
-`use_parts` and resolves it like a spell; a spell cast from an item sets `Game::casting_item`
+`use_parts` and resolves it like a spell; a spell cast from an item sets `Game.resolving.item`
 (`spell_dc` reads its DC) and is cast like a scroll (the action, no slot), the charges spent after it.
 
 Conditions (`srd/conditions.rs`) replaced the status effects of 0.27: `ConditionSpec` (what weapons,
@@ -890,7 +890,7 @@ through walls, high obstacles and creatures.
 **Spawners and encounters** (`runtime/spawner.rs`) share `SpawnerRt`: a zone, a group (a
 character id per member), respawn countdowns. A countdown (`Respawn::After { minutes }`) is
 minutes of the game's clock: `update_spawners` takes what `WorldState::total_hours` moved on since
-its last frame (`Game::spawner_clock`, set when the map is entered), so time slept, rested,
+its last frame (`Game.spawning.clock`, set when the map is entered), so time slept, rested,
 travelled or given by a fight's rounds counts and a paused game (the clock stands) doesn't; while
 `Game::fight` is set nobody due appears (the countdown goes on), and nobody appears within
 `MIN_PLAYER_DIST` tiles of the hero (who is due tries again each frame). Countdowns are not saved:
@@ -1090,7 +1090,7 @@ save up to date; `StartOptions.load` = `--load FILE` does the same in `Game::new
 `write_test_save`, `testplay.ron` in the editor's settings folder). Between `load_game` (or
 `reset_world` for a new game) and the map entered at the fade's black point, `loaded.map.name`
 is empty and the world's map and the hero's place are not yet the running game's: a save asked
-for then (F5, the menu, *Save and exit*, `Game::save_game`) waits in `Game.save_waiting` and is
+for then (F5, the menu, *Save and exit*, `Game::save_game`) waits in `Game.saving.waiting` and is
 written right after `enter_map` (0.36.2; before, it wrote `current_map: ""`, which can't be
 loaded); `wants_quit` waits for it too.
 
@@ -1111,7 +1111,7 @@ when, with the creator off, the player character has no class or no stat block.
 **World maps** (0.38, `worldmaps.rs`, `runtime/travel.rs`) sit above the maps: a `WorldMapDef`
 (`defs/world_maps.ron`) is a picture measured in points, its `Place`s (a map and a spawn each, at a
 point) and `Route`s (two places, the points between them, a time in hours or days, a terrain and
-`Needs`). The travel screen is a modal state like the map screen (`Game.travel`, `update_travel`
+`Needs`). The travel screen is a modal state like the map screen (`Game.windows.travel`, `update_travel`
 before `update_world_map`, the world paused, quick save and load inside it); it opens from a
 `ZoneKind::WorldExit` (appended) on entering it, from `Action::OpenWorldMap` (appended; its
 `travel_to` starts the journey at once, the needs ignored) and from the scripts' functions, which
@@ -2089,7 +2089,7 @@ held through a doorway's tile, which is in no room) stands whole (`Rooms::whole_
 or the feet of something that reacts to a click (not blocks, not doors); what covers the hero is cut
 by `iso::hides` as anywhere. No easing: the cut is binary everywhere (a stub's height, a window on
 its face hidden or not), so the walls change at once as the hero crosses a door. The whole walls of
-the frame are kept (`Game::walls_standing`) for the pointer: a click or a mark on a wall's face
+the frame are kept (`Game.view.walls_standing`) for the pointer: a click or a mark on a wall's face
 takes the floor at its foot (`Game::floor_seen`, `mouse::foot_in_front`: along the line of sight,
 world `(1, 1)`, to where it leaves the footprint), not the hidden room's floor;
 `tests/play/inner_walls.rs` keeps both. The light: no sun (`Sky.indoors`, the sun's strength 0), the
@@ -2847,7 +2847,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   frame with the HUD (texts through `expand_text`, bars reading `script_ui::Source`: a variable, a
   number, `hp:NAME` / `max_hp:NAME` of a character on the map). `window_open` / `window_close`
   write `WorldState.window_request` (`#[serde(skip)]`); the game takes it after scripts ran (once
-  per frame, and right after a window button's function) into `Game.script_window`, a modal panel
+  per frame, and right after a window button's function) into `Game.windows.script`, a modal panel
   whose update runs before the menus. A button pushes `Action::RunScript` and steps the action
   runner once, so a function that reopens the window refreshes it at once.
 - Audio (`audio.rs`) works over gfx's sound functions (§3), which know only volume and looping, as
@@ -2877,14 +2877,14 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - Common events (`common_events.rs`, `defs/common_events.ron`): *Call common event* returns
   `Step::Insert` of the event's actions with the caller's `ActionCtx`. `runtime/common.rs` runs
   after the main runner each frame: parallel events keep one `ActionRunner` each in
-  `Game.common_runs` (dropped when the flag is cleared, cleared on load); an autorun event is
+  `Game.events.common` (dropped when the flag is cleared, cleared on load); an autorun event is
   pushed into the main runner while it is idle and its flag is set, so it freezes the player like
   any running event.
 - Animations (`animations.rs`, `defs/animations.ron`): an `AnimationDef`'s cels, emitters,
   flashes and sounds are pure functions of the time (`Cel::pose`, `Emitter::particles`: each
   particle's start, direction and speed hash from its number), so the editor's animation stage
   (`studio/src/animshop.rs`, egui meshes over the sheets' textures) and the game draw the same. `runtime/animations.rs`
-  keeps `Game.anims` (id, point, target, age; flashes and sounds started as the age passes them,
+  keeps `Game.effects.anims` (id, point, target, age; flashes and sounds started as the age passes them,
   dropped after `length`) and `tint_flashes` (a target's figure drawn again through the hit-flash
   shader in the flash's colour). `spawn_effect` plays an animation when the sheet id names one
   (*Play effect*, `effect()`, spell impacts); `AttackSpec.anim` (from `Weapon.hit_anim` /
@@ -2895,8 +2895,8 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   `Cue`s (time, wait, an `Action`). *Play cutscene* looks the id up first and plays
   `CutsceneDef::actions(from)`: the cues sorted by time with *Wait* actions between them, cues
   that don't wait wrapped in `Action::Parallel`, which starts a side `ActionRunner`
-  (`Game.side_runs`, updated after the main runner in `runtime/common.rs`; cleared on load). A
-  start time (`--cutscene-at`, `Game.cutscene_from`) turns the earlier cues into their end state
+  (`Game.events.side`, updated after the main runner in `runtime/common.rs`; cleared on load). A
+  start time (`--cutscene-at`, `Game.events.cutscene_from`) turns the earlier cues into their end state
   (`catch_up`: walks become *Place*, moves take 0 s, dialogs and sounds drop out). In the editor,
   editor-core's `cutscene.rs` works out where the actors are and what the camera frames at a moment
   (walks at the walker's speed, pans over their seconds; a dialog takes no time), the map's tab

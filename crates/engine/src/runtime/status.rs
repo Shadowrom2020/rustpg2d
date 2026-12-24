@@ -57,7 +57,7 @@ impl Game {
         out.put("menu", self.menu_status());
         out.put("autosave", self.autosave_status());
         out.put("cutscene", self.cutscene_status());
-        out.put("ui_hidden", self.ui_hidden);
+        out.put("ui_hidden", self.hud.hidden);
         out.put("photo", self.photo_status());
         out.put("window", self.window_status());
         out.put("journal", self.journal_status());
@@ -91,7 +91,7 @@ impl Game {
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());
         out.put("water", render::scene3d::water_said());
-        out.put("water_field", self.ground_draw.water_said(&self.loaded.map.name));
+        out.put("water_field", self.painters.ground.water_said(&self.loaded.map.name));
         out.debug("patrol", self.patrol_status());
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());
@@ -116,7 +116,7 @@ impl Game {
         out.put("race", self.race_status());
         out.put("factions", self.factions_status());
         out.put("hooks", self.hooks_status());
-        out.debug("plugins", &self.plugin_ids);
+        out.debug("plugins", &self.plugins.ids);
         out.debug("plugin_keys", self.plugin_keys_status().0);
         out.put("plugin_keys_at", self.plugin_keys_status().1);
         // (The step *Your party* after it, when its page is open: `party_builder.rs`.)
@@ -172,7 +172,7 @@ impl Game {
         out.put("chasm_menu", self.chasm_menu_status());
         out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
-        out.put("desc_scroll", self.scrolls.status());
+        out.put("desc_scroll", self.windows.scrolls.status());
         out.debug("shop", self.shop_status());
         out.debug("crafting", self.crafting_status());
         out.put("map", &self.loaded.map.name);
@@ -182,7 +182,7 @@ impl Game {
         out.debug("vars", &self.world.vars);
         out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.hero.equipment.item(s).unwrap_or("-").to_string()));
         out.put("enemies", self.enemies_alive());
-        out.put("busy", self.runner.busy());
+        out.put("busy", self.events.runner.busy());
         out.put("dialog", self.ui.dialog_open());
         out.debug("dialog_text", self.ui.dialog_text().unwrap_or(""));
         out.debug("dialog_options", self.ui.dialog_options());

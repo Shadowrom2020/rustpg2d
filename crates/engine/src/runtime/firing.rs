@@ -3,6 +3,28 @@
 
 use super::*;
 
+/// The events under way: the running one's queue, those beside it, and what waits to fire.
+#[derive(Default)]
+pub(super) struct Events {
+    /// The running event's queue: what it still has to do.
+    pub(super) runner: crate::events::runner::ActionRunner,
+    /// The parallel common events running now (their own queues; not saved).
+    pub(super) common: std::collections::BTreeMap<String, crate::events::runner::ActionRunner>,
+    /// *Run alongside*: queues started by events and cut-scene cues that run beside the main one
+    /// until they are done (not saved).
+    pub(super) side: Vec<crate::events::runner::ActionRunner>,
+    /// The running event's actions are being done now (or those running alongside it): a move route begun is the scene's.
+    pub(super) scene_acts: bool,
+    /// What happened and has not been given to its triggers yet, and where.
+    pub(super) pending: Vec<(crate::events::GameEvent, Source)>,
+    /// The zones the one who is walked stands in (*Enter* and *Leave* fire when that changes).
+    pub(super) zones_inside: std::collections::HashSet<u32>,
+    /// Running move routes (not saved: they end with the map).
+    pub(super) routes: Vec<super::routes::RouteRun>,
+    /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
+    pub(super) cutscene_from: Option<(String, f32)>,
+}
+
 /// Callback collecting `(once-key, triggers, owner)` while gathering event handlers.
 type TriggerSink<'a> = dyn FnMut(String, &[Trigger], Option<u32>) + 'a;
 
@@ -156,7 +178,7 @@ impl Game {
     /// frame (by running, sleeping or Set time); a jump back in time fires nothing.
     pub(super) fn check_clock(&mut self) {
         let now = self.world.day as f64 * 24.0 + self.world.hour as f64;
-        let Some(prev) = self.clock_seen.replace(now) else { return };
+        let Some(prev) = self.seen.clock.replace(now) else { return };
         let hour = |t: &crate::events::TriggerOn| matches!(t, crate::events::TriggerOn::Hour { .. });
         let characters: Vec<u32> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].active && self.listens(i, hour)).map(|i| self.loaded.entities[i].uid).collect();
         if now <= prev || now - prev >= 24.0 || (characters.is_empty() && !self.loaded.map.triggers.iter().any(|t| hour(&t.on))) {
@@ -231,8 +253,8 @@ impl Game {
         let ring = |r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r);
         let tile = std::iter::once(front).chain((1..=3).flat_map(ring).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy))).find(|p| free(*p))?;
         let facing = Facing::from_vec((hero.0 - tile.0) as f32, (hero.1 - tile.1) as f32).unwrap_or(Facing::Down);
-        let uid = self.next_spawn_uid;
-        self.next_spawn_uid += 1;
+        let uid = self.spawning.next_uid;
+        self.spawning.next_uid += 1;
         let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true);
         self.loaded.entities.push(e);
         // (Pushed in by more than a tile: the occupancy grid learns of it now.)
@@ -292,7 +314,7 @@ impl Game {
         let actions = self.collect_only(&ev, &source, only);
         let any = !actions.is_empty();
         for (a, ctx) in actions {
-            self.runner.push(&[a], &ctx);
+            self.events.runner.push(&[a], &ctx);
         }
         any
     }

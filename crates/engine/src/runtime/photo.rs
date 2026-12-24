@@ -140,7 +140,7 @@ impl Game {
         // Into the Pictures folder, else (no permission, a sandbox) beside the save games; encoded
         // and written beside the frame (`writer.rs`), its place said when it is there.
         let dirs = std::iter::once(photos_dir(self)).chain(fallback_dir(self)).collect();
-        self.writer.send(super::writer::Job::Photo { name, dirs, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
+        self.saving.writer.send(super::writer::Job::Photo { name, dirs, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
         self.photo.since = 0.0;
         // (A click like a camera's shutter.)
         self.audio.play(&self.project.config.sfx.pickup);

@@ -91,11 +91,11 @@ impl Game {
     /// asks, and the answer adds up every light source on the map).
     fn light_at_feet(&self, feet: Vec2) -> f32 {
         let key = (feet, self.world.hour);
-        if let Some((_, light)) = self.light_here.get().filter(|(k, _)| *k == key) {
+        if let Some((_, light)) = self.view.light_here.get().filter(|(k, _)| *k == key) {
             return light;
         }
         let light = self.light_level(feet - vec2(0.0, self.ts() * 0.5));
-        self.light_here.set(Some((key, light)));
+        self.view.light_here.set(Some((key, light)));
         light
     }
 
@@ -167,7 +167,7 @@ impl Game {
     /// notice them (tiles) and, sneaking, the Stealth roll its passive Perception has to reach.
     pub(super) fn sneak_status(&self) -> String {
         // (As it is now: a script command may have changed a light since the frame.)
-        self.light_here.set(None);
+        self.view.light_here.set(None);
         let roll = if self.sneaking() { format!(":stealth={}", self.combat.sneak_roll) } else { String::new() };
         // (The light at the one walked: a member walked alone, `walking.rs`.)
         let light = self.light_at_walked();

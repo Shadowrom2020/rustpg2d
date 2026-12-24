@@ -15,11 +15,11 @@ impl Game {
         let keep = self.settings.keep_inspiration;
         if !keep {
             self.world.hero.inspiration_armed = self.world.hero.inspiration;
-        } else if !self.inspiration_kept {
+        } else if !self.seen.inspiration_kept {
             // (Switched to *Keep it*: what *Auto* armed waits for the player again.)
             self.world.hero.inspiration_armed = false;
         }
-        self.inspiration_kept = keep;
+        self.seen.inspiration_kept = keep;
         for name in std::mem::take(&mut self.world.inspiration_given) {
             if let Some(who) = self.who_named(&name, None) {
                 self.say_inspired(who);

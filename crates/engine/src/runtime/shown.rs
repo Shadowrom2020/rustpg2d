@@ -142,7 +142,7 @@ impl Game {
                 self.hurt_feedback();
                 (self.loaded.entities.hero.hurt, self.loaded.entities.hero.flash) = (0.25, super::juice::HIT_FLASH);
             }
-            Show::Burst(at) => self.effects.push((at, 0.0)),
+            Show::Burst(at) => self.effects.puffs.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),
             Show::Anim(id, who) => self.animate_on(&id, who),
             Show::Release(who, _, item) => self.shown.swung = Some((who, item)),

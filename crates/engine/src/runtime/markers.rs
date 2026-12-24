@@ -53,7 +53,7 @@ impl Game {
             // don't hold yet (the loaf isn't baked), at what to fetch or make first instead.
             let mut target = def.target_of(p.stage);
             if let Some(who) = def.talk_to(p.stage) {
-                if self.talk_ready.contains(id) {
+                if self.quest_watch.talk_ready.contains(id) {
                     if let Some(e) = self.loaded.entities.iter().find(|e| e.active && e.kind == EntityKind::Character && (e.name == who || e.def == who)) {
                         let look = self.look(&e.appearance);
                         let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance);
@@ -86,7 +86,7 @@ impl Game {
                 // Elsewhere: the nearest exit leading to its map, else to the first map on the
                 // way there (two maps away: the village's gate to the forest for the mine).
                 let me = self.player().pos;
-                let way = self.marker_hops.get(map).map_or(map, String::as_str);
+                let way = self.quest_watch.hops.get(map).map_or(map, String::as_str);
                 let exits = m.zones.iter().filter_map(|z| match &z.kind {
                     ZoneKind::Portal { target_map, .. } | ZoneKind::Transition { target_map, .. } if target_map == way => Some(z.pixel_rect(ts).center()),
                     _ => None,
@@ -107,7 +107,7 @@ impl Game {
     /// drawn: switched on in the options, and not while the interface is hidden (H, `hide_ui()`,
     /// a cut-scene) -- they are part of it.
     pub(super) fn quest_marks_shown(&self) -> bool {
-        self.settings.quest_markers && !self.on_title() && !self.cutscene_active() && !self.ui_hidden
+        self.settings.quest_markers && !self.on_title() && !self.cutscene_active() && !self.hud.hidden
     }
 
     /// The markers in the world (screen space, over the world; `cam` = the world's camera):

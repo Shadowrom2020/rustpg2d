@@ -8,6 +8,16 @@ use super::Game;
 use crate::defs::Appearance;
 use crate::entity::EntityKind;
 
+/// Who speaks and how they look at it.
+#[derive(Default)]
+pub(super) struct Speaking {
+    /// Whose portrait the open dialog shows.
+    pub(super) portrait: Option<Speaker>,
+    /// Moods of characters' portraits (definition id -> mood) while an event runs.
+    pub(super) moods: std::collections::HashMap<String, String>,
+    pub(super) last_barks: super::barks::LastBarks,
+}
+
 /// A bust at least this large (points) is a close view, drawn at full texture detail
 /// (`Game::draw_bust`, `render::detail`): a dialog's portrait, not the HUD's rows.
 const CLOSE_BUST: f32 = 72.0;
@@ -44,7 +54,7 @@ impl Game {
         let _in = self.put_in_place();
         clear_background(Color::from_rgba(40, 44, 52, 255));
         set_default_camera();
-        let (kept, kept_portrait) = (self.ui.take_dialog(), self.portrait.take());
+        let (kept, kept_portrait) = (self.ui.take_dialog(), self.speaking.portrait.take());
         let raw = speaker;
         let speaker = self.entity_names_in(raw, None);
         let (at, text) = crate::dialog_codes::split_box_at(text);
@@ -60,7 +70,7 @@ impl Game {
         self.ui.reveal_dialog();
         self.draw_dialog();
         self.ui.put_back_dialog(kept);
-        self.portrait = kept_portrait;
+        self.speaking.portrait = kept_portrait;
     }
 
     /// The dialog box, its speaker's portrait and the items' icons in its text.
@@ -118,8 +128,8 @@ impl Game {
 
     /// Shows the portrait of whoever `raw` / `shown` names in the dialog just opened.
     pub(super) fn set_dialog_portrait(&mut self, raw: &str, shown: &str, owner: Option<u32>) {
-        self.portrait = self.find_speaker(raw, shown, owner);
-        if self.portrait.is_some() {
+        self.speaking.portrait = self.find_speaker(raw, shown, owner);
+        if self.speaking.portrait.is_some() {
             self.ui.with_portrait();
         }
     }
@@ -138,7 +148,7 @@ impl Game {
     fn portrait_image(&self, s: &Speaker) -> Option<String> {
         let def = self.speaker_def(s).and_then(|id| self.project.db.character(&id));
         if let Some(d) = def {
-            if let Some(m) = self.moods.get(&d.id).and_then(|m| d.moods.get(m)).filter(|m| !m.is_empty()) {
+            if let Some(m) = self.speaking.moods.get(&d.id).and_then(|m| d.moods.get(m)).filter(|m| !m.is_empty()) {
                 return Some(m.clone());
             }
         }
@@ -200,9 +210,9 @@ impl Game {
             return;
         };
         if mood.trim().is_empty() {
-            self.moods.remove(&def);
+            self.speaking.moods.remove(&def);
         } else {
-            self.moods.insert(def, mood.trim().to_string());
+            self.speaking.moods.insert(def, mood.trim().to_string());
         }
     }
 
@@ -232,7 +242,7 @@ impl Game {
 
     /// Draws the open dialog's portrait (after the dialog box).
     pub(super) fn draw_dialog_portrait(&self) {
-        let (Some(r), Some(s)) = (self.ui.portrait_rect, &self.portrait) else { return };
+        let (Some(r), Some(s)) = (self.ui.portrait_rect, &self.speaking.portrait) else { return };
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.45));
         let drawn = self.portrait_image(s).is_some_and(|p| self.assets.draw_picture_fit(&p, Rect::new(r.x + 3.0, r.y + 3.0, r.w - 6.0, r.h - 6.0)));
         if let Some(a) = self.speaker_look(s).filter(|_| !drawn) {

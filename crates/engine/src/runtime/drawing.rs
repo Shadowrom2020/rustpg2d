@@ -3,6 +3,85 @@
 
 use super::*;
 
+/// What draws the map's picture and keeps things on the graphics device for it.
+pub(super) struct Painters {
+    /// Darkness and light renderer (created on first use).
+    pub(super) light: Option<crate::render::lighting::LightPass>,
+    /// The colour grade over the world's picture.
+    pub(super) grade: crate::render::grade::Grade,
+    /// Draws the painted ground (shader, atlas, chunk textures).
+    pub(super) ground: crate::render::ground::GroundRenderer,
+    /// Rain / snow / fog particles.
+    pub(super) weather: crate::render::weather::WeatherFx,
+}
+
+impl Painters {
+    pub(super) fn new() -> Painters {
+        Painters {
+            light: None,
+            grade: crate::render::grade::Grade::new(),
+            ground: crate::render::ground::GroundRenderer::new(),
+            weather: Default::default(),
+        }
+    }
+}
+
+/// What the frame being drawn (or the last one) worked out of its view: what is cut down, seen through or gone, and the light at the hero.
+pub(super) struct FrameView {
+    /// The isometric view of the frame being drawn (set while drawing, so overlays and the
+    /// upright cameras agree with the world; `None` between frames), with the interface's scale
+    /// it was made at (the view is the same in either: `View::rescaled`).
+    pub(super) iso: std::cell::Cell<Option<(crate::render::iso::View, f32)>>,
+    /// The light at the hero, worked out once a frame (`Game::light_at_feet`): where they
+    /// stood, the hour and the light.
+    pub(super) light_here: std::cell::Cell<Option<((Vec2, f32), f32)>>,
+    /// Blocks (walls, counters) drawn this frame and how many of them were cut down because they
+    /// hide the hero (`status view=`, [`Game::block_cuts`]).
+    pub(super) blocks_drawn: std::cell::Cell<(u32, u32)>,
+    /// The blocks that covered someone who must stay visible last frame (0 = a decoration, 1 = a
+    /// placed prop, and its index; on the map named first), before their runs were added: held
+    /// cut a little longer ([`render::iso::HOLD`]) so walking along a wall doesn't flicker.
+    pub(super) walls_cut: std::cell::RefCell<(String, std::collections::HashSet<(u8, usize)>)>,
+    /// How see-through each prop and decoration in front of someone who must stay visible is now
+    /// (fading in and out; by `cover_key`; absent = solid) and the alpha of the one being drawn.
+    pub(super) cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
+    pub(super) cover_alpha: std::cell::Cell<f32>,
+    /// Those of [`Self::cover`] that fade only for someone to talk to behind them (a market stall): still clicked
+    /// themselves where nobody is seen through them.
+    pub(super) cover_talkers: std::cell::RefCell<std::collections::HashSet<(u8, usize)>>,
+    /// What stands on something and follows it this frame (`status on_top=`): `PROP@X,Y>UNDER:stub`
+    /// while drawn on a block's stub, `:hidden` while gone with the block it lies on the face of,
+    /// `:ALPHA` while as see-through as the prop under it; `|` between them.
+    pub(super) on_top: std::cell::RefCell<Vec<String>>,
+    /// The placed props not drawn this frame because they lie on the face of a block cut down
+    /// ([`Game::supports`]): the pointer doesn't find them.
+    pub(super) gone_with_walls: std::cell::RefCell<Vec<usize>>,
+    /// The room the hero was last in on this map (its name and rooms' key): held while the hero
+    /// crosses a doorway ([`Game::hero_room`]).
+    pub(super) held_room: std::cell::RefCell<((String, u64), Option<u16>)>,
+    /// The wall pieces drawn whole inside a building this frame (footprints, heights): what the
+    /// pointer sees on their faces is their foot ([`Game::floor_seen`]).
+    pub(super) walls_standing: std::cell::RefCell<Vec<(Rect, f32)>>,
+}
+
+impl FrameView {
+    pub(super) fn new() -> FrameView {
+        FrameView {
+            iso: std::cell::Cell::new(None),
+            light_here: std::cell::Cell::new(None),
+            blocks_drawn: std::cell::Cell::new((0, 0)),
+            walls_cut: Default::default(),
+            cover: Default::default(),
+            cover_alpha: std::cell::Cell::new(1.0),
+            cover_talkers: Default::default(),
+            on_top: Default::default(),
+            gone_with_walls: Default::default(),
+            held_room: Default::default(),
+            walls_standing: Default::default(),
+        }
+    }
+}
+
 /// How black the fade has to be for a frame to count as covered (`render::model::Models::set_covered`):
 /// a figure left out of it for a frame is not seen.
 const COVERED: f32 = 0.9;
@@ -68,8 +147,8 @@ impl Game {
     /// and, under a map change's black, the action bar and the buttons too
     /// ([`Game::hud_under_fade`]; else [`Game::draw_screens`] draws them).
     fn draw_hud_layer(&self) {
-        self.hud_right.set(0.0);
-        if !self.ui_hidden {
+        self.hud.right.set(0.0);
+        if !self.hud.hidden {
             self.draw_hud();
             self.draw_companion_rows();
             self.draw_clock();
@@ -120,8 +199,8 @@ impl Game {
     /// Draws prop `p` as a block at `feet` (window pixels: sets the default camera), cut down to a
     /// stub when `cut` ([`Game::block_cuts`]); counted for `status view=`.
     fn draw_block(&self, p: &crate::defs::PropDef, state: usize, facing: Facing, feet: Vec2, tint: Color, cut: bool) {
-        let (n, c) = self.blocks_drawn.get();
-        self.blocks_drawn.set((n + 1, c + cut as u32));
+        let (n, c) = self.view.blocks_drawn.get();
+        self.view.blocks_drawn.set((n + 1, c + cut as u32));
         set_default_camera();
         // (Inside a building a door in a near wall goes down to its threshold: a doorway in the low
         // course.)
@@ -150,8 +229,8 @@ impl Game {
     /// `cut` ([`Game::block_cuts`]); counted with the blocks for `status view=`.
     fn draw_sector(&self, i: usize, k: usize, cut: bool) {
         let Some((p, placed, flip)) = self.room_of(i) else { return };
-        let (n, c) = self.blocks_drawn.get();
-        self.blocks_drawn.set((n + 1, c + cut as u32));
+        let (n, c) = self.view.blocks_drawn.get();
+        self.view.blocks_drawn.set((n + 1, c + cut as u32));
         if !p.shadow {
             render::scene3d::casts_no_shadow();
         }
@@ -196,7 +275,7 @@ impl Game {
                 Some((k, key, Rect::new(feet.x - w / 2.0, feet.y - h, w, h), p.block))
             })
             .collect();
-        let mut held = self.walls_cut.borrow_mut();
+        let mut held = self.view.walls_cut.borrow_mut();
         if held.0 != self.loaded.map.name {
             *held = (self.loaded.map.name.clone(), Default::default());
         }
@@ -224,7 +303,7 @@ impl Game {
             }
         }
         // The wall pieces standing whole inside a building: a click on their faces lands at their foot.
-        *self.walls_standing.borrow_mut() = if self.indoors() { blocks.iter().zip(&walls).filter(|((k, ..), (_, wall, _))| *wall && !cuts[*k]).map(|(_, (r, _, h))| (*r, *h)).collect() } else { Vec::new() };
+        *self.view.walls_standing.borrow_mut() = if self.indoors() { blocks.iter().zip(&walls).filter(|((k, ..), (_, wall, _))| *wall && !cuts[*k]).map(|(_, (r, _, h))| (*r, *h)).collect() } else { Vec::new() };
         let at: std::collections::HashMap<(u8, usize), usize> = blocks.iter().enumerate().filter(|(_, b)| sector(b)).map(|(j, b)| (b.1, j)).collect();
         for b in blocks.iter().zip(&bare).filter(|(b, cut)| sector(b) && **cut).map(|(b, _)| b) {
             let (room, s) = (b.1 .1 >> 10, b.1 .1 & 1023);
@@ -300,7 +379,7 @@ impl Game {
         let m = &self.loaded.map;
         let d = &m.decor[i];
         let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return false };
-        let tint = Color { a: self.cover_alpha.get(), ..WHITE };
+        let tint = Color { a: self.view.cover_alpha.get(), ..WHITE };
         self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), d.angle_for(p), vec2(d.x as f32, d.y as f32), d.flip, tint)
     }
 
@@ -313,14 +392,14 @@ impl Game {
         let m = &self.loaded.map;
         let d = &m.decor[i];
         if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)).filter(|p| p.building.is_some()) {
-            self.assets.draw_lit_windows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip, self.windows_strength(lights::WindowsOf::Decor(i)), self.cover_alpha.get());
+            self.assets.draw_lit_windows(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip, self.windows_strength(lights::WindowsOf::Decor(i)), self.view.cover_alpha.get());
         }
     }
 
     /// The isometric view of the world: follows the player, its middle kept over the map
     /// (`render::iso`).
     pub(super) fn view(&self) -> render::iso::View {
-        if let Some((v, at)) = self.frame_view.get() {
+        if let Some((v, at)) = self.view.iso.get() {
             return v.rescaled(at / ui_scale());
         }
         let ts = self.ts();
@@ -375,7 +454,7 @@ impl Game {
         let _in = self.put_in_place();
         // (A frame nobody would see (`gfx::set_unseen`, the play tests) is one when a save's thumbnail or a photo is
         // taken of it.)
-        if self.thumb_request.is_some() || self.photo_taken_now() {
+        if self.saving.thumb_request.is_some() || self.photo_taken_now() {
             gfx::set_unseen(false);
         }
         // The world is drawn in the screen's own points (its passes' pictures at the screen's
@@ -383,14 +462,14 @@ impl Game {
         set_ui_scale(1.0);
         let full = self.full_window_open();
         self.ui.hold_toasts(full);
-        self.light_here.set(None);
+        self.view.light_here.set(None);
         // (The HUD's parts say again where they are as they are drawn; so do the scrolling texts.)
-        *self.hud_seen.borrow_mut() = std::mem::take(&mut *self.hud_parts.borrow_mut());
-        self.scrolls.begin_frame();
+        *self.hud.seen.borrow_mut() = std::mem::take(&mut *self.hud.parts.borrow_mut());
+        self.windows.scrolls.begin_frame();
         // The view of this frame (kept until the next one: mouse picking and autoplay clicks
         // between frames see what is on the screen).
-        self.frame_view.set(None);
-        self.frame_view.set(Some((self.view(), ui_scale())));
+        self.view.iso.set(None);
+        self.view.iso.set(Some((self.view(), ui_scale())));
         self.assets.models.begin_frame();
         // The game's figures are drawn live, in the world and its windows; under the black of a
         // map change's fade-in the first poses of a map's figures are spread over its frames.
@@ -418,7 +497,7 @@ impl Game {
         render::parallax::draw(&self.assets, &m.parallax, false, view, get_time() as f32);
         // The painted ground is part of the scene, with what lies on it (drawn from here until the
         // scene is collected: `render::scene3d::flats_begin`).
-        render::scene3d::ground(self.ground_draw.scene_ground(m, &self.project.db, &self.assets, view));
+        render::scene3d::ground(self.painters.ground.scene_ground(m, &self.project.db, &self.assets, view));
         render::scene3d::flats_begin();
         self.draw_decor_layer(crate::decor::DecorLayer::Flat, view);
         drop(t);
@@ -445,7 +524,7 @@ impl Game {
         };
         // (Blocks are boxes whatever their size: a wall piece is ordered by its whole tile.)
         let block_print = |feet: Vec2, hitbox: [f32; 2]| render::iso::Footprint::at_feet(feet, hitbox[0], hitbox[1]);
-        self.blocks_drawn.set((0, 0));
+        self.view.blocks_drawn.set((0, 0));
         // (Tall things reach far up the screen: look a few tiles beyond the ground in view.)
         let near = Rect::new(view.x - 6.0 * ts, view.y - 6.0 * ts, view.w + 8.0 * ts, view.h + 8.0 * ts);
         let t = crate::perf::span("draw_collect");
@@ -470,7 +549,7 @@ impl Game {
             items.push((Drawn::Player, p, footprint(vec2(p.x, self.player_sort_y()), None)));
         }
         // (What flies: in depth order by the ground point under it.)
-        for (k, p) in self.projectiles.iter().enumerate() {
+        for (k, p) in self.effects.projectiles.iter().enumerate() {
             let g = p.ground_point();
             items.push((Drawn::Projectile(k), g, footprint(g, None)));
         }
@@ -607,8 +686,8 @@ impl Game {
                 Some((alpha, drop * render::iso::HEIGHT))
             })
             .collect();
-        *self.on_top.borrow_mut() = on_top;
-        *self.gone_with_walls.borrow_mut() = gone;
+        *self.view.on_top.borrow_mut() = on_top;
+        *self.view.gone_with_walls.borrow_mut() = gone;
         drop(t);
         let standing = crate::perf::span("draw_standing");
         let t = get_time() as f32;
@@ -642,7 +721,7 @@ impl Game {
             if prop_of(&drawn).is_some_and(|(p, ..)| !p.shadow) {
                 render::scene3d::casts_no_shadow();
             }
-            self.cover_alpha.set(alpha);
+            self.view.cover_alpha.set(alpha);
             let idx = match drawn {
                 Drawn::Projectile(k) => {
                     self.draw_projectile(k);
@@ -768,7 +847,7 @@ impl Game {
         }
         drop(standing);
         let t = crate::perf::span("draw_overlays");
-        self.cover_alpha.set(1.0);
+        self.view.cover_alpha.set(1.0);
         set_camera(&cam);
         // (Its parts timed one by one: `RUSTPG_PERF`'s `overlay_*`.)
         let part = crate::perf::span("overlay_combat");
@@ -808,7 +887,7 @@ impl Game {
         if let Some(ambient) = scene_light {
             let panes = if dark.is_some() { self.window_panes() } else { Vec::new() };
             let (fills, patches) = inside.as_ref().map_or((&[][..], &[][..]), |i| (&i.fills[..], &i.patches[..]));
-            self.light_pass.get_or_insert_with(render::lighting::LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, get_time());
+            self.painters.light.get_or_insert_with(render::lighting::LightPass::new).draw_indoors(&cam, ambient, fills, patches, &lights, &panes, ts, get_time());
             // The lamps' streaks on the water, after the light map: the night doesn't dim them.
             render::scene3d::draw_glow();
             set_camera(&cam);
@@ -827,7 +906,7 @@ impl Game {
         }
         // The colour grade and the vignette over the world (saves' thumbnails and photos too).
         let t = crate::perf::span("draw_grade");
-        self.grade.apply();
+        self.painters.grade.apply();
         set_camera(&cam);
         drop(t);
         // A save's thumbnail: the world as it is now, before overlays, HUD and menus.
@@ -989,7 +1068,7 @@ impl Game {
             _ => None,
         };
         let mut want: std::collections::HashMap<(u8, usize), bool> = std::collections::HashMap::new();
-        let mut for_talkers = self.cover_talkers.borrow_mut();
+        let mut for_talkers = self.view.cover_talkers.borrow_mut();
         for (drawn, _, _) in items {
             let Some(id) = key(*drawn) else { continue };
             let (prop, state, facing, angle, feet, flip) = match *drawn {
@@ -1030,7 +1109,7 @@ impl Game {
             want.insert(id, covers || hides_talker);
         }
         let step = get_frame_time().min(0.1) / COVER_FADE;
-        let mut cover = self.cover.borrow_mut();
+        let mut cover = self.view.cover.borrow_mut();
         for (id, covers) in &want {
             let a = cover.get(id).copied().unwrap_or(1.0);
             let a = if *covers { (a - step).max(COVER_ALPHA) } else { (a + step).min(1.0) };
@@ -1048,10 +1127,10 @@ impl Game {
     /// `cover=N[def@x,y|…]`: how many props and decorations are see-through now, and which
     /// (their definitions and tiles, sorted; nothing in brackets when none).
     pub(super) fn cover_status(&self) -> String {
-        let on = self.on_top.borrow();
+        let on = self.view.on_top.borrow();
         let ts = self.ts();
         let mut faded: Vec<String> = self
-            .cover
+            .view.cover
             .borrow()
             .keys()
             .filter_map(|&(kind, i)| {
@@ -1086,9 +1165,9 @@ impl Game {
         let lying = !effects.is_empty() && crate::srd::conditions::rules(effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.cover_alpha.get(), ..WHITE });
+                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.view.cover_alpha.get(), ..WHITE });
                 if ok {
-                    self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.windows_strength(lights::WindowsOf::Entity(e.uid)), self.cover_alpha.get());
+                    self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.windows_strength(lights::WindowsOf::Entity(e.uid)), self.view.cover_alpha.get());
                 }
                 if e.planted.is_some() {
                     self.draw_crop(i);

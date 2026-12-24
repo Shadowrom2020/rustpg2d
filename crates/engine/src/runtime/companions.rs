@@ -18,6 +18,27 @@ use crate::lang::tr_ui;
 use super::hitpoints::record;
 use crate::state::{Companion, Order, WorldState};
 
+/// The party as it goes about: who is walked and how, and the questions about its members (who they are is `WorldState`'s).
+#[derive(Default)]
+pub(super) struct Party {
+    /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
+    pub(super) walking: super::walking::Walking,
+    /// The party's formation as it walks (`formation.rs`): the leader's heading and trail, the hero's own following
+    /// when a member leads (not saved).
+    pub(super) formation: super::formation::FormationRt,
+    /// The friendly character the player is walking into and for how long (it steps aside).
+    pub(super) bump: Option<(u32, f32)>,
+    /// A map change waiting for the answer to "Leave … behind?" (knocked-down companions).
+    pub(super) leaving: Option<(String, super::Arrival)>,
+    /// Seconds before leaving the map may ask again (after "Stay").
+    pub(super) leave_hold: f32,
+    /// A spell that brings back the dead without the body waiting for the answer to whom (`dead_members.rs`): the dead
+    /// members offered, by key, and the hit points they come back with (0 = all).
+    pub(super) reviving: Option<(Vec<String>, i32)>,
+    /// A waiting character asked whether it joins again: where it is placed (map, uid), until the answer.
+    pub(super) rejoin_ask: Option<(String, u32)>,
+}
+
 /// Runtime uids of party members (`COMPANION_UID_BASE` + [`Companion::number`], the same on every map), apart from
 /// placed entities and dropped items.
 pub(super) const COMPANION_UID_BASE: u32 = 0x5000_0000;
@@ -65,11 +86,11 @@ impl Game {
         if self.loaded.map.name == map {
             return find(&self.loaded.map);
         }
-        if let Some(m) = self.cache.iter().find(|m| m.name == map) {
+        if let Some(m) = self.map_change.cache.iter().find(|m| m.name == map) {
             return find(m);
         }
         // From disk once per game (every map change used to read the file again).
-        self.placed_cache.borrow_mut().entry((map.to_string(), uid)).or_insert_with(|| self.project.load_map(map).ok().as_ref().and_then(find)).clone()
+        self.other_maps.placed.borrow_mut().entry((map.to_string(), uid)).or_insert_with(|| self.project.load_map(map).ok().as_ref().and_then(find)).clone()
     }
 
     /// Runtime entities of the companions (entering a map; placed around the player later).
@@ -297,13 +318,13 @@ impl Game {
         }
         let name = self.display_name(i);
         // (Quiet at a new game's start: the members picked on *Your party*, `party_builder.rs`.)
-        if !self.quiet_joins {
+        if !self.your_party.joining {
             self.ui.toast(tr_ui("{} joins you.").replacen("{}", &name, 1));
         }
         // Its *Joined the party* triggers (the definition's and the placed one's), and the hook `party_join` (a member
         // the player made has no events of its own; `start` at a new game's start).
         self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
-        self.party_hook("party_join", i, &name, map == crate::state::OWN_MAP, self.quiet_joins);
+        self.party_hook("party_join", i, &name, map == crate::state::OWN_MAP, self.your_party.joining);
     }
 
     /// A party member with a class who joins below the hero's level is given exactly the least experience of the
@@ -805,24 +826,24 @@ impl Game {
             var: LEAVE_ANSWER.into(),
             shown_if: Vec::new(),
         };
-        self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
-        self.leaving = Some((map.to_string(), arrival));
+        self.events.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
+        self.party.leaving = Some((map.to_string(), arrival));
     }
 
     /// Goes on with a map change once "Leave … behind?" is answered.
     pub(super) fn update_leaving(&mut self, dt: f32) {
-        self.leave_hold = (self.leave_hold - dt).max(0.0);
-        if self.leaving.is_none() || self.runner.busy() || self.ui.dialog_open() {
+        self.party.leave_hold = (self.party.leave_hold - dt).max(0.0);
+        if self.party.leaving.is_none() || self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
-        let Some((map, arrival)) = self.leaving.take() else { return };
+        let Some((map, arrival)) = self.party.leaving.take() else { return };
         if self.world.vars.remove(LEAVE_ANSWER) == Some(0) {
             for i in self.downed_companions() {
                 self.dismiss(i, true);
             }
             self.transition(&map, arrival);
         } else {
-            self.leave_hold = 1.5;
+            self.party.leave_hold = 1.5;
         }
     }
 

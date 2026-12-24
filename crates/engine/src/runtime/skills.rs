@@ -160,7 +160,7 @@ impl Game {
     }
 
     fn cast_spell_at(&mut self, id: &str, slot: Option<u32>) -> bool {
-        if self.runner.busy() {
+        if self.events.runner.busy() {
             return false;
         }
         let Some(d) = self.project.db.spell(id).cloned() else { return false };
@@ -183,10 +183,10 @@ impl Game {
         self.cast_spell_in_mode(id, slot)
     }
 
-    /// Casts spell `id` outside a fight in the mode chosen (`Game::cast_mode`): [`Self::cast_spell`] past the
+    /// Casts spell `id` outside a fight in the mode chosen (`Game.resolving.mode`): [`Self::cast_spell`] past the
     /// choice of a mode.
     pub(super) fn cast_spell_in_mode(&mut self, id: &str, slot: Option<u32>) -> bool {
-        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)) else { return false };
+        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.resolving.mode)) else { return false };
         let who = self.actor();
         if d.heals() && self.can_cast(who, id) && self.start_heal_pick(who, super::healing::HealSource::Spell(id.to_string())) {
             return true;
@@ -202,7 +202,7 @@ impl Game {
         match self.cast_out_of_fight_by(who, id, slot, false) {
             Ok(()) => true,
             Err(why) => {
-                self.cast_mode = 0;
+                self.resolving.mode = 0;
                 self.ui.toast(format!("{}: {}", crate::lang::tr(&d.name), crate::lang::tr_ui(why)));
                 false
             }
@@ -260,7 +260,7 @@ impl Game {
         }
         let args = vec![rhai::Dynamic::from((target.x / ts) as f64), rhai::Dynamic::from((target.y / ts) as f64)];
         let actions = self.scripts.call_args(&mut self.world, &script, args, None);
-        self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+        self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
     }
 
     /// Center of the enemy under the mouse while aiming.
@@ -276,7 +276,7 @@ impl Game {
         if !self.aiming() {
             return (false, false);
         }
-        if self.modal() || self.runner.busy() {
+        if self.modal() || self.events.runner.busy() {
             // A dialog or window opened meanwhile: the aim waits (the cursor stays normal there).
             return (false, false);
         }
@@ -354,7 +354,7 @@ impl Game {
             }
             self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }
-        self.effects.push((center, 0.0));
+        self.effects.puffs.push((center, 0.0));
     }
 
     pub(super) fn player_light_for(&mut self, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
@@ -450,7 +450,7 @@ impl Game {
         // The wheel over the window moves the selection (the list follows it); over a text that
         // scrolls (a long description) it scrolls that.
         let wheel = input::wheel();
-        if wheel != 0.0 && self.window_rect().contains(m) && !self.scrolls.over(m) {
+        if wheel != 0.0 && self.window_rect().contains(m) && !self.windows.scrolls.over(m) {
             let sel = &mut self.skills.sel[tab];
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { (*sel + 1).min(rows.len().saturating_sub(1)) };
         }
@@ -681,10 +681,10 @@ impl Game {
         // (What isn't a spell of its class: the feat's or the species' ability counts.)
         let act = self.trait_spell(who, id).filter(|_| !castable.contains(id));
         if let Some(crate::classes::ActEffect::Spell { ability, .. }) = act.as_ref().map(|a| &a.effect) {
-            self.cast_ability.set(*ability);
+            self.resolving.ability.set(*ability);
         }
         let summary = self.spell_summary(who, d, if act.is_some() { d.level } else { self.skills.slot.max(d.level) });
-        self.cast_ability.set(None);
+        self.resolving.ability.set(None);
         if !summary.is_empty() {
             let lines = super::text::wrap(&summary, 17.0, w);
             let n = lines.len();
@@ -699,7 +699,7 @@ impl Game {
         // The description below, down to the button: a longer one scrolls.
         let bottom = Self::button_rect(r).y - 10.0;
         let text = self.world.expand_text(&crate::lang::tr(&d.description));
-        self.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
+        self.windows.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
         let b = Self::button_rect(r);
         let refused = act.as_ref().map(|a| self.trait_spell_refusal(who, a));
         let ready = castable.contains(id) || refused == Some(None);
@@ -1088,7 +1088,7 @@ impl Game {
             let first = bottom + 48.0;
             let last = (first + 3.0 * 17.0).min(skin::hint_baseline(r.y + r.h) - 18.0);
             let panel = Rect::new(r.x + PAD, bottom + 10.0, r.w - 2.0 * PAD, last + 6.0 - (bottom + 10.0));
-            self.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
+            self.windows.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
         }
     }
 

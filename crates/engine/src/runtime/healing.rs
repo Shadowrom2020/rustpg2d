@@ -123,23 +123,23 @@ impl Game {
                     Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(1.0, |e| self.hp_of(e) as f32 / e.max_hp.max(1) as f32),
                 };
                 let sel = (0..choices.len()).min_by(|a, b| share(&choices[*a]).total_cmp(&share(&choices[*b]))).unwrap_or(0);
-                self.heal_pick = Some(HealPick { source, by, choices, sel, mouse: input::mouse_pos() });
+                self.windows.heal_pick = Some(HealPick { source, by, choices, sel, mouse: input::mouse_pos() });
                 true
             }
         }
     }
 
     pub(super) fn heal_picking(&self) -> bool {
-        self.heal_pick.is_some()
+        self.windows.heal_pick.is_some()
     }
 
     /// The choice's input (it pauses the world). Returns true while it is open.
     pub(super) fn update_heal_pick(&mut self) -> bool {
-        let Some(pick) = &self.heal_pick else { return false };
+        let Some(pick) = &self.windows.heal_pick else { return false };
         let n = pick.choices.len();
         let mut sel = pick.sel;
         if input::act_pressed(Act::Cancel) || input::mouse_pressed(MouseButton::Right) {
-            self.heal_pick = None;
+            self.windows.heal_pick = None;
             self.ui.toast("Cancelled".into());
             return true;
         }
@@ -157,12 +157,12 @@ impl Game {
             sel = k;
             chosen |= input::mouse_pressed(MouseButton::Left);
         }
-        let pick = self.heal_pick.as_mut().expect("checked above");
+        let pick = self.windows.heal_pick.as_mut().expect("checked above");
         pick.sel = sel;
         pick.mouse = m;
         if chosen {
             let (source, by, target) = (pick.source.clone(), pick.by, pick.choices[sel]);
-            self.heal_pick = None;
+            self.windows.heal_pick = None;
             self.apply_heal(&source, by, target);
         }
         true
@@ -171,7 +171,7 @@ impl Game {
     /// The choice under a screen point: a name in the bar, a HUD row, a companion or the player
     /// on the map.
     fn heal_choice_at(&self, p: Vec2) -> Option<usize> {
-        let pick = self.heal_pick.as_ref()?;
+        let pick = self.windows.heal_pick.as_ref()?;
         let bar = self.heal_bar(pick);
         if let Some(k) = bar.buttons.iter().position(|r| r.contains(p)) {
             return Some(k);
@@ -268,14 +268,14 @@ impl Game {
     /// The party's HUD rows under the player's panel while companions are here: the hero's first (`None`), then one per
     /// companion (its entity index); (who, screen rect).
     pub(super) fn party_rows(&self) -> Vec<(Option<usize>, Rect)> {
-        if self.ui_hidden || !self.combat.enabled() {
+        if self.hud.hidden || !self.combat.enabled() {
             return Vec::new();
         }
         let members = self.healable_companions();
         if members.is_empty() {
             return Vec::new();
         }
-        let top = self.hud_bottom.get() + 6.0;
+        let top = self.hud.bottom.get() + 6.0;
         std::iter::once(None).chain(members.into_iter().map(Some)).enumerate().map(|(k, who)| (who, Rect::new(10.0, top + k as f32 * (ROW_H + 4.0), ROW_W, ROW_H))).collect()
     }
 
@@ -314,7 +314,7 @@ impl Game {
     /// One row per companion: head, name and an HP bar; highlighted while chosen to be healed, and in a fight while
     /// the player plays its turn (the button's hot fill and a bright edge).
     pub(super) fn draw_companion_rows(&self) {
-        let chosen = self.heal_pick.as_ref().and_then(|p| p.choices[p.sel]);
+        let chosen = self.windows.heal_pick.as_ref().and_then(|p| p.choices[p.sel]);
         let acting = self.played_member();
         let gold = Color::new(0.85, 0.72, 0.38, 1.0);
         let m = input::mouse_pos();
@@ -329,7 +329,7 @@ impl Game {
         for (who, r) in rows {
             let walked = self.row_walked(who);
             let Some(i) = who else {
-                self.draw_hero_row(r, walked, chosen.is_none() && self.heal_pick.is_some());
+                self.draw_hero_row(r, walked, chosen.is_none() && self.windows.heal_pick.is_some());
                 continue;
             };
             let e = &self.loaded.entities[i];
@@ -447,7 +447,7 @@ impl Game {
 
     /// The "Heal whom?" bar and a ring around the chosen character.
     pub(super) fn draw_heal_pick(&self) {
-        let Some(pick) = &self.heal_pick else { return };
+        let Some(pick) = &self.windows.heal_pick else { return };
         let t = get_time() as f32;
         let BarLayout { panel: p, title, names, buttons } = self.heal_bar(pick);
         draw_rectangle(p.x, p.y, p.w, p.h, Color::new(0.05, 0.05, 0.1, 0.88));
@@ -482,7 +482,7 @@ impl Game {
 
     /// `status()`: the chosen target while choosing (`heal:<name>`), else `-`.
     pub(super) fn heal_pick_status(&self) -> String {
-        let Some(p) = &self.heal_pick else { return "-".into() };
+        let Some(p) = &self.windows.heal_pick else { return "-".into() };
         match p.choices[p.sel] {
             None => "heal:player".into(),
             Some(uid) => format!("heal:{}", self.loaded.entities.iter().find(|e| e.uid == uid).map_or("?".into(), |e| e.name.clone())),

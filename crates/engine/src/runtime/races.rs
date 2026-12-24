@@ -13,6 +13,15 @@ use gfx::prelude::*;
 use super::Game;
 use crate::races::RaceDef;
 
+/// Races merged with their parent races, worked out once (asked many times a frame).
+#[derive(Default)]
+pub(super) struct RaceCache {
+    /// The player's merged race by id ([`Game::player_race`]).
+    pub(super) hero: std::cell::RefCell<Option<(String, Option<std::rc::Rc<crate::races::RaceDef>>)>>,
+    /// Party members' races merged with their parent races, by id (`Game::member_race`: asked many times a frame).
+    pub(super) members: std::cell::RefCell<std::collections::HashMap<String, Option<std::rc::Rc<crate::races::RaceDef>>>>,
+}
+
 /// What the creator chose (a new game without the creator: the player character's race only).
 #[derive(Clone, Debug, Default)]
 pub(super) struct HeroChoices {
@@ -44,7 +53,7 @@ impl Game {
         if id.is_empty() {
             return None;
         }
-        let mut cache = self.race_cache.borrow_mut();
+        let mut cache = self.races.hero.borrow_mut();
         if cache.as_ref().is_none_or(|(k, _)| k != id) {
             *cache = Some((id.clone(), self.project.db.race_full(id).map(Rc::new)));
         }

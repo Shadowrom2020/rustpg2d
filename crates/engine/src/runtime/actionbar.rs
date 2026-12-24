@@ -130,7 +130,7 @@ impl Game {
             self.bar.focus = Some(Focus::Bar(0));
             return (true, false);
         }
-        if click && !self.ui_hidden {
+        if click && !self.hud.hidden {
             if let Some(k) = self.explore_bar_rects().iter().position(|r| r.contains(m)) {
                 self.bar.focus = None;
                 self.activate_entry(k);
@@ -382,7 +382,7 @@ impl Game {
             BarPick::Shape(form) => self.pick_shape(form),
             BarPick::Place(k) => self.pick_spell_place(*k),
             BarPick::SpellMode(id, k, slot) => {
-                self.cast_mode = *k;
+                self.resolving.mode = *k;
                 self.cast_spell_in_mode(id, *slot);
             }
         }

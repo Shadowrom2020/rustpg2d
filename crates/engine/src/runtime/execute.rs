@@ -224,7 +224,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HideImage => {
-                self.image = None;
+                self.windows.image = None;
                 Step::Continue
             }
             Action::TeachSpell { target, spell } => {
@@ -245,7 +245,7 @@ impl ActionHost for Game {
             }
             Action::OpenCompanion { target } => {
                 match self.entity_index(target, ctx.owner).filter(|&i| self.loaded.entities[i].companion.is_some()) {
-                    Some(i) => self.pending_companion = Some(self.loaded.entities[i].uid),
+                    Some(i) => self.windows.pending_companion = Some(self.loaded.entities[i].uid),
                     None => crate::say!(Events, "Open companion window: '{target}' is no companion here"),
                 }
                 Step::Continue
@@ -433,20 +433,20 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::SetUiVisible { visible } => {
-                self.ui_hidden = !*visible;
-                self.ui_hidden_by_key = false;
+                self.hud.hidden = !*visible;
+                self.hud.hidden_by_key = false;
                 Step::Continue
             }
             Action::Cutscene { function } => {
                 self.begin_cutscene(function);
                 // A cut-scene asset of that id (from a moment, for a preview), else the script function.
-                let from = match &self.cutscene_from {
+                let from = match &self.events.cutscene_from {
                     Some((id, at)) if id == function => *at,
                     _ => 0.0,
                 };
                 let body = match self.project.db.cutscene(function) {
                     Some(d) => {
-                        self.cutscene_from = None;
+                        self.events.cutscene_from = None;
                         d.actions(from)
                     }
                     None => vec![Action::RunScript { function: function.clone() }],
@@ -459,7 +459,7 @@ impl ActionHost for Game {
                 if !actions.is_empty() {
                     let mut r = ActionRunner::default();
                     r.push(actions, ctx);
-                    self.side_runs.push(r);
+                    self.events.side.push(r);
                 }
                 Step::Continue
             }
@@ -499,7 +499,7 @@ impl ActionHost for Game {
             }
             Action::Autosave => {
                 // The event that queued it is still running; it saves once that is done.
-                self.autosave_pending = true;
+                self.saving.autosave_pending = true;
                 Step::Continue
             }
             Action::GiveXp { amount, target } => {
@@ -736,7 +736,7 @@ impl ActionHost for Game {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();
         }
-        self.screen_says(Rule::EventWaits) || !matches!(self.fade, Fade::None) || walking || self.route_waiting()
+        self.screen_says(Rule::EventWaits) || !matches!(self.map_change.fade, Fade::None) || walking || self.route_waiting()
     }
 
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool {

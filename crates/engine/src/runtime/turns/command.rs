@@ -92,7 +92,7 @@ impl Game {
             "start" => return if self.start_combat(false, false) { "fight".into() } else { "no fight".into() },
             "fast" => {
                 let on = arg(1) != "off";
-                self.fight_fast = on;
+                self.turns.fast = on;
                 if let Some(c) = &mut self.fight {
                     c.fast = on;
                 }
@@ -106,8 +106,8 @@ impl Game {
             // row does (also outside fights).
             "inspire" => return self.arm_inspiration(self.acting()).map_or_else(|e| e.to_string(), |_| "ok".into()),
             "ai" if arg(1) == "player" => {
-                self.hero_ai = arg(2) != "off";
-                let on = self.hero_ai;
+                self.turns.hero_ai = arg(2) != "off";
+                let on = self.turns.hero_ai;
                 if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(Who::HERO)) {
                     f.ai = on;
                 }
@@ -290,7 +290,7 @@ impl Game {
                     words.drain(k..(k + 2).min(words.len()));
                     let modes: Vec<String> = self.project.db.spell(arg(1)).map_or(Vec::new(), |d| d.modes().iter().map(|x| x.to_ascii_lowercase()).collect());
                     let Some(n) = m.parse::<usize>().ok().filter(|n| *n < modes.len()).or_else(|| modes.iter().position(|x| x.replace(' ', "_") == m.to_ascii_lowercase())) else { return format!("no mode {m}") };
-                    self.cast_mode = n;
+                    self.resolving.mode = n;
                 }
                 let (rest, slot) = match words.iter().position(|w| *w == "slot") {
                     Some(k) => (words[..k].to_vec(), words.get(k + 1).and_then(|n| n.parse::<u32>().ok())),

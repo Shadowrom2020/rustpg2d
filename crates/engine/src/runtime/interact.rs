@@ -25,7 +25,7 @@ impl Game {
             self.player_mut().moving = false;
         }
         // On furniture: stays there (frozen: dialogs) until a key stands the player up.
-        if let Some(s) = &self.seat {
+        if let Some(s) = &self.furniture.seat {
             if frozen {
                 (self.player_mut().pos, self.player_mut().moving) = (s.pos, false);
                 return;
@@ -65,7 +65,7 @@ impl Game {
         if frozen || self.fight.is_some() || hero_down {
             self.walked_body_mut().moving = false;
             if hero_down {
-                self.order = None;
+                self.mouse.order = None;
                 // (E there offers climbing out again, after *Stay*.)
                 if !frozen && self.fight.is_none() && !key_consumed && input::act_pressed(Act::Confirm) {
                     self.offer_climb();
@@ -77,7 +77,7 @@ impl Game {
         let stunned = !crate::srd::conditions::can_act(self.who_conditions(member.map_or(who::Who::HERO, |i| self.loaded.entities[i].who())));
         if stunned {
             self.walked_body_mut().moving = false;
-            self.order = None;
+            self.mouse.order = None;
             return;
         }
 
@@ -99,8 +99,8 @@ impl Game {
         let mut run = if input::act_down(Act::Run) { 1.8 } else { 1.0 };
         if dir != Vec2::ZERO {
             // Keyboard movement cancels click-to-move.
-            self.order = None;
-        } else if self.order.is_some() {
+            self.mouse.order = None;
+        } else if self.mouse.order.is_some() {
             dir = self.steer_order(dt);
             run = 1.0;
             if self.fade_active() {
@@ -161,9 +161,9 @@ impl Game {
 
         // Zones (the walked one's: it is who steps into a trap, falls, goes through a portal).
         let now = self.zones_at(at);
-        let entered: Vec<u32> = now.difference(&self.zones_inside).copied().collect();
-        let left: Vec<u32> = self.zones_inside.difference(&now).copied().collect();
-        self.zones_inside = now;
+        let entered: Vec<u32> = now.difference(&self.events.zones_inside).copied().collect();
+        let left: Vec<u32> = self.events.zones_inside.difference(&now).copied().collect();
+        self.events.zones_inside = now;
         for uid in left {
             self.fire(GameEvent::Leave, Source::Zone(uid));
         }
@@ -462,7 +462,7 @@ impl Game {
         // Else who has something to say within reach: in front first, then beside (what the hero
         // stands in or fishes in comes before those beside).
         let (talker, ahead) = self.talker_near().map_or((None, false), |(i, ahead)| (Some(i), ahead));
-        let here = self.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
+        let here = self.events.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
         if let Some(i) = talker.filter(|_| ahead || (!here && self.fishing_target().is_none())) {
             let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
             let me = self.walked_body_mut();
@@ -470,7 +470,7 @@ impl Game {
             self.interact_entity(i);
             return;
         }
-        for uid in self.zones_inside.clone() {
+        for uid in self.events.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
         // (A member walked alone fishes with its own rod, `minigame.rs`.)
@@ -641,7 +641,7 @@ impl Game {
                     }
                     // Open gates / doors (not containers) can be locked again with their key (not the
                     // moment the lock menu opened it).
-                    let fresh = self.just_unlocked == Some(uid);
+                    let fresh = self.locks.just_unlocked == Some(uid);
                     if !fresh && self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
                         return;
                     }

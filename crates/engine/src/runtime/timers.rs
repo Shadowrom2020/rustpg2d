@@ -32,7 +32,7 @@ impl Game {
             if run.is_empty() {
                 crate::say!(Timers, "timer '{name}' ran out (it runs nothing)");
             }
-            self.runner.push(&run, &ActionCtx::default());
+            self.events.runner.push(&run, &ActionCtx::default());
         }
     }
 
@@ -62,7 +62,7 @@ impl Game {
     /// hidden): toasts go below them.
     pub(super) fn timers_bottom(&self) -> f32 {
         let n = self.world.timers.values().filter(|t| t.shown).count();
-        if n == 0 || self.on_title() || self.ui_hidden {
+        if n == 0 || self.on_title() || self.hud.hidden {
             0.0
         } else {
             12.0 + n as f32 * 44.0

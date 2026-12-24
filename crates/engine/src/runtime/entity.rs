@@ -699,7 +699,7 @@ impl Game {
             let e = &self.loaded.entities[i];
             // (Outside a fight on the rounds' time; but the fight stands while an event plays, which waits for whoever is on
             // its way: that one gets there.)
-            let sent = self.runner.busy() && e.body.move_target.is_some();
+            let sent = self.events.runner.busy() && e.body.move_target.is_some();
             let dt = if self.fight.is_some() && !self.fighting(e.uid) && !sent { wdt } else { frame_dt };
             if e.away && !frozen {
                 // Indoors: only the clock brings it out.

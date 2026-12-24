@@ -537,11 +537,11 @@ impl Game {
                 };
                 let (targets, point) = self.spell_targets(me.who, &d, slot, at)?;
                 self.fight_log(format!("{name}: {act_name} ({})", crate::lang::tr(&d.name)));
-                let shots = self.projectiles.len();
+                let shots = self.effects.projectiles.len();
                 // (Cast with the trait's or the feat's ability, not the class's.)
-                self.cast_ability.set(*ability);
+                self.resolving.ability.set(*ability);
                 self.resolve_spell(me.who, &d, slot, &targets, Some(point));
-                self.cast_ability.set(None);
+                self.resolving.ability.set(None);
                 self.spell_impact_from(&d, crate::grid::feet_spot(point, self.ts()), shots);
             }
             ActEffect::Power { dice, ability, heal, save, damage_type, .. } => {
@@ -565,7 +565,7 @@ impl Game {
                 let key = self.who_key(me.who);
                 let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5)];
                 let actions = self.scripts.call_args(&mut self.world, function, args, None);
-                self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
                 self.fight_log(format!("{name}: {act_name}"));
             }
         }
@@ -762,7 +762,7 @@ impl Game {
                 let key = self.who_key(who);
                 let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5)];
                 let actions = self.scripts.call_args(&mut self.world, function, args, None);
-                self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
             }
             _ => return Err("Only in a fight"),
         }
@@ -1124,9 +1124,9 @@ impl Game {
             let (saved, save_text) = match r.save {
                 Some(a) => {
                     // (A poisonous bite or sting: advantages against poison count.)
-                    self.poison_save = r.damage_type == Some(DamageType::Poison) || r.condition == Some(conditions::Condition::Poisoned);
+                    self.resolving.poison_save = r.damage_type == Some(DamageType::Poison) || r.condition == Some(conditions::Condition::Poisoned);
                     let rec = self.who_check(target, a.id(), r.dc, true);
-                    self.poison_save = false;
+                    self.resolving.poison_save = false;
                     let ok = rec.as_ref().is_some_and(|x| x.success == Some(true));
                     (ok, format!("{} {}/{} {}", a.shown(), rec.as_ref().map_or(0, |x| x.total), r.dc, crate::lang::tr_ui(if ok { "saved" } else { "failed" })))
                 }
@@ -1266,8 +1266,8 @@ impl Game {
         // (Brave, Fey Ancestry: against a condition; Gnome Cunning: against magic.)
         let ability = crate::srd::Ability::parse(what.trim_start_matches("save:"));
         let traits = self.who_traits(who);
-        let against = self.save_against.is_some_and(|c| traits.as_ref().is_some_and(|t| t.riders.iter().any(|e| matches!(e, FeatureEffect::SaveAdvantageAgainst { conditions } if conditions.contains(&c)))));
-        let magic = self.magic_save && ability.is_some_and(|a| traits.as_ref().is_some_and(|t| t.riders.iter().any(|e| matches!(e, FeatureEffect::MagicSaves { abilities } if abilities.contains(&a)))));
+        let against = self.resolving.save_against.is_some_and(|c| traits.as_ref().is_some_and(|t| t.riders.iter().any(|e| matches!(e, FeatureEffect::SaveAdvantageAgainst { conditions } if conditions.contains(&c)))));
+        let magic = self.resolving.magic_save && ability.is_some_and(|a| traits.as_ref().is_some_and(|t| t.riders.iter().any(|e| matches!(e, FeatureEffect::MagicSaves { abilities } if abilities.contains(&a)))));
         if against || magic {
             Mode::Advantage
         } else {

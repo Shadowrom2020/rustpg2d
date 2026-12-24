@@ -121,7 +121,7 @@ impl Game {
     /// The member who leads while the whole party walks outside fights (its entity index): it walks in front, by the
     /// keys and the clicks. None while the hero leads, one of the party walks alone, or the leader can't walk.
     pub(super) fn leading_member(&self) -> Option<usize> {
-        if self.walking != Walking::Party || self.fight.is_some() || self.world.leader.is_empty() {
+        if self.party.walking != Walking::Party || self.fight.is_some() || self.world.leader.is_empty() {
             return None;
         }
         let uid = self.leader_uid()?;
@@ -154,13 +154,13 @@ impl Game {
 
     /// `who`'s place in this frame's order.
     fn formation_place(&self, who: Who) -> Option<usize> {
-        self.formation.order.iter().position(|w| *w == who)
+        self.party.formation.order.iter().position(|w| *w == who)
     }
 
     /// The way the party walks: its heading, else the leader's facing.
     fn party_heading(&self) -> (i32, i32) {
-        if self.formation.heading != (0, 0) {
-            return self.formation.heading;
+        if self.party.formation.heading != (0, 0) {
+            return self.party.formation.heading;
         }
         let (x, y) = self.walked_body().facing.dir();
         (x as i32, y as i32)
@@ -169,7 +169,7 @@ impl Game {
     /// The tile of slot `k` (its place in the order) with the leader where it stands now.
     fn slot_tile(&self, k: usize) -> TilePos {
         let lead = self.tile_of(self.walked_body().pos);
-        let n = self.formation.order.len().max(k + 1);
+        let n = self.party.formation.order.len().max(k + 1);
         let place = self.world.formation.places(n).get(k).copied().unwrap_or([0, k as i32]);
         let (dx, dy) = form::turned(place, self.party_heading());
         (lead.0 + dx, lead.1 + dy)
@@ -207,10 +207,10 @@ impl Game {
     /// leader stood on `k` steps ago, else (no trail yet) behind or beside the leader.
     pub(super) fn follow_goal(&self, k: usize) -> (TilePos, bool) {
         let slot = self.slot_tile(k);
-        if k < self.formation.trail_from {
+        if k < self.party.formation.trail_from {
             return (slot, false);
         }
-        let trail = &self.formation.trail;
+        let trail = &self.party.formation.trail;
         if trail.len() > k {
             return (trail[trail.len() - 1 - k], true);
         }
@@ -253,7 +253,7 @@ impl Game {
         let (x, y) = self.walked_body().facing.dir();
         let t = self.tile_of(pos);
         let order = self.party_order();
-        let f = &mut self.formation;
+        let f = &mut self.party.formation;
         f.heading = (x as i32, y as i32);
         f.pending = None;
         f.anchor = Some(pos);
@@ -276,10 +276,10 @@ impl Game {
             (e.body.pos, e.body.facing, e.body.moving, e.home) = (spot, facing, false, spot);
             e.follow.forget();
             self.occupy(li);
-            self.zones_inside = self.zones_at(spot);
+            self.events.zones_inside = self.zones_at(spot);
         }
         self.reform();
-        let order = self.formation.order.clone();
+        let order = self.party.formation.order.clone();
         for (k, who) in order.into_iter().enumerate().skip(1) {
             self.place_in_party(who, k);
         }
@@ -290,7 +290,7 @@ impl Game {
     /// still to be placed and doesn't count.) A crowded room: any free spot.
     fn spot_apart(&self, k: usize, goal: TilePos, body: &super::Body, mover: Mover) -> Vec2 {
         let ts = self.ts();
-        let order = &self.formation.order;
+        let order = &self.party.formation.order;
         let others: Vec<Vec2> = self
             .loaded
             .entities
@@ -339,20 +339,20 @@ impl Game {
             return;
         }
         let lead = self.walked_who();
-        if self.formation.leader != Some(lead) {
-            let first = self.formation.leader.is_none();
+        if self.party.formation.leader != Some(lead) {
+            let first = self.party.formation.leader.is_none();
             self.reform();
             if !first {
                 self.loaded.entities.iter_mut().for_each(|e| e.follow.forget());
-                if self.walking == Walking::Party {
-                    self.zones_inside = self.zones_at(self.walked_body().pos);
+                if self.party.walking == Walking::Party {
+                    self.events.zones_inside = self.zones_at(self.walked_body().pos);
                 }
             }
         }
         let ts = self.ts();
         let pos = self.walked_body().pos;
         let t = self.tile_of(pos);
-        let f = &mut self.formation;
+        let f = &mut self.party.formation;
         // (A jump of more than a step, a teleport: the trail starts again there.)
         if let Some(last) = f.trail.back().copied() {
             if (last.0 - t.0).abs().max((last.1 - t.1).abs()) > 2 {
@@ -384,26 +384,26 @@ impl Game {
             Some(_) => {}
             None => f.anchor = Some(pos),
         }
-        self.formation.order = self.party_order();
+        self.party.formation.order = self.party_order();
         // From the first in the order whose slot is out of reach (or who found no way to it) on, the party files in.
-        let n = self.formation.order.len();
+        let n = self.party.formation.order.len();
         let mut from = n;
         for k in 1..n {
-            let forced = self.loaded.entities.who(self.formation.order[k]).is_some_and(|e| e.follow.trail_for > 0.0);
+            let forced = self.loaded.entities.who(self.party.formation.order[k]).is_some_and(|e| e.follow.trail_for > 0.0);
             if forced || !self.slot_open(t, self.slot_tile(k)) {
                 from = k;
                 break;
             }
         }
-        self.formation.trail_from = from;
-        if !lead.is_hero() && self.walking == Walking::Party && !frozen {
+        self.party.formation.trail_from = from;
+        if !lead.is_hero() && self.party.walking == Walking::Party && !frozen {
             self.hero_follow(dt);
         }
     }
 
     /// The hero follows the member who leads, to its slot or along the trail (as members do: `companion_step`).
     fn hero_follow(&mut self, dt: f32) {
-        if self.seat.is_some() || self.hero_jumping() || self.player().move_target.is_some() || self.world.in_chasm.is_some() || self.player_stunned() {
+        if self.furniture.seat.is_some() || self.hero_jumping() || self.player().move_target.is_some() || self.world.in_chasm.is_some() || self.player_stunned() {
             return;
         }
         let ts = self.ts();
@@ -492,7 +492,7 @@ impl Game {
     pub(super) fn formation_status(&self) -> String {
         let mut out = format!("{}:{}", self.world.formation.id(), form::heading_name(self.party_heading()));
         let alone = self.walking_alone();
-        for (k, who) in self.formation.order.iter().enumerate() {
+        for (k, who) in self.party.formation.order.iter().enumerate() {
             let Some(e) = self.loaded.entities.who(*who) else { continue };
             let name = if who.is_hero() { "player" } else if e.name.is_empty() { &e.def } else { &e.name };
             let place = if e.follow.retry > 0.0 { Place::Blocked } else { e.follow.place };

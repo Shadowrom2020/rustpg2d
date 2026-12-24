@@ -131,8 +131,8 @@ impl Game {
         }
         self.world.hero.attuned.hash(&mut h);
         let key = h.finish();
-        if key != self.magic_key {
-            self.magic_key = key;
+        if key != self.seen.magic {
+            self.seen.magic = key;
             self.refresh_training();
         }
     }
@@ -427,7 +427,7 @@ impl Game {
 
     /// Casting a spell from an item: its DC (0 = the caster's own) while it resolves.
     pub(super) fn item_dc(&self) -> Option<u32> {
-        self.casting_item.as_ref().map(|c| c.spell.dc).filter(|dc| *dc > 0)
+        self.resolving.item.as_ref().map(|c| c.spell.dc).filter(|dc| *dc > 0)
     }
 
     /// `who` casts the first spell of the wand or staff `item` it carries outside a fight, with its charges.
@@ -440,9 +440,9 @@ impl Game {
         if !self.item_spell_check(who, &cast, None) {
             return Ok(());
         }
-        self.casting_item = Some(cast.clone());
+        self.resolving.item = Some(cast.clone());
         let r = self.cast_out_of_fight_by(who, &cast.spell.spell, Some(cast.slot), true);
-        self.casting_item = None;
+        self.resolving.item = None;
         r?;
         if cast.spell.slot_cost {
             self.spend_slot(who, cast.slot);
@@ -493,7 +493,7 @@ impl Game {
     fn use_trace(&self) -> String {
         let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| self.hp_of(e).to_string()).collect();
         let turn = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus, c.menu.is_some(), c.aim.clone(), c.log.len()));
-        format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.runner.busy(), self.heal_picking(), self.seat.is_some())
+        format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.events.runner.busy(), self.heal_picking(), self.furniture.seat.is_some())
     }
 
     // ------------------------------------------------------------------ status

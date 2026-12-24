@@ -358,7 +358,7 @@ impl Game {
                 self.player_mut().pos = spot;
                 self.player_mut().move_target = None;
                 self.player_mut().moving = false;
-                self.order = None;
+                self.mouse.order = None;
                 self.chasms.leap = None;
             }
             Some(i) => {
@@ -535,7 +535,7 @@ impl Game {
                 let p = self.free_spot(self.player(), feet_spot(to, ts), super::Mover::HERO);
                 self.player_mut().pos = if self.fight.is_some() { feet_spot(to, ts) } else { p };
                 self.player_mut().move_target = None;
-                self.zones_inside = self.zones_at(self.player().pos);
+                self.events.zones_inside = self.zones_at(self.player().pos);
             }
             Some(i) => {
                 let body = self.loaded.entities[i].body.clone();
@@ -548,7 +548,7 @@ impl Game {
                 self.occupy(i);
                 // (The member walked alone: the zones are where it stands now.)
                 if self.walked() == Some(i) {
-                    self.zones_inside = self.zones_at(p);
+                    self.events.zones_inside = self.zones_at(p);
                 }
             }
         }
@@ -672,7 +672,7 @@ impl Game {
             }
             // (The one who acts down there with the menu shut, not by *Stay*: offered again (a loaded game), once
             // no event's actions or window hold the game.)
-            if self.in_chasm(me) && !self.chasms.stayed && self.chasms.climbing.is_none() && self.chasms.menu.is_none() && matches!(self.fade, super::Fade::None) && !self.runner.busy() && !self.modal() {
+            if self.in_chasm(me) && !self.chasms.stayed && self.chasms.climbing.is_none() && self.chasms.menu.is_none() && matches!(self.map_change.fade, super::Fade::None) && !self.events.runner.busy() && !self.modal() {
                 self.offer_climb();
             }
             self.chasms.tick += dt;
@@ -751,7 +751,7 @@ impl Game {
             return;
         }
         // (Its route still running, the jump not begun or not landed yet.)
-        if self.route_jumping(walker) || self.order.is_some() || self.route_running(walker) {
+        if self.route_jumping(walker) || self.mouse.order.is_some() || self.route_running(walker) {
             return;
         }
         if !l.jumped {
@@ -785,7 +785,7 @@ impl Game {
             Offer::Leap { .. } => self.fight.is_some(),
         };
         // (Nor while the screen fades to another map or a loaded game: it would hold the change up.)
-        if gone || self.game_over.is_some() || !matches!(self.fade, super::Fade::None) {
+        if gone || self.game_over.is_some() || !matches!(self.map_change.fade, super::Fade::None) {
             self.chasms.menu = None;
             return false;
         }
@@ -909,7 +909,7 @@ impl Game {
         let tries = [vec2(body.right() + gap, c.y - h / 2.0), vec2(body.x - gap - w, c.y - h / 2.0), vec2(c.x - w / 2.0, body.y - gap - h), vec2(c.x - w / 2.0, body.bottom() + gap)];
         let clamp = |p: Vec2| vec2(p.x.clamp(8.0, (sw - w - 8.0).max(8.0)), p.y.clamp(8.0, (sh - h - 8.0).max(8.0)));
         let over = |a: Rect, b: Rect| (a.right().min(b.right()) - a.x.max(b.x)).max(0.0) * (a.bottom().min(b.bottom()) - a.y.max(b.y)).max(0.0);
-        let hud = self.hud_seen.borrow();
+        let hud = self.hud.seen.borrow();
         let cost = |p: Vec2| {
             let r = Rect::new(p.x, p.y, w, h);
             keep.iter().enumerate().map(|(k, &o)| over(r, o) * if k == 0 { 100.0 } else { 10.0 }).sum::<f32>() + hud.iter().map(|&o| over(r, o)).sum::<f32>()

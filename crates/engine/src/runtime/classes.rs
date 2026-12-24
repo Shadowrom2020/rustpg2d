@@ -186,7 +186,7 @@ impl Game {
         let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
         e.companion.as_ref()?;
         let race = self.project.db.character(&e.def).map(|d| d.race.as_str()).filter(|r| !r.is_empty())?;
-        let r = self.member_races.borrow_mut().entry(race.to_string()).or_insert_with(|| self.project.db.race_full(race).map(std::rc::Rc::new)).clone()?;
+        let r = self.races.members.borrow_mut().entry(race.to_string()).or_insert_with(|| self.project.db.race_full(race).map(std::rc::Rc::new)).clone()?;
         let mut choices = std::collections::BTreeMap::new();
         for (hc, _) in self.member_classes(uid) {
             for (k, v) in hc.picks {

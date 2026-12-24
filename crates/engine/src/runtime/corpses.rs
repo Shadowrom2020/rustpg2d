@@ -139,7 +139,7 @@ impl Game {
     /// does (autoplay `lootbody`): its name and tile, else why not.
     pub fn loot_nearest_body(&mut self, item: &str) -> Result<String, String> {
         let _in = self.put_in_place();
-        if self.fight.is_some() || self.menu_open() || self.inventory_open() || self.ui.dialog_open() || self.runner.busy() {
+        if self.fight.is_some() || self.menu_open() || self.inventory_open() || self.ui.dialog_open() || self.events.runner.busy() {
             return Err("refused: a fight, a window, a dialog or an event is on".into());
         }
         let (map, me) = (self.loaded.map.name.clone(), self.walked_body().pos);

@@ -265,7 +265,7 @@ impl Game {
         if self.hooked("new_game") {
             self.hook("new_game", hooks::map([]));
         }
-        self.ui_hidden = false;
+        self.hud.hidden = false;
         self.reset_cutscene();
         let (map, spawn) = (self.project.config.start_map.clone(), self.project.config.start_spawn.clone());
         self.transition(&map, Arrival::Spawn(spawn));
@@ -282,26 +282,26 @@ impl Game {
         if self.combat.enabled() {
             self.world.hero.hp = Some(self.player_max_hp());
         }
-        self.clock_seen = None;
-        self.slot = None;
-        self.order = None;
-        self.walking = super::walking::Walking::Party;
+        self.seen.clock = None;
+        self.saving.slot = None;
+        self.mouse.order = None;
+        self.party.walking = super::walking::Walking::Party;
         // (Members picked on *Your party* join the game being started, not one started later; a question to one who
         // waited is of the game left.)
-        self.party_start = None;
-        self.rejoin_ask = None;
+        self.your_party.picked = None;
+        self.party.rejoin_ask = None;
         self.game_over = None;
-        self.autosave_pending = false;
+        self.saving.autosave_pending = false;
         self.prepare_world();
         self.inv = Default::default();
         self.combat.reset();
         self.loaded.entities.hero.invuln = 0.0;
         self.fight = None;
-        self.runner.clear();
+        self.events.runner.clear();
         self.ui = super::Ui::default();
-        self.cache.clear();
+        self.map_change.cache.clear();
         self.loaded.map.name.clear();
-        self.script_window = None;
+        self.windows.script = None;
     }
 
     pub(super) fn update_combat(&mut self, dt: f32, frozen: bool, key_consumed: bool) {
@@ -323,10 +323,10 @@ impl Game {
             e.bar_lag = e.bar_lag.max(frac);
             e.bar = (e.bar - dt).max(0.0);
         }
-        for fx in &mut self.effects {
+        for fx in &mut self.effects.puffs {
             fx.1 += dt;
         }
-        self.effects.retain(|fx| fx.1 < EFFECT_TIME);
+        self.effects.puffs.retain(|fx| fx.1 < EFFECT_TIME);
         // In a fight the turns take the input (`turns/`).
         if !self.combat.enabled() || frozen || self.fight.is_some() {
             return;
@@ -338,7 +338,7 @@ impl Game {
         // (Options › Accessibility › Hold to repeat: holding Attack keeps swinging at a tree or a vein.)
         let attack = input::act_pressed(input::Act::Attack) || (self.settings.hold_repeat && input::act_down(input::Act::Attack));
         if !key_consumed && self.combat.cooldown <= 0.0 && attack {
-            self.order = None;
+            self.mouse.order = None;
             self.attack_at(None);
         }
     }
@@ -381,11 +381,11 @@ impl Game {
         if self.hostile_in_sight(ATTACK_SIGHT) {
             // The attack waits, aimed at the enemy it was meant for, for the hero's first turn.
             let target = self.opening_target(aim, ATTACK_SIGHT);
-            self.opening = Some((super::turns::Aim::Attack, target, Who::HERO));
+            self.turns.opening = Some((super::turns::Aim::Attack, target, Who::HERO));
             if self.start_combat(true, true) {
                 return;
             }
-            self.opening = None;
+            self.turns.opening = None;
         }
         let weapon = self.attack_weapon();
         let cooldown = weapon.swing_time();
@@ -479,8 +479,8 @@ impl Game {
         // (Which shoulder it misses by: the one or the other, as the two places fall.)
         let side = if ((from.ground.x + to.ground.y) / ts).floor() as i32 % 2 == 0 { 1.0 } else { -1.0 };
         let aim = ShotAim { from, chest: to, hit, side, size };
-        self.projectiles.push(Projectile { pos: from.ground, vel: Vec2::ZERO, dist_left: 0.0, traveled: 0.0, heights: (0.0, 0.0), sprite, aim: None, impact: None });
-        let k = self.projectiles.len() - 1;
+        self.effects.projectiles.push(Projectile { pos: from.ground, vel: Vec2::ZERO, dist_left: 0.0, traveled: 0.0, heights: (0.0, 0.0), sprite, aim: None, impact: None });
+        let k = self.effects.projectiles.len() - 1;
         self.aim_shot(k, aim);
     }
 
@@ -490,7 +490,7 @@ impl Game {
         let (from, to) = shot_line(aim.from, aim.chest, aim.hit, aim.side, 2.0 * ts, aim.size);
         let d = to.ground - from.ground;
         let dir = d.try_normalize().unwrap_or(vec2(1.0, 0.0));
-        let p = &mut self.projectiles[k];
+        let p = &mut self.effects.projectiles[k];
         let flown = p.traveled.min(d.length());
         (p.pos, p.vel, p.traveled, p.dist_left, p.heights, p.aim) = (from.ground + dir * flown, dir * SHOT_SPEED * ts, flown, d.length() - flown, (from.height, to.height), Some(aim));
     }
@@ -502,15 +502,15 @@ impl Game {
         if self.waiting_shot_misses() {
             return;
         }
-        let Some(k) = self.projectiles.iter().rposition(|p| p.aim.is_some_and(|a| a.hit)) else { return };
-        let aim = ShotAim { hit: false, ..self.projectiles[k].aim.unwrap() };
+        let Some(k) = self.effects.projectiles.iter().rposition(|p| p.aim.is_some_and(|a| a.hit)) else { return };
+        let aim = ShotAim { hit: false, ..self.effects.projectiles[k].aim.unwrap() };
         self.aim_shot(k, aim);
     }
 
     /// Shows `impact` when the shot launched since there were `before` shots arrives (a spell's bolt: the burst
     /// when it gets there, at its end when it misses), at once when none was launched.
     pub(super) fn impact_on_arrival(&mut self, before: usize, impact: Impact) {
-        match self.projectiles.iter_mut().skip(before).find(|p| p.impact.is_none()) {
+        match self.effects.projectiles.iter_mut().skip(before).find(|p| p.impact.is_none()) {
             Some(p) => p.impact = Some(impact),
             None => self.show_impact(impact),
         }
@@ -520,7 +520,7 @@ impl Game {
     pub(super) fn show_impact(&mut self, impact: Impact) {
         match impact.sprite {
             Some(sprite) => self.spawn_effect(sprite, impact.at / self.ts()),
-            None => self.effects.push((impact.at, 0.0)),
+            None => self.effects.puffs.push((impact.at, 0.0)),
         }
     }
 
@@ -578,8 +578,8 @@ impl Game {
         }
         let mut arrived = Vec::new();
         let mut i = 0;
-        while i < self.projectiles.len() {
-            let p = &mut self.projectiles[i];
+        while i < self.effects.projectiles.len() {
+            let p = &mut self.effects.projectiles[i];
             let step = p.vel * dt;
             p.pos += step;
             p.dist_left -= step.length();
@@ -588,7 +588,7 @@ impl Game {
                 i += 1;
                 continue;
             }
-            let p = self.projectiles.swap_remove(i);
+            let p = self.effects.projectiles.swap_remove(i);
             if let Some(mut impact) = p.impact {
                 // (A miss: where the bolt ends, on the ground past the target.)
                 if p.aim.is_some_and(|a| !a.hit) {
@@ -953,7 +953,7 @@ impl Game {
         // (A killing blow lands first: `shown.rs`.)
         let blow = self.shown.hold.map_or(0.0, |h| h.land);
         self.game_over = Some(-self.game_over_wait() - blow);
-        self.runner.clear();
+        self.events.runner.clear();
         // (With its event goes the line being read: the defeat menu takes the keys.)
         self.ui.take_dialog();
         self.audio.stop_music();
@@ -1076,7 +1076,7 @@ impl Game {
             let lying = crate::srd::conditions::rules(effects).lying;
             self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, effects, sick));
         }
-        for (pos, age) in &self.effects {
+        for (pos, age) in &self.effects.puffs {
             self.upright(*pos, || {
                 let t = age / EFFECT_TIME;
                 let c = Color::new(1.0, 1.0, 1.0, 1.0 - t);
@@ -1131,7 +1131,7 @@ impl Game {
 
     /// Draws projectile `k` (in the depth-sorted world drawing, see `Game::draw`).
     pub(super) fn draw_projectile(&self, k: usize) {
-        let Some(p) = self.projectiles.get(k) else { return };
+        let Some(p) = self.effects.projectiles.get(k) else { return };
         // Drawn standing at the ground point under it (the upright camera there): its height over that.
         let h = crate::render::iso::HEIGHT;
         let at = p.pos - vec2(0.0, p.height() * h);
@@ -1156,12 +1156,12 @@ impl Game {
     /// `shots=`: the shots flying, each `NAME:X,Y+H>X,Y+H@P` (its sheet's or picture's name; where it started and where it ends: the ground
     /// point in tiles, the height over it in world pixels; P how much of the way it has flown); `-` without any.
     pub(super) fn shots_status(&self) -> String {
-        if self.projectiles.is_empty() {
+        if self.effects.projectiles.is_empty() {
             return "-".into();
         }
         let ts = self.ts();
         let list: Vec<String> = self
-            .projectiles
+            .effects.projectiles
             .iter()
             .map(|p| {
                 let dir = p.vel.normalize_or_zero();
@@ -1230,13 +1230,13 @@ impl Game {
             h += 22.0;
         }
         let frame = Rect::new(x0, y0, tx + col_w + PAD + 2.0 - x0, h.max(portrait.h) + 2.0 * PAD);
-        self.hud_bottom.set(frame.bottom());
-        self.hud_right.set(frame.right());
+        self.hud.bottom.set(frame.bottom());
+        self.hud.right.set(frame.right());
         self.hud_part(frame);
         // "Sneaking" under the panel (companions' rows go below it).
         if self.sneaking() {
             self.draw_sneak_hint(frame.x + 4.0, frame.bottom() + 18.0);
-            self.hud_bottom.set(frame.bottom() + 24.0);
+            self.hud.bottom.set(frame.bottom() + 24.0);
         }
 
         // Frame: the skin's HUD picture, or a dark backing with a gold border, an inner line and

@@ -352,7 +352,7 @@ impl Game {
             now.update(self, 0.0);
             if !rest.is_empty() {
                 self.dev.print(format!("{} action(s) run when the console is closed", rest.len()));
-                self.runner.push(&rest, &ctx);
+                self.events.runner.push(&rest, &ctx);
             }
         }
     }

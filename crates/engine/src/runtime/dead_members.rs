@@ -401,8 +401,8 @@ impl Game {
         let names: Vec<String> = keys.iter().filter_map(|k| self.world.dead.iter().find(|d| d.key() == *k)).map(|d| self.dead_name(d)).collect();
         self.world.vars.remove(REVIVE_ANSWER);
         let ask = crate::events::Action::Choice { speaker: String::new(), text: tr_ui("Whom shall the spell bring back?").into_owned(), options: names, var: REVIVE_ANSWER.into(), shown_if: Vec::new() };
-        self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
-        self.reviving = Some((keys, hp));
+        self.events.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
+        self.party.reviving = Some((keys, hp));
     }
 
     /// Every frame: the dead `revive(name)` asked for come back (beside the hero, or where the body lies here); the one
@@ -416,10 +416,10 @@ impl Game {
                 None => crate::say!(Script, "revive: '{name}' is no dead party member"),
             }
         }
-        if self.reviving.is_none() || self.runner.busy() || self.ui.dialog_open() {
+        if self.party.reviving.is_none() || self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
-        let Some((keys, hp)) = self.reviving.take() else { return };
+        let Some((keys, hp)) = self.party.reviving.take() else { return };
         let chosen = self.world.vars.remove(REVIVE_ANSWER).and_then(|k| keys.get(k.max(0) as usize).cloned());
         if let Some(key) = chosen {
             self.raise_member(&key, hp, self.player().pos);

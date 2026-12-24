@@ -429,14 +429,14 @@ impl Game {
                 (name, detail, id.clone())
             })
             .collect();
-        self.shape_pick = Some(pick);
+        self.windows.shape_pick = Some(pick);
         if self.fight.is_some() {
             use super::turns::menu::{MenuKind, MenuPick, MenuRow};
             let rows = rows.into_iter().map(|(label, detail, id)| MenuRow { label, detail, why: None, pick: MenuPick::Shape(id) }).collect();
             self.open_fight_menu(MenuKind::Shape, rows);
         } else {
             let rows = rows.into_iter().map(|(label, detail, id)| super::actionbar::BarRow { label, detail, why: None, pick: super::actionbar::BarPick::Shape(id) }).collect();
-            let title = self.shape_pick.as_ref().map_or(String::new(), |p| p.title.clone());
+            let title = self.windows.shape_pick.as_ref().map_or(String::new(), |p| p.title.clone());
             self.open_bar_list(crate::menus::BarEntry::Custom { label: title, function: String::new(), detail: String::new() }, rows);
         }
         Ok(())
@@ -444,7 +444,7 @@ impl Game {
 
     /// The beast chosen in the window: the shape starts (Wild Shape's use and action are spent).
     pub(super) fn pick_shape(&mut self, form: &str) {
-        let Some(p) = self.shape_pick.take() else { return };
+        let Some(p) = self.windows.shape_pick.take() else { return };
         if !p.forms.iter().any(|f| f == form) {
             return;
         }
@@ -556,8 +556,8 @@ impl Game {
         for _ in 0..count.max(1) {
             let Some(t) = self.free_tile_near(at, &taken) else { break };
             taken.push(t);
-            let uid = self.next_spawn_uid;
-            self.next_spawn_uid += 1;
+            let uid = self.spawning.next_uid;
+            self.spawning.next_uid += 1;
             let pos = feet_spot(t, ts);
             let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
             e.summon = Some(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) });
@@ -711,7 +711,7 @@ impl Game {
 
     fn shape_puff(&mut self, pos: Vec2) {
         let ts = self.ts();
-        self.effects.push((pos - vec2(0.0, ts * 0.4), 0.0));
+        self.effects.puffs.push((pos - vec2(0.0, ts * 0.4), 0.0));
     }
 
     /// `shape=` for `status`: the hero's (`wolf:11/11:3600s`, `-`) and characters' shapes

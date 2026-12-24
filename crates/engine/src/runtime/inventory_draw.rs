@@ -185,14 +185,14 @@ impl Game {
     /// the first with a bar, else the first.
     pub fn desc_panel_pos(&self, name: &str) -> Option<Vec2> {
         let _in = self.put_in_place();
-        self.scrolls.panel_center(name)
+        self.windows.scrolls.panel_center(name)
     }
 
     /// From where to where a drag moves the scroll bar's thumb of that text to `frac` of its
     /// track (0 = the top, 1 = the end); `None` without a bar (for automated play-throughs).
     pub fn desc_thumb_drag(&self, name: &str, frac: f32) -> Option<(Vec2, Vec2)> {
         let _in = self.put_in_place();
-        self.scrolls.thumb_drag(name, frac)
+        self.windows.scrolls.thumb_drag(name, frac)
     }
 
     /// The equipment slots' captions as the open inventory window (the hero's or a party member's) draws them, for
@@ -418,7 +418,7 @@ impl Game {
 
         // Details of the hovered or selected stack, and the help line.
         let stack = hover.or(self.inv.sel).and_then(|(side, i)| self.slot_stack(side, i));
-        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.window_hint(), &self.attuned_of(self.inv.whose()), &self.scrolls);
+        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.window_hint(), &self.attuned_of(self.inv.whose()), &self.windows.scrolls);
 
         // The stack being dragged follows the cursor.
         if let Some(def) = dragging.and_then(|(side, i)| self.slot_stack(side, i)).and_then(|s| self.project.db.item(&s.item)) {

@@ -949,7 +949,7 @@ impl Game {
             let lists = rows.iter().filter(|r| matches!(r, Row::Spell(_) | Row::Item(_))).count();
             let shown = Self::creator_list_shown(c.page);
             // (Over a description that scrolls, the wheel scrolls that.)
-            if wheel != 0.0 && lists > 0 && !self.scrolls.over(input::mouse_pos()) {
+            if wheel != 0.0 && lists > 0 && !self.windows.scrolls.over(input::mouse_pos()) {
                 match rows.get(c.row) {
                     Some(Row::Spell(k) | Row::Item(k)) => {
                         let mut sel = *k;

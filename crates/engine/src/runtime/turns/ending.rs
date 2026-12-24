@@ -56,7 +56,7 @@ impl Game {
                 }
             }
         }
-        self.autosave_pending = true;
+        self.saving.autosave_pending = true;
     }
 
     /// Takes the fight away and undoes what it leaves on the fighters (also when the map is left

@@ -100,17 +100,17 @@ impl Game {
             return None;
         }
         let at = (self.loaded.map.name.clone(), self.loaded.entities[i].uid);
-        if self.lock_jams.get(&at).is_some_and(|until| self.world.total_hours() < *until) {
+        if self.locks.jams.get(&at).is_some_and(|until| self.world.total_hours() < *until) {
             self.lock_note(i, "It won't budge.".into());
             return Some(false);
         }
         let ok = self.actor_check("athletics", dc as i32, crate::srd::Mode::Normal).is_some_and(|r| r.success == Some(true));
         if !ok {
-            self.lock_jams.insert(at, self.world.total_hours() + FORCE_RETRY_HOURS);
+            self.locks.jams.insert(at, self.world.total_hours() + FORCE_RETRY_HOURS);
             self.lock_note(i, "It won't budge.".into());
             return Some(false);
         }
-        self.lock_jams.remove(&at);
+        self.locks.jams.remove(&at);
         self.ui.toast(crate::lang::tr_ui("You force it open.").into_owned());
         let hit = self.project.config.sfx.hit.clone();
         let pos = self.loaded.entities[i].body.pos;

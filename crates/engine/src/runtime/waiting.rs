@@ -24,6 +24,20 @@ use crate::lang::tr_ui;
 use crate::map::{Map, ZoneKind};
 use crate::state::{own_def_id, OwnMember, WaitAsk, Waiting, OWN_MAP};
 
+/// What the project's other maps hold, read from their files once a game (map files don't change while it runs).
+#[derive(Default)]
+pub(super) struct OtherMaps {
+    /// Scheduled characters that visit other maps (found in all maps once).
+    pub(super) visitors: Option<Vec<super::schedule::VisitorDef>>,
+    /// Every character placed on any map of the project (`waiting.rs`: joining from afar), read once.
+    pub(super) characters: Option<Vec<PlacedChar>>,
+    /// Placed entities of other maps read from disk for companions (`placed_instance`), once
+    /// per game: map files don't change while it runs.
+    pub(super) placed: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
+    /// The maps each map's exits lead to (read once per map, for the quest markers' routes).
+    pub(super) links: std::collections::HashMap<String, Vec<String>>,
+}
+
 /// Runtime uids of waiting characters (`WAITING_UID_BASE + k`), apart from visitors and furniture.
 pub(super) const WAITING_UID_BASE: u32 = 0x5A00_0000;
 const _: () = assert!(super::schedule::VISITOR_UID_BASE < WAITING_UID_BASE && WAITING_UID_BASE < crate::state::FURNITURE_UID_BASE);
@@ -43,16 +57,16 @@ pub(super) struct PlacedChar {
 impl Game {
     /// Every character placed on any map of the project (read once a game: a map's placements don't change in play).
     pub(super) fn placed_chars(&mut self) -> &[PlacedChar] {
-        if self.placed_chars.is_none() {
+        if self.other_maps.characters.is_none() {
             let mut out = Vec::new();
             for name in self.project.list_maps() {
                 let map = if self.loaded.map.name == name { Ok(self.loaded.map.clone()) } else { self.project.load_map(&name) };
                 let Ok(map) = map else { continue };
                 out.extend(map.entities.iter().filter(|e| e.kind == EntityKind::Character).map(|e| PlacedChar { map: name.clone(), uid: e.uid, name: e.name.clone(), def: e.def.clone() }));
             }
-            self.placed_chars = Some(out);
+            self.other_maps.characters = Some(out);
         }
-        self.placed_chars.as_deref().unwrap_or_default()
+        self.other_maps.characters.as_deref().unwrap_or_default()
     }
 
     /// The placed instance of the member the player made as `uid` (placed nowhere: made from its definition).
@@ -267,10 +281,10 @@ impl Game {
         for ask in std::mem::take(&mut self.world.wait_asks) {
             self.apply_wait(ask);
         }
-        if self.rejoin_ask.is_none() || self.runner.busy() || self.ui.dialog_open() {
+        if self.party.rejoin_ask.is_none() || self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
-        let Some((map, uid)) = self.rejoin_ask.take() else { return };
+        let Some((map, uid)) = self.party.rejoin_ask.take() else { return };
         if self.world.vars.remove(REJOIN_ANSWER) == Some(0) {
             self.join_placed(&map, uid);
         }
@@ -380,8 +394,8 @@ impl Game {
             var: REJOIN_ANSWER.into(),
             shown_if: Vec::new(),
         };
-        self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
-        self.rejoin_ask = Some((map, uid));
+        self.events.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
+        self.party.rejoin_ask = Some((map, uid));
         true
     }
 

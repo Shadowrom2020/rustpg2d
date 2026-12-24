@@ -539,7 +539,7 @@ impl Game {
         odds.advantage |= conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Advantage { attacks: true, .. }));
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
-        odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
+        odds.disadvantage |= self.resolving.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
         // (Weapon mastery: its Vex on the target, a Sap on it; spent by this roll.)
         let (vex, sap) = self.mastery_odds(who, target);
         (odds.advantage, odds.disadvantage) = (odds.advantage || vex, odds.disadvantage || sap);

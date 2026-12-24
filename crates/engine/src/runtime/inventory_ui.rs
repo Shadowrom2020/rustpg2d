@@ -482,7 +482,7 @@ impl Game {
             }
             quiet
         });
-        if self.use_item_said(me, &item).is_ok() && (self.fight.is_some() || (self.runner.busy() && !quiet) || self.heal_picking() || self.lock_menu.is_some() || self.bar.list.is_some()) {
+        if self.use_item_said(me, &item).is_ok() && (self.fight.is_some() || (self.events.runner.busy() && !quiet) || self.heal_picking() || self.locks.menu.is_some() || self.bar.list.is_some()) {
             self.inv.close();
         }
     }
@@ -531,7 +531,7 @@ impl Game {
     /// Input of a party member's window. Returns true while open (it takes all input).
     pub(super) fn update_companion_window(&mut self) -> bool {
         // Opened by an event (`open_companion`) once it is over.
-        if let Some(uid) = self.pending_companion.take() {
+        if let Some(uid) = self.windows.pending_companion.take() {
             if let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid && e.active) {
                 self.open_companion_window(i);
             }
@@ -573,7 +573,7 @@ impl Game {
         }
         // A hidden HUD: its buttons and the action bar can't be clicked (keys still work).
         let click = input::mouse_pressed(MouseButton::Left);
-        if click && !self.ui_hidden && self.click_hud_button(input::mouse_pos()) {
+        if click && !self.hud.hidden && self.click_hud_button(input::mouse_pos()) {
             return (false, true);
         }
         // The action bar's entries (outside fights).

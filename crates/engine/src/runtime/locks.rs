@@ -7,6 +7,22 @@ use super::{Game, Source};
 use crate::defs::{LockSpec, OnUnlock};
 use crate::events::GameEvent;
 
+/// Locks in play: what a pick failed on, the lock menu and popup, and the use that waits for one.
+#[derive(Default)]
+pub(super) struct Locks {
+    /// Locks a pick failed on: (map, uid) -> the game hour (`WorldState::total_hours`) from which
+    /// it can be tried again.
+    pub(super) jams: std::collections::HashMap<(String, u32), f64>,
+    /// The open lock menu: what can be tried on a locked door or chest (`lockmenu.rs`).
+    pub(super) menu: Option<super::lockmenu::LockMenu>,
+    /// The popup over a locked thing a use just met (`lockmenu.rs`).
+    pub(super) note: Option<super::lockmenu::LockNote>,
+    /// The thing whose lock the lock menu just opened: its use goes on without locking it again.
+    pub(super) just_unlocked: Option<u32>,
+    /// What Knock cast from the lock menu opens (else the nearest lock).
+    pub(super) knock_target: Option<u32>,
+}
+
 impl Game {
     /// The lock of entity `i` if it is still locked.
     pub(super) fn active_lock(&self, i: usize) -> Option<LockSpec> {
@@ -133,7 +149,7 @@ impl Game {
     /// a while: [`PICK_RETRY_HOURS`], `objects.rs` FORCE_RETRY_HOURS).
     pub(super) fn lock_jammed(&self, i: usize) -> bool {
         let at = (self.loaded.map.name.clone(), self.loaded.entities[i].uid);
-        self.lock_jams.get(&at).is_some_and(|until| self.world.total_hours() < *until)
+        self.locks.jams.get(&at).is_some_and(|until| self.world.total_hours() < *until)
     }
 
     /// Picking the lock of entity `i`: a DEX (Thieves' Tools) check against its DC (the roll goes
@@ -147,11 +163,11 @@ impl Game {
         }
         let picked = self.pick_check(lock.pick_dc).is_some_and(|r| r.success == Some(true));
         if !picked {
-            self.lock_jams.insert(at, self.world.total_hours() + PICK_RETRY_HOURS);
+            self.locks.jams.insert(at, self.world.total_hours() + PICK_RETRY_HOURS);
             self.lock_note(i, "The lock holds.".into());
             return false;
         }
-        self.lock_jams.remove(&at);
+        self.locks.jams.remove(&at);
         self.ui.toast(self.actor_said("You pick the lock.", "{} picks the lock."));
         self.audio.play(&self.project.config.sfx.unlock);
         self.apply_unlock(i, &lock.on_unlock);

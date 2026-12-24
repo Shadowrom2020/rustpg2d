@@ -212,14 +212,14 @@ impl Game {
 
     /// "Equipped Dagger" (a member's by an event or a script: unsaid).
     fn say_equipped(&mut self, who: Who, name: &str) {
-        if who == Who::HERO || !self.runner.busy() {
+        if who == Who::HERO || !self.events.runner.busy() {
             self.ui.toast(format!("Equipped {name}"));
         }
     }
 
     /// Whether `who` keeps the gear it was made with (`CharacterDef::gear_locked`, a member's; events and scripts may change it): said when it does.
     fn keeps_gear(&mut self, who: Who, why: &str) -> bool {
-        let Some(i) = self.who_index(who).filter(|_| !self.runner.busy()) else { return false };
+        let Some(i) = self.who_index(who).filter(|_| !self.events.runner.busy()) else { return false };
         let kept = self.project.db.character(&self.loaded.entities[i].def).is_some_and(|d| d.gear_locked);
         if kept {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
@@ -252,7 +252,7 @@ impl Game {
     /// once a turn, the next takes the action; a shield takes the action; armor, clothing and helmets take minutes. Free
     /// outside fights and for events and scripts.
     pub(super) fn fight_object_use(&mut self, who: Who, slot: EquipSlot, item: &str) -> Result<(), &'static str> {
-        if self.runner.busy() {
+        if self.events.runner.busy() {
             return Ok(());
         }
         let Some(c) = self.fight.as_ref() else { return Ok(()) };

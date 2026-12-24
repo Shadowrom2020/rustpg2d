@@ -128,35 +128,35 @@ fn swap(g: &mut Game, k: &mut Kept, screen: &str) {
         "console" => swap(&mut g.dev.open, &mut k.console),
         "photo" => swap(&mut g.photo, &mut k.photo),
         "creator" => swap(&mut g.creator, &mut k.creator),
-        "party builder" => swap(&mut g.party_builder, &mut k.party_builder),
-        "image" => swap(&mut g.image, &mut k.image),
-        "minigame" => swap(&mut g.minigame, &mut k.minigame),
-        "sleep" => swap(&mut g.sleeping, &mut k.sleeping),
-        "heal pick" => swap(&mut g.heal_pick, &mut k.heal_pick),
-        "orders" => swap(&mut g.order_menu, &mut k.orders),
-        "lock menu" => swap(&mut g.lock_menu, &mut k.lock_menu),
+        "party builder" => swap(&mut g.your_party.builder, &mut k.party_builder),
+        "image" => swap(&mut g.windows.image, &mut k.image),
+        "minigame" => swap(&mut g.windows.minigame, &mut k.minigame),
+        "sleep" => swap(&mut g.furniture.sleeping, &mut k.sleeping),
+        "heal pick" => swap(&mut g.windows.heal_pick, &mut k.heal_pick),
+        "orders" => swap(&mut g.windows.orders, &mut k.orders),
+        "lock menu" => swap(&mut g.locks.menu, &mut k.lock_menu),
         "chasm menu" => swap(&mut g.chasms.menu, &mut k.chasm_menu),
         "action bar" => swap(&mut g.bar, &mut k.bar),
-        "script window" => swap(&mut g.script_window, &mut k.script_window),
-        "input box" => swap(&mut g.input_box, &mut k.input_box),
-        "rest" => swap(&mut g.rest, &mut k.rest),
+        "script window" => swap(&mut g.windows.script, &mut k.script_window),
+        "input box" => swap(&mut g.windows.input, &mut k.input_box),
+        "rest" => swap(&mut g.windows.rest, &mut k.rest),
         "level-up" => {
-            swap(&mut g.levelup, &mut k.levelup);
+            swap(&mut g.windows.levelup, &mut k.levelup);
             // (A pending level-up opens the window by itself: it goes with it.)
             g.world.levelups.clear();
-            if g.levelup.is_some() {
+            if g.windows.levelup.is_some() {
                 g.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: 3, ..Default::default() });
             }
         }
-        "scroll text" => swap(&mut g.scroll, &mut k.scroll),
+        "scroll text" => swap(&mut g.windows.scroll, &mut k.scroll),
         "menu" => swap(&mut g.menu, &mut k.menu),
-        "travel" => swap(&mut g.travel, &mut k.travel),
+        "travel" => swap(&mut g.windows.travel, &mut k.travel),
         "world map" => swap(&mut g.worldmap, &mut k.worldmap),
         "dialog" => {
             let open = g.ui.take_dialog();
             g.ui.put_back_dialog(std::mem::replace(&mut k.dialog, open));
         }
-        "formation" => swap(&mut g.form_win, &mut k.formation),
+        "formation" => swap(&mut g.windows.formation, &mut k.formation),
         "crafting" => swap(&mut g.crafting, &mut k.crafting),
         "shop" => swap(&mut g.shop, &mut k.shop),
         "journal" => swap(&mut g.journal, &mut k.journal),
@@ -259,25 +259,25 @@ fn is_open(g: &Game, screen: &str) -> bool {
         "console" => g.dev.open,
         "photo" => g.photo.on,
         "creator" => g.creator.is_some(),
-        "party builder" => g.party_builder.is_some(),
-        "image" => g.image.is_some(),
-        "minigame" => g.minigame.is_some(),
-        "sleep" => g.sleeping.is_some(),
-        "heal pick" => g.heal_pick.is_some(),
-        "orders" => g.order_menu.is_some(),
-        "lock menu" => g.lock_menu.is_some(),
+        "party builder" => g.your_party.builder.is_some(),
+        "image" => g.windows.image.is_some(),
+        "minigame" => g.windows.minigame.is_some(),
+        "sleep" => g.furniture.sleeping.is_some(),
+        "heal pick" => g.windows.heal_pick.is_some(),
+        "orders" => g.windows.orders.is_some(),
+        "lock menu" => g.locks.menu.is_some(),
         "chasm menu" => g.chasms.menu.is_some(),
         "action bar" => g.bar.focus.is_some() || g.bar.list.is_some(),
-        "script window" => g.script_window.is_some(),
-        "input box" => g.input_box.is_some(),
-        "rest" => g.rest.is_some(),
-        "level-up" => g.levelup.is_some(),
-        "scroll text" => g.scroll.is_some(),
+        "script window" => g.windows.script.is_some(),
+        "input box" => g.windows.input.is_some(),
+        "rest" => g.windows.rest.is_some(),
+        "level-up" => g.windows.levelup.is_some(),
+        "scroll text" => g.windows.scroll.is_some(),
         "menu" => g.menu_open(),
-        "travel" => g.travel.is_some(),
+        "travel" => g.windows.travel.is_some(),
         "world map" => g.world_map_open(),
         "dialog" => g.ui.dialog_open(),
-        "formation" => g.form_win.is_some(),
+        "formation" => g.windows.formation.is_some(),
         "crafting" => g.crafting.is_open(),
         "shop" => g.shop.is_open(),
         "journal" => g.journal.is_open(),
@@ -299,8 +299,8 @@ fn state(g: &Game, screen: &str) -> String {
         "party builder" => format!("{:?}", g.party_builder_status()),
         "image" => g.image_status(),
         "minigame" => g.minigame_status(),
-        "sleep" => format!("{:?}", g.sleeping),
-        "level-up" => format!("{:?}", g.levelup),
+        "sleep" => format!("{:?}", g.furniture.sleeping),
+        "level-up" => format!("{:?}", g.windows.levelup),
         "rest" => g.rest_status(),
         "input box" => g.input_status(),
         "scroll text" => g.scroll_status(),
@@ -312,7 +312,7 @@ fn state(g: &Game, screen: &str) -> String {
 
 /// An update of a twentieth of a second with `keys` pressed; nothing is saved (this is the repository's example).
 fn tick(g: &mut Game, keys: &[KeyCode]) {
-    g.autosave_pending = false;
+    g.saving.autosave_pending = false;
     inject(keys, keys);
     g.update(0.05);
     inject(&[], &[]);
@@ -345,13 +345,13 @@ fn room() -> Game {
         let uid = m.alloc_uid();
         m.entities.push(EntityInstance::new(uid, kind, def, x * 32.0 + 16.0, y * 32.0 + 31.0));
     }
-    g.runner = Default::default();
-    g.pending_events.clear();
-    g.fade = Fade::None;
+    g.events.runner = Default::default();
+    g.events.pending.clear();
+    g.map_change.fade = Fade::None;
     g.world.hero.class = Some(crate::classes::HeroClass { class: "fighter".into(), ..Default::default() });
     g.world.hero.level = 3;
     g.enter_map(m, Arrival::Pos(vec2(3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0)));
-    g.fade = Fade::None;
+    g.map_change.fade = Fade::None;
     for _ in 0..5 {
         tick(&mut g, &[]);
     }
@@ -362,7 +362,7 @@ fn room() -> Game {
     for _ in 0..20 {
         tick(&mut g, &[]);
     }
-    assert!(!g.runner.busy() && !g.modal() && g.levelup.is_none() && g.world.companions.len() == 1, "nothing goes on in the room: {}", g.status());
+    assert!(!g.events.runner.busy() && !g.modal() && g.windows.levelup.is_none() && g.world.companions.len() == 1, "nothing goes on in the room: {}", g.status());
     g
 }
 
@@ -468,9 +468,9 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             ("holds", g.blocked()),
             ("road", g.road_event_busy()),
             ("hud", {
-                let was = std::mem::replace(&mut g.fade, Fade::Out { t: FADE_TIME * 0.5, map: String::new(), arrival: Arrival::Spawn(String::new()) });
+                let was = std::mem::replace(&mut g.map_change.fade, Fade::Out { t: FADE_TIME * 0.5, map: String::new(), arrival: Arrival::Spawn(String::new()) });
                 let under = g.hud_under_fade();
-                g.fade = was;
+                g.map_change.fade = was;
                 !under
             }),
         ] {
@@ -492,12 +492,12 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         // A frame beneath it.
         g.world.timers.insert("t".into(), crate::timers::Timer { left: 100.0, total: 100.0, shown: false, function: String::new(), event: String::new() });
         g.loaded.entities.hero.combat_t = 5.0;
-        g.round_clock.owed = 6.0;
+        g.turns.clock.owed = 6.0;
         g.world.screen.tint_to([1.0, 0.0, 0.0, 0.5], 9.0);
         let kit = g.loaded.entities.iter().position(|e| e.def == "guard_f").map(|i| g.loaded.entities[i].who()).expect("Kit");
         g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
         input::set_plugin_place(99);
-        let was = (g.world.play_time, g.world.total_hours(), g.regrow_timer, g.world.play_clock, g.routes_status(), format!("{:?}", g.world.screen));
+        let was = (g.world.play_time, g.world.total_hours(), g.gathering.regrow_timer, g.world.play_clock, g.routes_status(), format!("{:?}", g.world.screen));
         tick(g, &[]);
         let keys = keys_place();
         let went = [
@@ -505,22 +505,22 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             ('l', g.world.play_clock != was.3),
             ('t', g.world.timers["t"].left != 100.0),
             ('r', g.routes_status() != was.4),
-            ('o', g.round_clock.owed != 6.0),
-            ('w', g.regrow_timer != was.2),
+            ('o', g.turns.clock.owed != 6.0),
+            ('w', g.gathering.regrow_timer != was.2),
             ('p', g.world.play_time != was.0),
             ('b', g.loaded.entities.hero.combat_t != 5.0),
             ('s', format!("{:?}", g.world.screen) != was.5),
         ];
         // (After the frame above: the clock goes on under a window while an event plays.)
         let of_scene = {
-            g.runner.push(&[Action::Wait { seconds: 100.0 }], &Default::default());
-            g.scene_acts = true;
+            g.events.runner.push(&[Action::Wait { seconds: 100.0 }], &Default::default());
+            g.events.scene_acts = true;
             g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
-            g.scene_acts = false;
+            g.events.scene_acts = false;
             let was = g.routes_status();
             tick(g, &[]);
             let on = g.routes_status() != was;
-            g.runner.clear();
+            g.events.runner.clear();
             on
         };
         let mut went = went.to_vec();
@@ -528,7 +528,7 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         let went: String = went.iter().map(|(c, yes)| if *yes { *c } else { '-' }).collect();
         g.world.timers.clear();
         g.clear_routes();
-        g.round_clock.owed = 0.0;
+        g.turns.clock.owed = 0.0;
         g.world.screen = Default::default();
         g.loaded.entities.hero.combat_t = 0.0;
         on(g, &mut k);

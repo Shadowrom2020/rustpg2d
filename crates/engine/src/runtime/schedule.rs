@@ -69,7 +69,7 @@ pub(super) struct Visitor {
 impl Game {
     /// The scheduled characters of all maps whose stops reach other maps (loaded once).
     fn visitor_defs(&mut self) -> &[VisitorDef] {
-        if self.visitor_defs.is_none() {
+        if self.other_maps.visitors.is_none() {
             let mut out = Vec::new();
             for name in self.project.list_maps() {
                 let map = if self.loaded.map.name == name { Ok(self.loaded.map.clone()) } else { self.project.load_map(&name) };
@@ -80,9 +80,9 @@ impl Game {
                     }
                 }
             }
-            self.visitor_defs = Some(out);
+            self.other_maps.visitors = Some(out);
         }
-        self.visitor_defs.as_deref().unwrap_or_default()
+        self.other_maps.visitors.as_deref().unwrap_or_default()
     }
 
     /// Runtime entities of the characters from other maps whose schedule brings them to `map`

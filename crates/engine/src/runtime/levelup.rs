@@ -330,8 +330,8 @@ impl Game {
     /// Opens the window for the next pending level-up when nothing else is going on; handles it
     /// while open. Returns true while it is open (it pauses the world).
     pub(super) fn update_levelup(&mut self) -> bool {
-        if self.levelup.is_none() {
-            let calm = self.fight.is_none() && !self.runner.busy() && !self.ui.dialog_open() && self.game_over.is_none() && !self.on_title() && self.creator.is_none();
+        if self.windows.levelup.is_none() {
+            let calm = self.fight.is_none() && !self.events.runner.busy() && !self.ui.dialog_open() && self.game_over.is_none() && !self.on_title() && self.creator.is_none();
             if !calm || self.world.levelups.is_empty() {
                 return false;
             }
@@ -349,18 +349,18 @@ impl Game {
             // (The one that can be chosen now goes first: Done removes the first.)
             let p = self.world.levelups.remove(k);
             self.world.levelups.insert(0, p);
-            self.levelup = Some(LevelUpWin::default());
+            self.windows.levelup = Some(LevelUpWin::default());
         }
         let Some(p) = self.world.levelups.first().cloned() else {
-            self.levelup = None;
+            self.windows.levelup = None;
             return false;
         };
         let Some((rows, ..)) = self.levelup_window_rows(&p) else {
-            self.levelup = None;
+            self.windows.levelup = None;
             return false;
         };
         let n = rows.len() + 1;
-        let w = self.levelup.as_mut().unwrap();
+        let w = self.windows.levelup.as_mut().unwrap();
         // (A new row, or a feat's rows changed with the feat: rows of the same choice start on different options.)
         for k in w.picks.len()..rows.len() {
             w.picks.push(default_pick(&rows, k));
@@ -409,14 +409,14 @@ impl Game {
     /// The window's rows with the options picked in it so far (and the class, its choices, the
     /// class level they are for).
     fn levelup_window_rows(&self, p: &crate::state::PendingLevel) -> Option<(Vec<ChoiceRow>, ClassDef, HeroClass, u32)> {
-        let picks = self.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
+        let picks = self.windows.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
         let pick = |rows: &[ChoiceRow], k: usize| picks.get(k).copied().unwrap_or_else(|| default_pick(rows, k)) % rows[k].options.len().max(1);
         self.levelup_rows(p, &pick)
     }
 
     /// Stores the window's picks for the pending level-up and closes it (the next one opens).
     fn levelup_done(&mut self, p: &crate::state::PendingLevel, rows: &[ChoiceRow]) {
-        let picks = self.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
+        let picks = self.windows.levelup.as_ref().map(|w| w.picks.clone()).unwrap_or_default();
         let mut chosen: std::collections::BTreeMap<String, Vec<String>> = Default::default();
         for (row, k) in rows.iter().zip(picks) {
             if let Some((id, _)) = row.options.get(k) {
@@ -424,7 +424,7 @@ impl Game {
             }
         }
         self.finish_levelup(p, chosen);
-        self.levelup = None;
+        self.windows.levelup = None;
     }
 
     /// A pending level-up's picks taken (the window's, `levelup`'s): the level goes to the class
@@ -599,7 +599,7 @@ impl Game {
             }
         }
         self.finish_levelup(&p, chosen.clone());
-        self.levelup = None;
+        self.windows.levelup = None;
         format!("{}:{} {:?}{}", p.who, p.level, chosen, if ignored.is_empty() { String::new() } else { format!(" (not offered: {})", ignored.join(", ")) })
     }
 
@@ -611,20 +611,20 @@ impl Game {
         if pending.is_empty() {
             return "-".into();
         }
-        format!("{}{}", pending.join(" "), if self.levelup.is_some() { "(open)" } else { "" })
+        format!("{}{}", pending.join(" "), if self.windows.levelup.is_some() { "(open)" } else { "" })
     }
 
     /// The open level-up window's line about the level's features the game doesn't play out (None: it has none, or no
     /// window is open); for tests.
     pub fn levelup_story_line(&self) -> Option<String> {
         let _in = self.put_in_place();
-        self.levelup.as_ref()?;
+        self.windows.levelup.as_ref()?;
         let (_, c, hc, level) = self.levelup_window_rows(self.world.levelups.first()?)?;
         story_line(&c, &level_features(&c, &hc, level))
     }
 
     pub(super) fn draw_levelup(&self) {
-        let (Some(w), Some(p)) = (&self.levelup, self.world.levelups.first()) else { return };
+        let (Some(w), Some(p)) = (&self.windows.levelup, self.world.levelups.first()) else { return };
         let Some((name, ..)) = self.levelup_subject(&p.who) else { return };
         let _font = super::text::role(super::text::Role::Dialog);
         let Some((rows, c, hc, level)) = self.levelup_window_rows(p) else { return };
@@ -664,7 +664,7 @@ impl Game {
         // Five lines of it, or as many as fit above the rows; a longer one scrolls (another pick's text from the top).
         let more = ((panel.y + 200.0 - y) / 19.0).floor().clamp(1.0, 4.0);
         let room = Rect::new(panel.x + 24.0, y - 16.0, W - 48.0, more * 19.0 + 22.0);
-        self.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + more * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
+        self.windows.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + more * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
         for (k, (row, r)) in rows.iter().zip(&rects).enumerate() {
             let active = k == w.sel;
             // (Smaller, then cut, when it would reach the value box: "Valeur de caractéristique".)

@@ -19,7 +19,7 @@ impl Game {
     /// who acts does (talking, opening, a zone, a lock, a trap, a search, a corpse) that one; nobody for the rest.
     pub(super) fn event_subject(&self, ev: &GameEvent) -> Option<Who> {
         match ev {
-            GameEvent::UseItem { .. } => Some(self.item_user.unwrap_or(Who::HERO)),
+            GameEvent::UseItem { .. } => Some(self.item_use.user.unwrap_or(Who::HERO)),
             GameEvent::Interact | GameEvent::Enter | GameEvent::Leave | GameEvent::Unlock | GameEvent::Lock | GameEvent::Search | GameEvent::TrapSprung | GameEvent::TrapDisarmed | GameEvent::Looted => Some(self.subject_who(self.actor())),
             _ => None,
         }

@@ -104,7 +104,7 @@ impl Game {
         self.player_mut().move_target = None;
         self.player_mut().moving = false;
         // (What was clicked before the fight is forgotten: a talk or a walk pending would be carried out after it.)
-        self.order = None;
+        self.mouse.order = None;
         // (Never on a pit's or a ledge's tile: walkers can't leave one in a fight. At the bottom of a
         // chasm: on its tile there.)
         let at_bottom = self.in_chasm(Who::HERO);
@@ -131,12 +131,12 @@ impl Game {
     fn fresh_combat(&mut self, mut order: Vec<Fighter>, unnoticed: Vec<u32>) -> Combat {
         // (Autoplay `turn ai player on`: the AI plays the hero's turns too, a test word for measuring fights.)
         for f in order.iter_mut().filter(|f| f.who == Who::HERO) {
-            f.ai = self.hero_ai;
+            f.ai = self.turns.hero_ai;
         }
         let cursor = feet_tile(self.player().pos, self.ts());
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
-        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.fight_fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None }
+        Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.turns.fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.turns.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None }
     }
 
     /// Someone of the party drops to 0 HP outside a fight (a trap, a fall, a poison or a contagion, a script's damage):

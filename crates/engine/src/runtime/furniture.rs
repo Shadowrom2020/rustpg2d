@@ -14,6 +14,21 @@ use crate::events::runner::{conditions_met, ActionCtx};
 use crate::events::{Action, CmpOp, Cond, Condition, GameEvent};
 use super::text::{draw_text, measure_text};
 
+/// The furniture the hero uses, and its questions.
+#[derive(Default)]
+pub(super) struct InUse {
+    /// The furniture the player uses, the sleep sequence, and the bed a Sleep action lies in.
+    pub(super) seat: Option<Seat>,
+    pub(super) sleeping: Option<Sleeping>,
+    pub(super) bed: Option<u32>,
+    /// When the bed's question promised the hero would wake (the world's total hours, to the
+    /// minute the question printed): the minutes the question stood open don't come on top.
+    pub(super) bed_wake: Option<f64>,
+    /// The furniture question waiting for its answer, and furniture being used after it.
+    pub(super) ask: Option<super::housing::FurnitureAsk>,
+    pub(super) used: Option<u32>,
+}
+
 /// Seconds of the sleep sequence: fading out, dark, fading in.
 const FADE_OUT: f32 = 0.8;
 const DARK: f32 = 1.4;
@@ -76,7 +91,7 @@ pub(super) struct Sleeping {
 impl Game {
     /// The player's pose: "sit", "lie", "stand" (at furniture) or "" (on their feet).
     pub(super) fn pose_name(&self) -> &'static str {
-        match self.seat.as_ref().map(|s| s.pose) {
+        match self.furniture.seat.as_ref().map(|s| s.pose) {
             Some(Pose::Sit) => "sit",
             Some(Pose::Lie) => "lie",
             Some(Pose::Stand) => "stand",
@@ -87,7 +102,7 @@ impl Game {
     /// For `status()`: "sit#uid@x,y:facing" (the furniture, where the feet are in world pixels,
     /// the way the user looks: a bed's head side), "lie#…", "stand#…" or "-".
     pub(super) fn pose_status(&self) -> String {
-        match &self.seat {
+        match &self.furniture.seat {
             Some(s) => format!("{}#{}@{},{}:{}", self.pose_name(), s.uid, s.pos.x.round(), s.pos.y.round(), s.facing.label().to_lowercase()),
             None => "-".into(),
         }
@@ -112,9 +127,9 @@ impl Game {
         let member = self.walked();
         let seated = match member {
             Some(m) => self.loaded.entities[m].npc_seat.is_some(),
-            None => self.seat.is_some(),
+            None => self.furniture.seat.is_some(),
         };
-        if self.runner.busy() || self.ui.dialog_open() || self.inventory_open() || seated {
+        if self.events.runner.busy() || self.ui.dialog_open() || self.inventory_open() || seated {
             return;
         }
         let (uid, feet) = (e.uid, e.body.pos);
@@ -134,7 +149,7 @@ impl Game {
             }
             // Asks first; the answer's Long rest (as `long_rest()`'s) or Sleep action lies the
             // player down in this bed.
-            self.bed = Some(uid);
+            self.furniture.bed = Some(uid);
             // (The clock runs while the question stands open: the wake-up is fixed now, to the minute it names.)
             let wake_in = |game: &Self, hours: f32| {
                 let at = game.world.total_hours() + hours as f64;
@@ -145,18 +160,18 @@ impl Game {
             let ui = |s: &str| crate::lang::tr_ui(s).into_owned();
             let (question, sleep) = if spot.long_rest {
                 let until = crate::entity::hour_text(self.world.hour + LONG_REST_HOURS);
-                self.bed_wake = Some(wake_in(self, LONG_REST_HOURS));
+                self.furniture.bed_wake = Some(wake_in(self, LONG_REST_HOURS));
                 (ui(&format!("Sleep for 8 hours, until {until}?")), Action::LongRest { hours: LONG_REST_HOURS })
             } else {
                 let hours = (spot.sleep_until - self.world.hour).rem_euclid(24.0);
                 let hours = if hours < 0.5 { hours + 24.0 } else { hours };
                 let until = crate::entity::hour_text(spot.sleep_until);
-                self.bed_wake = Some(wake_in(self, hours));
+                self.furniture.bed_wake = Some(wake_in(self, hours));
                 (ui(&format!("Sleep until {until}?")), Action::Sleep { hours })
             };
             let ask = Action::Choice { speaker: String::new(), text: question, options: vec![ui("Sleep"), ui("Not now")], var: SLEEP_ANSWER.into(), shown_if: Vec::new() };
             let then = Action::If { conditions: vec![Condition::new(Cond::Var { name: SLEEP_ANSWER.into(), op: CmpOp::Eq, value: 0 })], then: vec![sleep], otherwise: vec![] };
-            self.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
+            self.events.runner.push(&[ask, then], &ActionCtx { owner: Some(uid), ..Default::default() });
             return;
         }
         match member {
@@ -169,7 +184,7 @@ impl Game {
     fn seat_member(&mut self, m: usize, uid: u32, spot: &crate::defs::UseSpot, (offset, facing): ([f32; 2], Facing), prop_feet: Vec2) {
         let k = self.ts() / 32.0;
         let pos = prop_feet + vec2(offset[0], offset[1]) * k;
-        self.order = None;
+        self.mouse.order = None;
         let e = &mut self.loaded.entities[m];
         e.npc_seat = Some(NpcSeat { uid, pose: spot.pose, pos, facing, cover: spot.cover.clone(), prop_feet, stand: e.body.pos });
         e.body.pos = pos;
@@ -186,8 +201,8 @@ impl Game {
         use super::input::{self, Act};
         let moving = [Act::Left, Act::Right, Act::Up, Act::Down].into_iter().any(input::act_down);
         let leave = !key_consumed && (moving || input::any_act_pressed(&[Act::Attack, Act::Confirm]));
-        if leave || self.order.is_some() {
-            self.order = None;
+        if leave || self.mouse.order.is_some() {
+            self.mouse.order = None;
             self.npc_stand_up(i);
             return true;
         }
@@ -201,8 +216,8 @@ impl Game {
     fn take_seat(&mut self, uid: u32, spot: &crate::defs::UseSpot, (offset, facing): ([f32; 2], Facing), prop_feet: Vec2) {
         let k = self.ts() / 32.0;
         let pos = prop_feet + vec2(offset[0], offset[1]) * k;
-        self.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player().pos, cover: spot.cover.clone(), prop_feet });
-        self.order = None;
+        self.furniture.seat = Some(Seat { uid, pose: spot.pose, pos, facing, back: self.player().pos, cover: spot.cover.clone(), prop_feet });
+        self.mouse.order = None;
         self.player_mut().move_target = None;
         self.player_mut().pos = pos;
         self.player_mut().facing = facing;
@@ -211,7 +226,7 @@ impl Game {
 
     /// Back on one's feet where the player stood before.
     pub(super) fn stand_up(&mut self) {
-        if let Some(s) = self.seat.take() {
+        if let Some(s) = self.furniture.seat.take() {
             self.player_mut().pos = s.back;
             self.player_mut().moving = false;
         }
@@ -220,14 +235,14 @@ impl Game {
     /// While using furniture: stays put; a movement key, attack or E stands up (sitting heals nothing: hit points
     /// come back by rests, hit dice and healing). Returns true while the player is seated.
     pub(super) fn update_seat(&mut self, key_consumed: bool) -> bool {
-        let Some(seat) = &self.seat else { return false };
+        let Some(seat) = &self.furniture.seat else { return false };
         use super::input::{self, Act};
         // A movement key held (not just pressed: held keys from before don't count, the player
         // got here with E), an attack or E again.
         let moving = [Act::Left, Act::Right, Act::Up, Act::Down].into_iter().any(input::act_down);
         let leave = !key_consumed && (moving || input::any_act_pressed(&[Act::Attack, Act::Confirm]));
-        if leave || self.order.is_some() {
-            self.order = None;
+        if leave || self.mouse.order.is_some() {
+            self.mouse.order = None;
             self.stand_up();
             return true;
         }
@@ -254,9 +269,9 @@ impl Game {
     /// The Sleep action: starts the sleep sequence (in the bed the player chose, if any).
     /// Returns false if the player can't sleep now.
     pub(super) fn start_sleep(&mut self, hours: f32) -> bool {
-        let bed = self.bed.take();
+        let bed = self.furniture.bed.take();
         // A bed's question named the minute the hero wakes: sleep until then, however long it stood open.
-        let wake = self.bed_wake.take().filter(|_| bed.is_some());
+        let wake = self.furniture.bed_wake.take().filter(|_| bed.is_some());
         let hours = wake.map_or(hours, |at| (at - self.world.total_hours()).max(0.0) as f32);
         if let Some(why) = self.cant_sleep() {
             self.ui.toast(why.into());
@@ -274,28 +289,28 @@ impl Game {
                 _ => {}
             }
         }
-        self.sleeping = Some(Sleeping { t: 0.0, hours: hours.clamp(0.0, 48.0), bed, applied: false, rested: false });
+        self.furniture.sleeping = Some(Sleeping { t: 0.0, hours: hours.clamp(0.0, 48.0), bed, applied: false, rested: false });
         true
     }
 
     pub(super) fn sleeping(&self) -> bool {
-        self.sleeping.is_some()
+        self.furniture.sleeping.is_some()
     }
 
     /// Runs the sleep sequence. Returns true while it lasts (the world is paused).
     pub(super) fn update_sleep(&mut self, dt: f32) -> bool {
-        let Some(s) = &mut self.sleeping else { return false };
+        let Some(s) = &mut self.furniture.sleeping else { return false };
         s.t += dt;
         let (t, hours, bed) = (s.t, s.hours, s.bed);
         if t >= FADE_OUT && !s.applied {
             s.applied = true;
             let rested = self.pass_time(hours);
-            if let Some(s) = &mut self.sleeping {
+            if let Some(s) = &mut self.furniture.sleeping {
                 s.rested = rested;
             }
         }
         if t >= FADE_OUT + DARK + FADE_IN {
-            let rested = self.sleeping.take().is_some_and(|s| s.rested);
+            let rested = self.furniture.sleeping.take().is_some_and(|s| s.rested);
             self.stand_up();
             // (A member walked alone who slept in the bed gets up too.)
             if let Some(m) = self.walked().filter(|&m| bed.is_some() && self.loaded.entities[m].npc_seat.as_ref().map(|s| s.uid) == bed) {
@@ -313,7 +328,7 @@ impl Game {
             if let Some(uid) = bed {
                 self.fire(GameEvent::Sleep, Source::Entity(uid));
             }
-            self.autosave_pending = true;
+            self.saving.autosave_pending = true;
         }
         true
     }
@@ -341,7 +356,7 @@ impl Game {
 
     /// The darkness of the sleep sequence (0..1), drawn over everything but the menus.
     pub(super) fn draw_sleep(&self) {
-        let Some(s) = &self.sleeping else { return };
+        let Some(s) = &self.furniture.sleeping else { return };
         let a = if s.t < FADE_OUT {
             s.t / FADE_OUT
         } else if s.t < FADE_OUT + DARK {
@@ -361,7 +376,7 @@ impl Game {
     /// Where the player sorts among the map's objects: on furniture, right after it (what is
     /// drawn over the user, a blanket or a chair's back, comes with the player).
     pub(super) fn player_sort_y(&self) -> f32 {
-        match &self.seat {
+        match &self.furniture.seat {
             Some(s) => s.prop_feet.y + 0.5,
             None => self.player().pos.y,
         }
@@ -370,7 +385,7 @@ impl Game {
     /// Draws the player using furniture (instead of the normal drawing). Returns false when the
     /// player isn't seated.
     pub(super) fn draw_seated_player(&self, tint: Color) -> bool {
-        let Some(seat) = &self.seat else { return false };
+        let Some(seat) = &self.furniture.seat else { return false };
         let Some(a) = self.player_appearance() else { return false };
         self.draw_on_furniture(&a, &self.player_gear(), (seat.pose, seat.pos, seat.facing), (&seat.cover, seat.prop_feet), tint);
         true
@@ -385,7 +400,7 @@ impl Game {
 
     /// Whether a character (or the player) is using prop `uid`.
     pub(super) fn furniture_taken(&self, uid: u32) -> bool {
-        self.seat.as_ref().is_some_and(|s| s.uid == uid) || self.loaded.entities.iter().any(|e| e.active && e.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
+        self.furniture.seat.as_ref().is_some_and(|s| s.uid == uid) || self.loaded.entities.iter().any(|e| e.active && e.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
     }
 
     /// Character `i` uses the prop named `prop` on this map (its schedule stop): snaps to the

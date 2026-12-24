@@ -200,7 +200,7 @@ impl Game {
         let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_deref());
         match visitor {
             Some(v) => {
-                let def = self.visitor_defs.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;
+                let def = self.other_maps.visitors.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;
                 Some((def.home.as_str(), v.uid, &def.inst))
             }
             None => Some((self.loaded.map.name.as_str(), uid, self.loaded.map.entity(uid)?)),
@@ -772,7 +772,7 @@ impl Game {
         // active side; the list scrolls along to keep it in view.
         // (Over the details' description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 && !self.scrolls.over(m) {
+        if wheel != 0.0 && !self.windows.scrolls.over(m) {
             let side = [ShopSide::Merchant, ShopSide::Player].into_iter().find(|sd| l.lists[sd.idx()].contains(m)).unwrap_or(side);
             self.shop.side = Some(side);
             let sel = &mut self.shop.lists[side.idx()].sel;
@@ -932,7 +932,7 @@ impl Game {
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
             let panel = Rect::new(f.x, f.y, width + 10.0, hint_top - 4.0 - f.y);
-            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
+            self.windows.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
         }
         if let Some((text, ok, t)) = &self.shop.msg {
             let age = (get_time() - t) as f32;

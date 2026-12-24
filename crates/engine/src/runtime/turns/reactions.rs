@@ -139,7 +139,7 @@ impl Game {
     /// Whether the player decides `who`'s reactions (when asked at all): the hero, or a party member the player plays
     /// (0.44; not a summoned creature, nor one whose turns autoplay's `turn ai NAME on` gave to the AI, the hero's too).
     fn players_reactor(&self, who: Who) -> bool {
-        (who == Who::HERO && !self.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
+        (who == Who::HERO && !self.turns.hero_ai) || self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side == super::Side::Party && !f.ai) && self.who_index(who).is_some_and(|i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.ai))
     }
 
     /// `who` can react now: its reaction unused, standing, able to act.
@@ -443,9 +443,9 @@ impl Game {
     pub(super) fn smite_spell_rest(&mut self, who: Who, target: Who, id: &str, slot: u32) {
         let Some(d) = self.project.db.spell(id).cloned() else { return };
         // (Its damage came with the hit; a `Repeat`'s burning still reads it, Searing Smite.)
-        self.smite_rest = true;
+        self.resolving.smite_rest = true;
         self.resolve_spell(who, &d, slot, &[target], None);
-        self.smite_rest = false;
+        self.resolving.smite_rest = false;
     }
 
     /// The counterspell `who` can cast now: its id and lowest slot.
@@ -496,9 +496,9 @@ impl Game {
         // (SRD 5.2.1: the caster makes a Constitution save against the counterspeller's DC; on a
         // failure the spell dissipates and its slot isn't spent.)
         let dc = self.spell_dc(w);
-        self.magic_save = true;
+        self.resolving.magic_save = true;
         let saved = self.who_check(caster, "con", dc, true).is_some_and(|r| r.success == Some(true));
-        self.magic_save = false;
+        self.resolving.magic_save = false;
         let stopped = !saved;
         let name = self.who_name(caster);
         let spell = crate::lang::tr(&d.name).to_string();

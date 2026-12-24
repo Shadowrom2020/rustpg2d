@@ -135,7 +135,7 @@ impl Game {
             return a;
         }
         // A gathering stroke (felling, mining) plays over the swing it came with.
-        if let Some(s) = self.stroke.as_ref().filter(|s| s.by.is_none()) {
+        if let Some(s) = self.gathering.stroke.as_ref().filter(|s| s.by.is_none()) {
             return s.anim();
         }
         let e = &self.loaded.entities.hero;
@@ -185,7 +185,7 @@ impl Game {
         }
         let e = &self.loaded.entities[i];
         // (A member walked alone gathering: its stroke, 0.44.)
-        if let Some(s) = self.stroke.as_ref().filter(|s| s.by == Some(e.uid)) {
+        if let Some(s) = self.gathering.stroke.as_ref().filter(|s| s.by == Some(e.uid)) {
             return s.anim();
         }
         // (A character strikes only in fights: the whole clip.)
@@ -249,7 +249,7 @@ impl Game {
             Some(p) => gear.on_furniture(db, p),
             None => gear,
         };
-        let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &seated(self.player_gear(), self.seat.as_ref().map(|s| s.pose)))).into_iter().collect();
+        let mut out: Vec<String> = self.player_appearance().and_then(|a| line("player", &a, &seated(self.player_gear(), self.furniture.seat.as_ref().map(|s| s.pose)))).into_iter().collect();
         let ts = self.ts();
         for (i, e) in self.loaded.entities.iter().enumerate() {
             if e.active && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(self.player().pos) < 8.0 * ts {

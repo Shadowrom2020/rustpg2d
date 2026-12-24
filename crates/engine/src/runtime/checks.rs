@@ -225,14 +225,14 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("In a fight: use the action bar").into_owned());
             return;
         }
-        if self.runner.busy() {
+        if self.events.runner.busy() {
             return;
         }
         let total = self.actor_roll_check("perception").map_or(0, |r| r.total);
         self.world.last_search = Some(total);
         self.world.advance_hours(1.0 / 60.0);
         let (ts, at) = (self.ts(), self.walked_body().pos);
-        let mut zones: Vec<u32> = self.zones_inside.iter().copied().collect();
+        let mut zones: Vec<u32> = self.events.zones_inside.iter().copied().collect();
         zones.sort();
         let near: Vec<u32> = self
             .loaded

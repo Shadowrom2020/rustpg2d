@@ -321,7 +321,7 @@ impl Game {
     /// `+Ns`: the seconds the rounds' ends gave the world outside it that it hasn't played yet.
     pub(super) fn clock_status(&self) -> String {
         let secs = (self.world.hour as f64 * 3600.0).round() as u64;
-        let owed = if self.fight.is_some() { format!("+{:.1}s", self.round_clock.owed) } else { String::new() };
+        let owed = if self.fight.is_some() { format!("+{:.1}s", self.turns.clock.owed) } else { String::new() };
         format!("{}:{:02}:{:02}:{:02}{owed}", self.world.day, secs / 3600, secs / 60 % 60, secs % 60)
     }
 

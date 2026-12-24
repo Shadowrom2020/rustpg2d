@@ -78,11 +78,11 @@ impl Game {
     /// game, the action runner or a script), when the project shows them.
     pub(super) fn show_new_rolls(&mut self) {
         let count = self.world.roll_count;
-        if count == self.rolls_shown {
+        if count == self.seen.rolls {
             return;
         }
-        let new = (count.saturating_sub(self.rolls_shown) as usize).min(self.world.rolls.len());
-        self.rolls_shown = count;
+        let new = (count.saturating_sub(self.seen.rolls) as usize).min(self.world.rolls.len());
+        self.seen.rolls = count;
         // (In a fight the fight's log shows every roll.)
         if !self.project.config.rules.show_checks || self.fight.is_some() {
             return;

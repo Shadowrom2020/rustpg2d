@@ -291,8 +291,8 @@ impl Game {
     pub(super) fn update_world_map(&mut self, dt: f32) -> bool {
         if !self.worldmap.open {
             let can_open = !self.on_title()
-                && !self.runner.busy()
-                && matches!(self.fade, super::Fade::None)
+                && !self.events.runner.busy()
+                && matches!(self.map_change.fade, super::Fade::None)
                 && !self.screen_says(Rule::KeepsKeys)
                 && self.game_over.is_none()
                 && !self.aiming();

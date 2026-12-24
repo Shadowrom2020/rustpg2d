@@ -146,7 +146,7 @@ impl Game {
         let who = c.current().who;
         // (The mode chosen for it, `SpellPart::Mode`: its parts as cast in it; once cast, the next spell starts at
         // the first.)
-        let mode = self.cast_mode;
+        let mode = self.resolving.mode;
         let mut d = self.project.db.spell(id).map(|d| d.in_mode(mode)).ok_or("No such spell")?;
         // (Used again without a slot, `SpellPart::Again`: its row's slot 0; the dice of the slot it was cast with.)
         let again = if d.level > 0 && slot == 0 && !scroll { self.again_slot(who, id) } else { None };
@@ -262,7 +262,7 @@ impl Game {
         // area's middle is.)
         let attack = d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. }));
         // (The impact shows when the bolt gets there: this one, or a spell attack's below.)
-        let shots = self.projectiles.len();
+        let shots = self.effects.projectiles.len();
         if let (Some(p), false) = (&d.visual.projectile, attack) {
             let (hand, _) = self.body_points(who, false);
             let to = match targets.first().filter(|t| d.area.is_none() && **t != who) {
@@ -285,7 +285,7 @@ impl Game {
             self.resolve_spell(who, &d, slot, &targets, Some(point));
         }
         self.spell_impact_from(&d, feet_spot(point, ts), shots);
-        self.cast_mode = 0;
+        self.resolving.mode = 0;
         Ok(())
     }
 
@@ -323,13 +323,13 @@ impl Game {
     /// concentration, nothing that acts once).
     pub(in crate::runtime) fn spell_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
         // (A caster of several classes: the ability of the class the spell is prepared for.)
-        let set = self.cast_ability.get().is_none();
+        let set = self.resolving.ability.get().is_none();
         if set {
-            self.cast_ability.set(self.spell_class_ability(caster, &d.id));
+            self.resolving.ability.set(self.spell_class_ability(caster, &d.id));
         }
         self.spell_parts_on(caster, d, slot, targets, point, again);
         if set {
-            self.cast_ability.set(None);
+            self.resolving.ability.set(None);
         }
     }
 
@@ -448,8 +448,8 @@ impl Game {
                     continue;
                 }
                 // (What the save is against: Brave, Fey Ancestry, Gnome Cunning.)
-                self.save_against = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, .. } = p { Some(*condition) } else { None });
-                self.magic_save = !d.id.starts_with("action:");
+                self.resolving.save_against = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, .. } = p { Some(*condition) } else { None });
+                self.resolving.magic_save = !d.id.starts_with("action:");
                 if sleep && self.sleepless(t) {
                     saved = true;
                     save_text = crate::lang::tr_ui("doesn't sleep").into_owned();
@@ -459,8 +459,8 @@ impl Game {
                     let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
                     save_text = format!("{} {}/{dc}{cover_text} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total + cover.ac_bonus() as i64), crate::lang::tr_ui(if saved { "saved" } else { "failed" }));
                 }
-                self.save_against = None;
-                self.magic_save = false;
+                self.resolving.save_against = None;
+                self.resolving.magic_save = false;
                 landed = !saved;
             }
             // (Vampiric Touch: half the attack's damage back to the caster.)
@@ -492,7 +492,7 @@ impl Game {
                     continue;
                 }
                 match part {
-                    SpellPart::Damage { .. } if self.smite_rest => {}
+                    SpellPart::Damage { .. } if self.resolving.smite_rest => {}
                     SpellPart::Damage { by_level, damage_type } if attack.is_none() && !weapon => {
                         let full = match shared.get(k).copied().flatten() {
                             Some(n) => n,
@@ -799,7 +799,7 @@ impl Game {
                     let key = self.who_key(caster);
                     let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5), rhai::Dynamic::from(slot as i64)];
                     let actions = self.scripts.call_args(&mut self.world, function, args, None);
-                    self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                    self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
                 }
                 _ => {}
             }
@@ -884,9 +884,9 @@ impl Game {
             let ok = if r.then == Some(Condition::Unconscious) && self.sleepless(who) {
                 true
             } else {
-                self.magic_save = true;
+                self.resolving.magic_save = true;
                 let rec = self.who_check(who, &r.ability, r.dc, true);
-                self.magic_save = false;
+                self.resolving.magic_save = false;
                 rec.is_some_and(|x| x.success == Some(true))
             };
             let woken = format!("{wake}{source}");
@@ -940,7 +940,7 @@ impl Game {
         let ts = self.ts();
         let p = self.player().pos;
         let locked = |i: &usize| self.loaded.entities[*i].active && self.active_lock(*i).is_some();
-        let chosen = self.knock_target.and_then(|uid| self.uid_index(uid)).filter(locked);
+        let chosen = self.locks.knock_target.and_then(|uid| self.uid_index(uid)).filter(locked);
         let near = chosen.or_else(|| {
             (0..self.loaded.entities.len()).filter(locked).min_by(|a, b| {
                 let (da, db) = (self.loaded.entities[*a].body.pos.distance(p), self.loaded.entities[*b].body.pos.distance(p));
@@ -1080,9 +1080,9 @@ impl Game {
                 return Some(Ok(()));
             }
         }
-        self.casting_item = Some(cast.clone());
+        self.resolving.item = Some(cast.clone());
         let r = self.cast_spell_in_fight(id, cast.slot, at, true);
-        self.casting_item = None;
+        self.resolving.item = None;
         if let Err(e) = r {
             return Some(Err(e));
         }
@@ -1237,7 +1237,7 @@ impl Game {
     pub(super) fn buff_save_mode(&self, who: Who, what: &str) -> Mode {
         let haste = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Haste));
         // (A save against poison: Antitoxin, Protection from Poison, a dwarf's resilience.)
-        let poison = if self.poison_save { self.poison_save_mode(who) } else { Mode::Normal };
+        let poison = if self.resolving.poison_save { self.poison_save_mode(who) } else { Mode::Normal };
         if haste && (what.eq_ignore_ascii_case("dex") || what.eq_ignore_ascii_case("save:dex")) {
             Mode::Advantage
         } else {
@@ -1334,8 +1334,8 @@ impl Game {
                 self.occupy(i);
             }
         }
-        self.effects.push((old - vec2(0.0, ts * 0.4), 0.0));
-        self.effects.push((new - vec2(0.0, ts * 0.4), 0.0));
+        self.effects.puffs.push((old - vec2(0.0, ts * 0.4), 0.0));
+        self.effects.puffs.push((new - vec2(0.0, ts * 0.4), 0.0));
         if self.fight.is_some() {
             self.fight_log(format!("{name} {} {},{}", crate::lang::tr_ui("teleports to"), t.0, t.1));
         }
@@ -1535,7 +1535,7 @@ impl Game {
         if let Some(sc) = self.monster_casting(who) {
             return sc.ability;
         }
-        if let Some(a) = self.cast_ability.get() {
+        if let Some(a) = self.resolving.ability.get() {
             return a;
         }
         self.spellcasting(who).map_or(Ability::Int, |(_, sc, _)| sc.ability)

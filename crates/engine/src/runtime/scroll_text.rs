@@ -51,27 +51,27 @@ impl Game {
                 lines.push((l, heading));
             }
         }
-        self.scroll = Some(ScrollText { lines, speed: if speed > 0.0 { speed } else { 40.0 }, bg: Color::from_rgba(bg[0], bg[1], bg[2], bg[3]), y: 0.0 });
+        self.windows.scroll = Some(ScrollText { lines, speed: if speed > 0.0 { speed } else { 40.0 }, bg: Color::from_rgba(bg[0], bg[1], bg[2], bg[3]), y: 0.0 });
     }
 
     pub(super) fn scroll_open(&self) -> bool {
-        self.scroll.is_some()
+        self.windows.scroll.is_some()
     }
 
     /// Rolls it on; true while it is open (it pauses the game).
     pub(super) fn update_scroll_text(&mut self, dt: f32) -> bool {
-        let Some(s) = &mut self.scroll else { return false };
+        let Some(s) = &mut self.windows.scroll else { return false };
         // Holding confirm speeds it up; cancel skips it.
         let fast = input::act_down(Act::Confirm);
         s.y += s.speed * dt * if fast { 4.0 } else { 1.0 };
         if s.y > s.height() + screen_height() || input::act_pressed(Act::Cancel) {
-            self.scroll = None;
+            self.windows.scroll = None;
         }
         true
     }
 
     pub(super) fn draw_scroll_text(&self) {
-        let Some(s) = &self.scroll else { return };
+        let Some(s) = &self.windows.scroll else { return };
         let _font = role(Role::Dialog);
         let (sw, sh) = (screen_width(), screen_height());
         draw_rectangle(0.0, 0.0, sw, sh, s.bg);
@@ -90,7 +90,7 @@ impl Game {
 
     /// For `status()`: `-`, or how far it rolled `rolled/height` (pixels).
     pub(super) fn scroll_status(&self) -> String {
-        match &self.scroll {
+        match &self.windows.scroll {
             None => "-".into(),
             Some(s) => format!("{:.0}/{:.0}", s.y, s.height() + screen_height()),
         }

@@ -21,18 +21,18 @@ pub(super) enum AfterThumb {
 
 impl Game {
     pub(super) fn request_thumbnail(&mut self, slot: &str) {
-        self.thumb_request = Some(slot.to_string());
+        self.saving.thumb_request = Some(slot.to_string());
     }
 
     /// Called while drawing, after the world and before the HUD: writes the requested thumbnail.
     pub(super) fn capture_thumbnail(&mut self) {
-        let Some(slot) = self.thumb_request.take() else { return };
+        let Some(slot) = self.saving.thumb_request.take() else { return };
         let mut watch = crate::perf::Watch::start();
         let shot = get_screen_data();
         watch.step("save", "screen_read", &format!("slot={slot} size={}x{}", shot.width, shot.height));
         // (Made small, encoded and written beside the frame.)
         let path = self.project.saves_dir().join(format!("{slot}.png"));
-        self.writer.send(super::writer::Job::Thumbnail { path, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
+        self.saving.writer.send(super::writer::Job::Thumbnail { path, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
         watch.step("save", "thumbnail_handed", &format!("slot={slot}"));
     }
 
@@ -40,7 +40,7 @@ impl Game {
     /// read-back of a program sets up the memory it is read into (10 ms of the first save's
     /// frame, the later ones took 1.5 ms).
     pub(super) fn warm_read_back(&mut self) {
-        if std::mem::replace(&mut self.read_back_ready, true) {
+        if std::mem::replace(&mut self.saving.read_back_ready, true) {
             return;
         }
         let watch = crate::perf::Watch::start();
@@ -50,10 +50,10 @@ impl Game {
 
     /// Runs what waited for the thumbnail (once it is written).
     pub(super) fn after_thumbnail(&mut self) {
-        if self.thumb_request.is_some() {
+        if self.saving.thumb_request.is_some() {
             return;
         }
-        if let Some(AfterThumb::ToTitle(slot)) = self.after_thumb.take() {
+        if let Some(AfterThumb::ToTitle(slot)) = self.saving.after_thumb.take() {
             self.quit_to_title();
             self.ui.toast(format!("Saved \"{}\"", super::menu::display_name(&slot)));
         }

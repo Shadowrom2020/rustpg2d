@@ -89,7 +89,7 @@ impl Game {
 
     /// Whether the event on the way still runs: its actions, a dialog, a shop, a window it opened.
     pub(super) fn road_event_busy(&self) -> bool {
-        self.runner.busy() || self.modal() || self.screen_says(Rule::RoadWaits)
+        self.events.runner.busy() || self.modal() || self.screen_says(Rule::RoadWaits)
     }
 
     /// The event on the way ended: the journey goes on.
@@ -210,7 +210,7 @@ impl Game {
         if e.once {
             self.world.fired.insert(key);
         }
-        self.runner.push(&actions, &ctx);
+        self.events.runner.push(&actions, &ctx);
         self.roadside.event = Some(e.id.clone());
         true
     }
@@ -237,7 +237,7 @@ impl Game {
         if let Some(jj) = &mut self.world.journey {
             jj.fight = Some(fight);
         }
-        self.travel = None;
+        self.windows.travel = None;
         self.ui.toast(crate::lang::tr_ui("An encounter on the way!").into_owned());
         self.transition(&terrain.battle_map, Arrival::Spawn(terrain.spawn));
         true
@@ -294,8 +294,8 @@ impl Game {
         for (def, t) in group.iter().zip(tiles) {
             let pos = self.tile_spot(t);
             let facing = Facing::from_vec((hero.0 - t.0) as f32, (hero.1 - t.1) as f32).unwrap_or(Facing::Down);
-            let uid = self.next_spawn_uid;
-            self.next_spawn_uid += 1;
+            let uid = self.spawning.next_uid;
+            self.spawning.next_uid += 1;
             let mut e = self.new_rt_entity(EntityKind::Character, def, uid, "", pos, facing, true);
             e.spawned_by = Some(ROAD_FOES);
             e.hostile = true;
@@ -334,7 +334,7 @@ impl Game {
             self.roadside.start_fight = false;
             return;
         }
-        if !matches!(self.fade, super::Fade::None) {
+        if !matches!(self.map_change.fade, super::Fade::None) {
             return;
         }
         if std::mem::take(&mut self.roadside.start_fight) && self.fight.is_none() {
@@ -355,7 +355,7 @@ impl Game {
         }
         f.clear = true;
         f.group.clear();
-        self.autosave_pending = true;
+        self.saving.autosave_pending = true;
         if self.road_way_out().is_some() {
             self.ui.toast(crate::lang::tr_ui("The way is clear: leave the battlefield to travel on.").into_owned());
         } else {

@@ -139,7 +139,7 @@ impl Game {
         if self.on_title() {
             return None;
         }
-        let mut held = self.held_room.borrow_mut();
+        let mut held = self.view.held_room.borrow_mut();
         let key = (self.loaded.map.name.clone(), self.loaded.rooms.key);
         if held.0 != key {
             *held = (key, None);

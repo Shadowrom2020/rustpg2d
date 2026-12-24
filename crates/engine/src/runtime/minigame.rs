@@ -82,7 +82,7 @@ fn seed() -> u32 {
 
 impl Game {
     pub(super) fn minigame_open(&self) -> bool {
-        self.minigame.is_some()
+        self.windows.minigame.is_some()
     }
 
     /// Casts the line at fishing spot `zone`.
@@ -94,13 +94,13 @@ impl Game {
         let Kind::Fishing(f) = &mut m.game;
         f.phase = FishPhase::Wait(wait);
         f.pull = pull;
-        self.minigame = Some(m);
+        self.windows.minigame = Some(m);
         self.walked_body_mut().moving = false;
     }
 
     /// Runs the open minigame. Returns true while one is open (the world is paused).
     pub(super) fn update_minigame(&mut self, dt: f32) -> bool {
-        let Some(mut m) = self.minigame.take() else { return false };
+        let Some(mut m) = self.windows.minigame.take() else { return false };
         if let Some((won, t, msg)) = &mut m.done {
             *t += dt;
             if *t >= RESULT_TIME {
@@ -108,7 +108,7 @@ impl Game {
                 self.finish_minigame(m.game, won, msg);
                 return true;
             }
-            self.minigame = Some(m);
+            self.windows.minigame = Some(m);
             return true;
         }
         let press = input::any_act_pressed(&[Act::Confirm, Act::Attack]);
@@ -118,7 +118,7 @@ impl Game {
                 Kind::Fishing(_) => "You reel in the line.",
             };
             m.done = Some((false, RESULT_TIME, msg.into()));
-            self.minigame = Some(m);
+            self.windows.minigame = Some(m);
             return true;
         }
         let mut sound: Option<String> = None;
@@ -175,7 +175,7 @@ impl Game {
         if let Some(s) = sound {
             self.audio.play(&s);
         }
-        self.minigame = Some(m);
+        self.windows.minigame = Some(m);
         true
     }
 
@@ -218,7 +218,7 @@ impl Game {
     /// For `status()`: "fishing:wait|bite|reel(t=,p=)" /
     /// "...:done(won)", "-" without one.
     pub(super) fn minigame_status(&self) -> String {
-        let Some(m) = &self.minigame else { return "-".into() };
+        let Some(m) = &self.windows.minigame else { return "-".into() };
         let what = match &m.game {
             Kind::Fishing(f) => match f.phase {
                 FishPhase::Wait(_) => "fishing:wait".into(),
@@ -236,7 +236,7 @@ impl Game {
     /// "reel_low" (tension below 0.6).
     pub fn minigame_probe(&self, what: &str) -> bool {
         let _in = self.put_in_place();
-        let Some(m) = self.minigame.as_ref().filter(|m| m.done.is_none()) else { return false };
+        let Some(m) = self.windows.minigame.as_ref().filter(|m| m.done.is_none()) else { return false };
         match (&m.game, what) {
             (Kind::Fishing(f), "bite") => matches!(f.phase, FishPhase::Bite(_)),
             (Kind::Fishing(f), "reel_low") => f.phase == FishPhase::Reel && f.tension < 0.6,
@@ -245,7 +245,7 @@ impl Game {
     }
 
     pub(super) fn draw_minigame(&self) {
-        let Some(m) = &self.minigame else { return };
+        let Some(m) = &self.windows.minigame else { return };
         let (sw, sh) = (screen_width(), screen_height());
         match &m.game {
             Kind::Fishing(f) => {
@@ -319,7 +319,7 @@ impl Game {
     /// walked alone) has the rod it needs.
     pub(super) fn try_fish(&mut self) {
         let Some((zone, rod, bobber)) = self.fishing_target() else { return };
-        if self.ui.dialog_open() || self.runner.busy() {
+        if self.ui.dialog_open() || self.events.runner.busy() {
             return; // a zone trigger had something to say first
         }
         // (A member walked alone: its own rod, in its hand's Tool slot or put there from its bag.)
@@ -383,10 +383,10 @@ impl Game {
     /// gathering stroke.
     pub(super) fn player_tool_in_use(&self) -> Option<String> {
         // (A gathering stroke: the axe or the pick it strikes with.)
-        if let Some(s) = self.stroke.as_ref().filter(|s| !s.item.is_empty() && s.by.is_none()) {
+        if let Some(s) = self.gathering.stroke.as_ref().filter(|s| !s.item.is_empty() && s.by.is_none()) {
             return Some(s.item.clone());
         }
-        let fishing = matches!(self.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));
+        let fishing = matches!(self.windows.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));
         fishing.then(|| self.world.hero.equipment.tool.as_ref().map(|t| t.item.clone())).flatten()
     }
 

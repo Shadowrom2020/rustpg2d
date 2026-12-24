@@ -126,10 +126,10 @@ impl Game {
     /// isn't placed furniture, or when the answer was *Use* (the ordinary interaction follows).
     pub(super) fn ask_furniture(&mut self, i: usize) -> bool {
         let uid = self.loaded.entities[i].uid;
-        if !Self::is_placed_furniture(uid) || self.furniture_use.take() == Some(uid) {
+        if !Self::is_placed_furniture(uid) || self.furniture.used.take() == Some(uid) {
             return false;
         }
-        if self.runner.busy() || self.ui.dialog_open() {
+        if self.events.runner.busy() || self.ui.dialog_open() {
             return true;
         }
         let Some(d) = self.project.db.prop(&self.loaded.entities[i].def) else { return false };
@@ -140,26 +140,26 @@ impl Game {
             Action::Choice { speaker: String::new(), text: ui(&format!("Pick up the {}?", d.name)), options: vec![ui("Pick up"), ui("Leave it")], var: FURNITURE_ANSWER.into(), shown_if: Vec::new() }
         };
         self.world.set_var(FURNITURE_ANSWER, -1);
-        self.runner.push(&[ask], &ActionCtx { owner: Some(uid), ..Default::default() });
-        self.furniture_ask = Some(FurnitureAsk { uid, usable });
+        self.events.runner.push(&[ask], &ActionCtx { owner: Some(uid), ..Default::default() });
+        self.furniture.ask = Some(FurnitureAsk { uid, usable });
         true
     }
 
     /// Acts on the furniture question once it is answered.
     pub(super) fn furniture_answered(&mut self) {
-        let Some(ask) = self.furniture_ask else { return };
-        if self.runner.busy() || self.ui.dialog_open() {
+        let Some(ask) = self.furniture.ask else { return };
+        if self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
-        self.furniture_ask = None;
+        self.furniture.ask = None;
         let answer = self.world.var(FURNITURE_ANSWER);
         self.world.vars.remove(FURNITURE_ANSWER);
         let Some(i) = self.loaded.entities.iter().position(|e| e.active && e.uid == ask.uid) else { return };
         match (ask.usable, answer) {
             (true, 0) => {
-                self.furniture_use = Some(ask.uid);
+                self.furniture.used = Some(ask.uid);
                 self.interact_entity(i);
-                self.furniture_use = None;
+                self.furniture.used = None;
             }
             (true, 1) | (false, 0) => self.pick_up_furniture(i),
             _ => {}
@@ -174,7 +174,7 @@ impl Game {
             self.ui.toast("Empty it first.".into());
             return;
         }
-        if self.seat.as_ref().is_some_and(|s| s.uid == uid) || self.furniture_taken(uid) {
+        if self.furniture.seat.as_ref().is_some_and(|s| s.uid == uid) || self.furniture_taken(uid) {
             self.ui.toast("Someone is using it.".into());
             return;
         }

@@ -3,6 +3,27 @@
 
 use super::*;
 
+/// Saving and loading as they go on: the slot, a save that waits, the writer and the thumbnails.
+#[derive(Default)]
+pub(super) struct Saving {
+    /// Save slot the current game was last saved to / loaded from ("Save and quit" uses it).
+    pub(super) slot: Option<String>,
+    /// Set while a saved game is being loaded (see `enter_map`).
+    pub(super) resuming: bool,
+    /// An autosave is due (after a map change, or `Autosave`): written once no event runs.
+    pub(super) autosave_pending: bool,
+    /// A save asked for while a loaded game's map wasn't entered yet (the fade after loading):
+    /// its slot, written as soon as the map is entered (`write_save`, `finish_transition`).
+    pub(super) waiting: Option<String>,
+    /// Save games, their thumbnails and photos written beside the frame (`writer.rs`).
+    pub(super) writer: super::writer::Writer,
+    /// A save waits for its thumbnail (captured while drawing), and what waits for that.
+    pub(super) thumb_request: Option<String>,
+    pub(super) after_thumb: Option<super::thumbs::AfterThumb>,
+    /// The screen was read back once (`thumbs.rs`, [`Game::warm_read_back`]).
+    pub(super) read_back_ready: bool,
+}
+
 /// Save slot of the autosaves (after map changes and the `Autosave` action).
 pub(super) const AUTOSAVE: &str = "autosave";
 
@@ -88,7 +109,7 @@ impl Game {
         self.persist_patrols();
         self.world.current_map = self.loaded.map.name.clone();
         // On furniture, the spot it was used from (the furniture itself is solid).
-        let pos = self.seat.as_ref().map_or(self.player().pos, |s| s.back);
+        let pos = self.furniture.seat.as_ref().map_or(self.player().pos, |s| s.back);
         self.world.player_pos = (pos.x, pos.y);
         self.world.player_facing = self.player().facing;
         self.sync_spawners();
@@ -101,9 +122,9 @@ impl Game {
     pub fn save_game(&mut self, slot: &str) -> Result<()> {
         let _in = self.put_in_place();
         self.save_beside(slot)?;
-        self.writer.wait();
+        self.saving.writer.wait();
         let mut failed = None;
-        for done in self.writer.finished() {
+        for done in self.saving.writer.finished() {
             match done {
                 writer::Done::Failed(e) => failed = Some(e),
                 other => self.writer_said(other),
@@ -116,7 +137,7 @@ impl Game {
     /// player's saves do (quick save, the menu's, *Save and quit*).
     pub(super) fn save_beside(&mut self, slot: &str) -> Result<()> {
         self.write_save(slot)?;
-        self.slot = Some(slot.to_string());
+        self.saving.slot = Some(slot.to_string());
         Ok(())
     }
 
@@ -131,7 +152,7 @@ impl Game {
     /// it waits for that and is written then (`write_waiting_save`).
     fn write_save(&mut self, slot: &str) -> Result<()> {
         // (An event on the way too, to its last dialog: it isn't saved.)
-        if self.runner.busy() || self.road_event_running() {
+        if self.events.runner.busy() || self.road_event_running() {
             return Err(anyhow!("can't save during an event"));
         }
         // (Fights aren't saved: the save waits for the end of the fight.)
@@ -139,7 +160,7 @@ impl Game {
             return Err(anyhow!("can't save during a fight"));
         }
         if self.map_not_entered() {
-            self.save_waiting = Some(slot.to_string());
+            self.saving.waiting = Some(slot.to_string());
             return Ok(());
         }
         self.sync_world();
@@ -152,7 +173,7 @@ impl Game {
         let ron = self.world.to_ron()?;
         watch.step("save", "serialise", &format!("slot={slot} bytes={}", ron.len()));
         // (Written whole beside the frame, in order with its thumbnail; a failure is said when known.)
-        self.writer.send(writer::Job::File { path: dir.join(format!("{slot}.ron")), bytes: ron.into_bytes(), what: format!("the save {slot}") });
+        self.saving.writer.send(writer::Job::File { path: dir.join(format!("{slot}.ron")), bytes: ron.into_bytes(), what: format!("the save {slot}") });
         watch.step("save", "handed", &format!("slot={slot}"));
         self.request_thumbnail(slot);
         Ok(())
@@ -161,12 +182,12 @@ impl Game {
     /// The slot of a save asked for while a loaded game's map isn't entered yet: written as
     /// soon as it is (`None` when no save waits).
     pub fn save_waiting(&self) -> Option<&str> {
-        self.save_waiting.as_deref()
+        self.saving.waiting.as_deref()
     }
 
     /// Writes the save asked for while a loaded game's map wasn't entered yet, now that it is.
     pub(super) fn write_waiting_save(&mut self) {
-        let Some(slot) = self.save_waiting.take() else { return };
+        let Some(slot) = self.saving.waiting.take() else { return };
         if let Err(e) = self.write_save(&slot) {
             crate::say!(Game, "the save {slot} asked for while loading failed: {e:#}");
             self.ui.toast(format!("Save failed: {e}"));
@@ -176,7 +197,7 @@ impl Game {
     /// Takes what the writer finished: a save that could not be written is said (a toast and
     /// the log), a photo's place is kept for its line.
     pub(super) fn writer_news(&mut self) {
-        for done in self.writer.finished() {
+        for done in self.saving.writer.finished() {
             self.writer_said(done);
         }
     }
@@ -194,21 +215,21 @@ impl Game {
     /// flight; dropping the game does too).
     pub fn finish_writes(&mut self) {
         let _in = self.put_in_place();
-        self.writer.wait();
+        self.saving.writer.wait();
         self.writer_news();
     }
 
     /// Writes a due autosave once the game is calm: no event, cut-scene, dialog, fade or
     /// defeat in progress.
     pub(super) fn update_autosave(&mut self) {
-        if !self.autosave_pending || self.fight.is_some() || self.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.fade, Fade::None) || self.on_title() || self.cutscene_active() {
+        if !self.saving.autosave_pending || self.fight.is_some() || self.events.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.map_change.fade, Fade::None) || self.on_title() || self.cutscene_active() {
             return;
         }
         // (A fight on the way won: it is saved once the way is clear, one autosave for both.)
         if self.road_fight_unsettled() {
             return;
         }
-        self.autosave_pending = false;
+        self.saving.autosave_pending = false;
         match self.write_save(AUTOSAVE) {
             Ok(()) => self.ui.toast("Autosaved".into()),
             Err(e) => {
@@ -221,8 +242,8 @@ impl Game {
     /// For `status()`: "pending", "saved" (the file exists) or "none".
     pub(super) fn autosave_status(&self) -> &'static str {
         // (What was handed to the writer is on disk first: the answer doesn't hang on its speed.)
-        self.writer.wait();
-        if self.autosave_pending {
+        self.saving.writer.wait();
+        if self.saving.autosave_pending {
             "pending"
         } else if crate::sys::exists(&self.project.saves_dir().join(format!("{AUTOSAVE}.ron"))) {
             "saved"
@@ -251,40 +272,40 @@ impl Game {
         let world = WorldState::from_ron(&s)?;
         // The save's map first: if it can't be read, the running game stays as it is.
         let fresh = self.project.load_map(&world.current_map).with_context(|| format!("loading the save's map '{}'", world.current_map))?;
-        self.slot = Some(slot.to_string());
-        self.ui_hidden = false;
+        self.saving.slot = Some(slot.to_string());
+        self.hud.hidden = false;
         self.reset_cutscene();
         let map = world.current_map.clone();
         let pos = vec2(world.player_pos.0, world.player_pos.1);
         self.adopt_world(world);
-        self.runner.clear();
+        self.events.runner.clear();
         // Events queued for the game left (a new game's map enter, its intro) don't run on the
         // loaded one: entering the save's map queues its own.
-        self.pending_events.clear();
+        self.events.pending.clear();
         self.reset_common_events();
         self.reset_roadside();
         self.reset_camera();
-        self.scroll = None;
-        self.travel = None;
+        self.windows.scroll = None;
+        self.windows.travel = None;
         self.ui = Ui::default();
         self.inv = Default::default();
         // (A chasm's menu, a leap, a climb of the game left: the save's own come with its world.)
         self.chasms = Default::default();
         self.game_over = None;
-        self.autosave_pending = false;
-        self.clock_seen = None;
+        self.saving.autosave_pending = false;
+        self.seen.clock = None;
         self.combat.reset();
         self.loaded.entities.hero.invuln = 0.0;
         // Rebuild the map from scratch so entity states from the save apply.
-        self.cache.clear();
-        self.cache.push_back(fresh);
+        self.map_change.cache.clear();
+        self.map_change.cache.push_back(fresh);
         self.loaded.map.name.clear();
-        self.resuming = true;
+        self.saving.resuming = true;
         // Loading wins over a fade-out or a "leave them behind?" question already running.
-        self.leaving = None;
-        self.leave_hold = 0.0;
+        self.party.leaving = None;
+        self.party.leave_hold = 0.0;
         self.start_arrival(&map, &Arrival::Pos(pos));
-        self.fade = Fade::Out { t: 0.0, map, arrival: Arrival::Pos(pos) };
+        self.map_change.fade = Fade::Out { t: 0.0, map, arrival: Arrival::Pos(pos) };
         self.ui.toast("Game loaded".into());
         if self.hooked("load") {
             self.hook("load", crate::hooks::map([("slot", slot.into())]));

@@ -367,7 +367,7 @@ impl Game {
             y = wrapped(&f, x, y, w, 17.0, skin::dim(), room(y, 17.0).min(2)) + 2.0;
         }
         if !g.description.is_empty() {
-            scrolled(&self.scrolls, "god", &crate::lang::tr(&g.description), x, y + 8.0, w, 16.0, skin::normal(), room(y + 8.0, 16.0).min(9));
+            scrolled(&self.windows.scrolls, "god", &crate::lang::tr(&g.description), x, y + 8.0, w, 16.0, skin::normal(), room(y + 8.0, 16.0).min(9));
         }
     }
 
@@ -523,7 +523,7 @@ impl Game {
             // (Its own traits: a lineage's show with the lineage, on the abilities page.)
             let traits: Vec<String> = r.traits.iter().filter(|t| !t.name.is_empty() && t.id != "darkvision" && t.choice.is_empty()).map(|t| crate::lang::tr(&t.name)).collect();
             let text = if traits.is_empty() { crate::lang::tr(&r.description) } else { traits.join(", ") };
-            scrolled(&self.scrolls, "species", &text, pr.x, y, pr.w, 17.0, skin::dim(), room(y, 17.0).min(4));
+            scrolled(&self.windows.scrolls, "species", &text, pr.x, y, pr.w, 17.0, skin::dim(), room(y, 17.0).min(4));
         }
     }
 
@@ -572,7 +572,7 @@ impl Game {
                 break;
             }
             y = wrapped(&crate::lang::tr(&f.name), x, y, w, 17.0, skin::normal(), 1);
-            y = scrolled(&self.scrolls, boxed, &super::levelup::told(f.text_only, crate::lang::tr(&f.text)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 6.0;
+            y = scrolled(&self.windows.scrolls, boxed, &super::levelup::told(f.text_only, crate::lang::tr(&f.text)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 6.0;
         }
     }
 
@@ -595,7 +595,7 @@ impl Game {
         let text = cl.feature(id).map(|f| super::levelup::told(f.text_only, crate::lang::tr(&f.text))).or_else(|| cl.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.feat_text(id)).unwrap_or_default();
         let y = wrapped(&super::levelup::tr_any(name), x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
         if !text.is_empty() {
-            scrolled(&self.scrolls, "level-option", &text, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8));
+            scrolled(&self.windows.scrolls, "level-option", &text, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8));
         }
     }
 
@@ -743,7 +743,7 @@ impl Game {
                     let heading = option.map_or_else(|| crate::lang::tr(&ch.label), |t| crate::lang::tr(&t.name));
                     y = wrapped(&heading, x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
                     if let Some(t) = option.or_else(|| race.as_ref().and_then(|r| r.traits.iter().find(|t| t.id == ch.id))) {
-                        y = scrolled(&self.scrolls, "trait", &super::levelup::told(t.text_only, crate::lang::tr(&t.description)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8)) + 6.0;
+                        y = scrolled(&self.windows.scrolls, "trait", &super::levelup::told(t.text_only, crate::lang::tr(&t.description)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8)) + 6.0;
                     }
                 }
                 languages(y);
@@ -760,11 +760,11 @@ impl Game {
                 if let Some(b) = bg {
                     y = wrapped(&crate::lang::tr(&b.name), x, y, w, 18.0, skin::highlight(), room(y, 18.0).min(1));
                     if !b.description.is_empty() {
-                        y = scrolled(&self.scrolls, "background", &crate::lang::tr(&b.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 4.0;
+                        y = scrolled(&self.windows.scrolls, "background", &crate::lang::tr(&b.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 4.0;
                     }
                     if let Some(f) = self.project.db.feat(&b.feat) {
                         y = wrapped(&format!("{} {}", crate::lang::tr_ui("Feat:"), crate::lang::tr(&f.name)), x, y, w, 16.0, skin::normal(), room(y, 16.0).min(1));
-                        y = scrolled(&self.scrolls, "background-feat", &crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 4.0;
+                        y = scrolled(&self.windows.scrolls, "background-feat", &crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 4.0;
                     }
                     let profs: Vec<String> = b.proficiencies.iter().map(|id| crate::lang::tr_ui(&abilities::proficiency_name(&abilities::proficiency_id(id))).into_owned()).collect();
                     if !profs.is_empty() {
@@ -827,7 +827,7 @@ impl Game {
             };
             y = wrapped(&format!("{} ({whence})", crate::lang::tr(&f.name)), x, y, w, 18.0, skin::highlight(), 1);
             let boxed = if from == FeatFrom::Background { "feat-background" } else { "feat-species" };
-            y = scrolled(&self.scrolls, boxed, &crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(7)) + 10.0;
+            y = scrolled(&self.windows.scrolls, boxed, &crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(7)) + 10.0;
         }
         // Under the rows: the selected option's text (a spell's).
         let pick = match sel {
@@ -847,7 +847,7 @@ impl Game {
             let name = self.project.db.feat(id.strip_prefix(crate::feats::PICK).unwrap_or("")).map_or_else(|| super::levelup::tr_any(&name), |f| crate::lang::tr(&f.name));
             let yy = wrapped(&name, p.x + 430.0, below, 400.0, 17.0, skin::highlight(), room(below, 17.0).min(1));
             if !text.is_empty() {
-                scrolled(&self.scrolls, "pick", &text, p.x + 430.0, yy, 400.0, 15.0, skin::dim(), room(yy, 15.0).min(8));
+                scrolled(&self.windows.scrolls, "pick", &text, p.x + 430.0, yy, 400.0, 15.0, skin::dim(), room(yy, 15.0).min(8));
             }
         }
     }
@@ -922,7 +922,7 @@ impl Game {
             facts.push(crate::lang::tr_ui("concentration").into_owned());
         }
         y = wrapped(&facts.join(" - "), x, y, w, 16.0, skin::dim(), room(y, 16.0).min(2)) + 6.0;
-        scrolled(&self.scrolls, "creator-spell", &d.description, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(14));
+        scrolled(&self.windows.scrolls, "creator-spell", &d.description, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(14));
     }
 
     /// The store page: the stock on the left (price, how many bought, - / +), the purse, the
@@ -996,7 +996,7 @@ impl Game {
             if !proficient(d) {
                 y = wrapped(&crate::lang::tr_ui("Your class isn't trained with it."), x, y + 2.0, w, 16.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.55, 0.45, 1.0)), room(y + 2.0, 16.0).min(2));
             }
-            y = scrolled(&self.scrolls, "store-item", &d.description, x, y + 4.0, w, 15.0, skin::dim(), room(y + 4.0, 15.0).min(5)) + 10.0;
+            y = scrolled(&self.windows.scrolls, "store-item", &d.description, x, y + 4.0, w, 15.0, skin::dim(), room(y + 4.0, 15.0).min(5)) + 10.0;
         }
         if !c.cart.is_empty() && room(y, 17.0) > 1 {
             y = wrapped(&crate::lang::tr_ui("Bought:"), x, y, w, 17.0, skin::normal(), 1);

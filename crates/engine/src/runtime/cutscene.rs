@@ -67,8 +67,8 @@ impl Game {
         match &mut self.cutscene.playing {
             Some(p) => p.depth += 1,
             None => {
-                self.cutscene.playing = Some(Playing { name: name.to_string(), depth: 1, ui_was_hidden: self.ui_hidden });
-                self.ui_hidden = true;
+                self.cutscene.playing = Some(Playing { name: name.to_string(), depth: 1, ui_was_hidden: self.hud.hidden });
+                self.hud.hidden = true;
                 // Windows and an aim in progress make way for the scene.
                 self.inv.close();
                 self.close_window();
@@ -81,7 +81,7 @@ impl Game {
         let Some(p) = &mut self.cutscene.playing else { return };
         p.depth = p.depth.saturating_sub(1);
         if p.depth == 0 {
-            self.ui_hidden = p.ui_was_hidden;
+            self.hud.hidden = p.ui_was_hidden;
             self.cutscene.playing = None;
             // A scene left dimmed brightens again.
             if self.cutscene.dim_target > 0.0 {
@@ -122,7 +122,7 @@ impl Game {
 
     /// Bars in / out; a cut-scene whose actions were dropped (e.g. by loading) ends.
     pub(super) fn update_cutscene(&mut self, dt: f32) {
-        if self.cutscene.playing.is_some() && !self.runner.busy() {
+        if self.cutscene.playing.is_some() && !self.events.runner.busy() {
             if let Some(p) = &mut self.cutscene.playing {
                 p.depth = 1;
             }

@@ -40,9 +40,9 @@ impl Game {
         // The saving throw keeps it off (the roll shows on screen and in the journal).
         if let Some(sv) = &spec.save {
             // (Against being poisoned: Antitoxin and a dwarf's resilience give advantage.)
-            self.poison_save = spec.condition == Some(Condition::Poisoned) || spec.ongoing.as_ref().is_some_and(|o| o.damage_type == Some(crate::srd::DamageType::Poison));
+            self.resolving.poison_save = spec.condition == Some(Condition::Poisoned) || spec.ongoing.as_ref().is_some_and(|o| o.damage_type == Some(crate::srd::DamageType::Poison));
             let saved = self.who_check(who, &sv.ability, sv.dc, true).is_some_and(|r| r.success == Some(true));
-            self.poison_save = false;
+            self.resolving.poison_save = false;
             if saved {
                 return;
             }

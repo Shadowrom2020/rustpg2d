@@ -1235,6 +1235,12 @@ impl Game {
         }
     }
 
+    /// The title screen without its menu, or no title screen (a test).
+    #[cfg(test)]
+    pub(super) fn set_on_title(&mut self, on: bool) {
+        self.menu.title = on;
+    }
+
     /// The pause menu, the title screen or the defeat menu is open.
     pub fn menu_open(&self) -> bool {
         self.menu.open

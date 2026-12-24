@@ -147,6 +147,8 @@ mod interact;
 use interact::{drunk_as_bonus, HOLD_REPEAT};
 mod saves;
 use saves::AUTOSAVE;
+#[cfg(test)]
+mod screens_tests;
 mod timing;
 use timing::Perf;
 

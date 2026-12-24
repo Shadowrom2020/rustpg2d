@@ -411,6 +411,8 @@ impl Game {
         if !self.dev.open {
             return;
         }
+        #[cfg(test)]
+        super::text::note_drawn("the console");
         let sw = screen_width();
         let h = (screen_height() * 0.5).round().max(160.0);
         draw_rectangle(0.0, 0.0, sw, h, Color::new(0.02, 0.03, 0.06, 0.95));

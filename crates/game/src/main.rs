@@ -123,6 +123,8 @@ fn window_conf() -> gfx::conf::Conf {
     }
     // The window is titled with the game's name.
     let root = root_arg().unwrap_or_else(|| default_root().0);
+    // (A checkout's example_project has most of its files in the starter library; every other project is left alone.)
+    rustpg_checkout::fill_opened(&root, "game");
     let title = std::fs::read_to_string(root.join("project.ron"))
         .ok()
         .and_then(|s| ron::from_str::<ProjectConfig>(&s).ok())

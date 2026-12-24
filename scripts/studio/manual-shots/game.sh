@@ -14,6 +14,7 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../.." && pwd)
 S=$1; shift
 mkdir -p "$S/out" "$S/bin" "$S/home" "$S/settings" "$S/photos"
+"$ROOT/scripts/fill-example.sh"
 [ -d "$S/game" ] || rsync -a --exclude saves "$ROOT/example_project/" "$S/game/"
 cp "$ROOT/target/debug/rustpg-game" "$S/bin/"
 cd "$S"

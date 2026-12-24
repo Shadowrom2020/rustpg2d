@@ -18,6 +18,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 // (In alphabetical order: two branches that each add a module meet only when their names are neighbours.)
+// (Fills example_project before the tests, which read it, are built.)
+#[cfg(test)]
+use rustpg_checkout_filled as _;
+
 mod agentspage;
 mod animshop;
 mod artpage;

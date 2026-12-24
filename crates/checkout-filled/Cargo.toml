@@ -1,0 +1,10 @@
+[package]
+name = "rustpg-checkout-filled"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "A dev-dependency for tests that read example_project: its build script fills the example first."
+
+[build-dependencies]
+rustpg-checkout.workspace = true

@@ -282,6 +282,9 @@ def main():
             raise SystemExit(f"--{name} {t}: no project.ron there")
     if not os.path.isfile(a.editor):
         raise SystemExit(f"{a.editor} isn't there: cargo build -p rustpg-editor")
+    if targets["example"] == os.path.realpath(f"{REPO}/example_project"):
+        # (Git has most of the example's files in the starter library only.)
+        subprocess.run([f"{REPO}/scripts/fill-example.sh"], check=True)
     work = os.path.abspath(a.work)
     for t in targets.values():
         if os.path.commonpath([t, work]) == t:
@@ -331,7 +334,7 @@ def main():
     if not full:
         print("part of the kit was applied: the kit's test wants a full build when a source changed")
     if real and counts["new"] + counts["changed"] + counts["removed"]:
-        print("now: cargo run -p rustpg-editor-core --example starter_history")
+        print("now: cargo run -p rustpg-editor-core --example starter_history, and cargo xtask fill-example --list (which of the example's files are the library's)")
     for name in TARGETS:
         left = [k for k, v in assets(targets[name], f"{work}/stage/{name}").items() if v[0] != "unchanged"]
         if left:

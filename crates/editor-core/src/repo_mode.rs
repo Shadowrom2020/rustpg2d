@@ -8,10 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// The example project, relative to the repository's root.
-pub const EXAMPLE: &str = "example_project";
-/// The starter library, relative to the repository's root.
-pub const STARTER: &str = "assets/starter_library";
+pub use rustpg_checkout::{EXAMPLE, STARTER};
 
 /// The repository's root when the editor runs in repository mode.
 pub fn root() -> Option<&'static Path> {

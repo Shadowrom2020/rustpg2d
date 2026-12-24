@@ -1,0 +1,10 @@
+[package]
+name = "rustpg-checkout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "A checkout of R(ust)PG made whole: the example project's files that are the starter library's, put in place."
+
+# No dependencies, on purpose: `cargo xtask fill-example` builds in a second, and a build script uses it.
+[dependencies]

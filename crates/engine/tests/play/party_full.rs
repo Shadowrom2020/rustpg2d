@@ -161,7 +161,7 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     assert!(until(&mut game, 60, |g| field(g, "compwin").contains("small_backpack")), "the pack is unpacked in his bag: {}", field(&game, "compwin"));
     let win = field(&game, "compwin");
     assert!(!win.contains("explorers-pack") && win.contains("bedroll") && win.contains("torchx"), "what the pack held: {win}");
-    assert_eq!(game.world.inventory.count("small_backpack") + game.world.inventory.count("bedroll"), 0, "the hero got nothing: {}", fen_bag(&game));
+    assert_eq!(game.world.hero.inventory.count("small_backpack") + game.world.hero.inventory.count("bedroll"), 0, "the hero got nothing: {}", fen_bag(&game));
 
     // Enter on the backpack: worn, the bag grows by its six slots.
     let k = win.split('[').nth(1).unwrap_or_default().split(',').position(|s| s.starts_with("small_backpack")).expect("the backpack in his bag");
@@ -182,12 +182,10 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     assert_eq!(used_of(&game), base + 2, "two slots more than the base size: {}", field(&game, "memberbags"));
     game.console_command(r#"open_companion("fen")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("fen")), "his window opens: {}", game.status());
-    // (Tab to the gear, down to the back's slot, Enter takes it off: refused.)
+    // (Tab to the gear, above the clothing the back's slot, Enter takes it off: refused.)
     press(&mut game, KeyCode::Tab);
     press(&mut game, KeyCode::Tab);
-    for _ in 0..3 {
-        press(&mut game, KeyCode::Down);
-    }
+    press(&mut game, KeyCode::Up);
     press(&mut game, KeyCode::Enter);
     frames(&mut game, 3);
     assert!(field(&game, "memberbags").contains("+small_backpack"), "the full backpack stays on: {}", field(&game, "memberbags"));

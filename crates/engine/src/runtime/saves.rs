@@ -29,16 +29,19 @@ impl Game {
         }
         let limits = self.project.db.stack_limits();
         // (A save whose backpack's slots hold items keeps them: the size never drops items.)
-        let cap = self.player_capacity();
-        self.world.inventory.resize(cap);
-        self.world.inventory.set_limits(limits.clone());
+        let cap = self.bag_size(turns::Who::Player);
+        self.world.hero.inventory.resize(cap);
+        self.world.hero.inventory.set_limits(limits.clone());
+        for c in &mut self.world.companions {
+            c.sheet.inventory.set_limits(limits.clone());
+        }
         for inv in self.world.containers.values_mut().flat_map(|m| m.values_mut()) {
             inv.set_limits(limits.clone());
         }
         self.dress_player();
         // (A player definition may start with a backpack on.)
-        let cap = self.player_capacity();
-        self.world.inventory.resize(cap);
+        let cap = self.bag_size(turns::Who::Player);
+        self.world.hero.inventory.resize(cap);
         // A new game is the player character's race (the creator may choose another).
         let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();
         let player = self.project.db.character(&self.project.config.player);
@@ -69,7 +72,7 @@ impl Game {
         let (eq, inv) = (d.equipment.clone(), d.inventory.clone());
         let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();
         for slot in crate::defs::EquipSlot::ALL {
-            let mine = self.world.equipment.slot_mut(slot);
+            let mine = self.world.hero.equipment.slot_mut(slot);
             if mine.is_none() && (fresh || slot == crate::defs::EquipSlot::Clothing) {
                 *mine = eq.get(slot).cloned();
             }

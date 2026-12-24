@@ -307,9 +307,8 @@
         "Level {}!  {}": "レベル {}！  {}",
 
         // ---- companions
-        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "バッグのアイテムでダブルクリック / {key:confirm}：使う・装備 · ドラッグ（右クリック：1個）：渡す · 右のパネルでクリック：受け取る · {key:take_all}：同調 · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
+        "Double-click / {key:confirm}: use or equip · Drag (right-click: one): give · Click on the right: take · {key:drop}: drop · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "ダブルクリック / {key:confirm}：使う・装備 · ドラッグ（右クリック：1個）：渡す · 右のパネルでクリック：受け取る · {key:drop}：捨てる · {key:take_all}：同調 · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "ダブルクリック / {key:confirm}：使う・装備 · ドラッグ：渡す / 受け取る · {key:next_tab}：次のパネル · {key:cancel}：閉じる",
-        "Their bag is full": "バッグがいっぱい",
         "That can't be worn or held.": "それは身につけることも持つこともできない。",
         "{} can't wear gear.": "{} は装備できない。",
         "{} keeps what it wears.": "{} は身につけている物を手放さない。",
@@ -319,7 +318,6 @@
         "{} dmg": "攻撃 {}",
         "Health  {} / {}": "HP      {} / {}",
         "Defense {}": "防御    {}",
-        "Weapon  {}": "武器    {}",
         "Can't wear gear": "装備できない",
         "{} is out of {}.": "{} は {} を切らしている。",
         "The whole party walks.": "パーティー全員で歩く。",
@@ -560,7 +558,6 @@
         "Head": "頭",
         "Left hand": "左手",
         "Weapon": "武器",
-        "empty": "空き",
         "bare hands": "素手",
         "shield / light": "盾 / 明かり",
         "fishing rod, ...": "釣り竿など",

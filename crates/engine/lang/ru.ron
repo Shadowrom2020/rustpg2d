@@ -307,9 +307,8 @@
         "Level {}!  {}": "Уровень {}!  {}",
 
         // ---- companions
-        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Двойной щелчок / {key:confirm} на предмете из сумки: использовать или надеть · Перетащите (правая кнопка: один): дать · Щелчок справа: взять · {key:take_all}: настроиться · {key:next_tab}: следующая панель · {key:cancel}: закрыть",
+        "Double-click / {key:confirm}: use or equip · Drag (right-click: one): give · Click on the right: take · {key:drop}: drop · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Двойной щелчок / {key:confirm}: использовать или надеть · Перетащите (правая кнопка: один): дать · Щелчок справа: взять · {key:drop}: выбросить · {key:take_all}: настроиться · {key:next_tab}: следующая панель · {key:cancel}: закрыть",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Двойной щелчок / {key:confirm}: использовать или надеть · Перетащите: дать / взять · {key:next_tab}: следующая панель · {key:cancel}: закрыть",
-        "Their bag is full": "Сумка полна",
         "That can't be worn or held.": "Это нельзя надеть или взять в руки.",
         "{} can't wear gear.": "{} не может носить снаряжение.",
         "{} keeps what it wears.": "{} оставляет себе то, что носит.",
@@ -319,7 +318,6 @@
         "{} dmg": "{} урона",
         "Health  {} / {}": "Здоровье {} / {}",
         "Defense {}": "Защита  {}",
-        "Weapon  {}": "Оружие  {}",
         "Can't wear gear": "Не может носить снаряжение",
         "{} is out of {}.": "У {} закончилось: {}.",
         "The whole party walks.": "Весь отряд идёт.",
@@ -560,7 +558,6 @@
         "Head": "Голова",
         "Left hand": "Левая рука",
         "Weapon": "Оружие",
-        "empty": "пусто",
         "bare hands": "голые руки",
         "shield / light": "щит / свет",
         "fishing rod, ...": "удочка, ...",

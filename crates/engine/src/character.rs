@@ -1,5 +1,5 @@
 //! What the hero and a party member have alike (0.45, *A firm base*): the class and its levels, experience, spells and
-//! slots, hit dice, conditions, contagions… The hero's is [`crate::state::WorldState::hero`], a member's
+//! slots, hit dice, conditions, contagions, the bag and what is worn… The hero's is [`crate::state::WorldState::hero`], a member's
 //! [`crate::state::Companion::sheet`]; the running game asks for either with `Game::sheet(who)`.
 //!
 //! In a save the fields stand among those of the hero's world and of the member's record, as they did when each had its
@@ -12,7 +12,8 @@ use std::collections::BTreeMap;
 use serde::ser::{Error, Impossible, SerializeStruct};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::state::HeroShape;
+use crate::inventory::Inventory;
+use crate::state::{Equipment, HeroShape};
 
 /// The state of one of the party's characters that is the same kind for the hero and a member.
 ///
@@ -22,6 +23,12 @@ use crate::state::HeroShape;
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
 pub struct CharacterState {
+    /// What it carries: its bag's slots (the hero's inventory), as many as the project says and those of the backpack it
+    /// wears. One of no slots at all: nothing was ever put in it (a save of before a member's was its own).
+    #[serde(default = "no_bag")]
+    pub inventory: Inventory,
+    /// What it wears and holds (not part of the bag's slots).
+    pub equipment: Equipment,
     /// Its class (its subclass and choices): the first one, which has every level the classes taken later
     /// (`more_classes`) don't. `None`: the hero has none (a d10 hit die, no features), a member its definition's class at
     /// its level.
@@ -99,6 +106,33 @@ pub struct CharacterState {
     /// Food, water and the march of the day (the survival rules; untouched while they are off).
     #[serde(skip_serializing_if = "is_default_survival")]
     pub survival: crate::srd::survival::Survival,
+}
+
+impl CharacterState {
+    /// Takes up to `count` of `item` from the bag, then from what is worn; how many were taken.
+    pub fn take(&mut self, item: &str, count: u32) -> u32 {
+        let mut taken = self.inventory.remove(item, count);
+        for slot in crate::defs::EquipSlot::ALL {
+            if taken == count {
+                break;
+            }
+            let s = self.equipment.slot_mut(slot);
+            if let Some(st) = s.as_mut().filter(|st| st.item == item) {
+                let n = (count - taken).min(st.count);
+                st.count -= n;
+                taken += n;
+                if st.count == 0 {
+                    *s = None;
+                }
+            }
+        }
+        taken
+    }
+}
+
+/// The bag of a save that has none.
+fn no_bag() -> Inventory {
+    Inventory::new(0)
 }
 
 fn slots_unspent(s: &[u32; 9]) -> bool {
@@ -250,6 +284,8 @@ mod tests {
         let mut effects = Vec::new();
         conditions::apply(&mut effects, &ConditionSpec::new(Condition::Poisoned, 30.0));
         CharacterState {
+            inventory: Inventory::with_stacks(3, &[crate::inventory::ItemStack { spent: 2, ..crate::inventory::ItemStack::new("wand", 1) }], Default::default()),
+            equipment: Equipment { weapon: Some(crate::inventory::ItemStack::new("dagger", 1)), ..Default::default() },
             class: Some(hero_class("wizard")),
             more_classes: vec![crate::classes::HeroClass { level: 2, ..hero_class("cleric") }],
             levelled_class: "cleric".into(),
@@ -286,7 +322,7 @@ mod tests {
         for hidden in ["hero:", "sheet:"] {
             assert!(!text.contains(hidden), "{hidden} in {text}");
         }
-        let fields = ["class: Some", "more_classes:", "levelled_class:", "xp: 6500", "level: 5", "hp_rolls:", "hit_dice_spent:", "temp_hp: 7", "spent:", "prepared:", "slots_spent:", "pact_spent:", "concentration:", "tactical_mastery:", "inspiration_armed:", "shape:", "attuned:", "effects:", "coating:", "diseases:", "immune_until:", "survival:"];
+        let fields = ["inventory:", "equipment:", "class: Some", "more_classes:", "levelled_class:", "xp: 6500", "level: 5", "hp_rolls:", "hit_dice_spent:", "temp_hp: 7", "spent:", "prepared:", "slots_spent:", "pact_spent:", "concentration:", "tactical_mastery:", "inspiration_armed:", "shape:", "attuned:", "effects:", "coating:", "diseases:", "immune_until:", "survival:"];
         for f in fields {
             assert!(text.contains(&format!("\n    {f}")), "the hero's {f} beside current_map: {text}");
             assert!(text.contains(&format!("\n            {f}")), "the member's {f} beside its map and uid: {text}");

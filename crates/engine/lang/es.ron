@@ -306,9 +306,8 @@
         "Level {}!  {}": "¡Nivel {}!  {}",
 
         // ---- companions
-        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Doble clic / {key:confirm} sobre un objeto de la bolsa: usar o equipar · Arrastrar (clic derecho: uno): dar · Clic a la derecha: coger · {key:take_all}: sintonizar · {key:next_tab}: panel siguiente · {key:cancel}: cerrar",
+        "Double-click / {key:confirm}: use or equip · Drag (right-click: one): give · Click on the right: take · {key:drop}: drop · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Doble clic / {key:confirm}: usar o equipar · Arrastrar (clic derecho: uno): dar · Clic a la derecha: coger · {key:drop}: soltar · {key:take_all}: sintonizar · {key:next_tab}: panel siguiente · {key:cancel}: cerrar",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Doble clic / {key:confirm}: usar o equipar · Arrastrar: dar / coger · {key:next_tab}: panel siguiente · {key:cancel}: cerrar",
-        "Their bag is full": "Su bolsa está llena",
         "That can't be worn or held.": "Eso no se puede llevar puesto ni sujetar.",
         "{} can't wear gear.": "{} no puede llevar equipo.",
         "{} keeps what it wears.": "{} se queda con lo que lleva.",
@@ -318,7 +317,6 @@
         "{} dmg": "{} daño",
         "Health  {} / {}": "Salud   {} / {}",
         "Defense {}": "Defensa {}",
-        "Weapon  {}": "Arma    {}",
         "Can't wear gear": "No puede llevar equipo",
         "{} is out of {}.": "{} se ha quedado sin {}.",
         "The whole party walks.": "Todo el grupo camina.",
@@ -559,7 +557,6 @@
         "Head": "Cabeza",
         "Left hand": "Mano izquierda",
         "Weapon": "Arma",
-        "empty": "vacío",
         "bare hands": "manos desnudas",
         "shield / light": "escudo / luz",
         "fishing rod, ...": "caña de pescar, ...",

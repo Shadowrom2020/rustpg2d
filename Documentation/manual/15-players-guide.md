@@ -115,8 +115,9 @@ down. Sneak is still on or off for the whole party.
   gloves or bracers**. The **Ammo** slot under the left hand holds a whole stack of ammunition:
   bows, crossbows, slings and blowguns shoot it first when it is their kind (+1 Arrows into it to
   shoot them); without it they take plain ammunition of their kind from the bag. **T** attunes you to the selected magic item (an hour passes; at most three,
-  not in a fight) or ends it; attuned items show a gold dot. In a companion's window T attunes the
-  companion to an item it wears, and **Make leader** lets that companion lead the party (since 0.44): outside fights
+  not in a fight) or ends it; attuned items show a gold dot. **A companion's window** is this one opened for the
+  companion, with your bag beside its own: the same keys and clicks, for its things (G drops at its feet, T attunes the
+  companion), and **Make leader** lets that companion lead the party (since 0.44): outside fights
   the checks made for the party (talking someone round, picking a lock, searching) are then theirs. **Take the lead
   back** in the same window makes you the leader again; a leader who leaves, dies or falls hands the lead back to you.
   **Each companion carries for themselves** (since 0.44): under its bag the window shows what it carries against what
@@ -125,7 +126,7 @@ down. Sneak is still on or off for the whole party.
   yours (click a name, or Tab through them): drag a stack over (or click one on the right) to hand it straight from one companion to the other.
   **Companions use their own things** (since 0.44, outside fights too): a double-click or Enter on an item of a companion's bag uses
   it as you would (a starter pack unpacks into its bag, a potion asks whom to heal, a scroll is read) or puts it on.
-  Its gear has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
+  Its sheet has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
   backpack, and grows with the one it wears (it stays on while its extra slots hold things).
   **Furniture** (in a home of yours) is placed in front of you when used; E at it later asks
   whether to use it or pick it up again.

@@ -53,8 +53,7 @@ impl Game {
             return false;
         }
         let e = &mut self.loaded.entities[i];
-        let worn = std::mem::take(&mut e.equipment);
-        let carried = std::mem::take(&mut e.inventory);
+        let crate::state::NpcItems { equipment: worn, inventory: carried } = std::mem::take(&mut e.things);
         let fall = e.fall.take();
         if !worn.is_empty() || !carried.is_empty() {
             self.persist_npc_items(i);
@@ -75,7 +74,7 @@ impl Game {
     /// definition's, a placed one's own) lying, or falling on from `fall` (the fall begun as it died).
     pub(super) fn put_corpse(&mut self, c: Corpse, stacks: &[ItemStack], look: Option<Appearance>, fall: Option<Fall>) {
         let map = self.loaded.map.name.clone();
-        let limits = self.world.inventory.limits();
+        let limits = self.world.hero.inventory.limits();
         let mut inv = Inventory::with_stacks(0, &[], limits.clone());
         let slots: usize = stacks.iter().map(|s| s.count.div_ceil(inv.max_stack(&s.item)) as usize).sum();
         inv = Inventory::with_stacks(slots.max(CORPSE_SLOTS), stacks, limits);
@@ -102,8 +101,7 @@ impl Game {
         if let Some(a) = placed.and_then(|p| p.appearance.as_ref()) {
             rt.appearance = Appearance { size: rt.appearance.size, ..a.clone() };
         }
-        rt.equipment = c.worn.clone();
-        rt.inventory.clear();
+        rt.things = crate::state::NpcItems { equipment: c.worn.clone(), ..Default::default() };
         rt.loot.clear();
         (rt.hp, rt.max_hp, rt.hostile, rt.solid, rt.faction, rt.behavior) = (0, 0, false, false, None, Behavior::Static);
         rt.corpse = Some(c.of);
@@ -189,7 +187,7 @@ impl Game {
 
     /// What it wore that the corpse still holds (drawn on its body; what was taken is gone).
     pub(super) fn corpse_worn(&self, e: &RtEntity) -> Equipment {
-        let mut worn = e.equipment.clone();
+        let mut worn = e.things.equipment.clone();
         let inv = self.world.containers.get(&self.loaded.map.name).and_then(|m| m.get(&e.uid));
         for s in EquipSlot::ALL {
             if worn.item(s).is_some_and(|item| inv.is_none_or(|inv| inv.count(item) == 0)) {

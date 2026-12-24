@@ -182,7 +182,7 @@ impl Game {
             let mut n = super::needs::Needs::default();
             n.map(&self.project.db, map);
             if let Some(a) = self.player_appearance() {
-                n.look(&self.project.db, &a, &self.world.equipment);
+                n.look(&self.project.db, &a, &self.world.hero.equipment);
             }
             let list = n.into_list();
             self.assets.models.need_beside(&list, LOADING_THREADS);
@@ -277,7 +277,7 @@ impl Game {
             out.push((e.appearance.clone().unwrap_or_else(|| d.appearance.clone()), render::model::Gear::of(e.equipment.as_ref().unwrap_or(&d.equipment), "", tool)));
         }
         if let Some(a) = self.player_appearance() {
-            out.push((a, render::model::Gear::of(&self.world.equipment, "", None)));
+            out.push((a, render::model::Gear::of(&self.world.hero.equipment, "", None)));
         }
         out
     }

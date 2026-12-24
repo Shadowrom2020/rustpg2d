@@ -44,7 +44,7 @@ impl Game {
                 kinds.iter().any(|k| match e.kind {
                     EntityKind::Item => self.item_sensed(&e.def, k),
                     EntityKind::Character => {
-                        let carried = e.inventory.iter().any(|s| self.item_sensed(&s.item, k)) || crate::defs::EquipSlot::ALL.iter().any(|s| e.equipment.item(*s).is_some_and(|id| self.item_sensed(id, k)));
+                        let carried = self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).any(|s| self.item_sensed(&s.item, k));
                         let block = self.stat_block(e);
                         let kind = block.map(|b| b.creature_type.to_ascii_lowercase()).unwrap_or_default();
                         let poisonous = k == "poison" && block.is_some_and(|b| b.attacks.iter().any(|a| a.damage_type == Some(crate::srd::DamageType::Poison) || a.extra.iter().any(|x| x.damage_type == Some(crate::srd::DamageType::Poison))));

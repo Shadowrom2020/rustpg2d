@@ -616,18 +616,19 @@ outside close it. `status` prints `formwin=` (the testing chapter).
 
 **Each member's own inventory** (since 0.44): every party member carries its own bag and gear, which count for its
 own load (see *Carrying* under *Survival and travel*). Its window (right-click its row on the HUD, or *Gear* in the orders
-menu) shows its gear, its bag and, on the right, the hero's inventory; dragging a stack of its bag to the right hands it
+menu) is the hero's inventory window opened for it: the same sheet with its gear around its figure, its bag and, on the right, the hero's inventory; dragging a stack of its bag to the right hands it
 over (a right-click: one of it), a click on a stack on the right takes it, dragging onto the gear puts it into a slot. With a third member in the party a row of names above the right-hand panel
 switches that panel to another member's bag (Tab steps through the names too), so an item goes from one member to
-another directly, without passing through the hero's bag. A full bag refuses with "Their bag is full" (the hero's:
-"Inventory full"). A member is a character of its own: **a double-click or Enter on an item of its bag uses it** as the hero uses the
+another directly, without passing through the hero's bag. A full bag refuses with "Fenwick's bag is full." (the hero's:
+"Inventory full"). As in the hero's window, a double-click takes a worn thing off, G (or dragging a stack out of the window) drops it at the member's feet, T
+attunes it to the selected magic item and Shift with Enter or a double-click holds a light weapon in the left hand (since 0.45). A member is a character of its own: **a double-click or Enter on an item of its bag uses it** as the hero uses the
 inventory (outside fights too, since 0.44; a click on its bag only chooses the item): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
 lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
 bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
 front of it while it is walked alone, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The
-gear column has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
+sheet has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
 inventory (the project's *Inventory size*), and a backpack it wears adds its slots, as the hero's does; taking it off
-(or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). Items given by an item a
+(or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). In a fight a member changes its gear on its own turn as the hero does: a weapon drawn or put away once a turn for nothing, the next, or a shield, for its action, armor not at all (since 0.45). Items given by an item a
 member uses (*Give item*, *Take item*, the *Has item* condition of its triggers) mean that member's bag. The row offers the hero and every other member with the party; a member who is down can still be
 handed to (its pack is reached), a dead one is not (taking from a fallen member's body is a later part). Scripts move
 items with `take_item_from` and `give_item_to`, and read `item_count(item, who)`, `carried_weight(who)` and

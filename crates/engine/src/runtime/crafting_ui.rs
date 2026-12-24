@@ -111,9 +111,9 @@ impl Game {
     /// proficiencies; with its entity index. None: the hero crafts (the world itself).
     fn crafter_view(&self) -> Option<(usize, crate::state::WorldState)> {
         let i = self.crafter_index()?;
-        let e = &self.loaded.entities[i];
-        let proficiencies = self.who_block(super::turns::Who::Npc(e.uid)).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
-        let view = crate::state::WorldState { inventory: self.member_bag(i), equipment: e.equipment.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
+        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        let proficiencies = self.who_block(who).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
+        let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
         Some((i, view))
     }
 
@@ -141,11 +141,11 @@ impl Game {
             view.take_item(&s.item, s.count);
         }
         view.give_item(&result, count);
-        let e = &mut self.loaded.entities[i];
-        e.equipment = view.equipment.clone();
-        self.set_member_bag(i, &view.inventory);
-        super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-        self.persist_npc_items(i);
+        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        *self.sheet_mut(who)? = view.hero;
+        self.things_changed(who);
+        // (A scroll it made: its spell learnt, as from one it is given.)
+        self.companion_reads(i, &result);
         Some(result)
     }
 

@@ -511,7 +511,8 @@ impl Game {
         b.hp = crate::progression::max_hp_die(c.hit_die as i32, level, m(Ability::Con), &rolls, t.hp_per_level) + t.hp_extra;
         b.hit_dice = classes.iter().map(|(hc, l)| format!("{l}d{}", self.project.db.class(&hc.class).map_or(c.hit_die, |x| x.hit_die))).collect::<Vec<_>>().join(" + ");
         // Armor class: its body armor and shield (the SRD's table), else the best unarmored formula.
-        let worn_armor = |s: crate::defs::EquipSlot| e.equipment.item(s).and_then(|id| self.project.db.item(id)?.armor.as_ref());
+        let gear = self.gear_of(e);
+        let worn_armor = |s: crate::defs::EquipSlot| gear.item(s).and_then(|id| self.project.db.item(id)?.armor.as_ref());
         let (worn, body, shield) = crate::srd::equipment::armor_class(worn_armor(crate::defs::EquipSlot::Body), worn_armor(crate::defs::EquipSlot::Offhand), m(Ability::Dex));
         let worn = worn + shield;
         let mut ac = worn;
@@ -525,7 +526,7 @@ impl Game {
             ac += 1;
         }
         // Magic armor's and shield's +N, items' bonuses (a Ring of Protection).
-        let plus = |s: crate::defs::EquipSlot| e.equipment.item(s).filter(|_| worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(Who::Npc(uid), id));
+        let plus = |s: crate::defs::EquipSlot| gear.item(s).filter(|_| worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(Who::Npc(uid), id));
         ac += if body { plus(crate::defs::EquipSlot::Body) } else { 0 } + if shield > 0 { plus(crate::defs::EquipSlot::Offhand) } else { 0 } + t.bonus(crate::classes::BonusTo::Ac);
         b.ac = ac;
         b.speed_ft = b.speed_ft.max(5) + t.speed_ft + if body || shield > 0 { 0 } else { t.speed_unarmored_ft };
@@ -538,17 +539,17 @@ impl Game {
         let has = |p: crate::defs::WeaponProperty| w.as_ref().is_some_and(|w| w.has(p));
         // (Finesse: the better of STR and DEX; versatile: the larger die with the off-hand free.)
         let mut ability = if has(crate::defs::WeaponProperty::Finesse) { m(Ability::Str).max(m(Ability::Dex)) } else if ranged { m(Ability::Dex) } else { m(Ability::Str) };
-        let free_hand = e.equipment.item(crate::defs::EquipSlot::Offhand).is_none();
+        let free_hand = gear.item(crate::defs::EquipSlot::Offhand).is_none();
         let mut dice = w.as_ref().map_or_else(|| "1".to_string(), |w| if w.has(crate::defs::WeaponProperty::Versatile) && !w.versatile.is_empty() && free_hand { w.versatile.clone() } else { w.damage_dice() });
         if unarmed && t.martial_arts {
             ability = ability.max(m(Ability::Dex));
             dice = format!("1d{}", self.who_number(Who::Npc(uid), "martial_arts.dice_value").max(4));
         }
         // The proficiency bonus only with proficiency in the weapon.
-        let srd = e.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map_or(String::new(), |d| d.srd.clone());
+        let srd = gear.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map_or(String::new(), |d| d.srd.clone());
         let proficient = unarmed || w.as_ref().is_none_or(|w| crate::srd::equipment::weapon_proficient(|p| b.proficiencies.iter().any(|x| crate::srd::abilities::proficiency_id(x) == p), w, &srd));
         // (A magic weapon's +N on attack and damage, and the items' bonuses.)
-        let magic = e.equipment.item(crate::defs::EquipSlot::Weapon).map_or(0, |id| self.item_bonus(Who::Npc(uid), id));
+        let magic = gear.item(crate::defs::EquipSlot::Weapon).map_or(0, |id| self.item_bonus(Who::Npc(uid), id));
         let mut bonus = if proficient { prof } else { 0 } + ability + magic + t.bonus(crate::classes::BonusTo::Attack);
         if ranged && t.styles.contains(&FightingStyle::Archery) {
             bonus += 2;
@@ -557,7 +558,7 @@ impl Game {
         let dice = if dmg == 0 { dice } else { format!("{dice}{dmg:+}") };
         let (range_ft, long_ft) = w.as_ref().and_then(|w| w.ranged.as_ref()).map_or((0, 0), |r| ((r.range.round() as u32) * 5, (if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }).round() as u32 * 5));
         let reach_ft = if ranged { 0 } else { w.as_ref().map_or(5, |w| w.reach_tiles().max(1) as u32 * 5) };
-        let name = w.as_ref().map_or("Unarmed strike".to_string(), |_| e.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|i| self.project.db.item(i)).map_or("Attack".into(), |i| i.name.clone()));
+        let name = w.as_ref().map_or("Unarmed strike".to_string(), |_| gear.item(crate::defs::EquipSlot::Weapon).and_then(|i| self.project.db.item(i)).map_or("Attack".into(), |i| i.name.clone()));
         b.attacks = vec![crate::srd::StatAttack { name, bonus, dice, damage_type: w.as_ref().and_then(|w| w.damage_type), reach_ft, range_ft, long_ft, ..Default::default() }];
         b.multiattack = t.attacks;
         b.resistances.extend(t.resistances.iter().cloned());

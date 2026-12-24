@@ -77,9 +77,9 @@ impl Game {
             return self.offhand_item(who);
         }
         match who {
-            Who::Player => self.world.equipment.item(EquipSlot::Weapon).map(str::to_string),
+            Who::Player => self.worn(who, EquipSlot::Weapon).map(str::to_string),
             Who::Npc(_) => {
-                let held = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(EquipSlot::Weapon)).filter(|id| self.project.db.item(id).is_some_and(|d| item_for_attack(d, &spec.name) || spec.name.is_empty()));
+                let held = self.worn(who, EquipSlot::Weapon).filter(|id| self.project.db.item(id).is_some_and(|d| item_for_attack(d, &spec.name) || spec.name.is_empty()));
                 held.map(str::to_string).or_else(|| self.project.db.items.iter().find(|d| item_for_attack(d, &spec.name)).map(|d| d.id.clone()))
             }
         }
@@ -97,29 +97,16 @@ impl Game {
         let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         // Out of the hand (seen there until the release, `shown.rs`: the rules have it gone now).
         let release = |g: &mut Self, id: &String| g.show(crate::runtime::shown::Show::Release(who, spec.offhand, id.clone()));
-        match who {
-            Who::Player => {
-                if let Some(id) = &item {
-                    release(self, id);
-                    let slot = self.world.equipment.slot_mut(hand);
-                    match slot {
-                        Some(s) if s.count > 1 => s.count -= 1,
-                        _ => *slot = None,
-                    }
+        // (A creature's own attack may throw what it doesn't hold.)
+        if let Some(id) = item.as_ref().filter(|id| self.worn(who, hand) == Some(id.as_str())) {
+            release(self, id);
+            if let Some(slot) = self.worn_mut(who, hand) {
+                match slot {
+                    Some(s) if s.count > 1 => s.count -= 1,
+                    _ => *slot = None,
                 }
             }
-            Who::Npc(_) => {
-                if let (Some(i), Some(id)) = (self.who_index(who), &item) {
-                    if self.loaded.entities[i].equipment.item(hand) == Some(id.as_str()) {
-                        let id = id.clone();
-                        release(self, &id);
-                        let e = &mut self.loaded.entities[i];
-                        *e.equipment.slot_mut(hand) = None;
-                        crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-                        self.persist_npc_items(i);
-                    }
-                }
-            }
+            self.things_changed(who);
         }
         // A consumable one shatters (a flask of alchemist's fire, a vial of acid): nothing lands.
         let shatters = item.as_ref().and_then(|id| self.project.db.item(id)).is_some_and(|d| d.consumable);
@@ -190,24 +177,17 @@ impl Game {
         self.world.set_dropped_count(&map, uid, left);
         // (Into the hand it was thrown from.)
         let hand = if th.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
-        match who {
-            Who::Player => {
-                if self.world.equipment.item(hand).is_none() {
-                    *self.world.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
-                } else {
-                    self.world.give_item(&item, 1);
-                }
+        let one = crate::inventory::ItemStack::new(&item, 1);
+        match self.worn_mut(who, hand) {
+            Some(h) if h.is_none() => {
+                *h = Some(one);
+                self.things_changed(who);
             }
-            Who::Npc(_) => {
-                if let Some(j) = self.who_index(who) {
-                    let e = &mut self.loaded.entities[j];
-                    if e.equipment.item(hand).is_none() {
-                        *e.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
-                    } else {
-                        e.inventory.push(crate::inventory::ItemStack::new(&item, 1));
-                    }
-                    crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[j]);
-                    self.persist_npc_items(j);
+            _ => {
+                if self.bag_add(who, one) > 0 {
+                    // (No room for it: at its feet.)
+                    let at = self.who_pos(who);
+                    self.place_drop(&item, 1, at);
                 }
             }
         }
@@ -253,17 +233,7 @@ impl Game {
             let (item, count) = (self.loaded.entities[i].def.clone(), self.loaded.entities[i].count);
             let spent = self.world.dropped_spent(&self.loaded.map.name, self.loaded.entities[i].uid);
             let stack = crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&item, count) };
-            let left = match who {
-                Who::Player => self.world.inventory.add_stack(stack),
-                Who::Npc(_) => match self.who_index(who) {
-                    Some(j) => {
-                        self.loaded.entities[j].inventory.push(stack);
-                        self.persist_npc_items(j);
-                        0
-                    }
-                    None => count,
-                },
-            };
+            let left = self.bag_add(who, stack);
             if left == count {
                 continue;
             }

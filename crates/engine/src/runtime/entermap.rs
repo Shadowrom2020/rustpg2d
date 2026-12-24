@@ -88,7 +88,7 @@ impl Game {
         let mut needs = needs::Needs::default();
         needs.map(&self.project.db, &map);
         if let Some(a) = self.player_appearance() {
-            needs.look(&self.project.db, &a, &self.world.equipment);
+            needs.look(&self.project.db, &a, &self.world.hero.equipment);
         }
         self.assets.models.need(&needs.into_list());
         part(&mut parts, "enter_needs");

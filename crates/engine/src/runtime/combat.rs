@@ -555,7 +555,7 @@ impl Game {
         let (look, gear, pose, feet) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
+                (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
             }
             None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
             None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
@@ -1010,7 +1010,7 @@ impl Game {
         let (look, gear) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None)))
+                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(self.shown_gear(e), &e.carrying, None)))
             }
             None => (self.player_appearance(), self.player_gear()),
         };
@@ -1033,7 +1033,7 @@ impl Game {
         let (look, gear, len) = match self.who_index(who) {
             Some(i) => {
                 let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(super::paperdoll::shown_equipment(e), &e.carrying, None), e.strike_len)
+                (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), e.strike_len)
             }
             None => (self.player_appearance(), self.player_gear(), self.combat.strike_len),
         };
@@ -1125,7 +1125,7 @@ impl Game {
             }
             // The weapon itself (out of the hand meanwhile) sweeps along the arc. Item icons
             // point up-right, so they are turned by the arc's angle + 45 degrees.
-            let icon = self.world.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
+            let icon = self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
             let painted = self.player_appearance().is_some_and(|a| self.figure_animates(&a));
             if let Some(icon) = icon.filter(|_| !painted) {
                 let at = center + vec2(a1.cos(), a1.sin()) * (r * 0.5).max(ts * 0.45);
@@ -1323,13 +1323,13 @@ impl Game {
     /// Icon and count of the ammo the equipped ranged weapon uses (None = no such weapon).
     fn hud_ammo(&self) -> Option<(Option<String>, u32)> {
         let db = &self.project.db;
-        let d = self.world.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| db.item(id))?;
+        let d = self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| db.item(id))?;
         let ammo = d.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
         if ammo.is_empty() {
             return None;
         }
         // (The ammunition the next shot takes, else the weapon's own at 0.)
-        let (id, n) = self.next_ammo(&ammo).map_or((ammo, 0), |(id, n, _)| (id, n));
+        let (id, n) = self.next_ammo(super::turns::Who::Player, &ammo).map_or((ammo, 0), |(id, n, _)| (id, n));
         Some((db.item(&id).map(|a| a.icon.clone()), n))
     }
 

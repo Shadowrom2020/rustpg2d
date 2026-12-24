@@ -267,7 +267,7 @@ impl Game {
         }
         let conds = self.who_conditions(target);
         let ally_next = c.order.iter().any(|a| a.side == side && a.who != me && !a.out && !a.down && self.who_dist(a.who, target) <= 1);
-        let free_hand = self.who_index(me).is_none_or(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Offhand).is_none());
+        let free_hand = self.worn(me, crate::defs::EquipSlot::Offhand).is_none();
         let caster_or_shooter = !self.cast_options(target).is_empty() || self.attack_specs(target).iter().all(|s| s.ranged);
         let aim = if ally_next && !crate::srd::conditions::has(conds, crate::srd::Condition::Prone) {
             super::Aim::Shove

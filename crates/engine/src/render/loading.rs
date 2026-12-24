@@ -11,6 +11,14 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
+/// Whether the game loads only what is asked for (`RUSTPG_LOAD=asked`: the engine's play tests, each
+/// a game of its own for a few seconds): no model beside the frame for a map that may come
+/// ([`super::model::Models::lazy`]), and of a texture nothing has drawn yet only its size read
+/// (`super::waiting_picture`). What is drawn is the same, made in the frame that first asks for it.
+pub fn only_asked() -> bool {
+    std::env::var("RUSTPG_LOAD").is_ok_and(|v| v == "asked")
+}
+
 /// What makes a thing from its key (reading its files): the error says why not.
 pub type Work<K, V> = Arc<dyn Fn(&K) -> Result<V, String> + Send + Sync>;
 

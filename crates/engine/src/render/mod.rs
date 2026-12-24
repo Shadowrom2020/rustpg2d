@@ -175,6 +175,15 @@ fn shared_picture(project: &Project, def: &crate::defs::TextureDef) -> Option<st
     shared::stamp(&path).and_then(|st| PICTURES.get(&path.to_string_lossy(), &st))
 }
 
+/// Sheet `def`'s picture with only its size read from its file, its texture made when first drawn
+/// ([`loading::only_asked`]). None when its size can't be read: decoding it says why.
+fn waiting_picture(project: &Project, def: &crate::defs::TextureDef, follows: Option<f32>) -> Option<std::sync::Arc<SheetPicture>> {
+    let path = project.path(&def.image);
+    let (width, height) = Image::size_in_file(&crate::sys::read(&path).ok()?).ok()?;
+    let follows = follows.map(|t| texturedetail::Follows::of(t, def, width as u32, height as u32));
+    Some(std::sync::Arc::new(SheetPicture { texture: Default::default(), image: None, width, height, cover: None, path, scale: def.scale, follows }))
+}
+
 /// A sheet's image read and cut into frames as its definition says.
 fn sheet_tex(project: &Project, def: &crate::defs::TextureDef, errors: &mut Vec<String>) -> SheetTex {
     let decoded = match shared_picture(project, def) {
@@ -495,8 +504,9 @@ impl Assets {
             Some(_) => texturedetail::sort(&project.db, &project.config),
             None => (HashMap::new(), std::collections::HashSet::new()),
         };
+        let asked = keeps.is_some() && loading::only_asked();
         watch.step("load", "sheets_sorted", &format!("map={} later={}", follows.len(), later.len()));
-        let decoded = loading::run_side_by_side(&project.db.textures, threads, &|def| match shared_picture(project, def) {
+        let decoded = loading::run_side_by_side(&project.db.textures, threads, &|def| match shared_picture(project, def).or_else(|| (asked && keep_of(&def.id) == Keep::Size).then(|| waiting_picture(project, def, follows.get(&def.id).copied())).flatten()) {
             Some(p) => (Ok(p), None),
             None => {
                 let image = decode_image(project, &def.image);
@@ -505,7 +515,7 @@ impl Assets {
             }
         });
         for (def, (d, mask)) in project.db.textures.iter().zip(decoded) {
-            assets.sheets.insert(def.id.clone(), sheet_from(project, def, d, (keep_of(&def.id), mask), (follows.get(&def.id).copied(), later.contains(&def.id)), &mut errors));
+            assets.sheets.insert(def.id.clone(), sheet_from(project, def, d, (keep_of(&def.id), mask), (follows.get(&def.id).copied(), asked || later.contains(&def.id)), &mut errors));
         }
         assets.sheet_detail = texturedetail::SheetDetail::made_with(detail::plan());
         watch.step("load", "sheets", &format!("n={}", project.db.textures.len()));

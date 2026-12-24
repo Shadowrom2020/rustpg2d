@@ -1638,7 +1638,10 @@ building depends only on the definitions (its shape, the shapes of the buildings
 the props, not from built models) and the sheets' pictures. The sheets it decodes and the pictures it
 cuts are kept while the buildings asked for are being built (a map's houses share walls and roofs)
 and let go of once they are all in (`Models::building_arrived`); a building is let go of with a left
-map's models and built again when needed again. The editor loads a model when it is first shown
+map's models and built again when needed again. With `RUSTPG_LOAD=asked` (`loading::only_asked`: the engine's
+play tests set it, `tests/play/common.rs` `start`) nothing is queued for later maps and a sheet's file
+is read for its size alone until something draws it (`waiting_picture`; one whose drawn pixels a prop's cover asks for
+is still decoded). The editor loads a model when it is first shown
 (`Assets::load_on_demand`, `Models::on_demand`: nothing queued beside the frame, buildings built by the
 kit as in the game): a map tab asks for its map's needs side by side before its first frame
 (`needs::map_needs` with the inactive things the editor draws too), a character's card for its look's
@@ -3302,7 +3305,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A9 | The editor's tools live in the engine crate | M | low | |
 | A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
-| A12 | The play tests each load the whole example | M | medium | |
+| A12 | The play tests each load the whole example | M | medium | now |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
@@ -3477,6 +3480,11 @@ and keys are globals (A18). Most work on the example project (494 MB in git); th
 *Change:* a small project under `tests/fixtures/` (two maps, one figure kit body, a dozen definitions) made by a script, for every test about
 rules; the example only for tests about the example. Then several checks per start. Print each test's seconds (`common.rs`
 already does) and begin with the slowest ten. *Risk:* tests lose the accidents the big project gives them; keep the ones that found bugs there.
+*Resolved (2026-12-24):* no second project: a test's game loads only what it asks for (`RUSTPG_LOAD=asked`, §4; set by `common::start`, the tests
+about loading use `start_whole`). All of them on a graphics card, two at once: 1,107 processor seconds instead of 1,691 (219 seconds instead
+of 251, on a machine doing other work too); a test in a small room about 500 MB instead of 700, on a software renderer 740 to 970 instead of 1,270 to 1,300. One in the
+village gains next to nothing (2.3 GB there either way): there its price is its frames, not its loading. CI's list grew from eleven to 27 of 203; the
+sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are not measured yet.
 
 **A13. `studio/src/shell.rs` is the window and many of its pages.**
 *What:* 7,118 lines, 6,095 without tests. `Viewer`'s part (from line 3,930) draws whole pages: `browser`, `overview`, `problems`,

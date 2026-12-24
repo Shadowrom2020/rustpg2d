@@ -1285,9 +1285,14 @@ impl Game {
     /// An entry's event that waits (a *Wait*, a picture or rolling text over the title that has gone) goes on with its next
     /// action while the title screen stands.
     pub(super) fn update_title_event(&mut self, dt: f32) {
-        if self.on_title() && self.events.runner.busy() {
+        if !self.on_title() {
+            return;
+        }
+        if self.events.runner.busy() {
             self.run_event(dt);
         }
+        // (What an entry started with *Run alongside*.)
+        self.update_side_runs(dt);
     }
 
     /// Handles Esc and the open menu. Returns true while the game is paused by it.

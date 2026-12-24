@@ -434,6 +434,9 @@ pub enum Cond {
     },
     /// Whoever set the event off worships the god (0.42; "" = any god): the hero's god; a party member worships none.
     Worships { god: String },
+    /// Whoever set the event off (a party member who talks; else the hero) has this class feature or racial trait at its
+    /// level (0.45), by its id: *thieves-cant*, *second-wind*. Chosen options count (a subclass's).
+    HasFeature { feature: String },
 }
 
 fn cmp_ge() -> CmpOp {
@@ -487,6 +490,7 @@ impl Cond {
             Cond::HasFeat { .. } => "Has feat",
             Cond::Alignment { .. } => "Alignment is",
             Cond::Worships { .. } => "Worships",
+            Cond::HasFeature { .. } => "Has feature",
         }
     }
     pub fn templates() -> Vec<Cond> {
@@ -521,6 +525,7 @@ impl Cond {
             Cond::HasFeat { feat: String::new() },
             Cond::Alignment { law: Vec::new(), morality: vec![crate::alignment::Morality::Good] },
             Cond::Worships { god: String::new() },
+            Cond::HasFeature { feature: String::new() },
         ]
     }
 }
@@ -586,6 +591,8 @@ impl Condition {
             Cond::HasFeat { feat } => world.has_feat(feat),
             Cond::Alignment { law, morality } => crate::alignment::matches(world.person.alignment, law, morality),
             Cond::Worships { god } => !world.person.god.is_empty() && (god.is_empty() || world.person.god == *god),
+            // Needs the running game (see `conditions_met`).
+            Cond::HasFeature { .. } => false,
         };
         v != self.negate
     }
@@ -1156,7 +1163,7 @@ pub enum Action {
     /// The character `who` ("self" = the trigger's owner, else its name) takes the shape of the
     /// character definition `form` (a lycanthrope's animal), or its own again (`form` empty).
     /// `keep_hp`: its hit points go with it (the SRD's shapechangers), else the shape has its own
-    /// and the old ones come back with its own shape (as *Polymorph*).
+    /// and the old ones come back with its own shape.
     ChangeShape {
         who: TargetName,
         form: String,
@@ -1505,6 +1512,40 @@ impl Action {
             Action::SetGod { .. } => "Set god",
             Action::SetWind { .. } => "Set wind",
             Action::ClimbOut { .. } => "Climb out",
+        }
+    }
+
+    /// Whether the title screen can play it (an entry of its own runs a script there): not what needs somebody to walk, a
+    /// clock that runs, a fight, another map or a window of play. Such an action is skipped there with a message, and its
+    /// event goes on. (Every action is named: a new one is decided on. The manual's `05-database.md` lists those skipped.)
+    #[rustfmt::skip]
+    pub fn plays_on_title(&self) -> bool {
+        match self {
+            Action::Teleport { .. } | Action::Move { .. } | Action::MoveRoute { .. } | Action::WalkTo { .. } | Action::Approach { .. }
+            | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::ShortRest
+            | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
+            | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
+            | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
+            Action::Dialog { .. } | Action::Choice { .. } | Action::GiveItem { .. } | Action::TakeItem { .. } | Action::SetFlag { .. }
+            | Action::SetVar { .. } | Action::SetActive { .. } | Action::Face { .. } | Action::Wait { .. } | Action::Emit { .. }
+            | Action::RunScript { .. } | Action::If { .. } | Action::PlaySound { .. } | Action::PlayMusic { .. } | Action::Heal { .. }
+            | Action::SetLocked { .. } | Action::SetState { .. } | Action::Quest { .. } | Action::SetTime { .. } | Action::SetSkill { .. }
+            | Action::LearnSpell { .. } | Action::PlayerLight { .. } | Action::Effect { .. } | Action::LightAt { .. } | Action::HealArea { .. }
+            | Action::Equip { .. } | Action::Unequip { .. } | Action::GiveItemTo { .. } | Action::TakeItemFrom { .. } | Action::SetUiVisible { .. }
+            | Action::Cutscene { .. } | Action::EndCutscene | Action::Place { .. } | Action::Dim { .. } | Action::SetSpawners { .. }
+            | Action::DefeatEnemies | Action::GiveXp { .. } | Action::ApplyEffect { .. } | Action::CureEffect { .. } | Action::Shake { .. }
+            | Action::SetWeather { .. } | Action::Schedule { .. } | Action::Companion { .. } | Action::UnlockAchievement { .. }
+            | Action::Lockpick { .. } | Action::HealCharacter { .. } | Action::CompanionOrder { .. } | Action::Mood { .. } | Action::ShowImage { .. }
+            | Action::HideImage | Action::ShopStock { .. } | Action::TeachSpell { .. } | Action::Emote { .. } | Action::ClearEmote { .. }
+            | Action::ChangeStanding { .. } | Action::Carry { .. } | Action::Bark { .. } | Action::ShowPicture { .. } | Action::MovePicture { .. }
+            | Action::ErasePicture { .. } | Action::TintScreen { .. } | Action::FlashScreen { .. } | Action::FadeOut { .. } | Action::FadeIn { .. }
+            | Action::StopTimer { .. } | Action::InputNumber { .. } | Action::InputText { .. } | Action::CallCommon { .. } | Action::Camera { .. }
+            | Action::ScrollText { .. } | Action::PlayMusicEffect { .. } | Action::SetFaction { .. } | Action::Check { .. } | Action::Roll { .. }
+            | Action::SetClass { .. } | Action::GiveMoney { .. } | Action::TakeMoney { .. } | Action::Nourish { .. } | Action::GroupCheck { .. }
+            | Action::Contest { .. } | Action::DamageProp { .. } | Action::DisarmTrap { .. } | Action::ExposeDisease { .. }
+            | Action::CureDisease { .. } | Action::Parallel { .. } | Action::ChangeShape { .. } | Action::Off { .. } | Action::GiveVehicle { .. }
+            | Action::TakeVehicle { .. } | Action::HeroicInspiration | Action::GiveFeat { .. } | Action::LiftCurse { .. }
+            | Action::SetAlignment { .. } | Action::SetGod { .. } | Action::SetWind { .. } => true,
         }
     }
 

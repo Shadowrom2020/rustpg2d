@@ -45,7 +45,7 @@ pub(super) struct Fx {
 pub(super) struct TimedLight {
     pos: Vec2,
     spec: LightSpec,
-    left: f32,
+    pub(super) left: f32,
 }
 
 enum FxKind {
@@ -150,10 +150,10 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.person.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
+        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.person.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.who_features(super::who::Who::HERO), resources: self.hero_uses(), slots: {
             let (max, left) = (self.slot_max(super::who::Who::HERO), self.slots_left(super::who::Who::HERO));
             std::array::from_fn(|k| (max[k], left[k]))
-        }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) };
+        }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) + { let always = self.always_prepared(super::who::Who::HERO); self.prepared_of(super::who::Who::HERO).iter().filter(|s| always.contains(s)).count() } };
         self.scripts.set_player(info);
         self.scripts.set_party_max(self.party_max());
         let leads = self.lead_options();

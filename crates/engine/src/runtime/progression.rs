@@ -18,14 +18,9 @@ impl Game {
         if !self.combat.enabled() {
             return 0;
         }
-        // (A beast's shape with hit points of its own, Polymorph's: its hit points.)
-        if let Some(s) = self.world.hero.shape.as_ref().filter(|s| !s.own_hp) {
-            return s.max_hp;
-        }
         let race = self.player_race();
         let level = if self.progression_on() { self.world.player_level() } else { 1 };
-        // (Wild Shape keeps the druid's own hit points, maximum included: their own Constitution,
-        // not the beast's.)
+        // (Wild Shape and Polymorph keep the hero's own hit points, maximum included: their own Constitution, not the beast's.)
         let scores = self.world.hero.shape.as_ref().map_or(&self.world.person.abilities, |s| &s.abilities);
         let con = scores.modifier(crate::srd::Ability::Con);
         let traits = self.hero_traits();

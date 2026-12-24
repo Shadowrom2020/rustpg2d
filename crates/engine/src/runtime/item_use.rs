@@ -293,7 +293,7 @@ impl Game {
     }
 
     /// In a fight: whether `who` can use an item now, on its own turn with its Bonus Action (`bonus`: a potion, a poison
-    /// applied) or its action free; outside one always.
+    /// applied) or its action free (Fast Hands: either); outside one always.
     fn fight_use_free(&self, who: Who, bonus: bool) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Ok(()) };
         if c.current().who != who || c.current().ai {
@@ -301,7 +301,7 @@ impl Game {
         }
         match bonus {
             true if c.turn.bonus => Err("Bonus action used"),
-            false if c.turn.action => Err("Action used"),
+            false if c.turn.action && !self.utilizes_with_bonus(who) => Err("Action used"),
             _ => Ok(()),
         }
     }
@@ -309,6 +309,8 @@ impl Game {
     /// [`Game::fight_use_free`], and takes it.
     pub(super) fn fight_use(&mut self, who: Who, bonus: bool) -> Result<(), &'static str> {
         self.fight_use_free(who, bonus)?;
+        // (Fast Hands: the bonus action does for the Utilize action, SRD 5.2.1.)
+        let bonus = bonus || self.utilizes_with_bonus(who);
         if let Some(c) = &mut self.fight {
             *(if bonus { &mut c.turn.bonus } else { &mut c.turn.action }) = true;
         }

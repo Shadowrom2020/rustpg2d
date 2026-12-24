@@ -115,7 +115,7 @@ impl Game {
         let Some(dc) = on_dc(self, to) else { return true };
         // (Spider Climb, a climbing speed: no check.)
         let who = self.walked_who();
-        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) {
+        if self.who_climbs(who) {
             return true;
         }
         if self.moves.holding || from == to {
@@ -135,7 +135,7 @@ impl Game {
     }
 
     /// The one walked (the hero, a member walked alone: 0.44) walked into Drop zone `uid`: a long jump over it when it
-    /// is narrow enough and it ran (or has the run-up), by its own Strength, else a fall. True = it left the spot (fell
+    /// is narrow enough and it ran (or has the run-up), by its own Strength (or Dexterity: `who_jump_score`), else a fall. True = it left the spot (fell
     /// or jumps).
     pub(super) fn enter_drop(&mut self, uid: u32, running: bool) -> bool {
         let Some(z) = self.loaded.map.zones.iter().find(|z| z.uid == uid) else { return false };
@@ -159,7 +159,7 @@ impl Game {
         let run_up = running || self.moves.run_up >= RUN_UP_FT / 5.0 * ts;
         // (Jump: three times as far.)
         let times = self.who_jump_times(who);
-        let jump = (long_jump_ft(self.who_abilities(who).score(crate::srd::Ability::Str), run_up) as f32 * times) as u32;
+        let jump = (long_jump_ft(self.who_jump_score(who), run_up) as f32 * times) as u32;
         // The landing: the tile past the gap, else one beside it (room for the jumper's feet: open
         // ground, nothing standing there).
         let perp = (step.1, step.0);

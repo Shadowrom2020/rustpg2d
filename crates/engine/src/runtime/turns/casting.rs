@@ -174,8 +174,10 @@ impl Game {
         if quick && t.bonus {
             return Err("Bonus action used");
         }
+        // (Fast Hands: a magic item's spell takes the bonus action while it is free; not a scroll's.)
+        let hands = self.resolving.item.is_some() && casting == crate::skills::SpellCast::Action && self.utilizes_with_bonus(who);
         match casting {
-            crate::skills::SpellCast::Action if quick => {}
+            crate::skills::SpellCast::Action if quick || hands => {}
             crate::skills::SpellCast::Bonus if t.bonus => return Err("Bonus action used"),
             crate::skills::SpellCast::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
             crate::skills::SpellCast::Action if t.action => return Err("Action used"),
@@ -184,7 +186,7 @@ impl Game {
             crate::skills::SpellCast::Minutes(_) => return Err("Too long to cast in a fight"),
             _ => {}
         }
-        if scroll && t.action {
+        if scroll && t.action && !hands {
             return Err("Action used");
         }
         // (Silence: no verbal component inside; a costly component must be at hand. Used again, it
@@ -237,6 +239,7 @@ impl Game {
                         f.fx.quicken = false;
                     }
                 }
+                (true, _) if hands => c.turn.bonus = true,
                 (true, _) | (_, crate::skills::SpellCast::Action) => c.turn.action = true,
                 (_, crate::skills::SpellCast::Bonus) => c.turn.bonus = true,
                 (_, crate::skills::SpellCast::Reaction) => {
@@ -610,6 +613,9 @@ impl Game {
                             let s = self.who_abilities(t);
                             *a = Ability::ALL.into_iter().max_by_key(|x| s.score(*x));
                         }
+                        if matches!(buff, conditions::Buff::Bond { .. }) {
+                            self.end_bonds_cast_again(t, &source);
+                        }
                         if let Some(l) = self.who_conditions_mut(t) {
                             conditions::apply_buff(l, buff, secs, &source);
                         }
@@ -966,6 +972,7 @@ impl Game {
         if n <= 0 || self.game_over.is_some() {
             return;
         }
+        self.end_broken_bonds();
         self.share_bond(who, n);
         self.concentration_check(who, n);
     }
@@ -1066,7 +1073,8 @@ impl Game {
         let me = self.fight.as_ref()?.current().who;
         // (Hat of Many Spells: the check first; a failure spends the action and the slot, and a mishap happens.)
         if !cast.spell.check.is_empty() {
-            if self.fight.as_ref().is_some_and(|c| c.turn.action) {
+            let hands = self.utilizes_with_bonus(me);
+            if !hands && self.fight.as_ref().is_some_and(|c| c.turn.action) {
                 return Some(Err("Action used"));
             }
             if cast.spell.slot_cost && self.lowest_slot(me, cast.slot) != Some(cast.slot) {
@@ -1074,7 +1082,7 @@ impl Game {
             }
             if !self.item_spell_check(me, &cast, Some(at)) {
                 if let Some(c) = &mut self.fight {
-                    c.turn.action = true;
+                    *(if hands { &mut c.turn.bonus } else { &mut c.turn.action }) = true;
                     c.item_cast = None;
                 }
                 return Some(Ok(()));
@@ -1689,6 +1697,52 @@ impl Game {
         warded
     }
 
+    /// The Warding Bonds in force: who is protected, who cast it (`None`: not on this map) and its effect's source.
+    fn bonds(&self) -> Vec<(Who, Option<Who>, String)> {
+        let members = self.world.party.members.iter().map(|c| Who::of(crate::runtime::companions::member_uid(c)));
+        let others = self.loaded.entities.iter().filter(|e| !e.person.own_effects.is_empty()).map(|e| e.who());
+        let mut out: Vec<(Who, Option<Who>, String)> = Vec::new();
+        for w in std::iter::once(Who::HERO).chain(members).chain(others) {
+            for a in self.who_conditions(w) {
+                if let Some(conditions::Buff::Bond { mark }) = &a.buff {
+                    if !out.iter().any(|b| b.0 == w && b.2 == a.source) {
+                        out.push((w, self.who_of_tag(mark), a.source.clone()));
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// SRD 5.2.1, *Warding Bond*: it ends when its caster drops to 0 hit points or the two are more than 60 feet apart (one of
+    /// them on another map too). Asked before damage is shared and once a frame.
+    pub(in crate::runtime) fn end_broken_bonds(&mut self) {
+        for (who, by, source) in self.bonds() {
+            let holds = by.is_some_and(|by| self.who_hp(by).0 > 0 && self.body(who).is_some() && self.who_dist(who, by) <= BOND_TILES);
+            if !holds {
+                self.end_bond(who, by, &source);
+            }
+        }
+    }
+
+    /// Warding Bond cast (as `source`) on `who`: any other bond `who` is part of, as the protected or as the caster, ends.
+    fn end_bonds_cast_again(&mut self, who: Who, source: &str) {
+        for (held, by, old) in self.bonds() {
+            if (held == who && old != source) || (held != who && by == Some(who)) {
+                self.end_bond(held, by, &old);
+            }
+        }
+    }
+
+    /// One Warding Bond on `who` ends, said when either of the two is of the party.
+    fn end_bond(&mut self, who: Who, by: Option<Who>, source: &str) {
+        if let Some(l) = self.who_conditions_mut(who) {
+            conditions::remove_source(l, source);
+        }
+        let told = if self.sheet(who).is_some() { who } else { by.unwrap_or(who) };
+        self.partys_note(told, format!("{}: {}", crate::lang::tr_ui("Warding Bond"), crate::lang::tr_ui("ends")));
+    }
+
     /// Warding Bond: the caster bound to `who` takes the same damage (`n`).
     fn share_bond(&mut self, who: Who, n: i32) {
         let tag = self.who_tag(who);
@@ -1720,6 +1774,9 @@ impl Game {
 pub(super) fn slot_allowed(spent: bool, uses_slot: bool) -> bool {
     !(spent && uses_slot)
 }
+
+/// How far apart a Warding Bond's two may be, in tiles (60 feet).
+const BOND_TILES: i32 = 12;
 
 /// The DC of a concentration save after `damage`: SRD 5.2.1, *Concentration*: 10 or half the damage, whichever is
 /// higher, up to 30.

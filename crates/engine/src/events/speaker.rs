@@ -31,6 +31,8 @@ pub struct Speaker {
     pub classes: Vec<(crate::classes::HeroClass, u32)>,
     /// The feats it took.
     pub feats: Vec<String>,
+    /// Its class features and racial traits, by id.
+    pub features: Vec<String>,
     /// Its alignment (its stat block's).
     pub alignment: crate::alignment::Alignment,
     /// Its hit points (a beast's own ones in a shape with them) and their most.
@@ -148,6 +150,7 @@ impl Speaker {
             Cond::Attuned { item } => self.attuned(item, world),
             Cond::Passive { what, dc } => world.passive_as(&self.lead(world), what).is_some_and(|v| v >= *dc as i64),
             Cond::HasFeat { feat } => self.feats.iter().any(|f| f == feat),
+            Cond::HasFeature { feature } => self.features.iter().any(|f| f == feature),
             Cond::Alignment { law, morality } => crate::alignment::matches(self.alignment, law, morality),
             // (A member worships no god of its own.)
             Cond::Worships { .. } => false,

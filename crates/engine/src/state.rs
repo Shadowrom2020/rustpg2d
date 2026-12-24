@@ -224,9 +224,8 @@ pub struct SpawnerLeft {
 }
 
 /// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (AC, speeds,
-/// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph; Polymorph's hit points
-/// too) stands in for the hero's until it ends. In Wild Shape the hero keeps their own hit points
-/// (`own_hp`) and gains temporary ones (SRD 5.2.1).
+/// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph) stands in for the hero's until it ends. The
+/// hero keeps their own hit points and gains temporary ones (SRD 5.2.1).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -235,16 +234,12 @@ pub struct HeroShape {
     pub form: String,
     /// What gave it: a spell's source (`polymorph@player`), a class action (`wild-shape`).
     pub source: String,
-    /// The beast's maximum hit points.
-    pub max_hp: i32,
-    /// The hero's own hit points and ability scores, back when the shape ends.
-    pub hero_hp: i32,
+    /// The hero's own ability scores, back when the shape ends.
     pub abilities: crate::srd::Abilities,
     /// Seconds left (0 = until it ends otherwise: concentration, 0 hit points).
     pub seconds: f32,
-    /// The hero keeps their own hit points in the shape (Wild Shape by SRD 5.2.1: temporary hit
-    /// points instead of the beast's); `max_hp` / `hero_hp` are then unused.
-    pub own_hp: bool,
+    /// The shape lives on its temporary hit points and ends with them (Polymorph by SRD 5.2.1; Wild Shape doesn't).
+    pub on_temp_hp: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

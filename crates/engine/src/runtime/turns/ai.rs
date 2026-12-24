@@ -46,7 +46,7 @@ impl Game {
                 let speed = self.who_speed_now(me.who);
                 let Some(c) = self.fight.as_mut() else { return };
                 c.turn.action = true;
-                c.turn.speed += speed;
+                c.turn.dash(speed);
                 let name = self.who_name(me.who);
                 self.fight_log(format!("{name}: {}", crate::lang::tr_ui("flees")));
             }

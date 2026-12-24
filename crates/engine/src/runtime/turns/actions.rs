@@ -219,6 +219,8 @@ impl Game {
             // (Grapple and Shove are an Unarmed Strike's options: one of the Attack action's attacks, SRD 5.2.1.)
             TurnAct::Attack | TurnAct::Grapple | TurnAct::Shove if t.attacks_left > 0 && t.attacked => Ok(()),
             TurnAct::Magic if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) => Err("No spells"),
+            // (Fast Hands: a wand or a staff with the bonus action.)
+            TurnAct::Magic if t.action && self.utilizes_with_bonus(c.current().who) && self.item_casts(c.current().who).iter().any(|x| x.1.is_none()) => Ok(()),
             TurnAct::Class if self.class_rows(c.current().who).is_empty() => Err("No class actions"),
             // (Class actions cost what they cost: some are bonus actions or free.)
             TurnAct::Class => Ok(()),
@@ -284,7 +286,7 @@ impl Game {
             }
             TurnAct::Dash => {
                 let speed = self.who_speed_now(who);
-                self.fight.as_mut().ok_or("No fight")?.turn.speed += speed;
+                self.fight.as_mut().ok_or("No fight")?.turn.dash(speed);
                 say(self, "dashes");
             }
             TurnAct::Disengage => {
@@ -471,9 +473,12 @@ impl Game {
         let allies = matches!(feature, Some(crate::classes::ActTarget::Ally { .. }));
         // (A class action used on itself: the cursor on the user.)
         if matches!(feature, Some(crate::classes::ActTarget::Myself | crate::classes::ActTarget::Tile { .. })) {
+            // (Thieves' tools: on the lock or trap in reach.)
+            let tools = matches!(&aim, Aim::Feature(id) if self.class_acts(who).iter().any(|a| a.id == *id && a.effect == crate::classes::ActEffect::Tools));
+            let at = tools.then(|| self.tools_tile(who)).flatten().unwrap_or(here);
             let Some(c) = self.fight.as_mut() else { return };
             c.aim = aim;
-            c.cursor = here;
+            c.cursor = at;
             return;
         }
         let near = self.fight.as_ref().and_then(|c| c.order.iter().filter(|f| !f.out && f.who != who && (f.side == side) == allies).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))));
@@ -759,7 +764,7 @@ impl Game {
     fn refresh_turn_speed(&mut self, who: Who) {
         let speed = self.who_speed(who);
         if let Some(c) = self.fight.as_mut().filter(|c| c.current().who == who) {
-            c.turn.speed = speed;
+            c.turn.speed = if c.turn.rooted { 0 } else { speed };
         }
     }
 

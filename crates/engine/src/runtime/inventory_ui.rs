@@ -143,7 +143,7 @@ impl Game {
     /// order; not the dead (a dead member's body is looted, not handed to) nor summoned creatures.
     pub(super) fn bag_choices(&self) -> Vec<(Who, String)> {
         let Some(me) = self.inv.member() else { return Vec::new() };
-        let hero = if self.world.player_name.is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.player_name.clone() };
+        let hero = if self.world.person.name.is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.person.name.clone() };
         let mut out = vec![(Who::HERO, hero)];
         for (j, e) in self.loaded.entities.iter().enumerate() {
             if e.uid != me && e.active && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()) {
@@ -198,13 +198,13 @@ impl Game {
     pub(super) fn container_inv(&mut self, uid: u32) -> Option<&mut Inventory> {
         let map = self.loaded.map.name.clone();
         let limits = self.world.hero.inventory.limits();
-        if self.world.containers.get(&map).is_none_or(|m| !m.contains_key(&uid)) {
+        if self.world.maps.containers.get(&map).is_none_or(|m| !m.contains_key(&uid)) {
             let e = self.loaded.map.entity(uid)?;
             let spec = self.project.db.container_of(e)?;
             let inv = Inventory::with_stacks(spec.size as usize, &spec.items, limits.clone());
-            self.world.containers.entry(map.clone()).or_default().insert(uid, inv);
+            self.world.maps.containers.entry(map.clone()).or_default().insert(uid, inv);
         }
-        let inv = self.world.containers.get_mut(&map)?.get_mut(&uid)?;
+        let inv = self.world.maps.containers.get_mut(&map)?.get_mut(&uid)?;
         inv.set_limits(limits);
         Some(inv)
     }
@@ -238,7 +238,7 @@ impl Game {
 
     /// The slots of a container of this map, as they are.
     fn container_slots(&self, uid: u32) -> Option<&Inventory> {
-        self.world.containers.get(&self.loaded.map.name)?.get(&uid)
+        self.world.maps.containers.get(&self.loaded.map.name)?.get(&uid)
     }
 
     /// The slots of `side`'s bag (none: the gear).
@@ -302,7 +302,7 @@ impl Game {
             Second::Container(uid) => {
                 self.container_inv(uid)?;
                 let w = &mut self.world;
-                let chest = w.containers.get_mut(&self.loaded.map.name)?.get_mut(&uid)?;
+                let chest = w.maps.containers.get_mut(&self.loaded.map.name)?.get_mut(&uid)?;
                 let bag = &mut w.hero.inventory;
                 Some(if from == Side::Bag { change(bag, chest) } else { change(chest, bag) })
             }
@@ -482,7 +482,7 @@ impl Game {
             }
             quiet
         });
-        if self.use_item_said(me, &item).is_ok() && (self.fight.is_some() || (self.runner.busy() && !quiet) || self.heal_picking() || self.lock_menu.is_some() || self.bar.list.is_some()) {
+        if self.use_item_said(me, &item).is_ok() && (self.fight.is_some() || (self.events.runner.busy() && !quiet) || self.heal_picking() || self.locks.menu.is_some() || self.bar.list.is_some()) {
             self.inv.close();
         }
     }
@@ -531,7 +531,7 @@ impl Game {
     /// Input of a party member's window. Returns true while open (it takes all input).
     pub(super) fn update_companion_window(&mut self) -> bool {
         // Opened by an event (`open_companion`) once it is over.
-        if let Some(uid) = self.pending_companion.take() {
+        if let Some(uid) = self.windows.pending_companion.take() {
             if let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid && e.active) {
                 self.open_companion_window(i);
             }
@@ -573,7 +573,7 @@ impl Game {
         }
         // A hidden HUD: its buttons and the action bar can't be clicked (keys still work).
         let click = input::mouse_pressed(MouseButton::Left);
-        if click && !self.ui_hidden && self.click_hud_button(input::mouse_pos()) {
+        if click && !self.hud.hidden && self.click_hud_button(input::mouse_pos()) {
             return (false, true);
         }
         // The action bar's entries (outside fights).

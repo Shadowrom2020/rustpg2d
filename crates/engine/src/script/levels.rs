@@ -9,7 +9,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
     // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
     engine.register_fn("give_xp", with!(ctx, |c, n: i64, t: &str| {
-        let member = matches!(t, "" | "self" | "player") || c.world.companions.iter().any(|m| m.name.eq_ignore_ascii_case(t));
+        let member = matches!(t, "" | "self" | "player") || c.world.party.members.iter().any(|m| m.name.eq_ignore_ascii_case(t));
         if member {
             c.actions.push(Action::GiveXp { amount: n, target: if t == "player" { String::new() } else { t.into() } });
         } else {
@@ -18,7 +18,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("xp", with!(ctx, |c, t: &str| match t {
         "" | "player" => c.world.hero.xp.min(i64::MAX as u64) as i64,
-        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.sheet.xp.min(i64::MAX as u64) as i64),
+        name => c.world.party.members.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.sheet.xp.min(i64::MAX as u64) as i64),
     }));
     engine.register_fn("xp_for_level", |n: i64| crate::progression::Progression::default().xp_for_level(n.clamp(1, 20) as u32) as i64);
     engine.register_fn("class", with!(ctx, |c| match &c.speaker {
@@ -48,7 +48,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         Some(s) => s.feats.iter().map(|f| Dynamic::from(f.clone())).collect::<Array>(),
         None => c.world.taken_feats().into_iter().map(|f| Dynamic::from(f.id)).collect::<Array>(),
     }));
-    engine.register_fn("level_up_pending", with!(ctx, |c| !c.world.levelups.is_empty()));
+    engine.register_fn("level_up_pending", with!(ctx, |c| !c.world.party.levelups.is_empty()));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: 0 })));
     engine.register_fn("set_class", with!(ctx, |c, t: &str, class: &str, l: Dynamic| c.actions.push(Action::SetClass { target: t.into(), class: class.into(), level: num(&l).clamp(0.0, 20.0) as u32 })));
 }

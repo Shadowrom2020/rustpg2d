@@ -6,7 +6,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("quest_stage", with!(ctx, |c, q: &str| c.world.quest(q).map_or(-1, |p| p.stage as i64)));
     // The active quests, newest first (as the journal lists them): #{ id, title, goal, stage }.
     engine.register_fn("quest_log", with!(ctx, |c| {
-        let mut active: Vec<(&String, &crate::quest::QuestProgress)> = c.world.quests.iter().filter(|(_, p)| p.status == crate::quest::QuestStatus::Active).collect();
+        let mut active: Vec<(&String, &crate::quest::QuestProgress)> = c.world.story.quests.iter().filter(|(_, p)| p.status == crate::quest::QuestStatus::Active).collect();
         active.sort_by_key(|(_, p)| std::cmp::Reverse(p.order));
         active
             .into_iter()

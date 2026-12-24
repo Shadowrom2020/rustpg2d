@@ -40,7 +40,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/hurtroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"hurtroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"hurtroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -71,9 +71,9 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
     game.world.hero.more_classes.clear();
     game.world.hero.level = 5;
-    game.world.abilities = Abilities([16, 12, 28, 20, 10, 20]);
+    game.world.person.abilities = Abilities([16, 12, 28, 20, 10, 20]);
     game.world.hero.spells = ["fire-bolt".to_string()].into();
-    game.world.hero_own.max_hp = 100;
+    game.world.person.own.max_hp = 100;
     game.world.hero.hp = Some(100);
     // (Nobody notices anybody: a fight starts only when a test says so.)
     for foe in ["Gob", "Nab"] {
@@ -86,7 +86,7 @@ fn room(tmp: &Scratch) -> Game {
 /// `name` joins, its joining line read away.
 fn join(game: &mut Game, name: &str) {
     game.console_command(&format!(r#"join_party("{name}")"#));
-    assert!(until(game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+    assert!(until(game, 30, |g| g.world.party.members.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
     frames(game, 4);
     for _ in 0..6 {
         if field(game, "dialog") != "true" {
@@ -122,13 +122,13 @@ fn hp(game: &Game, name: &str) -> i32 {
 
 /// The log's lines (newest last) and the last attack roll.
 fn attacked(game: &mut Game, line: &str) -> (String, rustpg_engine::srd::RollRecord) {
-    let before = game.world.rolls.len();
+    let before = game.world.dice.rolls.len();
     for _ in 0..5 {
         assert!(until(game, 20_000, |g| field(g, "combat").split(':').nth(1) == Some("player") && field(g, "react") == "-" && g.heros_turn()), "the hero's turn: {}", field(game, "combat"));
         assert_eq!(game.turn_command(line), "ok", "{line}: {}", game.status());
         frames(game, 6);
         let log = game.turn_command("log 40");
-        let roll = game.world.rolls.iter().rev().find(|r| r.id == "attack").cloned().unwrap_or_else(|| panic!("an attack roll after {before}: {log}"));
+        let roll = game.world.dice.rolls.iter().rev().find(|r| r.id == "attack").cloned().unwrap_or_else(|| panic!("an attack roll after {before}: {log}"));
         game.turn_command("end");
         frames(game, 2);
         // (A natural 1 misses, a natural 20 is critical by itself: rolled again.)
@@ -229,7 +229,7 @@ fn a_beasts_shape_ends_at_0_hit_points_outside_a_fight_as_in_one() {
     game.console_command(r#"heal_character("Nab", -100)"#);
     frames(&mut game, 2);
     assert_eq!(hp(&game, "Nab"), -1, "defeated: {}", game.status());
-    assert_eq!(game.world.bestiary.get("goblin"), Some(&1), "as a goblin: {:?}", game.world.bestiary);
+    assert_eq!(game.world.story.bestiary.get("goblin"), Some(&1), "as a goblin: {:?}", game.world.story.bestiary);
     // The same in a fight.
     game.console_command("start_combat()");
     assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
@@ -238,7 +238,7 @@ fn a_beasts_shape_ends_at_0_hit_points_outside_a_fight_as_in_one() {
 
 /// The Constitution saves made since roll `from`: their DC and whether each succeeded.
 fn con_saves(game: &Game, from: usize) -> Vec<(i32, bool)> {
-    game.world.rolls.iter().skip(from).filter(|r| r.id == "save:con").map(|r| (r.dc, r.success == Some(true))).collect()
+    game.world.dice.rolls.iter().skip(from).filter(|r| r.id == "save:con").map(|r| (r.dc, r.success == Some(true))).collect()
 }
 
 /// Whether Fenwick concentrates on `spell` (`companions=`).
@@ -272,13 +272,13 @@ fn damage_outside_a_fight_asks_for_concentration() {
     frames(&mut game, 2);
     let holds = |g: &Game| g.world.hero.concentration.as_ref().is_some_and(|c| c.0.starts_with("expeditious-retreat"));
     assert!(holds(&game), "the hero concentrates: {:?}", game.world.hero.concentration);
-    let from = game.world.rolls.len();
+    let from = game.world.dice.rolls.len();
     game.console_command("heal(-3)");
     frames(&mut game, 1);
     assert_eq!(field(&game, "hp"), "Some(97)");
     assert_eq!(con_saves(&game, from), [(10, true)], "a scratch: DC 10");
     game.world.hero.temp_hp = 50;
-    let from = game.world.rolls.len();
+    let from = game.world.dice.rolls.len();
     game.console_command("heal(-24)");
     frames(&mut game, 1);
     assert_eq!((field(&game, "hp").as_str(), game.world.hero.temp_hp), ("Some(97)", 26), "temporary hit points took it");
@@ -288,7 +288,7 @@ fn damage_outside_a_fight_asks_for_concentration() {
         assert_eq!(game.cast_out_of_fight("expeditious-retreat", None, true), Ok(()));
         frames(&mut game, 2);
     }
-    let from = game.world.rolls.len();
+    let from = game.world.dice.rolls.len();
     game.console_command("heal(-70)");
     frames(&mut game, 1);
     assert_eq!(con_saves(&game, from), [(30, false)], "at most 30");
@@ -296,14 +296,14 @@ fn damage_outside_a_fight_asks_for_concentration() {
     assert!(!game.world.hero.effects.iter().any(|e| e.source.starts_with("expeditious-retreat")), "and what it gave: {:?}", game.world.hero.effects);
     // Fenwick.
     fen_casts(&mut game, "expeditious-retreat");
-    let (whole, from) = (hp(&game, "fen"), game.world.rolls.len());
+    let (whole, from) = (hp(&game, "fen"), game.world.dice.rolls.len());
     game.console_command(r#"heal_character("fen", -3)"#);
     frames(&mut game, 1);
     assert_eq!(hp(&game, "fen"), whole - 3, "hurt: {}", list(&game, "companions"));
     assert_eq!(con_saves(&game, from), [(10, true)], "his save");
     assert!(fen_on(&game, "expeditious-retreat"), "he holds it: {}", list(&game, "companions"));
-    game.world.companions.iter_mut().find(|c| c.name == "fen").expect("Fenwick").sheet.temp_hp = 80;
-    let from = game.world.rolls.len();
+    game.world.party.members.iter_mut().find(|c| c.name == "fen").expect("Fenwick").sheet.temp_hp = 80;
+    let from = game.world.dice.rolls.len();
     game.console_command(r#"heal_character("fen", -64)"#);
     frames(&mut game, 1);
     assert_eq!(hp(&game, "fen"), whole - 3, "temporary hit points took it: {}", list(&game, "companions"));
@@ -325,7 +325,7 @@ fn warding_bond_shares_damage_outside_a_fight() {
     join(&mut game, "fen");
     game.console_command(r#"cast_spell("warding-bond", "Brom", true)"#);
     assert!(until(&mut game, 100, |g| list(g, "npc_effects").contains("Brom:")), "the hero casts it on Brom: {}", game.status());
-    let bond = game.world.companions.iter().find(|c| c.name == "Brom").and_then(|c| c.sheet.effects.iter().find(|a| matches!(a.buff, Some(Buff::Bond { .. })))).cloned();
+    let bond = game.world.party.members.iter().find(|c| c.name == "Brom").and_then(|c| c.sheet.effects.iter().find(|a| matches!(a.buff, Some(Buff::Bond { .. })))).cloned();
     let mut bond = bond.unwrap_or_else(|| panic!("the bond is on Brom: {}", list(&game, "npc_effects")));
     let (brom, hero) = (hp(&game, "Brom"), game.world.hero.hp.unwrap());
     game.console_command(r#"heal_character("Brom", -9)"#);
@@ -335,10 +335,10 @@ fn warding_bond_shares_damage_outside_a_fight() {
     assert_eq!(game.world.hero.hp, Some(hero - lost), "the hero takes the same");
     // The other way about: Fenwick bound to the hero (the effect put on by hand), concentrating.
     fen_casts(&mut game, "expeditious-retreat");
-    let uid = game.world.companions.iter().find(|c| c.name == "fen").and_then(|c| c.sheet.effects.iter().find_map(|a| a.source.split('@').nth(1).map(str::to_string))).expect("Fenwick's uid");
+    let uid = game.world.party.members.iter().find(|c| c.name == "fen").and_then(|c| c.sheet.effects.iter().find_map(|a| a.source.split('@').nth(1).map(str::to_string))).expect("Fenwick's uid");
     (bond.buff, bond.source) = (Some(Buff::Bond { mark: uid.clone() }), format!("warding-bond@{uid}"));
     game.world.hero.effects.push(bond);
-    let (fen, hero, from) = (hp(&game, "fen"), game.world.hero.hp.unwrap(), game.world.rolls.len());
+    let (fen, hero, from) = (hp(&game, "fen"), game.world.hero.hp.unwrap(), game.world.dice.rolls.len());
     game.console_command("heal(-8)");
     frames(&mut game, 1);
     let lost = hero - game.world.hero.hp.unwrap();

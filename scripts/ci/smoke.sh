@@ -96,13 +96,13 @@ fi
 # (The script waits for the maps themselves, `waitmap`: fixed waits were too short on CI's software renderer
 # whenever its machine was slow: 6 s after the load and 8 s after the step at 2 to 3 frames a second, 2026-12-18.)
 mkdir -p "$WORK/proj/saves"
-sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2524.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
+sed -e 's/^        map: "house"/        map: "village"/' -e 's/^        pos: ([^)]*)/        pos: (2524.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
 touch -d "2000-01-01" "$WORK/proj/saves/quick.ron"
 rm -f "$WORK/proj/saves/autosave.ron"
 line=$(game "wait 1; press f9; waitmap village 90; wait 1; status; keydown right; waitmap forest 90; keyup right; wait 2; status; press f5; wait 1; quit" --no-title --map house --spawn start)
 expect "a save game loads" "$(status 1)" "map=village" "fixture_flag" '"potion": 2'
 expect "a map change with its autosave" "$(status 2)" "map=forest" "autosave=saved"
-if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
+if grep -q '^        map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
 if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-current.ron" ] && grep -q "version: 4" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
 
 # A turn-based fight: the giant rat asleep north of Whisperwood's path (10,15) notices the hero beside it and one starts; the AI plays the

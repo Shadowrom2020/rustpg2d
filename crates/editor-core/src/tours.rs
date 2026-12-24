@@ -183,7 +183,7 @@ impl PlaySeen {
 
     /// A frame of the running game: a new line in its dialog log is a dialog shown; its quests.
     pub fn frame(&mut self, world: &WorldState) {
-        let last = world.dialog_log.last().map(|l| (world.dialog_log.len(), l.clone()));
+        let last = world.story.dialog_log.last().map(|l| (world.story.dialog_log.len(), l.clone()));
         if last != self.last {
             if !std::mem::take(&mut self.fresh) && last.is_some() {
                 self.lines += 1;
@@ -191,7 +191,7 @@ impl PlaySeen {
             self.last = last;
         }
         self.fresh = false;
-        for (id, q) in &world.quests {
+        for (id, q) in &world.story.quests {
             if !self.taken.contains(id) {
                 self.taken.insert(id.clone());
             }

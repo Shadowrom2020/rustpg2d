@@ -10,6 +10,17 @@ use gfx::prelude::*;
 use super::Game;
 use crate::entity::EntityKind;
 
+/// Gathering as it is seen, and the look for what grew again.
+#[derive(Default)]
+pub(super) struct Gathering {
+    /// Chips flying off gathered props.
+    pub(super) chips: Vec<Chip>,
+    /// The hero's gathering stroke playing now (`chop`, `mine`).
+    pub(super) stroke: Option<Stroke>,
+    /// Seconds to the next check of regrowing props.
+    pub(super) regrow_timer: f32,
+}
+
 /// Hits are forgotten after this many seconds without one.
 const FORGET: f32 = 4.0;
 
@@ -94,8 +105,8 @@ impl Game {
         }
         let need = self.hits_needed(&g);
         let e = &mut self.loaded.entities[i];
-        let hits = e.gather.map_or(0, |(h, _)| h) + 1;
-        e.gather = Some((hits, 0.0));
+        let hits = e.prop.gather.map_or(0, |(h, _)| h) + 1;
+        e.prop.gather = Some((hits, 0.0));
         let pos = e.body.pos;
         self.start_stroke(&g.tool, pos);
         let hit = self.project.config.sfx.hit.clone();
@@ -105,7 +116,7 @@ impl Game {
             return true;
         }
         // Done: the loot, then the used-up state.
-        self.loaded.entities[i].gather = None;
+        self.loaded.entities[i].prop.gather = None;
         let drops = crate::defs::roll_loot(&g.loot, || rand::gen_range(0.0, 1.0), |a, b| rand::gen_range(a, b + 1));
         if drops.is_empty() {
             self.ui.toast("Nothing useful this time.".into());
@@ -131,14 +142,14 @@ impl Game {
         let Some(clip) = stroke_clip(kind) else { return };
         let by = self.walked().map(|m| self.loaded.entities[m].uid);
         let look = match self.walked() {
-            Some(m) => Some(self.loaded.entities[m].appearance.clone()),
+            Some(m) => Some(self.loaded.entities[m].person.appearance.clone()),
             None => self.player_appearance(),
         };
         let Some(model) = look.map(|a| self.look(&a).model) else { return };
         let Some(len) = self.assets.models.cycle_seconds(&model, clip) else { return };
         let who = by.map_or(super::who::Who::HERO, super::who::Who::of);
         let item = self.tool_of_kind(who, kind).unwrap_or_default();
-        self.stroke = Some(Stroke { clip, by, item, t: 0.0, len });
+        self.gathering.stroke = Some(Stroke { clip, by, item, t: 0.0, len });
     }
 
     /// A few chips in the colors of the prop's picture's middle, flying up and falling.
@@ -148,41 +159,42 @@ impl Game {
         for k in 0..6 {
             let a = -std::f32::consts::FRAC_PI_2 + (k as f32 - 2.5) * 0.35 + rand::gen_range(-0.15, 0.15);
             let speed = rand::gen_range(40.0, 80.0) * u / 2.0;
-            self.chips.push(Chip { pos: pos - vec2(0.0, 10.0 * u), vel: Vec2::from_angle(a) * speed, t: 0.0, color });
+            self.gathering.chips.push(Chip { pos: pos - vec2(0.0, 10.0 * u), vel: Vec2::from_angle(a) * speed, t: 0.0, color });
         }
     }
 
     /// Chips fly and fade; hits are forgotten after a pause; regrowing props are checked.
     pub(super) fn update_gather(&mut self, dt: f32) {
         let g = 220.0 * self.u() / 2.0;
-        for c in &mut self.chips {
+        for c in &mut self.gathering.chips {
             c.t += dt;
             c.vel.y += g * dt;
             c.pos += c.vel * dt;
         }
-        self.chips.retain(|c| c.t < 0.5);
+        self.gathering.chips.retain(|c| c.t < 0.5);
         // The stroke plays to its end; walking off ends it.
-        let moving = match self.stroke.as_ref().and_then(|s| s.by) {
+        let moving = match self.gathering.stroke.as_ref().and_then(|s| s.by) {
             Some(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.body.moving),
             None => self.player().moving,
         };
-        if let Some(s) = &mut self.stroke {
+        if let Some(s) = &mut self.gathering.stroke {
             s.t += dt;
             if s.t >= s.len || moving {
-                self.stroke = None;
+                self.gathering.stroke = None;
             }
         }
         for e in &mut self.loaded.entities {
-            if let Some((_, since)) = &mut e.gather {
+            let Some(p) = e.prop.get_mut() else { continue };
+            if let Some((_, since)) = &mut p.gather {
                 *since += dt;
                 if *since > FORGET {
-                    e.gather = None;
+                    p.gather = None;
                 }
             }
         }
-        self.regrow_timer -= dt;
-        if self.regrow_timer <= 0.0 {
-            self.regrow_timer = 1.0;
+        self.gathering.regrow_timer -= dt;
+        if self.gathering.regrow_timer <= 0.0 {
+            self.gathering.regrow_timer = 1.0;
             self.update_regrow();
         }
     }
@@ -196,10 +208,10 @@ impl Game {
                 continue;
             }
             let Some(r) = self.project.db.prop(&e.def).and_then(|d| d.regrow.clone().filter(|r| d.state_index(&r.from) == Some(e.state))) else { continue };
-            match e.changed_at {
+            match e.prop.changed_at {
                 // In that state since before its time was recorded: count from now.
                 None => {
-                    self.loaded.entities[i].changed_at = Some(now);
+                    self.loaded.entities[i].prop.changed_at = Some(now);
                     self.persist(i);
                 }
                 Some(t) if now - t >= r.hours as f64 => {
@@ -214,7 +226,7 @@ impl Game {
     pub(super) fn draw_gather(&self) {
         let u = self.u();
         for (i, e) in self.loaded.entities.iter().enumerate() {
-            let Some((hits, _)) = e.gather else { continue };
+            let Some((hits, _)) = e.prop.gather else { continue };
             let Some(g) = self.gatherable(i) else { continue };
             let need = self.hits_needed(&g).max(1);
             // (Over what is drawn of it: a picture's top, or the top of a model's mesh on the screen.)
@@ -228,7 +240,7 @@ impl Game {
                 draw_rectangle(x, y, w * hits as f32 / need as f32, 5.0 * u / 2.0, Color::new(1.0, 0.8, 0.3, 1.0));
             });
         }
-        for c in &self.chips {
+        for c in &self.gathering.chips {
             let a = 1.0 - c.t / 0.5;
             self.upright(c.pos, || draw_rectangle(c.pos.x, c.pos.y, 2.0 * u / 2.0, 2.0 * u / 2.0, Color::new(c.color.r, c.color.g, c.color.b, a)));
         }
@@ -237,13 +249,13 @@ impl Game {
     /// `status()`: props being worked on (`def:hits/needed`), then the hero's stroke playing now
     /// (`stroke:chop`).
     pub(super) fn gather_status(&self) -> Vec<String> {
-        let stroke = self.stroke.as_ref().map(|s| format!("stroke:{}", s.clip));
+        let stroke = self.gathering.stroke.as_ref().map(|s| format!("stroke:{}", s.clip));
         self.loaded
             .entities
             .iter()
             .enumerate()
             .filter_map(|(i, e)| {
-                let (hits, _) = e.gather?;
+                let (hits, _) = e.prop.gather?;
                 let g = self.gatherable(i)?;
                 Some(format!("{}:{hits}/{}", e.def, self.hits_needed(&g)))
             })

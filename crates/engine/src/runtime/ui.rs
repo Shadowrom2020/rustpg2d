@@ -359,7 +359,7 @@ impl Ui {
                     if let Some((opts, var, sel)) = &d.choice {
                         world.set_var(var, *sel as i64);
                         // The answer goes into the dialog log under the player's name.
-                        let me = if world.player_name.trim().is_empty() { "You".to_string() } else { world.player_name.clone() };
+                        let me = if world.person.name.trim().is_empty() { "You".to_string() } else { world.person.name.clone() };
                         if let Some(o) = opts.get(*sel) {
                             world.log_dialog(&me, o, true);
                         }

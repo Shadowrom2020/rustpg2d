@@ -1,8 +1,8 @@
 # The character sheet of a hill dwarf cleric of level 5, in the market square
 #args --no-title
 #save cleric.ron
-#set player_pos (1104.0, 816.0)
-#set hour 10.25
+#set place.pos (1104.0, 816.0)
+#set clock.hour 10.25
 wait 1
 press f9
 # (the achievement's toast of level 5 gone first)

@@ -436,7 +436,7 @@ impl Game {
     /// rows of the same length.
     pub(in crate::runtime) fn turn_order_layout(&self, n: usize) -> TurnOrderLayout {
         let (gap, y) = (4.0, 8.0);
-        let left = (self.hud_right.get() + 12.0).max(8.0);
+        let left = (self.hud.right.get() + 12.0).max(8.0);
         let room = (screen_width() - 8.0 - left).max(ORDER_MIN_W);
         let n = n.max(1);
         // (As many boxes in a row as fit at the narrowest; the rows as even as can be.)

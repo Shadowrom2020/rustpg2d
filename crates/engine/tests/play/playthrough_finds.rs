@@ -38,7 +38,7 @@ fn room(tmp: &Scratch, cast: Cast, more: &str) -> Game {
     }
     rustpg_engine::map::io::save(&m, &root.join("maps/findroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = format!("(version: 4, flags: [\"intro_seen\"], vars: {{}}, entities: {{}}, fired: [], current_map: \"findroom\", player_pos: (112.0, 208.0), player_facing: Right, day: 1, hour: 12.0{more})");
+    let text = format!("(version: 4, place: (map: \"findroom\", pos: (112.0, 208.0), facing: Right), clock: (day: 1, hour: 12.0), story: (flags: [\"intro_seen\"]){more})");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -176,7 +176,7 @@ fn the_date_changes_with_the_language() {
     let tmp = Scratch::new("finds-date");
     let mut game = room(&tmp, &[], "");
     frames(&mut game, 60);
-    let date = |g: &Game| g.world.texts.get("calendar_text").cloned().unwrap_or_default();
+    let date = |g: &Game| g.world.story.texts.get("calendar_text").cloned().unwrap_or_default();
     assert_eq!(date(&game), "Tideday, Spring 2");
     // Pause menu › Options › Gameplay: the language's row, until it is German.
     press(&mut game, KeyCode::Escape);
@@ -205,7 +205,7 @@ fn a_feats_spells_are_cast_outside_fights() {
         return;
     }
     let tmp = Scratch::new("finds-feat");
-    let hero = ", player_race: \"human\", abilities: (15, 13, 14, 10, 13, 10), hero: (hp: Some(3), class: Some((class: \"fighter\", picks: {\"fighter-fighting-style\": [\"feat:archery\"]}))), feats: [(id: \"magic-initiate\", picks: [\"list:cleric\", \"casting:wis\", \"spell:light\", \"spell:sacred-flame\", \"spell:cure-wounds\"])]";
+    let hero = ", person: (race: \"human\", abilities: (15, 13, 14, 10, 13, 10), feats: [(id: \"magic-initiate\", picks: [\"list:cleric\", \"casting:wis\", \"spell:light\", \"spell:sacred-flame\", \"spell:cure-wounds\"])]), hero: (hp: Some(3), class: Some((class: \"fighter\", picks: {\"fighter-fighting-style\": [\"feat:archery\"]})))";
     let mut game = room(&tmp, &[], hero);
     frames(&mut game, 5);
     assert!(game.bar_pick_entry("class"), "{}", game.status());
@@ -438,7 +438,7 @@ fn the_party_arrives_beside_whoever_stands_there() {
     }
     // The mill (Biscuit) and Mira's home (Mira, Pip): small rooms with someone in them.
     for (map, spawn, hour) in [("mill", "entrance", 10.0), ("home_mira", "entrance", 12.0), ("home_mira", "entrance", 22.0)] {
-        game.world.hour = hour;
+        game.world.clock.hour = hour;
         game.console_command(&format!("teleport(\"{map}\", \"{spawn}\")"));
         assert!(until(&mut game, 400, |g| field(g, "map") == map && !g.fading()), "{}", game.status());
         game.console_command("set_active(\"biscuit\", true)");
@@ -511,7 +511,7 @@ fn the_mines_rat_gives_a_fever_and_brother_ansel_heals_it() {
     let nest = mine.zones.iter().find(|z| z.name == "rat_nest").expect("the rat nest");
     assert!(format!("{:?}", nest.kind).contains("diseased_rat"), "{:?}", nest.kind);
     // Bitten until the save fails.
-    game.world.hero_own.max_hp = 500;
+    game.world.person.own.max_hp = 500;
     game.world.hero.hp = Some(500);
     game.console_command("heal_character(\"Rat\", 1)");
     game.turn_command("start");
@@ -529,7 +529,7 @@ fn the_mines_rat_gives_a_fever_and_brother_ansel_heals_it() {
     game.console_command("defeat_enemies()");
     assert!(until(&mut game, 600, |g| field(g, "combat") == "off"), "over: {}", game.status());
     // To the chapel: his talk as ever, then he sees the fever.
-    game.world.hour = 10.0;
+    game.world.clock.hour = 10.0;
     game.console_command("give_money(10000); teleport(\"chapel\", \"entrance\")");
     assert!(until(&mut game, 400, |g| field(g, "map") == "chapel" && !g.fading()), "{}", game.status());
     frames(&mut game, 30);

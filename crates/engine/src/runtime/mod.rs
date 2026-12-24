@@ -168,13 +168,13 @@ pub fn release_graphics() {
     pictures::release();
 }
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 
 use anyhow::{anyhow, Context, Result};
 use gfx::prelude::*;
 
 use crate::audio::Audio;
-use crate::defs::{Behavior, Weapon};
+use crate::defs::Behavior;
 use crate::entity::{EntityKind, Facing};
 use input::Act;
 use crate::events::runner::{conditions_met, ActionCtx, ActionHost, ActionRunner, Step};
@@ -185,8 +185,6 @@ use crate::render::{self, Assets};
 use crate::script::ScriptHost;
 use crate::state::{EntityState, WorldState};
 use combat::{PlayerCombat, Projectile};
-use mouse::Order;
-use spawner::SpawnerRt;
 use ui::Ui;
 use text::{draw_text};
 
@@ -233,361 +231,129 @@ fn frame_steps(real: f32, cutscene: bool) -> (u32, f32) {
     (n, (real / n as f32).min(MAX_STEP))
 }
 
+/// What the last frame saw of the world: the systems notice by it what changed since.
+#[derive(Default)]
+struct Seen {
+    /// Rolls already shown on screen (`WorldState.dice.roll_count`).
+    rolls: u64,
+    /// The worn magic items and attunements last seen (their training is refreshed on a change).
+    magic: u64,
+    /// The option *Keep it* of Heroic Inspiration as the last frame saw it (`inspiration.rs`).
+    inspiration_kept: bool,
+    /// The time (day * 24 + hour) the map's *Time reached* triggers last looked at (None after
+    /// loading or starting a game: nothing fires for the time before).
+    clock: Option<f64>,
+}
+
+/// A game being played. What belongs to the whole game stands here; what one system keeps between frames is one field, a
+/// struct of that system's file (its docs say what each part is). What is saved is [`WorldState`], what goes with the map
+/// is [`Loaded`].
 pub struct Game {
+    // The game: its project, its world, the map now.
     /// Its look, keys, dice and cloth, in place on the thread while it runs (`look.rs`).
     own: std::rc::Rc<std::cell::RefCell<look::Own>>,
     pub project: Project,
-    /// The database as written (`project.db` is it translated into the current language).
-    db_original: crate::defs::Database,
-    /// The project's factions by index (who fights whom).
-    factions: crate::factions::Table,
-    /// The project's script hooks (`hooks.rs`) and how often each ran (`status` `hooks=`).
-    hooks: crate::hooks::HookTable,
-    hook_calls: std::collections::BTreeMap<String, u64>,
-    /// The enabled plugins (`status` `plugins=`) and the HUD elements they bring (not saved).
-    plugin_ids: Vec<String>,
-    plugin_hud: std::collections::BTreeMap<String, crate::script_ui::HudElement>,
-    /// The plugins' keys called while held last frame (by id: `plugins.rs`), each called once
-    /// more when let go.
-    plugin_held: std::collections::BTreeSet<String>,
-    /// Calls of plugins' keys by id (`status` `plugin_keys=`).
-    plugin_key_calls: std::collections::BTreeMap<String, u64>,
-    /// Locks a pick failed on: (map, uid) -> the game hour (`WorldState::total_hours`) from which
-    /// it can be tried again.
-    lock_jams: HashMap<(String, u32), f64>,
-    /// The player's merged race by id ([`Game::player_race`]).
-    race_cache: std::cell::RefCell<Option<(String, Option<std::rc::Rc<crate::races::RaceDef>>)>>,
-    /// Party members' races merged with their parent races, by id (`Game::member_race`: asked many times a frame).
-    member_races: std::cell::RefCell<std::collections::HashMap<String, Option<std::rc::Rc<crate::races::RaceDef>>>>,
-    /// Rolls already shown on screen (`WorldState::roll_count`).
-    rolls_shown: u64,
-    /// The languages the game offers (code, name) and the current one.
-    languages: Vec<(String, String)>,
-    lang_code: String,
     pub assets: Assets,
     pub audio: Audio,
-    combat: PlayerCombat,
-    /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
-    fight: Option<Box<turns::Combat>>,
-    /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
-    /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
-    opening: Option<(turns::Aim, Option<u32>, who::Who)>,
-    /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
-    /// `item_use.rs`): they get it as `ActionCtx::subject`.
-    item_user: Option<who::Who>,
-    /// What items used gave this frame (used item, the member it went to or None for the hero, item, count): said in
-    /// one toast at the frame's end (`item_use.rs`, `say_unpacked`).
-    unpacked: Vec<(String, Option<u32>, String, u32)>,
-    /// A spell being cast from an item (its DC; charges spent when cast).
-    casting_item: Option<magic_items::ItemCast>,
-    /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
-    /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
-    /// Initiate): it counts instead of the class's while the spell resolves.
-    cast_ability: std::cell::Cell<Option<crate::srd::Ability>>,
-    /// The mode chosen for the next spell cast (`SpellPart::Mode`: the Cast window's or the action bar's
-    /// choice, autoplay's `mode`); back to the first once it is cast.
-    cast_mode: usize,
-    /// A smite spell's rest after its hit (`smite_spell_rest`): its damage came with the hit, its parts don't
-    /// deal it again (a `Repeat`'s burning still reads it).
-    smite_rest: bool,
-    action_dc: Option<i32>,
-    /// The worn magic items and attunements last seen (their training is refreshed on a change).
-    magic_key: u64,
-    /// The level-up window (`levelup.rs`).
-    levelup: Option<levelup::LevelUpWin>,
-    /// The AI's turns without pauses (autoplay `turn fast`).
-    fight_fast: bool,
-    /// The AI plays the hero's turns too (autoplay `turn ai player on`: a test word for measuring fights, not saved).
-    hero_ai: bool,
-    /// Screen shake and the hurt flash.
-    juice: juice::Juice,
-    /// Photo mode (`photo.rs`).
-    photo: photo::Photo,
-    /// The player's combat state and the music (`battle.rs`).
-    battle: battle::Battle,
-    /// Sound captions (`captions.rs`).
-    captions: captions::Captions,
-    /// Script hot reload and the console (`--dev`).
-    dev: dev::Dev,
-    /// A save waits for its thumbnail (captured while drawing), and what waits for that.
-    thumb_request: Option<String>,
-    /// Save games, their thumbnails and photos written beside the frame (`writer.rs`).
-    writer: writer::Writer,
-    /// The next map, read beside the frame while the screen fades out (`mapread.rs`).
-    map_read: Option<mapread::MapRead>,
-    /// The map ahead made ready during the fade-out that leads there (`arrival.rs`).
-    arrival_prep: Option<arrival::ArrivalPrep>,
-    /// The tile grids made with the map read beside the frame, for entering it.
-    map_grids: Option<(String, crate::ground::TileGrids)>,
-    /// The screen was read back once (`thumbs.rs`, [`Game::warm_read_back`]).
-    read_back_ready: bool,
-    after_thumb: Option<thumbs::AfterThumb>,
-    /// Seconds since the player was defeated (negative: the hero's fall still plays before the
-    /// game-over screen, `bodies.rs`).
-    game_over: Option<f32>,
-    /// The option *Keep it* of Heroic Inspiration as the last frame saw it (`inspiration.rs`).
-    inspiration_kept: bool,
-    /// Short-lived visual effects: (position, age).
-    effects: Vec<(Vec2, f32)>,
-    projectiles: Vec<Projectile>,
-    /// What is seen and heard of a fight's attack, waiting for the blow to land (`shown.rs`).
-    shown: shown::Shown,
-    /// Scripted effects (Fly / Effect actions).
-    fx: Vec<fx::Fx>,
-    /// Animation assets playing (`animations.rs`) and the target flashes they started.
-    anims: Vec<animations::AnimRun>,
-    tint_flashes: Vec<animations::TintFlash>,
-    /// Lights at a point for a while (Light at point action).
-    timed_lights: Vec<fx::TimedLight>,
-    /// Click-to-move / click-to-act order (of whoever is walked: `walking.rs`).
-    order: Option<Order>,
-    /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
-    walking: walking::Walking,
-    /// The party's formation as it walks (`formation.rs`): the leader's heading and trail, the hero's own following
-    /// when a member leads (not saved).
-    formation: formation::FormationRt,
-    /// The friendly character the player is walking into and for how long (it steps aside).
-    bump: Option<(u32, f32)>,
-    /// Where the last click landed (marker, age).
-    click_marker: Option<(Vec2, f32)>,
-    spawners: Vec<SpawnerRt>,
-    /// The clock (`WorldState::total_hours`) when the spawners last counted down.
-    spawner_clock: f64,
-    next_spawn_uid: u32,
-    mouse: mouse::MouseState,
-    inv: inventory_ui::InvUi,
-    /// The windows' long texts that scroll in their boxes (`ui::Scrolls`).
-    scrolls: ui::Scrolls,
-    shop: shop_ui::ShopUi,
-    crafting: crafting_ui::CraftingUi,
-    /// The player's achievements, their checks and toasts.
-    ach: achievements::Achievements,
-    /// Lockpicking / fishing in progress (pauses the world).
-    minigame: Option<minigame::Minigame>,
-    /// A picture of *Show image* (not saved).
-    image: Option<image::ImageView>,
-    last_barks: barks::LastBarks,
-    /// Whose portrait the open dialog shows.
-    portrait: Option<portraits::Speaker>,
-    /// The furniture the player uses, the sleep sequence, and the bed a Sleep action lies in.
-    seat: Option<furniture::Seat>,
-    /// The hero's run-up, climbing hold and last fall (`movement.rs`).
-    moves: movement::Moves,
-    /// A map change waiting for the answer to "Leave … behind?" (knocked-down companions).
-    leaving: Option<(String, Arrival)>,
-    /// Seconds before leaving the map may ask again (after "Stay").
-    leave_hold: f32,
-    /// A spell that brings back the dead without the body waiting for the answer to whom (`dead_members.rs`): the dead
-    /// members offered, by key, and the hit points they come back with (0 = all).
-    reviving: Option<(Vec<String>, i32)>,
-    /// A companion window to open once the running event is over (`Action::OpenCompanion`).
-    pending_companion: Option<u32>,
-    /// Scheduled characters that visit other maps (found in all maps once).
-    visitor_defs: Option<Vec<schedule::VisitorDef>>,
-    /// Moods of characters' portraits (definition id -> mood) while an event runs.
-    moods: std::collections::HashMap<String, String>,
-    /// The open "Heal whom?" choice.
-    heal_pick: Option<healing::HealPick>,
-    /// Chips flying off gathered props.
-    chips: Vec<gather::Chip>,
-    /// The hero's gathering stroke playing now (`chop`, `mine`).
-    stroke: Option<gather::Stroke>,
-    /// Seconds to the next check of regrowing props.
-    regrow_timer: f32,
-    /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
-    round_clock: crate::srd::combat::RoundClock,
-    /// Frame timing for `status` (a cell: `status` takes `&self`).
-    perf: std::cell::RefCell<Perf>,
-    /// The light at the hero, worked out once a frame (`Game::light_at_feet`): where they
-    /// stood, the hour and the light.
-    light_here: std::cell::Cell<Option<((Vec2, f32), f32)>>,
-    /// The isometric view of the frame being drawn (set while drawing, so overlays and the
-    /// upright cameras agree with the world; `None` between frames), with the interface's scale
-    /// it was made at (the view is the same in either: `View::rescaled`).
-    frame_view: std::cell::Cell<Option<(render::iso::View, f32)>>,
-    /// Blocks (walls, counters) drawn this frame and how many of them were cut down because they
-    /// hide the hero (`status view=`, [`Game::block_cuts`]).
-    blocks_drawn: std::cell::Cell<(u32, u32)>,
-    /// The blocks that covered someone who must stay visible last frame (0 = a decoration, 1 = a
-    /// placed prop, and its index; on the map named first), before their runs were added: held
-    /// cut a little longer ([`render::iso::HOLD`]) so walking along a wall doesn't flicker.
-    walls_cut: std::cell::RefCell<(String, std::collections::HashSet<(u8, usize)>)>,
-    /// How see-through each prop and decoration in front of someone who must stay visible is now
-    /// (fading in and out; by `cover_key`; absent = solid) and the alpha of the one being drawn.
-    cover: std::cell::RefCell<std::collections::HashMap<(u8, usize), f32>>,
-    cover_alpha: std::cell::Cell<f32>,
-    /// Those of [`Self::cover`] that fade only for someone to talk to behind them (a market stall): still clicked
-    /// themselves where nobody is seen through them.
-    cover_talkers: std::cell::RefCell<std::collections::HashSet<(u8, usize)>>,
-    /// What stands on something and follows it this frame (`status on_top=`): `PROP@X,Y>UNDER:stub`
-    /// while drawn on a block's stub, `:hidden` while gone with the block it lies on the face of,
-    /// `:ALPHA` while as see-through as the prop under it; `|` between them.
-    on_top: std::cell::RefCell<Vec<String>>,
-    /// The placed props not drawn this frame because they lie on the face of a block cut down
-    /// ([`Game::supports`]): the pointer doesn't find them.
-    gone_with_walls: std::cell::RefCell<Vec<usize>>,
-    /// The room the hero was last in on this map (its name and rooms' key): held while the hero
-    /// crosses a doorway ([`Game::hero_room`]).
-    held_room: std::cell::RefCell<((String, u64), Option<u16>)>,
-    /// The wall pieces drawn whole inside a building this frame (footprints, heights): what the
-    /// pointer sees on their faces is their foot ([`Game::floor_seen`]).
-    walls_standing: std::cell::RefCell<Vec<(Rect, f32)>>,
-    /// Placed entities of other maps read from disk for companions (`placed_instance`), once
-    /// per game: map files don't change while it runs.
-    placed_cache: std::cell::RefCell<std::collections::HashMap<(String, u32), Option<crate::entity::EntityInstance>>>,
-    /// The open companion orders menu (B).
-    order_menu: Option<orders::OrderMenu>,
-    /// The open lock menu: what can be tried on a locked door or chest (`lockmenu.rs`).
-    lock_menu: Option<lockmenu::LockMenu>,
-    /// Chasms in play: the jump and climb menu, a leap under way (`chasms.rs`).
-    chasms: chasms::ChasmState,
-    /// The popup over a locked thing a use just met (`lockmenu.rs`).
-    lock_note: Option<lockmenu::LockNote>,
-    /// The thing whose lock the lock menu just opened: its use goes on without locking it again.
-    just_unlocked: Option<u32>,
-    /// What Knock cast from the lock menu opens (else the nearest lock).
-    knock_target: Option<u32>,
-    /// The action bar outside fights: its focus and open list (`actionbar.rs`).
-    bar: actionbar::ActionBar,
-    /// A shape waiting for the hero's choice of beast.
-    shape_pick: Option<shapes::ShapePick>,
-    /// A travel spell's places waiting for the hero's choice (`SpellPart::Travel`: `travel.rs`).
-    spell_places: Option<Vec<travel::SpellTrip>>,
-    /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
-    areas: Vec<areas::LiveArea>,
-    /// Seconds to the next passive look for traps (`traps.rs`).
-    trap_look: f32,
-    /// A saving throw against poison is being rolled (`poisons.rs`: its advantages count).
-    /// The condition a saving throw being rolled is against (Brave, Fey Ancestry) and whether it
-    /// is against magic (Gnome Cunning).
-    save_against: Option<crate::srd::Condition>,
-    magic_save: bool,
-    /// An opportunity attack is being made (Escape the Horde).
-    opportunity: bool,
-    poison_save: bool,
-    /// A disease's fit is hurting the hero (`diseases.rs`: no fit of the fit).
-    in_disease_fit: bool,
-    /// The open formation window (`formwin.rs`).
-    form_win: Option<formwin::FormWin>,
-    /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
-    hud_bottom: std::cell::Cell<f32>,
-    /// Right edge of the player's HUD panel as last drawn (0 = none drawn): the fight's turn order bar stays
-    /// right of it.
-    hud_right: std::cell::Cell<f32>,
-    /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
-    /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
-    hud_parts: std::cell::RefCell<Vec<Rect>>,
-    /// The HUD's parts of the last whole frame (what a popup placed beside a creature keeps clear of
-    /// the same way in the update and in the drawing).
-    hud_seen: std::cell::RefCell<Vec<Rect>>,
-    sleeping: Option<furniture::Sleeping>,
-    bed: Option<u32>,
-    /// When the bed's question promised the hero would wake (the world's total hours, to the
-    /// minute the question printed): the minutes the question stood open don't come on top.
-    bed_wake: Option<f64>,
-    /// The furniture question waiting for its answer, and furniture being used after it.
-    furniture_ask: Option<housing::FurnitureAsk>,
-    furniture_use: Option<u32>,
-    /// Doors characters opened on their way (closed again behind them).
-    npc_doors: Vec<doors::NpcDoor>,
-    journal: journal::Journal,
-    worldmap: worldmap::WorldMap,
-    /// The travel screen of a world map, while it is open (`travel.rs`).
-    travel: Option<travel::Travel>,
-    /// Encounters and events on the way: what is pending (`roadside.rs`), not saved.
-    roadside: roadside::Roadside,
-    /// The window a script opened (`window_open`), not saved.
-    script_window: Option<script_hud::WindowUi>,
-    /// The window of *Input number* / *Input text* (the event waits for it).
-    input_box: Option<input_box::InputBox>,
-    /// The short rest's window (spending hit dice).
-    rest: Option<rest::ShortRest>,
-    /// Running move routes (not saved: they end with the map).
-    routes: Vec<routes::RouteRun>,
-    /// A camera move of an event (`None`: it follows the player).
-    cam: Option<camera::CamMove>,
-    /// *Scroll text* rolling (the event waits).
-    scroll: Option<scroll_text::ScrollText>,
-    /// The parallel common events running now (their own queues; not saved).
-    common_runs: std::collections::BTreeMap<String, ActionRunner>,
-    /// *Run alongside*: queues started by events and cut-scene cues that run beside the main one
-    /// until they are done (not saved).
-    side_runs: Vec<ActionRunner>,
-    /// The running event's actions are being done now (or those running alongside it): a move route begun is the scene's.
-    scene_acts: bool,
-    /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
-    cutscene_from: Option<(String, f32)>,
-    creator: Option<creator::Creator>,
-    /// The step *Your party* after the character creator (0.44, `party_builder.rs`).
-    party_builder: Option<party_builder::Builder>,
-    /// The members picked on *Your party*: they join once the new game's start map is entered.
-    party_start: Option<Vec<party_builder::Pick>>,
-    /// The members picked on *Your party* are joining (a new game's start): no toasts, `start` in the hook `party_join`.
-    quiet_joins: bool,
-    /// Every character placed on any map of the project (`waiting.rs`: joining from afar), read once.
-    placed_chars: Option<Vec<waiting::PlacedChar>>,
-    /// A waiting character asked whether it joins again: where it is placed (map, uid), until the answer.
-    rejoin_ask: Option<(String, u32)>,
-    menu: menu::Menu,
     pub world: WorldState,
+    loaded: Loaded,
     scripts: ScriptHost,
-    runner: ActionRunner,
-    /// Darkness and light renderer (created on first use).
-    light_pass: Option<render::lighting::LightPass>,
-    /// The colour grade over the world's picture.
-    grade: render::grade::Grade,
-    /// Draws the painted ground (shader, atlas, chunk textures).
-    ground_draw: render::ground::GroundRenderer,
-    /// Rain / snow / fog particles.
-    weather_fx: render::weather::WeatherFx,
-    skills: skills::Skills,
-    /// Set while a saved game is being loaded (see `enter_map`).
-    resuming: bool,
-    /// An autosave is due (after a map change, or `Autosave`): written once no event runs.
-    autosave_pending: bool,
-    /// A save asked for while a loaded game's map wasn't entered yet (the fade after loading):
-    /// its slot, written as soon as the map is entered (`write_save`, `finish_transition`).
-    save_waiting: Option<String>,
-    /// The time (day * 24 + hour) the map's *Time reached* triggers last looked at (None after
-    /// loading or starting a game: nothing fires for the time before).
-    clock_seen: Option<f64>,
     /// The player's options (Options menu), saved per game in the user's config folder.
     pub settings: crate::settings::Settings,
     /// Fullscreen state last applied (None = not yet).
     fullscreen: Option<bool>,
-    loaded: Loaded,
-    cache: VecDeque<Map>,
-    zones_inside: HashSet<u32>,
-    fade: Fade,
-    /// The map entered in the last update lets go of the models the maps left behind in the next
-    /// (`needs.rs`, `Game::let_go_of_left_maps`).
-    let_go_due: bool,
-    /// How much of the sign on a long map change's black shows, 0..1 (`loadsign.rs`).
-    loading_sign: f32,
-    /// Seconds every map change's black lasts at least (`RUSTPG_ARRIVAL_HOLD`, [`Game::hold_arrival`]).
-    arrival_hold: f32,
-    ui: Ui,
     pub debug: bool,
-    pending_events: Vec<(GameEvent, Source)>,
-    /// Save slot the current game was last saved to / loaded from ("Save and quit" uses it).
-    slot: Option<String>,
-    /// The HUD is hidden (H, or a script / action); not saved.
-    ui_hidden: bool,
-    /// The player hid the interface themselves (H): the speech bubbles go with it then. Hidden by a
-    /// script or a cut-scene, the scene's people still speak.
-    ui_hidden_by_key: bool,
+    /// Seconds since the player was defeated (negative: the hero's fall still plays before the
+    /// game-over screen, `bodies.rs`).
+    game_over: Option<f32>,
+    /// What the last frame saw, to notice what changed.
+    seen: Seen,
+
+    // What the project brings.
+    lang: look::Languages,
+    /// The project's factions by index (who fights whom).
+    factions: crate::factions::Table,
+    hooks: hooks::Hooks,
+    plugins: plugin_keys::Plugins,
+    races: races::RaceCache,
+    other_maps: waiting::OtherMaps,
+
+    // Events, saving, going from map to map.
+    events: firing::Events,
     cutscene: cutscene::CutsceneState,
-    /// Quests described in the quest editor: the next check of Conditions steps, the next
-    /// refresh of the offers, and the characters offering a quest now (uid, quest).
-    quest_check_timer: f32,
-    offer_check_timer: f32,
-    offer_cache: Vec<(u32, String)>,
-    /// Active quests whose current Talk step's conditions hold (refreshed with the offers).
-    talk_ready: Vec<String>,
-    /// The maps each map's exits lead to (read once per map, for routes), and per quest target
-    /// map the first map on the way there from here (its exit gets the marker).
-    map_links: HashMap<String, Vec<String>>,
-    marker_hops: HashMap<String, String>,
+    quest_watch: quests::QuestWatch,
+    saving: saves::Saving,
+    map_change: entermap::MapChange,
+    /// Encounters and events on the way: what is pending (`roadside.rs`), not saved.
+    roadside: roadside::Roadside,
+
+    // Fights, spells, the rules at work.
+    combat: PlayerCombat,
+    /// The turn-based fight going on (`turns/`; not saved: saving waits for its end).
+    fight: Option<Box<turns::Combat>>,
+    turns: turns::Turns,
+    resolving: spells::Resolving,
+    skills: skills::Skills,
+    /// Lasting spell areas on the map (Fog Cloud, Spirit Guardians…).
+    areas: Vec<areas::LiveArea>,
+    /// The player's combat state and the music (`battle.rs`).
+    battle: battle::Battle,
+    item_use: item_use::ItemUse,
+
+    // The party and everybody else about the map.
+    party: companions::Party,
+    /// The hero's run-up, climbing hold and last fall (`movement.rs`).
+    moves: movement::Moves,
+    /// Chasms in play: the jump and climb menu, a leap under way (`chasms.rs`).
+    chasms: chasms::ChasmState,
+    furniture: furniture::InUse,
+    gathering: gather::Gathering,
+    locks: locks::Locks,
+    /// Seconds to the next passive look for traps (`traps.rs`).
+    trap_look: f32,
+    /// Doors characters opened on their way (closed again behind them).
+    npc_doors: Vec<doors::NpcDoor>,
+    spawning: spawner::Spawning,
+    speaking: portraits::Speaking,
+
+    // What the player opens, and the pointer.
+    ui: Ui,
+    windows: screens::Windows,
+    menu: menu::Menu,
+    inv: inventory_ui::InvUi,
+    shop: shop_ui::ShopUi,
+    crafting: crafting_ui::CraftingUi,
+    journal: journal::Journal,
+    worldmap: worldmap::WorldMap,
+    creator: Option<creator::Creator>,
+    your_party: party_builder::YourParty,
+    /// The player's achievements, their checks and toasts.
+    ach: achievements::Achievements,
+    /// Photo mode (`photo.rs`).
+    photo: photo::Photo,
+    /// The action bar outside fights: its focus and open list (`actionbar.rs`).
+    bar: actionbar::ActionBar,
+    hud: hud_buttons::Hud,
+    mouse: mouse::MouseState,
+
+    // What is seen and heard.
+    view: drawing::FrameView,
+    painters: drawing::Painters,
+    /// A camera move of an event (`None`: it follows the player).
+    cam: Option<camera::CamMove>,
+    effects: fx::Effects,
+    /// What is seen and heard of a fight's attack, waiting for the blow to land (`shown.rs`).
+    shown: shown::Shown,
+    /// Screen shake and the hurt flash.
+    juice: juice::Juice,
+    /// Sound captions (`captions.rs`).
+    captions: captions::Captions,
+
+    // Making and testing games.
+    /// Script hot reload and the console (`--dev`).
+    dev: dev::Dev,
+    /// Frame timing for `status` (a cell: `status` takes `&self`).
+    perf: std::cell::RefCell<Perf>,
 }
 
 impl Game {
@@ -625,14 +391,14 @@ impl Game {
             None => None,
         };
         // (Read before the pictures and models: what it shows is loaded first.)
-        let map_name = save.as_ref().map(|w| w.current_map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
+        let map_name = save.as_ref().map(|w| w.place.map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
         let map = project.load_map(&map_name)?;
         watch.step("load", "map_read", &format!("map={map_name} size={}x{} entities={} decor={}", map.width, map.height, map.entities.len(), map.decor.len()));
         let mut first = needs::Needs::default();
         first.map(&project.db, &map);
         if let Some(d) = project.db.character(&project.config.player) {
             let eq = save.as_ref().map_or(&d.equipment, |w| &w.hero.equipment);
-            first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
+            first.look(&project.db, save.as_ref().and_then(|w| w.person.appearance.as_ref()).unwrap_or(&d.appearance), eq);
         }
         let first = first.into_list();
         // The sounds are decoded beside the pictures and models.
@@ -700,44 +466,18 @@ impl Game {
         };
         let hero = RtEntity { name: "player".into(), def: project.config.player.clone(), ..RtEntity::bare(who::HERO_UID, EntityKind::Character, Body::at(Vec2::ZERO, Facing::Down, hitbox, speed)) };
         let languages = crate::lang::offered(&project.root, &project.config);
+        let lang = look::Languages { original: project.db.clone(), offered: languages, code: project.config.language.clone() };
         let mut game = Game {
             own: own.clone(),
-            db_original: project.db.clone(),
             factions: crate::factions::Table::new(&project.config.factions),
-            hooks: crate::hooks::HookTable::new(&project.config.hooks),
-            hook_calls: Default::default(),
-            plugin_ids: plugins.ids.clone(),
-            plugin_hud: plugins.hud.clone(),
-            plugin_held: Default::default(),
-            plugin_key_calls: Default::default(),
-            lock_jams: HashMap::new(),
-            race_cache: Default::default(),
-            member_races: Default::default(),
-            rolls_shown: 0,
-            lang_code: project.config.language.clone(),
-            languages,
-            light_pass: None,
-            grade: render::grade::Grade::new(),
-            ground_draw: render::ground::GroundRenderer::new(),
-            weather_fx: Default::default(),
+            hooks: hooks::Hooks { table: crate::hooks::HookTable::new(&project.config.hooks), calls: Default::default() },
             skills: Default::default(),
-            resuming: false,
-            autosave_pending: false,
-            save_waiting: None,
-            clock_seen: None,
             settings: crate::settings::Settings::default(),
             juice: Default::default(),
             photo: Default::default(),
             battle: Default::default(),
             captions: Default::default(),
             dev: dev::Dev::new(start.dev, &project.scripts_dir()),
-            thumb_request: None,
-            writer: Default::default(),
-            map_read: None,
-            arrival_prep: None,
-            map_grids: None,
-            read_back_ready: false,
-            after_thumb: None,
             fullscreen: None,
             loaded: Loaded { map: Map::new("", 1, 1), solid: vec![], ladder: vec![], climb_dc: Default::default(), shot: vec![], entities: Entities::new(hero, vec![]), tile_lights: vec![], window_glows: vec![], dark_windows: vec![], occupancy: Default::default(), materials: Default::default(), chasms: Default::default(), walls: vec![], decor_index: Default::default(), decor_looks: vec![], hours: Default::default(), placed: Default::default(), scenery_decks: Default::default(), decks: Default::default(), bridged: Default::default(), deck_defs: false, rooms: Default::default(), window_spots: Vec::new(), ring_windows: Vec::new() },
             project,
@@ -745,144 +485,58 @@ impl Game {
             audio,
             combat,
             game_over: None,
-            inspiration_kept: false,
-            effects: Vec::new(),
-            projectiles: Vec::new(),
             shown: Default::default(),
             fight: None,
-            opening: None,
-            item_user: None,
-            unpacked: Vec::new(),
-            casting_item: None,
-            action_dc: None,
-            cast_ability: Default::default(),
-            cast_mode: 0,
-            smite_rest: false,
-            magic_key: 0,
-            levelup: None,
-            fight_fast: false,
-            hero_ai: false,
-            fx: Vec::new(),
-            anims: Vec::new(),
-            tint_flashes: Vec::new(),
-            timed_lights: Vec::new(),
-            order: None,
-            walking: Default::default(),
-            formation: Default::default(),
-            bump: None,
-            click_marker: None,
-            spawners: Vec::new(),
-            spawner_clock: 0.0,
-            next_spawn_uid: spawner::SPAWN_UID_BASE,
             mouse: Default::default(),
             inv: Default::default(),
-            scrolls: Default::default(),
             shop: Default::default(),
             crafting: Default::default(),
             ach: Default::default(),
-            minigame: None,
-            image: None,
-            last_barks: Default::default(),
-            portrait: None,
-            seat: None,
             moves: Default::default(),
-            leaving: None,
-            reviving: None,
-            leave_hold: 0.0,
-            pending_companion: None,
-            visitor_defs: None,
-            moods: Default::default(),
-            heal_pick: None,
-            chips: Vec::new(),
-            stroke: None,
-            regrow_timer: 0.0,
-            round_clock: Default::default(),
             perf: std::cell::RefCell::new(Perf { log: crate::perf::on(), ..Perf::default() }),
-            light_here: std::cell::Cell::new(None),
-            frame_view: std::cell::Cell::new(None),
-            blocks_drawn: std::cell::Cell::new((0, 0)),
-            walls_cut: Default::default(),
-            cover: Default::default(),
-            cover_alpha: std::cell::Cell::new(1.0),
-            cover_talkers: Default::default(),
-            on_top: Default::default(),
-            gone_with_walls: Default::default(),
-            held_room: Default::default(),
-            walls_standing: Default::default(),
-            placed_cache: Default::default(),
-            order_menu: None,
-            lock_menu: None,
             chasms: Default::default(),
-            lock_note: None,
-            just_unlocked: None,
-            knock_target: None,
             bar: Default::default(),
-            shape_pick: None,
-            spell_places: None,
             areas: Vec::new(),
             trap_look: 0.0,
-            poison_save: false,
-            save_against: None,
-            magic_save: false,
-            opportunity: false,
-            in_disease_fit: false,
-            form_win: None,
-            hud_bottom: std::cell::Cell::new(80.0),
-            hud_right: std::cell::Cell::new(0.0),
-            hud_parts: Default::default(),
-            hud_seen: Default::default(),
-            sleeping: None,
-            bed: None,
-            bed_wake: None,
-            furniture_ask: None,
-            furniture_use: None,
             npc_doors: Vec::new(),
             journal: Default::default(),
             worldmap: Default::default(),
-            travel: None,
             roadside: Default::default(),
-            script_window: None,
-            input_box: None,
-            rest: None,
-            routes: Vec::new(),
-            common_runs: Default::default(),
-            side_runs: Vec::new(),
-            scene_acts: false,
-            cutscene_from: None,
             cam: None,
-            scroll: None,
             creator: None,
-            party_builder: None,
-            party_start: None,
-            quiet_joins: false,
-            placed_chars: None,
-            rejoin_ask: None,
             menu: Default::default(),
             world: WorldState::default(),
             scripts,
-            runner: ActionRunner::default(),
-            cache: VecDeque::new(),
-            zones_inside: HashSet::new(),
-            fade: Fade::In { t: FADE_TIME },
-            let_go_due: false,
-            loading_sign: 0.0,
-            arrival_hold: Game::arrival_hold_from_env(),
             ui: Ui::default(),
             debug: false,
-            pending_events: Vec::new(),
-            slot: None,
-            ui_hidden: false,
-            ui_hidden_by_key: false,
             cutscene: Default::default(),
-            quest_check_timer: 0.0,
-            offer_check_timer: 0.0,
-            offer_cache: Vec::new(),
-            talk_ready: Vec::new(),
-            map_links: HashMap::new(),
-            marker_hops: HashMap::new(),
+            lang,
+            plugins: plugin_keys::Plugins { ids: plugins.ids.clone(), hud: plugins.hud.clone(), ..Default::default() },
+            locks: Default::default(),
+            races: Default::default(),
+            seen: Default::default(),
+            saving: Default::default(),
+            map_change: entermap::MapChange::new(),
+            turns: Default::default(),
+            resolving: Default::default(),
+            item_use: Default::default(),
+            effects: Default::default(),
+            party: Default::default(),
+            your_party: Default::default(),
+            spawning: spawner::Spawning::new(),
+            windows: Default::default(),
+            speaking: Default::default(),
+            furniture: Default::default(),
+            gathering: Default::default(),
+            other_maps: Default::default(),
+            view: drawing::FrameView::new(),
+            hud: hud_buttons::Hud::new(),
+            quest_watch: Default::default(),
+            events: Default::default(),
+            painters: drawing::Painters::new(),
         };
         let arrival = match (start.pos, start.spawn) {
-            _ if save.is_some() => Arrival::Pos(save.as_ref().map_or(Vec2::ZERO, |w| vec2(w.player_pos.0, w.player_pos.1))),
+            _ if save.is_some() => Arrival::Pos(save.as_ref().map_or(Vec2::ZERO, |w| vec2(w.place.pos.0, w.place.pos.1))),
             _ if title_map.is_some() => Arrival::Spawn(String::new()),
             (Some(p), _) => Arrival::Pos(p),
             (None, Some(s)) => Arrival::Spawn(s),
@@ -890,7 +544,7 @@ impl Game {
             _ => Arrival::Spawn(game.project.config.start_spawn.clone()),
         };
         game.scripts.set_recipes(game.project.db.recipes.clone(), game.project.db.tool_kinds());
-        game.scripts.set_quests(&game.db_original.quests);
+        game.scripts.set_quests(&game.lang.original.quests);
         game.scripts.set_world_maps(game.project.db.world_maps.clone());
         game.scripts.set_vehicles(game.project.db.vehicles.clone());
         game.scripts.set_gods(&game.project.db.gods);
@@ -904,7 +558,7 @@ impl Game {
         // The language: --lang, else the player's choice, else the system's if the game has it.
         // (--lang also takes a language the engine has built in that the game doesn't offer: the
         // runtime's own texts in it, the game's content as written.)
-        let offered = |c: &str| game.languages.iter().any(|(o, _)| o == c);
+        let offered = |c: &str| game.lang.offered.iter().any(|(o, _)| o == c);
         let lang = start.lang.clone().filter(|c| offered(c) || crate::lang::is_builtin(c)).or_else(|| game.settings.language.clone().filter(|c| offered(c))).or_else(|| crate::lang::system_language().filter(|c| offered(c)));
         // (Else the game's own language: its units, metric unless it is English, and the runtime's
         // texts in it when the engine has them.)
@@ -912,12 +566,12 @@ impl Game {
         game.set_language(&code);
         game.apply_settings();
         game.world.hero.hp = Some(if game.combat.enabled() { game.player_max_hp() } else { 0 });
-        game.world.hour = game.project.config.start_hour;
+        game.world.clock.hour = game.project.config.start_hour;
         game.prepare_world();
         if let Some(world) = save {
             // (As a loaded game: no Map enter triggers.)
             game.adopt_world(world);
-            game.resuming = true;
+            game.saving.resuming = true;
         }
         if start.title {
             game.open_title();
@@ -925,30 +579,30 @@ impl Game {
         if let Some(f) = &start.cutscene {
             // A preview: the cut-scene instead of the map's Map enter triggers (an asset from a
             // moment on, for the editor's *Play from here*).
-            game.resuming = true;
+            game.saving.resuming = true;
             if start.cutscene_at > 0.0 {
-                game.cutscene_from = Some((f.clone(), start.cutscene_at));
+                game.events.cutscene_from = Some((f.clone(), start.cutscene_at));
             }
-            game.runner.push(&[Action::Cutscene { function: f.clone() }], &ActionCtx::default());
+            game.events.runner.push(&[Action::Cutscene { function: f.clone() }], &ActionCtx::default());
         }
         watch.step("load", "setup", "");
         // (The atlas made beside the loading, waited for if it isn't done.)
         if let Some(made) = atlas.and_then(|t| t.join().ok()) {
-            game.ground_draw.adopt(made);
+            game.painters.ground.adopt(made);
             watch.step("load", "ground_atlas", "");
         }
         game.enter_map(map, arrival);
         // (Its water field, made on a thread since the map was entered, waited for behind the
         // loading.)
         let name = game.loaded.map.name.clone();
-        game.ground_draw.water_finish(&name);
+        game.painters.ground.water_finish(&name);
         // (Its minimap's picture begun beside the loading: the map out of the game for a moment.)
         let map = std::mem::replace(&mut game.loaded.map, Map::new("", 1, 1));
         game.start_minimap_pre(&map);
         game.loaded.map = map;
         // (At the start the let-go is done at once: nothing is loaded yet that it could let go of,
         // while in the first update it would let go of the models that arrived beside the frame.)
-        if std::mem::take(&mut game.let_go_due) {
+        if std::mem::take(&mut game.map_change.let_go_due) {
             game.let_go_of_left_maps();
         }
         if start.cutscene.is_some() {
@@ -999,13 +653,13 @@ impl Game {
             let file = file.map(|f| if own { crate::lang::LangFile { texts: Default::default(), ..f } } else { f });
             crate::lang::set(Some(crate::lang::Translations::new(code, file)));
         }
-        self.lang_code = code.to_string();
-        self.project.db = crate::lang::translate_db(&self.db_original);
+        self.lang.code = code.to_string();
+        self.project.db = crate::lang::translate_db(&self.lang.original);
     }
 
     /// `status()`: the current language's code.
     pub fn lang_status(&self) -> &str {
-        &self.lang_code
+        &self.lang.code
     }
 
     /// `status()`: the units runtime texts show and the hero's speed as the sheet writes it
@@ -1070,14 +724,14 @@ impl Game {
         self.combat.ran = false;
         // The map entered in the update before lets go of what the maps left behind need no more
         // (not in the frame that entered it).
-        if std::mem::take(&mut self.let_go_due) {
+        if std::mem::take(&mut self.map_change.let_go_due) {
             self.let_go_of_left_maps();
         }
         // The windows, the HUD and the pointer count in points of the interface's size (the
         // world's view is the same in any: `render::iso::View::rescaled`).
         self.interface_on();
         // The windows' scrolling texts drawn last frame: the wheel over them, their bars, Page Up / Page Down.
-        self.scrolls.input();
+        self.windows.scrolls.input();
         // (Until the world takes the clicks below: `handle_mouse`.)
         self.mouse.world = false;
         // What the writer finished: a failed save is said, a photo says where it went.
@@ -1085,13 +739,13 @@ impl Game {
         // Summoned creatures that vanished last frame leave the list here, where nothing holds
         // an entity's index.
         self.loaded.entities.retain(|e| !e.gone);
-        self.light_here.set(None);
+        self.view.light_here.set(None);
         self.follow_the_hour();
         self.note_lit_inside();
         // The screen held black after the fade-out while the map ahead is made ready
         // (`arrival::ARRIVAL_WAIT`): only that goes on, as behind a loading screen (no key opens a
         // window that would hold the change up).
-        if matches!(self.fade, Fade::Out { t, .. } if t >= FADE_TIME) {
+        if matches!(self.map_change.fade, Fade::Out { t, .. } if t >= FADE_TIME) {
             self.fade_out(dt);
             return;
         }
@@ -1132,9 +786,9 @@ impl Game {
         let (wdt, caught_up) = if stands {
             (0.0, 0.0)
         } else if self.fight.is_some() {
-            (self.round_clock.take(dt), 0.0)
+            (self.turns.clock.take(dt), 0.0)
         } else {
-            (dt, std::mem::take(&mut self.round_clock.owed))
+            (dt, std::mem::take(&mut self.turns.clock.owed))
         };
         if !stands {
             self.update_timers(wdt + caught_up);
@@ -1145,13 +799,13 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.screen_says(Rule::KeepsKeys) && self.game_over.is_none() && matches!(self.fade, Fade::None) && !self.aiming() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
+        let can_open = !self.screen_says(Rule::KeepsKeys) && self.game_over.is_none() && matches!(self.map_change.fade, Fade::None) && !self.aiming() && self.world.travel.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
-            if let Fade::In { t } = &mut self.fade {
+            if let Fade::In { t } = &mut self.map_change.fade {
                 *t -= dt;
                 if *t <= 0.0 {
-                    self.fade = Fade::None;
+                    self.map_change.fade = Fade::None;
                 }
             }
         }
@@ -1159,7 +813,7 @@ impl Game {
         if self.update_screens(&screens::Frame { dt, can_pause: can_open }) {
             return;
         }
-        self.world.play_time += dt as f64;
+        self.world.clock.play_time += dt as f64;
         // Who is in the air when a window of play opens lands (as a walker ends the step it is on).
         if stands {
             self.land_jumps(dt, scene_talks);
@@ -1167,7 +821,7 @@ impl Game {
         // (The play-time minute of Revivify: real seconds of play outside fights, none of them in a window; a fight's rounds
         // count six each, `round_passed`.)
         if self.fight.is_none() && !stands {
-            self.world.play_clock += dt as f64;
+            self.world.clock.play_clock += dt as f64;
         }
         // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
         self.update_shown(dt);
@@ -1211,19 +865,19 @@ impl Game {
         }
 
         // Fades / map transitions.
-        match &mut self.fade {
+        match &mut self.map_change.fade {
             Fade::None => {}
             Fade::Out { .. } => self.fade_out(dt),
             Fade::In { t } => {
                 *t -= dt;
                 if *t <= 0.0 {
-                    self.fade = Fade::None;
+                    self.map_change.fade = Fade::None;
                 }
                 self.update_loading_sign(dt);
             }
         }
 
-        for (ev, src) in std::mem::take(&mut self.pending_events) {
+        for (ev, src) in std::mem::take(&mut self.events.pending) {
             self.fire(ev, src);
         }
 
@@ -1235,7 +889,7 @@ impl Game {
         self.update_roadside();
 
         // UI gets input first; a key that closes a dialog must not also interact.
-        let allow_inventory = !self.runner.busy() && matches!(self.fade, Fade::None);
+        let allow_inventory = !self.events.runner.busy() && matches!(self.map_change.fade, Fade::None);
         self.ui.text_speed = self.settings.text_speed;
         let input = self.ui.update(dt, &mut self.world);
         let allow_windows = allow_inventory && !self.ui.dialog_open() && self.game_over.is_none();
@@ -1256,9 +910,9 @@ impl Game {
         // H hides / shows the HUD.
         let hide_key = allow_windows && !input.consumed && !shop_key && input::act_pressed(Act::HideUi);
         if hide_key {
-            self.ui_hidden = !self.ui_hidden;
-            self.ui_hidden_by_key = self.ui_hidden;
-            if self.ui_hidden {
+            self.hud.hidden = !self.hud.hidden;
+            self.hud.hidden_by_key = self.hud.hidden;
+            if self.hud.hidden {
                 self.ui.toast("Interface hidden - press H to show it".into());
             }
         }
@@ -1295,26 +949,26 @@ impl Game {
         }
 
         let t = crate::perf::span("events");
-        let mut runner = std::mem::take(&mut self.runner);
-        self.scene_acts = true;
+        let mut runner = std::mem::take(&mut self.events.runner);
+        self.events.scene_acts = true;
         runner.update(self, dt);
-        self.scene_acts = false;
+        self.events.scene_acts = false;
         // Actions queued while it ran (triggers fired by an action, e.g. the 'Defeated' triggers
         // of characters a 'Damage area' defeats) went to the stand-in runner: keep them.
-        let queued = std::mem::replace(&mut self.runner, runner);
-        self.runner.append(queued);
+        let queued = std::mem::replace(&mut self.events.runner, runner);
+        self.events.runner.append(queued);
         self.say_unpacked();
         // (The event is over: `{speaker}` is the hero's again.)
-        if !self.runner.busy() {
-            self.world.speaker.clear();
-            self.world.speaker_sex = None;
+        if !self.events.runner.busy() {
+            self.world.speaking.name.clear();
+            self.world.speaking.sex = None;
             self.scene_routes_over();
         }
         // (What runs alongside a scene goes on with it, its dialogs too; once the scene is over its waits stand under a
         // window. A parallel event is the world's: its waits stand under both.)
-        self.scene_acts = self.runner.busy();
-        self.update_side_runs(if self.ui.dialog_open() || self.runner.busy() { dt } else { world_dt });
-        self.scene_acts = false;
+        self.events.scene_acts = self.events.runner.busy();
+        self.update_side_runs(if self.ui.dialog_open() || self.events.runner.busy() { dt } else { world_dt });
+        self.events.scene_acts = false;
         self.update_common_events(world_dt);
         drop(t);
         self.take_window_request();
@@ -1329,13 +983,13 @@ impl Game {
         self.update_waiting();
         self.update_party_start();
         // Moods last as long as the event that set them; so do pictures that don't wait.
-        if !self.moods.is_empty() && !self.runner.busy() && !self.ui.dialog_open() {
-            self.moods.clear();
+        if !self.speaking.moods.is_empty() && !self.events.runner.busy() && !self.ui.dialog_open() {
+            self.speaking.moods.clear();
         }
         self.end_image_with_event();
         self.update_cutscene(dt);
 
-        let frozen = self.runner.busy() || !matches!(self.fade, Fade::None) || self.modal() || self.travel_open();
+        let frozen = self.events.runner.busy() || !matches!(self.map_change.fade, Fade::None) || self.modal() || self.travel_open();
         if !frozen && !self.on_title() {
             // (The glow of a light spell lasts world time: in a fight the rounds give it.)
             self.update_skills(wdt);
@@ -1388,10 +1042,10 @@ impl Game {
             let _t = crate::perf::span("gather");
             self.update_gather(dt);
         }
-        if let Some(m) = &mut self.click_marker {
+        if let Some(m) = &mut self.mouse.click_marker {
             m.1 += dt;
             if m.1 > 0.6 {
-                self.click_marker = None;
+                self.mouse.click_marker = None;
             }
         }
     }
@@ -1399,7 +1053,7 @@ impl Game {
     /// The player chose Quit in the pause menu (*Save and exit* first waits for a save asked
     /// for while a loaded game's map wasn't entered yet).
     pub fn wants_quit(&self) -> bool {
-        self.menu.quit && self.save_waiting.is_none()
+        self.menu.quit && self.saving.waiting.is_none()
     }
 }
 

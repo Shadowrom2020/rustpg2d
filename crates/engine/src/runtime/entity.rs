@@ -73,6 +73,69 @@ impl Body {
     }
 }
 
+/// A part of an entity few have, on the heap from the first time it is written to: read before, it is the part's defaults
+/// (nobody's: [`Nothing`]). So a crate and a stone cost no schedule, no weapon and no conditions. A loop over everybody
+/// that writes every frame asks [`Rare::get_mut`] first, or it gives everyone the part.
+pub(super) struct Rare<T>(Option<Box<T>>);
+
+/// The defaults of a [`Rare`] part, one for all who have none ([`rare!`]).
+pub(super) trait Nothing: Default + 'static {
+    fn nothing() -> &'static Self;
+}
+
+macro_rules! rare {
+    ($t:ty) => {
+        impl super::entity::Nothing for $t {
+            fn nothing() -> &'static Self {
+                static NOTHING: std::sync::LazyLock<$t> = std::sync::LazyLock::new(Default::default);
+                &NOTHING
+            }
+        }
+    };
+}
+pub(super) use rare;
+
+impl<T> Rare<T> {
+    /// The part, only when it is there.
+    pub(super) fn get_mut(&mut self) -> Option<&mut T> {
+        self.0.as_deref_mut()
+    }
+
+    /// The bytes it has on the heap.
+    fn bytes(&self) -> usize {
+        self.0.as_ref().map_or(0, |_| std::mem::size_of::<T>())
+    }
+}
+
+impl<T> Default for Rare<T> {
+    fn default() -> Self {
+        Rare(None)
+    }
+}
+
+impl<T> From<T> for Rare<T> {
+    fn from(part: T) -> Self {
+        Rare(Some(Box::new(part)))
+    }
+}
+
+impl<T: Nothing> std::ops::Deref for Rare<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        match &self.0 {
+            Some(part) => part,
+            None => T::nothing(),
+        }
+    }
+}
+
+impl<T: Nothing> std::ops::DerefMut for Rare<T> {
+    fn deref_mut(&mut self) -> &mut T {
+        self.0.get_or_insert_with(Default::default)
+    }
+}
+
+/// A thing of the map as it runs: what every one has, and the parts only some have ([`Rare`]).
 pub(super) struct RtEntity {
     pub(super) uid: u32,
     pub(super) kind: EntityKind,
@@ -94,129 +157,57 @@ pub(super) struct RtEntity {
     pub(super) low: bool,
     /// A flat prop (`PropDef::flat`): drawn on the ground under everyone.
     pub(super) flat: bool,
-    /// The attack animation (a fight's attack): seconds left of it, and how long it lasts.
-    pub(super) strike: f32,
-    pub(super) strike_len: f32,
-    /// The fight's attack it makes now is a melee one: with a ranged weapon in hand its clip is a swing, not a shot
-    /// (`render::model::Gear::melee`).
-    pub(super) strike_melee: bool,
-    /// Seconds it stays battle-ready (`battle.rs`): a stance, its weapon drawn.
-    pub(super) combat_t: f32,
     /// The emotion shown over its head (`emotions.rs`; not saved).
     pub(super) emote: Option<Box<emotions::Emote>>,
     /// A line it is saying (`barks.rs`).
     pub(super) bark: Option<Box<barks::Bark>>,
     /// How it follows the party's leader (`formation.rs`).
-    pub(super) follow: formation::Following,
+    pub(super) follow: Rare<formation::Following>,
     pub(super) behavior: Behavior,
-    pub(super) wander_timer: f32,
-    pub(super) wander_dir: Vec2,
     // Combat (max_hp 0 = can't be damaged: no combatant).
     pub(super) own_hp: i32,
     pub(super) max_hp: i32,
     pub(super) hostile: bool,
-    /// The prop it carries in both hands ("" = none; `Action::Carry` or as placed,
-    /// `EntityInstance::carrying`; saved with the entity's state).
-    pub(super) carrying: String,
     /// Its faction (index into `Game::factions`).
     pub(super) faction: Option<u16>,
-    /// The placed character's own faction ("" = its definition's, else its race's).
-    pub(super) faction_placed: String,
-    /// The faction a *Set faction* action gave it (saved; None = its own).
-    pub(super) faction_set: Option<String>,
-    pub(super) invuln: f32,
-    pub(super) flash: f32,
-    /// Seconds it still shows its hurt frame (animation rows) after a hit.
-    pub(super) hurt: f32,
-    /// Seconds its health bar still shows after a hit, and the HP share the bar's white "lost"
-    /// part reaches down to (it drains towards the HP left).
-    pub(super) bar: f32,
-    pub(super) bar_lag: f32,
-    /// What it does all day where it stands (`EntityInstance::activity`), the way it faces
-    /// while doing it, seconds a talk still pauses it, the last work stroke (its sound).
-    pub(super) activity: Option<crate::entity::Activity>,
     pub(super) act_facing: Facing,
-    pub(super) act_pause: f32,
-    pub(super) act_cycle: u32,
-    /// Where it stood before it stepped to the work spot of what it works at (`activities.rs`):
-    /// it goes on from there when the work ends.
-    pub(super) work_from: Option<Vec2>,
-    /// Where its last work stroke landed, from its feet (the tool's head in the pose of that
-    /// moment): its sparks, chips or dust fly from there (`activities.rs`).
-    pub(super) act_land: Option<Vec2>,
-    /// Using furniture (a schedule stop with a prop; a member walked alone on a chair or in a bed).
-    pub(super) npc_seat: Option<furniture::NpcSeat>,
-    /// A visitor from another map (its schedule brought it here).
-    pub(super) visitor: Option<Box<schedule::Visitor>>,
-    /// A seed growing on a farm plot.
-    pub(super) planted: Option<crate::state::Planted>,
-    /// When its prop state last changed (in-game hours; regrowing states).
-    pub(super) changed_at: Option<f64>,
-    /// Hits a gathering prop has taken (and seconds since the last one).
-    pub(super) gather: Option<(u32, f32)>,
-    /// The placed character's own portrait (`EntityInstance::portrait`).
-    pub(super) portrait: Option<String>,
-    /// HP the last hit took (a character drinks a potion before the next one would fell it).
-    pub(super) last_hit: i32,
-    /// Seconds before it uses another item it carries.
-    pub(super) item_cd: f32,
-    /// The weapon in its hand (`Game::things_changed`): fights' shots look like its projectile.
-    pub(super) weapon: Option<Weapon>,
     /// Spawner zone uid for characters created by a spawner (not saved).
     pub(super) spawned_by: Option<u32>,
     /// In a beast's shape: the character it was (Polymorph).
     pub(super) shape: Option<Box<shapes::NpcShape>>,
     /// A summoned creature (Find Familiar, Conjure Animals).
-    pub(super) summon: Option<shapes::Summoned>,
+    pub(super) summon: Option<Box<shapes::Summoned>>,
     /// A summoned creature that vanished: taken out of the list when the next frame starts
     /// (`Game::unsummon`), so entity indices stay right for the rest of this one.
     pub(super) gone: bool,
     /// Stack size of item pickups.
     pub(super) count: u32,
-    /// Its key lock has been opened.
-    pub(super) unlocked: bool,
-    /// A prop with object statistics: its hit points when damaged (None = whole; `objects.rs`).
-    pub(super) obj_hp: Option<i32>,
-    /// Patrol route and progress (characters with a route).
-    pub(super) patrol: Option<patrol::Patrol>,
-    /// Daily routine (placed characters with a schedule).
-    pub(super) schedule: Option<schedule::Schedule>,
     /// Gone indoors at a schedule stop: inactive until the next stop (saved as active).
     pub(super) away: bool,
     /// It follows the player (where it is placed, its triggers, its way).
     pub(super) companion: Option<Box<companions::Link>>,
-    /// What the character drops when defeated.
-    pub(super) loot: Vec<crate::defs::LootEntry>,
     /// Light of this placed entity instead of its definition's.
     pub(super) light: Option<crate::defs::LightSpec>,
-    /// Characters: the model (its definition's, or the placed character's own).
-    pub(super) appearance: crate::defs::Appearance,
-    /// Characters: what they wear and hold, and carry (dropped when defeated).
-    pub(super) things: crate::state::NpcItems,
-    /// Running status effects (not saved, like the HP) of who is not in the party: the hero's and a member's stand in
-    /// their record (`CharacterState::effects`). Ask `Game::effects_of` or `who_conditions`.
-    pub(super) own_effects: Vec<crate::srd::ActiveCondition>,
     /// Chasing characters: hunting, returning home, fleeing (not saved).
-    pub(super) ai: ai::Ai,
-    /// Knocked out in a fight: lies unconscious on 1 HP, saved as defeated (gone when the map is left before it wakes).
-    pub(super) knocked_out: bool,
-    /// Knocked out: the world's hour it wakes (SRD 5.2.1, *Knocking Out a Creature*: at the end of a Short Rest, an
-    /// hour) and whether it was hostile ([`Game::knocked_out_wake`]).
-    pub(super) wakes: Option<(f64, bool)>,
-    /// At the bottom of a chasm it fell into: the rim tile it fell from (`chasms.rs`; saved).
-    pub(super) in_chasm: Option<crate::grid::TilePos>,
-    /// Fallen: defeated (its body, while `active` is false), knocked out, downed, prone or
-    /// unconscious; drawn in its model's `die` clip (`bodies.rs`; not saved).
-    pub(super) fall: Option<bodies::Fall>,
-    /// Standing up again after lying: seconds since, and how far through its `die` clip the fall had come (`bodies.rs`;
-    /// not saved).
-    pub(super) rise: Option<(f32, f32)>,
-    /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
-    /// holding the loot in `WorldState::containers` under this entity's own uid).
-    pub(super) corpse: Option<u32>,
+    pub(super) ai: Rare<ai::Ai>,
+    /// What only who fights has: the weapon in its hand, its blow, its hurt and its health bar (`combat.rs`).
+    pub(super) fighter: Rare<combat::Fighter>,
+    /// What only a character with a day of its own has: a schedule, a route, work, a seat, a stroll (`schedule.rs`).
+    pub(super) routine: Rare<schedule::Routine>,
+    /// What only a character has of its own: its look, its things, the words of its faction, its conditions (`things.rs`).
+    pub(super) person: Rare<things::Person>,
+    /// What only a prop with something to it has: what grows or was gathered on it, its lock, its damage (`objects.rs`).
+    pub(super) prop: Rare<objects::PropPart>,
+    /// What only who lies, lay or fell has (`bodies.rs`).
+    pub(super) lying: Rare<bodies::Lying>,
 }
 
 impl RtEntity {
+    /// What it takes: itself and the parts it has on the heap (not what those hold behind their own lists).
+    pub(super) fn bytes(&self) -> usize {
+        std::mem::size_of::<RtEntity>() + self.follow.bytes() + self.ai.bytes() + self.fighter.bytes() + self.routine.bytes() + self.person.bytes() + self.prop.bytes() + self.lying.bytes()
+    }
+
     /// Who a message is about (`say!`): its number and its name, its definition's id without one.
     pub(super) fn said_as(&self) -> (u32, String) {
         (self.uid, if self.name.is_empty() { self.def.clone() } else { self.name.clone() })
@@ -237,67 +228,30 @@ impl RtEntity {
             solid: false,
             low: false,
             flat: false,
-            strike: 0.0,
-            strike_len: 0.5,
-            strike_melee: false,
-            combat_t: 0.0,
             emote: None,
             bark: None,
-            follow: Default::default(),
             behavior: Behavior::Static,
-            wander_timer: 0.0,
-            wander_dir: Vec2::ZERO,
             own_hp: 0,
             max_hp: 0,
             hostile: false,
-            carrying: String::new(),
             faction: None,
-            faction_placed: String::new(),
-            faction_set: None,
-            invuln: 0.0,
-            last_hit: 0,
-            portrait: None,
-            changed_at: None,
-            gather: None,
-            planted: None,
-            npc_seat: None,
-            visitor: None,
-            activity: None,
-            act_pause: 0.0,
-            act_cycle: 0,
-            work_from: None,
-            act_land: None,
-            item_cd: 0.0,
-            flash: 0.0,
-            hurt: 0.0,
-            bar: 0.0,
-            bar_lag: 0.0,
-            weapon: None,
             spawned_by: None,
             shape: None,
             summon: None,
             gone: false,
             count: 1,
-            unlocked: false,
-            obj_hp: None,
             state: 0,
             by_hour: false,
-            patrol: None,
-            schedule: None,
             away: false,
             companion: None,
-            loot: Vec::new(),
             light: None,
-            appearance: Default::default(),
-            things: Default::default(),
-            own_effects: Vec::new(),
-            ai: ai::Ai::default(),
-            knocked_out: false,
-            wakes: None,
-            in_chasm: None,
-            fall: None,
-            rise: None,
-            corpse: None,
+            ai: Default::default(),
+            follow: Default::default(),
+            fighter: Default::default(),
+            routine: Default::default(),
+            person: Default::default(),
+            prop: Default::default(),
+            lying: Default::default(),
             body,
         }
     }
@@ -334,7 +288,7 @@ pub(super) struct Loaded {
     /// pane on a wall the view shows ([`crate::building::glows`], found when the map is entered).
     pub(super) window_glows: Vec<crate::building::Glow>,
     /// The buildings whose windows stay dark at night: their door leads inside a building left
-    /// with every light out (`WorldState::lit_inside`; found when the map is entered).
+    /// with every light out (`WorldState.maps.lit_inside`; found when the map is entered).
     pub(super) dark_windows: Vec<lights::WindowsOf>,
     /// The tiles solid entities stand on, rebuilt every frame ([`Game::rebuild_occupancy`]).
     pub(super) occupancy: occupancy::Occupancy,
@@ -385,11 +339,11 @@ impl Loaded {
     /// About what the runtime holds for the map beside the map itself and the occupancy (bytes;
     /// `RUSTPG_PERF`'s memory lines): the walking and sight grids, the live entities, lights and
     /// windows, the decorations' index and what each decoration does. Lists count their length
-    /// times their element's size; what an entity holds behind its own lists is not counted.
+    /// times their element's size; what an entity holds behind its own lists is not counted, its parts are ([`RtEntity::bytes`]).
     pub(super) fn runtime_bytes(&self) -> usize {
         use std::mem::size_of;
         self.solid.len() + self.ladder.len() + self.shot.len() + self.walls.len()
-            + self.entities.len() * size_of::<RtEntity>()
+            + self.entities.iter().map(RtEntity::bytes).sum::<usize>()
             + self.tile_lights.len() * size_of::<crate::light::Light>()
             + self.window_glows.len() * size_of::<crate::building::Glow>()
             + self.decor_index.bytes()
@@ -434,6 +388,8 @@ impl Game {
             }
             _ => (0, false),
         };
+        // (Asked for every thing, a crate too: the dice of what follows don't hang on it.)
+        let wander_timer = rand::gen_range(0.5, 2.0);
         let mut rt = RtEntity {
             def: def.to_string(),
             name: name.to_string(),
@@ -442,20 +398,19 @@ impl Game {
             low,
             flat,
             behavior,
-            wander_timer: rand::gen_range(0.5, 2.0),
             own_hp: max_hp,
             max_hp,
             hostile,
             faction: if kind == EntityKind::Character { self.factions.index(&self.project.db.faction_of(def)) } else { None },
-            loot: match (kind, self.project.db.character(def)) {
-                (EntityKind::Character, Some(d)) => d.loot.clone(),
-                _ => Vec::new(),
-            },
-            appearance: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| d.appearance.clone()).unwrap_or_default(),
-            things: self.project.db.character(def).filter(|_| kind == EntityKind::Character).map(|d| crate::state::NpcItems { equipment: d.equipment.clone(), inventory: d.inventory.clone() }).unwrap_or_default(),
             ..RtEntity::bare(uid, kind, Body::at(pos, facing, hitbox, speed))
         };
-        rt.weapon = self.weapon_in(&rt.things.equipment);
+        if kind == EntityKind::Character {
+            rt.routine.wander_timer = wander_timer;
+            if let Some(d) = self.project.db.character(def) {
+                rt.fighter.weapon = self.weapon_in(&d.equipment);
+                rt.person = things::Person { loot: d.loot.clone(), appearance: d.appearance.clone(), things: crate::state::NpcItems { equipment: d.equipment.clone(), inventory: d.inventory.clone() }, ..Default::default() }.into();
+            }
+        }
         rt
     }
 
@@ -473,7 +428,7 @@ impl Game {
         e.state = idx;
         e.by_hour = false;
         e.solid = solid;
-        e.changed_at = Some(now);
+        e.prop.changed_at = Some(now);
         self.persist(i);
         true
     }
@@ -491,7 +446,7 @@ impl Game {
         out.extend(self.build_corpses(map));
         part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
-        for p in self.world.dropped.get(&map.name).into_iter().flatten() {
+        for p in self.world.maps.dropped.get(&map.name).into_iter().flatten() {
             let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true);
             rt.count = p.count;
             out.push(rt);
@@ -522,13 +477,24 @@ impl Game {
         rt.count = count;
         // Placed inactive (or switched off and saved so): hidden until *Set active* shows it.
         rt.hidden = e.kind == EntityKind::Character && !st.map_or(e.active, |s| s.active);
-        rt.changed_at = st.and_then(|s| s.changed_at);
-        rt.planted = st.and_then(|s| s.planted.clone());
         rt.light = e.light.clone();
-        rt.portrait = e.portrait.clone();
-        rt.activity = e.activity.clone();
-        rt.carrying = st.and_then(|s| s.carrying.clone()).unwrap_or_else(|| e.carrying.clone());
-        rt.in_chasm = st.and_then(|s| s.in_chasm);
+        // (The parts only some have are made only for what has something in them: `Rare`.)
+        if let Some(s) = st.filter(|s| s.changed_at.is_some() || s.planted.is_some()) {
+            (rt.prop.changed_at, rt.prop.planted) = (s.changed_at, s.planted.clone());
+        }
+        if e.portrait.is_some() {
+            rt.person.portrait = e.portrait.clone();
+        }
+        if e.activity.is_some() {
+            rt.routine.activity = e.activity.clone();
+        }
+        let carrying = st.and_then(|s| s.carrying.as_ref()).unwrap_or(&e.carrying);
+        if !carrying.is_empty() {
+            rt.person.carrying = carrying.clone();
+        }
+        if let Some(rim) = st.and_then(|s| s.in_chasm) {
+            rt.lying.in_chasm = Some(rim);
+        }
         // (Working all day, it faces the way it is placed, whatever it faced when saved.)
         rt.act_facing = e.facing;
         // A prop turned freely: its hitbox and model turned by the angle too.
@@ -544,15 +510,17 @@ impl Game {
         // A bystander (no hit points: `combatant: false`) saved at the bottom of a chasm would lie there for good (only
         // fighters climb out, `chasms.rs`): it stands on the rim it fell from.
         if e.kind == EntityKind::Character && rt.max_hp <= 0 {
-            if let Some(rim) = rt.in_chasm.take() {
+            if let Some(rim) = rt.lying.get_mut().and_then(|l| l.in_chasm.take()) {
                 rt.body.pos = crate::grid::feet_spot(rim, self.ts());
             }
         }
         if e.kind == EntityKind::Character {
             if let Some(loot) = &e.loot {
-                rt.loot = loot.clone();
+                rt.person.loot = loot.clone();
             }
-            rt.patrol = e.patrol.clone().map(patrol::Patrol::new);
+            if let Some(p) = &e.patrol {
+                rt.routine.patrol = Some(patrol::Patrol::new(p.clone()));
+            }
             // How it moves: the placed character's own (a wanderer kept still at its counter).
             if let Some(b) = &e.behavior {
                 rt.behavior = b.clone();
@@ -560,28 +528,29 @@ impl Game {
             // Look and items: the placed NPC's own, then what changed in this game.
             if let Some(a) = &e.appearance {
                 // (Its own looks; the size stays the definition's.)
-                rt.appearance = crate::defs::Appearance { size: rt.appearance.size, ..a.clone() };
+                rt.person.appearance = crate::defs::Appearance { size: rt.person.appearance.size, ..a.clone() };
             }
-            rt.things = self.placed_things(map, e);
-            rt.weapon = self.weapon_in(&rt.things.equipment);
+            rt.person.things = self.placed_things(map, e);
+            rt.fighter.weapon = self.weapon_in(&rt.person.things.equipment);
             if let Some(ps) = st.and_then(|s| s.patrol.as_ref()) {
-                let p = rt.patrol.get_or_insert_with(Default::default);
+                let p = rt.routine.patrol.get_or_insert_with(Default::default);
                 p.restore(ps);
             }
             // Faction: the placed character's own, then what *Set faction* gave it.
-            rt.faction_placed = e.faction.clone();
-            rt.faction_set = st.and_then(|s| s.faction.clone());
-            if !rt.faction_placed.is_empty() || rt.faction_set.is_some() {
+            rt.person.faction_placed = e.faction.clone();
+            rt.person.faction_set = st.and_then(|s| s.faction.clone());
+            if !rt.person.faction_placed.is_empty() || rt.person.faction_set.is_some() {
                 self.apply_faction(&mut rt);
             }
             if !e.schedule.is_empty() {
                 let mut s = schedule::Schedule::new(e.schedule.clone(), map);
                 s.on = !st.is_some_and(|s| s.schedule_off);
-                rt.schedule = Some(s);
+                rt.routine.schedule = Some(s);
             }
         }
-        rt.unlocked = st.is_some_and(|s| s.unlocked);
-        rt.obj_hp = st.and_then(|s| s.hp);
+        if let Some(s) = st.filter(|s| s.unlocked || s.hp.is_some()) {
+            (rt.prop.unlocked, rt.prop.obj_hp) = (s.unlocked, s.hp);
+        }
         if let Some(d) = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten() {
             // The saved state, else the one it was placed in.
             let name = st.and_then(|s| s.state.clone()).unwrap_or_else(|| e.state.clone());
@@ -596,7 +565,7 @@ impl Game {
     /// What character `e` placed on `map` wears and carries: what changed in this game, else its own, else its
     /// definition's.
     pub(super) fn placed_things(&self, map: &str, e: &crate::entity::EntityInstance) -> crate::state::NpcItems {
-        if let Some(saved) = self.world.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
+        if let Some(saved) = self.world.maps.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
             return saved.clone();
         }
         crate::state::NpcItems::placed(&self.project, e)
@@ -654,7 +623,7 @@ impl Game {
             return; // between maps (the fade-out of a loaded game): nothing to save it under
         }
         let e = &self.loaded.entities[idx];
-        if e.spawned_by.is_some() || e.companion.is_some() || e.visitor.is_some() || e.corpse.is_some() {
+        if e.spawned_by.is_some() || e.companion.is_some() || e.routine.visitor.is_some() || e.lying.corpse.is_some() {
             return; // spawner characters are not saved individually, companions in `companions`, visitors follow their schedule, corpses in `corpses`
         }
         if e.uid >= crate::state::DROPPED_UID_BASE {
@@ -668,21 +637,21 @@ impl Game {
         let st = EntityState {
             // Indoors at a schedule stop is not inactive (the schedule brings it out again);
             // a hidden character stays hidden wherever its schedule is.
-            active: (e.active || e.away) && !e.hidden && !e.knocked_out,
+            active: (e.active || e.away) && !e.hidden && !e.lying.knocked_out,
             x: e.body.pos.x,
             y: e.body.pos.y,
             facing: e.body.facing,
             count: (e.kind == EntityKind::Item).then_some(e.count),
-            unlocked: e.unlocked,
+            unlocked: e.prop.unlocked,
             state,
-            patrol: e.patrol.as_ref().map(|p| p.state()),
-            schedule_off: e.schedule.as_ref().is_some_and(|s| !s.on),
-            changed_at: e.changed_at,
-            planted: e.planted.clone(),
-            faction: e.faction_set.clone(),
-            hp: e.obj_hp,
-            carrying: (e.kind == EntityKind::Character).then(|| e.carrying.clone()),
-            in_chasm: e.in_chasm,
+            patrol: e.routine.patrol.as_ref().map(|p| p.state()),
+            schedule_off: e.routine.schedule.as_ref().is_some_and(|s| !s.on),
+            changed_at: e.prop.changed_at,
+            planted: e.prop.planted.clone(),
+            faction: e.person.faction_set.clone(),
+            hp: e.prop.obj_hp,
+            carrying: (e.kind == EntityKind::Character).then(|| e.person.carrying.clone()),
+            in_chasm: e.lying.in_chasm,
         };
         let map = self.loaded.map.name.clone();
         let uid = e.uid;
@@ -699,7 +668,7 @@ impl Game {
             let e = &self.loaded.entities[i];
             // (Outside a fight on the rounds' time; but the fight stands while an event plays, which waits for whoever is on
             // its way: that one gets there.)
-            let sent = self.runner.busy() && e.body.move_target.is_some();
+            let sent = self.events.runner.busy() && e.body.move_target.is_some();
             let dt = if self.fight.is_some() && !self.fighting(e.uid) && !sent { wdt } else { frame_dt };
             if e.away && !frozen {
                 // Indoors: only the clock brings it out.
@@ -737,7 +706,7 @@ impl Game {
             }
             // In a fight its turns move it (`turns/`); at the bottom of a chasm it only climbs out
             // (`chasms.rs`).
-            if frozen || self.fighting(self.loaded.entities[i].uid) || self.loaded.entities[i].in_chasm.is_some() {
+            if frozen || self.fighting(self.loaded.entities[i].uid) || self.loaded.entities[i].lying.in_chasm.is_some() {
                 self.loaded.entities[i].body.moving = false;
                 continue;
             }
@@ -782,29 +751,29 @@ impl Game {
                 Behavior::Static => continue,
             };
             let e = &mut self.loaded.entities[i];
-            e.wander_timer -= dt;
-            if e.wander_timer <= 0.0 {
-                if e.wander_dir == Vec2::ZERO && rand::gen_range(0, 3) > 0 {
+            e.routine.wander_timer -= dt;
+            if e.routine.wander_timer <= 0.0 {
+                if e.routine.wander_dir == Vec2::ZERO && rand::gen_range(0, 3) > 0 {
                     let dirs = [vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0., -1.)];
-                    e.wander_dir = dirs[rand::gen_range(0, 4)];
-                    e.wander_timer = rand::gen_range(0.4, 1.4);
+                    e.routine.wander_dir = dirs[rand::gen_range(0, 4)];
+                    e.routine.wander_timer = rand::gen_range(0.4, 1.4);
                 } else {
-                    e.wander_dir = Vec2::ZERO;
-                    e.wander_timer = rand::gen_range(1.0, 3.0);
+                    e.routine.wander_dir = Vec2::ZERO;
+                    e.routine.wander_timer = rand::gen_range(1.0, 3.0);
                 }
             }
-            if e.wander_dir == Vec2::ZERO {
+            if e.routine.wander_dir == Vec2::ZERO {
                 e.body.moving = false;
                 continue;
             }
-            let delta = e.wander_dir * e.body.speed * dt;
+            let delta = e.routine.wander_dir * e.body.speed * dt;
             let (home, body, uid) = (e.home, e.body.clone(), e.uid);
             let next = body.pos + delta;
             let within = next.distance(home) <= radius * ts || next.distance(home) < body.pos.distance(home);
             let new_pos = if within { self.try_move(&body, delta, Mover::itself(crate::character::Who::of(uid)), true) } else { body.pos };
             let e = &mut self.loaded.entities[i];
             if new_pos == e.body.pos {
-                e.wander_dir = Vec2::ZERO; // bumped into something
+                e.routine.wander_dir = Vec2::ZERO; // bumped into something
             }
             e.body.facing = Facing::from_vec(delta.x, delta.y).unwrap_or(e.body.facing);
             e.body.pos = new_pos;
@@ -856,5 +825,23 @@ pub(super) fn step_towards(pos: Vec2, target: Vec2, step: f32) -> (Vec2, bool) {
         (target, true)
     } else {
         (pos + d.normalize() * step, false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A plain thing is small: a part it doesn't have reads as its defaults and is made when it is written to.
+    #[test]
+    fn the_common_entity_is_small() {
+        let mut e = RtEntity::bare(1, EntityKind::Prop, Body::at(Vec2::ZERO, Facing::Down, vec2(32.0, 16.0), 0.0));
+        assert!(std::mem::size_of::<RtEntity>() <= 384, "{} bytes: what only some have goes into a part (`Rare`)", std::mem::size_of::<RtEntity>());
+        assert_eq!((e.fighter.strike_len, e.fighter.bar, e.lying.corpse, e.person.things.equipment.is_empty()), (0.5, 0.0, None, true));
+        assert_eq!(e.bytes(), std::mem::size_of::<RtEntity>(), "reading makes no part");
+        assert!(e.lying.get_mut().is_none());
+        e.lying.corpse = Some(7);
+        assert_eq!((e.lying.corpse, e.lying.knocked_out), (Some(7), false));
+        assert_eq!(e.bytes(), std::mem::size_of::<RtEntity>() + std::mem::size_of::<bodies::Lying>());
     }
 }

@@ -129,20 +129,20 @@ impl Game {
             Show::SoundAt(id, at) => self.sound_from(&id, at),
             Show::Hurt(who, before) => {
                 if let Some(e) = self.who_index(who).map(|i| &mut self.loaded.entities[i]).filter(|e| e.active) {
-                    e.flash = super::juice::HIT_FLASH;
-                    e.hurt = 0.25;
+                    e.fighter.flash = super::juice::HIT_FLASH;
+                    e.fighter.hurt = 0.25;
                     // (The health bar shows again; what the hit took drains away from where the bar stood.)
-                    if e.bar <= 0.0 && e.max_hp > 0 {
-                        e.bar_lag = before.max(0) as f32 / e.max_hp as f32;
+                    if e.fighter.bar <= 0.0 && e.max_hp > 0 {
+                        e.fighter.bar_lag = before.max(0) as f32 / e.max_hp as f32;
                     }
-                    e.bar = super::juice::BAR_TIME;
+                    e.fighter.bar = super::juice::BAR_TIME;
                 }
             }
             Show::HeroHurt => {
                 self.hurt_feedback();
-                (self.loaded.entities.hero.hurt, self.loaded.entities.hero.flash) = (0.25, super::juice::HIT_FLASH);
+                (self.loaded.entities.hero.fighter.hurt, self.loaded.entities.hero.fighter.flash) = (0.25, super::juice::HIT_FLASH);
             }
-            Show::Burst(at) => self.effects.push((at, 0.0)),
+            Show::Burst(at) => self.effects.puffs.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),
             Show::Anim(id, who) => self.animate_on(&id, who),
             Show::Release(who, _, item) => self.shown.swung = Some((who, item)),
@@ -221,7 +221,7 @@ impl Game {
     /// `gear` of `who` with the weapon it threw back in its hand until the release ([`Self::thrown_in_hand`]).
     pub(super) fn thrown_back(&self, who: Who, mut gear: super::paperdoll::Gear) -> super::paperdoll::Gear {
         // (A character's melee attack made with a bow in hand: a swing, `Gear::melee`.)
-        gear.melee = self.who_index(who).is_some_and(|i| self.loaded.entities[i].strike > 0.0 && self.loaded.entities[i].strike_melee);
+        gear.melee = self.who_index(who).is_some_and(|i| self.loaded.entities[i].fighter.strike > 0.0 && self.loaded.entities[i].fighter.strike_melee);
         if let Some((offhand, item)) = self.thrown_in_hand(who) {
             let hand = if offhand { &mut gear.offhand } else { &mut gear.weapon };
             if hand.is_none() {
@@ -257,7 +257,7 @@ impl Game {
 
     /// Whether character `e` (or the one a corpse was) is held ([`Self::held`]).
     pub(super) fn held_figure(&self, e: &super::RtEntity) -> bool {
-        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(e.who()) || e.corpse.is_some_and(|of| self.held(Who::of(of))))
+        (!self.shown.list.is_empty() || !self.shown.asked.is_empty()) && (self.held(e.who()) || e.lying.corpse.is_some_and(|of| self.held(Who::of(of))))
     }
 
     /// `who`'s hit points and their most as shown: those the first attack still to land found.

@@ -218,7 +218,7 @@ mod tests {
         let roll = c.roll.expect("quality steps roll");
         assert_eq!(c.result, r.result_for_total(roll.total));
         assert_eq!(w.item_count(&c.result), 1);
-        assert_eq!(w.rolls.len(), 1, "the roll is in the log");
+        assert_eq!(w.dice.rolls.len(), 1, "the roll is in the log");
         // An equipped item can be an ingredient (upgrading it).
         let up = RecipeDef::new("up", "fine_sword", 1, vec![ItemStack::new("sword", 1), ItemStack::new("ingot", 1)], "anvil");
         *w.hero.equipment.slot_mut(crate::defs::EquipSlot::Weapon) = Some(ItemStack::new("sword", 1));

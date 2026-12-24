@@ -14,14 +14,14 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // party* sends it to a tavern, `runtime/waiting.rs`); the game takes it once the script is done.
     fn wait_at(c: &mut Ctx, target: &str, map: &str, spawn: &str) {
         let owner = c.owner;
-        c.world.wait_asks.push(crate::state::WaitAsk { target: target.into(), owner, map: map.into(), spawn: spawn.into() });
+        c.world.asks.waits.push(crate::state::WaitAsk { target: target.into(), owner, map: map.into(), spawn: spawn.into() });
     }
     engine.register_fn("wait_at", with!(ctx, |c, t: &str, map: &str, spawn: &str| wait_at(&mut c, t, map, spawn)));
     engine.register_fn("wait_at", with!(ctx, |c, t: &str, map: &str| wait_at(&mut c, t, map, "")));
     engine.register_fn("is_own_member", with!(ctx, |c, name: &str| c.world.own_named(name).is_some()));
     engine.register_fn("waiting_members", with!(ctx, |c| {
         c.world
-            .waiting
+            .party.waiting
             .iter()
             .map(|w| {
                 let mut m = Map::new();
@@ -34,9 +34,9 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             .collect::<Array>()
     }));
     // The party: the hero and the companions who joined (summoned creatures are no members).
-    engine.register_fn("party_size", with!(ctx, |c| 1 + c.world.companions.len() as i64));
+    engine.register_fn("party_size", with!(ctx, |c| 1 + c.world.party.members.len() as i64));
     engine.register_fn("party_max", with!(ctx, |c| c.party_max as i64));
-    engine.register_fn("party_full", with!(ctx, |c| 1 + c.world.companions.len() as u32 >= c.party_max));
+    engine.register_fn("party_full", with!(ctx, |c| 1 + c.world.party.members.len() as u32 >= c.party_max));
     // The leader (0.44): checks outside fights are its; at once, so a check right after is the new leader's.
     engine.register_fn("leader", with!(ctx, |c| c.world.leader_name()));
     fn set_leader(c: &mut Ctx, target: &str) {
@@ -49,7 +49,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             "self" => c.owner.and_then(|u| c.characters.iter().find(|s| s.0 == u).map(|s| s.1.clone())).unwrap_or_default(),
             n => n.to_string(),
         };
-        let Some(m) = c.world.companions.iter().find(|m| !name.is_empty() && m.name.eq_ignore_ascii_case(&name)) else {
+        let Some(m) = c.world.party.members.iter().find(|m| !name.is_empty() && m.name.eq_ignore_ascii_case(&name)) else {
             crate::say!(Script, "set_leader: '{target}' is no party member");
             return;
         };
@@ -58,8 +58,8 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             return;
         }
         let key = crate::state::WorldState::member_key(&m.map, m.uid);
-        c.world.leading = c.leads.iter().find(|l| l.0 == key).map(|l| l.1.clone());
-        c.world.leader = key;
+        c.world.party.leading = c.leads.iter().find(|l| l.0 == key).map(|l| l.1.clone());
+        c.world.party.leader = key;
     }
     engine.register_fn("set_leader", with!(ctx, |c, t: &str| set_leader(&mut c, t)));
     // Walking alone (0.44): one of the party walks by the keys and the clicks, the others wait (`runtime/walking.rs`); the
@@ -80,7 +80,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             crate::say!(Script, "walk_alone: '{target}' is no party member here");
             return;
         };
-        c.world.walk_request = Some(name);
+        c.world.asks.walk = Some(name);
         c.player.walking = walking;
     }
     engine.register_fn("walk_alone", with!(ctx, |c, t: &str| walk_alone(&mut c, t)));
@@ -95,10 +95,10 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             crate::say!(Script, "set_formation: '{id}' is no formation ({})", crate::formation::IDS.join(", "));
             return false;
         }
-        c.world.formation.chosen = id;
+        c.world.party.formation.chosen = id;
         true
     }));
-    engine.register_fn("formation", with!(ctx, |c| c.world.formation.id().to_string()));
+    engine.register_fn("formation", with!(ctx, |c| c.world.party.formation.id().to_string()));
     engine.register_fn("set_own_formation", with!(ctx, |c, n: i64, slots: Array| {
         if n != 1 && n != 2 {
             crate::say!(Script, "set_own_formation: {n} is no own formation (1 or 2)");
@@ -117,21 +117,21 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             crate::say!(Script, "set_own_formation: {e}");
             return false;
         }
-        c.world.formation.own[n as usize - 1] = list;
+        c.world.party.formation.own[n as usize - 1] = list;
         true
     }));
-    engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name)));
-    engine.register_fn("companion_count", with!(ctx, |c| c.world.companions.len() as i64));
+    engine.register_fn("is_companion", with!(ctx, |c, name: &str| c.world.party.members.iter().any(|m| m.name == name)));
+    engine.register_fn("companion_count", with!(ctx, |c| c.world.party.members.len() as i64));
     // Death in the party (0.44): the dead members by name, bringing one back without its body (a temple's service), and
     // whether its body is at hand (carried by the party, or lying on this map).
     engine.register_fn("is_dead", with!(ctx, |c, name: &str| c.world.dead_named(name).is_some()));
-    engine.register_fn("dead_members", with!(ctx, |c| c.world.dead.iter().map(|d| Dynamic::from(d.member.name.clone())).collect::<Array>()));
+    engine.register_fn("dead_members", with!(ctx, |c| c.world.party.dead.iter().map(|d| Dynamic::from(d.member.name.clone())).collect::<Array>()));
     fn revive(c: &mut Ctx, name: &str, hp: i64) -> bool {
         if c.world.dead_named(name).is_none() {
             crate::say!(Script, "revive: '{name}' is no dead party member");
             return false;
         }
-        c.world.revive_asks.push((name.to_string(), hp.clamp(0, i32::MAX as i64) as i32));
+        c.world.asks.revivals.push((name.to_string(), hp.clamp(0, i32::MAX as i64) as i32));
         true
     }
     engine.register_fn("revive", with!(ctx, |c, name: &str| revive(&mut c, name, 1)));
@@ -139,13 +139,13 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("has_body", with!(ctx, |c, name: &str| {
         let Some(d) = c.world.dead_named(name) else { return false };
         let (key, id) = (d.key(), crate::state::body_item(&d.key()));
-        let lying = c.world.corpses.get(&c.world.current_map).is_some_and(|l| l.iter().any(|k| k.member == key));
-        let members = c.world.companions.iter().any(|m| m.sheet.inventory.count(&id) > 0);
+        let lying = c.world.maps.corpses.get(&c.world.place.map).is_some_and(|l| l.iter().any(|k| k.member == key));
+        let members = c.world.party.members.iter().any(|m| m.sheet.inventory.count(&id) > 0);
         lying || c.world.hero.inventory.count(&id) > 0 || members
     }));
     // Orders: order("guard", "defend" | "attack" | "passive" | "stay" | "follow"), "all" = every companion.
     engine.register_fn("order", with!(ctx, |c, t: &str, o: &str| c.actions.push(Action::CompanionOrder { target: t.into(), order: o.into() })));
-    engine.register_fn("order_of", with!(ctx, |c, name: &str| c.world.companions.iter().find(|m| m.name == name).map_or(String::new(), |m| m.order.id().to_string())));
+    engine.register_fn("order_of", with!(ctx, |c, name: &str| c.world.party.members.iter().find(|m| m.name == name).map_or(String::new(), |m| m.order.id().to_string())));
     engine.register_fn("open_companion", with!(ctx, |c, t: &str| c.actions.push(Action::OpenCompanion { target: t.into() })));
-    engine.register_fn("is_staying", with!(ctx, |c, name: &str| c.world.companions.iter().any(|m| m.name == name && m.post.is_some())));
+    engine.register_fn("is_staying", with!(ctx, |c, name: &str| c.world.party.members.iter().any(|m| m.name == name && m.post.is_some())));
 }

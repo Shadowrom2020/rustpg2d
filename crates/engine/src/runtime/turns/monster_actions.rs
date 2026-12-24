@@ -109,9 +109,9 @@ impl Game {
         let Ok((targets, point)) = self.spell_targets(who, &d, 0, at) else { return };
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
-        self.action_dc = Some(a.dc);
+        self.resolving.action_dc = Some(a.dc);
         self.resolve_spell(who, &d, 0, &targets, Some(point));
-        self.action_dc = None;
+        self.resolving.action_dc = None;
         if let Some(m) = self.mon_mut(who) {
             if a.recharge > 0 {
                 m.spent.push(a.name.clone());

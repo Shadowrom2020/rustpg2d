@@ -36,7 +36,7 @@ impl Game {
     /// walks the member who leads it (`formation.rs`: the hero follows then); none while the hero walks or leads, and
     /// none in a fight (the turns move everyone).
     pub(super) fn walked(&self) -> Option<usize> {
-        let uid = match self.walking {
+        let uid = match self.party.walking {
             Walking::Party => return self.leading_member(),
             Walking::Alone(who) => who.npc()?,
         };
@@ -91,7 +91,7 @@ impl Game {
 
     /// Whether the members hold where they stand: one of the party walks alone (the hero too), outside fights.
     pub(super) fn walking_alone(&self) -> bool {
-        self.walking != Walking::Party && self.fight.is_none()
+        self.party.walking != Walking::Party && self.fight.is_none()
     }
 
     /// The body the keys and clicks move: the member walked alone, else the hero.
@@ -133,20 +133,20 @@ impl Game {
     /// Walks `w` from now on: the old one stops (its click's walk too), the members' following starts afresh, and the
     /// zones are the new one's (those it stands in don't fire). Said in a toast.
     pub(super) fn set_walking(&mut self, w: Walking) {
-        if self.walking == w {
+        if self.party.walking == w {
             return;
         }
-        self.order = None;
-        self.bump = None;
+        self.mouse.order = None;
+        self.party.bump = None;
         self.chasms.leap = None;
         self.walked_body_mut().moving = false;
         // (A member who sat or lay down gets up: the party walks on, `furniture.rs`.)
-        if let Some(i) = self.walked().filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+        if let Some(i) = self.walked().filter(|&i| self.loaded.entities[i].routine.npc_seat.is_some()) {
             self.npc_stand_up(i);
         }
-        self.walking = w;
-        self.loaded.entities.iter_mut().for_each(|e| e.follow.forget());
-        self.zones_inside = self.zones_at(self.walked_body().pos);
+        self.party.walking = w;
+        self.loaded.entities.iter_mut().filter_map(|e| e.follow.get_mut()).for_each(super::formation::Following::forget);
+        self.events.zones_inside = self.zones_at(self.walked_body().pos);
         let said = match w {
             Walking::Party => tr_ui("The whole party walks.").into_owned(),
             Walking::Alone(who) => {
@@ -159,10 +159,10 @@ impl Game {
 
     /// The hero's name as the HUD shows it ("Hero" without one).
     fn hero_name(&self) -> String {
-        if self.world.player_name.trim().is_empty() {
+        if self.world.person.name.trim().is_empty() {
             tr_ui("Hero").into_owned()
         } else {
-            self.world.player_name.trim().to_string()
+            self.world.person.name.trim().to_string()
         }
     }
 
@@ -206,7 +206,7 @@ impl Game {
     /// The keys outside fights: *Walk as a party* brings the whole party back, *Walk alone: next* walks the next of the
     /// party alone (from the whole party: the first member). True = a key was used.
     pub(super) fn update_walking_keys(&mut self, allowed: bool) -> bool {
-        if !allowed || self.fight.is_some() || self.world.companions.is_empty() {
+        if !allowed || self.fight.is_some() || self.world.party.members.is_empty() {
             return false;
         }
         if input::act_pressed(Act::WholeParty) {
@@ -215,7 +215,7 @@ impl Game {
         }
         if input::act_pressed(Act::NextMember) {
             let cycle = self.walk_turns();
-            let next = match cycle.iter().position(|w| *w == self.walking) {
+            let next = match cycle.iter().position(|w| *w == self.party.walking) {
                 Some(k) => cycle[(k + 1) % cycle.len()],
                 None => cycle[0],
             };
@@ -244,23 +244,23 @@ impl Game {
                 Walking::Alone(e.who())
             }
         };
-        self.set_walking(if self.walking == want { Walking::Party } else { want });
+        self.set_walking(if self.party.walking == want { Walking::Party } else { want });
     }
 
     /// Whether the party row of `who` (None = the hero) is the one walked alone (it is highlighted).
     pub(super) fn row_walked(&self, who: Option<usize>) -> bool {
-        self.walking == Walking::Alone(who.map_or(Who::HERO, |i| self.loaded.entities[i].who()))
+        self.party.walking == Walking::Alone(who.map_or(Who::HERO, |i| self.loaded.entities[i].who()))
     }
 
     /// Once a frame: a script's request (`walk_alone`, `walk_together`) is taken; a member walked alone that went down,
     /// died, left the party or isn't here any more gives the walk back to the whole party (in a fight too).
     pub(super) fn check_walked(&mut self) {
-        if let Some(r) = self.world.walk_request.take() {
+        if let Some(r) = self.world.asks.walk.take() {
             if let Err(e) = self.walk_alone(&r) {
                 crate::say!(Script, "walk_alone: {e}");
             }
         }
-        let Walking::Alone(who) = self.walking else { return };
+        let Walking::Alone(who) = self.party.walking else { return };
         let Some(uid) = who.npc() else { return };
         let here = self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some());
         if here.is_none_or(|i| !self.walkable(i)) {
@@ -271,7 +271,7 @@ impl Game {
     /// `walking=` for status (and `walking()` for scripts): "party" while the whole party walks, "player" the hero alone,
     /// else the name of the member walked alone (as scripts name it).
     pub(super) fn walking_status(&self) -> String {
-        match self.walking {
+        match self.party.walking {
             Walking::Party => "party".into(),
             Walking::Alone(who) => self.loaded.entities.who(who).map_or_else(|| "party".into(), |e| if e.name.is_empty() { e.def.clone() } else { e.name.clone() }),
         }
@@ -309,7 +309,7 @@ impl Game {
             if left == count {
                 continue;
             }
-            if let Some(chest) = self.world.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
+            if let Some(chest) = self.world.maps.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
                 chest.take_from_slot(k, Some(count - left));
             }
             match taken.iter_mut().find(|t| t.0 == item) {
@@ -358,7 +358,7 @@ impl Game {
         self.moves.last_fall = Some((height_ft, dmg));
         let name = self.display_name(i);
         self.ui.toast(tr_ui("{} falls {}.").replacen("{}", &name, 1).replacen("{}", &crate::lang::feet(height_ft as f32), 1));
-        self.order = None;
+        self.mouse.order = None;
         if !target_map.is_empty() && target_map != self.loaded.map.name {
             if dmg > 0 {
                 self.damage_entity(i, dmg);
@@ -386,7 +386,7 @@ impl Game {
             self.loaded.entities[i].body.pos = spot;
             self.loaded.entities[i].body.moving = false;
             self.occupy(i);
-            self.zones_inside = self.zones_at(spot);
+            self.events.zones_inside = self.zones_at(spot);
         }
         if dmg > 0 {
             self.damage_entity(i, dmg);

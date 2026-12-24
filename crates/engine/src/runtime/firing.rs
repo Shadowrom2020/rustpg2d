@@ -3,6 +3,28 @@
 
 use super::*;
 
+/// The events under way: the running one's queue, those beside it, and what waits to fire.
+#[derive(Default)]
+pub(super) struct Events {
+    /// The running event's queue: what it still has to do.
+    pub(super) runner: crate::events::runner::ActionRunner,
+    /// The parallel common events running now (their own queues; not saved).
+    pub(super) common: std::collections::BTreeMap<String, crate::events::runner::ActionRunner>,
+    /// *Run alongside*: queues started by events and cut-scene cues that run beside the main one
+    /// until they are done (not saved).
+    pub(super) side: Vec<crate::events::runner::ActionRunner>,
+    /// The running event's actions are being done now (or those running alongside it): a move route begun is the scene's.
+    pub(super) scene_acts: bool,
+    /// What happened and has not been given to its triggers yet, and where.
+    pub(super) pending: Vec<(crate::events::GameEvent, Source)>,
+    /// The zones the one who is walked stands in (*Enter* and *Leave* fire when that changes).
+    pub(super) zones_inside: std::collections::HashSet<u32>,
+    /// Running move routes (not saved: they end with the map).
+    pub(super) routes: Vec<super::routes::RouteRun>,
+    /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
+    pub(super) cutscene_from: Option<(String, f32)>,
+}
+
 /// Callback collecting `(once-key, triggers, owner)` while gathering event handlers.
 type TriggerSink<'a> = dyn FnMut(String, &[Trigger], Option<u32>) + 'a;
 
@@ -75,11 +97,11 @@ impl Game {
                 // (every spawn has a new runtime uid), placed entities by their uid.
                 let key = if let Some(l) = &e.companion {
                     format!("{}/def:{}", l.map, l.uid)
-                } else if let Some(v) = &e.visitor {
+                } else if let Some(v) = &e.routine.visitor {
                     format!("{}/def:{}", v.map, v.uid)
                 } else if let Some(z) = e.spawned_by {
                     format!("{}/spawn:{}/def:{}", map.name, z, e.def)
-                } else if let Some(of) = e.corpse {
+                } else if let Some(of) = e.lying.corpse {
                     // A corpse: the placed character it was, else (spawned) its definition's on the map.
                     if map.entities.iter().any(|p| p.uid == of) {
                         format!("{}/def:{}", map.name, of)
@@ -92,7 +114,7 @@ impl Game {
                 add(key, db.def_triggers(e.kind, &e.def), Some(uid));
             }
             // (A corpse has the triggers of the placed character it was.)
-            let placed = rt.iter().find(|e| e.uid == uid).and_then(|e| e.corpse).unwrap_or(uid);
+            let placed = rt.iter().find(|e| e.uid == uid).and_then(|e| e.lying.corpse).unwrap_or(uid);
             if let Some(e) = map.entities.iter().find(|e| e.uid == placed) {
                 add(format!("{}/e:{}", map.name, e.uid), &e.triggers, Some(uid));
             }
@@ -100,7 +122,7 @@ impl Game {
             // moment, a member just gone home to another map, has them once: its *Left the party* ran twice).
             if let Some(l) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()) {
                 add(format!("{}/e:{}", l.map, l.uid), &l.triggers, Some(uid));
-            } else if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_ref()) {
+            } else if let Some(v) = rt.iter().find(|e| e.uid == uid).and_then(|e| e.routine.visitor.as_ref()) {
                 add(format!("{}/e:{}", v.map, v.uid), &v.triggers, Some(uid));
             }
         };
@@ -133,7 +155,7 @@ impl Game {
         let mut out = Vec::new();
         let subject = self.event_subject(ev);
         for (key, trigger, owner) in candidates {
-            if trigger.once && self.world.fired.contains(&key) {
+            if trigger.once && self.world.story.fired.contains(&key) {
                 continue;
             }
             let item = match ev {
@@ -145,7 +167,7 @@ impl Game {
                 continue;
             }
             if trigger.once {
-                self.world.fired.insert(key);
+                self.world.story.fired.insert(key);
             }
             out.extend(trigger.actions.into_iter().map(|a| (a, ctx.clone())));
         }
@@ -155,14 +177,14 @@ impl Game {
     /// Fires the map's *Time reached* triggers whose hour the clock passed since the last
     /// frame (by running, sleeping or Set time); a jump back in time fires nothing.
     pub(super) fn check_clock(&mut self) {
-        let now = self.world.day as f64 * 24.0 + self.world.hour as f64;
-        let Some(prev) = self.clock_seen.replace(now) else { return };
+        let now = self.world.clock.day as f64 * 24.0 + self.world.clock.hour as f64;
+        let Some(prev) = self.seen.clock.replace(now) else { return };
         let hour = |t: &crate::events::TriggerOn| matches!(t, crate::events::TriggerOn::Hour { .. });
         let characters: Vec<u32> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].active && self.listens(i, hour)).map(|i| self.loaded.entities[i].uid).collect();
         if now <= prev || now - prev >= 24.0 || (characters.is_empty() && !self.loaded.map.triggers.iter().any(|t| hour(&t.on))) {
             return;
         }
-        let ev = GameEvent::Hour { from: prev.rem_euclid(24.0) as f32, to: self.world.hour };
+        let ev = GameEvent::Hour { from: prev.rem_euclid(24.0) as f32, to: self.world.clock.hour };
         self.fire(ev.clone(), Source::Map);
         // (And the characters' own: a lycanthrope at dusk.)
         for uid in characters {
@@ -176,7 +198,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let placed = self.loaded.placed(e.uid).map_or(&[][..], |p| p.triggers.as_slice());
         // (A visitor's, or one who waits here: its placement's, which came along.)
-        let visiting = e.visitor.as_ref().map_or(&[][..], |v| v.triggers.as_slice());
+        let visiting = e.routine.visitor.as_ref().map_or(&[][..], |v| v.triggers.as_slice());
         self.project.db.def_triggers(e.kind, &e.def).iter().chain(placed).chain(visiting).any(|t| on(&t.on))
     }
 
@@ -231,8 +253,8 @@ impl Game {
         let ring = |r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r);
         let tile = std::iter::once(front).chain((1..=3).flat_map(ring).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy))).find(|p| free(*p))?;
         let facing = Facing::from_vec((hero.0 - tile.0) as f32, (hero.1 - tile.1) as f32).unwrap_or(Facing::Down);
-        let uid = self.next_spawn_uid;
-        self.next_spawn_uid += 1;
+        let uid = self.spawning.next_uid;
+        self.spawning.next_uid += 1;
         let e = self.new_rt_entity(kind, def, uid, "", crate::grid::feet_spot(tile, ts), facing, true);
         self.loaded.entities.push(e);
         // (Pushed in by more than a tile: the occupancy grid learns of it now.)
@@ -292,7 +314,7 @@ impl Game {
         let actions = self.collect_only(&ev, &source, only);
         let any = !actions.is_empty();
         for (a, ctx) in actions {
-            self.runner.push(&[a], &ctx);
+            self.events.runner.push(&[a], &ctx);
         }
         any
     }

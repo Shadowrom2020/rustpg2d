@@ -189,15 +189,15 @@ impl Game {
     fn held_more(&self) -> String {
         let mb = crate::perf::mb;
         let l = &self.loaded;
-        let kept: usize = self.cache.iter().map(Map::held_bytes).sum();
-        let g = self.ground_draw.held();
+        let kept: usize = self.map_change.cache.iter().map(Map::held_bytes).sum();
+        let g = self.painters.ground.held();
         let (textures, textures_gpu) = gfx::texture::textures_held();
         format!(
             "map_mb={:.1} map_runtime_mb={:.1} occupancy_mb={:.1} maps_kept={} maps_kept_mb={:.1} ground_gpu_mb={:.1} water_cpu_mb={:.1} water_gpu_mb={:.1} mapscreen_gpu_mb={:.1} {} {} textures={textures} textures_gpu_mb={:.1} detail={}",
             mb(l.map.held_bytes()),
             mb(l.runtime_bytes()),
             mb(l.occupancy.bytes()),
-            self.cache.len(),
+            self.map_change.cache.len(),
             mb(kept),
             mb(g.ground_gpu),
             mb(g.water_cpu),

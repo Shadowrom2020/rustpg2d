@@ -32,7 +32,10 @@ impl Game {
         let fighters: Vec<u32> = self.loaded.entities.iter().filter(|e| self.fighting(e.uid)).map(|e| e.uid).collect();
         for e in &mut self.loaded.entities {
             let fighting = e.active && (fighters.contains(&e.uid) || (e.ai.aggro > 0.0 && !e.ai.returning));
-            e.combat_t = if fighting { HOLD } else { (e.combat_t - dt).max(0.0) };
+            if !fighting && e.fighter.get_mut().is_none() {
+                continue;
+            }
+            e.fighter.combat_t = if fighting { HOLD } else { (e.fighter.combat_t - dt).max(0.0) };
         }
         let threat = self.fight.is_some();
         // (Defeated: the fight is over, whatever the enemies still think.)
@@ -48,18 +51,18 @@ impl Game {
             self.battle.won = 0;
         }
         self.battle.threatened = threat;
-        let me = self.game_over.is_none() && (threat || self.loaded.entities.hero.strike > 0.0);
-        self.loaded.entities.hero.combat_t = if threat || me { HOLD } else { (self.loaded.entities.hero.combat_t - dt).max(0.0) };
+        let me = self.game_over.is_none() && (threat || self.loaded.entities.hero.fighter.strike > 0.0);
+        self.loaded.entities.hero.fighter.combat_t = if threat || me { HOLD } else { (self.loaded.entities.hero.fighter.combat_t - dt).max(0.0) };
         self.battle.threat_t = if threat { HOLD } else { (self.battle.threat_t - dt).max(0.0) };
         self.update_battle_music(dt);
     }
 
     pub(super) fn player_in_combat(&self) -> bool {
-        self.loaded.entities.hero.combat_t > 0.0
+        self.loaded.entities.hero.fighter.combat_t > 0.0
     }
 
     pub(super) fn npc_in_combat(&self, i: usize) -> bool {
-        self.loaded.entities.get(i).is_some_and(|e| e.combat_t > 0.0)
+        self.loaded.entities.get(i).is_some_and(|e| e.fighter.combat_t > 0.0)
     }
 
     /// The battle track of this map: its own (`""` = none), else the project's.
@@ -94,8 +97,8 @@ impl Game {
 
     /// `battle=` for `status`: the player's combat (`on:SECS` / `off`) and the characters in it.
     pub(super) fn battle_status(&self) -> String {
-        let who: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.combat_t > 0.0).map(|e| if e.name.is_empty() { e.def.clone() } else { e.name.clone() }).collect();
-        let me = if self.player_in_combat() { format!("on:{:.1}", self.loaded.entities.hero.combat_t) } else { "off".into() };
+        let who: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.fighter.combat_t > 0.0).map(|e| if e.name.is_empty() { e.def.clone() } else { e.name.clone() }).collect();
+        let me = if self.player_in_combat() { format!("on:{:.1}", self.loaded.entities.hero.fighter.combat_t) } else { "off".into() };
         format!("{me}[{}]", who.join(","))
     }
 }

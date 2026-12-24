@@ -8,7 +8,7 @@
 //! count upkeep, a cost a day.
 //!
 //! The party owns vehicles (bought in a shop, given by the story or a script), each lying at a
-//! place of a world map where the party left it (`WorldState::vehicles`); a place may also sell
+//! place of a world map where the party left it (`WorldState.travel.vehicles`); a place may also sell
 //! passage or hire out a vehicle for one journey (`Place::passage`). The travel screen
 //! (`runtime/travel.rs`) offers the ways there are and plays the journey with the one chosen
 //! (`Journey::vehicle`).
@@ -190,7 +190,7 @@ pub fn passage_between<'a, 'v>(w: &'a crate::worldmaps::WorldMapDef, vehicle: im
     })
 }
 
-/// A vehicle the party owns, and where it lies (`WorldState::vehicles`).
+/// A vehicle the party owns, and where it lies (`WorldState.travel.vehicles`).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]

@@ -128,7 +128,7 @@ impl Game {
             let mut rec = self.world.check(what, dc - aura, class_mode, save)?;
             if aura != 0 {
                 (rec.modifier, rec.total, rec.dc) = (rec.modifier + aura as i64, rec.total + aura as i64, dc);
-                if let Some(last) = self.world.rolls.last_mut() {
+                if let Some(last) = self.world.dice.rolls.last_mut() {
                     *last = rec.clone();
                 }
             }
@@ -371,7 +371,7 @@ impl Game {
     /// A combatant's passive Perception: 10 + its Perception modifier (the hero's travel pace when the fight finds them
     /// moving, SRD 5.2.1: −5 running, +5 sneaking).
     pub(in crate::runtime) fn passive_of(&self, who: Who) -> i32 {
-        let pace = match self.world.training.pace.mode("perception") {
+        let pace = match self.world.person.training.pace.mode("perception") {
             Some(Mode::Disadvantage) if who == Who::HERO => -5,
             Some(Mode::Advantage) if who == Who::HERO => 5,
             _ => 0,
@@ -430,8 +430,8 @@ impl Game {
             .collect();
         let lowest = rolls.iter().map(|r| r.1).min().unwrap_or(0);
         // (The Stealth rolls have no DC of their own: plain rolls in the log.)
-        let len = self.world.rolls.len();
-        for r in self.world.rolls.iter_mut().skip(len.saturating_sub(n)) {
+        let len = self.world.dice.rolls.len();
+        for r in self.world.dice.rolls.iter_mut().skip(len.saturating_sub(n)) {
             (r.success, r.dc) = (None, 0);
         }
         // (A seeker notices a hider whose Stealth its passive Perception reaches: −5 when it sees
@@ -736,7 +736,7 @@ impl Game {
     /// The size of a combatant: the hero's race's, a stat block's (Medium when unknown).
     pub(super) fn who_size(&self, who: Who) -> crate::srd::Size {
         match who {
-            Who::HERO if self.world.hero.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
+            Who::HERO if self.world.hero.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.person.choices))).unwrap_or_default(),
             w => self.who_block(w).map_or(crate::srd::Size::Medium, |b| b.size),
         }
     }

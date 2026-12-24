@@ -2,7 +2,7 @@
 //! known spells of its sheet, `CharacterState::spells`), teaching one (*Teach spell*, `teach_spell()`, a scroll handed to
 //! it) under the SRD's rule (only a class whose list has the spell learns it: a known caster adds
 //! it, a wizard copies it into its spellbook), and spells told to other characters for the story
-//! (`WorldState::npc_spells`, what `npc_knows_spell` reads). Party members cast in fights when
+//! (`WorldState.maps.npc_spells`, what `npc_knows_spell` reads). Party members cast in fights when
 //! the player plays their turns; the AI's casting is 0.32.
 
 use super::who::Who;
@@ -14,7 +14,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         if let Some(l) = &e.companion {
             (l.map.clone(), l.uid)
-        } else if let Some(v) = &e.visitor {
+        } else if let Some(v) = &e.routine.visitor {
             (v.map.clone(), v.uid)
         } else {
             (self.loaded.map.name.clone(), e.uid)

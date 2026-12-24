@@ -137,7 +137,7 @@ impl Game {
             }
         } else if arrived && home && want == Aim::Player {
             self.cam = None;
-        } else if arrived && !self.runner.busy() && !self.cutscene_active() && !(home && want == Aim::Player) {
+        } else if arrived && !self.events.runner.busy() && !self.cutscene_active() && !(home && want == Aim::Player) {
             let seconds = if want == Aim::Player { RETURN_SECONDS } else { TURN_SECONDS };
             self.turn_camera(want, seconds);
         }
@@ -157,7 +157,7 @@ impl Game {
     pub(super) fn view_status(&self) -> String {
         let v = self.view();
         let ts = self.ts();
-        let (n, c) = self.blocks_drawn.get();
+        let (n, c) = self.view.blocks_drawn.get();
         let size = self.settings.view_size.name().to_lowercase();
         let dpi = dpi_scale();
         format!("iso:{:.2}@{},{} view_size={size}:{}x{} walls={n}/{c}", v.scale * ui_scale(), (v.target.x / ts).floor(), (v.target.y / ts).floor(), (v.screen.x * dpi).round(), (v.screen.y * dpi).round())

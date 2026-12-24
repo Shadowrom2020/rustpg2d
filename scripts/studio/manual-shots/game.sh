@@ -25,21 +25,17 @@ for n in "$@"; do
   rm -rf "$S/game/saves" "$S/settings"; mkdir -p "$S/settings"
   if [ -n "$save" ]; then
     mkdir -p "$S/game/saves"; cp "$HERE/game/$save" "$S/game/saves/quick.ron"
-    # "#set FIELD VALUE" changes a top-level field of the save, e.g. "#set current_map "forest"",
-    # "#set player_pos (1104.0, 816.0)" (pixels: tile * 32 + 16), "#set hour 21.5"; "#set hero.hp Some(30)" one of the hero's sheet (`hero: (…)`);
-    # a field the save lacks is added (one line: "#set bestiary {"wolf": 4}")
+    # "#set PART.FIELD VALUE" changes a field of one of the save's parts, e.g. "#set place.map "forest"",
+    # "#set place.pos (1104.0, 816.0)" (pixels: tile * 32 + 16), "#set clock.hour 21.5", "#set hero.hp Some(30)";
+    # a field or a part the save lacks is added (one line: "#set story.bestiary {"wolf": 4}")
     grep '^#set ' "$f" | while read -r _ k v; do
-      if [[ $k == hero.* ]]; then
-        k=${k#hero.}
-        if grep -q "^        $k: " "$S/game/saves/quick.ron"; then
-          sed -i "s/^        $k: .*/        $k: $v,/" "$S/game/saves/quick.ron"
-        else
-          sed -i "s/^    hero: ($/&\n        $k: $v,/" "$S/game/saves/quick.ron"
-        fi
-      elif grep -q "^    $k: " "$S/game/saves/quick.ron"; then
-        sed -i "s/^    $k: .*/    $k: $v,/" "$S/game/saves/quick.ron"
+      part=${k%%.*}; k=${k#*.}
+      grep -q "^    $part: ($" "$S/game/saves/quick.ron" || sed -i "\$ i\\    $part: (\n    )," "$S/game/saves/quick.ron"
+      # (Only between the part's own brackets: another part may have a field of that name.)
+      if sed -n "/^    $part: ($/,/^    )/p" "$S/game/saves/quick.ron" | grep -q "^        $k: "; then
+        sed -i "/^    $part: ($/,/^    )/ s/^        $k: .*/        $k: $v,/" "$S/game/saves/quick.ron"
       else
-        sed -i "\$ i\\    $k: $v," "$S/game/saves/quick.ron"
+        sed -i "s/^    $part: ($/&\n        $k: $v,/" "$S/game/saves/quick.ron"
       fi
     done
   fi

@@ -5,7 +5,7 @@
 //! along the route, the clock advances by the route's hours and the survival rules run over them:
 //! meals from the pack at each day's end, the forced march, a night's camp on routes counted in
 //! days); a key skips to the end. The party arrives at the place's map and spawn. The journey is
-//! saved (`WorldState::journey`): a game loaded in the middle of one opens the screen again and
+//! saved (`WorldState.travel.journey`): a game loaded in the middle of one opens the screen again and
 //! goes on. Leaving without travelling puts the hero beside the exit zone it came by.
 //!
 //! With vehicles (0.38, `vehicles.rs`): when there is more than one way to a place (on foot, a
@@ -163,12 +163,12 @@ fn hours_status(h: f32) -> String {
 
 impl Game {
     pub(super) fn travel_open(&self) -> bool {
-        self.travel.is_some()
+        self.windows.travel.is_some()
     }
 
     /// The world map shown on the travel screen.
     fn travel_world(&self) -> Option<&WorldMapDef> {
-        self.travel.as_ref().and_then(|t| self.project.db.world_map(&t.world))
+        self.windows.travel.as_ref().and_then(|t| self.project.db.world_map(&t.world))
     }
 
     /// Opens the travel screen of world map `world` with the party at `place` ("" = the place
@@ -182,13 +182,13 @@ impl Game {
         let at = self.travel_place_here(w, place);
         if !at.is_empty() {
             self.world.know_place(world, &at);
-            self.world.world_place = Some(WorldPlace { world: world.to_string(), place: at.clone() });
+            self.world.travel.place = Some(WorldPlace { world: world.to_string(), place: at.clone() });
         }
-        let picture = self.travel.take().and_then(|t| t.picture).filter(|(f, _)| *f == w.picture);
+        let picture = self.windows.travel.take().and_then(|t| t.picture).filter(|(f, _)| *f == w.picture);
         // (A walk the player clicked for ends here: leaving the screen doesn't walk back in.)
         self.player_mut().move_target = None;
-        self.order = None;
-        self.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture, cover: Cover::None });
+        self.mouse.order = None;
+        self.windows.travel = Some(Travel { world: world.to_string(), at, pick: None, exit, refused: None, way: None, picture, cover: Cover::None });
         self.place_unplaced_vehicles();
         self.load_travel_picture();
         // (The windows make way: the journey is seen and asked at once, not after a window closed.)
@@ -202,7 +202,7 @@ impl Game {
     /// The world's picture, read once (the screen keeps it while it shows the same file).
     fn load_travel_picture(&mut self) {
         let Some(file) = self.travel_world().map(|w| w.picture.clone()) else { return };
-        let Some(t) = &mut self.travel else { return };
+        let Some(t) = &mut self.windows.travel else { return };
         if file.is_empty() || t.picture.as_ref().is_some_and(|(f, _)| *f == file) {
             return;
         }
@@ -223,18 +223,18 @@ impl Game {
     /// that vehicle ([`Game::travel_by`]).
     pub(super) fn open_world_map_action(&mut self, world: &str, place: &str, travel_to: &str, by: &str) {
         if !by.is_empty() && !travel_to.is_empty() {
-            if self.world.journey.is_none() {
+            if self.world.travel.journey.is_none() {
                 self.travel_by(world, place, travel_to, by);
             }
             return;
         }
-        if self.world.journey.is_some() || !self.open_travel(world, place, None) {
+        if self.world.travel.journey.is_some() || !self.open_travel(world, place, None) {
             return;
         }
         if travel_to.is_empty() {
             return;
         }
-        let (at, w) = match (self.travel.as_ref().map(|t| t.at.clone()), self.project.db.world_map(world)) {
+        let (at, w) = match (self.windows.travel.as_ref().map(|t| t.at.clone()), self.project.db.world_map(world)) {
             (Some(at), Some(w)) => (at, w),
             _ => return,
         };
@@ -247,7 +247,7 @@ impl Game {
             Some(r) if at != travel_to => self.start_journey(&r, &at, travel_to, r.hours(), None),
             _ => {
                 let j = Journey { world: world.to_string(), route: String::new(), from: at, to: travel_to.to_string(), hours: 0.0, done: 0.0, ..Default::default() };
-                self.world.journey = Some(j);
+                self.world.travel.journey = Some(j);
                 self.journey_arrive();
             }
         }
@@ -262,7 +262,7 @@ impl Game {
         if !place.is_empty() {
             crate::say!(Travel, "world map '{}' has no place '{place}'", w.id);
         }
-        let last = self.world.world_place.as_ref().filter(|p| p.world == w.id && w.place(&p.place).is_some()).map(|p| p.place.clone());
+        let last = self.world.travel.place.as_ref().filter(|p| p.world == w.id && w.place(&p.place).is_some()).map(|p| p.place.clone());
         w.place_on_map(&self.loaded.map.name).map(|p| p.id.clone()).or(last).unwrap_or_default()
     }
 
@@ -294,22 +294,22 @@ impl Game {
             return;
         }
         let Some(vehicle) = self.pay_way(&way, world, &at) else {
-            self.travel = None;
+            self.windows.travel = None;
             self.ui.toast(crate::lang::tr_ui("You can't pay for it.").into_owned());
             return;
         };
         self.start_journey(&way.route, &at, to, way.hours, vehicle);
-        if let Some(t) = &mut self.travel {
+        if let Some(t) = &mut self.windows.travel {
             t.cover = Cover::CastOff { t: 0.0 };
         }
     }
 
     /// The journey along `route` from `from` to `to` starts, taking `hours`, with `vehicle`.
     fn start_journey(&mut self, route: &Route, from: &str, to: &str, hours: f32, vehicle: Option<crate::vehicles::JourneyVehicle>) {
-        let Some(t) = &mut self.travel else { return };
+        let Some(t) = &mut self.windows.travel else { return };
         t.pick = Some(to.to_string());
         t.refused = None;
-        self.world.journey = Some(Journey { world: t.world.clone(), route: route.id.clone(), from: from.to_string(), to: to.to_string(), hours, done: 0.0, vehicle, ..Default::default() });
+        self.world.travel.journey = Some(Journey { world: t.world.clone(), route: route.id.clone(), from: from.to_string(), to: to.to_string(), hours, done: 0.0, vehicle, ..Default::default() });
         self.audio.play(&self.project.config.sfx.portal);
     }
 
@@ -334,7 +334,7 @@ impl Game {
 
     /// The ways from where the party is to `to` (none when it is there, or nothing leads there).
     fn travel_ways(&self, to: &str) -> Vec<WayThere> {
-        match (&self.travel, self.travel_world()) {
+        match (&self.windows.travel, self.travel_world()) {
             (Some(t), Some(w)) if !t.at.is_empty() && to != t.at => self.ways_there(w, &t.at, to),
             _ => Vec::new(),
         }
@@ -343,13 +343,13 @@ impl Game {
     /// The way chosen among `ways`: the one picked, else the first that can be taken (on foot
     /// first), else the first.
     fn chosen_way<'a>(&self, ways: &'a [WayThere]) -> Option<&'a WayThere> {
-        let picked = self.travel.as_ref().and_then(|t| t.way.as_ref()).and_then(|w| ways.iter().find(|x| x.way == *w));
+        let picked = self.windows.travel.as_ref().and_then(|t| t.way.as_ref()).and_then(|w| ways.iter().find(|x| x.way == *w));
         picked.or_else(|| ways.iter().find(|x| x.refused.is_none())).or(ways.first())
     }
 
     /// Whether the party can travel from where it is to `to`: the way chosen, or why not.
     fn way_to(&self, to: &str) -> Result<WayThere, String> {
-        let (Some(t), Some(w)) = (&self.travel, self.travel_world()) else { return Err(String::new()) };
+        let (Some(t), Some(w)) = (&self.windows.travel, self.travel_world()) else { return Err(String::new()) };
         if to == t.at {
             return Err(crate::lang::tr_ui("You are here.").into_owned());
         }
@@ -366,7 +366,7 @@ impl Game {
 
     /// The next (or previous) way to the place picked (Tab, Shift+Tab).
     fn travel_step_way(&mut self, by: i32) {
-        let Some(to) = self.travel.as_ref().and_then(|t| t.pick.clone()) else { return };
+        let Some(to) = self.windows.travel.as_ref().and_then(|t| t.pick.clone()) else { return };
         let ways = self.travel_ways(&to);
         if ways.is_empty() {
             return;
@@ -378,7 +378,7 @@ impl Game {
 
     /// Chooses the way to travel to the place picked.
     fn travel_choose_way(&mut self, way: Way) {
-        if let Some(t) = &mut self.travel {
+        if let Some(t) = &mut self.windows.travel {
             t.way = Some(way);
             t.refused = None;
         }
@@ -387,7 +387,7 @@ impl Game {
     /// The ways' rows to the place picked, when there is a choice to show (more than one way, or
     /// one that isn't on foot).
     fn travel_way_rows(&self) -> Vec<WayThere> {
-        let Some(to) = self.travel.as_ref().and_then(|t| t.pick.clone()) else { return Vec::new() };
+        let Some(to) = self.windows.travel.as_ref().and_then(|t| t.pick.clone()) else { return Vec::new() };
         let ways = self.travel_ways(&to);
         if ways.len() == 1 && ways[0].way == Way::Foot {
             return Vec::new();
@@ -424,7 +424,7 @@ impl Game {
 
     /// Picks `place` (a known place); confirming travels there.
     fn travel_pick(&mut self, place: Option<String>) {
-        if let Some(t) = &mut self.travel {
+        if let Some(t) = &mut self.windows.travel {
             if t.pick != place {
                 t.refused = None;
                 t.way = None;
@@ -436,7 +436,7 @@ impl Game {
     /// The arrow keys: the nearest known place that way (from the place picked, else the party's).
     fn travel_pick_toward(&mut self, dir: Vec2) {
         let places = self.travel_places();
-        let Some(t) = &self.travel else { return };
+        let Some(t) = &self.windows.travel else { return };
         let from = t.pick.as_ref().or(Some(&t.at)).and_then(|id| places.iter().find(|(p, _)| p == id)).map(|(_, p)| *p);
         let Some(from) = from else {
             let first = places.first().map(|(id, _)| id.clone());
@@ -459,9 +459,9 @@ impl Game {
 
     /// Confirms the place picked: the journey starts, or the route's refusal is said.
     fn travel_confirm(&mut self) {
-        let Some(to) = self.travel.as_ref().and_then(|t| t.pick.clone()) else { return };
+        let Some(to) = self.windows.travel.as_ref().and_then(|t| t.pick.clone()) else { return };
         let paid = self.way_to(&to).and_then(|way| {
-            let (world, from) = self.travel.as_ref().map(|t| (t.world.clone(), t.at.clone())).unwrap_or_default();
+            let (world, from) = self.windows.travel.as_ref().map(|t| (t.world.clone(), t.at.clone())).unwrap_or_default();
             // (Checked when the way was offered; a script may have spent the money since.)
             let vehicle = self.pay_way(&way, &world, &from).ok_or_else(|| crate::lang::tr_ui("You can't pay for it.").into_owned())?;
             Ok((way, from, vehicle))
@@ -472,7 +472,7 @@ impl Game {
                 if !why.is_empty() {
                     self.ui.toast(why.clone());
                 }
-                if let Some(t) = &mut self.travel {
+                if let Some(t) = &mut self.windows.travel {
                     t.refused = Some(why);
                 }
             }
@@ -482,22 +482,22 @@ impl Game {
     /// Leaves the screen without travelling: the hero steps beside the exit zone (not on it, so it
     /// doesn't open again).
     pub(super) fn leave_travel(&mut self) {
-        let Some(t) = self.travel.take() else { return };
+        let Some(t) = self.windows.travel.take() else { return };
         let ts = self.ts();
         let m = &self.loaded.map;
         if let Some(z) = t.exit.and_then(|uid| m.zones.iter().find(|z| z.uid == uid)) {
             self.player_mut().pos = z.beside_point(m.width, m.height, ts);
-            self.zones_inside = self.zones_at(self.player().pos);
+            self.events.zones_inside = self.zones_at(self.player().pos);
         }
     }
 
     /// The journey is over: the party is at its place, which is known; its map is entered.
     fn journey_arrive(&mut self) {
-        let Some(j) = self.world.journey.take() else { return };
+        let Some(j) = self.world.travel.journey.take() else { return };
         self.vehicle_arrived(&j);
-        self.travel = None;
+        self.windows.travel = None;
         self.world.know_place(&j.world, &j.to);
-        self.world.world_place = Some(WorldPlace { world: j.world.clone(), place: j.to.clone() });
+        self.world.travel.place = Some(WorldPlace { world: j.world.clone(), place: j.to.clone() });
         let Some(p) = self.project.db.world_map(&j.world).and_then(|w| w.place(&j.to)).cloned() else { return };
         if p.map.is_empty() {
             crate::say!(Travel, "place '{}' of world map '{}' leads to no map", p.id, j.world);
@@ -513,7 +513,7 @@ impl Game {
     /// a camp's long rest at the end of each day on a route counted in days. It stops where
     /// something happens on the way (an encounter, an event: `roadside.rs`).
     pub(super) fn journey_step(&mut self, hours: f32) {
-        let Some(j) = self.world.journey.clone() else { return };
+        let Some(j) = self.world.travel.journey.clone() else { return };
         if j.fight.is_some() {
             return;
         }
@@ -530,13 +530,13 @@ impl Game {
             if left <= 1e-5 {
                 break;
             }
-            let Some(j) = self.world.journey.clone() else { return };
+            let Some(j) = self.world.travel.journey.clone() else { return };
             let done = j.done;
             let waiting = j.delay > 1e-5;
             if !waiting && j.hours - done <= 1e-5 {
                 break;
             }
-            let to_midnight = (24.0 - self.world.hour).max(0.0);
+            let to_midnight = (24.0 - self.world.clock.hour).max(0.0);
             let next_camp = ((done / 24.0).floor() + 1.0) * 24.0;
             let to_camp = if days { next_camp - done } else { f32::INFINITY };
             let to_point = if waiting { f32::INFINITY } else { self.road_next_point().map_or(f32::INFINITY, |p| p - done) };
@@ -553,7 +553,7 @@ impl Game {
             self.water_crops(step);
             left -= step;
             let now = if waiting { done } else { done + step };
-            if let Some(jj) = &mut self.world.journey {
+            if let Some(jj) = &mut self.world.travel.journey {
                 if waiting {
                     jj.delay = (jj.delay - step).max(0.0);
                 } else {
@@ -617,16 +617,16 @@ impl Game {
     /// The travel screen while it is open (and a journey loaded with a game: the screen opens
     /// again). True while it is open: the world is paused.
     pub(super) fn update_travel(&mut self, dt: f32) -> bool {
-        if self.travel.is_none() {
+        if self.windows.travel.is_none() {
             // (Not while it is stopped for an encounter: the battle map is played.)
-            let resume = self.world.journey.clone().filter(|j| j.fight.is_none() && !self.on_title() && matches!(self.fade, super::Fade::None) && !self.loaded.map.name.is_empty());
+            let resume = self.world.travel.journey.clone().filter(|j| j.fight.is_none() && !self.on_title() && matches!(self.map_change.fade, super::Fade::None) && !self.loaded.map.name.is_empty());
             let Some(j) = resume else { return false };
             if !self.open_travel(&j.world, &j.from, None) {
                 crate::say!(Travel, "the journey's world map '{}' is gone: the journey ends", j.world);
-                self.world.journey = None;
+                self.world.travel.journey = None;
                 return false;
             }
-            if let Some(t) = &mut self.travel {
+            if let Some(t) = &mut self.windows.travel {
                 t.pick = Some(j.to.clone());
             }
         }
@@ -637,7 +637,7 @@ impl Game {
                 return false;
             }
             self.road_event_done();
-            if self.world.journey.is_none() {
+            if self.world.travel.journey.is_none() {
                 return true;
             }
         }
@@ -654,7 +654,7 @@ impl Game {
             return true;
         }
         // A journey by a vehicle casting off or arriving: the fade plays, the journey waits.
-        if let Some(t) = &mut self.travel {
+        if let Some(t) = &mut self.windows.travel {
             match &mut t.cover {
                 Cover::None => {}
                 Cover::CastOff { t: c } => {
@@ -670,7 +670,7 @@ impl Game {
                         t.cover = Cover::None;
                         self.journey_arrive();
                         // (The screen is black already: the map change starts there.)
-                        if let super::Fade::Out { t, .. } = &mut self.fade {
+                        if let super::Fade::Out { t, .. } = &mut self.map_change.fade {
                             *t = super::FADE_TIME;
                         }
                     }
@@ -680,18 +680,18 @@ impl Game {
         }
         let m = input::mouse_pos();
         let click = input::mouse_pressed(MouseButton::Left);
-        if let Some(j) = self.world.journey.clone() {
+        if let Some(j) = self.world.travel.journey.clone() {
             // A key or a click skips to the end.
             let skip = input::any_act_pressed(&[Act::Confirm, Act::Cancel]) || click;
             let step = if skip { j.hours + j.delay } else { j.hours.max(1.0) * dt / journey_seconds(j.hours) };
             self.journey_step(step);
             // (Stopped on the way: an event runs, or the party is off to a battle map.)
-            if self.road_event_running() || self.world.journey.as_ref().is_some_and(|j| j.fight.is_some()) {
+            if self.road_event_running() || self.world.travel.journey.as_ref().is_some_and(|j| j.fight.is_some()) {
                 return true;
             }
-            if self.world.journey.as_ref().is_none_or(|j| j.finished()) {
-                if self.world.journey.as_ref().is_some_and(|j| j.vehicle.is_some()) {
-                    if let Some(t) = &mut self.travel {
+            if self.world.travel.journey.as_ref().is_none_or(|j| j.finished()) {
+                if self.world.travel.journey.as_ref().is_some_and(|j| j.vehicle.is_some()) {
+                    if let Some(t) = &mut self.windows.travel {
                         t.cover = Cover::Arrive { t: 0.0 };
                     }
                 } else {
@@ -724,7 +724,7 @@ impl Game {
         } else if click && view_rect().contains(m) {
             match self.travel_place_at(m) {
                 // A second click on the place picked travels there.
-                Some(id) if self.travel.as_ref().and_then(|t| t.pick.as_ref()) == Some(&id) => self.travel_confirm(),
+                Some(id) if self.windows.travel.as_ref().and_then(|t| t.pick.as_ref()) == Some(&id) => self.travel_confirm(),
                 found => self.travel_pick(found),
             }
         }
@@ -733,7 +733,7 @@ impl Game {
 
     /// The travel screen over everything but the menus, and the black of a journey's fades.
     pub(super) fn draw_travel(&self) {
-        let Some(t) = &self.travel else { return };
+        let Some(t) = &self.windows.travel else { return };
         let (black, hidden) = t.cover.black();
         if !hidden {
             self.draw_travel_screen();
@@ -744,7 +744,7 @@ impl Game {
     }
 
     fn draw_travel_screen(&self) {
-        let (Some(t), Some(w)) = (&self.travel, self.travel_world()) else { return };
+        let (Some(t), Some(w)) = (&self.windows.travel, self.travel_world()) else { return };
         let look = parchment::look();
         let inks = parchment::inks(&look);
         let (sw, sh) = (screen_width(), screen_height());
@@ -757,7 +757,7 @@ impl Game {
         let mouse = input::mouse_pos();
         // Close.
         let c = close_rect();
-        let hot = c.contains(mouse) && self.world.journey.is_none();
+        let hot = c.contains(mouse) && self.world.travel.journey.is_none();
         if !skin::button_picture(c, hot) {
             draw_rectangle(c.x, c.y, c.w, c.h, skin::button_fill(hot, Color::new(1.0, 1.0, 1.0, if hot { 0.18 } else { 0.06 })));
             draw_rectangle_lines(c.x, c.y, c.w, c.h, 1.5, skin::line(1.0));
@@ -789,9 +789,9 @@ impl Game {
     /// is over the screen, and the keys answer it).
     pub fn travel_hint(&self) -> Option<&'static str> {
         let _in = self.put_in_place();
-        if self.travel.as_ref().is_none_or(|t| t.cover != Cover::None) || self.road_event_running() {
+        if self.windows.travel.as_ref().is_none_or(|t| t.cover != Cover::None) || self.road_event_running() {
             None
-        } else if self.world.journey.is_some() {
+        } else if self.world.travel.journey.is_some() {
             Some("{key:confirm} / {key:cancel} or click: skip to the end")
         } else if !self.travel_way_rows().is_empty() {
             Some("Arrows or click: pick a place   {key:next_tab} or click: how to travel   {key:confirm}: travel   {key:cancel}: leave")
@@ -803,7 +803,7 @@ impl Game {
     /// The routes between known places: red-inked lines through their points (strong when picked
     /// or travelled), dashes of plain ink where closed.
     fn draw_travel_routes(&self, w: &WorldMapDef, t: &Travel, inks: Inks) {
-        let journey = self.world.journey.as_ref().filter(|j| j.world == w.id);
+        let journey = self.world.travel.journey.as_ref().filter(|j| j.world == w.id);
         for r in &w.routes {
             if !self.world.knows_place(w, &r.from) || !self.world.knows_place(w, &r.to) {
                 continue;
@@ -848,7 +848,7 @@ impl Game {
     /// The known places (a ring, filled where the party is; the picked one red) with their names,
     /// and the party's mark: on its place, or on the way.
     fn draw_travel_places(&self, w: &WorldMapDef, t: &Travel, inks: Inks, mouse: Vec2) {
-        let hovered = if self.world.journey.is_none() { self.travel_place_at(mouse) } else { None };
+        let hovered = if self.world.travel.journey.is_none() { self.travel_place_at(mouse) } else { None };
         let size = 20.0;
         for p in w.places.iter().filter(|p| self.world.knows_place(w, &p.id)) {
             let at = to_screen(w, Point { x: p.x, y: p.y });
@@ -864,9 +864,9 @@ impl Game {
             parchment::letter(name, at.x - tw / 2.0, at.y + 12.0 + size, size, col, inks.paper);
         }
         // The party's vehicles where they lie (beside their place's ring; not the one travelling).
-        let travelling = self.world.journey.as_ref().and_then(|j| j.vehicle.as_ref().filter(|v| v.owned).map(|v| (v.vehicle.clone(), j.from.clone())));
+        let travelling = self.world.travel.journey.as_ref().and_then(|j| j.vehicle.as_ref().filter(|v| v.owned).map(|v| (v.vehicle.clone(), j.from.clone())));
         let mut shown: Vec<(String, usize)> = Vec::new();
-        for o in self.world.vehicles.iter().filter(|o| o.world == w.id && self.world.knows_place(w, &o.place)) {
+        for o in self.world.travel.vehicles.iter().filter(|o| o.world == w.id && self.world.knows_place(w, &o.place)) {
             if travelling.as_ref().is_some_and(|(v, from)| *v == o.vehicle && *from == o.place) {
                 continue;
             }
@@ -887,7 +887,7 @@ impl Game {
             draw_circle_lines(r.center().x, r.center().y, 16.0, 1.2, inks.ink);
             self.assets.draw_picture_fit(&v.picture, r);
         }
-        let journey = self.world.journey.as_ref().filter(|j| j.world == w.id);
+        let journey = self.world.travel.journey.as_ref().filter(|j| j.world == w.id);
         let mark = match journey {
             // (The way walked so far: on a road of days the mark stands still while the party camps.)
             Some(j) => j.mark(w),
@@ -922,7 +922,7 @@ impl Game {
             }
         };
         let place_name = |id: &str| w.place(id).map_or(id.to_string(), |p| p.name.clone());
-        if let Some(j) = self.world.journey.as_ref().filter(|j| j.world == w.id) {
+        if let Some(j) = self.world.travel.journey.as_ref().filter(|j| j.world == w.id) {
             let _font = role(Role::Hud);
             line(&crate::lang::tr_ui(&format!("Travelling to {}", place_name(&j.to))), &mut y, 22.0, skin::highlight());
             if let Some(v) = self.journey_vehicle_def() {
@@ -1025,7 +1025,7 @@ impl Game {
     /// "way:ID" (`way:foot`, `way:own:boat`, `way:passage:ship`) (autoplay `travelclick …`).
     pub fn travel_button_pos(&self, name: &str) -> Option<Vec2> {
         let _in = self.put_in_place();
-        self.travel.as_ref()?;
+        self.windows.travel.as_ref()?;
         match name {
             "travel" => Some(travel_button_rect().center()),
             "close" => Some(close_rect().center()),
@@ -1041,14 +1041,14 @@ impl Game {
     /// ways=foot,own:boat closed="why"}` (`way`, `cost` and `ways` where there is a choice; on the
     /// way only the journey's `route` and `hours`: its fare was paid, the ways aren't weighed again).
     pub(super) fn travel_status(&self) -> String {
-        let Some(t) = &self.travel else { return "-".into() };
+        let Some(t) = &self.windows.travel else { return "-".into() };
         let mut s = format!("{{open world={} at={} pick={}", t.world, if t.at.is_empty() { "-" } else { &t.at }, t.pick.as_deref().unwrap_or("-"));
         match t.cover {
             Cover::None => {}
             Cover::CastOff { .. } => s.push_str(" fade=cast_off"),
             Cover::Arrive { .. } => s.push_str(" fade=arrive"),
         }
-        if let Some(j) = self.world.journey.as_ref().filter(|j| j.world == t.world) {
+        if let Some(j) = self.world.travel.journey.as_ref().filter(|j| j.world == t.world) {
             s.push_str(&format!(" route={} hours={}", j.route, hours_status(j.hours)));
         } else if let Some(pick) = &t.pick {
             match self.way_to(pick) {
@@ -1069,7 +1069,7 @@ impl Game {
 
     /// `journey=`: `-`, or `{route=R from=A to=B progress=0.45 left=3.3h}`.
     pub(super) fn journey_status(&self) -> String {
-        match &self.world.journey {
+        match &self.world.travel.journey {
             None => "-".into(),
             Some(j) => {
                 // (With a vehicle: ` vehicle=boat(own) paid=12`, `(passage)`.)
@@ -1081,7 +1081,7 @@ impl Game {
 
     /// `world_place=`: `WORLD/PLACE` where the party is on a world map, `-` for none.
     pub(super) fn world_place_status(&self) -> String {
-        self.world.world_place.as_ref().map_or("-".into(), |p| format!("{}/{}", p.world, p.place))
+        self.world.travel.place.as_ref().map_or("-".into(), |p| format!("{}/{}", p.world, p.place))
     }
 
     /// `places=`: the known places by world map, `WORLD:a,b;OTHER:c` (`-` without world maps).
@@ -1103,9 +1103,9 @@ impl Game {
             self.world.know_place(w, p);
         }
         // (Where the party is: on the world map it was on, else the first that has this map.)
-        let same = self.world.world_place.as_ref().and_then(|wp| found.iter().find(|(w, _)| *w == wp.world)).or(found.first()).cloned();
+        let same = self.world.travel.place.as_ref().and_then(|wp| found.iter().find(|(w, _)| *w == wp.world)).or(found.first()).cloned();
         if let Some((world, place)) = same {
-            self.world.world_place = Some(WorldPlace { world, place });
+            self.world.travel.place = Some(WorldPlace { world, place });
             self.place_unplaced_vehicles();
         }
     }
@@ -1132,13 +1132,13 @@ impl Game {
         let here = self.loaded.map.name.clone();
         if mark {
             let p = self.player().pos;
-            self.world.marked_places.insert(spell.id.clone(), crate::state::MarkedPlace { map: here.clone(), x: p.x, y: p.y });
+            self.world.travel.marked_places.insert(spell.id.clone(), crate::state::MarkedPlace { map: here.clone(), x: p.x, y: p.y });
             let line = crate::lang::tr_ui("{}: this place is marked").replacen("{}", &crate::lang::tr(&spell.name), 1);
             self.trip_note(line);
             return;
         }
         if marked {
-            match self.world.marked_places.get(&spell.id).cloned() {
+            match self.world.travel.marked_places.get(&spell.id).cloned() {
                 Some(m) => {
                     self.trip_note(format!("{}: {}", crate::lang::tr(&spell.name), self.map_title(&m.map)));
                     self.transition(&m.map, Arrival::Pos(vec2(m.x, m.y)));
@@ -1170,7 +1170,7 @@ impl Game {
         }
         // (A row's detail: the map's name, when it isn't the place's own.)
         let rows: Vec<(String, String)> = trips.iter().map(|t| (t.name.clone(), Some(self.map_title(&t.map)).filter(|m| *m != t.name).unwrap_or_default())).collect();
-        self.spell_places = Some(trips);
+        self.windows.spell_places = Some(trips);
         if self.fight.is_some() {
             use super::turns::menu::{MenuKind, MenuPick, MenuRow};
             let rows = rows.into_iter().enumerate().map(|(k, (label, detail))| MenuRow { label, detail, why: None, pick: MenuPick::Place(k) }).collect();
@@ -1183,7 +1183,7 @@ impl Game {
 
     /// Place `k` of the travel spell's window chosen: the party goes there.
     pub(super) fn pick_spell_place(&mut self, k: usize) {
-        let Some(trips) = self.spell_places.take() else { return };
+        let Some(trips) = self.windows.spell_places.take() else { return };
         let Some(t) = trips.into_iter().nth(k) else { return };
         if let Some(c) = &mut self.fight {
             c.menu = None;
@@ -1203,9 +1203,9 @@ impl Game {
 
     /// `spell_marks=` for `status`: the places spells marked, `spell>map@x,y` (`-` without).
     pub(super) fn spell_marks_status(&self) -> String {
-        if self.world.marked_places.is_empty() {
+        if self.world.travel.marked_places.is_empty() {
             return "-".into();
         }
-        self.world.marked_places.iter().map(|(s, m)| format!("{s}>{}@{:.0},{:.0}", m.map, m.x, m.y)).collect::<Vec<_>>().join(",")
+        self.world.travel.marked_places.iter().map(|(s, m)| format!("{s}>{}@{:.0},{:.0}", m.map, m.x, m.y)).collect::<Vec<_>>().join(",")
     }
 }

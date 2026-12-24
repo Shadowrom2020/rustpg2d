@@ -33,7 +33,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/fullroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"fullroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"fullroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -50,10 +50,10 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.more_classes.clear();
     game.world.hero.level = 1;
     game.world.hero.prepared = vec!["bless".into()];
-    game.world.hero_own.max_hp = 40;
+    game.world.person.own.max_hp = 40;
     game.world.hero.hp = Some(40);
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
     // His joining line (the hook `party_join`) is read away.
     for _ in 0..6 {
@@ -76,7 +76,7 @@ fn press(game: &mut Game, key: KeyCode) {
 
 /// Fenwick's saved record.
 fn fen(game: &Game) -> &rustpg_engine::state::Companion {
-    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
+    game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
 }
 
 /// What Fenwick carries in his bag: item ids with counts.
@@ -112,7 +112,7 @@ fn a_member_walked_alone_casts_its_own_spells() {
     assert_eq!(field(&game, "actor"), "player", "the hero acts first: {}", game.status());
     assert!(skills_part(&game, "spellbook").starts_with("player["), "the hero's spells: {}", skills_part(&game, "spellbook"));
     // (Mage Armor prepared: his definition prepares four others of his spellbook.)
-    for c in game.world.companions.iter_mut().filter(|c| c.name == "fen") {
+    for c in game.world.party.members.iter_mut().filter(|c| c.name == "fen") {
         if !c.sheet.prepared.iter().any(|p| p == "mage-armor") {
             c.sheet.prepared.push("mage-armor".into());
         }

@@ -79,13 +79,13 @@ impl Game {
     pub(super) fn npc_use_items(&mut self, i: usize, dt: f32) {
         let down = self.is_down(i);
         let e = &mut self.loaded.entities[i];
-        e.item_cd = (e.item_cd - dt).max(0.0);
+        e.fighter.item_cd = (e.fighter.item_cd - dt).max(0.0);
         let e = &self.loaded.entities[i];
-        if e.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || self.hp_of(e) <= 0 || down || !crate::srd::conditions::can_act(self.effects_of(e)) {
+        if e.fighter.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || self.hp_of(e) <= 0 || down || !crate::srd::conditions::can_act(self.effects_of(e)) {
             return;
         }
         let e = &self.loaded.entities[i];
-        let hurt = self.hp_of(e) < e.max_hp && ((self.hp_of(e) as f32) <= CRITICAL * e.max_hp as f32 || self.hp_of(e) <= e.last_hit);
+        let hurt = self.hp_of(e) < e.max_hp && ((self.hp_of(e) as f32) <= CRITICAL * e.max_hp as f32 || self.hp_of(e) <= e.fighter.last_hit);
         // The bad ones: conditions (Any stands for ongoing damage, which only "all" cures).
         let bad: Vec<Condition> = self.effects_of(e).iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
         let ts = self.ts();
@@ -103,7 +103,7 @@ impl Game {
             Some(item) => self.npc_use(i, &item),
             // Nothing needed: look again in a quarter second, not every frame (the look scans
             // the inventory and, for friendly characters, every enemy).
-            None => self.loaded.entities[i].item_cd = 0.25,
+            None => self.loaded.entities[i].fighter.item_cd = 0.25,
         }
     }
 
@@ -137,14 +137,14 @@ impl Game {
         let actions = self.collect(&GameEvent::UseItem { item: item.to_string() }, &Source::Item(item.to_string()));
         for (a, _) in actions {
             if let Some(a) = silent(super::healing::redirect_heals(a)) {
-                self.runner.push(&[a], &ActionCtx { owner: Some(uid), ..Default::default() });
+                self.events.runner.push(&[a], &ActionCtx { owner: Some(uid), ..Default::default() });
             }
         }
         let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
         if consumable {
             self.bag_remove(super::who::Who::of(uid), item, 1);
         }
-        self.loaded.entities[i].item_cd = USE_COOLDOWN;
+        self.loaded.entities[i].fighter.item_cd = USE_COOLDOWN;
         // Companions and friendly characters say what they do; enemies show it on the map.
         let who = self.entity_display_name(uid).unwrap_or_default();
         let what = self.project.db.item(item).map_or(item.to_string(), |d| d.name.clone());

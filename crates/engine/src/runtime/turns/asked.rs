@@ -59,7 +59,7 @@ impl Game {
     pub(in crate::runtime) fn who_name(&self, who: Who) -> String {
         // (The hero's name is the player's, no definition's.)
         match who.npc() {
-            None => self.world.player_name.clone(),
+            None => self.world.person.name.clone(),
             Some(uid) => self.entity_display_name(uid).unwrap_or_else(|| "?".into()),
         }
     }
@@ -67,7 +67,7 @@ impl Game {
     pub(in crate::runtime) fn who_conditions(&self, who: Who) -> &[crate::srd::ActiveCondition] {
         match self.sheet(who) {
             Some(s) => &s.effects,
-            None => self.loaded.entities.who(who).map_or(&[], |e| &e.own_effects),
+            None => self.loaded.entities.who(who).map_or(&[], |e| &e.person.own_effects),
         }
     }
 
@@ -75,7 +75,7 @@ impl Game {
         if self.sheet(who).is_some() {
             return self.sheet_mut(who).map(|s| &mut s.effects);
         }
-        self.loaded.entities.who_mut(who).map(|e| &mut e.own_effects)
+        self.loaded.entities.who_mut(who).map(|e| &mut e.person.own_effects)
     }
 
     /// A character's stat block, or one made from its old real-time values (AC 10 + defense,
@@ -100,7 +100,7 @@ impl Game {
         let mut block = self.stat_block(e).cloned().unwrap_or_else(crate::srd::commoner);
         if block.attacks.is_empty() {
             // Without attacks of its own: the weapon in its hand, else an unarmed strike.
-            let w = e.weapon.clone().unwrap_or_else(crate::defs::Weapon::unarmed);
+            let w = e.fighter.weapon.clone().unwrap_or_else(crate::defs::Weapon::unarmed);
             let ranged = w.ranged.as_ref().map(|r| (r.range.round() as u32 * 5, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as u32 * 5));
             // The attack bonus and damage a stat block of its strength would have: proficiency + STR or DEX.
             let ability = if ranged.is_some() || (w.has(crate::defs::WeaponProperty::Finesse) && block.abilities.modifier(crate::srd::Ability::Dex) > block.abilities.modifier(crate::srd::Ability::Str)) { crate::srd::Ability::Dex } else { crate::srd::Ability::Str };
@@ -167,7 +167,7 @@ impl Game {
     /// Strength score of a fighter: the hero's (or its beast shape's), a stat block's.
     pub(in crate::runtime) fn who_strength(&self, who: Who) -> i32 {
         match (who, self.who_block(who)) {
-            (Who::HERO, None) => self.world.abilities.score(crate::srd::Ability::Str),
+            (Who::HERO, None) => self.world.person.abilities.score(crate::srd::Ability::Str),
             (_, Some(b)) => b.abilities.score(crate::srd::Ability::Str),
             _ => 10,
         }

@@ -40,9 +40,9 @@ impl Game {
         // The saving throw keeps it off (the roll shows on screen and in the journal).
         if let Some(sv) = &spec.save {
             // (Against being poisoned: Antitoxin and a dwarf's resilience give advantage.)
-            self.poison_save = spec.condition == Some(Condition::Poisoned) || spec.ongoing.as_ref().is_some_and(|o| o.damage_type == Some(crate::srd::DamageType::Poison));
+            self.resolving.poison_save = spec.condition == Some(Condition::Poisoned) || spec.ongoing.as_ref().is_some_and(|o| o.damage_type == Some(crate::srd::DamageType::Poison));
             let saved = self.who_check(who, &sv.ability, sv.dc, true).is_some_and(|r| r.success == Some(true));
-            self.poison_save = false;
+            self.resolving.poison_save = false;
             if saved {
                 return;
             }
@@ -63,7 +63,7 @@ impl Game {
     /// Whether `who` can't have condition `c`: its stat block's immunities (the hero's: those the game's creator gave the
     /// player character), a class feature's (Purity of Body: poisoned; Aura of Courage).
     fn immune_to_condition(&self, who: Who, c: Condition) -> bool {
-        let own = who.is_hero() && self.world.hero_own.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()));
+        let own = who.is_hero() && self.world.person.own.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()));
         own || self.who_block(who).is_some_and(|b| b.immune_to(c)) || self.who_traits(who).is_some_and(|t| t.condition_immunities.iter().any(|i| i == c.id()) || t.aura.as_ref().is_some_and(|a| a.2 == c.id()))
     }
 
@@ -180,7 +180,7 @@ impl Game {
     /// melee weapon in its hand (a poisoned blade).
     pub(super) fn touch_effect(&self, i: usize) -> Option<ConditionSpec> {
         let e = &self.loaded.entities[i];
-        e.weapon.as_ref().filter(|w| w.ranged.is_none()).and_then(|w| w.effect.clone())
+        e.fighter.weapon.as_ref().filter(|w| w.ranged.is_none()).and_then(|w| w.effect.clone())
     }
 
     /// The tint of someone with these conditions (None = normal colors).

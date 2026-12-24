@@ -41,7 +41,7 @@ impl Game {
     pub(super) fn play_animation(&mut self, id: &str, pos: Vec2, target: Option<Who>) -> bool {
         let Some(d) = self.project.db.animation(id) else { return false };
         let len = d.length(|s| self.sheet_frames(s));
-        self.anims.push(AnimRun { id: id.to_string(), pos, target, age: 0.0, len, next_flash: 0, next_sound: 0 });
+        self.effects.anims.push(AnimRun { id: id.to_string(), pos, target, age: 0.0, len, next_flash: 0, next_sound: 0 });
         true
     }
 
@@ -65,13 +65,13 @@ impl Game {
     }
 
     pub(super) fn update_animations(&mut self, dt: f32) {
-        for f in &mut self.tint_flashes {
+        for f in &mut self.effects.tint_flashes {
             f.left -= dt;
         }
-        self.tint_flashes.retain(|f| f.left > 0.0);
+        self.effects.tint_flashes.retain(|f| f.left > 0.0);
         let mut flashes = Vec::new();
         let mut sounds = Vec::new();
-        for run in &mut self.anims {
+        for run in &mut self.effects.anims {
             run.age += dt;
             let Some(d) = self.project.db.animation(&run.id) else {
                 run.age = f32::INFINITY;
@@ -87,14 +87,14 @@ impl Game {
                 run.next_sound += 1;
             }
         }
-        self.anims.retain(|r| r.age <= r.len);
+        self.effects.anims.retain(|r| r.age <= r.len);
         for (f, target) in flashes {
             if f.screen {
                 self.flash_screen(f.color, f.seconds);
             } else if let Some(t) = target {
                 let len = f.seconds.max(0.05);
-                self.tint_flashes.retain(|x| x.target != t);
-                self.tint_flashes.push(TintFlash { target: t, color: f.color.map(|v| v as f32 / 255.0), left: len, len });
+                self.effects.tint_flashes.retain(|x| x.target != t);
+                self.effects.tint_flashes.push(TintFlash { target: t, color: f.color.map(|v| v as f32 / 255.0), left: len, len });
             }
         }
         for s in sounds {
@@ -104,7 +104,7 @@ impl Game {
 
     /// The colour a target's figure shines in now (an animation's flash), if any.
     pub(super) fn tint_flash_of(&self, target: Who) -> Option<Color> {
-        self.tint_flashes.iter().find(|f| f.target == target).map(|f| {
+        self.effects.tint_flashes.iter().find(|f| f.target == target).map(|f| {
             let k = (f.left / f.len).clamp(0.0, 1.0);
             Color::new(f.color[0], f.color[1], f.color[2], f.color[3] * k)
         })
@@ -113,7 +113,7 @@ impl Game {
     /// Draws the animations playing (world space, over the scene).
     pub(super) fn draw_animations(&self) {
         let additive = super::pictures::additive();
-        for run in &self.anims {
+        for run in &self.effects.anims {
             // (Standing at its point: `render::iso`.)
             set_camera(&self.view().upright(run.pos));
             let Some(d) = self.project.db.animation(&run.id) else { continue };
@@ -153,7 +153,7 @@ impl Game {
     /// The lights of the animations' cels (fading with their opacity).
     pub(super) fn animation_lights(&self) -> Vec<Light> {
         let mut out = Vec::new();
-        for run in &self.anims {
+        for run in &self.effects.anims {
             let Some(d) = self.project.db.animation(&run.id) else { continue };
             for c in d.cels.iter().filter(|c| c.light > 0.0) {
                 if let Some(p) = c.pose(run.age, self.sheet_frames(&c.texture)) {
@@ -168,6 +168,6 @@ impl Game {
     /// For `status` (`fx=`): `anim:ID@x,y:SECONDS` (tiles) per animation playing.
     pub(super) fn animation_status(&self) -> Vec<String> {
         let ts = self.ts();
-        self.anims.iter().map(|r| format!("anim:{}@{:.1},{:.1}:{:.2}", r.id, r.pos.x / ts, r.pos.y / ts, r.age)).collect()
+        self.effects.anims.iter().map(|r| format!("anim:{}@{:.1},{:.1}:{:.2}", r.id, r.pos.x / ts, r.pos.y / ts, r.age)).collect()
     }
 }

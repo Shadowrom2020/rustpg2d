@@ -67,7 +67,7 @@ fn a_defeated_figure_falls_in_its_die_clip_out_of_everything_at_once() {
     rustpg_engine::map::io::save(&room, &root.join("maps").join("deathtest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"deathtest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"deathtest\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
 
     // The model: its one clip "bend" (1 s) is its walk, its idle and its die; the same file

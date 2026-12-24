@@ -36,7 +36,7 @@ fn room(tmp: &Scratch, edit: impl FnOnce(&mut Project, &mut Map)) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/endsroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"endsroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"endsroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     project.config.creation.enabled = false;
     project.config.party_size = 4;
@@ -48,10 +48,10 @@ fn room(tmp: &Scratch, edit: impl FnOnce(&mut Project, &mut Map)) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "endsroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.hero_own.max_hp = 40;
+    game.world.person.own.max_hp = 40;
     game.world.hero.hp = Some(40);
     game.console_command(r#"join_party("edda")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "edda")), "Edda joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "edda")), "Edda joins: {}", game.status());
     frames(&mut game, 4);
     for _ in 0..6 {
         if field(&game, "dialog") != "true" {
@@ -252,8 +252,8 @@ fn a_greeting_names_the_member_who_talks() {
         e.triggers = vec![Trigger { on: TriggerOn::Interact, conditions: vec![], actions: vec![Action::RunScript { function: "guard_talk".into() }], once: false }];
         m.entities.push(e);
     });
-    game.world.player_name = "Alex".into();
-    game.world.player_sex = Sex::Male;
+    game.world.person.name = "Alex".into();
+    game.world.person.sex = Sex::Male;
     game.walk_alone("edda").expect("Edda walks alone");
     frames(&mut game, 3);
     assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(guard)), "the guard's talk runs");

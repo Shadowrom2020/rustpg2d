@@ -10,6 +10,17 @@ use crate::defs::EquipSlot;
 use crate::events::runner::ActionCtx;
 use crate::events::GameEvent;
 
+/// An item being used, and what the items used this frame gave.
+#[derive(Default)]
+pub(super) struct ItemUse {
+    /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
+    /// `item_use.rs`): they get it as `ActionCtx::subject`.
+    pub(super) user: Option<super::who::Who>,
+    /// What items used gave this frame (used item, the member it went to or None for the hero, item, count): said in
+    /// one toast at the frame's end (`item_use.rs`, `say_unpacked`).
+    pub(super) unpacked: Vec<(String, Option<u32>, String, u32)>,
+}
+
 impl Game {
     // ------------------------------------------------------------------ given
 
@@ -81,17 +92,17 @@ impl Game {
             self.say_lost(item, lost);
         }
         if count > lost {
-            self.unpacked.push((ctx.item.clone(), who, item.to_string(), count - lost));
+            self.item_use.unpacked.push((ctx.item.clone(), who, item.to_string(), count - lost));
         }
     }
 
     /// Says what items used gave this frame: one thing as before ("Got Rope", "Fenwick takes Rope."), several in one
     /// line ("You unpack the Scholar's Pack: 7 items.", "Fenwick unpacks the Scholar's Pack: 7 items.").
     pub(super) fn say_unpacked(&mut self) {
-        if self.unpacked.is_empty() {
+        if self.item_use.unpacked.is_empty() {
             return;
         }
-        let all = std::mem::take(&mut self.unpacked);
+        let all = std::mem::take(&mut self.item_use.unpacked);
         // (The pack used, who unpacked it, what came out.)
         type Gifts = Vec<(String, u32)>;
         let mut groups: Vec<(String, Option<u32>, Gifts)> = Vec::new();
@@ -229,11 +240,11 @@ impl Game {
         self.fight_use_free(by, bonus)?;
         let own = Self::use_spell(&d).is_some();
         let ev = GameEvent::UseItem { item: item.to_string() };
-        self.item_user = Some(by);
+        self.item_use.user = Some(by);
         let front = (!own && by == target && self.actor() == by).then(|| self.facing_entity()).flatten().map(|f| self.loaded.entities[f].uid);
         let fired = front.is_some_and(|on| self.fire(ev.clone(), super::Source::Entity(on)));
         let actions = if fired { Vec::new() } else { self.collect(&ev, &super::Source::Item(item.to_string())) };
-        self.item_user = None;
+        self.item_use.user = None;
         if !own && !fired && actions.is_empty() {
             return Err("Nothing happens");
         }
@@ -267,7 +278,7 @@ impl Game {
         for a in actions {
             // (Actions say "player" for the hero, "self" for anyone else.)
             let a = if owner.is_some() { super::healing::redirect_heals(a) } else { a };
-            self.runner.push(&[a], &ActionCtx { owner, item: d.id.clone(), subject: Some(by) });
+            self.events.runner.push(&[a], &ActionCtx { owner, item: d.id.clone(), subject: Some(by) });
         }
     }
 
@@ -275,9 +286,9 @@ impl Game {
     /// by the AI drinks, an ally at 0 hit points is given one).
     pub(in crate::runtime) fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
         let Some(d) = self.project.db.item(item).cloned() else { return };
-        self.item_user = Some(giver);
+        self.item_use.user = Some(giver);
         let actions = self.collect(&GameEvent::UseItem { item: item.to_string() }, &super::Source::Item(item.to_string()));
-        self.item_user = None;
+        self.item_use.user = None;
         self.item_acts(&d, giver, target, actions.into_iter().map(|a| a.0).collect());
     }
 

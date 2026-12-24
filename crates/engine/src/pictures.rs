@@ -1,7 +1,7 @@
 //! Picture layers (*Show picture* / *Move picture* / *Erase picture*): up to 100 numbered pictures
 //! over the map, each a texture (a frame of it) placed on the screen (by an anchor, like HUD
 //! elements) or on the map, moved, faded, scaled, rotated and tinted with easing. They are kept in
-//! `WorldState::pictures` (saved, a move in progress included); `runtime/pictures.rs` draws them
+//! `WorldState.on_screen.pictures` (saved, a move in progress included); `runtime/pictures.rs` draws them
 //! above the map and below the HUD, in layer order.
 
 use serde::{Deserialize, Serialize};

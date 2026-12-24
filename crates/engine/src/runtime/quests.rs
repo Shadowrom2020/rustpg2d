@@ -11,6 +11,21 @@ use super::{conditions_met, ActionCtx, Game};
 use crate::entity::EntityKind;
 use crate::events::Action;
 use crate::quest::{QuestDef, QuestStatus, StepGoal};
+
+/// What the quests are looked at for between frames: the next checks, the offers, the markers' ways.
+#[derive(Default)]
+pub(super) struct QuestWatch {
+    /// Quests described in the quest editor: the next check of Conditions steps, the next
+    /// refresh of the offers, and the characters offering a quest now (uid, quest).
+    pub(super) check_timer: f32,
+    pub(super) offer_timer: f32,
+    pub(super) offers: Vec<(u32, String)>,
+    /// Active quests whose current Talk step's conditions hold (refreshed with the offers).
+    pub(super) talk_ready: Vec<String>,
+    /// Per quest target map the first map on the way there from here (its exit gets the marker).
+    pub(super) hops: std::collections::HashMap<String, String>,
+}
+
 /// Seconds between checks of Conditions steps.
 const CHECK_EVERY: f32 = 0.25;
 
@@ -73,7 +88,7 @@ impl Game {
                 _ => own_name.clone(),
             };
             let acts = q.talk_actions(p.stage, &speaker);
-            self.runner.push(&acts, &ctx);
+            self.events.runner.push(&acts, &ctx);
             return true;
         }
         if !awake {
@@ -88,7 +103,7 @@ impl Game {
             if acts.is_empty() {
                 continue;
             }
-            self.runner.push(&acts, &ctx);
+            self.events.runner.push(&acts, &ctx);
             return true;
         }
         // 3. What it says while one of its quests is under way.
@@ -98,7 +113,7 @@ impl Game {
             }
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active) else { continue };
             let Some(line) = q.step(p.stage).map(|s| s.giver_line.clone()).filter(|l| !l.trim().is_empty()) else { continue };
-            self.runner.push(&[Action::Dialog { speaker: giver_speaker(q), text: line }], &ctx);
+            self.events.runner.push(&[Action::Dialog { speaker: giver_speaker(q), text: line }], &ctx);
             return true;
         }
         false
@@ -119,7 +134,7 @@ impl Game {
             }
             if q.target_of(p.stage).is_some_and(|t| t.map.trim() == map && t.name.trim() == name) {
                 let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
-                self.runner.push(&[q.step_done_action(p.stage)], &ctx);
+                self.events.runner.push(&[q.step_done_action(p.stage)], &ctx);
             }
         }
     }
@@ -127,18 +142,18 @@ impl Game {
     /// Every `CHECK_EVERY` seconds while nothing else runs: Conditions steps whose conditions
     /// hold are done.
     pub(super) fn check_quest_steps(&mut self, dt: f32) {
-        self.quest_check_timer -= dt;
-        if self.quest_check_timer > 0.0 || self.runner.busy() || self.modal() {
+        self.quest_watch.check_timer -= dt;
+        if self.quest_watch.check_timer > 0.0 || self.events.runner.busy() || self.modal() {
             return;
         }
-        self.quest_check_timer = CHECK_EVERY;
+        self.quest_watch.check_timer = CHECK_EVERY;
         let quests = self.project.db.quests.clone();
         for q in &quests {
             let Some(p) = self.world.quest(&q.id).filter(|p| p.status == QuestStatus::Active).cloned() else { continue };
             let Some(StepGoal::Conditions(conds)) = q.step(p.stage).map(|s| &s.done) else { continue };
             let ctx = ActionCtx { owner: self.quest_owner(&q.giver), ..Default::default() };
             if self.party_conditions_met(conds, &ctx) {
-                self.runner.push(&[q.step_done_action(p.stage)], &ctx);
+                self.events.runner.push(&[q.step_done_action(p.stage)], &ctx);
                 return; // one at a time: the next check sees the new stage
             }
         }
@@ -196,7 +211,7 @@ impl Game {
             for o in q.objects.iter().filter(|o| o.map.trim() == map && !o.name.trim().is_empty()) {
                 let name = o.name.trim();
                 let key = format!("quest_object/{}/{map}/{name}", q.id);
-                if self.world.fired.contains(&key) {
+                if self.world.story.fired.contains(&key) {
                     continue;
                 }
                 let show = self.world.quest(&q.id).is_some_and(|p| p.status == QuestStatus::Active);
@@ -212,7 +227,7 @@ impl Game {
                     changed = true;
                 }
                 if show {
-                    self.world.fired.insert(key);
+                    self.world.story.fired.insert(key);
                 }
             }
         }
@@ -242,12 +257,12 @@ impl Game {
     /// Refreshes the offers the `!` markers and `status` show (every half second while no event
     /// runs; a running event keeps the last ones hidden).
     pub(super) fn refresh_quest_offers(&mut self, dt: f32) {
-        self.offer_check_timer -= dt;
-        if self.offer_check_timer > 0.0 || self.runner.busy() {
+        self.quest_watch.offer_timer -= dt;
+        if self.quest_watch.offer_timer > 0.0 || self.events.runner.busy() {
             return;
         }
-        self.offer_check_timer = 0.5;
-        self.offer_cache = self.quest_offers();
+        self.quest_watch.offer_timer = 0.5;
+        self.quest_watch.offers = self.quest_offers();
         // Talk steps whose conditions hold (their markers lead to the character, the others to
         // what to fetch first).
         let quests = self.project.db.quests.clone();
@@ -262,7 +277,7 @@ impl Game {
                 }
             }
         }
-        self.talk_ready = ready;
+        self.quest_watch.talk_ready = ready;
         self.refresh_marker_hops();
     }
 
@@ -282,14 +297,14 @@ impl Game {
         if name == self.loaded.map.name {
             return links(&self.loaded.map);
         }
-        if let Some(v) = self.map_links.get(name) {
+        if let Some(v) = self.other_maps.links.get(name) {
             return v.clone();
         }
-        let v = match self.cache.iter().find(|m| m.name == name) {
+        let v = match self.map_change.cache.iter().find(|m| m.name == name) {
             Some(m) => links(m),
             None => self.project.load_map(name).map(|m| links(&m)).unwrap_or_default(),
         };
-        self.map_links.insert(name.to_string(), v.clone());
+        self.other_maps.links.insert(name.to_string(), v.clone());
         v
     }
 
@@ -309,7 +324,7 @@ impl Game {
             }
         }
         let direct = self.links_of(&here);
-        self.marker_hops.clear();
+        self.quest_watch.hops.clear();
         for goal in wanted.into_iter().filter(|g| !direct.contains(g)) {
             // Breadth first over the maps, remembering the first hop of each path.
             let mut seen: Vec<String> = vec![here.clone()];
@@ -317,7 +332,7 @@ impl Game {
             seen.extend(direct.iter().cloned());
             while let Some((map, hop)) = queue.pop_front() {
                 if map == goal {
-                    self.marker_hops.insert(goal.clone(), hop);
+                    self.quest_watch.hops.insert(goal.clone(), hop);
                     break;
                 }
                 for next in self.links_of(&map) {
@@ -332,20 +347,20 @@ impl Game {
 
     /// `offers=` for `status`: quest@giver for every quest a character here offers now.
     pub(super) fn offers_status(&self) -> Vec<String> {
-        self.offer_cache.iter().map(|(uid, q)| format!("{q}@{}", self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(String::new(), |e| e.name.clone()))).collect()
+        self.quest_watch.offers.iter().map(|(uid, q)| format!("{q}@{}", self.loaded.entities.iter().find(|e| e.uid == *uid).map_or(String::new(), |e| e.name.clone()))).collect()
     }
 
     /// A "!" over each character with a quest to offer (screen space; `cam` = the world camera).
     pub(super) fn draw_offer_marks(&self, cam: &Camera2D) {
-        if !self.quest_marks_shown() || self.runner.busy() {
+        if !self.quest_marks_shown() || self.events.runner.busy() {
             return;
         }
         let t = get_time() as f32;
         let ts = self.ts();
-        for (k, (uid, _)) in self.offer_cache.iter().enumerate() {
+        for (k, (uid, _)) in self.quest_watch.offers.iter().enumerate() {
             let Some(e) = self.loaded.entities.iter().find(|e| e.uid == *uid && e.active) else { continue };
-            let look = self.look(&e.appearance);
-            let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance);
+            let look = self.look(&e.person.appearance);
+            let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.person.appearance);
             let _ = cam;
             let p = self.above(e.body.pos, h + ts * 0.25);
             let bob = (t * 3.0 + k as f32).sin() * 3.0;

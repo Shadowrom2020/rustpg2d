@@ -35,7 +35,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&far, &root.join("maps/concfar.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"concroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"concroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -61,7 +61,7 @@ fn room(tmp: &Scratch) -> Game {
 /// `name` joins, its joining line read away.
 fn join(game: &mut Game, name: &str) {
     game.console_command(&format!(r#"join_party("{name}")"#));
-    assert!(until(game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+    assert!(until(game, 30, |g| g.world.party.members.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
     frames(game, 4);
     for _ in 0..6 {
         if field(game, "dialog") != "true" {
@@ -95,7 +95,7 @@ fn cast(game: &mut Game, spell: &str) {
 /// The sources (`SPELL@UID`) of the effects on Fenwick (his record has them once the game is saved).
 fn sources(game: &mut Game) -> Vec<String> {
     game.save_game("look").expect("saved");
-    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member").sheet.effects.iter().map(|a| a.source.clone()).filter(|s| s.contains('@')).collect()
+    game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick is a member").sheet.effects.iter().map(|a| a.source.clone()).filter(|s| s.contains('@')).collect()
 }
 
 /// The same after `map` was entered.
@@ -140,7 +140,7 @@ fn a_member_stays_the_same_when_another_leaves_and_the_map_changes() {
     let first = sources(&mut game);
     assert_eq!(first.len(), 1, "one spell on him: {first:?}");
     game.console_command(r#"stop_following("kit")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 1), "Kit leaves: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 1), "Kit leaves: {}", game.status());
     game.console_command("teleport concfar start");
     entered(&mut game, "concfar");
     assert!(said(&game, "fen").contains(":conc=expeditious-retreat"), "he still concentrates: {}", said(&game, "fen"));
@@ -154,9 +154,9 @@ fn a_member_stays_the_same_when_another_leaves_and_the_map_changes() {
     assert_eq!(now.len(), 1, "the first spell ended: {now:?}");
     assert_eq!(first[0].split('@').nth(1), now[0].split('@').nth(1), "the same runtime uid: {first:?} {now:?}");
     // Fenwick leaves: what his spell gave anyone (here the hero, put on by hand) ends with his concentration.
-    let effect = game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick").sheet.effects[0].clone();
+    let effect = game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick").sheet.effects[0].clone();
     game.world.hero.effects.push(effect);
     game.console_command(r#"stop_following("fen")"#);
-    assert!(until(&mut game, 30, |g| !g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick leaves: {}", game.status());
+    assert!(until(&mut game, 30, |g| !g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick leaves: {}", game.status());
     assert!(!game.world.hero.effects.iter().any(|e| e.source.starts_with("blur@")), "his spell ended: {:?}", game.world.hero.effects);
 }

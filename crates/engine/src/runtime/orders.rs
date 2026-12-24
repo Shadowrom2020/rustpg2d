@@ -67,7 +67,7 @@ impl Game {
     }
 
     pub(super) fn order_menu_open(&self) -> bool {
-        self.order_menu.is_some()
+        self.windows.orders.is_some()
     }
 
     /// G while playing opens the menu (`allow`: no window, dialog or event running).
@@ -90,19 +90,19 @@ impl Game {
         let first = self.order_targets()[0];
         let staying = super::companions::post_in(&self.world, &self.loaded.entities[first]).is_some();
         let sel = CHOICES.iter().position(|c| *c == Choice::Stay(!staying)).unwrap_or(0);
-        self.order_menu = Some(OrderMenu { who: if several { 0 } else { 1 }, sel, on_who: false, mouse: input::mouse_pos() });
+        self.windows.orders = Some(OrderMenu { who: if several { 0 } else { 1 }, sel, on_who: false, mouse: input::mouse_pos() });
     }
 
     /// The menu's input (it pauses the world). Returns true while it is open.
     pub(super) fn update_order_menu(&mut self) -> bool {
-        let Some(m) = self.order_menu.clone() else { return false };
+        let Some(m) = self.windows.orders.clone() else { return false };
         let targets = self.order_targets();
         if targets.is_empty() {
-            self.order_menu = None;
+            self.windows.orders = None;
             return false;
         }
         if input::act_pressed(Act::Cancel) || input::act_pressed(Act::Command) || input::mouse_pressed(MouseButton::Right) {
-            self.order_menu = None;
+            self.windows.orders = None;
             return true;
         }
         let several = targets.len() > 1;
@@ -145,17 +145,17 @@ impl Game {
             let who: Vec<usize> = if m.who == 0 { targets.clone() } else { vec![targets[m.who - 1]] };
             let choice = CHOICES[m.sel];
             if choice == Choice::Formation {
-                self.order_menu = None;
+                self.windows.orders = None;
                 self.open_formation_window();
                 return true;
             }
             if choice == Choice::Gear {
                 if who.len() == 1 {
-                    self.order_menu = None;
+                    self.windows.orders = None;
                     self.open_companion_window(who[0]);
                 } else {
                     self.ui.toast("Choose one companion for its gear.".into());
-                    self.order_menu = Some(m);
+                    self.windows.orders = Some(m);
                 }
                 return true;
             }
@@ -172,10 +172,10 @@ impl Game {
                 Choice::Gear | Choice::Formation => ("", ""),
             };
             self.ui.toast(format!("{name} {}.", if who.len() == 1 { one } else { many }));
-            self.order_menu = None;
+            self.windows.orders = None;
             return true;
         }
-        self.order_menu = Some(m);
+        self.windows.orders = Some(m);
         true
     }
 
@@ -228,7 +228,7 @@ impl Game {
 
     /// The menu bar (after the HUD and windows).
     pub(super) fn draw_order_menu(&self) {
-        let Some(m) = &self.order_menu else { return };
+        let Some(m) = &self.windows.orders else { return };
         let targets = self.order_targets();
         if targets.is_empty() {
             return;
@@ -274,7 +274,7 @@ impl Game {
 
     /// `status()`: the open menu's choice (`orders=<who>:<order>`), else `-`.
     pub(super) fn order_menu_status(&self) -> String {
-        let Some(m) = &self.order_menu else { return "-".into() };
+        let Some(m) = &self.windows.orders else { return "-".into() };
         let who = if m.who == 0 { "all".to_string() } else { self.order_targets().get(m.who - 1).map_or("?".into(), |&i| self.loaded.entities[i].name.clone()) };
         format!("{who}:{}", CHOICES[m.sel].label().to_lowercase().replace(' ', "_"))
     }

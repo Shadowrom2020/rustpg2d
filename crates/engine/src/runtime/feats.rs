@@ -37,8 +37,8 @@ impl Game {
         picks.extend(rows.iter().enumerate().filter(|(_, r)| r.options.first().is_some_and(|o| o.0.contains(':') && !o.0.starts_with(crate::feats::ABILITY_PICK))).filter_map(|(k, r)| r.options.get(super::levelup::default_pick(&rows, k)).map(|o| o.0.clone())));
         let taken = crate::feats::TakenFeat { id: id.to_string(), picks };
         crate::feats::raise(&self.project.db, &mut abilities, &taken.as_picks());
-        self.world.abilities = abilities;
-        self.world.feats.push(taken);
+        self.world.person.abilities = abilities;
+        self.world.person.feats.push(taken);
         self.refresh_training();
         self.ui.toast(format!("{}: {}", crate::lang::tr_ui("New feat"), crate::lang::tr(&f.name)));
     }

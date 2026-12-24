@@ -18,6 +18,15 @@ use crate::render::{scene3d, sway};
 use crate::srd::dice;
 use crate::{dialog_codes, keys, lang, say};
 
+/// The languages a game is offered in, and its texts before any of them.
+pub(super) struct Languages {
+    /// The database as written (`project.db` is it translated into the current language).
+    pub(super) original: crate::defs::Database,
+    /// The languages the game offers (code, name) and the current one.
+    pub(super) offered: Vec<(String, String)>,
+    pub(super) code: String,
+}
+
 /// How a game looks and speaks.
 #[derive(Default)]
 struct Look {
@@ -113,7 +122,7 @@ impl Game {
     pub fn put_in_place(&self) -> InPlace {
         let placed = Own::place(&self.own);
         if placed.0.is_some() {
-            self.said_list().now(self.world.play_time, &self.loaded.map.name);
+            self.said_list().now(self.world.clock.play_time, &self.loaded.map.name);
         }
         placed
     }

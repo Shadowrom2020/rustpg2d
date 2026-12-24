@@ -113,7 +113,7 @@ impl Game {
         let i = self.crafter_index()?;
         let who = self.loaded.entities[i].who();
         let proficiencies = self.who_block(who).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
-        let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
+        let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), person: crate::state::HeroPerson { proficiencies, ..Default::default() }, party: crate::state::PartyState { coins: self.world.party.coins.clone(), ..Default::default() }, ..Default::default() };
         Some((i, view))
     }
 
@@ -321,7 +321,7 @@ impl Game {
         }
         // (Over the footer's description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 && !self.scrolls.over(input::mouse_pos()) {
+        if wheel != 0.0 && !self.windows.scrolls.over(input::mouse_pos()) {
             let sel = &mut self.crafting.list.sel;
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { *sel + 1 };
         }
@@ -454,7 +454,7 @@ impl Game {
             draw_text(&d.name, f.x + 10.0, f.y + 22.0, 21.0, skin::highlight());
             // One line of the description (content: translated already); a longer one scrolls.
             let panel = Rect::new(f.x, f.y + 26.0, f.w, 22.0);
-            self.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &crate::keys::expand_keys(&d.description), 17.0, 17.0, skin::dim());
+            self.windows.scrolls.text("recipe", &d.id, panel, f.x + 10.0, f.y + 42.0, f.y + 42.0, f.w - 20.0, &crate::keys::expand_keys(&d.description), 17.0, 17.0, skin::dim());
         }
         if let Some((text, ok, t)) = &self.crafting.msg {
             let age = (get_time() - t) as f32;

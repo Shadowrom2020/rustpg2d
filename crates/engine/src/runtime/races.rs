@@ -1,4 +1,4 @@
-//! Races at runtime: the player's race (`WorldState::player_race`, merged with its parent race
+//! Races at runtime: the player's race (`WorldState.person.race`, merged with its parent race
 //! for a subrace) sets the walking speed and the size; a new hero gets its SRD data (scores,
 //! proficiencies, languages, resistances, the creator's choices and background:
 //! [`crate::races::build_hero`]; the background's Origin feat and a race's feat with what was
@@ -12,6 +12,15 @@ use gfx::prelude::*;
 
 use super::Game;
 use crate::races::RaceDef;
+
+/// Races merged with their parent races, worked out once (asked many times a frame).
+#[derive(Default)]
+pub(super) struct RaceCache {
+    /// The player's merged race by id ([`Game::player_race`]).
+    pub(super) hero: std::cell::RefCell<Option<(String, Option<std::rc::Rc<crate::races::RaceDef>>)>>,
+    /// Party members' races merged with their parent races, by id (`Game::member_race`: asked many times a frame).
+    pub(super) members: std::cell::RefCell<std::collections::HashMap<String, Option<std::rc::Rc<crate::races::RaceDef>>>>,
+}
 
 /// What the creator chose (a new game without the creator: the player character's race only).
 #[derive(Clone, Debug, Default)]
@@ -40,11 +49,11 @@ pub(super) struct HeroChoices {
 impl Game {
     /// The player's race, merged with its parent race (cached until the race changes).
     pub(super) fn player_race(&self) -> Option<Rc<RaceDef>> {
-        let id = &self.world.player_race;
+        let id = &self.world.person.race;
         if id.is_empty() {
             return None;
         }
-        let mut cache = self.race_cache.borrow_mut();
+        let mut cache = self.races.hero.borrow_mut();
         if cache.as_ref().is_none_or(|(k, _)| k != id) {
             *cache = Some((id.clone(), self.project.db.race_full(id).map(Rc::new)));
         }
@@ -59,17 +68,17 @@ impl Game {
     /// A new hero: race, scores, proficiencies, languages, resistances, choices and background
     /// (with its starting equipment), then full HP, the race's size and its faction's greetings.
     pub(super) fn begin_as_hero(&mut self, c: HeroChoices) {
-        self.world.player_race = c.race.clone();
-        self.world.player_race_parent = self.project.db.race(&c.race).map(|r| r.parent.clone()).unwrap_or_default();
+        self.world.person.race = c.race.clone();
+        self.world.person.race_parent = self.project.db.race(&c.race).map(|r| r.parent.clone()).unwrap_or_default();
         let race = self.player_race();
         let background = self.project.db.background(&c.background).cloned();
         let hero = crate::races::build_hero(race.as_deref(), &self.project.config.rules, c.base, &c.choices, background.as_ref(), Some(&self.project.config.creation));
         *self.world.base_abilities_mut() = hero.abilities;
-        self.world.proficiencies = hero.proficiencies;
-        self.world.languages = hero.languages;
-        self.world.resistances = hero.resistances;
-        self.world.choices = c.choices;
-        self.world.player_background = background.as_ref().map(|b| b.id.clone()).unwrap_or_default();
+        self.world.person.proficiencies = hero.proficiencies;
+        self.world.person.languages = hero.languages;
+        self.world.person.resistances = hero.resistances;
+        self.world.person.choices = c.choices;
+        self.world.person.background = background.as_ref().map(|b| b.id.clone()).unwrap_or_default();
         match background.as_ref().filter(|b| c.background_gold && b.gold > 0) {
             Some(b) => {
                 self.give_cp(b.gold * 100);
@@ -88,7 +97,7 @@ impl Game {
                 continue;
             }
             crate::feats::raise(&self.project.db, self.world.base_abilities_mut(), &f.as_picks());
-            self.world.feats.push(f.clone());
+            self.world.person.feats.push(f.clone());
         }
         // The class: its proficiencies, the skills picked, its starting equipment; level 1's
         // choices wait for the level-up window.
@@ -112,7 +121,7 @@ impl Game {
             // Level 1's choices made in the creator: no level-up window for them.
             if !c.level_picks.is_empty() {
                 self.apply_level_picks("player", "", c.level_picks.clone());
-                self.world.levelups.retain(|p| !(p.who == "player" && p.level == 1));
+                self.world.party.levelups.retain(|p| !(p.who == "player" && p.level == 1));
             }
         }
         self.refresh_training();
@@ -169,11 +178,11 @@ impl Game {
                 self.world.set_proficient(p, true);
             }
             // (The plain damage types also where scripts ask: `has_resistance`.)
-            self.world.resistances.extend(b.resistances.iter().filter_map(|r| crate::srd::DamageType::parse(r)).map(|t| t.id().to_string()));
+            self.world.person.resistances.extend(b.resistances.iter().filter_map(|r| crate::srd::DamageType::parse(r)).map(|t| t.id().to_string()));
             // The languages it names ("Common, Elvish").
             let said = b.languages.to_ascii_lowercase();
-            self.world.languages.extend(crate::backgrounds::LANGUAGES.iter().filter(|(_, name)| said.contains(&name.to_ascii_lowercase())).map(|(id, _)| id.to_string()));
-            self.world.hero_own = crate::state::HeroOwn {
+            self.world.person.languages.extend(crate::backgrounds::LANGUAGES.iter().filter(|(_, name)| said.contains(&name.to_ascii_lowercase())).map(|(id, _)| id.to_string()));
+            self.world.person.own = crate::state::HeroOwn {
                 max_hp: 0,
                 walk_ft: b.speed_ft,
                 darkvision_ft: b.darkvision_ft.max(super::turns::vision::sense_ft(&b.senses, "darkvision")),
@@ -207,7 +216,7 @@ impl Game {
             for l in 1..=level {
                 let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                 if open || (!spells_given && Self::spell_gains(&c, l) != (0, 0)) {
-                    self.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l, given: given.clone(), ..Default::default() });
+                    self.world.party.levelups.push(crate::state::PendingLevel { who: "player".into(), level: l, given: given.clone(), ..Default::default() });
                 }
             }
         }
@@ -221,8 +230,8 @@ impl Game {
         self.init_skills(false);
         // (A game without combat has no hit points to set.)
         if let Some(hp) = hp.filter(|hp| *hp > 0 && self.combat.enabled()) {
-            self.world.hero_own.max_hp = 0;
-            self.world.hero_own.max_hp = hp - self.player_max_hp();
+            self.world.person.own.max_hp = 0;
+            self.world.person.own.max_hp = hp - self.player_max_hp();
         }
         self.world.hero.hp = Some(self.player_max_hp());
     }
@@ -236,7 +245,7 @@ impl Game {
             .max()
             .unwrap_or(0);
         // (And the game's creator's own for the hero.)
-        self.player_race().map_or(0, |r| r.darkvision_ft).max(items).max(spell).max(self.world.hero_own.darkvision_ft)
+        self.player_race().map_or(0, |r| r.darkvision_ft).max(items).max(spell).max(self.world.person.own.darkvision_ft)
     }
 
     /// The player's hitbox at their body's size (the player character's hitbox × the size of the
@@ -252,8 +261,8 @@ impl Game {
     pub(super) fn race_status(&self) -> String {
         match self.player_race() {
             Some(r) => {
-                let traits: Vec<&str> = r.active_traits(&self.world.choices, self.world.player_level()).map(|t| t.id.as_str()).collect();
-                format!("{}(walk{},hp{:+}/level,size{},{},traits:{})", r.id, r.walk_feet(), r.hp_per_level, self.player_appearance().map_or(1.0, |a| self.look_size(&a)), r.size_of(&self.world.choices), if traits.is_empty() { "-".to_string() } else { traits.join("+") })
+                let traits: Vec<&str> = r.active_traits(&self.world.person.choices, self.world.player_level()).map(|t| t.id.as_str()).collect();
+                format!("{}(walk{},hp{:+}/level,size{},{},traits:{})", r.id, r.walk_feet(), r.hp_per_level, self.player_appearance().map_or(1.0, |a| self.look_size(&a)), r.size_of(&self.world.person.choices), if traits.is_empty() { "-".to_string() } else { traits.join("+") })
             }
             None => "-".into(),
         }
@@ -265,15 +274,15 @@ impl Game {
         let w = &self.world;
         let join = |s: &std::collections::BTreeSet<String>| s.iter().cloned().collect::<Vec<_>>().join(",");
         let race = self.player_race();
-        let choices: Vec<String> = w.choices.iter().map(|(k, v)| format!("{k}={}", v.join("+"))).collect();
+        let choices: Vec<String> = w.person.choices.iter().map(|(k, v)| format!("{k}={}", v.join("+"))).collect();
         format!(
             "{}|{}|bg:{}|lang:{}|res:{}|dv:{}|speed:{}|choices:{}|level:{}|ac:{}|init:{}|hp:{}/{}|hd:{}/{}|cond:{}",
-            if w.player_race.is_empty() { "-" } else { &w.player_race },
-            w.abilities.text(),
-            if w.player_background.is_empty() { "-" } else { &w.player_background },
-            join(&w.languages),
-            join(&w.resistances),
-            race.as_ref().map_or(0, |r| r.darkvision_ft).max(w.hero_own.darkvision_ft),
+            if w.person.race.is_empty() { "-" } else { &w.person.race },
+            w.person.abilities.text(),
+            if w.person.background.is_empty() { "-" } else { &w.person.background },
+            join(&w.person.languages),
+            join(&w.person.resistances),
+            race.as_ref().map_or(0, |r| r.darkvision_ft).max(w.person.own.darkvision_ft),
             self.hero_speed_ft(),
             choices.join(";"),
             w.player_level(),

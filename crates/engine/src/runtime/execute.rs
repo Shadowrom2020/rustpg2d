@@ -11,8 +11,8 @@ impl ActionHost for Game {
         // (A message of the action says whose event it is.)
         let _about = crate::say::about(ctx.owner.map(|uid| self.loaded.entities.iter().find(|e| e.uid == uid).map_or((uid, String::new()), RtEntity::said_as)));
         let ts = self.ts();
-        self.world.speaker = self.answerer(ctx);
-        self.world.speaker_sex = ctx.member().and_then(|uid| self.member_sex(uid));
+        self.world.speaking.name = self.answerer(ctx);
+        self.world.speaking.sex = ctx.member().and_then(|uid| self.member_sex(uid));
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -128,11 +128,11 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::StopTimer { name } => {
-                self.world.timers.remove(name);
+                self.world.story.timers.remove(name);
                 Step::Continue
             }
             Action::TintScreen { color, seconds, wait } => {
-                self.world.screen.tint_to(color.map(|v| v as f32 / 255.0), *seconds);
+                self.world.on_screen.screen.tint_to(color.map(|v| v as f32 / 255.0), *seconds);
                 if *wait && *seconds > 0.0 {
                     Step::Insert(vec![(Action::Wait { seconds: *seconds }, ctx.clone())])
                 } else {
@@ -144,7 +144,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::FadeOut { seconds, color, wait } => {
-                self.world.screen.fade_out(color.map(|v| v as f32 / 255.0), *seconds);
+                self.world.on_screen.screen.fade_out(color.map(|v| v as f32 / 255.0), *seconds);
                 if *wait && *seconds > 0.0 {
                     Step::Insert(vec![(Action::Wait { seconds: *seconds }, ctx.clone())])
                 } else {
@@ -152,8 +152,8 @@ impl ActionHost for Game {
                 }
             }
             Action::FadeIn { seconds, wait } => {
-                let covered = self.world.screen.cover.is_some();
-                self.world.screen.fade_in(*seconds);
+                let covered = self.world.on_screen.screen.cover.is_some();
+                self.world.on_screen.screen.fade_in(*seconds);
                 if covered && *wait && *seconds > 0.0 {
                     Step::Insert(vec![(Action::Wait { seconds: *seconds }, ctx.clone())])
                 } else {
@@ -207,9 +207,9 @@ impl ActionHost for Game {
             }
             Action::Carry { target, prop } => {
                 if target.eq_ignore_ascii_case("player") {
-                    self.world.player_carrying = prop.clone();
+                    self.world.person.carrying = prop.clone();
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
-                    self.loaded.entities[i].carrying = prop.clone();
+                    self.loaded.entities[i].person.carrying = prop.clone();
                     // (Kept with the game: a loaded save shows it without the trigger running again.)
                     self.persist(i);
                 }
@@ -224,7 +224,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HideImage => {
-                self.image = None;
+                self.windows.image = None;
                 Step::Continue
             }
             Action::TeachSpell { target, spell } => {
@@ -245,7 +245,7 @@ impl ActionHost for Game {
             }
             Action::OpenCompanion { target } => {
                 match self.entity_index(target, ctx.owner).filter(|&i| self.loaded.entities[i].companion.is_some()) {
-                    Some(i) => self.pending_companion = Some(self.loaded.entities[i].uid),
+                    Some(i) => self.windows.pending_companion = Some(self.loaded.entities[i].uid),
                     None => crate::say!(Events, "Open companion window: '{target}' is no companion here"),
                 }
                 Step::Continue
@@ -253,7 +253,7 @@ impl ActionHost for Game {
             Action::SetLocked { target, locked } => {
                 let Some(i) = self.entity_index(target, ctx.owner) else { return Step::Continue };
                 if *locked {
-                    if !self.loaded.entities[i].unlocked {
+                    if !self.loaded.entities[i].prop.unlocked {
                         return Step::Continue;
                     }
                     self.apply_lock(i);
@@ -263,7 +263,7 @@ impl ActionHost for Game {
                 let Some(lock) = self.active_lock(i) else { return Step::Continue };
                 if self.is_door(i) {
                     // (An unlocked door stays shut until someone opens it.)
-                    self.loaded.entities[i].unlocked = true;
+                    self.loaded.entities[i].prop.unlocked = true;
                     self.persist(i);
                 } else {
                     self.apply_unlock(i, &lock.on_unlock);
@@ -280,7 +280,7 @@ impl ActionHost for Game {
                     e.away = false;
                     // Shown, a character with a daily routine goes where the hour wants it
                     // (another map's stop keeps it out of sight here).
-                    if *active && e.schedule.as_ref().is_some_and(|s| s.on) {
+                    if *active && e.routine.schedule.as_ref().is_some_and(|s| s.on) {
                         self.place_on_schedule(i);
                     }
                     self.persist(i);
@@ -321,13 +321,13 @@ impl ActionHost for Game {
             }
             Action::Schedule { target, active } => {
                 match self.entity_index(target, ctx.owner) {
-                    Some(i) if self.loaded.entities[i].schedule.is_some() => self.set_schedule(i, *active),
+                    Some(i) if self.loaded.entities[i].routine.schedule.is_some() => self.set_schedule(i, *active),
                     _ => crate::say!(Events, "Schedule: '{target}' is not a character with a schedule on this map"),
                 }
                 Step::Continue
             }
             Action::SetTime { hour } => {
-                self.world.hour = hour.rem_euclid(24.0);
+                self.world.clock.hour = hour.rem_euclid(24.0);
                 Step::Continue
             }
             Action::SetSkill { skill, level } => {
@@ -433,20 +433,20 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::SetUiVisible { visible } => {
-                self.ui_hidden = !*visible;
-                self.ui_hidden_by_key = false;
+                self.hud.hidden = !*visible;
+                self.hud.hidden_by_key = false;
                 Step::Continue
             }
             Action::Cutscene { function } => {
                 self.begin_cutscene(function);
                 // A cut-scene asset of that id (from a moment, for a preview), else the script function.
-                let from = match &self.cutscene_from {
+                let from = match &self.events.cutscene_from {
                     Some((id, at)) if id == function => *at,
                     _ => 0.0,
                 };
                 let body = match self.project.db.cutscene(function) {
                     Some(d) => {
-                        self.cutscene_from = None;
+                        self.events.cutscene_from = None;
                         d.actions(from)
                     }
                     None => vec![Action::RunScript { function: function.clone() }],
@@ -459,7 +459,7 @@ impl ActionHost for Game {
                 if !actions.is_empty() {
                     let mut r = ActionRunner::default();
                     r.push(actions, ctx);
-                    self.side_runs.push(r);
+                    self.events.side.push(r);
                 }
                 Step::Continue
             }
@@ -499,7 +499,7 @@ impl ActionHost for Game {
             }
             Action::Autosave => {
                 // The event that queued it is still running; it saves once that is done.
-                self.autosave_pending = true;
+                self.saving.autosave_pending = true;
                 Step::Continue
             }
             Action::GiveXp { amount, target } => {
@@ -525,16 +525,16 @@ impl ActionHost for Game {
             Action::SetWeather { map, weather } => {
                 let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
                 match weather {
-                    Some(w) => self.world.weather.insert(map, crate::map::Weather::new(w.kind, w.intensity)),
-                    None => self.world.weather.remove(&map),
+                    Some(w) => self.world.maps.weather.insert(map, crate::map::Weather::new(w.kind, w.intensity)),
+                    None => self.world.maps.weather.remove(&map),
                 };
                 Step::Continue
             }
             Action::SetWind { map, wind } => {
                 let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
                 match wind {
-                    Some(w) => self.world.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
-                    None => self.world.wind.remove(&map),
+                    Some(w) => self.world.maps.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
+                    None => self.world.maps.wind.remove(&map),
                 };
                 Step::Continue
             }
@@ -736,7 +736,7 @@ impl ActionHost for Game {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();
         }
-        self.screen_says(Rule::EventWaits) || !matches!(self.fade, Fade::None) || walking || self.route_waiting()
+        self.screen_says(Rule::EventWaits) || !matches!(self.map_change.fade, Fade::None) || walking || self.route_waiting()
     }
 
     fn script_condition(&mut self, function: &str, ctx: &ActionCtx) -> bool {

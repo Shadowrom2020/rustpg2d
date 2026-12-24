@@ -62,7 +62,7 @@ impl Game {
     /// character's name, `{uid:N}` (a dialog speaker), or the display name of a character here.
     pub(super) fn emote_target(&self, target: &str, owner: Option<u32>) -> Option<Who> {
         let t = target.trim();
-        if t.eq_ignore_ascii_case("player") || (!self.world.player_name.is_empty() && t == self.world.player_name) {
+        if t.eq_ignore_ascii_case("player") || (!self.world.person.name.is_empty() && t == self.world.person.name) {
             return Some(Who::HERO);
         }
         if let Some(uid) = t.strip_prefix("{uid:").and_then(|s| s.strip_suffix('}')).and_then(|s| s.parse::<u32>().ok()) {
@@ -140,15 +140,15 @@ impl Game {
             }
         }
         // Sleepers (lying on furniture at night; a sick child resting by day doesn't snore) snore by themselves.
-        let night = self.world.hour >= 21.0 || self.world.hour < 6.0;
+        let night = self.world.clock.hour >= 21.0 || self.world.clock.hour < 6.0;
         let sleepy = if self.project.config.auto_emotions && night { self.find_emotion("sleepy") } else { None };
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             // (The figure's height only where something is drawn: asking it of every one loaded the
             // models of figures not yet drawn there and then.)
-            let h = || if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
+            let h = || if !e.person.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.person.appearance).1 };
             if let Some(m) = &e.emote {
                 draw(m, e.body.pos, h());
-            } else if let (Some((sheet, first, last, fps)), Some(seat)) = (&sleepy, &e.npc_seat) {
+            } else if let (Some((sheet, first, last, fps)), Some(seat)) = (&sleepy, &e.routine.npc_seat) {
                 if seat.lying() {
                     let h = h();
                     let m = Emote { name: "sleepy".into(), texture: sheet.clone(), first: *first, last: *last, fps: *fps, t: gfx::time::get_time() as f32 + e.uid as f32, seconds: None };

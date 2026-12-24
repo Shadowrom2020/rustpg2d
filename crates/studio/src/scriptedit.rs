@@ -612,6 +612,15 @@ impl ScriptTab {
                 changed = true;
             }
         }
+        // Undo and redo of the text. The field's own way back also holds places of the cursor (a
+        // click, what the find bar chose), and stepping through those looks as if Ctrl+Z did
+        // nothing: a step here goes on until the text is another one.
+        if focused {
+            let redo = ui.input_mut(|i| i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) || i.consume_key(Modifiers::COMMAND, Key::Y));
+            if redo || ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z)) {
+                changed |= step_text(ui.ctx(), id, &mut self.text, redo);
+            }
+        }
         if let Some((a, b)) = self.select.take() {
             let mut state = egui::text_edit::TextEditState::load(ui.ctx(), id).unwrap_or_default();
             state.cursor.set_char_range(Some(egui::text::CCursorRange::two(egui::text::CCursor::new(a), egui::text::CCursor::new(b))));
@@ -770,6 +779,12 @@ impl ScriptTab {
                 ui.ctx().request_repaint();
             }
         }
+        // A click into the empty space below the last line is one into the text, at its end (the
+        // text is short, or the view grew as the find bar closed and still glides down to it).
+        if out.response.clicked_elsewhere() && ui.rect_contains_pointer(scrolled.inner_rect) && ui.input(|i| i.pointer.primary_clicked() && i.pointer.interact_pos().is_some_and(|p| p.y > out.response.rect.bottom())) {
+            self.set_cursor = Some(self.text.chars().count());
+            ui.ctx().request_repaint();
+        }
         changed |= out.response.changed();
         if out.response.changed() {
             self.marked = None;
@@ -889,6 +904,27 @@ fn reveal_offset(r: egui::Rect, jump: bool, view: egui::Vec2, now: egui::Vec2) -
     };
     let to = egui::vec2(x.max(0.0), y.max(0.0));
     ((to - now).length() > 0.5).then_some(to)
+}
+
+/// One step back (or on, `redo`) in what was typed into the text field `id`: over the steps that
+/// only moved the cursor, to the nearest one with another text. False, and nothing done, when
+/// there is none.
+fn step_text(ctx: &egui::Context, id: egui::Id, text: &mut String, redo: bool) -> bool {
+    let Some(mut state) = egui::text_edit::TextEditState::load(ctx, id) else { return false };
+    let mut way = state.undoer();
+    let mut at = (state.cursor.char_range().unwrap_or_default(), text.clone());
+    loop {
+        let Some(next) = (if redo { way.redo(&at) } else { way.undo(&at) }).cloned() else { return false };
+        at = next;
+        if at.1 != *text {
+            break;
+        }
+    }
+    state.cursor.set_char_range(Some(at.0));
+    state.set_undoer(way);
+    state.store(ctx, id);
+    *text = at.1;
+    true
 }
 
 #[cfg(test)]
@@ -1137,6 +1173,53 @@ mod ui_tests {
         h.run();
         assert!(h.state().tab.text.ends_with("// mine\n") && h.state().tab.dirty());
         assert!(h.query_all_by_label("The file changed outside this tab.").next().is_none());
+        let dir = h.state().dir.clone();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Ctrl+Z takes typing back also after the cursor was moved about (a click, the find bar):
+    /// the text field counts each place of the cursor as a step of its own, and only stepped
+    /// through those (E4 of the editor's complete test).
+    #[test]
+    fn undo_takes_typing_back_over_places_of_the_cursor() {
+        let before = "fn a() {\n    say(\"one\");\n}\n\nfn b() {\n    say(\"two\");\n}\n";
+        let mut h = script("undo", before);
+        h.run();
+        h.state_mut().tab.set_cursor = Some(before.chars().count());
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::accesskit::Role::MultilineTextInput, "The script").type_text("// more");
+        // (A step of the field's own is made when nothing moved for a second.)
+        h.run_steps(90);
+        assert_eq!(h.state().tab.text, format!("{before}// more"));
+        // The cursor goes elsewhere three times, each long enough to count.
+        for k in [3, 20, 40] {
+            h.state_mut().tab.select = Some((k, k + 2));
+            h.run_steps(90);
+        }
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+        h.run_steps(3);
+        assert_eq!(h.state().tab.text, before, "one Ctrl+Z took the typing back");
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Y);
+        h.run_steps(3);
+        assert_eq!(h.state().tab.text, format!("{before}// more"), "and Ctrl+Y brought it back");
+        // The empty space below the last line belongs to the text too: a click there has the keyboard.
+        let id = egui::Id::unique(("script text", &h.state().tab.path));
+        h.ctx.memory_mut(|m| m.surrender_focus(id));
+        h.run_steps(2);
+        let field = h.get_by_role_and_label(egui::accesskit::Role::MultilineTextInput, "The script").rect();
+        let below = egui::pos2(field.left() + 80.0, field.bottom() + 20.0);
+        h.drag_at(below);
+        h.run_steps(1);
+        h.drop_at(below);
+        h.run_steps(4);
+        assert!(h.ctx.memory(|m| m.has_focus(id)), "{field:?}");
+        assert_eq!(h.state().tab.text, format!("{before}// more"));
+        // Nothing left to take back: the text stays.
+        for _ in 0..4 {
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
+            h.run_steps(3);
+        }
+        assert_eq!(h.state().tab.text, before);
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
     }

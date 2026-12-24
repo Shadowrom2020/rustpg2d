@@ -1199,11 +1199,12 @@ impl Workspace {
         text(format!("{} lines {from}-{to} of {}:\n{}", path.file_name().unwrap_or_default().to_string_lossy(), lines.len(), body.join("\n")))
     }
 
-    /// Checks `files` (all scripts when empty): unknown ids, compile errors, duplicate functions.
+    /// Checks one script file (`None`: all): unknown ids, calls of functions that are nowhere, compile errors, duplicate functions.
     fn check_scripts_text(&self, only: Option<&PathBuf>) -> String {
         let mut out = Vec::new();
         let files = self.mcp_script_files();
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let known = self.known_functions();
         for f in &files {
             let Ok(src) = std::fs::read_to_string(f) else { continue };
             let name = f.file_name().unwrap_or_default().to_string_lossy().to_string();
@@ -1217,7 +1218,7 @@ impl Workspace {
             if only.is_some_and(|o| o != f) {
                 continue;
             }
-            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
+            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().chain(rustpg_engine::script_refs::unknown_calls(&src, &known)) {
                 out.push(format!("{name}:{}: {}{}", issue.line, if issue.warning { "warning: " } else { "" }, issue.message));
             }
         }

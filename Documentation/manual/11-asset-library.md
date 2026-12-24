@@ -271,7 +271,8 @@ script functions and plugins. The Library tab's **Packs and sources** side:
   anything is installed**: what it holds, what in it runs (script functions, plugins), how much is
   new to the library, there as it is, or there under the same id but different, and for those the
   choice (replaced by the pack's, kept, or brought in as copies; what is replaced is copied beside
-  the library first). The packs it needs that aren't installed are named.
+  the library first). The packs it needs that aren't installed are named. The report afterwards says
+  how much was added, how much was already present the same, and names what was kept as it was there.
 - **Installed packs** are listed with what they brought and where from.
 - **Sources**: a web address or a folder of packs with its index (*Add source*); each pack it offers
   can be installed or updated (downloaded, checked against its size and SHA-256, then shown as

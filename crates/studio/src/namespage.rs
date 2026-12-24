@@ -30,11 +30,15 @@ impl NamesPage {
         format!("names={} flags={} variables={} texts={} marked={} open={}", self.all.len(), n(NameKind::Flag), n(NameKind::Variable), n(NameKind::Text), self.all.iter().filter(|x| x.warning().is_some()).count(), self.open.as_ref().map_or("-".to_string(), |(k, n)| format!("{}:{n}", k.key())))
     }
 
-    /// Opens a name's row (the script's `names open KIND NAME`).
-    pub fn pick(&mut self, ws: &Workspace, kind: NameKind, name: &str) {
+    /// Opens a name's row (the script's `names open KIND NAME`); one the game has nowhere is refused.
+    pub fn pick(&mut self, ws: &Workspace, kind: NameKind, name: &str) -> Result<(), String> {
+        if !ws.survey_names().iter().any(|n| n.kind == kind && n.name == name) {
+            return Err(format!("there is no {} \"{name}\"", kind.key()));
+        }
         self.open = Some((kind, name.to_string()));
         self.rename = name.to_string();
         self.note = ws.name_note(kind, name).to_string();
+        Ok(())
     }
 
     fn refresh(&mut self, ws: &Workspace, extra: &str) {
@@ -139,7 +143,7 @@ impl NamesPage {
                     if open {
                         self.open = None;
                     } else {
-                        self.pick(ws, n.kind, &n.name);
+                        let _ = self.pick(ws, n.kind, &n.name);
                     }
                     continue;
                 }
@@ -281,5 +285,17 @@ mod ui_tests {
         assert!(std::fs::read_to_string(s.dir.join("scripts/main.rhai")).unwrap().contains("flag(\"quest_accepted_by_hero\")"));
         let dir = h.state().dir.clone();
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A name the game has nowhere isn't opened (E21 of the editor's complete test).
+    #[test]
+    fn a_name_that_is_nowhere_is_not_opened() {
+        let ws = Workspace::new(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), editor_core::Gpu::No).unwrap();
+        let mut page = NamesPage::default();
+        assert_eq!(page.pick(&ws, NameKind::Flag, "nobody_at_all").unwrap_err(), "there is no flag \"nobody_at_all\"");
+        assert!(page.status().ends_with("open=-"));
+        let there = ws.survey_names().into_iter().find(|n| n.kind == NameKind::Flag).unwrap();
+        page.pick(&ws, there.kind, &there.name).unwrap();
+        assert!(page.status().ends_with(&format!("open=flag:{}", there.name)));
     }
 }

@@ -149,7 +149,7 @@ bats and a chest".
 | `list_scripts` | Files in `scripts/` with their functions. |
 | `read_script {file, from_line, to_line}` | |
 | `write_script {file, text, force}` | Writes a whole `.rhai` file (refuses to overwrite a dirty file open in the editor unless `force`), then checks it. |
-| `check_script {file}` | Compile errors, unknown ids (items, maps, quests, …), duplicate functions. |
+| `check_script {file}` | Compile errors, unknown ids (items, maps, quests, …), calls of functions that are nowhere, duplicate functions. |
 | `problems {severity, area, models}` | The editor's *Problems* list: everything broken in the project (unknown ids in definitions, maps and scripts, missing files, broken portals, script errors, unreachable maps, characters without a body, untranslated texts), each with its place; `severity` `error` / `warning`, `area` `project`, `definitions`, `maps`, `scripts` or `translations`. The editor reads a 3D model when it is first shown, so a model that doesn't load is said once it was asked for; `models: true` reads every 3D model and item model once and adds which don't load (the command *Check every 3D model*, `check.models`). |
 | `scripting_api {filter}` | Every engine function with parameter kinds and description, plus the project's functions. The resource `rustpg://docs/scripting` is the full reference. |
 

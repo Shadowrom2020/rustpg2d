@@ -1822,7 +1822,18 @@ impl Shell {
             Some(Tab::Problems) => ("16-troubleshooting.md", Vec::new()),
             Some(Tab::History) => ("02-the-editor.md", words(&["undo", "saving"])),
             Some(Tab::Log) => ("02-the-editor.md", words(&["log"])),
-            Some(Tab::Settings(page)) => ("05-database.md", vec![page.to_lowercase(), "project".into()]),
+            // (Each page its own part of the manual: a test holds them all to one.)
+            Some(Tab::Settings(page)) => match page {
+                "Hero & party" => ("06-characters.md", words(&["the player character"])),
+                "Rules" => ("09-gameplay.md", words(&["rules (srd"])),
+                "World" => ("09-gameplay.md", words(&["time of day"])),
+                "Look & feel" => ("05-database.md", words(&["ui skins"])),
+                "Title & menus" => ("05-database.md", words(&["title screen"])),
+                "Sound" => ("05-database.md", words(&["sounds"])),
+                "Languages" => ("12-languages.md", words(&["translating a game"])),
+                "Scripts & plugins" => ("18-plugins.md", words(&["using plugins"])),
+                _ => ("05-database.md", words(&["the game's settings"])),
+            },
             Some(Tab::Help) => (manual_file(self.help.chapter), Vec::new()),
             Some(Tab::Agents) => ("13-ai-agents.md", Vec::new()),
             Some(Tab::Prefs) => ("02-the-editor.md", words(&["preferences"])),
@@ -1859,7 +1870,13 @@ impl Shell {
             return self.help.status();
         }
         match self.help.word(args) {
-            Ok(()) => self.help.status(),
+            Ok(()) => {
+                // (A chapter opened is one to look at: its tab comes in front.)
+                if args.first().map(String::as_str) == Some("open") {
+                    self.show_tab(Tab::Help);
+                }
+                self.help.status()
+            }
             Err(e) => format!("failed: {e}"),
         }
     }
@@ -4115,7 +4132,7 @@ impl Viewer<'_> {
             ui.weak("No project is open.");
             return;
         }
-        ui.add(egui::TextEdit::singleline(self.filter).hint_text("Filter").desired_width(f32::INFINITY));
+        ui.add(egui::TextEdit::singleline(self.filter).hint_text("Filter").desired_width(f32::INFINITY)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Filter the project"));
         // Where ready-made assets come from, above the project's own: the Library tab.
         let lib = ui.add_sized([ui.available_width(), ui.spacing().interact_size.y], egui::Button::new("From the library…"));
         lib.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "From the library…"));
@@ -4128,29 +4145,43 @@ impl Viewer<'_> {
         let fits = |kind: RefKind, id: &str, name: &str| {
             f.is_empty() || id.to_lowercase().contains(&f) || name.to_lowercase().contains(&f) || meta.of(kind, id).is_some_and(|m| m.folder.to_lowercase().contains(&f) || m.tags.iter().any(|t| t.to_lowercase().contains(&f)))
         };
-        egui::CollapsingHeader::new("Game").default_open(true).show(ui, |ui| {
-            if f.is_empty() && ui.selectable_label(false, "Overview").clicked() {
-                self.asks.push(Ask::Open(Tab::Overview));
-            }
-            // The settings' pages (what is typed also finds a page by a setting's name).
-            for (page, about, fields) in editor_core::schema::PAGES {
-                let fits = f.is_empty() || page.to_lowercase().contains(&f) || about.to_lowercase().contains(&f) || fields.split_whitespace().any(|k| editor_core::schema::label(&format!("ProjectConfig.{}", k.trim_start_matches('~')), k.trim_start_matches('~')).to_lowercase().contains(&f));
-                if fits && ui.selectable_label(false, *page).on_hover_text(*about).clicked() {
-                    self.asks.push(Ask::Open(Tab::Settings(page)));
-                }
-            }
-            if (f.is_empty() || "generate art meshy".contains(&f)) && ui.selectable_label(false, "Generate art").on_hover_text("Icons, portraits, pictures and 3D models drawn by Meshy with your own account").clicked() {
-                self.asks.push(Ask::Open(Tab::Art));
-            }
-            if (f.is_empty() || "ai agents mcp".contains(&f)) && ui.selectable_label(false, "AI agents").on_hover_text("An AI assistant works in the project with you: the agent server and the set-up for its program").clicked() {
-                self.asks.push(Ask::Open(Tab::Agents));
-            }
-            if (f.is_empty() || "publishing export".contains(&f)) && ui.selectable_label(false, "Publishing").on_hover_text("The game exported to play without the editor: for Linux, Windows and macOS").clicked() {
-                self.asks.push(Ask::Open(Tab::Publish));
-            }
-        });
         // While something is typed, what fits is shown open and the rest is out of the way.
         let filtering = !f.is_empty();
+        let word = |words: &str| f.is_empty() || words.contains(&f);
+        // The settings' pages (what is typed also finds a page by a setting's name).
+        let pages: Vec<(&'static str, &'static str)> = editor_core::schema::PAGES
+            .iter()
+            .filter(|(page, about, fields)| f.is_empty() || page.to_lowercase().contains(&f) || about.to_lowercase().contains(&f) || fields.split_whitespace().any(|k| editor_core::schema::label(&format!("ProjectConfig.{}", k.trim_start_matches('~')), k.trim_start_matches('~')).to_lowercase().contains(&f)))
+            .map(|(page, about, _)| (*page, *about))
+            .collect();
+        let tabs: Vec<(&str, &str, Tab)> = [
+            ("generate art meshy", "Generate art", "Icons, portraits, pictures and 3D models drawn by Meshy with your own account", Tab::Art),
+            ("ai agents mcp", "AI agents", "An AI assistant works in the project with you: the agent server and the set-up for its program", Tab::Agents),
+            ("publishing export", "Publishing", "The game exported to play without the editor: for Linux, Windows and macOS", Tab::Publish),
+        ]
+        .into_iter()
+        .filter(|(words, ..)| word(words))
+        .map(|(_, label, about, tab)| (label, about, tab))
+        .collect();
+        // (Whether anything at all fits what is typed: said below when nothing does.)
+        let mut found_any = word("overview") || !pages.is_empty() || !tabs.is_empty();
+        if found_any {
+            egui::CollapsingHeader::new("Game").default_open(true).show(ui, |ui| {
+                if word("overview") && ui.selectable_label(false, "Overview").clicked() {
+                    self.asks.push(Ask::Open(Tab::Overview));
+                }
+                for (page, about) in pages {
+                    if ui.selectable_label(false, page).on_hover_text(about).clicked() {
+                        self.asks.push(Ask::Open(Tab::Settings(page)));
+                    }
+                }
+                for (label, about, tab) in tabs {
+                    if ui.selectable_label(false, label).on_hover_text(about).clicked() {
+                        self.asks.push(Ask::Open(tab));
+                    }
+                }
+            });
+        }
         let name_of = |kind: RefKind, id: &str| -> Option<String> {
             if kind == RefKind::Map {
                 self.ws.maps.iter().find(|m| *m == id).cloned()
@@ -4170,6 +4201,7 @@ impl Viewer<'_> {
             .filter(|(kind, id, name)| fits(*kind, id, name))
             .collect();
         if !favourites.is_empty() {
+            found_any = true;
             egui::CollapsingHeader::new(format!("Favourites ({})", favourites.len())).default_open(true).show(ui, |ui| {
                 for (kind, id, name) in &favourites {
                     self.browser_row(ui, *kind, id, name);
@@ -4189,18 +4221,21 @@ impl Viewer<'_> {
                 })
                 .filter(|(_, rows): &(RefKind, Vec<(String, String)>)| !filtering || !rows.is_empty())
                 .collect();
-            if filtering && found.is_empty() {
+            // (What else a group holds: the World view, the flags' page and the scripts.)
+            let (world_view, names, scripts) = (*group == "World" && word("world view"), *group == "Story" && word("flags and variables"), *group == "Story" && self.ws.script_names().iter().any(|(n, _)| word(&n.to_lowercase())));
+            if filtering && found.is_empty() && !world_view && !names && !scripts {
                 continue;
             }
+            found_any = true;
             // (A definition just made is shown: its group and kind open.)
             let reveal: Option<(RefKind, String)> = ui.ctx().data(|d| d.get_temp(egui::Id::unique("browser reveal"))).flatten();
             let revealed = reveal.as_ref().filter(|(k, _)| kinds.contains(k)).map(|(k, _)| *k);
             let group_header = egui::CollapsingHeader::new(*group).default_open(*group == "World").open((filtering || revealed.is_some()).then_some(true)).show(ui, |ui| {
-                if *group == "World" && !filtering && ui.selectable_label(false, "World view").on_hover_text("Every map and the ways between them").clicked() {
+                if world_view && ui.selectable_label(false, "World view").on_hover_text("Every map and the ways between them").clicked() {
                     self.asks.push(Ask::Open(Tab::World));
                 }
                 if *group == "Story" {
-                    if !filtering && ui.selectable_label(false, "Flags and variables").on_hover_text("What the game remembers: where each is set and read, a note, rename").clicked() {
+                    if names && ui.selectable_label(false, "Flags and variables").on_hover_text("What the game remembers: where each is set and read, a note, rename").clicked() {
                         self.asks.push(Ask::Open(Tab::Names));
                     }
                     self.browser_scripts(ui, &f);
@@ -4267,6 +4302,9 @@ impl Viewer<'_> {
                     crate::tourpanel::mark(ui, &name, group_header.header_response.rect);
                 }
             }
+        }
+        if !found_any {
+            ui.weak(format!("Nothing in the project matches \"{}\".", self.filter.trim()));
         }
         self.library_drop(ui);
     }
@@ -5310,7 +5348,7 @@ impl Viewer<'_> {
         }
         ui.horizontal(|ui| {
             ui.heading(plural(kind.label()));
-            ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Filter").desired_width(220.0));
+            ui.add(egui::TextEdit::singleline(&mut filter).hint_text("Filter").desired_width(220.0)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Filter the {}", lower(&plural(kind.label())))));
             if pictures {
                 ui.selectable_value(&mut view, 0, "Pictures");
             }
@@ -5548,11 +5586,14 @@ impl Viewer<'_> {
             }
         } else if let Some(rs) = self.rs {
             let order: Vec<String> = rows.iter().map(|(id, _)| id.clone()).collect();
+            // (A name several have doesn't say which one it is: those cards show their ids too.)
+            let mut named: std::collections::HashMap<&str, usize> = Default::default();
+            all.iter().for_each(|(_, name)| *named.entry(name.as_str()).or_default() += 1);
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 6.0);
                 for (id, name) in &rows {
                     let mark = marks.color(ui, kind, id);
-                    let r = crate::thumbs::card(ui, name, id, chosen.contains(id), mark, || self.thumbs.of(self.ws, rs, kind, id));
+                    let r = crate::thumbs::card_with_id(ui, name, id, named.get(name.as_str()).is_some_and(|n| *n > 1), chosen.contains(id), mark, || self.thumbs.of(self.ws, rs, kind, id));
                     // Ctrl+click chooses (several at once), Shift+click all from the one before; a plain click opens.
                     if r.clicked() && ui.input(|i| i.modifiers.command || i.modifiers.shift) {
                         let on = !chosen.contains(id);
@@ -5786,7 +5827,7 @@ impl Viewer<'_> {
             }
         });
         // What the 0.35 wizard also asked; each is a setting later (Hero & party, a map's size).
-        ui.checkbox(&mut h.new.basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character, a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
+        ui.checkbox(&mut h.new.basics, "Start with the basics from the asset library").on_hover_text("Ground to paint with (grass, dirt, water, cobblestone…), forest and rock scatter sets, a wall and a fence, a hero who is the player's character (a level 1 fighter), a few items and props, grass on the first map: Play works at once. Off: an empty project, everything of your own.");
         ui.checkbox(&mut h.new.creator, "Players make their own character").on_hover_text("A new game starts in the character creator: name, look, race, class, abilities. Off: the game starts with the hero as made here. (Hero & party, later)");
         ui.horizontal(|ui| {
             use rustpg_engine::project::SexChoice;
@@ -6489,6 +6530,56 @@ mod ui_tests {
         // The script's words and the command do the same.
         assert!(h.state_mut().nav_word(&["back".into()]).starts_with("3/4 at=names"));
         assert!(h.state_mut().run("view.back").unwrap().contains("World"));
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// What fits nothing is said instead of an empty heading, and the filter has a name (E9 and E3
+    /// of the editor's complete test).
+    #[test]
+    fn the_browsers_filter_says_when_nothing_fits() {
+        let base = std::env::temp_dir().join(format!("rustpg-filter-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        shell.run("defs.new item lantern").unwrap();
+        std::fs::create_dir_all(shell.ws.project.scripts_dir()).unwrap();
+        std::fs::write(shell.ws.project.scripts_dir().join("harbour.rhai"), "fn a() {}\n").unwrap();
+        shell.ws.refresh_refs();
+        let mut h = window(shell);
+        h.run();
+        let mut filter = |text: &str| {
+            h.state_mut().browser_filter = text.to_string();
+            h.run_steps(3);
+            let there = |label: &str| h.query_all_by_label(label).next().is_some();
+            (there("Game"), there("Story"), there("harbour.rhai"), h.query_all_by_label_contains("Nothing in the project matches").count())
+        };
+        assert_eq!(filter(""), (true, true, false, 0));
+        assert_eq!(filter("zzzz"), (false, false, false, 1));
+        assert_eq!(filter("harbour"), (false, true, true, 0), "a script alone keeps its group");
+        assert_eq!(filter("lanter").3, 0);
+        h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Filter the project");
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// F1 on each settings page: a part of the manual that is about it, never the top of a
+    /// chapter (E10 of the editor's complete test); `help open` brings the Help tab in front (E20).
+    #[test]
+    fn every_settings_page_has_its_help() {
+        let base = std::env::temp_dir().join(format!("rustpg-page-help-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let mut shell = changed(&base.join("game"));
+        for (page, ..) in editor_core::schema::PAGES {
+            shell.show_tab(Tab::Settings(page));
+            let (file, words) = shell.help_topic();
+            let words: Vec<&str> = words.iter().map(String::as_str).collect();
+            let (chapter, anchor) = editor_core::manual::topic(file, &words);
+            let (_, top) = editor_core::manual::topic(file, &[]);
+            assert!(!words.is_empty() && anchor != top, "{page}: the top of {file} ({chapter})");
+        }
+        shell.show_tab(Tab::Overview);
+        shell.help_word(&["open".into(), "01-getting-started.md".into()]);
+        assert_eq!(shell.dock.find_active_focused().map(|(_, t)| t.clone()), Some(Tab::Help));
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }

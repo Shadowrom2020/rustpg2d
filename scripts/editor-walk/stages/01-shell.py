@@ -15,11 +15,10 @@ def stage(t):
     s.do("wait 2")
     s.check("the example opens on its Overview", "status", has=["project=R(ust)PG_example", "focus=overview", "problems=0/0", "dirty=false"])
     s.shot("overview")
-    # The Project browser: its filter has no name, so it is clicked by place.
-    s.check("the browser's filter has no name a script can use", "clickon Filter", has="no control on screen is called")
-    s.do("click 150 89", "wait 0.5", "type potion", "wait 1")
+    s.do("clickon Filter the project", "wait 0.5", "type potion", "wait 1")
     s.check("the browser's filter narrows the tree", "labels potion", has=['"Potion of Healing (potion)"', '"brew_potion"'])
     s.shot("browser-filter")
+    s.check("the browser's filter finds a script and a page", ["press ctrl+a", "press backspace", "type main.rhai", "wait 1", "labels main.rhai", "press ctrl+a", "press backspace", "type flags and", "wait 1", "labels Flags"], has=['"main.rhai"', '"Flags and variables"'])
     s.do("press ctrl+a", "press backspace", "type zzzznothing", "wait 1")
     s.shot("browser-filter-nothing")
     s.do("press ctrl+a", "press backspace", "press Escape", "wait 0.5")
@@ -43,8 +42,8 @@ def stage(t):
     h = t.editor(t.example("history"), name="history")
     h.do("wait 1")
     h.check("a definition's tag is one step", ["meta.tag character elder walk_tag", "status"], has="history=1/0")
-    h.check("undo", ["edit.undo", "status"], has=["history=0/1", "Undid: Tag"])
-    h.check("redo", ["edit.redo", "status"], has=["history=1/0", "Redid: Tag"])
+    h.check("undo", ["edit.undo", "status"], has=["history=0/1", "Undid: Elder: tag"])
+    h.check("redo", ["edit.redo", "status"], has=["history=1/0", "Redid: Elder: tag"])
     h.check("Ctrl+Z / Ctrl+Y", ["press ctrl+z", "wait 0.5", "press ctrl+y", "wait 0.5", "status"], has="history=1/0")
     h.check("a delete marks the project changed", ["defs.delete item potion force", "wait 1", "status"], has=["history=2/0", "dirty=true"])
     h.check("the check finds what the delete broke", ["check.problems", "wait 1"], match=r"[1-9][0-9]* errors")
@@ -119,9 +118,8 @@ def stage(t):
                          ("names", "07-events.md"), ("publish", "14-publishing.md"), ("library", "11-asset-library.md"), ("art", "10-art-and-sound.md"),
                          ("agents", "13-ai-agents.md"), ("play", "02-the-editor.md"), ("problems", "16-troubleshooting.md"), ("history", "02-the-editor.md")]:
         f.check(f"F1 on the {tab} tab", [f"tab {tab}", "wait 1", "help topic"], has=f"chapter={chapter}")
-    # (What F1 finds on a settings page is in finding E-list of complete-test-editor.md.)
     f.check("F1 on the Game settings page", ["tab settings:game", "wait 1", "help topic"], has="at=the-games-settings")
-    f.check("F1 on the Rules settings page still opens the top of chapter 5 (finding)", ["tab settings:rules", "wait 1", "help topic"], has="at=5-definitions")
+    f.check("F1 on the Rules settings page", ["tab settings:rules", "wait 1", "help topic"], has=["chapter=09-", "at=rules-srd-521"])
     f.run()
 
     n = t.editor(t.example("leave"), name="leave")

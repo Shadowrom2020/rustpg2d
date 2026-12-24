@@ -267,26 +267,50 @@ impl Workspace {
     }
 
     /// Makes two transition zones each other's other side: `a` and `b` are (map, zone). Both
-    /// maps are opened when they aren't; each change is a step of its map.
+    /// maps are opened when they aren't; each change is a step of its map. The map being worked on
+    /// stays it, also when nothing could be linked (then neither map is changed).
     pub fn link_transitions(&mut self, a: (&str, &str), b: (&str, &str)) -> Result<(), String> {
         if a.0 == b.0 {
             return Err("a transition joins two different maps (on one map, a portal leads to a spawn zone)".into());
         }
         let back = self.doc.as_ref().map(|d| d.map.name.clone());
-        for (here, there) in [(a, b), (b, a)] {
-            self.open_map(here.0);
-            let Some(doc) = self.doc.as_mut().filter(|d| d.map.name == here.0) else { return Err(format!("{} can't be opened", here.0)) };
-            let before = crate::doc::Objects::of(&doc.map);
-            if !crate::mapops::set_target(&mut doc.map, here.1, there.0, there.1) {
-                return Err(format!("{} has no zone \"{}\"", here.0, here.1));
-            }
-            doc.record_objects(before, "link");
-        }
+        let linked = self.link_both(a, b);
         if let Some(back) = back {
             self.open_map(&back);
         }
+        linked?;
         self.begin_unnamed(&format!("Link {} and {}", a.0, b.0));
         self.stale = true;
         Ok(())
+    }
+
+    /// The work of `link_transitions`: both sides are looked for before either is changed.
+    /// Leaves the last map it opened as the one being worked on.
+    fn link_both(&mut self, a: (&str, &str), b: (&str, &str)) -> Result<(), String> {
+        for (map, zone) in [a, b] {
+            self.open_map(map);
+            let doc = self.doc.as_ref().filter(|d| d.map.name == map).ok_or_else(|| format!("{map} can't be opened"))?;
+            if !doc.map.zones.iter().any(|z| z.name == zone) {
+                return Err(format!("{map} has no zone \"{zone}\""));
+            }
+        }
+        for (here, there) in [(a, b), (b, a)] {
+            self.open_map(here.0);
+            let Some(doc) = self.doc.as_mut() else { continue };
+            let before = crate::doc::Objects::of(&doc.map);
+            crate::mapops::set_target(&mut doc.map, here.1, there.0, there.1);
+            doc.record_objects(before, "link");
+        }
+        Ok(())
+    }
+
+    /// Whether a transition drawn as the first of a pair can still get its other side: undone,
+    /// deleted or renamed, nothing waits any more. (Of a map that isn't open only that it is there
+    /// is asked: its zones changed with it open.)
+    pub fn transition_waits(&self, map: &str, zone: &str) -> bool {
+        match self.open_maps().into_iter().find(|d| d.map.name == map) {
+            Some(doc) => doc.map.zones.iter().any(|z| z.name == zone && matches!(z.kind, ZoneKind::Transition { .. })),
+            None => self.maps.iter().any(|m| m == map),
+        }
     }
 }

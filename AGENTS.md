@@ -2,7 +2,8 @@
 
 Guidelines for anyone (people and coding agents) working on R(ust)PG: a Rust isometric RPG
 engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/studio`, the
-binary `rustpg-editor`, over `crates/editor-core`).
+binary `rustpg-editor`, over `crates/editor-core`; the asset library, packs and exports are
+`crates/content`).
 
 ## Branching concept
 
@@ -157,7 +158,7 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), Windows editor + game (MinGW-w64) | release PRs, manual runs |
 | *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), the smoke run of the AppImage's game and editor under Xvfb (`scripts/ci/package-smoke.sh`, as on macOS below; plus the editor's home screen, the starter pack and the downloads' contents), downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
 | *Windows* | clippy and tests on `windows-latest` (MSVC; the runner has no Vulkan device, so the tests that draw are skipped) | release PRs, manual runs |
-| *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
+| *macOS* | clippy for editor and game, the tests of the engine and of `crates/content` (export, signing) on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
 | *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then `scripts/ci/package-smoke.sh` on its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
 

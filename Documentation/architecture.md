@@ -101,7 +101,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
    (`-i winit`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
 2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
    and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
-   `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
+   `play.rs`, `mapview/`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
 3. The shaders: `RUSTPG_GPU_TESTS=1 cargo test --workspace` on a graphics card and on lavapipe
    (CLAUDE.md, *Checks that draw*): every material is made by the engine's headless test, the map
    view's and the editor's kept pictures; a refused shader fails them with naga's message. Fix the
@@ -1359,7 +1359,7 @@ fight's tiles and path, the pointer's marks, quest markers, bars over heads, are
 `decks::raised_light`; the camera's target by the hero's deck. The pointer finds the top it sees
 (`Decks::seen_at`: the ground point whose raised top is under the screen point, a few steps along a
 ramp or an arch; the nearest wins), in the game (`mouse_world_at`, `seen_on_screen`) and in the
-editor's map view (`scene.rs`'s `decks`, `mapview.rs`). Walking onto a deck over water needs its
+editor's map view (`scene.rs`'s `decks`, `mapview/input.rs`). Walking onto a deck over water needs its
 tiles *Walkable* (`CollisionOverride`); Problems warns (`problems.rs`, `deck_problems`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
 at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by night; a map whose sun
 stands still (`MapLighting.fixed_sun`) and maps inside have the fixed sun (`FIXED_SUN`: compass 257°,
@@ -2431,7 +2431,7 @@ project, the layouts and the older pages' words are `impl Shell` blocks in files
 definition's tab are `impl Viewer` blocks in theirs (`browser.rs`, `overview.rs`, `homepage.rs`, `problemspage.rs`, `historypage.rs`,
 `kindpage.rs`, `settingspage.rs`, `definitionpage.rs`): they draw with nearly everything `Viewer` lends.
 
-**Maps in the editor.** A map's tab is a `MapView` (`mapview.rs`: its camera, tool and selection;
+**Maps in the editor.** A map's tab is a `MapView` (the folder `mapview/`: its camera, tool and selection;
 two tabs of two maps each have their own); the map pressed on becomes the workspace's `doc`, the one
 commands and agents act on (`Workspace::open_map`). The view draws the map with the engine's
 renderer into a `gfx::Screen` of the tab's size in pixels, inside `with_screen` (`scene.rs`: the
@@ -3664,13 +3664,21 @@ them; making them private to `loading.rs` needs new functions there, not a move.
 
 | File (lines, without tests) | Split |
 |---|---|
-| `studio/src/mapview.rs` (4,452) | `mapview/input.rs` (`input_frame`, 563 lines, `keys`), `draw.rs` (`draw_map`, 527), `inspector.rs` (476), `panels.rs`, `along.rs` |
+| `studio/src/mapview.rs` (4,452), done | `mapview/input.rs` (`input_frame`, 563 lines, `keys`), `draw.rs` (`draw_map`, 527), `inspector.rs` (476), `panels.rs`, `along.rs` |
 | `engine/src/defs.rs` (4,051) | `defs/items.rs`, `props.rs`, `characters.rs`, `models.rs`, `shops.rs`, `database.rs`; `pub use` keeps the paths |
 | `render/scene3d.rs` (3,604) | after A14: `capture.rs` (what is asked), `finish.rs` (`finish` alone is 596 lines), `cover.rs` |
 | `runtime/turns/mod.rs` (3,492) | `who.rs` (the `who_*` functions, most of which A4 removes), `begin.rs` (starting and joining), `attack.rs`, `downed.rs`, `command.rs` (`turn_command`) |
 | `runtime/creator.rs` (2,931, no unit tests) | `creator/pages.rs` (what a page offers), `rules.rs` (points, picks, increases), `draw.rs`; the rules then get unit tests |
 | `render/water.rs` (2,295) | the field's making (`Grid`, `Made`, `Sampling`) apart from its drawing |
 | `studio/src/form.rs` (2,215) | the pickers and the combo of variants apart from the rows |
+
+*`mapview.rs` done (2026-12-25),* the other rows are open. Every line moved as it was, blocks of `impl MapView`: `studio/src/mapview.rs` (5,693 lines,
+4,470 without tests) is the folder `mapview/` (5,899 and 4,616): `mod.rs` (888 lines, 696 without tests: the struct, `Tool`, `Drag`, `Ask`, `Parts`, `show`, the
+camera, what is under a point), `draw.rs` (937, 868), `input.rs` (906, 785: `input_frame`, `keys`, the right button's menu), `inspector.rs` (949, 667),
+`outliner.rs` (514, 353), `panels.rs` (444, 293), `along.rs` (392, 217), `bar.rs` (316, 253), `press.rs` (247: what a press places, builds or paints),
+`acts.rs` (306, 237: `act`, turning, *Try it*). The tests moved with their code; the kept picture's, `the_canvas_draws_the_house_as_the_kept_picture`,
+stays in `mapview::ui_tests`. Its two longest functions, `input_frame` and `draw_map`, are as long as before: taking them apart is no move. No other
+file of the editor is over 2,500 lines without tests except `shell.rs` (A13), and `form.rs` (2,811, 2,179) waits for its own row.
 
 **A17. `Game` has 182 fields, `WorldState` 125, `RtEntity` 74.**
 *What:* flat lists in which a system's state is several neighbours. `Game` holds a few system structs already (`skills`, `ui`,

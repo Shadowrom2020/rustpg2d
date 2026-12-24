@@ -208,6 +208,28 @@ fn a_members_conditions_and_temporary_hit_points_are_kept() {
     assert!(until(&mut game, 600, |g| !fen_said(g).contains(":temp=") && fen_effects(g).contains("exhaustion1") && !g.fading()), "after a long rest: {} {}", fen_said(&game), fen_effects(&game));
 }
 
+/// Who joins the party brings the conditions it is in along: they stand on the character itself while it is no member, in
+/// its record alone while it is one (0.45). Who leaves on its own map is made anew there, without them.
+#[test]
+fn conditions_come_along_with_who_joins() {
+    if !crate::common::start("party_state::conditions_come_along_with_who_joins", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_state_leaves");
+    let mut game = room(&tmp, false);
+    game.console_command(r#"apply_condition("fen", "poisoned", 600)"#);
+    assert!(until(&mut game, 60, |g| fen_effects(g).contains("poisoned")), "poisoned as a member: {}", game.status());
+    game.console_command(r#"leave_party("fen")"#);
+    assert!(until(&mut game, 60, |g| g.world.companions.is_empty()), "he left: {}", game.status());
+    assert_eq!(fen_effects(&game), "", "made anew: {}", game.status());
+    game.console_command(r#"apply_condition("fen", "poisoned", 600)"#);
+    assert!(until(&mut game, 60, |g| fen_effects(g).contains("poisoned")), "poisoned as no member: {}", game.status());
+    game.console_command(r#"join_party("fen")"#);
+    assert!(until(&mut game, 60, |g| !g.world.companions.is_empty()), "he is back: {}", game.status());
+    assert!(fen_effects(&game).contains("poisoned"), "still poisoned after joining: {}", field(&game, "effects"));
+    assert_eq!(fen(&game).sheet.effects.len(), 1, "once, in his record: {:?}", fen(&game).sheet.effects);
+}
+
 /// With food and water counting, Fenwick's day ends on its own: without eating and drinking he goes hungry and thirsty
 /// (a level of exhaustion), eats a ration from his own bag (the hero's stays) and the sheet shows his.
 #[test]

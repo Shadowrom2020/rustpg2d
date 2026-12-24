@@ -157,7 +157,7 @@ impl Game {
         // through the zoom levels; the cartouche and the compass may lie over blank corners).
         let zoom = crate::mapdraw::opening_zoom(mw, mh, v.w, v.h, INK_MARGIN, MIN_OPEN_ZOOM, MAX_OPEN_ZOOM);
         self.reveal_fog();
-        let center = self.player.pos / self.ts();
+        let center = self.player().pos / self.ts();
         let wm = &mut self.worldmap;
         wm.open = true;
         wm.redraw = true;
@@ -320,7 +320,7 @@ impl Game {
             self.zoom_map(-1);
         }
         if input::act_pressed(Act::MapCenter) || (click && button_rect(Button::Center).contains(m)) {
-            self.worldmap.center = self.player.pos / self.ts();
+            self.worldmap.center = self.player().pos / self.ts();
         }
         // Keyboard scrolling.
         let mut dir = Vec2::ZERO;

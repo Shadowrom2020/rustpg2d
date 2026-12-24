@@ -86,7 +86,7 @@ impl Game {
             // (A member walked alone: named, 0.44.)
             let (tool, what) = (&g.tool, what.to_lowercase());
             let line = match who {
-                super::turns::Who::Player => format!("You need a {tool} for the {what}."),
+                super::who::Who::HERO => format!("You need a {tool} for the {what}."),
                 w => format!("{} needs a {tool} for the {what}.", self.who_name(w)),
             };
             self.ui.toast(line);
@@ -136,7 +136,7 @@ impl Game {
         };
         let Some(model) = look.map(|a| self.look(&a).model) else { return };
         let Some(len) = self.assets.models.cycle_seconds(&model, clip) else { return };
-        let who = by.map_or(super::turns::Who::Player, super::turns::Who::Npc);
+        let who = by.map_or(super::who::Who::HERO, super::who::Who::of);
         let item = self.tool_of_kind(who, kind).unwrap_or_default();
         self.stroke = Some(Stroke { clip, by, item, t: 0.0, len });
     }
@@ -164,7 +164,7 @@ impl Game {
         // The stroke plays to its end; walking off ends it.
         let moving = match self.stroke.as_ref().and_then(|s| s.by) {
             Some(uid) => self.loaded.entities.iter().any(|e| e.uid == uid && e.body.moving),
-            None => self.player.moving,
+            None => self.player().moving,
         };
         if let Some(s) = &mut self.stroke {
             s.t += dt;

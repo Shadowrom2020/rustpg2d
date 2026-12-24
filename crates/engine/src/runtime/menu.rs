@@ -1179,7 +1179,7 @@ impl Game {
         if let crate::menus::TitleBackground::Map { at, hour, .. } = &t.background {
             if let Some((x, y)) = at {
                 let ts = self.assets.tile_size;
-                self.player.pos = vec2((x + 0.5) * ts, (y + 0.5) * ts);
+                self.player_mut().pos = vec2((x + 0.5) * ts, (y + 0.5) * ts);
             }
             if let Some(h) = hour {
                 self.world.hour = *h;

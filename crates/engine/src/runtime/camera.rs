@@ -46,7 +46,7 @@ impl Game {
         }
         // (At the bottom of a chasm halfway down to the hero: the hero drawn down there and the
         // chasm's opening both in view, however deep it is.)
-        vec2(self.player.pos.x, self.player.pos.y - 8.0) + crate::decks::lift(-self.chasm_sink(super::turns::Who::Player) / 2.0)
+        vec2(self.player().pos.x, self.player().pos.y - 8.0) + crate::decks::lift(-self.chasm_sink(super::who::Who::HERO) / 2.0)
     }
 
     fn aim_point(&self, aim: Aim) -> Vec2 {

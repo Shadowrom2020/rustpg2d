@@ -3,6 +3,7 @@
 use std::collections::VecDeque;
 
 use super::{Action, Cond, Condition, VarOp};
+use crate::character::Who;
 use crate::state::WorldState;
 
 /// Context an action runs in.
@@ -17,28 +18,14 @@ pub struct ActionCtx {
     /// picked a lock, used an item. Its conditions (*Has item*, *Knows spell*, *Has class*…), *Give item*, *Take item*,
     /// *Heal player*, an *Ability check*, `{speaker}` and the scripts' `has_item()`… mean that one; an event nobody in
     /// particular set off (a timer, a map's start, a quest step) reads the hero, and rolls its checks by the leader.
-    pub subject: Subject,
+    /// `None`: nobody in particular; the hero who set it off himself rolls his own checks.
+    pub subject: Option<Who>,
 }
 
-/// Who set an event off ([`ActionCtx::subject`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Subject {
-    /// Nobody in particular (a timer, a map's start, a quest step, the console): the hero is read, the leader rolls.
-    #[default]
-    Nobody,
-    /// The hero.
-    Hero,
-    /// A party member (its runtime entity uid).
-    Member(u32),
-}
-
-impl Subject {
-    /// The party member who set the event off, if one did.
-    pub fn member(self) -> Option<u32> {
-        match self {
-            Subject::Member(uid) => Some(uid),
-            _ => None,
-        }
+impl ActionCtx {
+    /// The party member who set the event off, if one did (its runtime uid).
+    pub fn member(&self) -> Option<u32> {
+        self.subject.and_then(Who::npc)
     }
 }
 
@@ -76,7 +63,7 @@ pub trait ActionHost {
     /// *Give item* of an event: into the bag of whoever set it off ([`ActionCtx::subject`]: a member's, else the hero's
     /// inventory). The game says what an item used gave in one line ("You unpack the Scholar's Pack: 7 items.").
     fn give_event_item(&mut self, ctx: &ActionCtx, item: &str, count: u32) {
-        match ctx.subject.member() {
+        match ctx.member() {
             Some(m) => self.give_to_member(m, item, count),
             None => {
                 let lost = self.world().give_item(item, count);
@@ -106,7 +93,7 @@ pub trait ActionHost {
         let w = self.world();
         let rec = match ctx.subject {
             _ if save => w.check(what, dc, mode, true),
-            Subject::Hero => w.check(what, dc, mode, false),
+            Some(Who::HERO) => w.check(what, dc, mode, false),
             _ => w.lead_check(what, dc, mode),
         };
         rec.is_some_and(|r| r.success == Some(true))
@@ -221,7 +208,7 @@ impl ActionRunner {
                     w.set_var(name, v);
                 }
                 Action::GiveItem { item, count } => host.give_event_item(&ctx, item, *count),
-                Action::TakeItem { item, count } => match ctx.subject.member() {
+                Action::TakeItem { item, count } => match ctx.member() {
                     Some(m) => host.take_from_member(m, item, *count),
                     None => {
                         host.world().take_item(item, *count);
@@ -249,7 +236,7 @@ pub fn conditions_met(host: &mut dyn ActionHost, conds: &[Condition], ctx: &Acti
         Cond::Pose { target, pose } => (host.pose(target, ctx) == *pose) != c.negate,
         Cond::FactionStanding { faction, op, value } => op.apply(host.standing(faction) as i64, *value) != c.negate,
         // (Set off by a party member: what it carries, knows and is, 0.44.)
-        cond => match ctx.subject.member().and_then(|m| host.member_condition(m, cond)) {
+        cond => match ctx.member().and_then(|m| host.member_condition(m, cond)) {
             Some(holds) => holds != c.negate,
             None => c.eval(host.world(), &mut |_| false),
         },
@@ -528,7 +515,7 @@ mod tests {
                 otherwise: vec![],
             },
         ];
-        r.push(&acts, &ActionCtx { subject: Subject::Member(7), ..Default::default() });
+        r.push(&acts, &ActionCtx { subject: Some(Who::of(7)), ..Default::default() });
         r.update(&mut host, 0.0);
         assert_eq!(host.bag.get("torch"), Some(&2));
         assert_eq!(host.inner.world.item_count("torch"), 0, "the hero got nothing");

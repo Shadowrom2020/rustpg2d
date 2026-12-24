@@ -5,7 +5,7 @@
 //! Spells tab, the action bar's Cast, `cast_spell`). Casting in a fight and the parts' effects are
 //! `turns/casting.rs`.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::classes::{CasterKind, ClassDef, Spellcasting};
 use crate::skills::SpellDef;
@@ -19,25 +19,22 @@ impl Game {
 
     /// A combatant's class level (the hero's level; a party member's).
     pub(super) fn who_class_level(&self, who: Who) -> u32 {
-        match who {
-            Who::Player => self.world.player_level(),
-            Who::Npc(uid) => self.member_class(uid).map_or(1, |m| m.1),
+        match who.npc() {
+            None => self.world.player_level(),
+            Some(uid) => self.member_class(uid).map_or(1, |m| m.1),
         }
     }
 
     /// A monster's own spellcasting (its stat block's), when it has no class to cast with.
     pub(super) fn monster_casting(&self, who: Who) -> Option<crate::srd::StatSpellcasting> {
-        if who == Who::Player || self.spellcasting(who).is_some() {
+        if who == Who::HERO || self.spellcasting(who).is_some() {
             return None;
         }
         self.who_block(who)?.spellcasting
     }
 
     fn monster_key(&self, who: Who) -> Option<(String, u32)> {
-        match who {
-            Who::Npc(uid) => Some((self.loaded.map.name.clone(), uid)),
-            Who::Player => None,
-        }
+        who.npc().map(|uid| (self.loaded.map.name.clone(), uid))
     }
 
     /// A monster's spells it can cast now: (spell, slot level; an innate one at its level).
@@ -134,9 +131,9 @@ impl Game {
     }
 
     fn caster_abilities(&self, who: Who) -> crate::srd::Abilities {
-        match who {
-            Who::Player => self.world.abilities,
-            Who::Npc(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
+        match who.npc() {
+            None => self.world.abilities,
+            Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
         }
     }
 
@@ -307,9 +304,9 @@ impl Game {
     /// The spells a caster knows: its cantrips, known spells, a wizard's spellbook (the hero's
     /// learned ones; a party member's).
     pub(super) fn known_of(&self, who: Who) -> Vec<String> {
-        let mut v: Vec<String> = match who {
-            Who::Player => self.world.spells.iter().cloned().collect(),
-            Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].spells.clone()),
+        let mut v: Vec<String> = match who.npc() {
+            None => self.world.spells.iter().cloned().collect(),
+            Some(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].spells.clone()),
         };
         // (The cantrips its features' choices gave: Thaumaturge, Blessed Warrior.)
         for id in self.feature_spells(who) {
@@ -478,7 +475,7 @@ impl Game {
     /// allows (SRD 5.2.1, *Changing Your Prepared Spells*).
     pub(super) fn renew_prepare_swaps(&mut self, long: bool) {
         // (Several casting classes: the most any of them allows.)
-        let swaps: Vec<crate::classes::PrepareSwap> = self.casting_classes(Who::Player).iter().map(|x| x.1.swap).collect();
+        let swaps: Vec<crate::classes::PrepareSwap> = self.casting_classes(Who::HERO).iter().map(|x| x.1.swap).collect();
         if swaps.is_empty() {
             return;
         }
@@ -524,7 +521,7 @@ impl Game {
         }
         if back > 0 {
             self.pay_class_resource(who, &res);
-            let name = if who == Who::Player { String::new() } else { format!("{}: ", self.who_name(who)) };
+            let name = if who == Who::HERO { String::new() } else { format!("{}: ", self.who_name(who)) };
             self.ui.toast(format!("{name}{} +{back}", crate::lang::tr_ui("Spell slots back")));
         }
     }
@@ -532,7 +529,7 @@ impl Game {
     /// Autoplay `prepare SPELL` / `unprepare SPELL`: the hero prepares or takes off a spell as the
     /// Spells tab's P does; `ok` or why not.
     pub fn prepare_command(&mut self, cmd: &str, id: &str) -> String {
-        match self.set_prepared(Who::Player, id.trim(), cmd == "prepare") {
+        match self.set_prepared(Who::HERO, id.trim(), cmd == "prepare") {
             Ok(()) => "ok".into(),
             Err(e) => e.to_string(),
         }
@@ -574,7 +571,7 @@ impl Game {
             }
             // (Taking one off the list is a change of prepared spells: the hero's class allows
             // them after a long rest or at a level-up.)
-            if who == Who::Player {
+            if who == Who::HERO {
                 if self.world.prepare_swaps == 0 {
                     let one_at_level = self.hero_class().and_then(|c| c.spellcasting.as_ref()).is_some_and(|sc| sc.swap == crate::classes::PrepareSwap::OneAtLevelUp);
                     return Err(if one_at_level { "You can change a prepared spell when you gain a level" } else { "You can change your prepared spells after a long rest" });
@@ -591,9 +588,9 @@ impl Game {
 
     /// Adds spells to what a caster knows (level-up picks, a wizard copying a scroll).
     pub(super) fn add_known(&mut self, who: Who, ids: &[String]) {
-        match who {
-            Who::Player => self.world.spells.extend(ids.iter().cloned()),
-            Who::Npc(uid) => {
+        match who.npc() {
+            None => self.world.spells.extend(ids.iter().cloned()),
+            Some(uid) => {
                 if let Some(k) = self.member_save_index(uid) {
                     let s = &mut self.world.companions[k].spells;
                     for id in ids {
@@ -613,7 +610,7 @@ impl Game {
     /// has no slots for, or one past what it prepares is skipped (logged). Quietly: they are part of the character,
     /// nothing it learned.
     pub(super) fn give_defined_spells(&mut self, uid: u32, picks: &std::collections::BTreeMap<String, Vec<String>>) {
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         let ids: Vec<String> = picks.get("cantrips").into_iter().chain(picks.get("spells")).flatten().cloned().collect();
         let Some(k) = self.member_save_index(uid) else { return };
         if ids.is_empty() {
@@ -772,7 +769,7 @@ impl Game {
     pub(super) fn concentration_of(&self, who: Who) -> Option<String> {
         match self.sheet(who) {
             Some(s) => s.concentration.as_ref(),
-            None => self.skills.npc_concentration.get(&who.uid()?),
+            None => self.skills.npc_concentration.get(&who.uid()),
         }
         .map(|c| c.0.clone())
     }
@@ -783,14 +780,14 @@ impl Game {
         if self.sheet(who).is_some() {
             return self.sheet_mut(who)?.concentration.as_mut();
         }
-        self.skills.npc_concentration.get_mut(&who.uid()?)
+        self.skills.npc_concentration.get_mut(&who.uid())
     }
 
     /// Everyone who concentrates on a spell, the hero first.
     pub(super) fn concentrating(&self) -> Vec<Who> {
-        let hero = self.world.hero.concentration.as_ref().map(|_| Who::Player);
+        let hero = self.world.hero.concentration.as_ref().map(|_| Who::HERO);
         let members = self.world.companions.iter().filter(|c| c.sheet.concentration.is_some()).map(super::companions::member_uid);
-        hero.into_iter().chain(members.chain(self.skills.npc_concentration.keys().copied()).map(Who::Npc)).collect()
+        hero.into_iter().chain(members.chain(self.skills.npc_concentration.keys().copied()).map(Who::of)).collect()
     }
 
     /// Starts concentrating on a spell (the old one ends) for `seconds`.
@@ -799,8 +796,8 @@ impl Game {
         let on = (source.to_string(), seconds);
         if let Some(s) = self.sheet_mut(who) {
             s.concentration = Some(on);
-        } else if let Some(uid) = who.uid() {
-            self.skills.npc_concentration.insert(uid, on);
+        } else {
+            self.skills.npc_concentration.insert(who.uid(), on);
         }
     }
 
@@ -808,7 +805,7 @@ impl Game {
     pub(super) fn end_concentration(&mut self, who: Who) {
         let held = match self.sheet_mut(who) {
             Some(s) => s.concentration.take(),
-            None => who.uid().and_then(|uid| self.skills.npc_concentration.remove(&uid)),
+            None => self.skills.npc_concentration.remove(&who.uid()),
         };
         if let Some((source, _)) = held {
             self.end_spell_of(&source);
@@ -827,11 +824,11 @@ impl Game {
                 _ => None,
             })
         };
-        let mut falls: Vec<(Who, String)> = fall_of(&self.world.hero.effects).map(|f| (Who::Player, f)).into_iter().collect();
-        falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(&e.effects).map(|f| (Who::Npc(e.uid), f))));
+        let mut falls: Vec<(Who, String)> = fall_of(&self.world.hero.effects).map(|f| (Who::HERO, f)).into_iter().collect();
+        falls.extend(self.loaded.entities.iter().filter(|e| e.active).filter_map(|e| fall_of(self.effects_of(e)).map(|f| (e.who(), f))));
         crate::srd::conditions::remove_source(&mut self.world.hero.effects, source);
-        for e in &mut self.loaded.entities {
-            crate::srd::conditions::remove_source(&mut e.effects, source);
+        for effects in self.all_effects_mut() {
+            crate::srd::conditions::remove_source(effects, source);
         }
         for (w, dice) in falls {
             self.fall_down(w, &dice);
@@ -1007,10 +1004,10 @@ impl Game {
         let who = if target.is_empty() {
             caster
         } else if target.eq_ignore_ascii_case("player") {
-            Who::Player
+            Who::HERO
         } else {
             match self.entity_index(target, owner) {
-                Some(i) => Who::Npc(self.loaded.entities[i].uid),
+                Some(i) => self.loaded.entities[i].who(),
                 None => {
                     eprintln!("[game] Cast spell: no character '{target}' on this map");
                     return;
@@ -1071,7 +1068,7 @@ impl Game {
     /// `consumable` item; a book only teaches wizards); anyone else can't use it. Returns true
     /// when the item is used up.
     pub(super) fn read_scroll(&mut self, spell: &str, consumable: bool) -> bool {
-        self.read_scroll_by(Who::Player, spell, consumable)
+        self.read_scroll_by(Who::HERO, spell, consumable)
     }
 
     /// [`Self::read_scroll`] by `who`: the hero or a party member reading one from its own bag (0.44).
@@ -1133,19 +1130,19 @@ impl Game {
 
     /// `slots=1:2/3,2:0/2 pact=… prepared=[…] concentration=…` (status): the hero's.
     pub(super) fn spells_status(&self) -> String {
-        let (max, left) = (self.slot_max(Who::Player), self.slots_left(Who::Player));
+        let (max, left) = (self.slot_max(Who::HERO), self.slots_left(Who::HERO));
         let slots: Vec<String> = (0..9).filter(|k| max[*k] > 0).map(|k| format!("{}:{}/{}", k + 1, left[k], max[k])).collect();
         // (Pact Magic apart: its level, left / all.)
-        let pact = self.pact_apart(Who::Player).map_or("-".to_string(), |(l, n)| format!("{l}:{}/{n}", n.saturating_sub(self.world.hero.pact_spent)));
+        let pact = self.pact_apart(Who::HERO).map_or("-".to_string(), |(l, n)| format!("{l}:{}/{n}", n.saturating_sub(self.world.hero.pact_spent)));
         format!(
             "slots={} pact={pact} prepared={:?} prepare_max={} swaps={} concentration={} dc={} spell_attack={:+}",
             if slots.is_empty() { "-".to_string() } else { slots.join(",") },
-            self.prepared_of(Who::Player),
-            self.prepare_max(Who::Player),
+            self.prepared_of(Who::HERO),
+            self.prepare_max(Who::HERO),
             self.prepare_swaps(),
             self.world.hero.concentration.as_ref().map_or("-".to_string(), |c| format!("{}:{:.0}", c.0.split('@').next().unwrap_or(""), c.1)),
-            self.spell_dc(Who::Player),
-            self.spell_attack_bonus(Who::Player)
+            self.spell_dc(Who::HERO),
+            self.spell_attack_bonus(Who::HERO)
         )
     }
 

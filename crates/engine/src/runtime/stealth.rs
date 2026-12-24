@@ -48,16 +48,16 @@ impl Game {
     /// sneaks, when its passive Perception reaches the hero's Stealth roll; always within
     /// [`NEAR_NOTICE`] tiles or its blindsight, tremorsense or truesight.
     pub(super) fn notices_hero(&self, i: usize, sight: f32) -> bool {
-        self.notices_one(i, sight, super::turns::Who::Player)
+        self.notices_one(i, sight, super::who::Who::HERO)
     }
 
     /// [`Game::notices_hero`] for `who`: the hero, or the party member the keys walk (alone or leading the party: it
     /// sneaks as the hero does, by the light where it stands, 0.44).
-    pub(super) fn notices_one(&self, i: usize, sight: f32, who: super::turns::Who) -> bool {
+    pub(super) fn notices_one(&self, i: usize, sight: f32, who: super::who::Who) -> bool {
         let e = &self.loaded.entities[i];
         let me = match self.who_index(who) {
             Some(k) => &self.loaded.entities[k].body,
-            None => &self.player,
+            None => self.player(),
         };
         let ts = self.ts();
         let pos = e.body.pos;
@@ -74,7 +74,7 @@ impl Game {
         let mid = me.pos - vec2(0.0, me.hitbox.y / 2.0);
         let range = self.sight_on(sight, who);
         let in_sight = d <= range && (d <= range * 0.5 || self.line_clear(eye, mid));
-        if in_sight && (!self.sneaking() || self.passive_of(super::turns::Who::Npc(e.uid)) >= self.combat.sneak_roll) {
+        if in_sight && (!self.sneaking() || self.passive_of(e.who()) >= self.combat.sneak_roll) {
             return true;
         }
         d <= self.sense_tiles(i).min(sight) * ts
@@ -121,24 +121,24 @@ impl Game {
     /// How far (pixels) an enemy with `sight` tiles of sight notices the player: less in the
     /// dark, never under [`NEAR_NOTICE`] tiles (sneaking adds the Stealth roll: [`Game::notices_hero`]).
     pub(super) fn player_sight(&self, sight: f32) -> f32 {
-        self.sight_on(sight, super::turns::Who::Player)
+        self.sight_on(sight, super::who::Who::HERO)
     }
 
     /// [`Game::player_sight`] of the one the keys walk (a member walked alone or leading, else the hero).
     pub(super) fn walked_sight(&self, sight: f32) -> f32 {
         match self.walked() {
-            Some(i) => self.sight_on(sight, super::turns::Who::Npc(self.loaded.entities[i].uid)),
+            Some(i) => self.sight_on(sight, self.loaded.entities[i].who()),
             None => self.player_sight(sight),
         }
     }
 
     /// How far (pixels) an enemy with `sight` tiles of sight notices `who`: by the light where it stands, 0 while it is
     /// invisible (only noticed up close).
-    fn sight_on(&self, sight: f32, who: super::turns::Who) -> f32 {
+    fn sight_on(&self, sight: f32, who: super::who::Who) -> f32 {
         if crate::srd::conditions::has(self.who_conditions(who), crate::srd::Condition::Invisible) {
             return 0.0;
         }
-        let feet = self.who_index(who).map_or(self.player.pos, |k| self.loaded.entities[k].body.pos);
+        let feet = self.who_index(who).map_or(self.player().pos, |k| self.loaded.entities[k].body.pos);
         let light = DARK_SIGHT + (1.0 - DARK_SIGHT) * self.light_at_feet(feet);
         (sight * light).max(NEAR_NOTICE.min(sight)) * self.ts()
     }
@@ -146,7 +146,7 @@ impl Game {
     /// How far (tiles) character `i` notices the hero whatever the light, sneaking or
     /// invisibility: its blindsight, tremorsense or truesight (a bat's 60 ft. = 12 tiles).
     pub(super) fn sense_tiles(&self, i: usize) -> f32 {
-        let who = super::turns::Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         let feet = [crate::srd::conditions::Sense::Blindsight, crate::srd::conditions::Sense::Tremorsense, crate::srd::conditions::Sense::Truesight].into_iter().map(|s| self.sense_of(who, s)).max().unwrap_or(0);
         if feet == u32::MAX {
             f32::MAX

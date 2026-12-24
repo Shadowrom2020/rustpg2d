@@ -219,11 +219,11 @@ impl Game {
             return None;
         }
         let ts = self.ts();
-        let hero = crate::grid::feet_tile(self.player.pos, ts);
+        let hero = crate::grid::feet_tile(self.player().pos, ts);
         let free = |p: (i32, i32)| {
             p != hero && !self.tile_blocks_npc(p.0, p.1) && !self.prop_blocks(p.0, p.1) && !self.loaded.entities.iter().any(|e| e.active && !e.gone && crate::grid::feet_tile(e.body.pos, ts) == p)
         };
-        let (fx, fy) = self.player.facing.dir();
+        let (fx, fy) = self.player().facing.dir();
         let front = (hero.0 + fx as i32, hero.1 + fy as i32);
         let ring = |r: i32| (-r..=r).flat_map(move |dy| (-r..=r).map(move |dx| (dx, dy))).filter(move |(dx, dy)| dx.abs().max(dy.abs()) == r);
         let tile = std::iter::once(front).chain((1..=3).flat_map(ring).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy))).find(|p| free(*p))?;

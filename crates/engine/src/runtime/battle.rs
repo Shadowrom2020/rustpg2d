@@ -15,9 +15,7 @@ pub(super) const HOLD: f32 = 4.0;
 
 #[derive(Default)]
 pub(super) struct Battle {
-    /// Seconds the player stays in combat.
-    pub player_t: f32,
-    /// Seconds the battle music stays on: like `player_t`, but only for enemies (a swing at
+    /// Seconds the battle music stays on: like the hero's `combat_t`, but only for enemies (a swing at
     /// nothing in town draws the sword, it doesn't start the battle music).
     pub threat_t: f32,
     /// The music outside combat: the map's track, or one a *Play music* action chose.
@@ -50,14 +48,14 @@ impl Game {
             self.battle.won = 0;
         }
         self.battle.threatened = threat;
-        let me = self.game_over.is_none() && (threat || self.combat.strike > 0.0);
-        self.battle.player_t = if threat || me { HOLD } else { (self.battle.player_t - dt).max(0.0) };
+        let me = self.game_over.is_none() && (threat || self.loaded.entities.hero.strike > 0.0);
+        self.loaded.entities.hero.combat_t = if threat || me { HOLD } else { (self.loaded.entities.hero.combat_t - dt).max(0.0) };
         self.battle.threat_t = if threat { HOLD } else { (self.battle.threat_t - dt).max(0.0) };
         self.update_battle_music(dt);
     }
 
     pub(super) fn player_in_combat(&self) -> bool {
-        self.battle.player_t > 0.0
+        self.loaded.entities.hero.combat_t > 0.0
     }
 
     pub(super) fn npc_in_combat(&self, i: usize) -> bool {
@@ -97,7 +95,7 @@ impl Game {
     /// `battle=` for `status`: the player's combat (`on:SECS` / `off`) and the characters in it.
     pub(super) fn battle_status(&self) -> String {
         let who: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.combat_t > 0.0).map(|e| if e.name.is_empty() { e.def.clone() } else { e.name.clone() }).collect();
-        let me = if self.player_in_combat() { format!("on:{:.1}", self.battle.player_t) } else { "off".into() };
+        let me = if self.player_in_combat() { format!("on:{:.1}", self.loaded.entities.hero.combat_t) } else { "off".into() };
         format!("{me}[{}]", who.join(","))
     }
 }

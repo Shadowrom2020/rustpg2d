@@ -269,7 +269,7 @@ impl Game {
     /// map has no such zone), facing the party.
     fn place_road_foes(&mut self, group: &[String], zone: &str) {
         let ts = self.ts();
-        let hero = crate::grid::feet_tile(self.player.pos, ts);
+        let hero = crate::grid::feet_tile(self.player().pos, ts);
         let mut tiles: Vec<(i32, i32)> = match self.loaded.map.zones.iter().find(|z| z.name == zone) {
             Some(z) => (z.y..z.y + z.h).flat_map(|y| (z.x..z.x + z.w).map(move |x| (x as i32, y as i32))).filter(|&(x, y)| z.has_tile(x, y)).collect(),
             None => {

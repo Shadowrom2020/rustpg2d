@@ -74,7 +74,7 @@ impl Game {
     /// senses text's), a spell on a character.
     pub(in crate::runtime) fn darkvision_of(&self, who: Who) -> u32 {
         let own = match who {
-            Who::Player if self.world.hero.shape.is_none() => self.darkvision_ft(),
+            Who::HERO if self.world.hero.shape.is_none() => self.darkvision_ft(),
             w => self.who_block(w).map_or(0, |b| b.darkvision_ft.max(sense_ft(&b.senses, "darkvision"))),
         };
         own.max(self.sense_of(who, Sense::Darkvision))
@@ -86,7 +86,7 @@ impl Game {
         let wide = |feet: u32| if feet == 0 { u32::MAX } else { feet };
         let spells = conditions::buffs(self.who_conditions(who)).filter_map(|b| if let conditions::Buff::Sense { sense: s, feet } = b { (*s == sense).then(|| wide(*feet)) } else { None }).max().unwrap_or(0);
         let own = match who {
-            Who::Player if self.world.hero.shape.is_none() => {
+            Who::HERO if self.world.hero.shape.is_none() => {
                 let traits = self.hero_traits().map_or(0, |t| t.senses.iter().filter(|(s, _)| *s == sense).map(|(_, f)| wide(*f)).max().unwrap_or(0));
                 // (And the game's creator's own for the hero, written as a stat block writes them.)
                 let own = &self.world.hero_own.senses;
@@ -171,7 +171,7 @@ impl Game {
     /// faded, with a question mark, and isn't outlined): seen through the eyes of the party member whose turn the
     /// player plays, else the hero's ([`Game::acting`]).
     pub(in crate::runtime) fn unseen_foe(&self, uid: u32) -> bool {
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side != super::Side::Party && !f.out) && !self.can_see(self.acting(), who)
     }
 

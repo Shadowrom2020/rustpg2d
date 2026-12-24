@@ -20,7 +20,8 @@
 
 use gfx::prelude::*;
 
-use super::turns::{Side, Who};
+use super::turns::Side;
+use super::who::Who;
 use super::Game;
 use crate::grid::feet_tile;
 use crate::path::TilePos;
@@ -65,10 +66,7 @@ impl Game {
             if !effect.wall {
                 return t;
             }
-            let f = match caster {
-                Who::Player => self.player.facing,
-                w => self.who_index(w).map_or(self.player.facing, |i| self.loaded.entities[i].body.facing),
-            };
+            let f = self.body(caster).unwrap_or(self.player()).facing;
             let (dx, dy) = f.dir();
             (t.0 + dx.round() as i32 * 2, t.1 + dy.round() as i32 * 2)
         });
@@ -307,7 +305,7 @@ impl Game {
     fn wall_tiles(&self, caster: Who, at: TilePos, len: i32) -> Vec<TilePos> {
         self.wall_line(caster, at, len)
             .into_iter()
-            .filter(|t| self.who_at(*t).is_none() && feet_tile(self.player.pos, self.ts()) != *t && !self.tile_solid(t.0, t.1))
+            .filter(|t| self.who_at(*t).is_none() && feet_tile(self.player().pos, self.ts()) != *t && !self.tile_solid(t.0, t.1))
             .collect()
     }
 
@@ -338,7 +336,7 @@ impl Game {
         }
         let side = |w: Who| match &self.fight {
             Some(c) => c.fighter(w).map(|f| f.side),
-            None => Some(if w == Who::Player || self.who_index(w).is_some_and(|i| self.loaded.entities[i].companion.is_some()) { Side::Party } else { Side::Enemy }),
+            None => Some(if self.in_party(w) { Side::Party } else { Side::Enemy }),
         };
         side(who) != side(a.caster)
     }
@@ -480,8 +478,8 @@ impl Game {
             self.areas_move(w);
         }
         for k in due {
-            let mut inside: Vec<Who> = vec![Who::Player];
-            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0).map(|e| Who::Npc(e.uid)));
+            let mut inside: Vec<Who> = vec![Who::HERO];
+            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0).map(|e| e.who()));
             let tiles = self.area_now(k);
             for w in inside {
                 if k < self.areas.len() && tiles.contains(&self.who_tile(w)) && self.area_touches(k, w) {

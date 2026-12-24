@@ -16,6 +16,7 @@ use super::input::{self, Act};
 use super::skin;
 use super::text::{self, draw_plain, fit_plain, fit_size, measure_plain};
 use super::ui::{PAD, TITLE_H};
+use super::who::Who;
 use super::Game;
 use crate::fonts::Role;
 use crate::formation::{self as form, Slot};
@@ -134,17 +135,17 @@ impl Game {
     }
 
     /// Who the window shows, in the party's order (the leader first, the hero unless it leads, the members who walk
-    /// with the party as they joined), at most [`form::MOST`]: `None` = the hero, else an entity index.
-    fn formwin_members(&self) -> Vec<Option<usize>> {
-        let lead = self.leader_uid().and_then(|uid| self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some()));
-        let mut out = self.party_order_led(lead);
+    /// with the party as they joined), at most [`form::MOST`].
+    fn formwin_members(&self) -> Vec<Who> {
+        let lead = self.leader_uid().filter(|uid| self.loaded.entities.iter().any(|e| e.uid == *uid && e.active && e.companion.is_some()));
+        let mut out = self.party_order_led(lead.map_or(Who::HERO, Who::of));
         out.truncate(form::MOST);
         out
     }
 
     /// A member's name as the window says it.
-    fn formwin_name(&self, who: Option<usize>) -> String {
-        match who {
+    fn formwin_name(&self, who: Who) -> String {
+        match self.who_index(who) {
             Some(i) => self.display_name(i),
             None if self.world.player_name.trim().is_empty() => tr_ui("Hero").into_owned(),
             None => self.world.player_name.trim().to_string(),
@@ -271,9 +272,9 @@ impl Game {
         self.form_win.as_ref()?;
         let hero = name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero");
         let members = self.formwin_members();
-        let k = members.iter().position(|who| match who {
+        let k = members.iter().position(|who| match self.who_index(*who) {
             None => hero,
-            Some(i) => !hero && (self.loaded.entities[*i].name.eq_ignore_ascii_case(name) || self.display_name(*i).eq_ignore_ascii_case(name)),
+            Some(i) => !hero && (self.loaded.entities[i].name.eq_ignore_ascii_case(name) || self.display_name(i).eq_ignore_ascii_case(name)),
         })?;
         let s = *self.formwin_slots(self.world.formation.id(), members.len()).get(k)?;
         Some((s[0], s[1]))
@@ -301,9 +302,9 @@ impl Game {
         let slots = self.formwin_slots(id, members.len());
         let mut out = format!("{id}{}", if own_index(id).is_some() { ":edit" } else { "" });
         for (who, s) in members.iter().zip(&slots) {
-            let name = match who {
+            let name = match self.who_index(*who) {
                 None => "player".to_string(),
-                Some(i) => self.loaded.entities[*i].name.clone(),
+                Some(i) => self.loaded.entities[i].name.clone(),
             };
             out.push_str(&format!(";{}@{},{}", name.replace(' ', "_"), s[0], s[1]));
         }
@@ -311,10 +312,10 @@ impl Game {
     }
 
     /// A member's portrait in `r` (the hero's or a member's), on a dark ground.
-    fn formwin_portrait(&self, who: Option<usize>, r: Rect) {
+    fn formwin_portrait(&self, who: Who, r: Rect) {
         draw_rectangle(r.x, r.y, r.w, r.h, Color::new(0.0, 0.0, 0.0, 0.45));
-        match who {
-            Some(i) => self.draw_entity_portrait(self.loaded.entities[i].uid, r),
+        match who.npc() {
+            Some(uid) => self.draw_entity_portrait(uid, r),
             None => self.draw_hero_portrait(r),
         }
     }

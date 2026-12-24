@@ -26,7 +26,8 @@
 
 use gfx::prelude::*;
 
-use super::turns::{Fighter, Side, Who};
+use super::turns::{Fighter, Side};
+use super::who::Who;
 use super::{Game, RtEntity};
 use crate::entity::EntityKind;
 use crate::grid::{feet_spot, feet_tile};
@@ -129,9 +130,9 @@ impl Game {
 
     /// A creature's challenge rating, or the hero's (and a party member's) level.
     fn level_or_cr(&self, who: Who) -> f32 {
-        match who {
-            Who::Player => self.world.player_level() as f32,
-            Who::Npc(uid) => match self.member_class(uid) {
+        match who.npc() {
+            None => self.world.player_level() as f32,
+            Some(uid) => match self.member_class(uid) {
                 Some((_, level)) => level as f32,
                 None => self.who_block(who).and_then(|b| crate::srd::encounter::parse_cr(&b.cr)).unwrap_or(0.0),
             },
@@ -168,15 +169,15 @@ impl Game {
         let own_hp = temp_hp.is_some();
         self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
         match temp_hp {
-            Some(n) => self.gain_temp_hp(Who::Player, n),
+            Some(n) => self.gain_temp_hp(Who::HERO, n),
             None => self.world.player_hp = Some(b.hp.max(1)),
         }
         // (No spells in a beast's shape; concentration on one goes on.)
         self.cancel_aim();
-        let name = self.who_name(Who::Player);
+        let name = self.who_name(Who::HERO);
         let beast = self.project.db.character(form).map_or(form.to_string(), |c| crate::lang::tr(&c.name));
         self.shape_note(format!("{name} {} {beast}", tr_ui("takes the shape of")));
-        self.shape_puff(self.player.pos);
+        self.shape_puff(self.player().pos);
     }
 
     /// The hero's own shape is back (its hit points and scores). Returns its hit points.
@@ -186,9 +187,9 @@ impl Game {
         // (Wild Shape kept the hero's own hit points: they stay as they are.)
         let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
         self.world.player_hp = Some(hp);
-        let name = self.who_name(Who::Player);
+        let name = self.who_name(Who::HERO);
         self.shape_note(format!("{name} {}", tr_ui("is back in their own shape")));
-        self.shape_puff(self.player.pos);
+        self.shape_puff(self.player().pos);
         hp
     }
 
@@ -214,7 +215,7 @@ impl Game {
     /// A spell's shape dropped to 0 HP: its caster's concentration on it ends too.
     pub(super) fn spell_over(&mut self, source: &str) {
         let Some((_, by)) = source.split_once('@') else { return };
-        let who = if by == "player" { Who::Player } else { match by.parse() { Ok(uid) => Who::Npc(uid), Err(_) => return } };
+        let who = if by == "player" { Who::HERO } else { match by.parse() { Ok(uid) => Who::of(uid), Err(_) => return } };
         if self.concentration_of(who).as_deref() == Some(source) {
             self.end_concentration(who);
         }
@@ -224,7 +225,7 @@ impl Game {
 
     /// The beast's shape party member `who` is in (its Wild Shape, 0.44; saved with it in `CharacterState::shape`).
     pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
-        let Who::Npc(uid) = who else { return None };
+        let uid = who.npc()?;
         let k = self.member_save_index(uid)?;
         self.world.companions[k].sheet.shape.as_ref()
     }
@@ -232,7 +233,7 @@ impl Game {
     /// Whether `who` is in a beast's shape it took itself or was given: the hero's, a party member's Wild Shape.
     pub(super) fn in_own_shape(&self, who: Who) -> bool {
         match who {
-            Who::Player => self.world.hero.shape.is_some(),
+            Who::HERO => self.world.hero.shape.is_some(),
             w => self.member_shape(w).is_some(),
         }
     }
@@ -242,7 +243,7 @@ impl Game {
     pub(super) fn member_form_block(&self, who: Who) -> Option<StatBlock> {
         let s = self.member_shape(who)?;
         let mut b = self.project.db.character(&s.form).and_then(|c| c.stats.clone())?;
-        let Who::Npc(uid) = who else { return None };
+        let uid = who.npc()?;
         if let Some(own) = self.member_block(uid) {
             for k in 3..6 {
                 b.abilities.0[k] = own.abilities.0[k];
@@ -263,7 +264,7 @@ impl Game {
     /// and `temp_hp` temporary ones gained (SRD 5.2.1), for `seconds`.
     pub(super) fn shape_member(&mut self, uid: u32, form: &str, source: &str, seconds: f32, temp_hp: i32) {
         let Some(b) = self.project.db.character(form).and_then(|c| c.stats.clone()) else { return };
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         if self.member_shape(who).is_some() {
             self.revert_member(uid);
         }
@@ -283,7 +284,7 @@ impl Game {
 
     /// Party member `uid` is itself again (its Wild Shape over): its own model; its hit points stay as they are.
     pub(super) fn revert_member(&mut self, uid: u32) {
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         let Some(k) = self.member_save_index(uid) else { return };
         if self.world.companions[k].sheet.shape.take().is_none() {
             return;
@@ -318,7 +319,7 @@ impl Game {
         new.faction_placed = old.faction_placed.clone();
         new.faction_set = old.faction_set.clone();
         new.companion = old.companion.take();
-        new.effects = std::mem::take(&mut old.effects);
+        new.own_effects = std::mem::take(&mut old.own_effects);
         new.home = old.home;
         new.name = old.name.clone();
         new.spawned_by = old.spawned_by;
@@ -343,7 +344,7 @@ impl Game {
         orig.faction = cur.faction;
         orig.faction_set = cur.faction_set.clone();
         orig.companion = cur.companion.take();
-        orig.effects = std::mem::take(&mut cur.effects);
+        orig.own_effects = std::mem::take(&mut cur.own_effects);
         orig.hp = if s.keep_hp { cur.hp.clamp(0, orig.max_hp.max(1)) } else { (orig.hp - over.max(0)).max(0) };
         let pos = orig.body.pos;
         self.loaded.entities[i] = orig;
@@ -424,9 +425,9 @@ impl Game {
         if let Some(act) = &p.act {
             self.pay_class_act(p.who, act);
         }
-        match p.who {
-            Who::Npc(uid) => self.shape_member(uid, form, &p.source, p.seconds, p.temp_hp.unwrap_or(0)),
-            Who::Player => self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp),
+        match p.who.npc() {
+            Some(uid) => self.shape_member(uid, form, &p.source, p.seconds, p.temp_hp.unwrap_or(0)),
+            None => self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp),
         }
     }
 
@@ -434,12 +435,12 @@ impl Game {
     /// beasts its level allows (those the party knows), or, already in a shape, back to its own.
     pub(super) fn wild_shape(&mut self, who: Who, act: &crate::classes::ClassAct) -> Result<(), &'static str> {
         let crate::classes::ActEffect::Shape { max_cr, fly_from, swim_from, hours_per_level } = &act.effect else { return Err("No such class action") };
-        match who {
-            Who::Player if self.world.hero.shape.is_some() => {
+        match who.npc() {
+            None if self.world.hero.shape.is_some() => {
                 self.revert_hero();
                 return Ok(());
             }
-            Who::Npc(uid) if self.member_shape(who).is_some() => {
+            Some(uid) if self.member_shape(who).is_some() => {
                 self.revert_member(uid);
                 return Ok(());
             }
@@ -462,10 +463,10 @@ impl Game {
         let cr = crate::srd::encounter::parse_cr(max_cr).unwrap_or_else(|| self.level_or_cr(target));
         let foe = self.fight.as_ref().is_some_and(|c| c.fighter(caster).map(|f| f.side) != c.fighter(target).map(|f| f.side));
         let mut forms = self.all_beasts(cr);
-        if target == Who::Player && caster == Who::Player {
+        if target == Who::HERO && caster == Who::HERO {
             let known = self.known_beasts(cr, true, true);
             let title = self.project.db.spell(source.split('@').next().unwrap_or("")).map_or(String::new(), |d| d.name.clone());
-            if let Err(why) = self.ask_shape(ShapePick { who: Who::Player, act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
+            if let Err(why) = self.ask_shape(ShapePick { who: Who::HERO, act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
                 self.shape_note(tr_ui(why).into_owned());
             }
             return;
@@ -475,8 +476,8 @@ impl Game {
         }
         let Some(form) = forms.first().cloned() else { return };
         match target {
-            Who::Player => self.shape_hero(&form, source, seconds, false, None),
-            Who::Npc(_) => {
+            Who::HERO => self.shape_hero(&form, source, seconds, false, None),
+            _ => {
                 if let Some(i) = self.who_index(target) {
                     self.shape_npc(i, &form, source, seconds);
                 }
@@ -490,7 +491,7 @@ impl Game {
     fn free_tile_near(&self, t: TilePos, taken: &[TilePos]) -> Option<TilePos> {
         let ts = self.ts();
         let busy = |p: TilePos| {
-            taken.contains(&p) || feet_tile(self.player.pos, ts) == p || self.loaded.entities.iter().any(|e| e.active && e.solid && e.kind == EntityKind::Character && feet_tile(e.body.pos, ts) == p) || self.who_at(p).is_some()
+            taken.contains(&p) || feet_tile(self.player().pos, ts) == p || self.loaded.entities.iter().any(|e| e.active && e.solid && e.kind == EntityKind::Character && feet_tile(e.body.pos, ts) == p) || self.who_at(p).is_some()
         };
         for r in 0..=3i32 {
             for dy in -r..=r {
@@ -519,10 +520,7 @@ impl Game {
             return;
         }
         let ts = self.ts();
-        let party = match caster {
-            Who::Player => true,
-            Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).is_some_and(|e| e.companion.is_some()),
-        };
+        let party = self.in_party(caster);
         let (hostile, faction) = match self.who_index(caster) {
             Some(i) if !party => (self.loaded.entities[i].hostile, self.loaded.entities[i].faction),
             _ => (false, None),
@@ -554,7 +552,7 @@ impl Game {
             self.shape_puff(pos);
             let name = self.display_name(i);
             self.shape_note(format!("{name} {}", tr_ui("appears")));
-            self.join_summoned(Who::Npc(uid), if party { Side::Party } else { Side::Enemy });
+            self.join_summoned(Who::of(uid), if party { Side::Party } else { Side::Enemy });
         }
     }
 
@@ -583,7 +581,7 @@ impl Game {
         let (uid, pos) = (e.uid, e.body.pos);
         let name = self.display_name(i);
         if let Some(c) = &mut self.fight {
-            if let Some(f) = c.order.iter_mut().find(|f| f.who == Who::Npc(uid)) {
+            if let Some(f) = c.order.iter_mut().find(|f| f.who == Who::of(uid)) {
                 f.out = true;
                 f.down = false;
             }
@@ -591,7 +589,7 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         (e.gone, e.active, e.hp) = (true, false, 0);
         (e.summon, e.companion) = (None, None);
-        e.effects.clear();
+        e.own_effects.clear();
         self.shape_note(format!("{name} {}", tr_ui("vanishes")));
         self.shape_puff(pos);
     }
@@ -603,7 +601,7 @@ impl Game {
         if self.world.hero.shape.as_ref().is_some_and(|s| s.source == source) {
             self.revert_hero();
         }
-        let members: Vec<u32> = self.loaded.entities.iter().filter(|e| self.member_shape(Who::Npc(e.uid)).is_some_and(|s| s.source == source)).map(|e| e.uid).collect();
+        let members: Vec<u32> = self.loaded.entities.iter().filter(|e| self.member_shape(e.who()).is_some_and(|s| s.source == source)).map(|e| e.uid).collect();
         for uid in members {
             self.revert_member(uid);
         }
@@ -624,7 +622,7 @@ impl Game {
     /// `who`'s turn (`only`).
     pub(super) fn tick_shapes(&mut self, dt: f32, only: Option<Who>) {
         let mine = |w: Who| only.is_none_or(|o| o == w);
-        if mine(Who::Player) {
+        if mine(Who::HERO) {
             let over = self.world.hero.shape.as_mut().is_some_and(|s| {
                 if s.seconds <= 0.0 {
                     return false;
@@ -638,7 +636,7 @@ impl Game {
         }
         let mut i = 0;
         while i < self.loaded.entities.len() {
-            let w = Who::Npc(self.loaded.entities[i].uid);
+            let w = self.loaded.entities[i].who();
             if !mine(w) {
                 i += 1;
                 continue;
@@ -701,8 +699,8 @@ impl Game {
                 out.push(format!("{}>{}:{}/{}", s.orig.def, e.def, e.hp, e.max_hp));
             }
             // (A party member's Wild Shape: `lin>wolf:17/17:3600s`.)
-            if let Some(s) = e.companion.as_ref().and_then(|_| self.member_shape(Who::Npc(e.uid))) {
-                out.push(format!("{}>{}:{}/{}:{:.0}s", self.who_key(Who::Npc(e.uid)), s.form, e.hp, e.max_hp, s.seconds));
+            if let Some(s) = e.companion.as_ref().and_then(|_| self.member_shape(e.who())) {
+                out.push(format!("{}>{}:{}/{}:{:.0}s", self.who_key(e.who()), s.form, e.hp, e.max_hp, s.seconds));
             }
         }
         // (A spirit summoned at a slot, `SummonScale`: its AC and attacks as cast too, `giant-insect:40/40:600s:ac16:+9x2`.)

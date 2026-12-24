@@ -17,8 +17,8 @@ use crate::state::{Equipment, HeroShape};
 
 /// The state of one of the party's characters that is the same kind for the hero and a member.
 ///
-/// A member's conditions and weapon's poison are its entity's while it is on the map with the hero
-/// (`RtEntity::effects`, `coating`): what stands here is what was last written (`sync_companion_hp`: a map left, a save).
+/// It is the only place these things stand, also while the member is on the map (`Game::sheet`); only its hit points are its
+/// entity's there, and written into the record beside it (`Game::sync_companion_hp`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -106,6 +106,39 @@ pub struct CharacterState {
     /// Food, water and the march of the day (the survival rules; untouched while they are off).
     #[serde(skip_serializing_if = "is_default_survival")]
     pub survival: crate::srd::survival::Survival,
+}
+
+/// The hero's uid: beyond every uid of placed things (counted up from 1) and of what the game makes (`COMPANION_UID_BASE`,
+/// `SPAWN_UID_BASE`…). In no map and no save, and no script sees it: they say `player`.
+pub const HERO_UID: u32 = u32::MAX;
+
+/// Somebody: the hero, a party member, anyone else on the map, by runtime uid (`Game::body(who)`, `Game::sheet(who)`…).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Who(u32);
+
+impl Who {
+    /// The hero.
+    pub const HERO: Who = Who(HERO_UID);
+
+    /// Whoever has the runtime uid `uid`.
+    pub fn of(uid: u32) -> Who {
+        Who(uid)
+    }
+
+    pub fn is_hero(self) -> bool {
+        self == Who::HERO
+    }
+
+    /// The runtime uid of anyone but the hero: for the rules in which the hero really differs, and for what keeps `None`
+    /// as the hero (events, saves).
+    pub fn npc(self) -> Option<u32> {
+        (!self.is_hero()).then_some(self.0)
+    }
+
+    /// The runtime uid ([`HERO_UID`] for the hero).
+    pub fn uid(self) -> u32 {
+        self.0
+    }
 }
 
 impl CharacterState {

@@ -149,6 +149,7 @@ impl Game {
         let ts = self.ts();
         let clock = self.work_clock(i);
         let (period, hit) = self.stroke_of(i, &a);
+        let hero = self.player().pos;
         let e = &mut self.loaded.entities[i];
         e.body.facing = facing;
         e.body.moving = false;
@@ -156,7 +157,7 @@ impl Game {
             // A new stroke lands: its sound, and where the tool is now (the pose of the landing,
             // which the frame draws too: asked once a stroke, not every frame for a past moment).
             let cycle = (clock / period - hit).floor() as u32;
-            let dist = e.body.pos.distance(self.player.pos);
+            let dist = e.body.pos.distance(hero);
             if cycle != e.act_cycle {
                 e.act_cycle = cycle;
                 if dist < ts * 4.0 && matches!(a.kind, ActivityKind::Craft | ActivityKind::Chop | ActivityKind::Mine) {

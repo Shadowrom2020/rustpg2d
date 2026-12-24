@@ -9,7 +9,6 @@ use gfx::prelude::*;
 use super::input::{self, Act};
 use super::skin;
 use super::text::{self, draw_plain, draw_text, measure_plain, measure_text, Role};
-use super::turns::Who;
 use super::Game;
 use crate::menus::BarEntry;
 
@@ -369,9 +368,9 @@ impl Game {
                     self.ui.toast(format!("No {name} left"));
                     return;
                 }
-                match who {
-                    Who::Player => self.use_item(id),
-                    Who::Npc(uid) => {
+                match who.npc() {
+                    None => self.use_item(id),
+                    Some(uid) => {
                         if let Err(why) = self.member_use_outside(uid, id) {
                             self.ui.toast(crate::lang::tr_ui(why).into_owned());
                         }

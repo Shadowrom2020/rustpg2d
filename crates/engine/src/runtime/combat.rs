@@ -3,6 +3,7 @@
 use gfx::prelude::*;
 
 use crate::hooks;
+use super::who::Who;
 use super::{input, Arrival, Game, Source};
 use crate::defs::{CharacterDef, TextureRef};
 use crate::entity::Facing;
@@ -184,20 +185,11 @@ pub(super) struct PlayerCombat {
     /// Seconds until a held E works a tree or rock again (Hold to repeat).
     pub hold_e: f32,
     pub swing: f32,
-    pub invuln: f32,
     /// Sneaking (`stealth.rs`), and the Stealth roll made when it began (enemies' passive
     /// Perception has to reach it).
     pub sneak: bool,
     pub sneak_roll: i32,
-    /// The attack animation: seconds left of it, and how long it lasts (the weapon's cooldown,
-    /// 0.3 to 0.6 s; melee and shots alike).
-    pub strike: f32,
-    pub strike_len: f32,
-    /// A hit in a fight: seconds left of the hero's hurt clip and of the white flash over them (as a character's
-    /// `hurt` and `flash`).
-    pub hurt: f32,
-    pub flash: f32,
-    /// The strike is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
+    /// The attack animation (`RtEntity::strike` of the hero's entity) is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
     pub strike_whole: bool,
     /// Whether the timers ran this frame (the world wasn't held by a menu): the hero blinks after a
     /// hit only while they do, so a menu opened at once (a fall's climb) never holds it unseen.
@@ -215,13 +207,8 @@ impl PlayerCombat {
             cooldown: 0.0,
             swing: 0.0,
             hold_e: 0.0,
-            invuln: 0.0,
             sneak: false,
             sneak_roll: 0,
-            strike: 0.0,
-            strike_len: 0.5,
-            hurt: 0.0,
-            flash: 0.0,
             strike_whole: false,
             ran: false,
             swing_dir: vec2(0.0, 1.0),
@@ -235,7 +222,6 @@ impl PlayerCombat {
     pub fn reset(&mut self) {
         self.cooldown = 0.0;
         self.swing = 0.0;
-        self.invuln = 0.0;
     }
 }
 
@@ -306,6 +292,7 @@ impl Game {
         self.prepare_world();
         self.inv = Default::default();
         self.combat.reset();
+        self.loaded.entities.hero.invuln = 0.0;
         self.fight = None;
         self.runner.clear();
         self.ui = super::Ui::default();
@@ -319,11 +306,8 @@ impl Game {
         let c = &mut self.combat;
         c.cooldown = (c.cooldown - dt).max(0.0);
         c.swing = (c.swing - dt).max(0.0);
-        c.strike = (c.strike - dt).max(0.0);
-        (c.hurt, c.flash) = ((c.hurt - dt).max(0.0), (c.flash - dt).max(0.0));
-        c.invuln = (c.invuln - dt).max(0.0);
         c.ran = true;
-        for e in &mut self.loaded.entities {
+        for e in self.loaded.entities.everyone_mut() {
             e.invuln = (e.invuln - dt).max(0.0);
             e.flash = (e.flash - dt).max(0.0);
             e.hurt = (e.hurt - dt).max(0.0);
@@ -367,7 +351,7 @@ impl Game {
                 let e = &self.loaded.entities[j];
                 e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
             });
-            let able = crate::srd::conditions::can_act(&self.loaded.entities[i].effects);
+            let able = crate::srd::conditions::can_act(self.effects_of(&self.loaded.entities[i]));
             if near && self.combat.enabled() && able {
                 self.start_combat(true, true);
             } else if able && !self.climbing() {
@@ -394,7 +378,7 @@ impl Game {
         if self.hostile_in_sight(ATTACK_SIGHT) {
             // The attack waits, aimed at the enemy it was meant for, for the hero's first turn.
             let target = self.opening_target(aim, ATTACK_SIGHT);
-            self.opening = Some((super::turns::Aim::Attack, target, super::turns::Who::Player));
+            self.opening = Some((super::turns::Aim::Attack, target, Who::HERO));
             if self.start_combat(true, true) {
                 return;
             }
@@ -403,10 +387,10 @@ impl Game {
         let weapon = self.attack_weapon();
         let cooldown = weapon.swing_time();
         let ts = self.ts();
-        let center = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
-        let dir = aim.and_then(|t| (t - center).try_normalize()).unwrap_or_else(|| Vec2::from(self.player.facing.dir()));
+        let center = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0);
+        let dir = aim.and_then(|t| (t - center).try_normalize()).unwrap_or_else(|| Vec2::from(self.player().facing.dir()));
         if let Some(f) = Facing::from_vec(dir.x, dir.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         self.combat.cooldown = cooldown;
         self.start_strike(cooldown);
@@ -538,28 +522,39 @@ impl Game {
     }
 
     /// How big `who` is drawn against a person (1; its look's size: a halfling smaller, an ogre larger).
-    pub(super) fn who_look_scale(&self, who: super::turns::Who) -> f32 {
-        let look = match self.who_index(who) {
-            Some(i) => Some(self.loaded.entities[i].appearance.clone()),
-            None if who == super::turns::Who::Player => self.player_appearance(),
-            None => None,
-        };
-        look.as_ref().map_or(1.0, |a| self.look_size(a)).clamp(0.3, 4.0)
+    pub(super) fn who_look_scale(&self, who: Who) -> f32 {
+        self.who_look(who).map_or(1.0, |a| self.look_size(&a)).clamp(0.3, 4.0)
+    }
+
+    /// `who`'s look: the hero's by the creator's choice or the player's definition (a beast's in its shape), else its
+    /// entity's. None: nobody here.
+    fn who_look(&self, who: Who) -> Option<crate::defs::Appearance> {
+        if who.is_hero() {
+            return self.player_appearance();
+        }
+        self.who_index(who).map(|i| self.loaded.entities[i].appearance.clone())
+    }
+
+    /// What `who` is drawn holding and wearing now (`thrown_back`: a weapon thrown until it leaves the hand).
+    fn who_gear(&self, who: Who) -> super::paperdoll::Gear {
+        if who.is_hero() {
+            return self.player_gear();
+        }
+        let e = self.who_index(who).map(|i| &self.loaded.entities[i]);
+        e.map_or_else(Default::default, |e| self.thrown_back(who, self.character_gear(self.shown_gear(e), &e.carrying, None)))
+    }
+
+    /// The part of `who`'s attack clip its blow lands at.
+    fn hit_share(&self, who: Who) -> f32 {
+        self.who_look(who).map_or(crate::defs::DEFAULT_HIT, |a| self.assets.models.hit_share(&self.project.db, &self.look(&a), &self.who_gear(who)))
     }
 
     /// Where `who`'s hand is (`left`: its left one), and its chest, in the air: its pose of the moment
     /// ([`crate::render::model::Cell::hands`]; a figure without hands: its front at the chest's height), on a
     /// deck over its top. Without a pose (not made yet, no model): where they are on a person its size.
-    pub(super) fn body_points(&self, who: super::turns::Who, left: bool) -> (Aloft, Aloft) {
-        use super::paperdoll::{Anim, Gear};
-        let (look, gear, pose, feet) = match self.who_index(who) {
-            Some(i) => {
-                let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), (e.body.facing, self.npc_anim(i)), e.body.pos)
-            }
-            None if who == super::turns::Who::Player => (self.player_appearance(), self.player_gear(), (self.player.facing, self.player_anim()), self.player.pos),
-            None => (None, Gear::default(), (Facing::Down, Anim::Idle(0)), self.who_pos(who)),
-        };
+    pub(super) fn body_points(&self, who: Who, left: bool) -> (Aloft, Aloft) {
+        let (look, gear, feet) = (self.who_look(who), self.who_gear(who), self.who_pos(who));
+        let pose = (self.body(who).map_or(Facing::Down, |b| b.facing), self.who_anim(who));
         let base = self.deck_height(feet) - self.sunk_at(feet);
         let size = look.as_ref().map_or(1.0, |a| self.look_size(a));
         let at = |p: Vec3| Aloft { ground: feet + vec2(p.x, p.z) * size, height: base + p.y * size };
@@ -617,8 +612,8 @@ impl Game {
         // In a fight: the turns' damage (death saves, the order).
         let uid = self.loaded.entities[i].uid;
         if self.fighting(uid) {
-            let by = blow.by_player.then_some(super::turns::Who::Player);
-            self.combat_damage(super::turns::Who::Npc(uid), dmg, blow.damage_type, blow.crit, by);
+            let by = blow.by_player.then_some(Who::HERO);
+            self.combat_damage(Who::of(uid), dmg, blow.damage_type, blow.crit, by);
             return;
         }
         let ts = self.ts();
@@ -628,7 +623,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let mut blow = blow;
         let mut dmg = dmg;
-        if !e.effects.is_empty() && crate::srd::conditions::rules(&e.effects).hits_crit && !blow.crit {
+        if !self.effects_of(e).is_empty() && crate::srd::conditions::rules(self.effects_of(e)).hits_crit && !blow.crit {
             dmg *= 2;
             blow.crit = true;
         }
@@ -648,9 +643,9 @@ impl Game {
             }
         }
         // (Asleep from a poison: the hit wakes it.)
-        self.wake_poisoned(super::turns::Who::Npc(uid));
+        self.wake_poisoned(Who::of(uid));
         // (A party member's temporary hit points go first, as the hero's, 0.44.)
-        let hit = self.soak_temp_hp(super::turns::Who::Npc(uid), hit);
+        let hit = self.soak_temp_hp(Who::of(uid), hit);
         if hit <= 0 {
             return;
         }
@@ -684,7 +679,7 @@ impl Game {
         if killed && self.loaded.entities[i].companion.is_some() {
             // (A companion: unconscious and its death saves, as in a fight; massive damage kills it.)
             let max = self.loaded.entities[i].max_hp;
-            let who = super::turns::Who::Npc(uid);
+            let who = Who::of(uid);
             if crate::srd::combat::massive_damage(before, hit, max) {
                 self.loaded.entities[i].hp = 0;
                 self.member_dies(i, true);
@@ -704,7 +699,7 @@ impl Game {
             self.hp_dropped(i, before);
             // (Hurt and sick, a party member as the hero: a contagion's fit.)
             if self.loaded.entities.get(i).is_some_and(|e| e.companion.is_some()) {
-                self.disease_fit(super::turns::Who::Npc(uid), &[blow.damage_type]);
+                self.disease_fit(Who::of(uid), &[blow.damage_type]);
             }
         }
     }
@@ -800,7 +795,7 @@ impl Game {
             e.schedule = None;
             e.body.moving = false;
             e.ai = Default::default();
-            crate::srd::conditions::apply(&mut e.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Unconscious, 0.0));
+            crate::srd::conditions::apply(&mut e.own_effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Unconscious, 0.0));
         } else {
             e.active = false;
         }
@@ -841,7 +836,7 @@ impl Game {
             let e = &mut self.loaded.entities[i];
             (e.knocked_out, e.wakes, e.hostile) = (false, None, hostile);
             e.hp = e.hp.max(1);
-            crate::srd::conditions::remove(&mut e.effects, crate::srd::Condition::Unconscious);
+            crate::srd::conditions::remove(&mut e.own_effects, crate::srd::Condition::Unconscious);
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(crate::lang::tr_ui("{} comes to").replacen("{}", &name, 1));
             self.persist(i);
@@ -885,7 +880,7 @@ impl Game {
         }
         // In a fight: the turns' damage (0 HP = unconscious and death saves).
         if self.fight.is_some() {
-            self.combat_damage(super::turns::Who::Player, dmg, damage_type, false, None);
+            self.combat_damage(Who::HERO, dmg, damage_type, false, None);
             return;
         }
         let mut taken = self.player_defenses().apply(dmg, damage_type);
@@ -901,33 +896,33 @@ impl Game {
             }
         }
         // (Temporary hit points go first.)
-        let taken = self.soak_temp_hp(super::turns::Who::Player, taken);
+        let taken = self.soak_temp_hp(Who::HERO, taken);
         if taken <= 0 {
-            self.combat.invuln = HURT_INVULN;
+            self.loaded.entities.hero.invuln = HURT_INVULN;
             return;
         }
         // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
         let (before, taken) = self.shape_takes(self.hp(), taken);
         let mut hp = (before - taken).max(0);
         // (Death Ward, Relentless Endurance: 1 HP instead of 0, as in a fight.)
-        if hp == 0 && (self.death_ward(super::turns::Who::Player) || self.relentless(super::turns::Who::Player)) {
+        if hp == 0 && (self.death_ward(Who::HERO) || self.relentless(Who::HERO)) {
             hp = 1;
         }
         self.world.player_hp = Some(hp);
         // (The hero blinks a moment: only the look, it doesn't protect.)
-        self.combat.invuln = HURT_INVULN;
+        self.loaded.entities.hero.invuln = HURT_INVULN;
         self.audio.play(&self.project.config.sfx.hurt);
         self.hurt_feedback();
-        let head = (self.player.pos, self.ts() * 1.1);
+        let head = (self.player().pos, self.ts() * 1.1);
         self.damage_number(head, taken, NumberKind::Hurt);
         if hp == 0 && crate::srd::combat::massive_damage(before, taken, self.player_max_hp()) {
             self.ui.toast(crate::lang::tr_ui("massive damage").into_owned());
             self.player_defeated();
         } else if hp == 0 {
-            self.falls_outside_fight(super::turns::Who::Player);
+            self.falls_outside_fight(Who::HERO);
         } else {
             // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
-            self.disease_fit(super::turns::Who::Player, &[damage_type]);
+            self.disease_fit(Who::HERO, &[damage_type]);
         }
     }
 
@@ -956,7 +951,7 @@ impl Game {
             return;
         }
         if self.fight.is_some() {
-            self.combat_heal(super::turns::Who::Player, amount);
+            self.combat_heal(Who::HERO, amount);
             self.ui.toast(format!("+{amount} HP"));
             return;
         }
@@ -970,52 +965,40 @@ impl Game {
     /// Starts the player's attack animation for a weapon with `cooldown` seconds between attacks.
     pub(super) fn start_strike(&mut self, cooldown: f32) {
         let len = cooldown.clamp(0.3, 0.6);
-        (self.combat.strike, self.combat.strike_len, self.combat.strike_whole) = (len, len, false);
+        (self.loaded.entities.hero.strike, self.loaded.entities.hero.strike_len, self.combat.strike_whole) = (len, len, false);
     }
 
     /// Starts `who`'s attack animation for an attack roll in a fight (once): its whole clip, the blow at the clip's
     /// hit share, when what the attack does is shown ([`Game::blow_hold`], `shown.rs`). The hero's lasts as their
     /// weapon's swing (0.3 to 0.6 s), a character's [`FIGHT_STRIKE`].
-    pub(super) fn start_fight_strike(&mut self, who: super::turns::Who) {
-        match self.who_index(who) {
-            None if who == super::turns::Who::Player => {
-                self.start_strike(self.attack_weapon().swing_time());
-                self.combat.strike_whole = true;
-            }
-            None => {}
-            Some(i) => {
-                let e = &mut self.loaded.entities[i];
-                (e.strike, e.strike_len) = (FIGHT_STRIKE, FIGHT_STRIKE);
-            }
+    pub(super) fn start_fight_strike(&mut self, who: Who) {
+        if who.is_hero() {
+            self.start_strike(self.attack_weapon().swing_time());
+            self.combat.strike_whole = true;
+        } else if let Some(e) = self.loaded.entities.who_mut(who) {
+            (e.strike, e.strike_len) = (FIGHT_STRIKE, FIGHT_STRIKE);
         }
     }
 
     /// Stops `who`'s attack clip in a fight before its swing (a question about the attack is asked first:
     /// `shown.rs`); it stands in its fighting stance meanwhile.
-    pub(super) fn stop_fight_strike(&mut self, who: super::turns::Who) {
-        match self.who_index(who) {
-            None if who == super::turns::Who::Player => (self.combat.strike, self.combat.strike_whole) = (0.0, false),
-            None => {}
-            Some(i) => self.loaded.entities[i].strike = 0.0,
+    pub(super) fn stop_fight_strike(&mut self, who: Who) {
+        if let Some(e) = self.loaded.entities.who_mut(who) {
+            e.strike = 0.0;
+        }
+        if who.is_hero() {
+            self.combat.strike_whole = false;
         }
     }
 
     /// How long what is seen of `who`'s attack on `target` waits ([`super::shown::Hold`]), right after its attack
     /// clip started: its release at the clip's blow (its hit share of the clip's length), and a shot's arrival after
     /// its flight. None with `turn fast` (shown at once) and outside fights.
-    pub(super) fn blow_hold(&self, who: super::turns::Who, target: super::turns::Who, spec: &super::turns::AttackSpec) -> Option<super::shown::Hold> {
+    pub(super) fn blow_hold(&self, who: Who, target: Who, spec: &super::turns::AttackSpec) -> Option<super::shown::Hold> {
         if self.fight.as_ref().is_none_or(|c| c.fast) {
             return None;
         }
-        let (look, gear) = match self.who_index(who) {
-            Some(i) => {
-                let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.thrown_back(who, self.character_gear(self.shown_gear(e), &e.carrying, None)))
-            }
-            None => (self.player_appearance(), self.player_gear()),
-        };
-        let share = look.map_or(crate::defs::DEFAULT_HIT, |a| self.assets.models.hit_share(&self.project.db, &self.look(&a), &gear));
-        let release = self.strike_left(who) * share;
+        let release = self.strike_left(who) * self.hit_share(who);
         let flight = spec.projectile.as_ref().map_or(0.0, |_| {
             let (hand, _) = self.body_points(who, spec.offhand);
             let (_, chest) = self.body_points(target, false);
@@ -1025,29 +1008,18 @@ impl Game {
     }
 
     /// Seconds until the blow of `who`'s attack clip playing in a fight (None: it has come, or `turn fast`).
-    pub(super) fn blow_left(&self, who: super::turns::Who) -> Option<f32> {
+    pub(super) fn blow_left(&self, who: Who) -> Option<f32> {
         let left = self.strike_left(who);
         if left <= 0.0 || self.fight.as_ref().is_none_or(|c| c.fast) {
             return None;
         }
-        let (look, gear, len) = match self.who_index(who) {
-            Some(i) => {
-                let e = &self.loaded.entities[i];
-                (Some(e.appearance.clone()), self.character_gear(self.shown_gear(e), &e.carrying, None), e.strike_len)
-            }
-            None => (self.player_appearance(), self.player_gear(), self.combat.strike_len),
-        };
-        let share = look.map_or(crate::defs::DEFAULT_HIT, |a| self.assets.models.hit_share(&self.project.db, &self.look(&a), &gear));
-        Some(share * len - (len - left)).filter(|t| *t > 0.0)
+        let len = self.loaded.entities.who(who).map_or(0.0, |e| e.strike_len);
+        Some(self.hit_share(who) * len - (len - left)).filter(|t| *t > 0.0)
     }
 
     /// Seconds left of `who`'s attack animation.
-    pub(super) fn strike_left(&self, who: super::turns::Who) -> f32 {
-        match self.who_index(who) {
-            None if who == super::turns::Who::Player => self.combat.strike,
-            None => 0.0,
-            Some(i) => self.loaded.entities[i].strike,
-        }
+    pub(super) fn strike_left(&self, who: Who) -> f32 {
+        self.loaded.entities.who(who).map_or(0.0, |e| e.strike)
     }
 
     /// World-space combat visuals: sword swing, enemy health bars, defeat puffs.
@@ -1056,9 +1028,9 @@ impl Game {
         let u = self.u();
         // (All of it stands upright at the feet it belongs to: `render::iso`.)
         if self.combat.swing > 0.0 {
-            self.upright(self.player.pos, || self.draw_swing());
+            self.upright(self.player().pos, || self.draw_swing());
         }
-        let shown = |e: &super::RtEntity| self.shown_hp(super::turns::Who::Npc(e.uid)).0;
+        let shown = |e: &super::RtEntity| self.shown_hp(e.who()).0;
         for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.bar > 0.0 && !e.companion.as_ref().is_some_and(|l| l.down.is_some())) {
             self.upright(e.body.pos, || {
                 // Health bars of characters hurt in the last few seconds (fading out), the lost
@@ -1075,11 +1047,12 @@ impl Game {
         // Status effects: small colored squares over the head (lower for one lying down).
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
-            if e.effects.is_empty() && !sick {
+            let effects = self.effects_of(e);
+            if effects.is_empty() && !sick {
                 continue;
             }
-            let lying = crate::srd::conditions::rules(&e.effects).lying;
-            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, &e.effects, sick));
+            let lying = crate::srd::conditions::rules(effects).lying;
+            self.upright(e.body.pos, || self.draw_npc_effects(e.body.pos.x, e.body.pos.y - if lying { ts * 0.8 } else { ts * 1.5 + 2.0 * u }, effects, sick));
         }
         for (pos, age) in &self.effects {
             self.upright(*pos, || {
@@ -1105,7 +1078,7 @@ impl Game {
             let d = crate::render::iso::world_dir_to_screen(self.combat.swing_dir);
             let base = d.y.atan2(d.x);
             let arc = self.combat.swing_arc.min(1.4);
-            let center = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0 + 2.0 * u);
+            let center = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0 + 2.0 * u);
             let p = 1.0 - self.combat.swing / SWING_TIME;
             let (a0, a1) = (base - arc, base - arc + 2.0 * arc * p);
             let steps = 8;
@@ -1191,7 +1164,7 @@ impl Game {
         const PAD: f32 = 8.0;
         let (x0, y0) = (10.0, 10.0);
         // (As shown: a blow still to land hasn't taken its hit points yet, `shown.rs`.)
-        let hp = self.shown_hp(super::turns::Who::Player).0;
+        let hp = self.shown_hp(Who::HERO).0;
         let max_hp = self.player_max_hp().max(1);
         // (Temporary hit points after them: "34 / 44 +8".)
         let temp = self.world.hero.temp_hp;
@@ -1222,7 +1195,7 @@ impl Game {
             .max(if ammo.is_some() { 80.0 } else { 0.0 });
         let mut h = 24.0 + HEART + 6.0;
         // (Spell slots: a row of pips per level group that fits the column; a high-level caster's take two rows.)
-        let pip_rows = if magic && self.spellcasting(super::turns::Who::Player).is_some() { slot_pip_rows(&self.slot_max(super::turns::Who::Player), col_w) } else { Vec::new() };
+        let pip_rows = if magic && self.spellcasting(Who::HERO).is_some() { slot_pip_rows(&self.slot_max(Who::HERO), col_w) } else { Vec::new() };
         if magic {
             h += 16.0 * pip_rows.len().max(1) as f32;
         }
@@ -1284,7 +1257,7 @@ impl Game {
 
         // Spell slots left (a caster's): a pip per slot by level.
         if !pip_rows.is_empty() {
-            let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
+            let (max, left) = (self.slot_max(Who::HERO), self.slots_left(Who::HERO));
             for row in &pip_rows {
                 let mut x = tx;
                 for &k in row {
@@ -1329,7 +1302,7 @@ impl Game {
             return None;
         }
         // (The ammunition the next shot takes, else the weapon's own at 0.)
-        let (id, n) = self.next_ammo(super::turns::Who::Player, &ammo).map_or((ammo, 0), |(id, n, _)| (id, n));
+        let (id, n) = self.next_ammo(Who::HERO, &ammo).map_or((ammo, 0), |(id, n, _)| (id, n));
         Some((db.item(&id).map(|a| a.icon.clone()), n))
     }
 

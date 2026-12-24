@@ -230,6 +230,8 @@ impl Game {
         let (rooms, window_spots) = if indoors { (crate::rooms::Rooms::of(&map, &self.project.db), self.window_spots_of(&map)) } else { Default::default() };
         let ring_windows = if indoors { crate::render::interior::ring_windows(&map, &self.project.db, &rooms) } else { Vec::new() };
         part(&mut watch, "enter_windows");
+        // (The hero comes along.)
+        let entities = Entities::new(self.loaded.entities.take_hero(), entities);
         let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, bridged: Default::default(), deck_defs, rooms, window_spots, ring_windows });
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
@@ -255,18 +257,18 @@ impl Game {
         // the bottom of a chasm (a loaded game) where it lies, anywhere else up on the ground.
         let ts_now = self.ts();
         if self.world.in_chasm.is_some() && self.chasm_below(crate::grid::feet_tile(pos, ts_now)).is_some() {
-            self.player.pos = pos;
+            self.player_mut().pos = pos;
         } else {
             self.world.in_chasm = None;
-            self.player.pos = self.free_spot(&self.player, pos, Mover::Player);
+            self.player_mut().pos = self.free_spot(self.player(), pos, Mover::HERO);
         }
         // (A map change ends walking alone: the whole party arrives, `walking.rs`.)
         self.walking = walking::Walking::Party;
         self.place_companions();
-        self.player.move_target = None;
+        self.player_mut().move_target = None;
         self.world.current_map = self.loaded.map.name.clone();
         // Zones we arrive in don't fire Enter (avoids bouncing back through portals).
-        self.zones_inside = self.zones_at(self.player.pos);
+        self.zones_inside = self.zones_at(self.player().pos);
         self.effects.clear();
         self.projectiles.clear();
         self.forget_shown();
@@ -357,16 +359,16 @@ impl Game {
             match self.walked() {
                 // (A member who leads the whole party: the party goes along, in formation, `formation.rs`.)
                 Some(_) if self.walking == walking::Walking::Party => {
-                    self.player.pos = self.free_spot(&self.player, to, Mover::Player);
+                    self.player_mut().pos = self.free_spot(self.player(), to, Mover::HERO);
                     self.place_companions();
                 }
                 Some(i) => {
                     let body = self.loaded.entities[i].body.clone();
-                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::Walked(self.loaded.entities[i].uid));
+                    self.loaded.entities[i].body.pos = self.free_spot(&body, to, Mover::walked(self.loaded.entities[i].who()));
                     self.occupy(i);
                 }
                 None => {
-                    self.player.pos = to;
+                    self.player_mut().pos = to;
                     // (The whole party comes along, in formation.)
                     if self.walking == walking::Walking::Party {
                         self.place_companions();

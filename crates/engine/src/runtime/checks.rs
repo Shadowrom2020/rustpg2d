@@ -9,7 +9,7 @@
 //! the leader's (`WorldState::lead_check`). Since the member who leads also leads the walk, both are the same one
 //! unless one of the party walks alone.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::srd::check::Sight;
 
@@ -31,10 +31,7 @@ impl Game {
         self.world.training.sight = if self.actor_darkvision() > 0 { sight.lighter() } else { sight };
         self.refresh_leading();
         let lead = self.world.leading.as_ref().and_then(|_| self.leader_uid());
-        let mine = match self.actor() {
-            Who::Npc(uid) => Some(uid),
-            Who::Player => None,
-        };
+        let mine = self.actor().npc();
         let mut help = std::collections::BTreeMap::new();
         if self.fight.is_none() {
             let ts = self.ts();
@@ -45,7 +42,7 @@ impl Game {
                     continue;
                 }
                 // (Skills and tools: what a check can be made with; not armor, weapons or saves.)
-                for p in self.who_block(Who::Npc(uid)).map(|b| b.proficiencies).unwrap_or_default() {
+                for p in self.who_block(Who::of(uid)).map(|b| b.proficiencies).unwrap_or_default() {
                     let id = crate::srd::abilities::proficiency_id(&p);
                     if crate::srd::abilities::skill(&id).is_some() || crate::srd::abilities::tool(&id).is_some() {
                         help.entry(id).or_insert_with(|| name.clone());
@@ -53,7 +50,7 @@ impl Game {
                 }
             }
             // (A member who acts or leads: the hero near it helps with what they are trained in, where nobody else does.)
-            if (mine.is_some() || lead.is_some()) && self.player.pos.distance(at) <= HELP_TILES * ts {
+            if (mine.is_some() || lead.is_some()) && self.player().pos.distance(at) <= HELP_TILES * ts {
                 let hero = self.world.player_name.clone();
                 for id in self.world.proficiencies.iter().filter(|id| crate::srd::abilities::skill(id).is_some() || crate::srd::abilities::tool(id).is_some()) {
                     help.entry(id.clone()).or_insert_with(|| hero.clone());
@@ -85,8 +82,8 @@ impl Game {
         }
         let lead = self.leader_uid().filter(|_| self.fight.is_none()).and_then(|uid| {
             let i = self.loaded.entities.iter().position(|e| e.uid == uid && e.active)?;
-            let block = self.who_block(Who::Npc(uid))?;
-            Some(crate::state::Leading { name: self.display_name(i), block, effects: self.loaded.entities[i].effects.clone() })
+            let block = self.who_block(Who::of(uid))?;
+            Some(crate::state::Leading { name: self.display_name(i), block, effects: self.who_conditions(Who::of(uid)).to_vec() })
         });
         self.world.leading = lead;
     }
@@ -128,7 +125,7 @@ impl Game {
             .filter(|&i| self.loaded.entities[i].active && self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_none() && !l.map.is_empty()))
             .filter_map(|i| {
                 let uid = self.loaded.entities[i].uid;
-                let lead = crate::state::Leading { name: self.display_name(i), block: self.who_block(Who::Npc(uid))?, effects: self.loaded.entities[i].effects.clone() };
+                let lead = crate::state::Leading { name: self.display_name(i), block: self.who_block(Who::of(uid))?, effects: self.who_conditions(Who::of(uid)).to_vec() };
                 Some((self.member_key(uid)?, lead))
             })
             .collect()
@@ -152,7 +149,7 @@ impl Game {
 
     /// The companions on the map who can act, with their stat blocks (group checks).
     pub(super) fn party_blocks(&self) -> Vec<(String, crate::srd::StatBlock)> {
-        self.party_members().into_iter().filter_map(|(uid, name, _)| Some((name, self.who_block(Who::Npc(uid))?))).collect()
+        self.party_members().into_iter().filter_map(|(uid, name, _)| Some((name, self.who_block(Who::of(uid))?))).collect()
     }
 
     /// A group check (*Group check*): the hero and every companion on the map who can act.
@@ -168,7 +165,7 @@ impl Game {
             return false;
         };
         let (uid, name) = (self.loaded.entities[i].uid, self.display_name(i));
-        let Some(block) = self.who_block(Who::Npc(uid)) else { return false };
+        let Some(block) = self.who_block(Who::of(uid)) else { return false };
         self.world.contest(what, &name, &block, against)
     }
 
@@ -177,7 +174,7 @@ impl Game {
     /// light where it stands and helped by the party near it (`who_check`). Remembered for *Check passed*.
     pub(super) fn actor_check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode) -> Option<crate::srd::RollRecord> {
         match self.actor() {
-            Who::Player => self.world.check(what, dc, mode, false),
+            Who::HERO => self.world.check(what, dc, mode, false),
             who => {
                 let rec = self.who_check_with(who, what, dc, false, mode)?;
                 self.world.last_check = Some(rec.clone());
@@ -189,7 +186,7 @@ impl Game {
     /// [`Game::actor_check`] without a DC (a search): the total, into the roll log.
     pub(super) fn actor_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
         match self.actor() {
-            Who::Player => self.world.roll_check(what),
+            Who::HERO => self.world.roll_check(what),
             who => {
                 let mut rec = self.who_check(who, what, 0, false)?;
                 rec.success = None;
@@ -205,7 +202,7 @@ impl Game {
     /// member's 10 + its bonus (0 in darkness, where a check by sight fails).
     pub(super) fn actor_passive(&self, what: &str) -> i64 {
         match self.actor() {
-            Who::Player => self.world.passive(what).unwrap_or(0),
+            Who::HERO => self.world.passive(what).unwrap_or(0),
             who => {
                 let Some(spec) = crate::srd::Spec::parse(what, false) else { return 0 };
                 let name = self.who_name(who);
@@ -271,7 +268,7 @@ impl Game {
         let see: Vec<String> = crate::srd::conditions::Sense::ALL
             .into_iter()
             .filter(|s| *s != crate::srd::conditions::Sense::Darkvision)
-            .filter_map(|s| match self.sense_of(super::turns::Who::Player, s) {
+            .filter_map(|s| match self.sense_of(super::who::Who::HERO, s) {
                 0 => None,
                 u32::MAX => Some(s.id().replace(' ', "_")),
                 f => Some(format!("{}{f}", s.id().replace(' ', "_"))),

@@ -174,7 +174,7 @@ impl Game {
     /// size in tiles: `2/3:48`), `-` outside every room (or on a map that isn't *Indoors*).
     pub(super) fn room_status(&self) -> String {
         let rooms = &self.loaded.rooms;
-        match rooms.at(self.player.pos) {
+        match rooms.at(self.player().pos) {
             Some(r) => format!("{r}/{}:{}", rooms.count, rooms.size(r)),
             None => "-".into(),
         }

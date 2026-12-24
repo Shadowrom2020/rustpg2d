@@ -3,7 +3,6 @@
 
 use gfx::prelude::*;
 
-use super::turns::Who;
 use super::Game;
 use crate::defs::EquipSlot;
 use crate::inventory::ItemStack;
@@ -52,7 +51,7 @@ impl Game {
             eprintln!("[game] equip: '{item}' can't be worn or held");
             return false;
         };
-        let who = Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         if self.sheet(who).is_some() {
             if self.carried_count(who, item) == 0 {
                 self.bag_add(who, ItemStack::new(item, 1));
@@ -75,7 +74,7 @@ impl Game {
 
     /// Takes off what character `i` wears in `slot`, into its carried items (events, scripts).
     pub(super) fn npc_unequip(&mut self, i: usize, slot: EquipSlot) {
-        let who = Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         if self.sheet(who).is_some() {
             self.unequip(who, slot, None);
             return;

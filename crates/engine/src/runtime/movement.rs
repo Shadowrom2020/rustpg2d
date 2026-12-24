@@ -7,7 +7,7 @@
 use gfx::prelude::*;
 
 use super::occupancy::OCC_DROP;
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::map::ZoneKind;
 use crate::routes::RouteStep;
@@ -114,8 +114,8 @@ impl Game {
         }
         let Some(dc) = on_dc(self, to) else { return true };
         // (Spider Climb, a climbing speed: no check.)
-        let who = self.walked().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid));
-        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || (who != Who::Player && self.who_block(who).is_some_and(|b| b.speeds.climb > 0)) {
+        let who = self.walked_who();
+        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || (who != Who::HERO && self.who_block(who).is_some_and(|b| b.speeds.climb > 0)) {
             return true;
         }
         if self.moves.holding || from == to {
@@ -140,17 +140,12 @@ impl Game {
     pub(super) fn enter_drop(&mut self, uid: u32, running: bool) -> bool {
         let Some(z) = self.loaded.map.zones.iter().find(|z| z.uid == uid) else { return false };
         let ZoneKind::Drop { height_ft, target_map, target_spawn } = z.kind.clone() else { return false };
-        let (walker, member) = (self.walked_walker(), self.walked());
-        let who = member.map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid));
-        if self.route_jumping(walker) {
+        let (who, member) = (self.walked_who(), self.walked());
+        if self.route_jumping(who) {
             return false;
         }
         // (Flying: over it.)
-        let flies = match who {
-            Who::Player => self.hero_buff(|b| matches!(b, crate::srd::conditions::Buff::Fly { .. })),
-            w => self.who_flies(w),
-        };
-        if flies {
+        if self.who_flies(who) {
             return false;
         }
         let ts = self.ts();
@@ -174,7 +169,7 @@ impl Game {
         if let (true, Some(land)) = (n > 0 && (n as u32) * 5 <= jump, landing) {
             // The hop: a short route over the gap (through what lies between).
             let (dx, dy) = (land.0 - here.0, land.1 - here.1);
-            self.start_route_for(walker, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
+            self.start_route_for(who, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
             self.moves.run_up = 0.0;
             return true;
         }
@@ -194,7 +189,7 @@ impl Game {
 
     /// Whether the hero is in the air (a jump of a route).
     pub(super) fn hero_jumping(&self) -> bool {
-        self.route_jumping(super::routes::Walker::Player)
+        self.route_jumping(Who::HERO)
     }
 
     /// A fall of `feet`: the damage (rolled into the roll log), prone for a moment, and the
@@ -212,7 +207,7 @@ impl Game {
         if !map.is_empty() && map != self.loaded.map.name {
             self.transition(map, super::Arrival::Spawn(spawn.to_string()));
         } else if !spawn.is_empty() {
-            let at = self.player.pos;
+            let at = self.player().pos;
             let spot = self.loaded.map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Spawn) && z.name == spawn).map(|z| z.arrival_point(ts)).min_by(|a, b| a.distance_squared(at).total_cmp(&b.distance_squared(at)));
             match spot {
                 Some(p) => self.land_at(p),
@@ -232,10 +227,10 @@ impl Game {
 
     /// Puts the hero down at `pos` on this map (a free spot near it; the zones there don't fire).
     fn land_at(&mut self, pos: Vec2) {
-        self.player.pos = self.free_spot(&self.player, pos, super::Mover::Player);
-        self.player.move_target = None;
+        self.player_mut().pos = self.free_spot(self.player(), pos, super::Mover::HERO);
+        self.player_mut().move_target = None;
         self.order = None;
-        self.zones_inside = self.zones_at(self.player.pos);
+        self.zones_inside = self.zones_at(self.player().pos);
         self.place_companions();
     }
 

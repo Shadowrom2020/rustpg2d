@@ -77,8 +77,8 @@ impl Game {
             return self.offhand_item(who);
         }
         match who {
-            Who::Player => self.worn(who, EquipSlot::Weapon).map(str::to_string),
-            Who::Npc(_) => {
+            Who::HERO => self.worn(who, EquipSlot::Weapon).map(str::to_string),
+            _ => {
                 let held = self.worn(who, EquipSlot::Weapon).filter(|id| self.project.db.item(id).is_some_and(|d| item_for_attack(d, &spec.name) || spec.name.is_empty()));
                 held.map(str::to_string).or_else(|| self.project.db.items.iter().find(|d| item_for_attack(d, &spec.name)).map(|d| d.id.clone()))
             }
@@ -127,7 +127,7 @@ impl Game {
         }
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
             // (The left hand's weapon is no attack of the stat block: the attacks stay.)
-            f.thrown.push(Thrown { attack: if who == Who::Player || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand });
+            f.thrown.push(Thrown { attack: if who == Who::HERO || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand });
         }
     }
 
@@ -202,7 +202,7 @@ impl Game {
     /// weapons lie there until picked up).
     pub(super) fn return_thrown(&mut self) {
         let Some(c) = &self.fight else { return };
-        let back: Vec<(Who, Thrown)> = c.order.iter().filter(|f| f.who != Who::Player && !f.out).flat_map(|f| f.thrown.iter().map(move |t| (f.who, t.clone()))).collect();
+        let back: Vec<(Who, Thrown)> = c.order.iter().filter(|f| f.who != Who::HERO && !f.out).flat_map(|f| f.thrown.iter().map(move |t| (f.who, t.clone()))).collect();
         for (who, th) in back {
             if let Some(i) = th.drop.and_then(|uid| self.loaded.entities.iter().position(|e| e.uid == uid && e.active)) {
                 self.take_back(who, i, &th);

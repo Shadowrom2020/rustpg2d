@@ -5,7 +5,7 @@
 //! (`WorldState::npc_spells`, what `npc_knows_spell` reads). Party members cast in fights when
 //! the player plays their turns; the AI's casting is 0.32.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 impl Game {
@@ -26,7 +26,7 @@ impl Game {
         let (map, uid) = self.spell_key(i);
         let mut v = self.world.npc_spells(&map, uid).to_vec();
         if self.loaded.entities[i].companion.is_some() {
-            for s in self.known_of(Who::Npc(self.loaded.entities[i].uid)) {
+            for s in self.known_of(self.loaded.entities[i].who()) {
                 if !v.contains(&s) {
                     v.push(s);
                 }
@@ -46,14 +46,14 @@ impl Game {
         };
         let name = crate::lang::tr(&def.name);
         let member = self.loaded.entities[i].companion.is_some();
-        if !member || !self.on_list(Who::Npc(uid), &def) {
+        if !member || !self.on_list(Who::of(uid), &def) {
             self.ui.toast(crate::lang::tr_ui("{} can't learn {}.").replacen("{}", &who, 1).replacen("{}", &name, 1));
             return false;
         }
-        if self.known_of(Who::Npc(uid)).iter().any(|s| s == spell) {
+        if self.known_of(Who::of(uid)).iter().any(|s| s == spell) {
             return false;
         }
-        self.add_known(Who::Npc(uid), &[spell.to_string()]);
+        self.add_known(Who::of(uid), &[spell.to_string()]);
         self.ui.toast(crate::lang::tr_ui("{} learned {}.").replacen("{}", &who, 1).replacen("{}", &name, 1));
         self.auto_emote(i, "joy");
         true
@@ -73,7 +73,7 @@ impl Game {
         if self.npc_spell_list(i).contains(&spell) || !self.teach_character(i, &spell) || !consumable {
             return false;
         }
-        self.bag_remove(super::turns::Who::Npc(self.loaded.entities[i].uid), item, 1);
+        self.bag_remove(self.loaded.entities[i].who(), item, 1);
         true
     }
 
@@ -85,7 +85,7 @@ impl Game {
     /// For `status()`: ":spells=x,y:slots=1:2/2" of companion `i` (empty without spells).
     pub(super) fn companion_magic_status(&self, i: usize) -> String {
         let spells = self.npc_spell_list(i);
-        let who = Who::Npc(self.loaded.entities[i].uid);
+        let who = self.loaded.entities[i].who();
         let max = self.slot_max(who);
         if spells.is_empty() && max.iter().all(|n| *n == 0) {
             return String::new();

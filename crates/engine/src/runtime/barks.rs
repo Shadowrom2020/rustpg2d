@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use gfx::prelude::*;
 
-use super::emotions::Who;
+use super::who::Who;
 use super::text::{draw_text, measure_text};
 use super::Game;
 
@@ -117,32 +117,22 @@ fn tail_crosses(r: Rect, head: Vec2, tail: f32, others: impl Iterator<Item = Rec
     })
 }
 
-/// Who said what last (uid; the player is `u32::MAX`), so a list of lines doesn't repeat.
+/// Who said what last (by uid), so a list of lines doesn't repeat.
 pub(super) type LastBarks = HashMap<u32, String>;
 
 impl Game {
-    fn bark_key(&self, who: Who) -> u32 {
-        match who {
-            Who::Player => u32::MAX,
-            Who::Entity(i) => self.loaded.entities[i].uid,
-        }
-    }
-
     /// `who` says one of `lines` (see [`pick_line`]); false without a line to say, or when the
     /// character is too far from the player to be seen (a bark is for passing by).
     pub(super) fn start_bark(&mut self, who: Who, lines: &[String], seconds: f32) -> bool {
-        if let Who::Entity(i) = who {
-            if self.loaded.entities[i].body.pos.distance(self.player.pos) > HEARD_TILES * self.ts() {
-                return false;
-            }
+        if self.body(who).is_none_or(|b| b.pos.distance(self.player().pos) > HEARD_TILES * self.ts()) {
+            return false;
         }
-        let key = self.bark_key(who);
+        let key = who.uid();
         let Some(raw) = pick_line(lines, self.last_barks.get(&key).map(String::as_str), rand::gen_range(0, 1000)).map(str::to_string) else { return false };
         let text = self.world.expand_text(&raw);
         let b = Bark { seconds: bark_seconds(&text, seconds), text, t: 0.0 };
-        match who {
-            Who::Player => self.player_bark = Some(b),
-            Who::Entity(i) => self.loaded.entities[i].bark = Some(Box::new(b)),
+        if let Some(e) = self.loaded.entities.who_mut(who) {
+            e.bark = Some(Box::new(b));
         }
         self.last_barks.insert(key, raw);
         true
@@ -153,10 +143,7 @@ impl Game {
             b.t += dt;
             b.t < b.seconds
         };
-        if self.player_bark.as_mut().is_some_and(|b| !tick(b)) {
-            self.player_bark = None;
-        }
-        for e in &mut self.loaded.entities {
+        for e in self.loaded.entities.everyone_mut() {
             if e.bark.as_mut().is_some_and(|b| !tick(b)) {
                 e.bark = None;
             }
@@ -201,9 +188,9 @@ impl Game {
             taken.push(r);
             bubbles.push(Bubble { r, head, tail, size, pad, line_h, lines, widths, alpha: b.alpha() });
         };
-        if let Some(b) = &self.player_bark {
+        if let Some(b) = &self.loaded.entities.hero.bark {
             let h = self.player_appearance().map_or(48.0, |a| self.character_frame_size(&a).1);
-            put(b, self.player.pos, h, self.player_emote.is_some());
+            put(b, self.player().pos, h, self.loaded.entities.hero.emote.is_some());
         }
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             if let Some(b) = &e.bark {
@@ -239,9 +226,7 @@ impl Game {
 
     /// `barks=` for `status`: who:text.
     pub(super) fn barks_status(&self) -> Vec<String> {
-        let mut out: Vec<String> = self.player_bark.iter().map(|b| format!("player:{}", b.text)).collect();
-        out.extend(self.loaded.entities.iter().filter_map(|e| e.bark.as_ref().map(|b| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, b.text))));
-        out
+        self.loaded.entities.everyone().filter_map(|e| e.bark.as_ref().map(|b| format!("{}:{}", if e.name.is_empty() { &e.def } else { &e.name }, b.text))).collect()
     }
 }
 

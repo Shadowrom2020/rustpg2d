@@ -34,9 +34,9 @@ fn spell_secs(d: &SpellDef) -> f32 {
 impl Game {
     /// The key effects of `who`'s spells carry (`fireball@player`, `bless@130`).
     pub(in crate::runtime) fn spell_source(&self, who: Who, d: &SpellDef) -> String {
-        match who {
-            Who::Player => format!("{}@player", d.id),
-            Who::Npc(uid) => format!("{}@{uid}", d.id),
+        match who.npc() {
+            None => format!("{}@player", d.id),
+            Some(uid) => format!("{}@{uid}", d.id),
         }
     }
 
@@ -180,7 +180,7 @@ impl Game {
             crate::skills::SpellCast::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
             crate::skills::SpellCast::Action if t.action => return Err("Action used"),
             // (The hero's opening spell of a minute, begun before the foes noticed: its first turn.)
-            crate::skills::SpellCast::Minutes(_) if who == Who::Player && c.long_cast.as_deref() == Some(id) => {}
+            crate::skills::SpellCast::Minutes(_) if who == Who::HERO && c.long_cast.as_deref() == Some(id) => {}
             crate::skills::SpellCast::Minutes(_) => return Err("Too long to cast in a fight"),
             _ => {}
         }
@@ -470,7 +470,7 @@ impl Game {
                     let cname = self.who_name(caster);
                     self.fight_log(format!("{cname}: +{dealt} HP"));
                     match (self.fight.is_none(), caster) {
-                        (true, Who::Player) => self.heal(dealt),
+                        (true, Who::HERO) => self.heal(dealt),
                         _ => self.combat_heal(caster, dealt),
                     }
                 }
@@ -481,7 +481,7 @@ impl Game {
             let mut gate = true;
             for (k, part) in d.parts.iter().enumerate() {
                 // (Killed by an earlier part, Power Word Kill: nothing more acts on it.)
-                if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) || (t == Who::Player && self.game_over.is_some()) {
+                if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) || (t == Who::HERO && self.game_over.is_some()) {
                     break;
                 }
                 if let Some(ok) = part.admits(&kind, self.who_hp(t).0) {
@@ -525,7 +525,7 @@ impl Game {
                         }
                         if n > 0 {
                             match (self.fight.is_none(), t) {
-                                (true, Who::Player) => self.heal(n),
+                                (true, Who::HERO) => self.heal(n),
                                 _ => self.combat_heal(t, n),
                             }
                         }
@@ -716,8 +716,7 @@ impl Game {
                 SpellPart::Light { radius } => {
                     let secs = if d.duration_rounds == 0 { 3600.0 } else { d.duration_rounds as f32 * conditions::ROUND };
                     // (The hero's, or a party member's: carried where it goes, 0.44.)
-                    let member = matches!(caster, Who::Npc(uid) if self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some()));
-                    if caster == Who::Player || member {
+                    if self.in_party(caster) {
                         self.carried_light_for(caster, *radius, secs, crate::events::spell_light_color(), false);
                     } else {
                         let p = self.who_pos(caster);
@@ -797,7 +796,7 @@ impl Game {
                 SpellPart::Script { function } => {
                     self.sync_script_player();
                     let t = point.unwrap_or_else(|| self.who_tile(targets.first().copied().unwrap_or(caster)));
-                    let key = if caster == Who::Player { "player".to_string() } else { self.who_key(caster) };
+                    let key = self.who_key(caster);
                     let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5), rhai::Dynamic::from(slot as i64)];
                     let actions = self.scripts.call_args(&mut self.world, function, args, None);
                     self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
@@ -939,7 +938,7 @@ impl Game {
     /// chest or gate within two tiles of the hero opens.
     fn knock(&mut self) {
         let ts = self.ts();
-        let p = self.player.pos;
+        let p = self.player().pos;
         let locked = |i: &usize| self.loaded.entities[*i].active && self.active_lock(*i).is_some();
         let chosen = self.knock_target.and_then(|uid| self.uid_index(uid)).filter(locked);
         let near = chosen.or_else(|| {
@@ -1131,10 +1130,10 @@ impl Game {
     /// (unarmored), Haste's +2.
     pub(in crate::runtime) fn buff_ac(&self, who: Who, ac: i32) -> i32 {
         let dex = match who {
-            Who::Player => self.world.abilities.modifier(Ability::Dex),
+            Who::HERO => self.world.abilities.modifier(Ability::Dex),
             w => self.who_block(w).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
         };
-        let unarmored = who != Who::Player || self.world.hero.equipment.item(crate::defs::EquipSlot::Body).is_none();
+        let unarmored = who != Who::HERO || self.world.hero.equipment.item(crate::defs::EquipSlot::Body).is_none();
         let mut out = ac;
         for b in conditions::buffs(self.who_conditions(who)) {
             match b {
@@ -1188,7 +1187,7 @@ impl Game {
             }
         } else {
             self.ui.toast(line);
-            if who == Who::Player && n > 0 {
+            if who == Who::HERO && n > 0 {
                 self.hurt_player_by(n, Some(crate::srd::DamageType::Bludgeoning));
             }
         }
@@ -1261,7 +1260,7 @@ impl Game {
     pub(in crate::runtime) fn hop_free(&self, t: TilePos) -> bool {
         let ts = self.ts();
         let (w, h) = (self.loaded.map.width as i32, self.loaded.map.height as i32);
-        t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h && !self.tile_blocks_npc(t.0, t.1) && self.who_at(t).is_none() && feet_tile(self.player.pos, ts) != t && !self.loaded.entities.iter().any(|e| e.active && e.solid && feet_tile(e.body.pos, ts) == t)
+        t.0 >= 0 && t.1 >= 0 && t.0 < w && t.1 < h && !self.tile_blocks_npc(t.0, t.1) && self.who_at(t).is_none() && feet_tile(self.player().pos, ts) != t && !self.loaded.entities.iter().any(|e| e.active && e.solid && feet_tile(e.body.pos, ts) == t)
     }
 
     /// The tiles a teleport of `who` with spell `d` may end on in a fight now (the picker's overlay): free ones
@@ -1291,10 +1290,7 @@ impl Game {
         let to = match point {
             Some(p) => Some(p).filter(|p| free(self, *p)),
             None => {
-                let facing = match caster {
-                    Who::Player => self.player.facing,
-                    w => self.who_index(w).map_or(self.player.facing, |i| self.loaded.entities[i].body.facing),
-                };
+                let facing = self.body(caster).unwrap_or(self.player()).facing;
                 let (dx, dy) = facing.dir();
                 (1..=range).rev().map(|k| (from.0 + dx.round() as i32 * k, from.1 + dy.round() as i32 * k)).find(|t| free(self, *t))
             }
@@ -1312,9 +1308,9 @@ impl Game {
         let (old, new) = (self.who_pos(caster), feet_spot(t, ts));
         match self.who_index(caster) {
             None => {
-                self.player.pos = new;
-                self.player.move_target = None;
-                self.player.moving = false;
+                self.player_mut().pos = new;
+                self.player_mut().move_target = None;
+                self.player_mut().moving = false;
             }
             Some(i) => {
                 let e = &mut self.loaded.entities[i];
@@ -1446,7 +1442,7 @@ impl Game {
                 break;
             }
             // (Toward the caster: never onto it; out of a fight the hero's tile is taken too.)
-            if self.fight.is_none() && who != Who::Player && space.contains(&self.who_tile(Who::Player)) {
+            if self.fight.is_none() && who != Who::HERO && space.contains(&self.who_tile(Who::HERO)) {
                 break;
             }
             let (sx, sy) = (t.0 - last.0, t.1 - last.1);
@@ -1460,9 +1456,9 @@ impl Game {
             let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(last, n), n) } else { feet_spot(last, self.ts()) };
             match self.who_index(who) {
                 None => {
-                    self.player.pos = p;
-                    self.player.move_target = None;
-                    self.player.moving = false;
+                    self.player_mut().pos = p;
+                    self.player_mut().move_target = None;
+                    self.player_mut().moving = false;
                 }
                 Some(i) => {
                     let e = &mut self.loaded.entities[i];
@@ -1535,7 +1531,7 @@ impl Game {
     pub(super) fn dispel_on(&mut self, caster: Who, t: Who, slot: u32) {
         let mut sources: Vec<String> = self.who_conditions(t).iter().map(|a| a.source.trim_start_matches(crate::runtime::poisons::WAKE_ON_HIT).to_string()).filter(|s| s.contains('@')).collect();
         match t {
-            Who::Player => sources.extend(self.world.hero.shape.as_ref().map(|s| s.source.clone())),
+            Who::HERO => sources.extend(self.world.hero.shape.as_ref().map(|s| s.source.clone())),
             w => {
                 if let Some(i) = self.who_index(w) {
                     let e = &self.loaded.entities[i];
@@ -1589,9 +1585,9 @@ impl Game {
         crate::srd::conditions::remove_source(&mut self.world.hero.effects, source);
         let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
         crate::srd::conditions::remove_source(&mut self.world.hero.effects, &wake);
-        for e in &mut self.loaded.entities {
-            crate::srd::conditions::remove_source(&mut e.effects, source);
-            crate::srd::conditions::remove_source(&mut e.effects, &wake);
+        for effects in self.all_effects_mut() {
+            crate::srd::conditions::remove_source(effects, source);
+            crate::srd::conditions::remove_source(effects, &wake);
         }
         self.end_shapes_of(source);
         self.end_areas_of(source);

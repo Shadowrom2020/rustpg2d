@@ -38,7 +38,7 @@ impl Game {
         (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                if !e.active || e.body.pos.distance(self.player.pos) > reach {
+                if !e.active || e.body.pos.distance(self.player().pos) > reach {
                     return false;
                 }
                 kinds.iter().any(|k| match e.kind {

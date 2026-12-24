@@ -201,7 +201,7 @@ impl Meta {
         let path = root.join(FILE);
         match std::fs::read_to_string(&path) {
             Ok(text) => ron::from_str(&text).unwrap_or_else(|e| {
-                eprintln!("[editor] {}: {e}", path.display());
+                rustpg_engine::say!(Editor, "{}: {e}", path.display());
                 Meta::default()
             }),
             Err(_) => Meta::default(),

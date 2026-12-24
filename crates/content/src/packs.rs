@@ -75,7 +75,7 @@ fn asset_tags_of(text: &str) -> BTreeMap<String, Vec<String>> {
     match ron::from_str::<Notes>(text) {
         Ok(n) => n.assets.into_iter().filter(|(_, n)| !n.tags.is_empty()).map(|(k, n)| (k, n.tags)).collect(),
         Err(e) => {
-            eprintln!("[packs] {ASSET_TAGS_FILE} of the starter library unread: {e}");
+            rustpg_engine::say!(Packs, "{ASSET_TAGS_FILE} of the starter library unread: {e}");
             BTreeMap::new()
         }
     }

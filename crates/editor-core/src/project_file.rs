@@ -134,10 +134,10 @@ impl Record {
         match rustpg_engine::project::ron_text(self) {
             Ok(t) => {
                 if let Err(e) = crate::files::write_file(work.join(RECORD), t) {
-                    eprintln!("[editor] cannot write {}: {e}", work.join(RECORD).display());
+                    rustpg_engine::say!(Editor, "cannot write {}: {e}", work.join(RECORD).display());
                 }
             }
-            Err(e) => eprintln!("[editor] {e:#}"),
+            Err(e) => rustpg_engine::say!(Editor, "{e:#}"),
         }
     }
 
@@ -361,7 +361,7 @@ impl ProjectFile {
             }
             Err(e) => {
                 let msg = format!("Writing the project file failed: {e:#}");
-                eprintln!("[editor] {msg}");
+                rustpg_engine::say!(Editor, "{msg}");
                 self.error = Some(msg);
             }
         }

@@ -196,7 +196,7 @@ impl Shell {
         match crate::pictures::take(&mut self.ws) {
             Ok(file) => Some(file),
             Err(e) => {
-                eprintln!("[editor] no picture of the project for the home screen: {e}");
+                rustpg_engine::say!(Editor, "no picture of the project for the home screen: {e}");
                 None
             }
         }

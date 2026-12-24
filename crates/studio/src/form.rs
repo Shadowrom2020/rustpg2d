@@ -329,7 +329,7 @@ fn new_entry(inner: Node) -> Value {
         if let Some(map) = new.as_object_mut() {
             map.insert(key.to_string(), Value::from(*value));
         } else {
-            eprintln!("[form] a new {ty} isn't a group of fields");
+            rustpg_engine::say!(Form, "a new {ty} isn't a group of fields");
         }
     }
     new

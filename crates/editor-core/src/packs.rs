@@ -298,7 +298,7 @@ pub fn starter_news(root: &Path, version: &str) -> Option<String> {
     p.told = version.to_string();
     let had = p.manifest.version.clone();
     if let Err(e) = write_record(root, &list) {
-        eprintln!("[packs] {e}");
+        rustpg_engine::say!(Packs, "{e}");
     }
     Some(format!("This editor has the starter library {version}; your asset library has {had}. The Library tab (Packs and sources) shows what the update adds and changes before anything is done."))
 }

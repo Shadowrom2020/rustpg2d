@@ -287,7 +287,8 @@ fn example_files(example: &Path) -> Result<Vec<(String, PathBuf)>> {
                 }
             } else {
                 let rel = p.strip_prefix(example)?.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-                if rel != rustpg_checkout::LIST {
+                // (Nor what a writing that was cut off left: `sys::write`.)
+                if rel != rustpg_checkout::LIST && !rel.ends_with(".writing") {
                     files.push((rel, p));
                 }
             }

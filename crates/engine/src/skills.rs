@@ -843,7 +843,6 @@ impl SpellDef {
         self.parts.iter().any(|p| matches!(p, SpellPart::Heal { .. })) && !self.parts.iter().any(|p| matches!(p, SpellPart::Damage { .. }))
     }
 
-    /// Whether it is cast at foes (an attack, a save, damage).
     /// Whether it has a verbal component (Silence stops it).
     pub fn verbal(&self) -> bool {
         self.components.split(',').any(|c| c.trim() == "V")
@@ -879,6 +878,7 @@ impl SpellDef {
             || self.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.wall || effect.cage))
     }
 
+    /// Whether it is cast at foes (an attack, a save, damage).
     pub fn offensive(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. }))
     }

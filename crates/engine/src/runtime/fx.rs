@@ -218,7 +218,6 @@ impl Game {
         }
     }
 
-    /// Draws the effects (world space).
     /// Draws the effects played once (explosions, bursts) over the scene; flying sprites are
     /// depth-sorted with characters and props instead ([`Self::flying_fx`]).
     pub(super) fn draw_fx(&self) {

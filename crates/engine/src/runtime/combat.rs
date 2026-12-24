@@ -1173,7 +1173,6 @@ impl Game {
         format!("[{}]", list.join(" "))
     }
 
-    /// Hearts in the top-left corner.
     /// The player status in the top-left corner: a framed panel with a small portrait, the
     /// hero's name, the HP bar with its numbers, the spell slots (a caster's), the level and the ammo of a
     /// ranged weapon.

@@ -903,7 +903,7 @@ mod tests {
         assert!(is_old(&root.join("project.ron")), "the settings didn't change");
         assert_eq!(Project::load(&root).unwrap().db.items.len(), 2);
         // A folder stands where the file beside items.ron goes: said, the file whole as it was, the quests written.
-        std::fs::create_dir(root.join("defs/items.ron.tmp")).unwrap();
+        std::fs::create_dir(root.join("defs/.items.ron.writing")).unwrap();
         p.db.items.clear();
         p.db.quests.push(Default::default());
         let said = format!("{:#}", p.save_defs().unwrap_err());

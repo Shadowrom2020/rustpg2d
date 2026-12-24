@@ -3,6 +3,7 @@
 use super::*;
 
 impl Models {
+    /// A model's frame size in world pixels (as a figure's frame).
     pub fn frame_size(&self, id: &str) -> Option<(f32, f32)> {
         self.get(id).map(|l| (l.frame.0 as f32 / PX, l.frame.1 as f32 / PX))
     }

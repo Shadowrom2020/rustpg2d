@@ -982,7 +982,6 @@ impl Game {
         self.ts() / 16.0
     }
 
-    /// Display name of an entity on this map: its definition's name (character, prop, item).
     /// Switches the game's language: content (the database's names and descriptions, dialog
     /// texts through `expand_text`) and the runtime's own texts. The game's own language undoes
     /// any translation of its content; the runtime's texts are still said in it when the engine

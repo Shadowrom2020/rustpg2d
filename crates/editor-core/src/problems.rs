@@ -1255,8 +1255,6 @@ impl Workspace {
         }
     }
 
-    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
-    /// to work at that isn't there, work at nothing.
     /// The ready-made characters of *Building the party* (`PartyBuilding::ready_made`): each must be a character
     /// definition placed exactly once in the game (on any map), so that picking it has one character to join.
     fn party_problems(&self, out: &mut Vec<Problem>) {
@@ -1278,6 +1276,8 @@ impl Workspace {
         }
     }
 
+    /// The characters' days walked (`schedulecheck`): stops nothing leads to, furniture or a thing
+    /// to work at that isn't there, work at nothing.
     fn schedule_problems(&self, out: &mut Vec<Problem>) {
         let maps: BTreeMap<String, Map> = self.problems.maps.iter().filter_map(|(n, f)| Some((n.clone(), f.map.clone()?))).collect();
         for i in crate::schedulecheck::check(&self.project.db, &maps) {

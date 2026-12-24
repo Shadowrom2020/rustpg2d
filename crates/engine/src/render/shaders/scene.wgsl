@@ -35,7 +35,7 @@ struct Globals {
 @group(2) @binding(0) var ShadowMap: texture_depth_2d;
 @group(2) @binding(1) var ShadowSampler: sampler_comparison;
 // The ground's: the materials' atlas and table, the noise, what lies on the ground (the water's
-// four textures follow, `render/water.rs`).
+// four textures follow, `render/water/`).
 @group(3) @binding(0) var Atlas: texture_2d<f32>;
 @group(3) @binding(1) var AtlasSampler: sampler;
 @group(3) @binding(2) var Info: texture_2d<f32>;

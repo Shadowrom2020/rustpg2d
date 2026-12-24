@@ -1242,7 +1242,7 @@ tiles, zones, traps, the editor's tools) is drawn after the scene, over everythi
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
 one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
-is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a material with
+is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water/`, a material with
 `MaterialDef.water`) is drawn by depth instead of by its picture. A field of the map's water (a
 texel a ground cell, 8 px, on every map, since 0.41) is made on a thread beside the frames
 (`GroundRenderer::water_field`, keyed by the ground's edition and a hash of the decorations' places
@@ -1421,7 +1421,7 @@ ring of one square of the neighbour chunks so chunks meet without a seam, a vert
 materials the wall starts at the shallower floor. A skirt (a flat wall down to the deepest floor) only where a chasm
 cell lies on the map's edge. The walls are textured triplanar (`chasm_wall`: the wall picture or the built-in rock,
 `rock_picture`, made once a project on the CPU, 512 px of Worley facets and grain, with a second copy blended in by
-noise to hide its repeat) and darkened with depth; lava lights them from below in the glow pass (`water.rs` `fs_glow`,
+noise to hide its repeat) and darkened with depth; lava lights them from below in the glow pass (`water.wgsl` `fs_glow`,
 also at night). The cache (`Chasms`) is keyed per chunk by an FNV hash of the 3 x 3 chunks' `Ground::chunk_edit`
 (the unique edit number of a chunk), so a stroke in the editor builds only the chunks round it again. The scene's
 plane under the chunks lies below the deepest floor on a chasm map, the shadow box (`light_matrix`) reaches down to
@@ -3652,6 +3652,17 @@ them; making them private to `loading.rs` needs new functions there, not a move.
 | `runtime/creator.rs` (2,931, no unit tests) | `creator/pages.rs` (what a page offers), `rules.rs` (points, picks, increases), `draw.rs`; the rules then get unit tests |
 | `render/water.rs` (2,295) | the field's making (`Grid`, `Made`, `Sampling`) apart from its drawing |
 | `studio/src/form.rs` (2,215) | the pickers and the combo of variants apart from the rows |
+
+*The engine's rows done (2026-12-25):* moves only, every line as it was, every path outside as before (lines with tests). Open: the two of the studio.
+- `defs.rs` (4,018) is `defs/`: `mod.rs` (154: lights, sounds), `items.rs` (900), `props.rs` (981), `buildings.rs` (227), `characters.rs` (224), `models.rs`
+  (508), `textures.rs` (165), `shops.rs` (210, with loot), `database.rs` (728).
+- `render/scene3d.rs` (3,720) is `render/scene3d/`: `mod.rs` (769), `capture.rs` (487), `finish.rs` (1,007), `cover.rs` (427), `sky.rs` (190), `pictures.rs` (141),
+  `tests.rs` (749: those that draw).
+- `runtime/turns/mod.rs` went from 3,529 to 648 (`Combat`, whose turn it is): `begin.rs` (359), `walking.rs` (512), `attack.rs` (1,037), `downed.rs` (184), `ending.rs`
+  (190), `command.rs` (457) and `asked.rs` (200: the `who_*` functions; not `who.rs`, which `runtime/` has since A4).
+- `runtime/creator.rs` (2,931) is `runtime/creator/`: `mod.rs` (1,121: the state, what a key and a click do, the hero made), `pages.rs` (453), `rules.rs` (373), `draw.rs`
+  (1,006). The rules have no unit tests yet.
+- `render/water.rs` (2,492) is `render/water/`: `mod.rs` (350: the field on the card, the frame's numbers), `making.rs` (1,431), `tests.rs` (719).
 
 **A17. `Game` has 182 fields, `WorldState` 125, `RtEntity` 74.**
 *What:* flat lists in which a system's state is several neighbours. `Game` holds a few system structs already (`skills`, `ui`,

@@ -409,7 +409,8 @@ crates/engine/src/      library: everything shared by game and editor
                         the_sun_follows_the_clock; mirror (water seen and Options › Graphics › Water reflections:
                         what stands drawn again mirrored, half size, pass 2, into extras[5]), glow / draw_glow (the
                         lamps' streaks on water, a gfx::scene Glow side pass added after the light map), water_said
-  render/water.rs       water drawn by depth (0.41, MaterialDef.water = ground.rs WaterLook): build makes the map's
+  render/water/         water drawn by depth (0.41, MaterialDef.water = ground.rs WaterLook; 0.45, A16, until then one file: water/making.rs =
+                        the field's making and mending on the CPU, mod.rs = the field on the card and what the frame asks): build makes the map's
                         water field on the CPU (bank distance and distance to what stands in the water by exact
                         distance transforms, a stream's share and direction along its course from a structure tensor,
                         the bed's material from the nearest bank; decks count as water), Field (its texture, blocks
@@ -429,7 +430,7 @@ crates/engine/src/      library: everything shared by game and editor
                         square, a skirt only where a chasm meets the map's edge, the floor's rectangles), rock_picture
                         (the built-in wall rock), Chasms (the map's cache: rebuilt per chunk when the 3x3 chunks'
                         Ground::chunk_edit changed) -> Drawn (walls, floors, deepest); drawn by render/scene3d/
-                        (fs_solid chasm_wall, fs_terrain chasm_floor, lava's glow in render/water.rs fs_glow); tests
+                        (fs_solid chasm_wall, fs_terrain chasm_floor, lava's glow in render/shaders/water.wgsl fs_glow); tests
                         a_pit_has_walls_from_its_rim_to_its_depth, a_skirt_only_where_the_chasm_meets_the_edge
   render/interior.rs    the light inside a building (0.41, LightMode::Indoors): Window (window_of: a prop with
                         PropDef.window, its opening from Models::span, its inward side and room from rooms.rs),

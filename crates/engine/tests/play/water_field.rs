@@ -1,4 +1,4 @@
-//! The water's field is made beside the game (0.41, `render/water.rs`): a map entered, a decoration
+//! The water's field is made beside the game (0.41, `render/water/`): a map entered, a decoration
 //! moved in the water, the ground painted never make it in the frame. Pinned without clocks: the
 //! frame that asks for a field it hasn't yet gets the last one of the map, its coarse one or none
 //! (never one made there), a decoration moved mends the same texture on the card, and a picture of

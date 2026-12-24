@@ -351,7 +351,7 @@ fn ground_at(local: vec2<f32>) -> vec4<f32> {
                 a = smoothstep(0.44, 0.58, ww);
                 let band = smoothstep(0.5 - rw, 0.5 - rw * 0.25, ww) * (1.0 - a);
                 col = mix(col, vec4<f32>(rim.rgb, 1.0), band * 0.8);
-                // (Water drawn as water has shallows of its own: `render/water.rs`.)
+                // (Water drawn as water has shallows of its own: `render/water/`.)
                 if (info(bv, 10.0).r <= 0.0) {
                     let shallow = (1.0 - smoothstep(0.52, 0.95, ww)) * 0.5;
                     tex = vec4<f32>(mix(tex.rgb, tex.rgb * 0.8 + vec3<f32>(0.10, 0.13, 0.11) * tex.a, shallow), tex.a);

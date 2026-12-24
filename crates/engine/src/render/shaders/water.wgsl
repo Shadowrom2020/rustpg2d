@@ -3,7 +3,7 @@
 // water look), `submerge` (what stands in the water fading below its surface), `mirror_cut` (the
 // mirrored pass leaves out what is under the water) and the lamps' streaks (`fs_glow`).
 
-// ---- Water (`render/water.rs`) ----
+// ---- Water (`render/water/`) ----
 @group(3) @binding(8) var Field: texture_2d<f32>;
 @group(3) @binding(9) var FieldSampler: sampler;
 @group(3) @binding(10) var Mirror: texture_2d<f32>;

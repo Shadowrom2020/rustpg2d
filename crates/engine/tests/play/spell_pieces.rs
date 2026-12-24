@@ -63,14 +63,14 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
     tweak(&mut project);
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "spellroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = level;
+    game.world.hero.class = Some(HeroClass { class: class.into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = level;
     // (STR 16, INT, WIS and CHA 20: a spell save DC the foes' 1s never meet; CON 30 keeps concentration.)
     game.world.abilities = Abilities([16, 12, 30, 20, 20, 20]);
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     game.world.spells = spells.iter().map(|s| s.to_string()).collect();
-    game.world.prepared = spells.iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = spells.iter().map(|s| s.to_string()).collect();
     game.world.hero_own.max_hp = 1000;
     game.world.player_hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);
@@ -210,7 +210,7 @@ fn power_word_kill_kills_at_100_hit_points_and_hurts_above() {
     assert!(hp > 0 && hp < 300, "hurt, alive: {gob} | {l}");
     next_turn(&mut game);
     // A rat's 100: it dies. (A level-17 wizard has one 9th-level slot: given back for the test.)
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     assert_eq!(game.turn_command("cast power-word-kill RatA"), "ok");
     frames(&mut game, 4);
     let l = log(&mut game);
@@ -310,7 +310,7 @@ fn a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back() {
     game.console_command("defeat_enemies()");
     assert!(until(&mut game, 600, |g| field(g, "combat") == "off"), "the fight over: {}", game.status());
     // The trip asks where to go in the action bar's list, and the party goes.
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     let mut cast = false;
     for _ in 0..600 {
         if game.cast_spell("trip") {
@@ -325,7 +325,7 @@ fn a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back() {
     assert!(until(&mut game, 600, |g| field(g, "map") == "harbour" && !g.fading()), "in the harbour: {}", game.status());
     // Outside the fight Word of Recall asks for its mode in the action bar's list, and takes the hero back to the
     // marked spot.
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     // (Once the arrival has played: map events keep the hero busy for a moment.)
     let mut cast = false;
     for _ in 0..600 {
@@ -702,7 +702,7 @@ fn the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_a
     next_turn(&mut game);
     // The hat: a wizard spell the hero doesn't know, from the Cast window; the Arcana check comes first and a 3rd-level
     // slot is spent either way.
-    let spent = game.world.slots_spent[2];
+    let spent = game.world.hero.slots_spent[2];
     assert_eq!(game.turn_command("use hat-of-many-spells"), "ok");
     frames(&mut game, 2);
     let k = row_of(&mut game, "Fireball");
@@ -713,5 +713,5 @@ fn the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_a
     frames(&mut game, 6);
     let l = log(&mut game);
     assert!(l.contains("Hat of Many Spells: Arcana ") && l.contains("/13 "), "{l}");
-    assert_eq!(game.world.slots_spent[2], spent + 1, "a 3rd-level slot: {l}");
+    assert_eq!(game.world.hero.slots_spent[2], spent + 1, "a 3rd-level slot: {l}");
 }

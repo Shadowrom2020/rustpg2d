@@ -991,13 +991,13 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("self_text", with!(ctx, |c| c.self_text.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).
-    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.speaker.as_ref().map_or(&c.world.attuned, |s| &s.attuned).iter().any(|a| a == item)));
+    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.speaker.as_ref().map_or(&c.world.hero.attuned, |s| &s.attuned).iter().any(|a| a == item)));
     engine.register_fn("knocked_out", with!(ctx, |c, name: &str| c.world.was_knocked_out(name)));
     engine.register_fn("attune", with!(ctx, |c, item: &str| {
         let w = &mut c.world;
-        let ok = w.item_count(item) > 0 && !w.attuned.iter().any(|a| a == item) && w.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
+        let ok = w.item_count(item) > 0 && !w.hero.attuned.iter().any(|a| a == item) && w.hero.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
         if ok {
-            w.attuned.push(item.to_string());
+            w.hero.attuned.push(item.to_string());
             // (A cursed item's curse falls on the hero, named by the item: SRD 5.2.1 *Cursed Items*.)
             if c.cursed_items.contains(item) {
                 c.actions.push(Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
@@ -1007,12 +1007,12 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("end_attunement", with!(ctx, |c, item: &str| {
         // (Not while a cursed item's curse binds the hero to it.)
-        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
+        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
             return false;
         }
-        let before = c.world.attuned.len();
-        c.world.attuned.retain(|a| a != item);
-        c.world.attuned.len() < before
+        let before = c.world.hero.attuned.len();
+        c.world.hero.attuned.retain(|a| a != item);
+        c.world.hero.attuned.len() < before
     }));
     engine.register_fn("item_charges", with!(ctx, |c, item: &str| {
         let max = c.item_charges.get(item).copied().unwrap_or(0);
@@ -1202,7 +1202,7 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("spell_slots", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.0 as i64)));
     engine.register_fn("slots_left", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.1 as i64)));
     engine.register_fn("restore_slots", with!(ctx, |c| {
-        c.world.slots_spent = [0; 9];
+        c.world.hero.slots_spent = [0; 9];
         for s in &mut c.player.slots {
             s.1 = s.0;
         }
@@ -1216,15 +1216,15 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             return false;
         }
         c.player.prepared.push(id.to_string());
-        c.world.prepared = c.player.prepared.clone();
+        c.world.hero.prepared = c.player.prepared.clone();
         true
     }));
-    engine.register_fn("concentrating", with!(ctx, |c| c.world.concentration.as_ref().map_or(String::new(), |x| x.0.split('@').next().unwrap_or("").to_string())));
+    engine.register_fn("concentrating", with!(ctx, |c| c.world.hero.concentration.as_ref().map_or(String::new(), |x| x.0.split('@').next().unwrap_or("").to_string())));
     // (On the caster itself: whoever set the event off, else the hero.)
     engine.register_fn("cast_spell", with!(ctx, |c, id: &str| c.actions.push(Action::CastSpell { spell: id.into(), target: String::new(), free: false })));
     engine.register_fn("cast_spell", with!(ctx, |c, id: &str, t: &str, free: bool| c.actions.push(Action::CastSpell { spell: id.into(), target: t.into(), free })));
     // Experience and levels.
-    engine.register_fn("xp", with!(ctx, |c| c.world.xp.min(i64::MAX as u64) as i64));
+    engine.register_fn("xp", with!(ctx, |c| c.world.hero.xp.min(i64::MAX as u64) as i64));
     engine.register_fn("level", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_level(), |s| s.level) as i64));
     engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
     // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
@@ -1237,8 +1237,8 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         }
     }));
     engine.register_fn("xp", with!(ctx, |c, t: &str| match t {
-        "" | "player" => c.world.xp.min(i64::MAX as u64) as i64,
-        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.xp.min(i64::MAX as u64) as i64),
+        "" | "player" => c.world.hero.xp.min(i64::MAX as u64) as i64,
+        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.sheet.xp.min(i64::MAX as u64) as i64),
     }));
     engine.register_fn("xp_for_level", |n: i64| crate::progression::Progression::default().xp_for_level(n.clamp(1, 20) as u32) as i64);
     // Characters' HP: "player", "self", a name, or an entity uid (SELF); -1 = no such character.
@@ -1316,11 +1316,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
         }
     }));
-    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(c.speaker.as_ref().map_or(&c.world.effects, |s| &s.effects), k))));
+    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(c.speaker.as_ref().map_or(&c.world.hero.effects, |s| &s.effects), k))));
     engine.register_fn("has_condition", with!(ctx, |c, t: &str, cond: &str| {
         let Some(k) = condition(cond) else { return false };
         match t {
-            "player" => crate::srd::conditions::has(&c.world.effects, k),
+            "player" => crate::srd::conditions::has(&c.world.hero.effects, k),
             "" | "self" => c.owner.and_then(|u| c.npc_conditions.iter().find(|n| n.0 == u)).is_some_and(|n| crate::srd::conditions::has(&n.2, k)),
             name => c.npc_conditions.iter().find(|n| n.1 == name).is_some_and(|n| crate::srd::conditions::has(&n.2, k)),
         }
@@ -1330,8 +1330,8 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.npc_conditions.iter().find(|n| n.0 as i64 == uid).is_some_and(|n| crate::srd::conditions::has(&n.2, k))
     }));
     engine.register_fn("srd_attribution", with!(ctx, |c| c.srd_attribution.clone()));
-    engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.effects) as i64));
-    engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.effects, n.clamp(0, 6) as u8)));
+    engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.hero.effects) as i64));
+    engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.hero.effects, n.clamp(0, 6) as u8)));
     engine.register_fn("give_heroic_inspiration", with!(ctx, |c| c.world.give_inspiration()));
     engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.world.heroic_inspiration));
     engine.register_fn("take_heroic_inspiration", with!(ctx, |c| std::mem::take(&mut c.world.heroic_inspiration)));
@@ -1423,11 +1423,11 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("player_race", with!(ctx, |c| c.speaker.as_ref().map_or(&c.world.player_race, |s| &s.race).clone()));
     engine.register_fn("class", with!(ctx, |c| match &c.speaker {
         Some(s) => s.classes.first().map_or(String::new(), |h| h.0.class.clone()),
-        None => c.world.class.as_ref().map_or(String::new(), |h| h.class.clone()),
+        None => c.world.hero.class.as_ref().map_or(String::new(), |h| h.class.clone()),
     }));
     engine.register_fn("subclass", with!(ctx, |c| match &c.speaker {
         Some(s) => s.classes.first().map_or(String::new(), |h| h.0.subclass.clone()),
-        None => c.world.class.as_ref().map_or(String::new(), |h| h.subclass.clone()),
+        None => c.world.hero.class.as_ref().map_or(String::new(), |h| h.subclass.clone()),
     }));
     engine.register_fn("resource", with!(ctx, |c, id: &str| c.player.resources.iter().find(|r| r.0 == id).map_or(0, |r| r.1)));
     engine.register_fn("class_level", with!(ctx, |c| match &c.speaker {
@@ -1808,13 +1808,13 @@ fn register_api(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
     engine.register_fn("has_disease", with!(ctx, |c, d: &str| match &c.speaker {
         Some(s) => s.diseases.iter().any(|x| d.is_empty() || x == d),
-        None => c.world.diseases.iter().any(|x| d.is_empty() || x.id == d),
+        None => c.world.hero.diseases.iter().any(|x| d.is_empty() || x.id == d),
     }));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
     engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));
     engine.register_fn("has_curse", with!(ctx, |c, name: &str| {
-        let cursed = crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
+        let cursed = crate::srd::conditions::buffs(&c.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
         cursed
     }));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: None })));
@@ -2410,8 +2410,8 @@ mod tests {
                fn read() { [xp("guard"), xp("nobody"), xp_for_level(1), xp_for_level(3), xp_for_level(20), xp_for_level(99), xp()] }"#,
         )
         .unwrap();
-        let mut w = WorldState { xp: 950, ..Default::default() };
-        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), xp: 300, level: 2, ..Default::default() });
+        let mut w = WorldState { hero: crate::character::CharacterState { xp: 950, ..Default::default() }, ..Default::default() };
+        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), sheet: crate::character::CharacterState { xp: 300, level: 2, ..Default::default() }, ..Default::default() });
         // (Nobody is no party member: nothing queued for them.)
         assert_eq!(
             host.call(&mut w, "grow", None),

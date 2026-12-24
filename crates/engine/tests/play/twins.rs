@@ -97,13 +97,13 @@ fn room(tmp: &Scratch) -> Room {
     let w = &mut game.world;
     w.abilities = stats.abilities;
     w.proficiencies = proficiencies;
-    w.level = 1;
+    w.hero.level = 1;
     w.player_race.clear();
     w.levelups.clear();
     w.equipment = Default::default();
     w.inventory = Default::default();
     w.spells = class.picks["cantrips"].iter().chain(&class.picks["spells"]).cloned().collect();
-    w.class = Some(class);
+    w.hero.class = Some(class);
     for s in bag() {
         w.give_item(&s.item, s.count);
     }
@@ -125,8 +125,8 @@ fn room(tmp: &Scratch) -> Room {
         w.spells.insert(s.into());
         w.companions[0].spells.push(s.into());
     }
-    w.companions[0].prepared = vec!["expeditious-retreat".into(), "false-life".into()];
-    w.prepared = w.companions[0].prepared.clone();
+    w.companions[0].sheet.prepared = vec!["expeditious-retreat".into(), "false-life".into()];
+    w.hero.prepared = w.companions[0].sheet.prepared.clone();
     Room { game, sick, well }
 }
 
@@ -181,7 +181,7 @@ fn sheet(game: &Game, who: &str) -> Vec<(&'static str, String)> {
     let c = w.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member");
     let mut bag: Vec<String> = if hero { w.inventory.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect() } else { entry(game, "npcs", "fen:").rsplit('|').next().unwrap_or_default().split(',').map(str::to_string).collect() };
     bag.sort();
-    let (lv, xp, rolls, attuned) = if hero { (w.level, w.xp, &w.hp_rolls, &w.attuned) } else { (c.level.max(1), c.xp, &c.hp_rolls, &c.attuned) };
+    let (lv, xp, rolls, attuned) = if hero { (w.hero.level, w.hero.xp, &w.hero.hp_rolls, &w.hero.attuned) } else { (c.sheet.level.max(1), c.sheet.xp, &c.sheet.hp_rolls, &c.sheet.attuned) };
     vec![
         ("hp", hp),
         ("max", max),

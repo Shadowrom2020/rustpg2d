@@ -51,7 +51,7 @@ impl Game {
         let coating = Coating { poison: item.into(), on: on.clone(), left: (p.minutes > 0.0).then_some(p.minutes * 60.0), more };
         match self.who_index(who) {
             Some(i) => self.loaded.entities[i].coating = Some(coating),
-            None => self.world.coating = Some(coating),
+            None => self.world.hero.coating = Some(coating),
         }
         if self.fight.is_some() {
             let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
@@ -87,7 +87,7 @@ impl Game {
     /// The poison on an attack made of `made_of` (the weapon, the ammunition shot): the coating's
     /// item when it is on one of them.
     pub(super) fn coated_attack(&self, made_of: &[String]) -> String {
-        match &self.world.coating {
+        match &self.world.hero.coating {
             Some(c) if made_of.contains(&c.on) => c.poison.clone(),
             _ => String::new(),
         }
@@ -115,8 +115,8 @@ impl Game {
 
     /// `dt` seconds pass for the coating (frames outside fights, rounds on the hero's turns).
     pub(super) fn tick_coating(&mut self, dt: f32) {
-        if self.world.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
-            self.world.coating = None;
+        if self.world.hero.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
+            self.world.hero.coating = None;
             self.ui.toast(crate::lang::tr_ui("The poison on your weapon has dried.").into_owned());
         }
     }
@@ -157,9 +157,9 @@ impl Game {
 
     /// One hit's dose of the hero's coating of poison `item` is spent.
     pub(super) fn spend_coating(&mut self, item: &str) {
-        match &mut self.world.coating {
+        match &mut self.world.hero.coating {
             Some(c) if c.poison == item && c.more > 0 => c.more -= 1,
-            Some(c) if c.poison == item => self.world.coating = None,
+            Some(c) if c.poison == item => self.world.hero.coating = None,
             _ => {}
         }
     }
@@ -303,7 +303,7 @@ impl Game {
     /// `coating=` for status: `POISON>ITEM[xN][:SECONDSs]` (`xN`: hits it still delivers, when
     /// more than one) or `-`.
     pub(super) fn coating_status(&self) -> String {
-        match &self.world.coating {
+        match &self.world.hero.coating {
             Some(c) => Self::coating_word(c),
             None => "-".into(),
         }

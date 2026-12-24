@@ -4,7 +4,7 @@
 //! blocks or halves natural healing, takes hit point maximum every 24 hours, throws a fit when the
 //! one who has it is hurt, and is fought off by saves after long rests or daily at dawn until it ends, or
 //! something ends it (*Cure contagion*, `cure_disease()`, a Cure spell part, magic that ends its
-//! condition). The hero's are `WorldState::diseases`, a member's its record's (`Companion::diseases`); a member's run
+//! condition). The hero's and a member's are their `CharacterState::diseases`; a member's run
 //! while it is on the map with the hero (one left elsewhere catches up when it is back).
 
 use std::collections::BTreeMap;
@@ -23,27 +23,27 @@ impl Game {
     /// The contagions `who` has: the hero's, a party member's (here); none for anyone else.
     pub(super) fn diseases_of(&self, who: Who) -> &[ActiveDisease] {
         match who {
-            Who::Player => &self.world.diseases,
-            Who::Npc(uid) => self.member_save_index(uid).map_or(&[][..], |k| &self.world.companions[k].diseases),
+            Who::Player => &self.world.hero.diseases,
+            Who::Npc(uid) => self.member_save_index(uid).map_or(&[][..], |k| &self.world.companions[k].sheet.diseases),
         }
     }
 
     fn diseases_mut(&mut self, who: Who) -> Option<&mut Vec<ActiveDisease>> {
         match who {
-            Who::Player => Some(&mut self.world.diseases),
+            Who::Player => Some(&mut self.world.hero.diseases),
             Who::Npc(uid) => {
                 let k = self.member_save_index(uid)?;
-                Some(&mut self.world.companions[k].diseases)
+                Some(&mut self.world.companions[k].sheet.diseases)
             }
         }
     }
 
     fn immunities_mut(&mut self, who: Who) -> Option<&mut BTreeMap<String, f64>> {
         match who {
-            Who::Player => Some(&mut self.world.immune_until),
+            Who::Player => Some(&mut self.world.hero.immune_until),
             Who::Npc(uid) => {
                 let k = self.member_save_index(uid)?;
-                Some(&mut self.world.companions[k].immune_until)
+                Some(&mut self.world.companions[k].sheet.immune_until)
             }
         }
     }
@@ -107,8 +107,8 @@ impl Game {
     /// Whether `who` can't catch contagion `id` now (it ended not long ago: Cackle Fever's year).
     fn immune_to(&self, who: Who, id: &str) -> bool {
         let until = match who {
-            Who::Player => self.world.immune_until.get(id),
-            Who::Npc(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].immune_until.get(id)),
+            Who::Player => self.world.hero.immune_until.get(id),
+            Who::Npc(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].sheet.immune_until.get(id)),
         };
         until.is_some_and(|t| self.world.total_hours() < *t)
     }
@@ -374,7 +374,7 @@ impl Game {
 
     /// The hit point maximum the hero's contagions took.
     pub(super) fn disease_hp_lost(&self) -> i32 {
-        self.world.diseases.iter().map(|d| d.hp_lost).sum()
+        self.world.hero.diseases.iter().map(|d| d.hp_lost).sum()
     }
 
     /// The hit point maximum party member `uid`'s contagions took (its record's).

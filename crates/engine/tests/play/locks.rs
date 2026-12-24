@@ -155,18 +155,18 @@ fn the_lock_menu_offers_what_works_and_waits_for_the_choice() {
 
     // Knock, prepared by a wizard of level 5: its level 2 slot spent.
     again(&mut game, [1, 10, 10, 20, 10, 10], &["component-pouch"]);
-    game.world.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 5;
-    game.world.slots_spent = [0; 9];
+    game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 5;
+    game.world.hero.slots_spent = [0; 9];
     game.world.spells = ["knock".to_string()].into();
-    game.world.prepared = ["knock".to_string()].into();
+    game.world.hero.prepared = ["knock".to_string()].into();
     frames(&mut game, 2);
     press(&mut game, "e");
     assert_eq!(field(&game, "lock_menu"), format!("locked_chest#{uid}:knock,force:12,leave>knock"));
     choose(&mut game, "knock");
     assert!(until(&mut game, 60, |g| field(g, "props") == opened), "Knock opens it: {} {}", field(&game, "props"), field(&game, "toasts"));
-    assert_eq!(game.world.slots_spent[1], 1, "a level 2 slot spent");
+    assert_eq!(game.world.hero.slots_spent[1], 1, "a level 2 slot spent");
 
     // A failed force (Strength 1) jams it: nothing left to try, the popup says why.
     again(&mut game, [1, 10, 10, 10, 10, 10], &[]);

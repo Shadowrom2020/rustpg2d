@@ -1,5 +1,5 @@
-//! Classes at runtime: the hero's (`WorldState::class`) and party members' (their definition's,
-//! then `Companion::class` with their own level): the hit die, the class's proficiencies, the
+//! Classes at runtime: the hero's (`CharacterState::class`) and party members' (their definition's,
+//! then the same field of their record, with their own level): the hit die, the class's proficiencies, the
 //! passive features ([`ClassTraits`]) the numbers read (armor class, speed, attacks, critical
 //! hits, fighting styles, resistances…) with the feats taken (`feats.rs`), what checks get from
 //! them (`Training`), and the XP split among those who level. The level-up window is `levelup.rs`.
@@ -27,7 +27,7 @@ pub(in crate::runtime) type RaceChoices = std::collections::BTreeMap<String, Vec
 impl Game {
     /// The hero's class definition.
     pub(super) fn hero_class(&self) -> Option<&ClassDef> {
-        self.project.db.class(&self.world.class.as_ref()?.class)
+        self.project.db.class(&self.world.hero.class.as_ref()?.class)
     }
 
     /// A combatant's classes with their levels, the first class first (the hero's; a party
@@ -43,7 +43,7 @@ impl Game {
     /// have) and those it took later.
     pub(super) fn member_classes(&self, uid: u32) -> Vec<(HeroClass, u32)> {
         let Some((hc, level)) = self.member_class(uid) else { return Vec::new() };
-        let more = self.member_save_index(uid).map(|k| self.world.companions[k].more_classes.clone()).unwrap_or_default();
+        let more = self.member_save_index(uid).map(|k| self.world.companions[k].sheet.more_classes.clone()).unwrap_or_default();
         let later: u32 = more.iter().map(|c| c.level).sum();
         let mut v = vec![(hc, level.saturating_sub(later).max(1))];
         v.extend(more.into_iter().map(|c| {
@@ -146,7 +146,7 @@ impl Game {
         if pool.len() == 1 {
             return vec![(pool[0].0, self.hit_dice_left())];
         }
-        pool.into_iter().map(|(d, n)| (d, n.saturating_sub(self.world.hit_dice_spent.get(&d).copied().unwrap_or(0)))).collect()
+        pool.into_iter().map(|(d, n)| (d, n.saturating_sub(self.world.hero.hit_dice_spent.get(&d).copied().unwrap_or(0)))).collect()
     }
 
     /// The hero's hit dice as the sheet shows them: `3/5 d10`, several dice `d10 2/3, d6 1/2`.
@@ -273,8 +273,8 @@ impl Game {
         let link = e.companion.as_ref()?;
         let saved = self.world.companions.iter().find(|c| c.uid == link.uid && c.map == link.map);
         let def = self.project.db.character(&e.def);
-        let hc = saved.and_then(|c| c.class.clone()).or_else(|| def.and_then(|d| d.class.clone()))?;
-        let level = saved.map(|c| c.level).filter(|l| *l > 0).or_else(|| def.map(|d| d.level.max(1))).unwrap_or(1);
+        let hc = saved.and_then(|c| c.sheet.class.clone()).or_else(|| def.and_then(|d| d.class.clone()))?;
+        let level = saved.map(|c| c.sheet.level).filter(|l| *l > 0).or_else(|| def.map(|d| d.level.max(1))).unwrap_or(1);
         Some((hc, level))
     }
 
@@ -285,11 +285,11 @@ impl Game {
             eprintln!("[classes] no class '{class}'");
             return;
         };
-        self.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        self.world.hero.class = Some(HeroClass { class: class.into(), ..Default::default() });
         // (One class: those taken later go.)
-        self.world.more_classes.clear();
-        self.world.levelled_class.clear();
-        self.world.hit_dice_spent.clear();
+        self.world.hero.more_classes.clear();
+        self.world.hero.levelled_class.clear();
+        self.world.hero.hit_dice_spent.clear();
         // (A new class: its first prepared spells are chosen freely.)
         self.world.prepare_swaps = crate::classes::ANY_SWAPS;
         // The choices of the levels it has now (level 1's fighting style, expertise, a cleric's domain).
@@ -323,17 +323,17 @@ impl Game {
             return;
         };
         let Some(m) = self.world.companions.iter_mut().find(|m| m.uid == link.uid && m.map == link.map) else { return };
-        m.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        m.more_classes.clear();
+        m.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        m.sheet.more_classes.clear();
         if level > 0 {
-            m.level = level;
+            m.sheet.level = level;
         }
         // Experience and hit point rolls to match the level (averages for the levels it skipped).
-        if m.level > 0 {
-            m.xp = m.xp.max(self.project.config.progression.xp_for_level(m.level));
-            m.hp_rolls.resize((m.level as usize).saturating_sub(1).max(m.hp_rolls.len()), c.hit_die as i32 / 2 + 1);
+        if m.sheet.level > 0 {
+            m.sheet.xp = m.sheet.xp.max(self.project.config.progression.xp_for_level(m.sheet.level));
+            m.sheet.hp_rolls.resize((m.sheet.level as usize).saturating_sub(1).max(m.sheet.hp_rolls.len()), c.hit_die as i32 / 2 + 1);
         }
-        let at = if m.level > 0 { m.level } else { def_level };
+        let at = if m.sheet.level > 0 { m.sheet.level } else { def_level };
         let key = format!("{}:{}", link.map, link.uid);
         for l in 1..=at {
             if self.level_has_choices(&c, l) {
@@ -377,7 +377,7 @@ impl Game {
             }
         }
         // (A class taken later: only what it gives a multiclass character.)
-        let later: Vec<String> = self.world.more_classes.iter().filter_map(|hc| self.project.db.class(&hc.class)).flat_map(|c| c.multiclass_proficiencies.clone()).collect();
+        let later: Vec<String> = self.world.hero.more_classes.iter().filter_map(|hc| self.project.db.class(&hc.class)).flat_map(|c| c.multiclass_proficiencies.clone()).collect();
         for p in later {
             self.world.set_proficient(&p, true);
         }
@@ -507,7 +507,7 @@ impl Game {
         profs.sort();
         profs.dedup();
         b.proficiencies = profs;
-        let rolls = self.world.companions.iter().find(|x| e.companion.as_ref().is_some_and(|l| l.uid == x.uid && l.map == x.map)).map(|x| x.hp_rolls.clone()).unwrap_or_default();
+        let rolls = self.world.companions.iter().find(|x| e.companion.as_ref().is_some_and(|l| l.uid == x.uid && l.map == x.map)).map(|x| x.sheet.hp_rolls.clone()).unwrap_or_default();
         b.hp = crate::progression::max_hp_die(c.hit_die as i32, level, m(Ability::Con), &rolls, t.hp_per_level) + t.hp_extra;
         b.hit_dice = classes.iter().map(|(hc, l)| format!("{l}d{}", self.project.db.class(&hc.class).map_or(c.hit_die, |x| x.hit_die))).collect::<Vec<_>>().join(" + ");
         // Armor class: its body armor and shield (the SRD's table), else the best unarmored formula.

@@ -54,14 +54,14 @@ impl Game {
     /// The magic items `who` is attuned to.
     pub(super) fn attuned_of(&self, who: Who) -> Vec<String> {
         match who {
-            Who::Player => self.world.attuned.clone(),
-            Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].attuned.clone()),
+            Who::Player => self.world.hero.attuned.clone(),
+            Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].sheet.attuned.clone()),
         }
     }
 
     /// Whether the hero is attuned to `item`.
     pub(super) fn is_attuned(&self, item: &str) -> bool {
-        self.world.attuned.iter().any(|a| a == item)
+        self.world.hero.attuned.iter().any(|a| a == item)
     }
 
     fn equipment_of(&self, who: Who) -> Option<&crate::state::Equipment> {
@@ -119,7 +119,7 @@ impl Game {
     /// Once a frame.
     pub(super) fn refresh_item_abilities(&mut self) {
         let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::Player).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
-        floors.extend(crate::srd::conditions::buffs(&self.world.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
+        floors.extend(crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
         let base = self.world.ability_base.unwrap_or(self.world.abilities);
         if floors.is_empty() {
             if let Some(b) = self.world.ability_base.take() {
@@ -147,7 +147,7 @@ impl Game {
         for s in self.world.equipment.stacks() {
             s.item.hash(&mut h);
         }
-        self.world.attuned.hash(&mut h);
+        self.world.hero.attuned.hash(&mut h);
         let key = h.finish();
         if key != self.magic_key {
             self.magic_key = key;
@@ -163,7 +163,7 @@ impl Game {
         if m.attune_by.is_empty() {
             return true;
         }
-        let class = self.world.class.as_ref().map(|c| c.class.clone()).unwrap_or_default();
+        let class = self.world.hero.class.as_ref().map(|c| c.class.clone()).unwrap_or_default();
         m.attune_by.iter().any(|w| match w.as_str() {
             "spellcaster" => self.spellcasting(Who::Player).is_some(),
             w => w == class || (!self.world.player_race.is_empty() && self.world.player_race.contains(w)),
@@ -185,13 +185,13 @@ impl Game {
         if self.fight.is_some() {
             return Err("Not in a fight");
         }
-        if self.world.attuned.len() >= MAX_ATTUNED {
+        if self.world.hero.attuned.len() >= MAX_ATTUNED {
             return Err("You can attune to at most three items");
         }
         if !self.may_attune(&d) {
             return Err("You can't attune to this item");
         }
-        self.world.attuned.push(item.to_string());
+        self.world.hero.attuned.push(item.to_string());
         // (The SRD: a short rest focused on the item.)
         self.world.advance_hours(1.0);
         self.refresh_training();
@@ -209,9 +209,9 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("A curse binds you to it.").into_owned());
             return false;
         }
-        let before = self.world.attuned.len();
-        self.world.attuned.retain(|a| a != item);
-        let done = self.world.attuned.len() < before;
+        let before = self.world.hero.attuned.len();
+        self.world.hero.attuned.retain(|a| a != item);
+        let done = self.world.hero.attuned.len() < before;
         if done {
             self.refresh_training();
             let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
@@ -237,8 +237,8 @@ impl Game {
             return;
         };
         let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
-        if self.world.companions[k].attuned.iter().any(|a| a == item) {
-            self.world.companions[k].attuned.retain(|a| a != item);
+        if self.world.companions[k].sheet.attuned.iter().any(|a| a == item) {
+            self.world.companions[k].sheet.attuned.retain(|a| a != item);
             self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
             return;
         }
@@ -246,7 +246,7 @@ impl Game {
             None => Some("No such item"),
             Some(d) if !d.needs_attunement() => Some("It needs no attunement"),
             _ if self.fight.is_some() => Some("Not in a fight"),
-            _ if self.world.companions[k].attuned.len() >= MAX_ATTUNED => Some("You can attune to at most three items"),
+            _ if self.world.companions[k].sheet.attuned.len() >= MAX_ATTUNED => Some("You can attune to at most three items"),
             Some(d) => {
                 let class = self.member_class(uid).map(|c| c.0.class).unwrap_or_default();
                 let ok = d.magic.as_ref().is_some_and(|m| m.attune_by.is_empty() || m.attune_by.iter().any(|w| *w == class || (w == "spellcaster" && self.spellcasting(Who::Npc(uid)).is_some())));
@@ -257,7 +257,7 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return;
         }
-        self.world.companions[k].attuned.push(item.to_string());
+        self.world.companions[k].sheet.attuned.push(item.to_string());
         self.world.advance_hours(1.0);
         self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));
     }
@@ -685,7 +685,7 @@ impl Game {
 
     /// `attuned=` for status: the hero's attuned items.
     pub(super) fn attuned_status(&self) -> String {
-        if self.world.attuned.is_empty() { "-".into() } else { self.world.attuned.join(",") }
+        if self.world.hero.attuned.is_empty() { "-".into() } else { self.world.hero.attuned.join(",") }
     }
 
     /// `charges=` for status: item:left/max of the hero's charged items.

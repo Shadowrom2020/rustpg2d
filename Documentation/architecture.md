@@ -231,6 +231,14 @@ variables, inventory, equipment, quests, shops, containers, per-map entity state
 the player's homes and placed furniture, fired once-triggers, companions, explored fog, the clock,
 the player's look. Everything the player
 can change lives here; nothing else is persisted.
+What the hero and a party member have alike is one struct (`character.rs`, 0.45): `CharacterState` (class and
+levels, experience, hit dice spent, temporary hit points, resources, prepared spells and slots, concentration,
+shape, attuned items, conditions, coating, contagions, food and water), as `WorldState::hero` and as
+`Companion::sheet`. In the file its fields still stand among those of the world and of the member's record
+(`xp: 300` beside `current_map: …`, no `hero: (…)`): `character::write_flat` / `read_flat`, which both structs'
+serde impls call, because serde's `flatten` writes and reads such a struct as a RON map and so reads no save
+(test `serdes_flatten_reads_no_save`). A field both have goes into `CharacterState`; one only the hero or only a
+member has stays with `WorldState` or `Companion`.
 
 **Settings** (`settings.rs`): per user and game, `~/.config/rustpg/<game>/settings.ron`
 (`RUSTPG_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
@@ -350,7 +358,7 @@ are written from the SRD 5.2.1 document since 0.42 (the import that read the SRD
 expertise on it; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
 
 Levels and the hero's hit points are SRD too (`progression.rs`): the XP table, `max_hp(level, CON,
-rolls, per_level)`. `WorldState::hp_rolls` keeps what each level's hit die gave (missing = the
+rolls, per_level)`. `CharacterState::hp_rolls` keeps what each level's hit die gave (missing = the
 average, so saves of 0.27 load) and the runtime derives the max HP from them and the current CON
 modifier (`Game::player_max_hp`) instead of storing it; `hit_dice` counts the dice left (`None` =
 the level). Stat blocks (`srd/statblock.rs`) are data on `CharacterDef::stats` / `EntityInstance::stats`
@@ -366,8 +374,8 @@ outside fights takes `Weapon::swing_time` and `reach_tiles`.
 Diseases (`diseases.rs`, `defs/diseases.ron`, `RefKind::Disease`; the SRD 5.2.1's *magical
 contagions*, the code keeps the older word) are data too: `DiseaseDef` says what the symptoms do
 and how the saves of its course run, after long rests or daily at dawn; the hero's are
-`WorldState::diseases` (`ActiveDisease`: onset, DC, successes, the last dawn, hit points lost), with
-`WorldState::immune_until` after one that grants immunity, run by `runtime/diseases.rs` (onsets and
+`CharacterState::diseases` (`ActiveDisease`: onset, DC, successes, the last dawn, hit points lost), with
+`CharacterState::immune_until` after one that grants immunity, run by `runtime/diseases.rs` (onsets and
 dawn saves each frame, rest saves in `long_rest_effects`, fits in both damage paths). A monster gives
 one through its stat block rider's `disease`. Curses (`runtime/curses.rs`) are no definitions: a
 curse is a `Buff::Curse { name }` effect whose source is `curse:NAME`, so several stand side by side,
@@ -382,7 +390,7 @@ asks for. `ClassTraits::of(class, level, HeroClass)` adds the effects up for a l
 made; the runtime asks it whenever a number depends on the class (`runtime/classes.rs`:
 `class_armor_class`, `class_speed_ft`, `who_traits` for fighters, `refresh_training` for the
 `srd::check::Training` that checks read: expertise, half proficiency, reliable talent, save
-advantage). The hero's `HeroClass` is `WorldState::class` and their hit die replaces the d10
+advantage). The hero's `HeroClass` is `CharacterState::class` and their hit die replaces the d10
 (`progression::max_hp_die`). Party members carry theirs on `CharacterDef::class` / `level` and,
 once they joined, on the saved `Companion` (xp, level, hp rolls); `member_block` builds their
 stat block from class, level and gear, which fights use instead of the definition's. Level-ups with
@@ -405,7 +413,7 @@ The features that act are effects too: `Resource` (a pool of uses: a count, a cl
 ability modifier, per level; back after a short or long rest), `Act` (a class action with its cost,
 resource and `ActEffect`) and riders (Sneak Attack, Stunning Strike, Uncanny Dodge…), collected by
 `ClassTraits` as `resources`, `acts` and `riders`. `runtime/turns/features.rs` runs them: the uses
-spent live in `WorldState::spent` / `Companion::spent` (the most comes from the traits each time,
+spent live in `CharacterState::spent` (the most comes from the traits each time,
 so a level-up raises it), what lasts within a fight in the `Fighter`'s `ClassFx` (rage, frenzy,
 reckless, an inspiration die, Sacred Weapon, temporary hit points of characters who are no party member; not saved), once-per-turn marks
 in `Combat::once`. The fight's code calls in at fixed points: `make_attack` (buffs, inspiration,
@@ -466,10 +474,10 @@ Rage: one use back after a short rest in `rest_resources`), `FeatureEffect::Pers
 Wholeness of Body, Quivering Palm), `ActTarget::Tile` (a teleport, chosen on the map: `use_class_act_at`), several
 `Basic` acts joined by commas (Patient Defense with Focus: Disengage and Dodge).
 
-**Multiclassing** (0.42, part 4b): the hero's first class is `WorldState::class`, the classes taken later are
-`WorldState::more_classes` in the order taken, each with its `HeroClass::level`; the first class has the levels the
+**Multiclassing** (0.42, part 4b): the hero's first class is `CharacterState::class`, the classes taken later are
+`CharacterState::more_classes` in the order taken, each with its `HeroClass::level`; the first class has the levels the
 others don't (`WorldState::class_levels`), so a save of one class needs nothing new. A party member's are
-`Companion::more_classes` the same way. Everything per class goes through `Game::who_classes(who)`: the traits are
+`CharacterState::more_classes` the same way. Everything per class goes through `Game::who_classes(who)`: the traits are
 `ClassTraits::of_classes` (each class's features by its own level, merged: the most attacks, a resource of two classes
 kept twice in `resources` with its `resource_from` (class, level) so `resource_max` takes the larger, riders with their
 `rider_levels`, class actions with their `ClassAct::level`, `hp_extra` for hit points by a class's levels;
@@ -479,18 +487,18 @@ at its level). `level_up` gives the level to `levelled_class` and records it on 
 (`move_level`: the levels, that level's hit point roll by the new die), and its other rows follow the class picked
 (`reaching_class`: the class level reached, later pending levels of the same class not counted). Spellcasting goes
 through `casting_classes`: slots by the class's own table for one Spellcasting class, `classes::MULTICLASS_SLOTS` by
-the summed `ClassDef::caster_levels` for several, Pact Magic's apart (`pact_apart`, `WorldState::pact_spent`); prepared
+the summed `ClassDef::caster_levels` for several, Pact Magic's apart (`pact_apart`, `CharacterState::pact_spent`); prepared
 spells per class by `assign_prepared` (a spell to the first class with it on its list and room) and cast with that
 class's ability (`spell_class_ability` sets `cast_ability` around `spell_on`). Hit dice by their sides:
-`hit_dice_pool`, `WorldState::hit_dice_spent`.
+`hit_dice_pool`, `CharacterState::hit_dice_spent`.
 
 Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fields and its
 mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots
 come from its level table (`spellcasting.spell_slots_level_N`), spent ones live in
-`WorldState::slots_spent` / `Companion::slots_spent` (rests reset them), known spells in
+`CharacterState::slots_spent` (rests reset them), known spells in
 `WorldState::spells` / `Companion::spells`, prepared ones in `prepared` (empty = the first ones it
 may prepare). `runtime/spells.rs` answers who casts what (`cast_options`: spell and slot pairs),
-concentration (the hero's in `WorldState::concentration`, party members' in their `state::Companion`, both saved; a foe's in `Skills`), scrolls and
+concentration (`CharacterState::concentration`, the hero's and party members', saved; a foe's in `Skills`), scrolls and
 casting outside fights; `runtime/turns/casting.rs` resolves a cast in or out of a fight
 (`resolve_spell`: attack or save, then the parts per target). What a spell leaves on a creature is an
 `ActiveCondition` with the spell as its `source` (`spell@caster`), either a condition or a
@@ -528,7 +536,7 @@ the dawns passed with `WorldState::last_dawn`. Using an item builds a throw-away
 
 Conditions (`srd/conditions.rs`) replaced the status effects of 0.27: `ConditionSpec` (what weapons,
 touches, actions and scripts apply: a condition, seconds, exhaustion levels, a saving throw,
-damage or healing per round of 6 s) and `ActiveCondition` (the hero's in `WorldState::effects`, a
+damage or healing per round of 6 s) and `ActiveCondition` (the hero's in `CharacterState::effects`, a
 character's in `RtEntity::effects`); both read 0.27's `{kind, strength, seconds}` through `serde(from)`
 reprs, and `Condition`'s `#[serde(other)] Any` catches old effect names that have no condition.
 `rules(list)` sums up what a list does (disadvantage, failing saves, speed, acting, lying down…);

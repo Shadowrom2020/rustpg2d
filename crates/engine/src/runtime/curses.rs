@@ -30,7 +30,7 @@ impl Game {
         l.retain(|a| !matches!(a.buff, Some(Buff::Curse { .. })));
         let n = before - l.len();
         if who == Who::Player {
-            let cursed: Vec<String> = self.world.attuned.iter().filter(|a| self.item_is_cursed(a)).cloned().collect();
+            let cursed: Vec<String> = self.world.hero.attuned.iter().filter(|a| self.item_is_cursed(a)).cloned().collect();
             for item in &cursed {
                 self.end_attunement(item);
             }

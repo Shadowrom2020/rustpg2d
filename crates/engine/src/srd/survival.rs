@@ -70,7 +70,7 @@ pub fn capacity_sized(strength: i32, size: super::Size) -> f32 {
     capacity(strength) * times
 }
 
-/// Food, water and the march of the current day (`WorldState::survival`, saved).
+/// Food, water and the march of the current day (`CharacterState::survival`, saved).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]

@@ -82,17 +82,17 @@ fn room(tmp: &Scratch, def: &str, who: &str, class: &str, level: u32, edit: impl
     edit(&mut project);
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "memberroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
     game.world.hero_own.max_hp = 200;
     game.world.player_hp = Some(200);
     game.console_command(&format!(r#"follow("{who}")"#));
     frames(&mut game, 3);
     assert!(companions(&game).contains(&format!("{who}:")), "{who} follows: {}", companions(&game));
     for c in game.world.companions.iter_mut() {
-        c.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        c.level = level;
+        c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        c.sheet.level = level;
     }
     frames(&mut game, 2);
     game
@@ -127,8 +127,8 @@ fn a_members_reaction_asks_the_player() {
     let mut game = room(&tmp, "guard_f", "lin", "wizard", 3, |_| {});
     for c in game.world.companions.iter_mut() {
         c.spells = vec!["shield".into()];
-        c.prepared = vec!["shield".into()];
-        c.slots_spent = [0; 9];
+        c.sheet.prepared = vec!["shield".into()];
+        c.sheet.slots_spent = [0; 9];
     }
     game.console_command(r#"give_item_to("lin", "component-pouch", 1)"#);
     frames(&mut game, 2);
@@ -141,7 +141,7 @@ fn a_members_reaction_asks_the_player() {
         }
     }
     fight(&mut game);
-    let slots = |g: &Game| g.world.companions.iter().find(|c| c.name == "lin").expect("Lin").slots_spent[0];
+    let slots = |g: &Game| g.world.companions.iter().find(|c| c.name == "lin").expect("Lin").sheet.slots_spent[0];
     let mut answers = vec![("pass", 1usize), ("shield", 0usize)];
     for _ in 0..200 {
         // A reaction asked, or a turn the player plays.
@@ -239,7 +239,7 @@ fn a_dragonborn_member_breathes() {
         p.db.characters.push(d);
     });
     for c in game.world.companions.iter_mut() {
-        c.class.as_mut().unwrap().picks.insert("draconic-ancestry".into(), vec!["draconic-ancestry-red".into()]);
+        c.sheet.class.as_mut().unwrap().picks.insert("draconic-ancestry".into(), vec!["draconic-ancestry-red".into()]);
     }
     frames(&mut game, 2);
     // Its race's traits as the hero's: darkvision and fire resistance on its stat block, Breath Weapon among its actions.
@@ -328,7 +328,7 @@ fn a_druid_member_takes_a_beasts_shape() {
     game.console_command(r#"follow("dru")"#);
     assert!(until(&mut game, 100, |g| companions(g).contains("dru:")), "Dru follows again: {}", companions(&game));
     for c in game.world.companions.iter_mut() {
-        c.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, own_hp: true, ..Default::default() });
+        c.sheet.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, own_hp: true, ..Default::default() });
     }
     frames(&mut game, 2);
     assert!(shapes(&game).contains("dru>wolf"), "a wolf for a second: {}", shapes(&game));

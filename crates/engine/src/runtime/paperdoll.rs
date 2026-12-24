@@ -308,7 +308,7 @@ impl Game {
 
     /// What the player holds (fishing: the rod instead of the weapon; carrying a prop).
     pub(super) fn player_gear(&self) -> Gear {
-        if self.world.shape.is_some() {
+        if self.world.hero.shape.is_some() {
             return Gear::default();
         }
         // (A weapon thrown is seen in the hand until it leaves it: `shown.rs`.)
@@ -323,7 +323,7 @@ impl Game {
     /// The player's model: the creator's choice, else the player definition's.
     pub(super) fn player_appearance(&self) -> Option<Appearance> {
         // (In a beast's shape: the beast.)
-        if let Some(d) = self.world.shape.as_ref().and_then(|s| self.project.db.character(&s.form)) {
+        if let Some(d) = self.world.hero.shape.as_ref().and_then(|s| self.project.db.character(&s.form)) {
             return Some(d.appearance.clone());
         }
         let def = self.project.db.character(&self.project.config.player);

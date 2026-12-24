@@ -182,14 +182,14 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
         .find_map(|m| m.entities.iter().find(|e| e.kind == EntityKind::Prop && e.def == "bed").map(|e| (m.name.clone(), e.uid, vec2(e.x, e.y))))
         .expect("the example has a placed bed");
     assert!(project.db.prop("bed").and_then(|d| d.use_spot.as_ref()).is_some_and(|s| s.long_rest), "the example's bed is a long rest (the default)");
-    let exhaustion = |g: &Game| rustpg_engine::srd::conditions::exhaustion(&g.world.effects);
+    let exhaustion = |g: &Game| rustpg_engine::srd::conditions::exhaustion(&g.world.hero.effects);
 
     let mut game = below_the_bed(&root, &map, feet);
     game.run_script("bed_test_tired");
     frames(&mut game, 2);
     game.world.hour = 14.0;
     game.world.player_hp = Some(1);
-    game.world.slots_spent = [2, 1, 0, 0, 0, 0, 0, 0, 0];
+    game.world.hero.slots_spent = [2, 1, 0, 0, 0, 0, 0, 0, 0];
     game.world.hit_dice = Some(0);
     game.world.last_long_rest = None;
     assert_eq!(exhaustion(&game), 2, "the hero is tired: {}", field(&game, "effects"));
@@ -206,7 +206,7 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     assert!((7.5..=8.001).contains(&slept), "up to 8 hours pass from lying down, not {slept:.2}");
     let (now, max) = hp(&game);
     assert!(now == max && max > 1, "the hit points are back: {now}/{max}");
-    assert_eq!(game.world.slots_spent, [0; 9], "the spell slots are back");
+    assert_eq!(game.world.hero.slots_spent, [0; 9], "the spell slots are back");
     assert_eq!(game.world.hit_dice, None, "all the hit dice are back (SRD 5.2.1): rest={}", field(&game, "rest"));
     assert_eq!(exhaustion(&game), 1, "a level of exhaustion less: {}", field(&game, "effects"));
     let said = game.status();

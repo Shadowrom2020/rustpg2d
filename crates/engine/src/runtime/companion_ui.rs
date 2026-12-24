@@ -967,7 +967,7 @@ impl Game {
         let focus = hover.unwrap_or(w.sel);
         let stack = self.pane_stack(focus.0, focus.1);
         let hint = if self.comp_turn() { HINT_TURN } else { HINT };
-        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), hint, &self.world.attuned, &self.scrolls);
+        super::ui::draw_item_detail(&self.project.db, l.detail, PAD, stack.as_ref(), hint, &self.world.hero.attuned, &self.scrolls);
         if let Some((p, s)) = dragging {
             if let Some(def) = self.pane_stack(p, s).and_then(|s| self.project.db.item(&s.item)) {
                 self.assets.draw_icon_in(&def.icon, Rect::new(m.x - 16.0, m.y - 16.0, 32.0, 32.0), WHITE);

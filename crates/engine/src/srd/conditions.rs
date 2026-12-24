@@ -2,7 +2,7 @@
 //! hero and on characters, with their rules, and ongoing damage or healing per round (6 seconds).
 //! They replaced the status effects of 0.27 (poison per second, haste, strength…). Weapons and
 //! touches apply them, so do the *Apply condition* / *Remove condition* actions and scripts. The
-//! hero's are in the save game (`WorldState::effects`); the runtime part is `runtime/effects.rs`.
+//! hero's are in the save game (`CharacterState::effects`); the runtime part is `runtime/effects.rs`.
 
 use serde::{Deserialize, Serialize};
 

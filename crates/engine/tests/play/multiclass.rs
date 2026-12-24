@@ -28,11 +28,11 @@ fn frames(game: &mut Game, n: usize) {
 
 /// The hero's classes set by hand: the first at the rest of `level`, the others at theirs.
 fn classes(game: &mut Game, first: &str, more: &[(&str, u32)], level: u32) {
-    game.world.class = Some(HeroClass { class: first.into(), ..Default::default() });
-    game.world.more_classes = more.iter().map(|(c, l)| HeroClass { class: c.to_string(), level: *l, ..Default::default() }).collect();
-    game.world.level = level;
-    game.world.slots_spent = [0; 9];
-    game.world.pact_spent = 0;
+    game.world.hero.class = Some(HeroClass { class: first.into(), ..Default::default() });
+    game.world.hero.more_classes = more.iter().map(|(c, l)| HeroClass { class: c.to_string(), level: *l, ..Default::default() }).collect();
+    game.world.hero.level = level;
+    game.world.hero.slots_spent = [0; 9];
+    game.world.hero.pact_spent = 0;
     frames(game, 2);
 }
 
@@ -127,7 +127,7 @@ fn a_fighter_takes_wizard_levels() {
     assert_eq!((said(&status, "slots="), said(&status, "pact=")), ("slots=1:5/5", "pact=1:2/2"), "{status}");
     // A wizard spell cast with a slot: the Pact Magic slot goes first (back after a short rest).
     // (False Life: on the caster, no foe needed.)
-    game.world.prepared = vec!["false-life".into()];
+    game.world.hero.prepared = vec!["false-life".into()];
     game.world.give_item("component-pouch", 1);
     assert!(prepared_spells(&game).iter().any(|s| s == "false-life"), "{}", game.status());
     assert_eq!(game.cast_out_of_fight("false-life", Some(1), false), Ok(()));

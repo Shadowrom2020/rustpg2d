@@ -124,8 +124,8 @@ fn long_descriptions_scroll_in_their_boxes() {
     assert_eq!(field(&game, "desc_scroll"), "-", "nothing scrolls once the window is closed");
 
     // The Spells tab: Find Familiar's long description scrolls; the wheel over it doesn't move the list.
-    game.world.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
-    game.world.more_classes.clear();
+    game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
     assert!(game.learn_spell("find-familiar"), "the wizard learns Find Familiar");
     frames(&mut game, 3);
     press(&mut game, "l");

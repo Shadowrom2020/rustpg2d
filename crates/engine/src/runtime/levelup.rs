@@ -68,7 +68,7 @@ impl Game {
     /// Who a pending level-up is for: its name, ability scores and proficiencies.
     fn levelup_subject(&self, who: &str) -> Option<(String, crate::srd::Abilities, Vec<String>)> {
         if who == "player" {
-            self.world.class.as_ref()?;
+            self.world.hero.class.as_ref()?;
             let profs = self.world.proficiencies.iter().cloned().collect();
             return Some((self.world.player_name.clone(), self.world.abilities, profs));
         }
@@ -454,10 +454,10 @@ impl Game {
         let from = if p.class.is_empty() { first.clone() } else { p.class.clone() };
         if from == to {
             match w {
-                super::turns::Who::Player => self.world.levelled_class = to.to_string(),
+                super::turns::Who::Player => self.world.hero.levelled_class = to.to_string(),
                 super::turns::Who::Npc(uid) => {
                     if let Some(k) = self.member_save_index(uid) {
-                        self.world.companions[k].levelled_class = to.to_string();
+                        self.world.companions[k].sheet.levelled_class = to.to_string();
                     }
                 }
             }
@@ -489,10 +489,10 @@ impl Game {
         let before = if w == super::turns::Who::Player { self.player_max_hp() } else { 0 };
         match w {
             super::turns::Who::Player => {
-                shift(&mut self.world.more_classes);
-                self.world.levelled_class = to.to_string();
+                shift(&mut self.world.hero.more_classes);
+                self.world.hero.levelled_class = to.to_string();
                 if old != new && p.level > 1 {
-                    if let Some(r) = self.world.hp_rolls.get_mut(at) {
+                    if let Some(r) = self.world.hero.hp_rolls.get_mut(at) {
                         *r = roll;
                     }
                 }
@@ -506,10 +506,10 @@ impl Game {
             super::turns::Who::Npc(uid) => {
                 let Some(k) = self.member_save_index(uid) else { return };
                 let m = &mut self.world.companions[k];
-                shift(&mut m.more_classes);
-                m.levelled_class = to.to_string();
+                shift(&mut m.sheet.more_classes);
+                m.sheet.levelled_class = to.to_string();
                 if old != new && p.level > 1 {
-                    if let Some(r) = m.hp_rolls.get_mut(at) {
+                    if let Some(r) = m.sheet.hp_rolls.get_mut(at) {
                         *r = roll;
                     }
                 }
@@ -549,10 +549,10 @@ impl Game {
         };
         if who == "player" {
             let mut abilities = *self.world.base_abilities_mut();
-            match self.world.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
+            match self.world.hero.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
                 Some(hc) => apply(hc, Some(&mut abilities)),
                 None => {
-                    if let Some(hc) = self.world.class.as_mut() {
+                    if let Some(hc) = self.world.hero.class.as_mut() {
                         apply(hc, Some(&mut abilities));
                     }
                 }
@@ -565,16 +565,16 @@ impl Game {
         let Some((hc, level)) = self.member_class(uid) else { return };
         let Some(link) = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map(|l| (l.map.clone(), l.uid)) else { return };
         if let Some(comp) = self.world.companions.iter_mut().find(|c| c.map == link.0 && c.uid == link.1) {
-            match comp.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
+            match comp.sheet.more_classes.iter_mut().find(|c| !class.is_empty() && c.class == class) {
                 Some(more) => apply(more, None),
                 None => {
-                    let mut hc = comp.class.clone().unwrap_or(hc);
+                    let mut hc = comp.sheet.class.clone().unwrap_or(hc);
                     apply(&mut hc, None);
-                    comp.class = Some(hc);
+                    comp.sheet.class = Some(hc);
                 }
             }
-            if comp.level == 0 {
-                comp.level = level;
+            if comp.sheet.level == 0 {
+                comp.sheet.level = level;
             }
         }
         self.refresh_member(uid);

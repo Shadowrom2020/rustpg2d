@@ -86,14 +86,14 @@ impl Game {
         self.fight.as_mut()?.fighter_mut(who).map(|f| &mut f.fx)
     }
 
-    /// Someone's temporary hit points: the hero's and a party member's are kept (`WorldState::temp_hp`,
-    /// `Companion::temp_hp`: until used up or a long rest, also outside fights and across maps, 0.44), any other
+    /// Someone's temporary hit points: the hero's and a party member's are kept (`CharacterState::temp_hp`:
+    /// until used up or a long rest, also outside fights and across maps, 0.44), any other
     /// character's are its fighter's.
     pub(in crate::runtime) fn temp_hp_of(&self, who: Who) -> i32 {
         match who {
-            Who::Player => self.world.temp_hp,
+            Who::Player => self.world.hero.temp_hp,
             Who::Npc(uid) => match self.member_save_index(uid) {
-                Some(k) => self.world.companions[k].temp_hp,
+                Some(k) => self.world.companions[k].sheet.temp_hp,
                 None => self.fx(who).temp_hp,
             },
         }
@@ -102,9 +102,9 @@ impl Game {
     /// `who` receives `n` temporary hit points: they don't add up, the higher number counts (SRD 5.2.1).
     pub(in crate::runtime) fn gain_temp_hp(&mut self, who: Who, n: i32) {
         match who {
-            Who::Player => self.world.temp_hp = self.world.temp_hp.max(n),
+            Who::Player => self.world.hero.temp_hp = self.world.hero.temp_hp.max(n),
             Who::Npc(uid) => match self.member_save_index(uid) {
-                Some(k) => self.world.companions[k].temp_hp = self.world.companions[k].temp_hp.max(n),
+                Some(k) => self.world.companions[k].sheet.temp_hp = self.world.companions[k].sheet.temp_hp.max(n),
                 None => {
                     if let Some(x) = self.fx_mut(who) {
                         x.temp_hp = x.temp_hp.max(n);
@@ -124,8 +124,8 @@ impl Game {
             Who::Player => None,
         };
         let temp = match (who, member) {
-            (Who::Player, _) => &mut self.world.temp_hp,
-            (_, Some(k)) => &mut self.world.companions[k].temp_hp,
+            (Who::Player, _) => &mut self.world.hero.temp_hp,
+            (_, Some(k)) => &mut self.world.companions[k].sheet.temp_hp,
             (w, None) => match self.fx_mut(w) {
                 Some(x) => &mut x.temp_hp,
                 None => return n,
@@ -151,17 +151,17 @@ impl Game {
     /// The uses spent of a combatant's resources (the hero's, a party member's saved ones).
     fn spent_of(&self, who: Who) -> BTreeMap<String, i32> {
         match who {
-            Who::Player => self.world.spent.clone(),
-            Who::Npc(uid) => self.member_save(uid).map_or_else(BTreeMap::new, |k| self.world.companions[k].spent.clone()),
+            Who::Player => self.world.hero.spent.clone(),
+            Who::Npc(uid) => self.member_save(uid).map_or_else(BTreeMap::new, |k| self.world.companions[k].sheet.spent.clone()),
         }
     }
 
     fn spent_mut(&mut self, who: Who) -> Option<&mut BTreeMap<String, i32>> {
         match who {
-            Who::Player => Some(&mut self.world.spent),
+            Who::Player => Some(&mut self.world.hero.spent),
             Who::Npc(uid) => {
                 let k = self.member_save(uid)?;
-                Some(&mut self.world.companions[k].spent)
+                Some(&mut self.world.companions[k].sheet.spent)
             }
         }
     }
@@ -211,18 +211,18 @@ impl Game {
             }
         };
         let t = self.hero_traits();
-        keep(t, &mut self.world.spent);
+        keep(t, &mut self.world.hero.spent);
         let members: Vec<(u32, usize)> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).filter_map(|e| Some((e.uid, self.member_save(e.uid)?))).collect();
         let on_map: Vec<usize> = members.iter().map(|m| m.1).collect();
         for (uid, k) in members {
             let t = self.who_traits(Who::Npc(uid));
-            keep(t, &mut self.world.companions[k].spent);
+            keep(t, &mut self.world.companions[k].sheet.spent);
         }
         // (Party members elsewhere: a long rest still counts for them.)
         if long {
             for (k, c) in self.world.companions.iter_mut().enumerate() {
                 if !on_map.contains(&k) {
-                    c.spent.clear();
+                    c.sheet.spent.clear();
                 }
             }
         }
@@ -752,7 +752,7 @@ impl Game {
         let (a, why) = self.class_acts_outside(who).into_iter().find(|(a, _)| a.id == id).ok_or("No such class action")?;
         // (Wild Shape: leaving the shape needs no use.)
         let shaped = match who {
-            Who::Player => self.world.shape.is_some(),
+            Who::Player => self.world.hero.shape.is_some(),
             Who::Npc(_) => self.member_shape(who).is_some(),
         };
         if matches!(a.effect, ActEffect::Shape { .. }) && shaped {
@@ -899,7 +899,7 @@ impl Game {
 
     /// The attacks the Attack action makes (Extra Attack, Multiattack).
     pub(super) fn multiattack_of(&self, who: Who) -> u32 {
-        if who == Who::Player && self.world.shape.is_none() {
+        if who == Who::Player && self.world.hero.shape.is_none() {
             self.hero_traits().map_or(1, |t| t.attacks.max(1))
         } else {
             self.who_block(who).map_or(1, |b| b.multiattack.max(1))

@@ -3,7 +3,7 @@
 //! equipment and features by level (20 levels), and has subclasses with features of their own.
 //! A feature is the SRD's text plus, where it acts, effects from [`FeatureEffect`] (the passive
 //! ones change the numbers; `runtime/` reads them through [`ClassTraits`]). The hero's class is
-//! `WorldState::class` ([`HeroClass`]); a party member's is `CharacterDef::class`.
+//! `CharacterState::class` ([`HeroClass`]); a party member's is `CharacterDef::class`.
 
 use std::collections::BTreeMap;
 
@@ -744,8 +744,7 @@ pub struct HeroClass {
     /// what was chosen with it: `feat:ability-score-improvement`, `ability:str`, `ability:con`).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub picks: BTreeMap<String, Vec<String>>,
-    /// The levels in this class of a class taken later (multiclassing: `WorldState::more_classes`,
-    /// a party member's `Companion::more_classes`); 0 for the first class, whose levels are the
+    /// The levels in this class of a class taken later (multiclassing: `CharacterState::more_classes`); 0 for the first class, whose levels are the
     /// character's others.
     #[serde(skip_serializing_if = "is_zero")]
     pub level: u32,

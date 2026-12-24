@@ -405,14 +405,14 @@ impl Game {
 
     pub(super) fn who_conditions(&self, who: Who) -> &[crate::srd::ActiveCondition] {
         match who {
-            Who::Player => &self.world.effects,
+            Who::Player => &self.world.hero.effects,
             Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(&[], |e| &e.effects),
         }
     }
 
     pub(super) fn who_conditions_mut(&mut self, who: Who) -> Option<&mut Vec<crate::srd::ActiveCondition>> {
         match who {
-            Who::Player => Some(&mut self.world.effects),
+            Who::Player => Some(&mut self.world.hero.effects),
             Who::Npc(uid) => self.loaded.entities.iter_mut().find(|e| e.uid == uid).map(|e| &mut e.effects),
         }
     }
@@ -1805,7 +1805,7 @@ impl Game {
     pub(super) fn attack_specs(&self, who: Who) -> Vec<AttackSpec> {
         match who {
             // (In a beast's shape: the beast's attacks.)
-            Who::Player if self.world.shape.is_none() => {
+            Who::Player if self.world.hero.shape.is_none() => {
                 let w = self.attack_weapon();
                 let mut v = vec![self.hero_spec(&w, false)];
                 // A thrown weapon: a ranged attack too (it stays in hand: a simplification).
@@ -1971,7 +1971,7 @@ impl Game {
         let mut m = self.world.abilities.modifier(ability);
         // Shillelagh: a melee weapon's new die, the spellcasting ability, magical hits.
         // (The right hand's weapon: the spell names one weapon.)
-        let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
+        let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.hero.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
         if shillelagh.is_some() {
             m = m.max(self.spell_mod(Who::Player));
         }

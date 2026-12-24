@@ -179,7 +179,7 @@ fn a_road_of_days_camps_each_night_with_a_long_rest() {
     // Every night's camp a long rest, a day apart (the last one ends on arrival): none refused as too soon.
     let after: Vec<i64> = rests.borrow().iter().map(|t| (t - start).round() as i64).collect();
     assert_eq!(after, vec![24, 48, 72], "the camps' long rests, hours after leaving");
-    assert_eq!(rustpg_engine::srd::conditions::exhaustion(&game.world.effects), 0, "fed, watered and rested: {}", said(&game, "survival"));
-    assert!(game.world.survival.march < 0.1, "the march starts again after a camp: {} hours", game.world.survival.march);
+    assert_eq!(rustpg_engine::srd::conditions::exhaustion(&game.world.hero.effects), 0, "fed, watered and rested: {}", said(&game, "survival"));
+    assert!(game.world.hero.survival.march < 0.1, "the march starts again after a camp: {} hours", game.world.hero.survival.march);
     assert_eq!(game.world.item_count("rations-1-day"), 1, "a ration each midnight");
 }

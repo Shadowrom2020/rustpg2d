@@ -382,7 +382,7 @@ impl Game {
             return;
         }
         // Charmed: the hero won't attack.
-        if crate::srd::conditions::has(&self.world.effects, crate::srd::Condition::Charmed) {
+        if crate::srd::conditions::has(&self.world.hero.effects, crate::srd::Condition::Charmed) {
             return;
         }
         // Both hands full.
@@ -1194,7 +1194,7 @@ impl Game {
         let hp = self.shown_hp(super::turns::Who::Player).0;
         let max_hp = self.player_max_hp().max(1);
         // (Temporary hit points after them: "34 / 44 +8".)
-        let temp = self.world.temp_hp;
+        let temp = self.world.hero.temp_hp;
         let hp_text = if temp > 0 { format!("{} / {max_hp} +{temp}", hp.max(0)) } else { format!("{} / {max_hp}", hp.max(0)) };
         let name = self.world.player_name.trim().to_string();
         let magic = self.magic_on();

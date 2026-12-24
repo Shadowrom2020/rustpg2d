@@ -127,8 +127,8 @@ impl Game {
     /// The hero eats `food` and drinks `water` days' worth (*Eat / drink*, `eat()`, `drink()`; a party member's own use of
     /// an item feeds that member: [`Game::nourish_member`]).
     pub(super) fn nourish(&mut self, food: f32, water: f32) {
-        self.world.survival.food += food.max(0.0);
-        self.world.survival.water += water.max(0.0);
+        self.world.hero.survival.food += food.max(0.0);
+        self.world.hero.survival.water += water.max(0.0);
     }
 
     /// The hero walked for `dt` seconds out of fights: the forced march's hours.
@@ -146,8 +146,8 @@ impl Game {
         if !self.project.config.rules.forced_march || hours <= 0.0 {
             return;
         }
-        self.world.survival.march += hours;
-        for dc in self.world.survival.march_saves_due() {
+        self.world.hero.survival.march += hours;
+        for dc in self.world.hero.survival.march_saves_due() {
             let ok = self.world.check("con", dc, Mode::Normal, true).is_some_and(|r| r.success == Some(true));
             if !ok {
                 self.ui.toast(crate::lang::tr_ui("The march wears you out.").into_owned());
@@ -161,8 +161,8 @@ impl Game {
     /// A long rest: the march is over; exhaustion goes down only after some food and water that
     /// day (when they count). Returns whether the rest lowers exhaustion.
     pub(super) fn rest_survival(&mut self) -> bool {
-        let fed = self.world.survival.fed();
-        self.world.survival.rested();
+        let fed = self.world.hero.survival.fed();
+        self.world.hero.survival.rested();
         !self.project.config.rules.food_water || fed
     }
 
@@ -172,16 +172,16 @@ impl Game {
         self.update_members_survival();
         let today = self.world.day;
         if !self.project.config.rules.food_water || self.on_title() {
-            self.world.survival.day = Some(today);
+            self.world.hero.survival.day = Some(today);
             return;
         }
-        let Some(mut day) = self.world.survival.day else {
-            self.world.survival.day = Some(today);
+        let Some(mut day) = self.world.hero.survival.day else {
+            self.world.hero.survival.day = Some(today);
             return;
         };
         while day < today && self.game_over.is_none() {
             day += 1;
-            let end = self.world.survival.end_day();
+            let end = self.world.hero.survival.end_day();
             let mut levels = end.exhaustion;
             if end.food_save && !self.world.check("con", 10, Mode::Normal, true).is_some_and(|r| r.success == Some(true)) {
                 levels += 1;
@@ -195,9 +195,9 @@ impl Game {
             if levels > 0 {
                 self.add_exhaustion(levels);
             }
-            self.world.survival.day = Some(day);
+            self.world.hero.survival.day = Some(day);
         }
-        self.world.survival.day = Some(today.max(day));
+        self.world.hero.survival.day = Some(today.max(day));
     }
 
     /// Gives the hero `levels` of exhaustion.
@@ -211,7 +211,7 @@ impl Game {
     /// on), `-` with both off.
     pub(super) fn survival_status(&self) -> String {
         let r = &self.project.config.rules;
-        let s = &self.world.survival;
+        let s = &self.world.hero.survival;
         let mut parts = Vec::new();
         if r.food_water {
             parts.push(format!("food:{:.2} water:{:.2} unfed:{}", s.food, s.water, s.unfed));

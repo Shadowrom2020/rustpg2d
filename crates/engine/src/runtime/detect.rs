@@ -15,7 +15,7 @@ const REACH: f32 = 6.0;
 impl Game {
     /// What the hero senses now (the Detect boons' kinds).
     fn detect_kinds(&self) -> Vec<String> {
-        crate::srd::conditions::buffs(&self.world.effects).filter_map(|b| if let crate::srd::conditions::Buff::Detect { what } = b { Some(what.clone()) } else { None }).flatten().map(|w| w.to_ascii_lowercase()).collect()
+        crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::Detect { what } = b { Some(what.clone()) } else { None }).flatten().map(|w| w.to_ascii_lowercase()).collect()
     }
 
     /// Whether item `id` is what `kind` senses (magic, poison).

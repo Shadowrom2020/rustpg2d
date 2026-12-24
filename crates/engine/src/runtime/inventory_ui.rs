@@ -907,7 +907,7 @@ impl Game {
         // Details of the hovered or selected stack, and the help line.
         let focus = hover.or(self.inv.sel);
         let stack = focus.and_then(|(side, i)| self.slot_stack(side, i));
-        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.attuned, &self.scrolls);
+        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.hero.attuned, &self.scrolls);
 
         // The stack being dragged follows the cursor.
         if let Some((side, i)) = dragging {

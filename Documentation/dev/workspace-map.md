@@ -250,6 +250,9 @@ crates/engine/src/      library: everything shared by game and editor
   formation.rs          the party's formations (0.44): PartyFormation (WorldState.formation: the chosen id, two own
                         ones), the predefined slots per party size, validate (set_own_formation), filled / moved / own_default (the formation window's edits), turned / heading_of;
                         runtime/formation.rs walks them
+  character.rs          CharacterState = what the hero (WorldState.hero) and a party member (Companion.sheet) have alike
+                        (class, xp, level, slots, prepared, spent, conditions…); write_flat / read_flat keep its fields
+                        among the outer struct's in a save
   state.rs              WorldState = save game (flags, vars, inventory, quests, shops,
                         player name/sex/look), Sex, expand_text() placeholders
   map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,

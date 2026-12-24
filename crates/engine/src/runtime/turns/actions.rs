@@ -684,7 +684,7 @@ impl Game {
     /// Whether `who` has a hand free to grapple with: nothing in its left hand, or nothing in its right.
     pub(super) fn has_free_hand(&self, who: Who) -> bool {
         let right = match who {
-            Who::Player => self.world.shape.is_none() && self.world.equipment.item(crate::defs::EquipSlot::Weapon).is_some(),
+            Who::Player => self.world.hero.shape.is_none() && self.world.equipment.item(crate::defs::EquipSlot::Weapon).is_some(),
             Who::Npc(_) => self.member_shape(who).is_none() && self.who_index(who).is_some_and(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).is_some()),
         };
         self.offhand_item(who).is_none() || !right
@@ -744,7 +744,7 @@ impl Game {
     /// The size of a combatant: the hero's race's, a stat block's (Medium when unknown).
     pub(super) fn who_size(&self, who: Who) -> crate::srd::Size {
         match who {
-            Who::Player if self.world.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
+            Who::Player if self.world.hero.shape.is_none() => self.player_race().and_then(|r| crate::srd::Size::parse(&r.size_of(&self.world.choices))).unwrap_or_default(),
             w => self.who_block(w).map_or(crate::srd::Size::Medium, |b| b.size),
         }
     }
@@ -1047,7 +1047,7 @@ impl Game {
     pub(in crate::runtime) fn offhand_item(&self, who: Who) -> Option<String> {
         let slot = crate::defs::EquipSlot::Offhand;
         match who {
-            Who::Player if self.world.shape.is_some() => None,
+            Who::Player if self.world.hero.shape.is_some() => None,
             Who::Player => self.world.equipment.item(slot).map(str::to_string),
             Who::Npc(_) => self.who_index(who).and_then(|i| (self.loaded.entities[i].shape.is_none() && self.member_shape(who).is_none()).then(|| self.loaded.entities[i].equipment.item(slot)).flatten().map(str::to_string)),
         }

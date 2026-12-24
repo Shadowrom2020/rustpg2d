@@ -1,7 +1,7 @@
 # The coverage map of the tests
 
 Which parts of the code the tests plausibly reach, and what nothing names: part of the roadmap
-item *The complete test* (0.45.0). Made on 2026-12-26 by `scripts/coverage/map.py`
+item *The complete test* (0.45.0). Made on 2026-12-24 by `scripts/coverage/map.py`
 (Python 3, standard library, about 20 seconds):
 
 ```sh
@@ -63,7 +63,7 @@ files have no row.
 
 ## A short reading
 
-As run on 2026-12-26.
+As run on 2026-12-24.
 
 **Without any `cargo test`.** 39 files with 7,933 of 220,992 lines have no unit test and are
 named by no unit, integration or play test. Most are the game's runtime: what only the scripted

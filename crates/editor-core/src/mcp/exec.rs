@@ -205,6 +205,9 @@ impl Workspace {
         if let Some(pf) = &self.project_file {
             s += &format!("Its files (the working copy the editor writes into the project file whenever they change): {}\n", pf.work.display());
         }
+        if let Some(saves) = self.play_saves() {
+            s += &format!("Play-tests save in (not in the project file): {}\n", saves.display());
+        }
         s += &format!(
             "Start: map \"{}\", spawn \"{}\"; player character: \"{}\"; language: {}{}; day length {} min, start hour {}\n",
             cfg.start_map,

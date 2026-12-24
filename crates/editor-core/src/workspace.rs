@@ -277,8 +277,17 @@ impl Workspace {
                 }
             };
             files::forget_recent(&path);
+            // (Its save games come along, as a copy.)
+            let to = ws.project.saves_dir();
+            let saves = made.then(|| crate::playsaves::take_over(&path.join(rustpg_engine::pack::SAVES), &to)).and_then(|taken| match taken {
+                Ok(t) => t.said("The folder", &to),
+                Err(e) => Some(format!("The folder's saved games could not be copied to {}: {e:#}", files::said_path(&to))),
+            });
+            if let Some(pf) = ws.project_file.as_mut().filter(|_| saves.is_some()) {
+                pf.on_open = saves.clone();
+            }
             ws.set_status(if made {
-                format!("Converted the project folder {} into the project file {} (the folder is left as it was)", path.display(), file.display())
+                format!("Converted the project folder {} into the project file {} (the folder is left as it was){}", path.display(), file.display(), saves.map_or(String::new(), |s| format!(". {s}")))
             } else {
                 format!("{} was converted before: opened its project file {}", path.display(), file.display())
             });
@@ -288,7 +297,8 @@ impl Workspace {
         let mut ws = Workspace::new(pf.work.clone(), gpu)?;
         files::remember_recent(&pf.path);
         if let Some(n) = pf.note.take() {
-            ws.set_status(n);
+            ws.set_status(n.clone());
+            pf.on_open = Some(n);
         }
         ws.project_file = Some(pf);
         Ok(ws)

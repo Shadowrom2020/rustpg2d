@@ -1615,6 +1615,9 @@ impl Shell {
         }
         let mut cmd = std::process::Command::new(exe);
         cmd.arg(self.ws.project.root.canonicalize().unwrap_or_else(|_| self.ws.project.root.clone())).arg("--dev");
+        if let Some(saves) = self.ws.play_saves() {
+            cmd.arg("--saves").arg(saves);
+        }
         if !self.start.title {
             cmd.arg("--no-title");
         }

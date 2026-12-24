@@ -76,6 +76,9 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     let mut cmd = std::process::Command::new(exe);
     cmd.arg(ed.project.root.canonicalize().unwrap_or_else(|_| ed.project.root.clone()));
     cmd.arg("--dev");
+    if let Some(saves) = ed.play_saves() {
+        cmd.arg("--saves").arg(saves);
+    }
     if !p.title.unwrap_or(false) {
         cmd.arg("--no-title");
     }

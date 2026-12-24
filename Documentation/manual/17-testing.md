@@ -16,7 +16,8 @@ somewhere specific; `--dev` adds the developer console and live script reloading
 start without the map's *Map enter* triggers (those that run *once* count as run: the map's intro
 doesn't play when the hero comes back), `--cutscene-at SECS` from that moment of its timeline
 (the timeline's *Play from here*); `--load FILE` starts from a save file (the editor's *Play from
-here with the test setup* writes one); `--lang CODE` plays in a language the game offers, or in one
+here with the test setup* writes one); `--saves DIR` keeps the save games and the log in that folder
+(the editor's play-tests of a project file name the project's own); `--lang CODE` plays in a language the game offers, or in one
 the engine has built in (`de`, `es`, `fr`, `it`, `ja`, `pl`, `pt-br`, `ru`, `zh-hans`: its menus and
 windows in it, the game's content as written; `status` prints `lang=`). A crafted save in `saves/quick.ron` loaded with `press f9`
 starts in a precise situation (loading never fires *Map enter* triggers; what it leaves out has its
@@ -374,7 +375,9 @@ draw with, as `[gfx]` lines on the terminal's error output: the graphics card, t
 Linux and Windows, `Metal` on macOS: the only ones since 0.42; `WGPU_BACKEND` can't choose another, a
 name that leaves none gets the message that no graphics driver was found), its type and driver, and the
 device's limits. `RUSTPG_LOG=0` keeps the game from writing its log, `RUSTPG_LOG=PATH` writes it to another file: without it
-the game writes what it says into `log.txt` beside its save games (a project run from its folder: `<project>/saves/log.txt`),
+the game writes what it says into `log.txt` beside its save games (a project run from its folder: `<project>/saves/log.txt`; one run
+by the editor from a project file: `~/.local/share/rustpg/games/<project>/saves/log.txt`, see
+[Play-testing](02-the-editor.md#play-testing); an exported game: [Where saves are kept](15-players-guide.md#where-saves-are-kept)),
 begun anew at each start: the game's name, the engine's version and build, the graphics card, then every message as it comes
 (so a crash leaves them) with its play time and place, and a crash's own message; at most 4 MB (since 0.45; the editor
 writes none). `RUSTPG_ALLOW_SOFTWARE=1` lets a software renderer (lavapipe, llvmpipe, SwiftShader)

@@ -3790,8 +3790,8 @@ file of the editor is over 2,500 lines without tests except `shell.rs` (A13), an
 part goes with A4's step 2. `RtEntity`: the parts only characters or only props have into two boxed structs. *Risk:* medium for `WorldState` (the
 save's layout: before 1.0.0 or never), low for the others.
 *Resolved (2026-12-24):* fields moved and the ways to them followed; nothing plays differently.
-- `Game` has 66 fields instead of 179 (three had gone with A4): 136 loose ones went into 25 structs, each in its system's file (§4; the list is in
-  `Documentation/dev/workspace-map.md`), two of them (the pointer's order and mark) into `MouseState`, which was there. What belongs to
+- `Game` has 66 fields instead of 179 (three had gone with A4): 136 loose ones went into 25 new structs, each in its system's file (§4; the list is in
+  `Documentation/dev/workspace-map.md`), two more (the pointer's order and mark) into `MouseState`, which was there. What belongs to
   the whole game stays loose (project, assets, sound, world, map, scripts, settings, `game_over`), and so do systems that have one field only: a struct of their own
   already (`skills`, `chasms`, `bar`, `menu`…), `fight`, or a single list or timer (`areas`, `npc_doors`, `trap_look`, `cam`, `fullscreen`).
 - `WorldState` has 14 fields instead of 97: `version`, `saved_at`, ten parts (§2, *Save games*) and two things that are not saved (`asks`, `speaking`).

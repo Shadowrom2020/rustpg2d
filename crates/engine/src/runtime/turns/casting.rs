@@ -995,19 +995,17 @@ impl Game {
 
     /// A scroll read in a fight by `who` (the hero, or the party member whose turn the player plays, from its own bag):
     /// the spell aims like *Cast* (the action; no slot).
-    pub(in crate::runtime) fn scroll_in_fight(&mut self, who: Who, spell: &str) -> bool {
-        let Some(c) = &self.fight else { return false };
+    pub(in crate::runtime) fn scroll_in_fight(&mut self, who: Who, spell: &str) -> Result<(), &'static str> {
+        let Some(c) = &self.fight else { return Err("No fight") };
         if c.current().who != who || c.current().ai || c.turn.action {
-            self.ui.toast(crate::lang::tr_ui("Action used").into_owned());
-            return false;
+            return Err("Action used");
         }
         let level = self.project.db.spell(spell).map_or(1, |d| d.level);
         if let Some(c) = &mut self.fight {
             c.scroll = Some(spell.to_string());
         }
         self.aim_spell(spell, level);
-        // (The scroll is used up when the spell is cast.)
-        false
+        Ok(())
     }
 
     /// The cursor aims spell `id` at slot level `slot`: on the caster for its own spells, the
@@ -1149,11 +1147,8 @@ impl Game {
     /// Armor class with the buffs: Shield of Faith's and Shield's bonus, Mage Armor's base + DEX
     /// (unarmored), Haste's +2.
     pub(in crate::runtime) fn buff_ac(&self, who: Who, ac: i32) -> i32 {
-        let dex = match who {
-            Who::HERO => self.world.abilities.modifier(Ability::Dex),
-            w => self.who_block(w).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
-        };
-        let unarmored = who != Who::HERO || self.world.hero.equipment.item(crate::defs::EquipSlot::Body).is_none();
+        let dex = self.who_mod(who, Ability::Dex);
+        let unarmored = self.worn(who, crate::defs::EquipSlot::Body).is_none();
         let mut out = ac;
         for b in conditions::buffs(self.who_conditions(who)) {
             match b {
@@ -1207,8 +1202,8 @@ impl Game {
             }
         } else {
             self.ui.toast(line);
-            if who == Who::HERO && n > 0 {
-                self.hurt_player_by(n, Some(crate::srd::DamageType::Bludgeoning));
+            if n > 0 {
+                self.hurt_who(who, n, Some(crate::srd::DamageType::Bludgeoning));
             }
         }
     }
@@ -1551,6 +1546,7 @@ impl Game {
     pub(super) fn dispel_on(&mut self, caster: Who, t: Who, slot: u32) {
         let mut sources: Vec<String> = self.who_conditions(t).iter().map(|a| a.source.trim_start_matches(crate::runtime::poisons::WAKE_ON_HIT).to_string()).filter(|s| s.contains('@')).collect();
         match t {
+            // (The hero's shape is on his record, another's on its entity; he is no summons.)
             Who::HERO => sources.extend(self.world.hero.shape.as_ref().map(|s| s.source.clone())),
             w => {
                 if let Some(i) = self.who_index(w) {

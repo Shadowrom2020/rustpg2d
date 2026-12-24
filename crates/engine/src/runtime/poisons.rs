@@ -43,7 +43,7 @@ impl Game {
         };
         // In a fight it is the turn's Bonus Action (SRD 5.2.1: injury poison "can be applied as a
         // Bonus Action").
-        if let Err(why) = self.fight_bonus_item_use_by(who) {
+        if let Err(why) = self.fight_use(who, true) {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return true;
         }
@@ -95,14 +95,12 @@ impl Game {
         }
     }
 
-    /// `dt` seconds pass for `who`'s coating (frames outside fights, rounds on its turns); the hero is told when it dried.
+    /// `dt` seconds pass for `who`'s coating (frames outside fights, rounds on its turns); it is said when it dried.
     pub(super) fn tick_coating(&mut self, who: Who, dt: f32) {
         let Some(s) = self.sheet_mut(who) else { return };
         if s.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
             s.coating = None;
-            if who.is_hero() {
-                self.ui.toast(crate::lang::tr_ui("The poison on your weapon has dried.").into_owned());
-            }
+            self.ui.toast(self.said_of(who, "The poison on your weapon has dried.", "The poison on {}'s weapon has dried."));
         }
     }
 
@@ -137,11 +135,7 @@ impl Game {
     pub(super) fn poison_save_mode(&self, who: Who) -> Mode {
         let buff = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::PoisonSaves));
         let resists = |r: &crate::races::RaceDef| r.resistances.iter().any(|t| t.eq_ignore_ascii_case("poison"));
-        let race = match who.npc() {
-            None => self.player_race().is_some_and(|r| resists(&r)),
-            // (A party member's race, 0.44.)
-            Some(uid) => self.member_race(uid).is_some_and(|(r, _)| resists(&r)),
-        };
+        let race = self.race_of(who).is_some_and(|(r, _)| resists(&r));
         if buff || race {
             Mode::Advantage
         } else {
@@ -192,19 +186,12 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("You pass out and wake {} hours later.").replacen("{}", &hours.to_string(), 1));
             // (What lasted no longer than the sleep is over.)
             for spec in given.iter().filter(|c| c.seconds > out) {
-                self.apply_player_effect(spec);
+                self.give_condition(target, spec);
             }
             return true;
         }
         for spec in given {
-            match target {
-                Who::HERO => self.apply_player_effect(&spec),
-                _ => {
-                    if let Some(i) = self.who_index(target) {
-                        self.apply_entity_effect(i, &spec);
-                    }
-                }
-            }
+            self.give_condition(target, &spec);
             // (A poison's sleep: damage wakes it, `wake_poisoned`.)
             if spec.condition == Some(Condition::Unconscious) {
                 if let Some(a) = self.who_conditions_mut(target).and_then(|l| l.iter_mut().find(|a| a.condition == Some(Condition::Unconscious) && a.source.is_empty())) {
@@ -238,18 +225,7 @@ impl Game {
             self.combat_damage_parts(target, &[(dmg, Some(DamageType::Poison))], false, by, crate::srd::HitKind::Plain);
             return;
         }
-        match target {
-            Who::HERO => {
-                self.hurt_player_by(dmg, Some(DamageType::Poison));
-            }
-            _ => {
-                let Some(i) = self.who_index(target) else { return };
-                let n = self.who_block(target).map_or(dmg, |b| b.defenses().apply(dmg, Some(DamageType::Poison)));
-                if n > 0 {
-                    self.damage_entity(i, n);
-                }
-            }
-        }
+        self.hurt_who(target, dmg, Some(DamageType::Poison));
     }
 
     /// *Expose to poison*: `target` is "player", "self" (the trigger's owner) or a character's

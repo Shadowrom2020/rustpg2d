@@ -1,8 +1,7 @@
-//! A party member is a character of its own outside fights too (0.44): it uses what is in its own bag as the hero
-//! uses the inventory (from its window, or from the action bar's Use list while it is the one who acts,
-//! [`Game::actor`]): a wand's or a staff's spell, a scroll or a spell book, a key on the lock in front of it, a healing
-//! item on whom it picks (the hero among them), an item's *on use* triggers. What those give or take (a pack unpacked:
-//! *Give item*) goes into and out of its own bag (`ActionCtx::subject`). (What it carries: `things.rs`.)
+//! What somebody of the party gets and uses, asked by [`Who`]: the hero and a member use what is in their own bag the same
+//! way (0.45; from the window, the action bar's Use list for the one who acts, [`Game::actor`], or on their turn in a
+//! fight): [`Game::use_item`]. What an item's *on use* triggers give or take (a pack unpacked: *Give item*) goes into and
+//! out of the user's bag (`ActionCtx::subject`). (What they carry: `things.rs`.)
 
 use super::healing::HealSource;
 use super::who::Who;
@@ -127,18 +126,23 @@ impl Game {
 
     // ------------------------------------------------------------------ using
 
-    /// Party member `uid` uses `item` from its own bag: outside a fight as the hero uses the inventory (`use_item`); in a
-    /// fight on its turn ([`Game::member_use_item`]). Why not, when it can't.
-    pub(super) fn member_use_outside(&mut self, uid: u32, item: &str) -> Result<(), &'static str> {
-        let who = Who::of(uid);
-        if self.fight.is_some() {
-            return self.member_use_item(who, item);
+    /// `who` uses `item`, which it carries: a wand's or staff's spells (in a fight the Cast window with them), gear put on, a
+    /// scroll or spell book read, a weapon coated; what is in front of the one who acts: a lock its key is for, a plot for
+    /// seeds; furniture placed; a healing item on whom the player picks; else on itself ([`Game::use_item_on`]). In a fight
+    /// on its own turn alone: the Utilize action, a potion (or antitoxin) as a Bonus Action (SRD 5.2.1, *Using a Potion*).
+    /// Why not, when it can't.
+    pub(super) fn use_item(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
+        // (Someone away, or a summoned creature, uses nothing.)
+        if self.sheet(who).is_none() || !self.loaded.entities.who(who).is_some_and(|e| e.active) {
+            return Err("Nothing happens");
         }
-        let i = self.uid_index(uid).filter(|&i| self.loaded.entities[i].companion.is_some() && self.loaded.entities[i].active).ok_or("Nothing happens")?;
-        if self.bag_count(who, item) == 0 {
+        if self.carried_count(who, item) == 0 {
             return Err("You don't have it");
         }
-        // Script hook: a use can be stopped (the same as the hero's).
+        if self.fight.as_ref().is_some_and(|c| c.current().who != who || c.current().ai) {
+            return Err("Not your turn");
+        }
+        // Script hook: a use can be stopped.
         if self.hooked("item_use") {
             let m = self.hook("item_use", crate::hooks::map([("item", item.into()), ("cancel", false.into()), ("user", self.who_key(who).into())]));
             if crate::hooks::flag(&m, "cancel") {
@@ -148,92 +152,156 @@ impl Game {
         let d = self.project.db.item(item).cloned().ok_or("No such item")?;
         // An item that casts spells (a wand, a staff): its spell, with charges.
         if d.magic.as_ref().is_some_and(|m| !m.spells.is_empty()) {
+            if self.fight.is_some() {
+                self.open_item_casts(item);
+                return Ok(());
+            }
             return self.cast_from_item_by(who, item);
         }
-        // Gear: put on (what stops it is said as the hero's).
+        // (What stops gear from being put on, it says itself.)
         if self.project.db.slot_of(item).is_some() {
             self.equip_item(who, item);
             return Ok(());
         }
-        // Scrolls and spell books: a wizard copies the spell, another caster whose list has it casts it once.
+        // Scrolls and spell books: a wizard copies the spell, another caster whose list has it casts it once (in a fight it
+        // is aimed like Cast, and used up when it is cast), anyone else can't.
         if !d.teaches.is_empty() {
-            if self.read_scroll_by(who, &d.teaches, d.consumable) && d.consumable {
+            if self.read_scroll(who, &d.teaches, d.consumable)? && d.consumable {
                 self.bag_take(who, item, 1);
             }
             return Ok(());
         }
-        // (A poison that coats its own weapon or ammunition.)
+        // An injury or contact poison coats the weapon in hand (its Bonus Action, `coat_with`).
         if self.coat_with(who, item) {
             return Ok(());
         }
-        // (Seeds: planted on the plot in front of it, when it is the one walked.)
-        if self.actor() == who && self.project.db.item(item).is_some_and(|d| d.crop.is_some()) && self.plant_on_facing(item, who) {
-            return Ok(());
-        }
-        // The right key on the locked thing in front of it (it is the one walked).
+        let bonus = super::drunk_as_bonus(&d);
+        self.fight_use_free(who, bonus)?;
+        // What stands in front of the one who acts (nobody else reaches it).
         if self.actor() == who {
             if let Some(f) = self.facing_entity() {
+                // The right key on a lock opens it, on an opened one it locks it again (containers too).
                 if self.active_lock(f).is_some_and(|l| l.key == item) {
                     if self.try_unlock(f, Some(item)) && self.loaded.entities[f].active {
                         self.try_open_container(f);
                     }
-                    return Ok(());
+                    return self.fight_use(who, bonus);
+                }
+                if self.relockable(f).is_some_and(|l| l.key == item) && self.try_relock(f, Some(item)) {
+                    return self.fight_use(who, bonus);
                 }
             }
-        }
-        // A healing item: whom (the hero among them), else on itself.
-        if self.start_heal_pick_by(who, HealSource::Item(item.to_string())) {
-            return Ok(());
-        }
-        self.member_use_now(i, item)
-    }
-
-    /// Party member `i` uses `item` of its bag on itself: its magic's own effect, the thing in front of it (it is the one
-    /// walked), the item's *on use* triggers (with it as "self"; what they give into its bag); used up when consumable.
-    pub(super) fn member_use_now(&mut self, i: usize, item: &str) -> Result<(), &'static str> {
-        let uid = self.loaded.entities[i].uid;
-        let who = Who::of(uid);
-        let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
-        let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
-        // (Used up first: a pack's things go into the slot it leaves.)
-        let own = self.project.db.item(item).and_then(Self::use_spell).is_some();
-        self.item_user = Some(uid);
-        let mut fired = false;
-        if !own && self.actor() == who {
-            if let Some(f) = self.facing_entity() {
-                let on = self.loaded.entities[f].uid;
-                fired = self.fire(GameEvent::UseItem { item: item.to_string() }, super::Source::Entity(on));
+            // Seeds are planted on the farm plot.
+            if self.plant_on_facing(item, who) {
+                return self.fight_use(who, bonus);
             }
         }
-        let actions = if fired { Vec::new() } else { self.collect(&GameEvent::UseItem { item: item.to_string() }, &super::Source::Item(item.to_string())) };
+        // Furniture is placed in front of whoever carries it (in a home of the player's).
+        if let Some(placed) = self.place_furniture(who, item) {
+            return if placed { self.fight_use(who, bonus) } else { Ok(()) };
+        }
+        // A healing item asks whom to heal while there is somebody else to heal.
+        if self.start_heal_pick(who, HealSource::Item(item.to_string())) {
+            return Ok(());
+        }
+        self.use_item_on(item, who, who)
+    }
+
+    /// [`Game::use_item`], a refusal said in a toast (and returned).
+    pub(super) fn use_item_said(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
+        let r = self.use_item(who, item);
+        if let Err(why) = r {
+            self.ui.toast(crate::lang::tr_ui(why).into_owned());
+        }
+        r
+    }
+
+    /// `item` of `by`'s bag used on `target` (`by` itself; the hero or a member chosen in the heal choice): its magic's own
+    /// effect and its *on use* triggers; on itself by the one who acts, an item without an effect of its own first sets off
+    /// what the thing in front does with it. Used up when consumable; in a fight it takes the turn's action (a potion the
+    /// Bonus Action). Why not, when it can't.
+    pub(super) fn use_item_on(&mut self, item: &str, by: Who, target: Who) -> Result<(), &'static str> {
+        if self.carried_count(by, item) == 0 {
+            return Err("You don't have it");
+        }
+        let d = self.project.db.item(item).cloned().ok_or("No such item")?;
+        let bonus = super::drunk_as_bonus(&d);
+        self.fight_use_free(by, bonus)?;
+        let own = Self::use_spell(&d).is_some();
+        let ev = GameEvent::UseItem { item: item.to_string() };
+        self.item_user = Some(by);
+        let front = (!own && by == target && self.actor() == by).then(|| self.facing_entity()).flatten().map(|f| self.loaded.entities[f].uid);
+        let fired = front.is_some_and(|on| self.fire(ev.clone(), super::Source::Entity(on)));
+        let actions = if fired { Vec::new() } else { self.collect(&ev, &super::Source::Item(item.to_string())) };
         self.item_user = None;
         if !own && !fired && actions.is_empty() {
             return Err("Nothing happens");
         }
-        if consumable {
-            self.bag_take(who, item, 1);
+        self.fight_use(by, bonus)?;
+        if self.fight.is_some() {
+            let what = crate::lang::tr(&d.name);
+            let line = match (by == target, bonus) {
+                (true, true) => "{} drinks {}.",
+                (true, false) => "{} uses {}.",
+                (false, _) => "{} gives {} to {}.",
+            };
+            let line = crate::lang::tr_ui(line).replacen("{}", &self.who_name(by), 1).replacen("{}", &what, 1).replacen("{}", &self.who_name(target), 1);
+            self.fight_log(line);
         }
-        self.animate_on(&anim, Who::of(uid));
-        if own {
-            self.use_magic_item_by(item, who, who);
-        }
-        for (a, _) in actions {
-            let a = super::healing::redirect_heals(a);
-            self.runner.push(&[a], &ActionCtx { owner: Some(uid), item: item.to_string(), subject: Some(Who::of(uid)) });
-        }
+        self.item_acts(&d, by, target, actions.into_iter().map(|a| a.0).collect());
         Ok(())
     }
 
-    /// A healing item of party member `by`'s bag used on `target` (the hero or a member: the heal choice), as a potion
-    /// given in a fight is: out of its bag, its own effect, its *on use* triggers on the target.
-    pub(super) fn member_item_on(&mut self, item: &str, by: Who, target: Who) {
-        if self.bag_count(by, item) == 0 {
-            self.ui.toast(crate::lang::tr_ui("You don't have it").into_owned());
-            return;
+    /// `by`'s item `d` acts on `target`: one is used up (when consumable; first, so that a pack's things go into the slot it
+    /// leaves), its animation, its magic's own effect, then `actions`, its *on use* triggers', with a target who isn't the
+    /// hero as "self" (*Heal player* heals that one) and what they give or take in `by`'s bag.
+    fn item_acts(&mut self, d: &crate::defs::ItemDef, by: Who, target: Who, actions: Vec<crate::events::Action>) {
+        if d.consumable {
+            self.bag_take(by, &d.id, 1);
         }
-        let anim = self.project.db.item(item).map(|d| d.use_anim.clone()).unwrap_or_default();
-        self.animate_on(&anim, target);
-        self.potion_on(item, by, target);
+        self.animate_on(&d.use_anim, target);
+        if let Some(s) = Self::use_spell(d) {
+            self.resolve_spell(by, &s, 1, &[target], None);
+        }
+        let owner = target.npc();
+        for a in actions {
+            // (Actions say "player" for the hero, "self" for anyone else.)
+            let a = if owner.is_some() { super::healing::redirect_heals(a) } else { a };
+            self.runner.push(&[a], &ActionCtx { owner, item: d.id.clone(), subject: Some(by) });
+        }
+    }
+
+    /// A healing potion of `giver`'s acts on `target` (its cost and its line in the log are the caller's: a fighter played
+    /// by the AI drinks, an ally at 0 hit points is given one).
+    pub(in crate::runtime) fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
+        let Some(d) = self.project.db.item(item).cloned() else { return };
+        self.item_user = Some(giver);
+        let actions = self.collect(&GameEvent::UseItem { item: item.to_string() }, &super::Source::Item(item.to_string()));
+        self.item_user = None;
+        self.item_acts(&d, giver, target, actions.into_iter().map(|a| a.0).collect());
+    }
+
+    /// In a fight: whether `who` can use an item now, on its own turn with its Bonus Action (`bonus`: a potion, a poison
+    /// applied) or its action free; outside one always.
+    fn fight_use_free(&self, who: Who, bonus: bool) -> Result<(), &'static str> {
+        let Some(c) = &self.fight else { return Ok(()) };
+        if c.current().who != who || c.current().ai {
+            return Err("Not your turn");
+        }
+        match bonus {
+            true if c.turn.bonus => Err("Bonus action used"),
+            false if c.turn.action => Err("Action used"),
+            _ => Ok(()),
+        }
+    }
+
+    /// [`Game::fight_use_free`], and takes it.
+    pub(super) fn fight_use(&mut self, who: Who, bonus: bool) -> Result<(), &'static str> {
+        self.fight_use_free(who, bonus)?;
+        if let Some(c) = &mut self.fight {
+            *(if bonus { &mut c.turn.bonus } else { &mut c.turn.action }) = true;
+        }
+        Ok(())
     }
 
     /// `memberbags=` for status: each party member's bag, slots used / its size, and the backpack it wears

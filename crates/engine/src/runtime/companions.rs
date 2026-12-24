@@ -154,7 +154,7 @@ impl Game {
             return true;
         }
         // (No hit points come back by themselves, 0.44: as the hero's, a member's come back by rests, hit dice and
-        // healing: `member_state.rs`.)
+        // healing: `hitpoints.rs`.)
         // A spell (healing someone) between fights; fights are fought in turns (`turns/`).
         let fighting = self.companion_magic(i, dt);
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {

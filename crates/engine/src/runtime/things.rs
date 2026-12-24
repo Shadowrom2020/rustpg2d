@@ -123,6 +123,7 @@ impl Game {
     // ------------------------------------------------------------------ changed
 
     fn things_mut(&mut self, who: Who) -> Option<(&mut Equipment, BagMut<'_>)> {
+        // (Field by field, as both are lent at once: `sheet_mut` lends the whole sheet.)
         let Some(uid) = who.npc() else { return Some((&mut self.world.hero.equipment, BagMut::Slots(&mut self.world.hero.inventory))) };
         if let Some(k) = self.member_of_uid(uid) {
             let s = &mut self.world.companions[k].sheet;

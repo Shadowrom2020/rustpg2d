@@ -324,7 +324,7 @@ impl Game {
         }
         e.ai.rush = None;
         if let (false, Some((to, left, Some(goal)))) = (sees, rush) {
-            // Running there until it sees a foe, arrives (next to a character) or gives up.
+            // Running there until it sees a foe, arrives (next to a character; the hero it sees before) or gives up.
             let arrived = !to.is_hero() && pos.distance(goal) < 1.5 * ts;
             if left > dt && !arrived {
                 e.ai.rush = Some((to, left - dt));

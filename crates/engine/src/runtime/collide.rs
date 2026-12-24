@@ -294,6 +294,7 @@ impl Game {
                 .collect();
             ring.sort_by(|a, b| a.distance_squared(pos).total_cmp(&b.distance_squared(pos)));
             if let Some(p) = ring.into_iter().find(|p| fits(*p)) {
+                // (Said for the hero alone: a party finds its places beside him, all the time.)
                 if mover.who.is_hero() {
                     crate::say!(Game, "arrival at {:.0},{:.0} on {} is blocked; moved to {:.0},{:.0}", pos.x, pos.y, self.loaded.map.name, p.x, p.y);
                 }

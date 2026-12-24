@@ -451,6 +451,7 @@ impl Game {
         if let Some(act) = &p.act {
             self.pay_class_act(p.who, act);
         }
+        // (The hero's shape is on his record alone, a member's changes its entity too.)
         match p.who.npc() {
             Some(uid) => self.shape_member(uid, form, &p.source, p.seconds, p.temp_hp.unwrap_or(0)),
             None => self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp),

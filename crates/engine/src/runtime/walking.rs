@@ -71,6 +71,15 @@ impl Game {
         }
     }
 
+    /// `line` about `who`: a party member's begins with its name, the hero's stands alone.
+    pub(super) fn named(&self, who: Who, line: String) -> String {
+        if who.is_hero() {
+            line
+        } else {
+            format!("{}: {line}", self.who_name(who))
+        }
+    }
+
     /// The darkvision (feet) of the one the keys walk: a member walked alone or leading sees the dark with its own, and the
     /// scene's darkness and the checks by sight follow it; else (in fights too) the hero's.
     pub(super) fn actor_darkvision(&self) -> u32 {
@@ -383,7 +392,7 @@ impl Game {
             self.damage_entity(i, dmg);
             // (SRD 5.2.1, *Falling*: prone on landing unless the fall did no damage.)
             if self.loaded.entities.get(i).is_some_and(|e| self.hp_of(e) > 0) {
-                self.apply_entity_effect(i, &crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, super::movement::FALL_PRONE));
+                self.give_condition(Who::of(self.loaded.entities[i].uid), &crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, super::movement::FALL_PRONE));
             }
         }
         true

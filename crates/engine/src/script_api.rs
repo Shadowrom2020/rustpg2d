@@ -394,7 +394,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "god_alignment"(god: God) -> Text "A god's alignment as words (\"lawful good\"; \"\" for an unknown god or one without): a temple compares it with alignment()";
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
-    [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
+    [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class), at this level, with its experience and hit points (the hero too since 0.45) (queued)";
     "defeated_count"(character: Character) -> Num "How many characters of this definition the player has defeated (the bestiary's count), e.g. defeated_count(\"slime\")";
     "shake"(seconds: Num) "Shakes the screen like a hit for a while: earthquakes, explosions (queued)";
     "shake"(seconds: Num, strength: Num) "Shakes the screen; strength 1 = like a hit, 2 = twice as hard (queued)";

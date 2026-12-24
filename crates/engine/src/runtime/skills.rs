@@ -188,13 +188,13 @@ impl Game {
     pub(super) fn cast_spell_in_mode(&mut self, id: &str, slot: Option<u32>) -> bool {
         let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)) else { return false };
         let who = self.actor();
-        if d.heals() && self.can_cast(who, id) && self.start_heal_pick_by(who, super::healing::HealSource::Spell(id.to_string())) {
+        if d.heals() && self.can_cast(who, id) && self.start_heal_pick(who, super::healing::HealSource::Spell(id.to_string())) {
             return true;
         }
         // (Not a spell of its class now: a feat's or a species' own healing spell asks whom to heal too.)
         if d.heals() && !self.can_cast(who, id) {
             if let Some(a) = self.trait_spell(who, id).filter(|a| self.has_uses(who, a)) {
-                if self.start_heal_pick_by(who, super::healing::HealSource::ClassAct(a.id)) {
+                if self.start_heal_pick(who, super::healing::HealSource::ClassAct(a.id)) {
                     return true;
                 }
             }
@@ -814,17 +814,8 @@ impl Game {
             _ => Vec::new(),
         });
         // (The race's traits it has: of the lineage picked, of the levels reached.)
-        match who.npc() {
-            None => {
-                let level = self.world.player_level();
-                v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))).collect::<Vec<_>>()));
-            }
-            Some(uid) => {
-                let level = self.who_class_level(who);
-                if let Some((r, choices)) = self.member_race(uid) {
-                    v.extend(r.active_traits(&choices, level).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))));
-                }
-            }
+        if let Some((r, choices)) = self.race_of(who) {
+            v.extend(r.active_traits(&choices, self.who_class_level(who)).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))));
         }
         // (The feats taken: the background's Origin feat, a human's, those of level-ups.)
         // (And those of class choices: a Fighting Style, a level's General feat.)
@@ -900,10 +891,7 @@ impl Game {
         let gold = skin::highlight();
         let (lx, mx, rx, top) = self.sheet_columns();
         // Who.
-        let race = match actor.npc() {
-            None => self.player_race(),
-            Some(uid) => self.member_race(uid).map(|(r, _)| r),
-        };
+        let race = self.race_of(actor).map(|(r, _)| r);
         let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.player_name.clone() }];
         if let Some(r) = &race {
             who.push(r.name.clone());

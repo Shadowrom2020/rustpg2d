@@ -191,7 +191,12 @@ fn every_member_is_played_by_the_player_and_the_camera_follows() {
                 inject(&[], &[KeyCode::Enter]);
                 frames(&mut game, 1);
                 inject(&[], &[]);
-                assert!(until(&mut game, 20, |g| field(g, "compwin") == "-"), "the window closes once he drank: {}", field(&game, "compwin"));
+                assert!(until(&mut game, 20, |g| field(g, "compwin") == "-"), "the window closes: {}", field(&game, "compwin"));
+                // (Whom to heal, as the hero is asked: himself, the one hurt most.)
+                assert_eq!(field(&game, "aim"), "heal:max", "{}", game.status());
+                inject(&[], &[KeyCode::E]);
+                frames(&mut game, 1);
+                inject(&[], &[]);
                 frames(&mut game, 4);
                 let log = game.turn_command("log 4");
                 assert!(log.contains("drinks Potion of Healing"), "the log says it: {log}");

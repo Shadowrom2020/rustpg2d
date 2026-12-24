@@ -115,7 +115,7 @@ impl Game {
         let Some(dc) = on_dc(self, to) else { return true };
         // (Spider Climb, a climbing speed: no check.)
         let who = self.walked_who();
-        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || (who != Who::HERO && self.who_block(who).is_some_and(|b| b.speeds.climb > 0)) {
+        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) {
             return true;
         }
         if self.moves.holding || from == to {
@@ -221,7 +221,7 @@ impl Game {
         }
         // (SRD 5.2.1, *Falling*: prone on landing unless the fall did no damage.)
         if self.game_over.is_none() && !feather && dmg > 0 {
-            self.apply_player_effect(&crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, FALL_PRONE));
+            self.give_condition(Who::HERO, &crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, FALL_PRONE));
         }
     }
 

@@ -168,6 +168,7 @@ impl Game {
     pub(in crate::runtime) fn offhand_specs(&self, who: Who) -> Vec<AttackSpec> {
         let Some(w) = self.offhand_weapon(who) else { return Vec::new() };
         let thrown = w.has(crate::defs::WeaponProperty::Thrown) && w.thrown_ft.is_some() && w.ranged.is_none();
+        // (The hero's attacks are made from his weapon and training, anyone else's with its stat block's scores.)
         let mut v = match who {
             Who::HERO => {
                 let mut v = vec![self.weapon_spec(&w, true, false)];
@@ -762,14 +763,7 @@ impl Game {
             self.deliver_coating(who, target, &spec.poison);
         }
         if let Some(fx) = &spec.effect {
-            match target {
-                Who::HERO => self.apply_player_effect(fx),
-                _ => {
-                    if let Some(i) = self.who_index(target) {
-                        self.apply_entity_effect(i, fx);
-                    }
-                }
-            }
+            self.give_condition(target, fx);
         }
         // Hurt: the hero's Hellish Rebuke at the attacker.
         if total > 0 {
@@ -867,6 +861,7 @@ impl Game {
         if self.hooked("damage") && n > 0 {
             use crate::hooks;
             let attacker = match by {
+                // (Scripts call the hero "player".)
                 Some(Who::HERO) => "player".to_string(),
                 Some(w) => self.who_name(w),
                 None => String::new(),

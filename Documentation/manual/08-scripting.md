@@ -1250,7 +1250,7 @@ running keeps the longer duration; exhaustion adds a level.
 | `feats()` | The feats the hero has taken, as their ids (a repeatable one as often as it was taken). *(since 0.42)* |
 | `level_up_pending()` | Whether level-up choices (the hero's or a party member's) wait for the level-up window. *(since 0.30)* |
 | `set_class(target, class)` | Gives the hero (`"player"`) or a party member on this map a class: its saving throws and proficiencies; the choices of the levels it has open the level-up window (the *Set class* action). *(queued, since 0.30)* |
-| `set_class(target, class, level)` | Like above; a party member also gets this level (it joins at it: its experience and hit points follow). `set_class("scout", "ranger", level())` makes the character `scout` a ranger at the hero's level. *(queued, since 0.30)* |
+| `set_class(target, class, level)` | Like above, at this level: its experience and hit points follow (the hero too since 0.45). `set_class("scout", "ranger", level())` makes the character `scout` a ranger at the hero's level. *(queued, since 0.30)* |
 
 ```rust
 fn swamp_gas() {

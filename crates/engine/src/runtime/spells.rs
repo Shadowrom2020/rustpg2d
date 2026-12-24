@@ -130,7 +130,8 @@ impl Game {
         casters.iter().find(|x| d.classes.contains(&x.0.id)).map(|x| x.1.ability)
     }
 
-    fn caster_abilities(&self, who: Who) -> crate::srd::Abilities {
+    /// `who`'s own ability scores (the hero's; a party member's as its levels raised them), also in a beast's shape.
+    pub(super) fn caster_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who.npc() {
             None => self.world.abilities,
             Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
@@ -512,16 +513,15 @@ impl Game {
         }
         if back > 0 {
             self.pay_class_resource(who, &res);
-            let name = if who == Who::HERO { String::new() } else { format!("{}: ", self.who_name(who)) };
-            self.ui.toast(format!("{name}{} +{back}", crate::lang::tr_ui("Spell slots back")));
+            self.ui.toast(self.named(who, format!("{} +{back}", crate::lang::tr_ui("Spell slots back"))));
         }
     }
 
-    /// Autoplay `prepare SPELL` / `unprepare SPELL`: the hero prepares or takes off a spell as the
+    /// Autoplay `prepare SPELL` / `unprepare SPELL`: whoever acts prepares or takes off a spell as the
     /// Spells tab's P does; `ok` or why not.
     pub fn prepare_command(&mut self, cmd: &str, id: &str) -> String {
         let _in = self.put_in_place();
-        match self.set_prepared(Who::HERO, id.trim(), cmd == "prepare") {
+        match self.set_prepared(self.actor(), id.trim(), cmd == "prepare") {
             Ok(()) => "ok".into(),
             Err(e) => e.to_string(),
         }
@@ -871,7 +871,7 @@ impl Game {
             self.cast_spell(spell);
             return Ok(());
         }
-        if self.project.db.spell(spell).is_some_and(|d| d.heals()) && self.start_heal_pick_by(who, super::healing::HealSource::ClassAct(a.id.clone())) {
+        if self.project.db.spell(spell).is_some_and(|d| d.heals()) && self.start_heal_pick(who, super::healing::HealSource::ClassAct(a.id.clone())) {
             return Ok(());
         }
         self.cast_outside(who, spell, None, false, Some(a), who)
@@ -1048,47 +1048,37 @@ impl Game {
     /// it into the spellbook; another caster with it on its list casts it once from a scroll (a
     /// `consumable` item; a book only teaches wizards); anyone else can't use it. Returns true
     /// when the item is used up.
-    pub(super) fn read_scroll(&mut self, spell: &str, consumable: bool) -> bool {
-        self.read_scroll_by(Who::HERO, spell, consumable)
-    }
-
-    /// [`Self::read_scroll`] by `who`: the hero or a party member reading one from its own bag (0.44).
-    pub(super) fn read_scroll_by(&mut self, who: Who, spell: &str, consumable: bool) -> bool {
+    pub(super) fn read_scroll(&mut self, who: Who, spell: &str, consumable: bool) -> Result<bool, &'static str> {
         let Some(d) = self.project.db.spell(spell).cloned() else {
             crate::say!(Game, "unknown spell '{spell}'");
-            return false;
+            return Err("Nothing happens");
         };
         let name = crate::lang::tr(&d.name);
         if !self.on_list(who, &d) {
-            self.ui.toast(crate::lang::tr_ui("You can't make sense of this scroll").into_owned());
-            return false;
+            return Err("You can't make sense of this scroll");
         }
         let wizard = self.casting_classes(who).iter().any(|(c, sc, _)| sc.kind == CasterKind::Spellbook && d.classes.contains(&c.id));
         if wizard && d.level > self.max_spell_level(who) {
-            self.ui.toast(crate::lang::tr_ui("This spell is beyond you yet").into_owned());
-            return false;
+            return Err("This spell is beyond you yet");
         }
         if wizard && d.level >= 1 && !self.known_of(who).iter().any(|s| s == spell) {
             self.add_known(who, &[spell.to_string()]);
             self.audio.play(&self.project.config.sfx.pickup);
             self.ui.toast(crate::lang::tr_ui("Copied into your spellbook: {}").replace("{}", &name));
-            return true;
+            return Ok(true);
         }
         if !consumable {
-            let msg = if wizard { crate::lang::tr_ui("You already know {}").replace("{}", &name) } else { crate::lang::tr_ui("Only a wizard can learn from this book").into_owned() };
-            self.ui.toast(msg);
-            return false;
+            if !wizard {
+                return Err("Only a wizard can learn from this book");
+            }
+            self.ui.toast(crate::lang::tr_ui("You already know {}").replace("{}", &name));
+            return Ok(false);
         }
         if self.fight.is_some() {
-            return self.scroll_in_fight(who, spell);
+            // (It is used up when the spell is cast.)
+            return self.scroll_in_fight(who, spell).map(|_| false);
         }
-        match self.cast_out_of_fight_by(who, spell, Some(d.level), true) {
-            Ok(()) => true,
-            Err(why) => {
-                self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                false
-            }
-        }
+        self.cast_out_of_fight_by(who, spell, Some(d.level), true).map(|_| true)
     }
 
     /// The level-up's spell picks of class `c` at `level` (see [`ClassDef::spell_gains`]).

@@ -53,6 +53,7 @@ impl Game {
     /// A combatant's proficiency bonus.
     pub(in crate::runtime) fn who_prof(&self, who: Who) -> i32 {
         match who {
+            // (The hero's by his level; a stat block's by its class levels or its challenge rating.)
             Who::HERO => crate::srd::abilities::proficiency_bonus(self.world.player_level()),
             w => self.who_block(w).map_or(2, |b| crate::srd::abilities::proficiency_bonus(b.proficiency_level())),
         }
@@ -601,14 +602,7 @@ impl Game {
     fn breath_action(&self, who: Who, by_level: &[(u32, String)], line: bool) -> Option<crate::srd::StatAction> {
         use crate::skills::{Area, Shape};
         use crate::srd::DamageType as D;
-        let (race, choices, level) = match who.npc() {
-            None => (self.world.player_race.clone(), self.world.choices.clone(), self.who_traits(who).map_or(1, |t| t.level).max(self.world.player_level())),
-            Some(uid) => {
-                let (race, picks) = self.member_race(uid)?;
-                (race.id.clone(), picks, self.who_traits(who).map_or(1, |t| t.level))
-            }
-        };
-        let race = self.project.db.race_full(&race)?;
+        let ((race, choices), level) = (self.race_of(who)?, self.who_class_level(who));
         let choice = race.choices.iter().find(|c| c.kind == crate::races::ChoiceKind::Ancestry)?;
         let pick = choices.get(&choice.id)?.first()?;
         let t = choice.grants.get(pick).and_then(|t| D::parse(t))?;
@@ -713,7 +707,7 @@ impl Game {
         let act_name = crate::lang::tr(&a.name);
         match &a.effect {
             ActEffect::HealPool => {
-                if self.start_heal_pick_by(who, crate::runtime::healing::HealSource::ClassAct(id.to_string())) {
+                if self.start_heal_pick(who, crate::runtime::healing::HealSource::ClassAct(id.to_string())) {
                     return Ok(());
                 }
                 return self.class_heal_outside(id, who, who);
@@ -847,6 +841,7 @@ impl Game {
 
     /// The attacks the Attack action makes (Extra Attack, Multiattack).
     pub(super) fn multiattack_of(&self, who: Who) -> u32 {
+        // (The hero's by his class; a stat block's own, a party member's of a class as its levels made it.)
         if who == Who::HERO && self.world.hero.shape.is_none() {
             self.hero_traits().map_or(1, |t| t.attacks.max(1))
         } else {

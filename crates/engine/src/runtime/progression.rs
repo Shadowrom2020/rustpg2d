@@ -170,10 +170,7 @@ impl Game {
             crate::progression::HitPoints::Rolled => self.world.roll_dice(&format!("1d{hit_die}")).map_or(avg, |r| r.total as i32),
         };
         let con = self.who_mod(who, crate::srd::Ability::Con);
-        let race = match who.npc() {
-            None => self.player_race().map_or(0, |r| r.hp_per_level),
-            Some(uid) => self.member_race(uid).map_or(0, |r| r.0.hp_per_level),
-        };
+        let race = self.race_of(who).map_or(0, |r| r.0.hp_per_level);
         let per_level = race + self.who_traits(who).map_or(0, |t| t.hp_per_level);
         // Script hook: what the level gives can change.
         let mut gain = (die + con).max(1) + per_level;
@@ -196,10 +193,7 @@ impl Game {
             self.max_hp_changed(who, max);
         }
         let gained = self.who_hp(who).1 - max;
-        let said = match who.npc() {
-            None => crate::lang::tr_ui("Level {}!").into_owned(),
-            Some(_) => crate::lang::tr_ui("{}: level {}!").replacen("{}", &self.who_name(who), 1),
-        };
+        let said = self.said_of(who, "Level {}!", "{}: level {}!");
         let more = if gained == 0 { String::new() } else { format!("  {}", crate::lang::tr_ui("{} HP").replacen("{}", &format!("{gained:+}"), 1)) };
         self.ui.toast(format!("{}{more}", said.replacen("{}", &level.to_string(), 1)));
         // A class: the level's choices (and, with another class to take, the class) wait for the
@@ -233,7 +227,7 @@ impl Game {
     }
 
     /// Whom a pending level-up of `who` names (`PendingLevel::who`): "player", a member's key (`subject_of` reads it back).
-    fn levels_key(&self, who: Who) -> Option<String> {
+    pub(super) fn levels_key(&self, who: Who) -> Option<String> {
         match who.npc() {
             None => Some("player".into()),
             Some(uid) => self.member_key(uid),

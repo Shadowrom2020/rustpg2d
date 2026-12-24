@@ -301,7 +301,7 @@ impl Game {
             }
             if hit {
                 if let Some(c) = &spec.condition {
-                    self.apply_player_effect(c);
+                    self.give_condition(super::who::Who::HERO, c);
                 }
             }
         }
@@ -352,7 +352,7 @@ impl Game {
             }
             if hit && standing(self) {
                 if let Some(c) = &spec.condition {
-                    self.apply_entity_effect(v, c);
+                    self.give_condition(self.loaded.entities[v].who(), c);
                 }
             }
         }

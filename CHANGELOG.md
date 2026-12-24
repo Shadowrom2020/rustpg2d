@@ -62,6 +62,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - A cursed magic item curses the party member who attunes to it (a message says so) and holds it to the item until the
     curse is lifted, which also ends the attunement; until now it did so to the hero alone.
   - An item only a race may attune to (`attune_by`) is open to a party member of that race; only its class and spells counted.
+    Whoever has more than one class attunes to an item for any of them, the hero too, and a script's `attune()` asks `attune_by` as well.
+  - A member changes its prepared spells when its class lets it (after a long rest, or a level), not at any time.
+  - A member's weapon masteries change after a long rest only, as many as its class allows.
+  - An item that falls out when a member's magic item misfires (the *Hat of Many Spells*) goes to that member.
+  - A long rest ends the spell a member concentrates on.
+  - A key used in front of an open lock locks it again for a member too, and a member places furniture in a home.
+  - A member in armor gets nothing from *Mage Armor*; one held in the air outside a fight is hurt when the spell drops it.
+  - What a member's class makes it immune to (*Purity of Body*, *Aura of Courage*) and its race's advantage against poison
+    count against conditions outside fights as in one, and its saving throw there is its own with its class's proficiencies.
+    A poison's damage outside a fight counts a resistance once; it was halved twice for anyone but the hero.
+  - A curse that falls on a member or is lifted from it, and a poison dried on its weapon, are said.
+- **A party member stays hurt when the map changes:** entering a map or loading a game gave a member with a class back the hit
+  points its class gives above its stat block, and one lying at 0 hit points stood up. Hit points stand in one place now.
+- **The hero's *Set class* sets hit points and level too**, as a member's does: the action (`set_class`) with a level gives the hero
+  that level with its experience, and his hit points follow the new class.
+- **Using an item is the same for the hero and a member:** in a fight an item that does nothing costs no action, a healing item
+  asks a member too whom to heal, and *Use* says why not in the same words.
 - **A party member's bag and gear follow the hero's rules** (both stand in the character's own record now):
   - Ammunition is put on by using it or with Enter, as anything else worn.
   - A full backpack stays on against a script's `unequip` too ("Make room first").
@@ -203,12 +220,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   one message (*This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.*) and leave
   the file as it is. There is no converter; such a project stays with the version that made it. The formats change once for all of
   0.45.0: a map is format 5 (the angle of a freely turned decoration has its place in it, and there is room for later properties), a
-  save game version 4 (the hero's own things together in `hero: (…)`, a party member's in `sheet: (…)`), a pack format 3, and
+  save game version 4 (the hero's own things together in `hero: (…)`, a party member's in `sheet: (…)`, its hit points among them), a pack format 3, and
   `project.ron` carries a number (`format: 2`). The names inside the files are the project's of today (`RPGMAP`, `RPGPAK2`, the pack
   `rustpg.starter`), and words older versions wrote in definitions are gone (`max_hp` of a character, `reach` of a weapon, the
   encounter levels Easy to Deadly, an alignment as `"lawful good"`). An asset library is still read: its starter library gets updates as before.
 - **A condition that is none of the SRD's is said:** a mistyped name (`Posioned`) still counts as *any condition* in the game,
   which now says so once in its log; the project check and the agent server's tools name it with the one that may be meant.
+- **Script functions mean the one who speaks or acts:** in an event a party member set off, `attune`, `end_attunement`,
+  `item_charges`, `set_item_charges`, `exhaustion`, `set_exhaustion`, `save`, `hit_dice`, `concentrating`, `has_curse`,
+  `has_disease` and the three of Heroic Inspiration mean that member (they meant the hero). The script hook `item_use` gets `user` and
+  `level_up` gets `who`: `"player"` or the member's name.
+- **The hero's end of the day and march go by the members' rule:** at 0 hit points he neither hungers nor marches, and his saves
+  against hunger, the march and conditions count what helps any other saving throw.
 - **A party member's window is the hero's inventory, opened for the member:** the same character sheet (the figure with
   the slots around it, the attack with its bonus, speed, reach or range) and the same keys and clicks, with the bag to
   hand things over beside it as before. New in it: G or a drag out of the window drops a stack at the member's feet

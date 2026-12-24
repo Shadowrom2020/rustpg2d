@@ -199,6 +199,7 @@ impl Game {
 
     fn set_chasm_rim(&mut self, who: Who, rim: Option<TilePos>) {
         match who {
+            // (The hero's with the world: `chasm_rim`.)
             Who::HERO => self.world.in_chasm = rim,
             _ => {
                 if let Some(i) = self.who_index(who) {
@@ -314,8 +315,8 @@ impl Game {
     /// `who` Prone for `secs` (0: until it stands up, a fight's way).
     fn prone(&mut self, who: Who, secs: f32) {
         let spec = ConditionSpec::new(Condition::Prone, secs);
-        if who == Who::HERO && self.fight.is_none() {
-            self.apply_player_effect(&spec);
+        if self.fight.is_none() {
+            self.give_condition(who, &spec);
         } else if let Some(l) = self.who_conditions_mut(who) {
             conditions::apply(l, &spec);
         }
@@ -688,7 +689,8 @@ impl Game {
     fn chasm_round(&mut self) {
         let down: Vec<Who> = std::iter::once(Who::HERO).filter(|w| self.in_chasm(*w)).chain(self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some() && self.hp_of(e) > 0).map(|e| e.who())).collect();
         for who in down {
-            if who == Who::HERO && self.game_over.is_some() {
+            // (The hero's death is the game's end: nobody climbs any more.)
+        if who == Who::HERO && self.game_over.is_some() {
                 continue;
             }
             self.chasm_turn_burns(who);

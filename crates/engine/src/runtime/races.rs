@@ -93,7 +93,7 @@ impl Game {
         // The class: its proficiencies, the skills picked, its starting equipment; level 1's
         // choices wait for the level-up window.
         if !c.class.is_empty() {
-            self.set_hero_class(&c.class);
+            self.set_class(super::who::Who::HERO, &c.class, 0);
             for s in &c.class_skills {
                 self.world.set_proficient(s, true);
             }

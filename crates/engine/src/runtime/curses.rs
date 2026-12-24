@@ -18,8 +18,9 @@ impl Game {
         let shown = self.curse_name(name);
         let Some(l) = self.who_conditions_mut(who) else { return };
         conditions::apply_buff(l, Buff::Curse { name: name.to_string() }, seconds, &format!("{SOURCE}{name}"));
-        if who == Who::HERO {
-            self.ui.toast(crate::lang::tr_ui("You are cursed: {}.").replacen("{}", &shown, 1));
+        if self.sheet(who).is_some() {
+            // (The name last: `said_of` puts a member's into the first place.)
+            self.ui.toast(self.said_of(who, "You are cursed: {}.", "{} is cursed: {}.").replacen("{}", &shown, 1));
         }
     }
 
@@ -32,8 +33,8 @@ impl Game {
         for item in self.attuned_of(who).iter().filter(|a| self.item_is_cursed(a)).cloned().collect::<Vec<_>>() {
             self.end_attunement(who, &item);
         }
-        if who == Who::HERO && n > 0 {
-            self.ui.toast(crate::lang::tr_ui("The curse is lifted.").into_owned());
+        if n > 0 && self.sheet(who).is_some() {
+            self.ui.toast(self.said_of(who, "The curse is lifted.", "The curse on {} is lifted."));
         }
         n
     }

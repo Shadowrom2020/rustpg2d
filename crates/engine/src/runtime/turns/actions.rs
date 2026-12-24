@@ -123,6 +123,7 @@ impl Game {
         // (Dodge: DEX saves with advantage, SRD 5.2.1.)
         let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.dodge_holds(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
         let class_mode = class_mode.combine(extra);
+        // (The hero rolls with his own scores and training; everyone else with the stat block.)
         if who == Who::HERO {
             let mut rec = self.world.check(what, dc - aura, class_mode, save)?;
             if aura != 0 {
@@ -186,11 +187,7 @@ impl Game {
                 if !bonus || (self.who_dist(f.who, who) as u32 * 5) > feet {
                     return None;
                 }
-                let cha = match f.who {
-                    Who::HERO => self.world.abilities.modifier(crate::srd::Ability::Cha),
-                    w => self.who_block(w).map_or(0, |b| b.abilities.modifier(crate::srd::Ability::Cha)),
-                };
-                Some(cha.max(1))
+                Some(self.who_mod(f.who, crate::srd::Ability::Cha).max(1))
             })
             .max()
             .unwrap_or(0)
@@ -672,7 +669,11 @@ impl Game {
 
     /// A saving throw's modifier for `who` (`dex`), without rolling.
     pub(super) fn save_bonus(&self, who: Who, ability: &str) -> i64 {
-        let Some(spec) = crate::srd::Spec::parse(ability, true) else { return 0 };
+        crate::srd::Spec::parse(ability, true).map_or(0, |s| self.modifier_of(who, &s))
+    }
+
+    /// What `who` adds to a roll of `spec`: the hero from his own scores and training, anyone else from its stat block.
+    fn modifier_of(&self, who: Who, spec: &crate::srd::Spec) -> i64 {
         if who == Who::HERO {
             return spec.modifier(&self.world.roller());
         }
@@ -683,10 +684,7 @@ impl Game {
 
     /// Whether `who` has a hand free to grapple with: nothing in its left hand, or nothing in its right.
     pub(super) fn has_free_hand(&self, who: Who) -> bool {
-        let right = match who {
-            Who::HERO => self.world.hero.shape.is_none(),
-            _ => self.member_shape(who).is_none(),
-        } && self.worn(who, crate::defs::EquipSlot::Weapon).is_some();
+        let right = !self.in_own_shape(who) && self.worn(who, crate::defs::EquipSlot::Weapon).is_some();
         self.offhand_item(who).is_none() || !right
     }
 
@@ -722,13 +720,7 @@ impl Game {
 
     /// A check's modifier for `who` (`athletics`: its STR and proficiency), without rolling.
     pub(in crate::runtime) fn check_bonus(&self, who: Who, what: &str) -> i64 {
-        let Some(spec) = crate::srd::Spec::parse(what, false) else { return 0 };
-        if who == Who::HERO {
-            return spec.modifier(&self.world.roller());
-        }
-        let Some(block) = self.who_block(who) else { return 0 };
-        let profs: std::collections::BTreeSet<String> = block.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect();
-        spec.modifier(&crate::srd::check::Roller { abilities: &block.abilities, proficiencies: &profs, level: block.proficiency_level(), training: None })
+        crate::srd::Spec::parse(what, false).map_or(0, |s| self.modifier_of(who, &s))
     }
 
     /// What holds `who`: a grapple or restraint with an escape DC (a monster's hit, a net, an Unarmed Strike's
@@ -824,74 +816,6 @@ impl Game {
         self.bag_ids(who).into_iter().find(|id| self.project.db.item(id).is_some_and(crate::runtime::drunk_as_bonus) && self.heals(id))
     }
 
-    /// Party member `who` uses `item` from its own bag on its turn, which the player plays (0.44; the hero's are used
-    /// from the inventory): a wand's or staff's spells open the Magic window, a scroll whose spell is on its class's
-    /// list is aimed like a spell (the action; used up when it is cast), a potion (or antitoxin) is drunk as a Bonus
-    /// Action (SRD 5.2.1, *Using a Potion*), anything else it uses on itself takes the Utilize action. What it wears or
-    /// holds is put on in its window, not used.
-    pub(in crate::runtime) fn member_use_item(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
-        let c = self.fight.as_ref().ok_or("No fight")?;
-        if who == Who::HERO || c.current().who != who || c.current().ai {
-            return Err("Not your turn");
-        }
-        let (action, bonus) = (c.turn.action, c.turn.bonus);
-        if !self.bag_ids(who).iter().any(|id| id == item) {
-            return Err("You don't have it");
-        }
-        let d = self.project.db.item(item).cloned().ok_or("No such item")?;
-        if d.magic.as_ref().is_some_and(|m| !m.spells.is_empty()) {
-            self.open_item_casts(item);
-            return Ok(());
-        }
-        // (Gear is put on in its window, `inventory_ui.rs`.)
-        if d.equip_slot().is_some() {
-            return Err("Nothing happens");
-        }
-        if !d.teaches.is_empty() {
-            let spell = self.project.db.spell(&d.teaches).cloned().ok_or("Nothing happens")?;
-            if !d.consumable || !self.on_list(who, &spell) {
-                return Err("You can't make sense of this scroll");
-            }
-            if action {
-                return Err("Action used");
-            }
-            self.scroll_in_fight(who, &spell.id);
-            return Ok(());
-        }
-        // (A poison that coats its weapon or ammunition: its Bonus Action, 0.44.)
-        if d.poison.as_ref().is_some_and(|p| p.kind.coats()) {
-            self.coat_with(who, item);
-            return Ok(());
-        }
-        let drunk = crate::runtime::drunk_as_bonus(&d);
-        if drunk && bonus {
-            return Err("Bonus action used");
-        }
-        if !drunk && action {
-            return Err("Action used");
-        }
-        // (Nothing it would do: no effect of its own, no *on use* triggers; the action stays.)
-        let own = d.magic.as_ref().is_some_and(|m| !m.use_parts.is_empty());
-        if !own && self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string())).is_empty() {
-            return Err("Nothing happens");
-        }
-        if let Some(c) = &mut self.fight {
-            if drunk {
-                c.turn.bonus = true;
-            } else {
-                c.turn.action = true;
-            }
-        }
-        let what = crate::lang::tr(&d.name);
-        let line = crate::lang::tr_ui(if drunk { "{} drinks {}." } else { "{} uses {}." }).replacen("{}", &self.who_name(who), 1).replacen("{}", &what, 1);
-        self.fight_log(line);
-        if let Some(uid) = who.npc() {
-            self.animate_on(&d.use_anim, Who::of(uid));
-        }
-        self.potion_on(item, who, who);
-        Ok(())
-    }
-
     /// An ally of `who` at 0 HP within 5 feet that it could give a potion to now, the dying before the stable ones
     /// (None: none, or no potion or Bonus Action left).
     pub(in crate::runtime) fn potion_patient(&self, who: Who) -> Option<Who> {
@@ -953,24 +877,6 @@ impl Game {
         true
     }
 
-    /// A healing potion of `giver`'s goes from its bag (the hero's inventory) and acts on `target`: its own effect
-    /// (the potion's magic parts: its healing), then its *on use* triggers with the target as "self". (Any item used
-    /// on a party member: one that isn't used up stays in the bag.)
-    pub(in crate::runtime) fn potion_on(&mut self, item: &str, giver: Who, target: Who) {
-        let consumable = self.project.db.item(item).is_some_and(|d| d.consumable);
-        if consumable {
-            self.bag_take(giver, item, 1);
-        }
-        self.use_magic_item_by(item, giver, target);
-        let owner = target.npc();
-        let actions = self.collect(&crate::events::GameEvent::UseItem { item: item.to_string() }, &crate::runtime::Source::Item(item.to_string()));
-        for (a, _) in actions {
-            let a = if owner.is_some() { crate::runtime::healing::redirect_heals(a) } else { a };
-            // (What its triggers give or take: the giver's bag, when a member gives it, 0.44.)
-            self.runner.push(&[a], &crate::events::runner::ActionCtx { owner, subject: Some(giver), ..Default::default() });
-        }
-    }
-
     /// A fighter at 0 HP becomes stable: no more death saves (Spare the Dying, first aid).
     pub(super) fn stabilize(&mut self, target: Who, how: &str) {
         let tname = self.who_name(target);
@@ -1028,39 +934,6 @@ impl Game {
             return None;
         }
         self.worn(who, slot).map(str::to_string)
-    }
-
-    /// The hero used an item from the inventory during a fight: on their own turn it takes the
-    /// action (`Err` = not now).
-    pub(in crate::runtime) fn fight_item_use(&mut self) -> Result<(), &'static str> {
-        let Some(c) = &self.fight else { return Ok(()) };
-        if c.current().who != Who::HERO || c.current().ai {
-            return Err("Not your turn");
-        }
-        if c.turn.action {
-            return Err("Action used");
-        }
-        self.fight.as_mut().ok_or("No fight")?.turn.action = true;
-        Ok(())
-    }
-
-    /// The hero used an item that takes a Bonus Action during a fight (an injury poison applied,
-    /// SRD 5.2.1): on their own turn it takes the bonus action (`Err` = not now).
-    pub(in crate::runtime) fn fight_bonus_item_use(&mut self) -> Result<(), &'static str> {
-        self.fight_bonus_item_use_by(Who::HERO)
-    }
-
-    /// [`Self::fight_bonus_item_use`] of `who` (the hero, a party member on its turn the player plays).
-    pub(in crate::runtime) fn fight_bonus_item_use_by(&mut self, who: Who) -> Result<(), &'static str> {
-        let Some(c) = &self.fight else { return Ok(()) };
-        if c.current().who != who || c.current().ai {
-            return Err("Not your turn");
-        }
-        if c.turn.bonus {
-            return Err("Bonus action used");
-        }
-        self.fight.as_mut().ok_or("No fight")?.turn.bonus = true;
-        Ok(())
     }
 }
 

@@ -1,7 +1,7 @@
 //! Rests (SRD): the short rest's window, where the party spends **hit dice** (the hero's each heal its die + CON, a
 //! member's its own die + its CON, 0.44; rolled into the roll log) before an hour passes, and what a long rest does (a
 //! night's sleep, the *Long rest* action): as the SRD 5.2.1 says, full HP, all the hit dice back, one level of
-//! exhaustion less, for the hero and every member (`member_state.rs`); the conditions with a duration count the hours
+//! exhaustion less, for the hero and every member (`Game::long_rest_of`); the conditions with a duration count the hours
 //! rested down like any other time.
 
 use gfx::prelude::*;
@@ -105,8 +105,7 @@ impl Game {
             }
             let n = self.world.roll_dice(&format!("1d{die}")).map_or(0, |r| r.total.max(0) as i32);
             self.gain_hp(who, n);
-            let name = if who == Who::HERO { String::new() } else { format!("{}: ", self.who_name(who)) };
-            self.ui.toast(format!("{name}{} +{n}", crate::lang::tr_ui("Song of Rest")));
+            self.ui.toast(self.named(who, format!("{} +{n}", crate::lang::tr_ui("Song of Rest"))));
         }
         // (Arcane / Natural Recovery: before the resources come back.)
         for who in self.who_rests(false) {

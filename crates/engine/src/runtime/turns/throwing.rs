@@ -126,7 +126,7 @@ impl Game {
             return;
         }
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
-            // (The left hand's weapon is no attack of the stat block: the attacks stay.)
+            // (The hero has no stat block to lose an attack of, and the left hand's weapon is none of one's: the attacks stay.)
             f.thrown.push(Thrown { attack: if who == Who::HERO || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand });
         }
     }

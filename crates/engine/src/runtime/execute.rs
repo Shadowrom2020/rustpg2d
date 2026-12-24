@@ -574,11 +574,8 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::Nourish { food, water } => {
-                // (A party member eating or drinking from its own bag feeds itself, 0.44.)
-                match ctx.member() {
-                    Some(uid) => self.nourish_member(uid, *food, *water),
-                    None => self.nourish(*food, *water),
-                }
+                // (Who uses the item eats or drinks it, a party member too.)
+                self.nourish(ctx.member().map_or(super::who::Who::HERO, super::who::Who::of), *food, *water);
                 Step::Continue
             }
             Action::OpenWorldMap { world, place, travel_to, by } => {

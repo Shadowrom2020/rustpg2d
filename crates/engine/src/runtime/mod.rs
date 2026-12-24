@@ -40,8 +40,7 @@ mod lights;
 mod interiors;
 mod magic_items;
 mod mastery;
-mod member_state;
-mod member_use;
+
 mod creator;
 mod patrol;
 mod portraits;
@@ -149,6 +148,7 @@ mod firing;
 pub use firing::{EventAt, EventOwner};
 use firing::Source;
 mod interact;
+mod item_use;
 use interact::{drunk_as_bonus, HOLD_REPEAT};
 mod saves;
 use saves::AUTOSAVE;
@@ -273,10 +273,10 @@ pub struct Game {
     /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
     opening: Option<(turns::Aim, Option<u32>, who::Who)>,
     /// The party member using an item of its own bag while its *Use item* triggers are collected (0.44,
-    /// `member_use.rs`): they get it as `ActionCtx::subject`.
-    item_user: Option<u32>,
+    /// `item_use.rs`): they get it as `ActionCtx::subject`.
+    item_user: Option<who::Who>,
     /// What items used gave this frame (used item, the member it went to or None for the hero, item, count): said in
-    /// one toast at the frame's end (`member_use.rs`, `say_unpacked`).
+    /// one toast at the frame's end (`item_use.rs`, `say_unpacked`).
     unpacked: Vec<(String, Option<u32>, String, u32)>,
     /// A spell being cast from an item (its DC; charges spent when cast).
     casting_item: Option<magic_items::ItemCast>,

@@ -491,9 +491,7 @@ impl Game {
             }
         }
         self.max_hp_changed(w, before);
-        if w.is_hero() {
-            self.refresh_training();
-        }
+        self.refresh_training();
     }
 
     /// Applies level-up picks to class `class` of `who` ("" = its first): the subclass, the

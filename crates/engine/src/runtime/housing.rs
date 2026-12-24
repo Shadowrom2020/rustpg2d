@@ -8,7 +8,7 @@ use gfx::prelude::*;
 use super::occupancy::Occupancy;
 use super::{Game, RtEntity};
 use crate::entity::{EntityInstance, EntityKind, Facing};
-use crate::events::runner::{ActionCtx, ActionHost};
+use crate::events::runner::ActionCtx;
 use crate::events::Action;
 use crate::map::ZoneKind;
 use crate::state::{DROPPED_UID_BASE, FURNITURE_UID_BASE};
@@ -41,26 +41,27 @@ impl Game {
     }
 
     /// Using furniture item `item`: placed on the free tile in front in a home of the player's.
-    /// Returns false if the item isn't furniture.
-    pub(super) fn place_furniture(&mut self, item: &str) -> bool {
-        let Some(prop) = self.project.db.item(item).map(|d| d.furniture.clone()).filter(|p| !p.is_empty()) else { return false };
+    /// `None` when the item isn't furniture, else whether it stands there now (why not is said).
+    pub(super) fn place_furniture(&mut self, who: super::who::Who, item: &str) -> Option<bool> {
+        let prop = self.project.db.item(item).map(|d| d.furniture.clone()).filter(|p| !p.is_empty())?;
         let map = self.loaded.map.name.clone();
         if !self.world.homes.contains(&map) {
             self.ui.toast("Furniture goes in your home.".into());
-            return true;
+            return Some(false);
         }
         if self.project.db.prop(&prop).is_none() {
             crate::say!(Game, "furniture item '{item}' places the unknown prop '{prop}'");
             self.ui.toast("Nothing happens.".into());
-            return true;
+            return Some(false);
         }
         let ts = self.ts();
-        let (dx, dy) = self.player().facing.dir();
-        let tile = self.tile_of(self.player().pos + vec2(dx, dy) * ts * 0.9);
+        let Some((at, facing)) = self.body(who).map(|b| (b.pos, b.facing)) else { return Some(false) };
+        let (dx, dy) = facing.dir();
+        let tile = self.tile_of(at + vec2(dx, dy) * ts * 0.9);
         let mut pos = self.tile_spot(tile);
-        // Furniture wider (or deeper) than a tile reaches away from the player, not over them.
+        // Furniture wider (or deeper) than a tile reaches away from whoever places it, not over them.
         let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true));
-        pos += match self.player().facing {
+        pos += match facing {
             Facing::Right => vec2((r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Left => vec2(-(r.w - ts).max(0.0) / 2.0, 0.0),
             Facing::Down => vec2(0.0, (r.h - ts).max(0.0)),
@@ -69,10 +70,10 @@ impl Game {
         let rt = self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true);
         if !self.room_for(&rt) {
             self.ui.toast("There's no room there.".into());
-            return true;
+            return Some(false);
         }
-        if self.world.take_item(item, 1) == 0 {
-            return true;
+        if self.bag_take(who, item, 1) == 0 {
+            return Some(false);
         }
         let uid = self.world.add_furniture(&map, &prop, item, pos.x, pos.y);
         let inst = EntityInstance::new(uid, EntityKind::Prop, &prop, pos.x, pos.y);
@@ -85,7 +86,7 @@ impl Game {
         self.occupy(i);
         self.audio.play(&self.project.config.sfx.pickup);
         self.ui.toast(crate::lang::tr_ui(&format!("Placed the {name}.")).into_owned());
-        true
+        Some(true)
     }
 
     /// The ground a piece of furniture takes: its hitbox, or for a flat prop drawn as a picture (a
@@ -165,7 +166,7 @@ impl Game {
         }
     }
 
-    /// Picks placed furniture `i` up again: the item it was made from goes into the inventory.
+    /// Picks placed furniture `i` up again: the item it was made from goes to the one who acts.
     fn pick_up_furniture(&mut self, i: usize) {
         let map = self.loaded.map.name.clone();
         let uid = self.loaded.entities[i].uid;
@@ -178,7 +179,7 @@ impl Game {
             return;
         }
         let Some(item) = self.world.furniture.get(&map).and_then(|l| l.iter().find(|f| f.uid == uid)).map(|f| f.item.clone()) else { return };
-        if self.world.give_item(&item, 1) > 0 {
+        if self.bag_slots(self.actor()).is_some_and(|b| b.space_for(&item) == 0) {
             self.ui.toast("Inventory full".into());
             return;
         }
@@ -186,7 +187,7 @@ impl Game {
         self.loaded.map.entities.retain(|e| e.uid != uid);
         self.loaded.index_placed();
         self.loaded.entities[i].active = false;
-        self.item_given(&item, 1, 0);
+        self.actor_gets(&item, 1);
     }
 
     /// For `status()`: the player's homes.

@@ -538,7 +538,7 @@ impl Game {
         self.who_index(who).map(|i| self.loaded.entities[i].appearance.clone())
     }
 
-    /// What `who` is drawn holding and wearing now (`thrown_back`: a weapon thrown until it leaves the hand).
+    /// What `who` is drawn holding and wearing now, the hero with what the player does (a tool, a seat; `thrown_back`: a weapon thrown until it leaves the hand).
     fn who_gear(&self, who: Who) -> super::paperdoll::Gear {
         if who.is_hero() {
             return self.player_gear();

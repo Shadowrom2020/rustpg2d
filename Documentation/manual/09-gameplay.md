@@ -627,7 +627,7 @@ attunes it to the selected magic item and Shift with Enter or a double-click hol
 inventory (outside fights too, since 0.44; a click on its bag only chooses the item): a pack (the starter kits) unpacks into its own bag (what doesn't fit is
 lost, as from the hero's), a potion or a healer's item asks whom to heal (the hero among them) and comes out of its own
 bag, a scroll or a spell book is read, a wand's or a staff's spell is cast with its charges, a key opens the lock in
-front of it while it is walked alone, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The
+front of it while it is walked alone (or locks it again), furniture is placed in front of it in a home, a poison coats its own weapon, food and drink feed it (not the hero), and gear is put on. The
 sheet has the **back** (a backpack) and the **ammunition** slot: a member's bag is as big as the hero's base
 inventory (the project's *Inventory size*), and a backpack it wears adds its slots, as the hero's does; taking it off
 (or swapping it for a smaller one) while its slots hold things is refused ("Make room first"). In a fight a member changes its gear on its own turn as the hero does: a weapon drawn or put away once a turn for nothing, the next, or a shield, for its action, armor not at all (since 0.45). Items given by an item a
@@ -1403,8 +1403,8 @@ Items](05-database.md#items)).
   list shows every kind the hero may take (a barbarian's only melee weapons, the others' those they
   are proficient with); places not chosen follow the weapons in hand, so a new hero's masteries work
   from the first fight. After a long rest a barbarian or a fighter can give up one chosen kind, a
-  paladin, ranger or rogue all of them. Party members with such a class use the property of the
-  weapon they hold; monsters use none. A fighter's **Tactical Master** (level 9) chooses Push, Sap or
+  paladin, ranger or rogue all of them. Party members with such a class choose the same way on their own sheet, and change
+  as many after a long rest (since 0.45); monsters use none. A fighter's **Tactical Master** (level 9) chooses Push, Sap or
   Slow in the same list: every attack with a weapon it masters uses that property instead (a party member's,
   since 0.44, in its Class window on its turn: the row *Tactical Master* picks the next property, or the
   weapon's own again). The fight
@@ -2309,8 +2309,8 @@ E at placed furniture asks first: **Use** / **Pick up** / **Leave it** for props
 (sit on a chair, sleep in a bed, open a chest), **Pick up** / **Leave it** for the others. Picking
 it up gives the item back; a chest with something in it has to be emptied first. Placed furniture is
 an ordinary prop otherwise: its states, a chest's contents and its triggers work as on a prop placed
-in the editor, and it stays where it was put, in save games too. The home is the player's: placing furniture from the
-inventory, picking it up and the question asked first are the hero's, also while a member walks alone (since 0.44).
+in the editor, and it stays where it was put, in save games too. A party
+member places furniture of its own bag in front of itself, and picks it up into its bag while it walks alone (since 0.45).
 
 Props that **lie flat on the ground** (rugs, a prop's form) are drawn under everything and are
 judged by their picture: a rug may go under a table, a chair or the player, but not onto another

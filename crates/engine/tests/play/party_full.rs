@@ -1,4 +1,4 @@
-//! Party members are characters of their own outside fights too (0.44, `runtime/member_use.rs`, `Game::actor`): on a
+//! Party members are characters of their own outside fights too (0.44, `runtime/item_use.rs`, `Game::actor`): on a
 //! scratch copy of the example in a test room, the hero (a cleric with Bless prepared) and Fenwick, the example's gnome
 //! wizard (`party_wizard`), joined. Walked alone, Fenwick is the one who acts: the action bar's Cast list and the Spells
 //! tab are his (Mage Armor cast spends his slot, not the hero's; the hero's Bless isn't offered); he unpacks the

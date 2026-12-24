@@ -11,50 +11,74 @@ use super::who::Who;
 use super::Game;
 use crate::srd::conditions::{self, ActiveCondition, Condition, ConditionSpec};
 
-
 /// The colour of a magical contagion's badge (`CTG`).
 const CONTAGION_COLOR: [u8; 3] = [130, 175, 70];
+
 impl Game {
     /// Applies a condition on `target`: "player", "self" (the trigger's owner), a character's name
     /// or, for one placed without a name, its definition's id.
     pub(super) fn apply_effect(&mut self, target: &str, owner: Option<u32>, spec: &ConditionSpec) {
         if target == "player" {
-            self.apply_player_effect(spec);
+            self.give_condition(Who::HERO, spec);
         } else if let Some(i) = self.character_index(target, owner) {
-            self.apply_entity_effect(i, spec);
+            self.give_condition(self.loaded.entities[i].who(), spec);
         } else {
             crate::say!(Events, "Apply condition: no character '{target}' on this map");
         }
     }
 
-    pub(super) fn apply_player_effect(&mut self, spec: &ConditionSpec) {
+    /// Applies a condition on `who`, the hero or anyone on the map: what its stat block or a class feature makes it immune
+    /// to and its saving throw first, then the script hook. Exhaustion 6 kills (SRD 5.2.1).
+    pub(super) fn give_condition(&mut self, who: Who, spec: &ConditionSpec) {
         if self.game_over.is_some() || spec.is_nothing() {
             return;
         }
-        // The game's creator made the hero immune (the player character's stat block).
-        if spec.condition.is_some_and(|c| self.world.hero_own.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()))) {
+        let immune = |g: &Self, spec: &ConditionSpec| spec.condition.is_some_and(|c| g.immune_to_condition(who, c));
+        if immune(self, spec) && spec.ongoing.is_none() {
             return;
-        }
-        // A class feature makes the hero immune (Purity of Body: poisoned; Aura of Courage).
-        if let (Some(c), Some(t)) = (spec.condition, self.hero_traits()) {
-            if t.condition_immunities.iter().any(|i| i == c.id()) || t.aura.as_ref().is_some_and(|a| a.2 == c.id()) {
-                return;
-            }
         }
         // The saving throw keeps it off (the roll shows on screen and in the journal).
         if let Some(sv) = &spec.save {
             // (Against being poisoned: Antitoxin and a dwarf's resilience give advantage.)
-            let mode = if spec.condition == Some(Condition::Poisoned) || spec.ongoing.as_ref().is_some_and(|o| o.damage_type == Some(crate::srd::DamageType::Poison)) { self.poison_save_mode(super::who::Who::HERO) } else { crate::srd::Mode::Normal };
-            if self.world.check(&sv.ability, sv.dc, mode, true).is_some_and(|r| r.success == Some(true)) {
+            self.poison_save = spec.condition == Some(Condition::Poisoned) || spec.ongoing.as_ref().is_some_and(|o| o.damage_type == Some(crate::srd::DamageType::Poison));
+            let saved = self.who_check(who, &sv.ability, sv.dc, true).is_some_and(|r| r.success == Some(true));
+            self.poison_save = false;
+            if saved {
                 return;
             }
         }
-        if let Some(spec) = self.effect_hook("player", spec) {
-            conditions::apply(&mut self.world.hero.effects, &spec);
-            if conditions::rules(&self.world.hero.effects).dead {
+        let target = if who.is_hero() { "player".to_string() } else { self.loaded.entities.who(who).map_or(String::new(), |e| e.name.clone()) };
+        let Some(mut spec) = self.effect_hook(&target, spec) else { return };
+        // (Immune to the condition alone: its ongoing damage comes all the same.)
+        if immune(self, &spec) {
+            spec.condition = None;
+        }
+        let Some(list) = self.who_conditions_mut(who) else { return };
+        conditions::apply(list, &spec);
+        if conditions::rules(list).dead {
+            self.dies_of_exhaustion(who);
+        }
+    }
+
+    /// Whether `who` can't have condition `c`: its stat block's immunities (the hero's: those the game's creator gave the
+    /// player character), a class feature's (Purity of Body: poisoned; Aura of Courage).
+    fn immune_to_condition(&self, who: Who, c: Condition) -> bool {
+        let own = who.is_hero() && self.world.hero_own.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()));
+        own || self.who_block(who).is_some_and(|b| b.immune_to(c)) || self.who_traits(who).is_some_and(|t| t.condition_immunities.iter().any(|i| i == c.id()) || t.aura.as_ref().is_some_and(|a| a.2 == c.id()))
+    }
+
+    /// `who` has six levels of exhaustion: dead (a bystander, without hit points, is not).
+    fn dies_of_exhaustion(&mut self, who: Who) {
+        match self.who_index(who) {
+            None => {
                 self.world.hero.hp = Some(0);
                 self.player_defeated();
             }
+            Some(i) if self.loaded.entities[i].max_hp > 0 => {
+                self.set_hp_at(i, 0);
+                self.defeat(i);
+            }
+            _ => {}
         }
     }
 
@@ -63,42 +87,6 @@ impl Game {
         if self.game_over.is_none() && self.world.hero.hp != Some(0) && conditions::rules(&self.world.hero.effects).dead {
             self.world.hero.hp = Some(0);
             self.player_defeated();
-        }
-    }
-
-    /// Applies a condition on character `i`: its stat block's condition immunities and saving
-    /// throw first (without a stat block: every score 10, no proficiency).
-    pub(super) fn apply_entity_effect(&mut self, i: usize, spec: &ConditionSpec) {
-        if spec.is_nothing() {
-            return;
-        }
-        let e = &self.loaded.entities[i];
-        let who = if e.name.is_empty() { self.project.db.character(&e.def).map_or(e.def.clone(), |d| d.name.clone()) } else { e.name.clone() };
-        let block = self.stat_block(e).cloned().unwrap_or_default();
-        if spec.condition.is_some_and(|c| block.immune_to(c)) && spec.ongoing.is_none() {
-            return;
-        }
-        if let Some(sv) = &spec.save {
-            if let Some(mut rec) = block.save(&sv.ability, sv.dc) {
-                rec.label = format!("{who}: {}", rec.label);
-                let saved = rec.success == Some(true);
-                self.world.log_roll(rec);
-                if saved {
-                    return;
-                }
-            }
-        }
-        let target = self.loaded.entities[i].name.clone();
-        let Some(mut spec) = self.effect_hook(&target, spec) else { return };
-        if spec.condition.is_some_and(|c| block.immune_to(c)) {
-            spec.condition = None;
-        }
-        let (me, mortal) = (self.loaded.entities[i].who(), self.loaded.entities[i].max_hp > 0);
-        let Some(list) = self.who_conditions_mut(me) else { return };
-        conditions::apply(list, &spec);
-        if conditions::rules(list).dead && mortal {
-            self.set_hp_at(i, 0);
-            self.defeat(i);
         }
     }
 

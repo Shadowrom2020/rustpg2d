@@ -335,17 +335,8 @@ impl Game {
                 let t = if arg(2).is_empty() { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
                 done(self.use_class_act(arg(1), t))
             }
-            // `use ITEM`: the hero's from the inventory, a party member's on its turn from its own bag.
-            "use" => {
-                if let Some(uid) = self.played_member() {
-                    return done(self.member_use_item(Who::of(uid), arg(1)));
-                }
-                if self.world.item_count(arg(1)) == 0 {
-                    return format!("no {}", arg(1));
-                }
-                self.use_item_by_id(arg(1));
-                "ok".into()
-            }
+            // `use ITEM`: from the bag of whose turn the player plays, else the hero's.
+            "use" => done(self.use_item_said(self.played_member().map_or(Who::HERO, Who::of), arg(1))),
             other => format!("unknown turn command {other}"),
         }
     }

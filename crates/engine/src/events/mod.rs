@@ -1078,8 +1078,8 @@ pub enum Action {
     /// any, or during one).
     StartCombat,
     /// Gives the hero (`target` "player") or a party member a class: its saving throws and
-    /// proficiencies; the level's choices open the level-up window. `level` 0 keeps the level
-    /// (a party member's is set when above 0).
+    /// proficiencies; the level's choices open the level-up window. `level` 0 keeps the level,
+    /// another gives that one with its experience and hit points.
     SetClass {
         target: TargetName,
         class: String,

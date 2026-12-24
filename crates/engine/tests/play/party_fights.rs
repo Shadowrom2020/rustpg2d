@@ -120,7 +120,12 @@ fn a_companion_drinks_her_own_potion_on_her_turn_played_by_the_player() {
     assert!(hers, "her turn comes: {}", game.turn_command("log 12"));
     assert_eq!(dagny_hp(&game), 9, "she drank nothing by herself: {}", game.turn_command("log 12"));
     // Her turn: the potion from her bag (healing in its magic parts), her Bonus Action.
+    // (She is asked whom to heal, as the hero is, the one hurt most first: E, herself.)
     assert_eq!(game.turn_command("use potion"), "ok");
+    assert!(until(&mut game, 20, |g| field(g, "aim") == "heal:dagny"), "whom to heal: {}", field(&game, "aim"));
+    rustpg_engine::runtime::input::inject(&[], &[rustpg_engine::gfx::prelude::KeyCode::E]);
+    frames(&mut game, 1);
+    rustpg_engine::runtime::input::inject(&[], &[]);
     frames(&mut game, 4);
     assert!(dagny_hp(&game) > 9, "she drank: {}", game.turn_command("log 12"));
     let log = game.turn_command("log 12");

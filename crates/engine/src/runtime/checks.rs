@@ -186,6 +186,7 @@ impl Game {
     /// [`Game::actor_check`] without a DC (a search): the total, into the roll log.
     pub(super) fn actor_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
         match self.actor() {
+            // (The hero rolls with his own scores and training; a member with its stat block, through `who_check`.)
             Who::HERO => self.world.roll_check(what),
             who => {
                 let mut rec = self.who_check(who, what, 0, false)?;

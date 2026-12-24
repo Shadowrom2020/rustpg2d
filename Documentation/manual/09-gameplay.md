@@ -212,7 +212,8 @@ round ([Time of day](#time-of-day)).
   hours** with 1 HP (SRD 5.2.1): for the hero the hours pass at once ("You come to after 3 hours."), a
   companion lies there until the world's clock reaches them. Exhaustion lowers death saves too.
   **Outside a fight** the same rules hold (since 0.42; before, 0 HP from a trap was game over at
-  once): a trap, a fall, a poison or a contagion, a script's damage that drops the hero (or a
+  once): a trap, a fall, a poison or a contagion, damage every round (a burn, a condition's; since
+  0.45, until then that was the end at once), a script's damage that drops the hero (or a
   companion) to 0 HP opens **the party's turns without foes**: the hero and the companions near take
   turns as in a fight (the turn strip and the fight's log show them, no *Fight!*, no *Combat start*
   or *Combat end* triggers), and the one down rolls its death saving throw at the start of each of
@@ -220,7 +221,8 @@ round ([Time of day](#time-of-day)).
   a healing spell, a potion), any healing (a script's `heal`) brings the hero up, and the turns end
   as soon as nobody is dying: up again, **stable** (they come to after 1d4 hours, which pass), or
   **dead**: for the hero the third failure is **game over**, as in a fight. Damage while down is a
-  failed save; massive damage kills at once. Foes that notice the party meanwhile join, and it is a
+  failed save; massive damage kills at once. (Dead at once, without saves: exhaustion's sixth level, a
+  contagion that took the whole hit point maximum, a deadly chasm.) Foes that notice the party meanwhile join, and it is a
   fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
   stable (or dead), the fight is lost: the *defeated* menu. A party member that dies is dead by the

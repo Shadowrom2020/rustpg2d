@@ -12,6 +12,13 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   ignoring them.
 
 ### Fixed
+- **Damage every round (a poison, a burn) outside a fight no longer ends the game at once:** the hero it takes to 0 hit
+  points falls unconscious and rolls death saving throws, as with any other damage; so does a party member, who died at
+  once. Temporary hit points, a beast's shape, *Death Ward* and *Relentless Endurance* count against it too, and the
+  script hook `damage` is asked.
+- **Damage outside fights counts what a fight's does:** a party member's resistances from its race, class and items, and
+  resistances a spell gives (the hero's too); a member's *Death Ward* and *Relentless Endurance* keep it on 1 hit point,
+  its *Wild Shape* ends at 0, and a summoned creature at 0 vanishes.
 - **A party member's rules that only the hero had:**
   - *Arcane Recovery* and *Natural Recovery* give a wizard or druid of the party spent slots back at a short rest, as they
     do the hero; until now its use was never spent and no slot came back.

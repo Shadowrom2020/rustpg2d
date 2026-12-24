@@ -59,6 +59,8 @@ use crate::state::Sex;
 mod draw;
 mod pages;
 mod rules;
+#[cfg(test)]
+mod tests;
 
 use draw::*;
 use rules::*;

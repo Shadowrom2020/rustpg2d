@@ -39,6 +39,8 @@ const TRAIL_FOR: f32 = 2.0;
 const RETRY_AFTER: f32 = 1.0;
 /// Farther than this (tiles) from the leader: placed in the formation at once (after a teleport).
 pub(super) const CATCH_UP: f32 = 14.0;
+/// How far from anyone standing there a member is put when the party is placed (tiles).
+const APART: f32 = 0.75;
 
 /// Where a follower is in the formation (`status`'s `formation=`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -277,11 +279,40 @@ impl Game {
         }
     }
 
+    /// The free spot nearest tile `goal` for the `k`-th of the order where nobody stands already: hitboxes are small (a
+    /// cat's more so), so feet that only just clear another's still stand in their figure. (The party behind the `k`-th is
+    /// still to be placed and doesn't count.) A crowded room: any free spot.
+    fn spot_apart(&self, k: usize, goal: TilePos, body: &super::Body, mover: Mover) -> Vec2 {
+        let ts = self.ts();
+        let order = &self.formation.order;
+        let hero = order.iter().position(|w| w.is_none()).is_some_and(|h| h < k);
+        let others: Vec<Vec2> = self
+            .loaded
+            .entities
+            .iter()
+            .enumerate()
+            .filter(|(j, e)| e.active && e.kind == crate::entity::EntityKind::Character && !e.away && !order.iter().skip(k).any(|w| *w == Some(*j)))
+            .map(|(_, e)| e.body.pos)
+            .chain(hero.then_some(self.player.pos))
+            .collect();
+        let at = self.tile_spot(goal);
+        let fits = |p: Vec2| others.iter().all(|o| o.distance(p) >= APART * ts) && !self.rect_blocked(body.rect_at(p), mover, false);
+        // (Up to four tiles off, and not on the other side of a wall.)
+        for r in 0..=4i32 {
+            let ring = (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| (dx, dy))).filter(|(dx, dy)| dx.abs().max(dy.abs()) == r);
+            let spots = ring.map(|(dx, dy)| (goal.0 + dx, goal.1 + dy)).filter(|t| fits(self.tile_spot(*t)) && self.slot_open(goal, *t));
+            if let Some(t) = spots.min_by_key(|t| (t.0 - goal.0).pow(2) + (t.1 - goal.1).pow(2)) {
+                return self.tile_spot(t);
+            }
+        }
+        self.free_spot(body, at, mover)
+    }
+
     /// Member `i` onto the free spot nearest the tile of the `k`-th of the order.
     fn place_member(&mut self, i: usize, k: usize) {
         let goal = self.place_tile(k);
         let (body, uid) = (self.loaded.entities[i].body.clone(), self.loaded.entities[i].uid);
-        let spot = self.free_spot(&body, self.tile_spot(goal), Mover::Npc(uid));
+        let spot = self.spot_apart(k, goal, &body, Mover::Npc(uid));
         let facing = self.walked_body().facing;
         let e = &mut self.loaded.entities[i];
         (e.body.pos, e.body.facing, e.body.moving, e.home) = (spot, facing, false, spot);
@@ -292,7 +323,7 @@ impl Game {
     /// The hero (following a member who leads) onto the free spot nearest the `k`-th tile of the order.
     fn place_hero(&mut self, k: usize) {
         let goal = self.place_tile(k);
-        self.player.pos = self.free_spot(&self.player, self.tile_spot(goal), Mover::Player);
+        self.player.pos = self.spot_apart(k, goal, &self.player, Mover::Player);
         self.player.facing = self.walked_body().facing;
         self.player.moving = false;
         self.formation.hero = HeroFollow::default();

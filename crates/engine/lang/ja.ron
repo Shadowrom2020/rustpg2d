@@ -1293,6 +1293,8 @@
         "{}: curse ended": "{}：呪いが解けた",
         "You are cursed: {}.": "呪われた：{}。",
         "Cursed: {}": "呪い：{}",
+        "Contagion: {}": "疫病：{}",
+        "{} from {} (recipe)": "{}（{}から）",
         "The curse is lifted.": "呪いが解けた。",
         "A curse binds you to it.": "呪いのため外せない。",
         "recharges": "が再使用可能になった",

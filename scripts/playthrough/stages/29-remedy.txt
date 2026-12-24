@@ -13,8 +13,8 @@ settime 10; console teleport("apothecary", "entrance"); waitmap apothecary; wait
 answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; press escape; wait 1
 rclick 5 3; wait 6; status; shot {shots}/table.png
 craft 3; wait 2; status; shot {shots}/brewed.png; press escape; wait 1
-# (At 10:00 Mira is at her stall: at noon she walks about in front of Pip's bed and takes the click.)
-settime 10; console teleport("home_mira", "entrance"); waitmap home_mira; wait 3; select player; click 2 6; wait 4; status; hoverpx 640 270; wait 0.3; status; rclickpx 640 270; wait 8; status; shot {shots}/pip.png
+# (Pip lies in his bed and is clicked there. At 10:00 Mira is at her stall.)
+settime 10; console teleport("home_mira", "entrance"); waitmap home_mira; wait 3; select player; talkto pip_sick; wait 8; status; shot {shots}/pip.png
 answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/cured.png
 press f5; wait 1; quit
 @expect * "feverleaf": 1

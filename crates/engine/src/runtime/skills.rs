@@ -743,9 +743,12 @@ impl Game {
     /// a curse's ("Cursed: NAME"), else the boon's short badge. The one who acts: the hero, or a member walked alone
     /// (0.44: its own conditions, kept across maps and saves).
     pub fn sheet_conditions(&self) -> Vec<String> {
-        self.who_conditions(self.actor())
-            .iter()
-            .map(|a| match a.condition {
+        // (The magical contagions whose effects show, by their names: the HUD has only their badge.)
+        let sick = self.diseases_of(self.actor()).iter().filter(|d| d.sick).filter_map(|d| self.project.db.disease(&d.id));
+        let sick: Vec<String> = sick.map(|d| crate::lang::tr_ui("Contagion: {}").replacen("{}", &crate::lang::tr(&d.name), 1)).collect();
+        let conditions = self.who_conditions(self.actor());
+        sick.into_iter()
+            .chain(conditions.iter().map(|a| match a.condition {
                 Some(crate::srd::Condition::Exhaustion) => format!("{} {}", crate::lang::tr_ui("Exhaustion"), a.level),
                 Some(c) if c != crate::srd::Condition::Any => crate::lang::tr_ui(c.name()).into_owned(),
                 // (A curse by its name; the HUD's badge stays short.)
@@ -753,7 +756,7 @@ impl Game {
                     Some(crate::srd::conditions::Buff::Curse { name }) => crate::lang::tr_ui("Cursed: {}").replacen("{}", &self.curse_name(name), 1),
                     _ => a.badge().split(' ').next().unwrap_or("").to_string(),
                 },
-            })
+            }))
             .collect()
     }
 

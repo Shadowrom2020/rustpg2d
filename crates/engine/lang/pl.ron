@@ -1293,6 +1293,8 @@
         "{}: curse ended": "{}: klątwa zdjęta",
         "You are cursed: {}.": "Ciąży na tobie klątwa: {}.",
         "Cursed: {}": "Klątwa: {}",
+        "Contagion: {}": "Zaraza: {}",
+        "{} from {} (recipe)": "{} (z: {})",
         "The curse is lifted.": "Klątwa została zdjęta.",
         "A curse binds you to it.": "Klątwa wiąże cię z tym.",
         "recharges": "odnawia się",

@@ -1,7 +1,11 @@
 //! What the whole playthrough of the example found (`Documentation/dev/complete-test-game.md`), in test rooms and in the
 //! village: a right-click's order dropped when a fight starts, someone to talk to behind a market stall seen and
 //! clicked, a small animal clicked beside and under party members, toasts waiting for a window to close, a
-//! feat's spells cast outside fights, the calendar in another language at once.
+//! feat's spells cast outside fights, the calendar in another language at once. Of the second round: the harmless answer
+//! chosen first and the saves counted, a loot window shut by a map change, a fight's short effects ending with it, a
+//! contagion named on the sheet and given to a member, a shop titled with its trader, recipes told apart, a refused use
+//! said, the nearest body opened, a sleeper clicked in the bed, the party placed beside others, the same seed the same
+//! fight, and the example's own contagion caught and healed.
 
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::gfx::prelude::{KeyCode, MouseButton, Vec2};
@@ -227,4 +231,321 @@ fn a_feats_spells_are_cast_outside_fights() {
     game.cast_spell("light");
     frames(&mut game, 60);
     assert!(field(&game, "light").starts_with("true"), "a light: {}", field(&game, "light"));
+}
+
+/// The party member `name` (already in the room) joins the hero.
+fn join(game: &mut Game, name: &str) {
+    game.console_command(&format!("follow(\"{name}\")"));
+    frames(game, 3);
+    assert!(whole(game, "companions", "]").contains(&format!("{name}:")), "{name} follows: {}", game.status());
+}
+
+#[test]
+fn a_question_that_loses_something_starts_on_its_harmless_answer() {
+    if !crate::common::start("playthrough_finds::a_question_that_loses_something_starts_on_its_harmless_answer", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-menu");
+    let mut game = room(&tmp, &[], "");
+    let saves = tmp.join("proj/saves");
+    for k in 0..9 {
+        game.save_game(&format!("s{k}")).expect("saved");
+    }
+    let before: Vec<Vec<u8>> = (0..9).map(|k| std::fs::read(saves.join(format!("s{k}.ron"))).unwrap()).collect();
+    game.world.set_var("later", 1);
+    let press2 = |g: &mut Game, key: KeyCode| {
+        press(g, key);
+        frames(g, 2);
+    };
+    // Pause › Save game: the ten saves (nine and the one started from), without the row of a new one.
+    press2(&mut game, KeyCode::Escape);
+    press2(&mut game, KeyCode::Down);
+    press2(&mut game, KeyCode::Down);
+    press2(&mut game, KeyCode::E);
+    assert_eq!((field(&game, "menu").as_str(), game.menu_counted().as_str()), ("save", "1-6 of 10"));
+    // E twice on a save: asked, then not overwritten.
+    press2(&mut game, KeyCode::Down);
+    press2(&mut game, KeyCode::E);
+    assert!(field(&game, "menu").starts_with("confirmoverwrite"), "{}", field(&game, "menu"));
+    press2(&mut game, KeyCode::E);
+    assert_eq!(field(&game, "menu"), "save");
+    // Del and E: not deleted; the list scrolled to its end counts to the last save.
+    press2(&mut game, KeyCode::Up);
+    press2(&mut game, KeyCode::Up);
+    assert_eq!(game.menu_counted(), "4-10 of 10");
+    press2(&mut game, KeyCode::Escape);
+    press2(&mut game, KeyCode::Down);
+    press2(&mut game, KeyCode::E);
+    assert_eq!(field(&game, "menu"), "load");
+    press2(&mut game, KeyCode::Delete);
+    assert!(field(&game, "menu").starts_with("confirmdelete"), "{}", field(&game, "menu"));
+    press2(&mut game, KeyCode::E);
+    assert_eq!(field(&game, "menu"), "load");
+    for (k, old) in before.iter().enumerate() {
+        assert!(std::fs::read(saves.join(format!("s{k}.ron"))).ok().as_ref() == Some(old), "save {k} is as it was");
+    }
+    // Quit to the main menu: E goes back to the game's menu.
+    press2(&mut game, KeyCode::Escape);
+    press2(&mut game, KeyCode::Up);
+    press2(&mut game, KeyCode::Up);
+    press2(&mut game, KeyCode::Up);
+    press2(&mut game, KeyCode::Up);
+    println!("{}", field(&game, "menu"));
+    press2(&mut game, KeyCode::E);
+    assert_eq!(field(&game, "menu"), "confirmquit");
+    press2(&mut game, KeyCode::E);
+    assert_eq!(field(&game, "map"), "findroom", "still in the game: {}", field(&game, "menu"));
+    assert_ne!(field(&game, "menu"), "title");
+}
+
+#[test]
+fn a_body_is_opened_by_word_and_its_window_shuts_with_the_map() {
+    if !crate::common::start("playthrough_finds::a_body_is_opened_by_word_and_its_window_shuts_with_the_map", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-loot");
+    let mut game = room(&tmp, &[("Mina", "guard_f", 12, 6), ("Tom", "guard_f", 6, 9)], "");
+    assert!(game.loot_nearest_body("").unwrap_err().contains("no body"), "nobody lies here yet");
+    for name in ["Mina", "Tom"] {
+        game.console_command(&format!("give_item_to(\"{name}\", \"potion\", 1)"));
+        frames(&mut game, 2);
+    }
+    let guard = |g: &Game, name: &str| g.named_entity_tile(name).is_some();
+    assert!(guard(&game, "Mina") && guard(&game, "Tom"));
+    for name in ["Mina", "Tom"] {
+        game.console_command(&format!("heal_character(\"{name}\", -500)"));
+    }
+    frames(&mut game, 90);
+    assert!(game.loot_nearest_body("letter").unwrap_err().contains("letter"));
+    let said = game.loot_nearest_body("").unwrap_or_else(|why| panic!("{why}: {}", field(&game, "corpses")));
+    assert!(said.ends_with("at 6,9"), "the nearer one: {said}");
+    assert!(until(&mut game, 400, |g| g.loot_slot_named("coin").is_ok() || !g.loot_slot_named("coin").unwrap_err().contains("no loot window")), "walked there and opened: {}", field(&game, "corpses"));
+    assert!(game.loot_nearest_body("").unwrap_err().starts_with("refused"), "a window is open");
+    game.console_command("teleport(\"house\", \"entrance\")");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "house" && !g.fading()), "{}", game.status());
+    assert!(game.loot_slot_named("potion").unwrap_err().contains("no loot window"), "nothing of the other map's is open");
+}
+
+#[test]
+fn a_fights_short_effects_end_with_it() {
+    if !crate::common::start("playthrough_finds::a_fights_short_effects_end_with_it", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-shield");
+    let mut game = room(&tmp, &[("Rat", "giant-rat", 8, 9)], "");
+    game.turn_command("start");
+    assert!(until(&mut game, 200, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    game.console_command("apply_condition(\"player\", \"blinded\", 5); apply_condition(\"player\", \"poisoned\", 600)");
+    assert!(until(&mut game, 60, |g| g.sheet_conditions().len() == 2), "{:?}", game.sheet_conditions());
+    game.console_command("defeat_enemies()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") == "off"), "over: {}", game.status());
+    let left = game.sheet_conditions();
+    assert!(left.len() == 1 && left[0].contains("Poisoned"), "what held for a round is over, the poison isn't: {left:?}");
+}
+
+#[test]
+fn a_contagion_is_named_on_the_sheet_and_a_member_catches_one() {
+    if !crate::common::start("playthrough_finds::a_contagion_is_named_on_the_sheet_and_a_member_catches_one", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-sick");
+    let mut game = room(&tmp, &[("Mina", "guard_f", 5, 6)], "");
+    join(&mut game, "Mina");
+    game.console_command("infect Mina rat_bite_fever");
+    assert_eq!(game.console_lines().last().map(String::as_str), Some("Mina has rat_bite_fever"));
+    game.console_command("infect Bob rat_bite_fever");
+    assert_eq!(game.console_lines().last().map(String::as_str), Some("no party member 'Bob' here"));
+    frames(&mut game, 3);
+    assert_eq!(field(&game, "diseases"), "-", "the hero is well");
+    assert!(field(&game, "memberdiseases").contains("Mina[rat_bite_fever:sick"), "{}", field(&game, "memberdiseases"));
+    assert!(game.sheet_conditions().is_empty(), "{:?}", game.sheet_conditions());
+    game.console_command("infect player rat_bite_fever");
+    assert!(until(&mut game, 60, |g| field(g, "diseases").contains("rat_bite_fever:sick")), "{}", field(&game, "diseases"));
+    assert_eq!(game.sheet_conditions(), ["Contagion: Rat-Bite Fever"]);
+}
+
+#[test]
+fn shops_and_recipes_say_what_they_are() {
+    if !crate::common::start("playthrough_finds::shops_and_recipes_say_what_they_are", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-shop");
+    let mut game = room(&tmp, &[("beth", "farmer_f", 5, 6), ("", "farmer_f", 7, 6), ("farmer_3", "farmer_f", 9, 6)], "");
+    let uids: Vec<u32> = ["beth", "", "farmer_3"].iter().map(|n| rustpg_engine::map::io::load(&tmp.join("proj/maps/findroom.map")).unwrap().entities.iter().find(|e| e.name == *n).unwrap().uid).collect();
+    let titles: Vec<String> = uids.iter().map(|u| game.shop_title(*u)).collect();
+    assert_eq!(titles, ["Beth", "Farmer (female)", "Farmer (female)"], "the trader's own name, else the definition's");
+    game.console_command("open_crafting(\"anvil\")");
+    assert!(until(&mut game, 60, |g| !g.crafting_rows().is_empty()), "{}", field(&game, "crafting"));
+    let rows = game.crafting_rows();
+    let mut once = rows.clone();
+    once.sort();
+    once.dedup();
+    assert_eq!(once.len(), rows.len(), "no two rows alike: {rows:?}");
+    assert!(rows.iter().filter(|r| r.contains(" from ")).count() >= 2, "forged and reworked: {rows:?}");
+}
+
+#[test]
+fn a_refused_use_is_said() {
+    if !crate::common::start("playthrough_finds::a_refused_use_is_said", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-use");
+    let mut game = room(&tmp, &[], "");
+    game.console_command("give_item(\"potion\", 2); give_item(\"furn_chair\", 1)");
+    frames(&mut game, 3);
+    // (No home of the hero's: nowhere to put a chair.)
+    let chair = game.item_command("use", "furn_chair");
+    assert!(chair.starts_with("refused: "), "{chair}");
+    assert_eq!(game.world.item_count("furn_chair"), 1);
+    game.world.player_hp = Some(1);
+    assert_eq!(game.item_command("use", "potion"), "used");
+    assert_eq!(game.world.item_count("potion"), 1);
+}
+
+#[test]
+fn a_sleeper_is_clicked_in_the_bed() {
+    if !crate::common::start("playthrough_finds::a_sleeper_is_clicked_in_the_bed", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-bed");
+    let root = tmp.join("proj");
+    example_copy(&root);
+    let project = Project::load(&root).expect("the example loads");
+    let mut game = Game::new(project, StartOptions { title: false, map: Some("home_mira".into()), spawn: Some("entrance".into()), dev: true, ..Default::default() }).expect("the game starts");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "home_mira" && !g.fading()), "{}", game.status());
+    frames(&mut game, 30);
+    let at = game.talkto_point("pip_sick").expect("Pip");
+    // His body, which lies across the screen: at its middle and towards head and feet.
+    for d in [(0.0, 0.0), (12.0, -6.0), (-12.0, 6.0)] {
+        let p = at + Vec2::new(d.0, d.1);
+        click(&mut game, p, None);
+        assert_eq!(game.talkto_misses("pip_sick", p), None, "at {p}");
+    }
+    click(&mut game, at, Some(MouseButton::Right));
+    assert!(until(&mut game, 400, |g| field(g, "dialog") == "true"), "talked to: {} {}", game.order_debug(), game.status());
+    assert!(!game.status().contains("Sleep for"), "no question of the bed's: {}", game.status());
+}
+
+#[test]
+fn the_party_arrives_beside_whoever_stands_there() {
+    if !crate::common::start("playthrough_finds::the_party_arrives_beside_whoever_stands_there", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-arrive");
+    let mut game = room(&tmp, &[("Mina", "guard_f", 4, 6), ("Tom", "guard_f", 5, 6), ("Pia", "guard_f", 6, 6)], "");
+    for name in ["Mina", "Tom", "Pia"] {
+        join(&mut game, name);
+    }
+    // The mill (Biscuit) and Mira's home (Mira, Pip): small rooms with someone in them.
+    for (map, spawn, hour) in [("mill", "entrance", 10.0), ("home_mira", "entrance", 12.0), ("home_mira", "entrance", 22.0)] {
+        game.world.hour = hour;
+        game.console_command(&format!("teleport(\"{map}\", \"{spawn}\")"));
+        assert!(until(&mut game, 400, |g| field(g, "map") == map && !g.fading()), "{}", game.status());
+        game.console_command("set_active(\"biscuit\", true)");
+        let at: Vec<(&str, Vec2)> = ["Mina", "Tom", "Pia", "biscuit", "mira", "pip_sick", "jorun"].into_iter().filter_map(|n| Some((n, game.named_entity_feet(n)?))).collect();
+        assert!(map == "mill" || at.len() > 3, "someone is there already: {at:?}");
+        for (k, a) in at.iter().enumerate() {
+            for b in at.iter().skip(k + 1) {
+                assert!(a.1.distance(b.1) > 0.6, "{map} at {hour}: {a:?} on {b:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_same_seed_is_the_same_fight() {
+    if !crate::common::start("playthrough_finds::the_same_seed_is_the_same_fight", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let fought = |name: &str| {
+        let sub = Scratch::new(name);
+        let mut game = room(&sub, &[("Mina", "guard_f", 4, 7), ("Rat", "giant-rat", 12, 5), ("Rat2", "giant-rat", 13, 8), ("Rat3", "giant-rat", 12, 9)], "");
+        join(&mut game, "Mina");
+        rustpg_engine::srd::dice::seed(11);
+        rustpg_engine::gfx::rand::srand(11);
+        for line in ["ai player on", "ai Mina on", "fast", "start"] {
+            game.turn_command(line);
+        }
+        assert!(until(&mut game, 400, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+        let mut log = String::new();
+        for _ in 0..20000 {
+            frames(&mut game, 1);
+            if field(&game, "combat") == "off" {
+                return (log, field(&game, "hp"), field(&game, "tile"));
+            }
+            log = game.turn_command("log 60");
+        }
+        panic!("it ends: {}", game.status())
+    };
+    let first = fought("finds-seed-a");
+    for k in ["finds-seed-b", "finds-seed-c"] {
+        assert_eq!(fought(k), first);
+    }
+}
+
+/// Reads on until a question is asked (its options) or the talk is over (none).
+fn talk(game: &mut Game) -> Vec<String> {
+    for _ in 0..40 {
+        frames(game, 90);
+        let options = whole(game, "dialog_options", "]");
+        if options.len() > 2 {
+            return options.trim_matches(['[', ']']).split("\", \"").map(|o| o.trim_matches('"').to_string()).collect();
+        }
+        if field(game, "dialog") == "false" && field(game, "busy") == "false" {
+            return Vec::new();
+        }
+        press(game, KeyCode::E);
+    }
+    panic!("the talk doesn't end: {}", game.status());
+}
+
+#[test]
+fn the_mines_rat_gives_a_fever_and_brother_ansel_heals_it() {
+    if !crate::common::start("playthrough_finds::the_mines_rat_gives_a_fever_and_brother_ansel_heals_it", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("finds-fever");
+    let mut game = room(&tmp, &[("Rat", "diseased_rat", 5, 6)], "");
+    // The mine's rat nest has one.
+    let mine = rustpg_engine::map::io::load(&tmp.join("proj/maps/mine.map")).unwrap();
+    let nest = mine.zones.iter().find(|z| z.name == "rat_nest").expect("the rat nest");
+    assert!(format!("{:?}", nest.kind).contains("diseased_rat"), "{:?}", nest.kind);
+    // Bitten until the save fails.
+    game.world.hero_own.max_hp = 500;
+    game.world.player_hp = Some(500);
+    game.console_command("heal_character(\"Rat\", 1)");
+    game.turn_command("start");
+    game.turn_command("fast");
+    assert!(until(&mut game, 200, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    for _ in 0..60 {
+        if field(&game, "diseases") != "-" {
+            break;
+        }
+        until(&mut game, 2000, |g| g.party_turn());
+        game.turn_command("end");
+        frames(&mut game, 5);
+    }
+    assert!(field(&game, "diseases").contains("rat_bite_fever:sick"), "{} {}", field(&game, "diseases"), game.turn_command("log 40"));
+    game.console_command("defeat_enemies()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") == "off"), "over: {}", game.status());
+    // To the chapel: his talk as ever, then he sees the fever.
+    game.world.hour = 10.0;
+    game.console_command("give_money(10000); teleport(\"chapel\", \"entrance\")");
+    assert!(until(&mut game, 400, |g| field(g, "map") == "chapel" && !g.fading()), "{}", game.status());
+    frames(&mut game, 30);
+    let money = field(&game, "money").parse::<i64>().unwrap();
+    let ansel = (0..8u32).any(|k| game.raise(&rustpg_engine::events::TriggerOn::Interact, rustpg_engine::runtime::EventOwner::Entity(0x5800_0000 + k)));
+    assert!(ansel, "Brother Ansel is in the chapel");
+    let mut options = talk(&mut game);
+    assert_eq!(options.last().map(String::as_str), Some("Farewell."), "{options:?}");
+    for _ in 1..options.len() {
+        press(&mut game, KeyCode::Down);
+        frames(&mut game, 2);
+    }
+    press(&mut game, KeyCode::E);
+    options = talk(&mut game);
+    assert_eq!(options, ["Please heal me (25 gold)", "Not now"], "{}", game.status());
+    press(&mut game, KeyCode::E);
+    assert!(talk(&mut game).is_empty());
+    assert_eq!((field(&game, "diseases").as_str(), field(&game, "money").parse::<i64>().unwrap()), ("-", money - 2500));
 }

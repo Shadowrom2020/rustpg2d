@@ -3,7 +3,7 @@
 @from 17-leveled
 @at wilds 551 558
 @timeout 280
-seed 9; wait 1; press f9; wait 5; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+seed 4; wait 1; press f9; wait 5; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
 click 557 558; wait 6; status; shot {shots}/camp.png
 waitpeace 150; wait 3; status; shot {shots}/camp-after.png
 @expect * map=wilds

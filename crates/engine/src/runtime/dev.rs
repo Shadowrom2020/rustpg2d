@@ -206,6 +206,7 @@ impl Game {
                     "teleport MAP SPAWN go to a spawn point of a map",
                     "hp N  xp N         set HP / gain experience",
                     "hurt N             damage on the hero (temporary HP first)",
+                    "infect WHO ID      a contagion caught by player / a party member",
                     "effects  status    show status effects / the game state",
                     "times [N] [clear]  the script functions that took the most time",
                     "reload  clear      reload the scripts / clear this log",
@@ -236,6 +237,20 @@ impl Game {
                         self.dev.print(l);
                     }
                 }
+            }
+            // (Without its saving throw: a script's infect() is always the hero's or the speaker's, and saves.)
+            "infect" if !arg(2).is_empty() => {
+                let who = if arg(1) == "player" { Some(super::turns::Who::Player) } else { self.loaded.entities.iter().find(|e| e.active && e.companion.is_some() && e.name == arg(1)).map(|e| super::turns::Who::Npc(e.uid)) };
+                let line = match who {
+                    None => format!("no party member '{}' here", arg(1)),
+                    Some(_) if self.project.db.disease(arg(2)).is_none() => format!("no contagion '{}'", arg(2)),
+                    Some(who) => {
+                        self.expose_disease(who, arg(2), false);
+                        let has = self.diseases_of(who).iter().any(|d| d.id == arg(2));
+                        format!("{} {} {}", arg(1), if has { "has" } else { "is immune to" }, arg(2))
+                    }
+                };
+                self.dev.print(line);
             }
             "call" if !arg(1).is_empty() => {
                 if self.scripts.has_function(arg(1)) {

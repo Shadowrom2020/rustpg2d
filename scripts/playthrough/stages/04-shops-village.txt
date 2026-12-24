@@ -27,7 +27,7 @@ press escape; wait 1; status
 press f5; wait 1; quit
 @expect 4 shop=Some(
 @expect 4 pest_control:0
-@expect 9 Blacksmith
-@expect 10 Herbalist
+@expect 9 Brom
+@expect 10 Wren
 @expect * hot_soup:0
-@expect * Innkeeper
+@expect * Greta

@@ -40,58 +40,61 @@ line at the foot of the character window shrinks to about 8 px (Russian: two lin
 
 ## Findings
 
+All of them were fixed on 2026-12-23, after the runs described above (the column *Fixed* says how); the pictures of
+G17 to G28 afterwards are in `target/kept-pictures/g-fixes-2/`.
+
 Severity: **medium** = a player loses something or is stopped; **low** = wrong or ugly but play
 goes on.
 
-| No. | Severity | What | How to reproduce | Expected / happened | Picture |
-|---|---|---|---|---|---|
-| G1 | low | Class feature texts end with a stray "(text)" | 01, the creator's Class step (Fighting Style); 17, the sheet. 16 occurrences in `defs/classes.ron`, the same in the starter library | rules text / "... another one (text)." | `G1-text-suffix.png` |
-| G2 | low | Speech bubbles cover each other and run under the clock | 03 (village square), 14 (dock tavern) | readable bubbles / one over another; one behind the date | `G2-overlapping-barks.png`, `G2-bark-under-clock.png` |
-| G3 | low | The east gate's lock window is titled with the prop's technical name | 05, right-click the gate | "Gate" / "Vertical Double Gate" | `G3-gate-technical-name.png` |
-| G4 | low | A right-click order still pending when a fight starts is carried out after it | 06 with `rclick 8 34` instead of `click 8 34` | the order is dropped / after winning, Edda's chat opens by itself | `G4-talk-after-fight.png` |
-| G5 | medium | A game saved inside a cleared encounter zone (`respawn: OnEnter`) starts the fight again on loading | stage 06 without its last teleport (save in the forest's rat den), then load | a quiet loaded game / the rats are back and attack; Fenwick went down on load | none |
-| G6 | low | The held greatsword sticks out level in front of the figure, through things | 05, 07 | carried clear of the body and the scenery / a long bar ahead of the hero | `G6-greatsword.png` |
-| G7 | medium | Whoever stands behind the green bread stall can't be seen or clicked; the stall doesn't fade for them | village, 08:00 to 12:00, `talkto mira` (tile 34,24 / 36,23) | the quest giver is seen and clicked / the click lands on the stall (the baker's lines, or "No one is tending the bread stall right now.") | `G7-mira-behind-stall.png` |
-| G8 | medium | A party member's chat asks "Send X to wait at a tavern?" with *Yes* preselected | talk to a member, press E through the line and again | the harmless answer is preselected, or a confirmation / two presses of E send the member away (happened twice while writing the stages) | `G8-party-chat-default.png` |
-| G9 | low | A click on a small animal picks the party member standing a tile below it | 10, `talkto biscuit` in the mill | Biscuit / Milo's chat | `G9-click-picks-member.png` |
-| G10 | low | Toasts are drawn over open windows and hide their text | 17 (sheet), 23 (options) | windows stay readable / "level 3!" and achievement cards across the text | `G10-toasts-over-sheet.png` |
-| G11 | medium | The spells of the hero's feat (Magic Initiate: Light, Sacred Flame, Cure Wounds) can't be cast outside a fight, and the Spells tab says "Your class casts no spells." | 22: `press c; wintab spells`, and `bar class` | listed and castable (a healing spell out of a fight) / *Only in a fight*, the tab empty | `G11-feat-spells-only-in-fight.png` |
-| G12 | low | The *Show FPS* counter is drawn over the calendar's date | 23, then 24 | two places / one on the other | `G12-fps-over-date.png` |
-| G13 | low | In German the controls list keeps English key names (Left, Right Shift, Up, Down), and after switching language the calendar's date stays English until a load | 23, *Sprache* then *Steuerung...* | German / mixed | `G13-german-controls.png` |
-| G14 | low | The achievements list counts its two buttons as entries ("1-7 of 12" under "4/10") | 25 | "of 10" / "of 12" | `G14-achievements-count.png` |
-| G15 | low | The fight's line of movement, Action, Bonus and Reaction has no backing and can't be read over bright ground | 21 or 26, the road fight on the Wayside | readable / yellow on sand | `G15-action-line-on-sand.png` |
-| G16 | low | The level-up window's *Done* button is a flat navy box, unlike the other buttons of the skin | 17 | the skin's button / navy | `G16-done-button.png` |
-| G17 | low | The same script and seed don't give the same fight (`seed N` sets the SRD dice, not everything a fight draws on; cause not looked for) | stage 06 several times | equal results / the hero ends with 2, 6 or 12 hit points | none |
-| G18 | medium | The manual promises a diseased giant rat in the mine and Brother Ansel healing the sick for 25 gp (`09-gameplay.md`, *Magical contagions*); the example has neither, nothing inflicts or ends a contagion in it | read `defs/`, `scripts/`, the maps | the content is there / no contagion can be caught in play | none |
-| G19 | low | A loot window left open across a map change stays, and shows whatever has the same uid on the new map (an empty "Statue" chest); it blocks clicks | stage 50 without its `clickpx` after forcing the mine chest, then `console teleport("forest", "west")` | the window closes / "Statue" loot window | `50-picked.png` |
-| G20 | low | Shop windows of two villagers are titled with definition names | 35 | the trader's name / "Merchant (female)", "Farmer (female)" | `35-market-trader-title.png` |
-| G21 | low | The anvil lists two rows named alike (forge and upgrade of the sword) | 45 | the rows tell apart / two "Iron Sword / Fine Iron Sword" rows | `stage-45-crafting-anvil.png` |
-| G22 | low | The ship's battle map has no room for the sixth monster of its encounter | 44, the log | six fight / "battle map ship_deck: room for 5 of the 6 monsters" | none |
-| G23 | low | The *SHI* badge stays for some seconds after fleeing out of the fight | 42 | gone with the fight / still shown | `stage-42-flee-back.png` |
-| G24 | low | A contagion shows only as the badge *CTG*; the hero's sheet names it nowhere (Conditions: "None") | 51 | the sheet says what the hero has / "None" | `51-disease-sheet.png` |
-| G25 | low | Item descriptions keep the rule book's cross-references ("Appendix B", "described later in this section", "in this section"), 5 places in `defs/items.ron` | 56, a member's bag, the Amulet or the Book | game text / references to a book the player hasn't | `56-member-bag-appendix.png` |
-| G26 | low | *Overwrite*, *Delete* and *Quit without saving* have *Yes* / *Quit* preselected, so a double press loses a save or progress | 53 | the harmless row preselected / the destructive one | `53-delete-yes-preselected.png` |
-| G27 | low | The character window covers the action bar partly: cut button labels stick out below it | 22 or 26, `press c` | covered whole or left clear / half words under the window | `G27-character-window-over-bar.png` |
-| G28 | low | Leaving a road fight through the World exit logs `[travel] no world map ''` | 42, the log | no error line / the line | none |
+| No. | Severity | What | How to reproduce | Expected / happened | Picture | Fixed |
+|---|---|---|---|---|---|---|
+| G1 | low | Class feature texts end with a stray "(text)" | 01, the creator's Class step (Fighting Style); 17, the sheet. 16 occurrences in `defs/classes.ron`, the same in the starter library | rules text / "... another one (text)." | `G1-text-suffix.png` | 2026-12-23: the "(text)" taken out of the class features, example and library |
+| G2 | low | Speech bubbles cover each other and run under the clock | 03 (village square), 14 (dock tavern) | readable bubbles / one over another; one behind the date | `G2-overlapping-barks.png`, `G2-bark-under-clock.png` | 2026-12-23: bubbles are placed beside each other and the HUD |
+| G3 | low | The east gate's lock window is titled with the prop's technical name | 05, right-click the gate | "Gate" / "Vertical Double Gate" | `G3-gate-technical-name.png` | 2026-12-23: the gate's definition is called "Gate" |
+| G4 | low | A right-click order still pending when a fight starts is carried out after it | 06 with `rclick 8 34` instead of `click 8 34` | the order is dropped / after winning, Edda's chat opens by itself | `G4-talk-after-fight.png` | 2026-12-23: a pending order is dropped when a fight starts |
+| G5 | medium | A game saved inside a cleared encounter zone (`respawn: OnEnter`) starts the fight again on loading | stage 06 without its last teleport (save in the forest's rat den), then load | a quiet loaded game / the rats are back and attack; Fenwick went down on load | none | 2026-12-23: a save keeps who of each encounter zone was left and the countdowns |
+| G6 | low | The held greatsword sticks out level in front of the figure, through things | 05, 07 | carried clear of the body and the scenery / a long bar ahead of the hero | `G6-greatsword.png` | 2026-12-23: two-handed weapons are slung across the back out of fights |
+| G7 | medium | Whoever stands behind the green bread stall can't be seen or clicked; the stall doesn't fade for them | village, 08:00 to 12:00, `talkto mira` (tile 34,24 / 36,23) | the quest giver is seen and clicked / the click lands on the stall (the baker's lines, or "No one is tending the bread stall right now.") | `G7-mira-behind-stall.png` | 2026-12-23: a prop hiding someone who has something to say turns see-through and lets the click through |
+| G8 | medium | A party member's chat asks "Send X to wait at a tavern?" with *Yes* preselected | talk to a member, press E through the line and again | the harmless answer is preselected, or a confirmation / two presses of E send the member away (happened twice while writing the stages) | `G8-party-chat-default.png` | 2026-12-23: the question starts on "No, stay with us" (content) |
+| G9 | low | A click on a small animal picks the party member standing a tile below it | 10, `talkto biscuit` in the mill | Biscuit / Milo's chat | `G9-click-picks-member.png` | 2026-12-23: of two characters under the pointer the one whose figure is there, a much smaller one first |
+| G10 | low | Toasts are drawn over open windows and hide their text | 17 (sheet), 23 (options) | windows stay readable / "level 3!" and achievement cards across the text | `G10-toasts-over-sheet.png` | 2026-12-23: toasts and cards wait while a window is open |
+| G11 | medium | The spells of the hero's feat (Magic Initiate: Light, Sacred Flame, Cure Wounds) can't be cast outside a fight, and the Spells tab says "Your class casts no spells." | 22: `press c; wintab spells`, and `bar class` | listed and castable (a healing spell out of a fight) / *Only in a fight*, the tab empty | `G11-feat-spells-only-in-fight.png` | 2026-12-23: the spells of a feat or a race are on the bar's Class list and the Spells tab |
+| G12 | low | The *Show FPS* counter is drawn over the calendar's date | 23, then 24 | two places / one on the other | `G12-fps-over-date.png` | 2026-12-23: the counter stands below the date |
+| G13 | low | In German the controls list keeps English key names (Left, Right Shift, Up, Down), and after switching language the calendar's date stays English until a load | 23, *Sprache* then *Steuerung...* | German / mixed | `G13-german-controls.png` | 2026-12-23: key names in every built-in language, script hook `language` for the calendar |
+| G14 | low | The achievements list counts its two buttons as entries ("1-7 of 12" under "4/10") | 25 | "of 10" / "of 12" | `G14-achievements-count.png` | 2026-12-23: the achievements alone are counted |
+| G15 | low | The fight's line of movement, Action, Bonus and Reaction has no backing and can't be read over bright ground | 21 or 26, the road fight on the Wayside | readable / yellow on sand | `G15-action-line-on-sand.png` | 2026-12-23: the line has a backing |
+| G16 | low | The level-up window's *Done* button is a flat navy box, unlike the other buttons of the skin | 17 | the skin's button / navy | `G16-done-button.png` | 2026-12-23: *Done* is the skin's button |
+| G17 | low | The same script and seed don't give the same fight (`seed N` sets the SRD dice, not everything a fight draws on; cause not looked for) | stage 06 several times | equal results / the hero ends with 2, 6 or 12 hit points | none | 2026-12-23: the AI's reachable tiles are kept in the tiles' order (a hash map's differs in every run, and of equally good tiles it took the first), and `seed N` seeds the second random numbers (loot, wanderers) too |
+| G18 | medium | The manual promises a diseased giant rat in the mine and Brother Ansel healing the sick for 25 gp (`09-gameplay.md`, *Magical contagions*); the example has neither, nothing inflicts or ends a contagion in it | read `defs/`, `scripts/`, the maps | the content is there / no contagion can be caught in play | none | 2026-12-23: a diseased rat stands in the mine's rat nest again (*Diseased Giant Rat*, example and library); Brother Ansel did heal for 25 gp all along, by a trigger of the placed character, which reading the definitions and scripts doesn't show |
+| G19 | low | A loot window left open across a map change stays, and shows whatever has the same uid on the new map (an empty "Statue" chest); it blocks clicks | stage 50 without its `clickpx` after forcing the mine chest, then `console teleport("forest", "west")` | the window closes / "Statue" loot window | `50-picked.png` | 2026-12-23: entering a map closes the loot window |
+| G20 | low | Shop windows of two villagers are titled with definition names | 35 | the trader's name / "Merchant (female)", "Farmer (female)" | `35-market-trader-title.png` | 2026-12-23: the title is the placed trader's name, else the definition's; the harbour's trader has a title of its own (*Market Stall*) |
+| G21 | low | The anvil lists two rows named alike (forge and upgrade of the sword) | 45 | the rows tell apart / two "Iron Sword / Fine Iron Sword" rows | `stage-45-crafting-anvil.png` | 2026-12-23: recipes of a station with the same result say from what |
+| G22 | low | The ship's battle map has no room for the sixth monster of its encounter | 44, the log | six fight / "battle map ship_deck: room for 5 of the 6 monsters" | none | 2026-12-23: the deck's zone for the monsters is a column of tiles wider (content) |
+| G23 | low | The *SHI* badge stays for some seconds after fleeing out of the fight | 42 | gone with the fight / still shown | `stage-42-flee-back.png` | 2026-12-23: what holds a round or less ends with the fight |
+| G24 | low | A contagion shows only as the badge *CTG*; the hero's sheet names it nowhere (Conditions: "None") | 51 | the sheet says what the hero has / "None" | `51-disease-sheet.png` | 2026-12-23: the sheet's *Conditions* name it |
+| G25 | low | Item descriptions keep the rule book's cross-references ("Appendix B", "described later in this section", "in this section"), 5 places in `defs/items.ron` | 56, a member's bag, the Amulet or the Book | game text / references to a book the player hasn't | `56-member-bag-appendix.png` | 2026-12-23: the sentences taken out, example and library, German too |
+| G26 | low | *Overwrite*, *Delete* and *Quit without saving* have *Yes* / *Quit* preselected, so a double press loses a save or progress | 53 | the harmless row preselected / the destructive one | `53-delete-yes-preselected.png` | 2026-12-23: the harmless answer is preselected |
+| G27 | low | The character window covers the action bar partly: cut button labels stick out below it | 22 or 26, `press c` | covered whole or left clear / half words under the window | `G27-character-window-over-bar.png` | 2026-12-23: the bar is hidden while the window lies over it (the simpler of the two: the window keeps its size) |
+| G28 | low | Leaving a road fight through the World exit logs `[travel] no world map ''` | 42, the log | no error line / the line | none | 2026-12-23: the edge of a battle map on the road is no World exit to look a map up for |
 
 Smaller things seen, not looked into: the elder is "Elder" in the soup's dialog and "Elder Rowan"
 elsewhere; Tilda's portrait doesn't look like the picture of her shown on the first visit. G9 showed
 again: members in the way took clicks meant for a door, a bush or a prop. Interface size offers 400%
 at 1280 x 720 and shows "400% (100%)".
 Walking villagers also take clicks meant for another (Snik's and Jorun's shops in stage 35 open by the
-console, `open_shop`, since a passer-by stood in the way in most runs). Because of G17 and the
-walking villagers a few stages leave their fight or a random drop to the console (21's two fights,
-30's third sack of flour, 33's pelts) so that a whole run holds; each stage's comments say so.
+console, `open_shop`, since a passer-by stood in the way in most runs). Because of G17 a
+few stages left their fight or a random drop to the console (21's two fights, 30's third sack of
+flour, 33's pelts); since its fix they play them.
 
 ## Hooks needed (a script can't see or do it)
 
-| No. | What |
-|---|---|
-| H1 | `talkto NAME` says nothing when its right-click lands on something else or the target is off screen; a script only notices by the dialog that never came. |
-| H2 | No word clicks a slot of the loot window by what it holds; taking a body used a screen point (`clickpx 535 303`, stage 15). |
-| H3 | `status` has `image=` and `pictures=[]`, both empty while a `ShowImage` picture is on screen (stage 04, Tilda's first visit). |
-| H4 | `bar ENTRY` / `barpick K` act although the pause menu is open (the short rest window opened over it), so a script that lost track goes on as if nothing happened. |
-| H5 | `use ITEM` prints "used" also when the use was refused ("There's no room there.", stage 28). |
-| H6 | `talkto` can't reach someone lying or off screen (Pip in bed: a screen point, `rclickpx 640 270`, stage 29). |
-| H7 | No word takes or opens the nearest body; the tile differs from fight to fight. |
-| H8 | No word exposes a party member to a contagion (`console infect` is always the hero), so a member's sickness could not be played. |
+| No. | What | Added |
+|---|---|---|
+| H1 | `talkto NAME` says nothing when its right-click lands on something else or the target is off screen; a script only notices by the dialog that never came. | 2026-12-23: `talkto` prints `failed: …` |
+| H2 | No word clicks a slot of the loot window by what it holds; taking a body used a screen point (`clickpx 535 303`, stage 15). | 2026-12-23: `lootslot ITEM` |
+| H3 | `status` has `image=` and `pictures=[]`, both empty while a `ShowImage` picture is on screen (stage 04, Tilda's first visit). | 2026-12-23: `image=` said it already, the manual didn't |
+| H4 | `bar ENTRY` / `barpick K` act although the pause menu is open (the short rest window opened over it), so a script that lost track goes on as if nothing happened. | 2026-12-23: both refuse under the pause menu |
+| H5 | `use ITEM` prints "used" also when the use was refused ("There's no room there.", stage 28). | 2026-12-23: `use` prints `used` or `refused: …` |
+| H6 | `talkto` can't reach someone lying or off screen (Pip in bed: a screen point, `rclickpx 640 270`, stage 29). | 2026-12-23: `talkto` clicks where the figure is drawn, a lying one too, and says when that is off the screen |
+| H7 | No word takes or opens the nearest body; the tile differs from fight to fight. | 2026-12-23: `lootbody [ITEM]` |
+| H8 | No word exposes a party member to a contagion (`console infect` is always the hero), so a member's sickness could not be played. | 2026-12-23: `console infect WHO ID` |

@@ -546,8 +546,8 @@ character each (the werewolf…) with their animal and other forms as characters
 (`werewolf-wolf`, `vampire-bat`, `vampire-mist`) that the *Change shape* events switch to.
 Monsters 5.2.1 renamed kept their look under the new id (`thug` is the `tough`, `veteran` the
 `warrior-veteran`, `acolyte` the `priest-acolyte`, `kobold` the `kobold-warrior`…); those it no longer
-has (the drow, duergar, lizardfolk, deep gnome, the diseased giant rat, the swarms of beetles,
-centipedes, spiders and wasps) left the library. Monsters attack the player
+has (the drow, duergar, lizardfolk, deep gnome, the swarms of beetles,
+centipedes, spiders and wasps) left the library; the diseased giant rat came back in 0.45 as the game's own. Monsters attack the player
 (*Hostile*, *Chase foes*); humanoids live among others unless they are evil. Their look is a library
 model where one fits (wolves, bats, skeletons for undead, the slime for oozes, the guard, bandit,
 noble and priest models for those NPCs), else the **mannequin**, drawn at the creature's size (Tiny
@@ -806,7 +806,8 @@ viewer sits on the seat, not in front of it or half behind its edge.
 To make every copy of a character a trader, open its tab and, in the form's *Gear* section,
 click **+ Add** beside **Shop** (it says *none* until then). The shop has:
 
-- **Title**: the trade window's title (empty: the character's name);
+- **Title**: the trade window's title (empty: the placed character's own name, `beth` reads "Beth"; without one, or with a
+  technical one like `farmer_2`, its definition's);
 - **Currency**: the item used as money (default `coin`);
 - **Items**: the stock, each an item with a quantity (or *unlimited*) and a price (0 = the item's
   *Value*); a ware may be a *Vehicle* instead of an item (since 0.38: a horse, a boat; 0 = the

@@ -434,7 +434,8 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
   *Credits* page (Up / Down or the wheel scroll it) and entries of its own.
 - **Pause menu** (Esc): *Resume*, *Photo mode*, *Save game* (a new named save or overwrite one), *Load game* (every
   save with a small picture of the world, the map, the play time and its age; Del deletes), *Options*,
-  *Save and quit*, *Quit* (after a confirmation); here too a game may change the entries.
+  *Save and quit*, *Quit* (after a confirmation); here too a game may change the entries. The questions before
+  something is lost (*Overwrite*, *Delete*, *Quit*) start on *No* or *Cancel*.
 - Closing the window while playing asks *Save and exit*, *Exit without saving* or *Cancel*.
 
 ## Options

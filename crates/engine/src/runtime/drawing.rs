@@ -903,7 +903,6 @@ impl Game {
         if !self.on_title() {
             self.draw_screens(Layer::LevelUp..=Layer::LevelUp);
         }
-        self.draw_screens(Layer::Dialog..=Layer::Dialog);
         self.draw_game_over();
         self.draw_screens(Layer::Front..=Layer::Scene);
         if captions_last {

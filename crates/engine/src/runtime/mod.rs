@@ -512,6 +512,8 @@ pub struct Game {
     /// *Run alongside*: queues started by events and cut-scene cues that run beside the main one
     /// until they are done (not saved).
     side_runs: Vec<ActionRunner>,
+    /// The running event's actions are being done now (or those running alongside it): a move route begun is the scene's.
+    scene_acts: bool,
     /// A cut-scene asset to start from a moment (`--cutscene ID --cutscene-at SECS`): id, seconds.
     cutscene_from: Option<(String, f32)>,
     creator: Option<creator::Creator>,
@@ -844,6 +846,7 @@ impl Game {
             routes: Vec::new(),
             common_runs: Default::default(),
             side_runs: Vec::new(),
+            scene_acts: false,
             cutscene_from: None,
             cam: None,
             scroll: None,
@@ -1112,8 +1115,10 @@ impl Game {
         self.update_pictures(dt);
         // Under every screen the world's time stands: move routes, timers, the clock (`screens.rs`).
         let stands = self.time_stands();
-        if !stands {
-            self.update_routes(dt);
+        // (While a scene's line is read, the routes that scene started go on.)
+        let scene_talks = self.scene_talks();
+        if !stands || scene_talks {
+            self.update_routes(dt, stands);
         }
         self.update_camera(dt);
         // The world outside a fight runs on the fight's clock while one runs: what the rounds'
@@ -1156,7 +1161,7 @@ impl Game {
         self.world.play_time += dt as f64;
         // Who is in the air when a window of play opens lands (as a walker ends the step it is on).
         if stands {
-            self.land_jumps(dt);
+            self.land_jumps(dt, scene_talks);
         }
         // (The play-time minute of Revivify: real seconds of play outside fights, none of them in a window; a fight's rounds
         // count six each, `round_passed`.)
@@ -1290,7 +1295,9 @@ impl Game {
 
         let t = crate::perf::span("events");
         let mut runner = std::mem::take(&mut self.runner);
+        self.scene_acts = true;
         runner.update(self, dt);
+        self.scene_acts = false;
         // Actions queued while it ran (triggers fired by an action, e.g. the 'Defeated' triggers
         // of characters a 'Damage area' defeats) went to the stand-in runner: keep them.
         let queued = std::mem::replace(&mut self.runner, runner);
@@ -1300,10 +1307,13 @@ impl Game {
         if !self.runner.busy() {
             self.world.speaker.clear();
             self.world.speaker_sex = None;
+            self.scene_routes_over();
         }
         // (What runs alongside a scene goes on with it, its dialogs too; once the scene is over its waits stand under a
         // window. A parallel event is the world's: its waits stand under both.)
+        self.scene_acts = self.runner.busy();
         self.update_side_runs(if self.ui.dialog_open() || self.runner.busy() { dt } else { world_dt });
+        self.scene_acts = false;
         self.update_common_events(world_dt);
         drop(t);
         self.take_window_request();

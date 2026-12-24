@@ -7,7 +7,8 @@
 //! music, screen shake and tints, the pictures of events, the camera, rolls and captions said. A screen that stops the
 //! world ([`Asked::Stopping`]) ends the frame's update where it is asked: nothing else goes on. Under a window of play
 //! ([`Asked::InPlay`]) the frame goes on: the play time counts and the running event plays, the world's people stand still
-//! while [`Rule::StopsPlay`] says so (who is in the middle of a step or a jump ends it).
+//! while [`Rule::StopsPlay`] says so (who is in the middle of a step or a jump ends it). A move route the running scene
+//! started goes on under that scene's dialogs ([`Game::scene_talks`]).
 //!
 //! The behaviour is pinned by tables in `screens_tests.rs`.
 
@@ -46,11 +47,12 @@ pub(super) enum Layer {
     /// Small menus and choices beside what they are about. (The captions and toasts lie over them.)
     Choice,
     LevelUp,
-    Dialog,
     /// The creator's pages, the title screen and the pause menu. (The red of a defeat lies under them.)
     Front,
     /// What a script or the game asks: also over the title screen, whose entries run scripts.
     Ask,
+    /// A line of talk, a question: a button of a script's window or an entry of the title screen says one.
+    Dialog,
     /// Text rolling up over black: a script's window has a button for it.
     Roll,
     /// The picture an event waits for, over whatever asked for it.
@@ -65,7 +67,7 @@ pub(super) enum Layer {
 
 impl Layer {
     pub(super) const ALL: [Layer; 14] = [
-        Layer::Hud, Layer::Journey, Layer::Window, Layer::Map, Layer::Choice, Layer::LevelUp, Layer::Dialog, Layer::Front, Layer::Ask, Layer::Roll, Layer::Picture, Layer::Scene, Layer::Photo, Layer::Console,
+        Layer::Hud, Layer::Journey, Layer::Window, Layer::Map, Layer::Choice, Layer::LevelUp, Layer::Front, Layer::Ask, Layer::Dialog, Layer::Roll, Layer::Picture, Layer::Scene, Layer::Photo, Layer::Console,
     ];
 }
 
@@ -165,6 +167,9 @@ screens! {
     Image: Entry { open: Game::image_waiting, asked: Stopping(|g, f| g.update_image(f.dt)), layer: Layer::Picture, draw: |g| g.draw_image(true), keys: Keys::None, rules: &[EventWaits, RoadWaits] },
     /// Text rolling up the screen (over the title screen too).
     ScrollText: Entry { open: Game::scroll_open, asked: Stopping(|g, f| g.update_scroll_text(f.dt)), layer: Layer::Roll, draw: |g| g.draw_scroll_text(), keys: Keys::None, rules: &[StopsPlay, EventWaits] },
+    /// A line of talk or a question: over a script's window whose button says it, and over the title screen, where an entry
+    /// of its own does ([`Game::update_title_dialog`]).
+    Dialog: Entry { open: |g| g.ui.dialog_open(), asked: InPlay, layer: Layer::Dialog, draw: |g| g.draw_dialog(), keys: Keys::None, rules: &[StopsPlay, EventWaits, KeepsKeys] },
     /// The short rest.
     Rest: Entry { open: Game::rest_open, asked: Stopping(|g, _| g.update_rest()), layer: Layer::Ask, draw: |g| g.draw_rest(), keys: Keys::Window, rules: &[StopsPlay, EventWaits] },
     /// *Input number*, *Input text*.
@@ -187,8 +192,6 @@ screens! {
     PartyBuilder: Entry { open: |g| g.party_builder.is_some(), asked: Stopping(|g, f| g.update_party_builder(f.dt)), layer: Layer::Front, draw: |g| g.draw_party_builder(), keys: Keys::None, rules: &[] },
     /// The pause menu, the title screen, the defeat menu.
     Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
-    /// A line of talk or a question.
-    Dialog: Entry { open: |g| g.ui.dialog_open(), asked: InPlay, layer: Layer::Dialog, draw: |g| g.draw_dialog(), keys: Keys::None, rules: &[StopsPlay, EventWaits, KeepsKeys] },
     /// A level-up's choices (it opens by itself, between fights and dialogs).
     LevelUp: Entry { open: |g| g.levelup.is_some(), asked: Stopping(|g, _| g.update_levelup()), layer: Layer::LevelUp, draw: |g| g.draw_levelup(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// *Heal whom?*
@@ -246,7 +249,8 @@ impl Game {
         for (screen, e) in SCREENS {
             match e.asked {
                 Stopping(update) if update(self, frame) => return true,
-                InPlay if (e.open)(self) => return false,
+                // (On the title screen there is no world to go on with.)
+                InPlay if (e.open)(self) => return self.on_title() && self.update_title_dialog(frame.dt),
                 _ => {}
             }
             // The plugins' keys (`plugin_keys.rs`), before the first screen of play takes the keys.
@@ -322,6 +326,12 @@ impl Game {
             };
             (e.open)(self) && !event_plays
         })
+    }
+
+    /// Whether the world's time stands only because a line of the running scene is read: the move routes the scene itself
+    /// started go on (someone walks off while another speaks), every other one stands ([`Game::update_routes`]).
+    pub(super) fn scene_talks(&self) -> bool {
+        self.runner.busy() && self.ui.dialog_open() && SCREENS.iter().all(|(_, e)| e.layer == Layer::Dialog || !(e.open)(self))
     }
 
     /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an

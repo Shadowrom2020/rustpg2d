@@ -126,10 +126,7 @@ impl Game {
                     if !call.is_empty() {
                         // (Run now, so a refreshed window shows at once; waiting actions stay queued.)
                         self.runner.push(&[crate::events::Action::RunScript { function: call.clone() }], &Default::default());
-                        let mut runner = std::mem::take(&mut self.runner);
-                        runner.update(self, 0.0);
-                        let queued = std::mem::replace(&mut self.runner, runner);
-                        self.runner.append(queued);
+                        self.run_event_now();
                         self.take_window_request();
                     }
                 }

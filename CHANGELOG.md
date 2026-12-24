@@ -78,17 +78,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   script's window, the pause menu or any other window is open, timers (*Start timer*), move routes, the world's clock and
   the minute of play in which *Revivify* works stand still. Until now a timer went on under everything but a dialog and
   could run out while the player read the map, and the clock ran on under the inventory and in dialogs. **For creators:** a
-  timed puzzle is now paused by the inventory too; a *Move route* that isn't waited for stands while the next line is read
-  (whoever is in the middle of a step or a jump ends it), and a parallel event's *Wait* doesn't run down under a window.
+  timed puzzle is now paused by the inventory too; patrols and move routes stand (whoever is in the middle of a step or a
+  jump ends it), but a *Move route* the running scene started goes on under that scene's own dialogs, so someone can still
+  walk while a line is read; and a parallel event's *Wait* doesn't run down under a window.
 - **Whoever is on top gets the keys and the mouse:** a number asked, a rest, rolling text or a picture opened by a button of
   a script's window lies over that window and is answered first; until now the window under it took the keys (Up and Down
   moved its choice instead of the number, Esc closed it instead of skipping the credits), and lay over the text and the
-  picture. A picture shown by an entry of the title screen lies over the title's menu, not behind it. The dark of a night's
+  picture. A picture shown by an entry of the title screen lies over the title's menu, not behind it. A dialog
+  said by a script window's button lies over the window too, and one said by an entry of the title screen can be read and
+  answered there: until now it lay behind the menu and nothing answered it. The dark of a night's
   sleep covers an open window. A journey begun from the inventory closes it.
 - **A plugin's keys for exploring don't count while the menu of a chasm is open** (*Jump across*, *Climb out*), as under a lock's
   menu, the orders and *Heal whom?*; a key that counts *Always* still does.
 - **The formation window keeps the HUD while the map changes under it**, as the other windows do; and a key pressed in it or
   in a party member's window no longer reaches a workbench's window open under it.
+- **An event that moves someone outside the fight no longer holds a fight for ever:** the event waited for the walk, the
+  walk for the next round's time, and the round for the event. Whom an event sends now gets there at once.
 - **What a fight's rounds give the world is no longer lost under a window:** the six seconds a round gives timers and the
   people outside the fight were used up while a window was open.
 - **What a playthrough of the whole example found:**

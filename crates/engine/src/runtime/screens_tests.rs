@@ -13,14 +13,14 @@ use crate::routes::RouteStep;
 use crate::script_ui::{ScriptWindow, WindowRequest, WindowRow};
 
 /// The screens that stop the world, in the order [`Game::update`] asks them, the topmost first: while one is open those
-/// after it are not asked, and the world beneath stands. A dialog comes before the level-up, the game's own windows before
+/// after it are not asked, and the world beneath stands. A dialog comes before the rest and what follows it, the game's own windows before
 /// the travel screen ([`UNDER_DIALOG`], [`UNDER_WINDOWS`]).
 const ASKED: [&str; 20] = [
     "console", "photo", "sleep", "minigame", "image", "scroll text", "rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu",
     "world map", "travel", "action bar",
 ];
 /// Not asked while a dialog is open over them.
-const UNDER_DIALOG: [&str; 8] = ["level-up", "heal pick", "orders", "lock menu", "chasm menu", "world map", "travel", "action bar"];
+const UNDER_DIALOG: [&str; 14] = ["rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu", "world map", "travel", "action bar"];
 /// Nor while one of the game's own windows is.
 const UNDER_WINDOWS: [&str; 2] = ["travel", "action bar"];
 
@@ -31,7 +31,7 @@ const IN_PLAY: [&str; 8] = ["dialog", "formation", "shop", "crafting", "journal"
 /// and `defeat` are no screens (the game's messages, the red of a defeat) and pin what lies between. Photo mode is drawn
 /// alone, under the console.
 const DRAWN: [&str; 20] = [
-    "travel", "own window", "world map", "chasm menu", "lock menu", "orders", "heal pick", "toasts", "level-up", "dialog", "defeat", "front", "script window", "input box", "rest", "scroll text", "image",
+    "travel", "own window", "world map", "chasm menu", "lock menu", "orders", "heal pick", "toasts", "level-up", "defeat", "front", "script window", "input box", "rest", "dialog", "scroll text", "image",
     "minigame", "sleep", "console",
 ];
 /// The game's own windows share one place: of several open the first is drawn alone (the action bar when none is).
@@ -50,40 +50,42 @@ const ASIDE: [&str; 4] = ["skills", "companion", "inventory", "action bar"];
 ///   asked), `M` the map, `E` the pause menu by Esc;
 /// - what goes on beneath it in a frame. The world: `c` its clock (and with it hunger, respawns, corpses, crops…), `l` the
 ///   seconds of play a spell's minute counts (Revivify), `t` the timers of scripts and events, `r` the move routes, `o` the
-///   time a fight's rounds gave the world is used up, `w` the world's people and things: none does under any screen. What is
+///   time a fight's rounds gave the world is used up, `w` the world's people and things: none does under any screen. `e` is a
+///   route the running event started, while that event runs: it goes on under the event's own dialogs, and under a window of
+///   the game's that waits for the event (as all the world's time then does). What is
 ///   only shown, heard or counted: `p` the play time a save shows (it counts in the windows of play), `b` the battle's hold
 ///   on the music, `s` the screen's tint (as its shake, the pictures of events, the camera and the captions);
 /// - `title`: drawn on the title screen too.
 const TABLE: &str = "\
-nothing       | exploring |                                   | PME | cltrowpbs | -
-console       | -         |                                   | P   | -------bs | title
-photo         | -         |                                   | P   | -------bs | title
-sleep         | none      | holds                             | P   | -------bs | title
-minigame      | none      | holds road                        | P   | -------bs | title
-image         | none      | holds road                        | P   | -------bs | title
-scroll text   | none      | modal holds road                  | P   | -------bs | title
-rest          | window    | modal holds road                  | P   | -------bs | title
-input box     | none      | modal holds road                  | P   | -------bs | title
-script window | window    | modal road                        | P   | -------bs | title
-creator       | none      |                                   |     | -------bs | title
-party builder | none      |                                   | P   | -------bs | title
-menu          | none      | full                              | P   | -------bs | title
-level-up      | window    |                                   |     | -------bs | -
-heal pick     | window    | hud                               |     | -------bs | -
-orders        | window    | hud                               |     | -------bs | -
-lock menu     | window    |                                   |     | -------bs | -
-chasm menu    | window    |                                   |     | -------bs | -
-world map     | window    | full                              |     | -------bs | -
-travel        | window    |                                   |     | -------bs | -
-action bar    | window    | modal road                        |     | -------bs | -
-dialog        | none      | modal holds road                  |     | ------pbs | title
-formation     | window    | modal window full road hud        |     | ------pbs | -
-shop          | window    | modal window full road hud        |     | ------pbs | -
-crafting      | window    | modal window full road hud        |     | ------pbs | -
-journal       | window    | modal window full road hud        |     | ------pbs | -
-skills        | window    | modal window full road hud        |     | ------pbs | -
-companion     | window    | modal window full road hud        |     | ------pbs | -
-inventory     | window    | modal window full road hud        |     | ------pbs | -
+nothing       | exploring |                                   | PME | cltroewpbs | -
+console       | -         |                                   | P   | --------bs | title
+photo         | -         |                                   | P   | --------bs | title
+sleep         | none      | holds                             | P   | --------bs | title
+minigame      | none      | holds road                        | P   | --------bs | title
+image         | none      | holds road                        | P   | --------bs | title
+scroll text   | none      | modal holds road                  | P   | --------bs | title
+rest          | window    | modal holds road                  | P   | --------bs | title
+input box     | none      | modal holds road                  | P   | --------bs | title
+script window | window    | modal road                        | P   | --------bs | title
+creator       | none      |                                   |     | --------bs | title
+party builder | none      |                                   | P   | --------bs | title
+menu          | none      | full                              | P   | --------bs | title
+level-up      | window    |                                   |     | --------bs | -
+heal pick     | window    | hud                               |     | --------bs | -
+orders        | window    | hud                               |     | --------bs | -
+lock menu     | window    |                                   |     | --------bs | -
+chasm menu    | window    |                                   |     | --------bs | -
+world map     | window    | full                              |     | --------bs | -
+travel        | window    |                                   |     | --------bs | -
+action bar    | window    | modal road                        |     | --------bs | -
+dialog        | none      | modal holds road                  |     | -----e-pbs | title
+formation     | window    | modal window full road hud        |     | -----e-pbs | -
+shop          | window    | modal window full road hud        |     | -----e-pbs | -
+crafting      | window    | modal window full road hud        |     | -----e-pbs | -
+journal       | window    | modal window full road hud        |     | -----e-pbs | -
+skills        | window    | modal window full road hud        |     | -----e-pbs | -
+companion     | window    | modal window full road hud        |     | -----e-pbs | -
+inventory     | window    | modal window full road hud        |     | -----e-pbs | -
 ";
 
 /// Everything a screen keeps while it is open: taken out of the game to close it, put back to open it again.
@@ -509,6 +511,20 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             ('b', g.loaded.entities.hero.combat_t != 5.0),
             ('s', format!("{:?}", g.world.screen) != was.5),
         ];
+        // (After the frame above: the clock goes on under a window while an event plays.)
+        let of_scene = {
+            g.runner.push(&[Action::Wait { seconds: 100.0 }], &Default::default());
+            g.scene_acts = true;
+            g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
+            g.scene_acts = false;
+            let was = g.routes_status();
+            tick(g, &[]);
+            let on = g.routes_status() != was;
+            g.runner.clear();
+            on
+        };
+        let mut went = went.to_vec();
+        went.insert(5, ('e', of_scene));
         let went: String = went.iter().map(|(c, yes)| if *yes { *c } else { '-' }).collect();
         g.world.timers.clear();
         g.clear_routes();

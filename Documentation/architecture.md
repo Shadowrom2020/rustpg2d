@@ -814,7 +814,8 @@ and `draw` on its own. `update` runs, in order:
    and captions said; all that follows stands. The world's time stands under every screen, a window of play too
    (`Game::time_stands`, asked once at the frame's start): timers, move routes, the clock, the seconds of play Revivify
    counts, a parallel event's waits, what a fight's rounds gave. Not while an event plays that would wait for them for ever:
-   on a journey, or begun from one of the game's own windows, which takes no key until it is over;
+   on a journey, or begun from one of the game's own windows, which takes no key until it is over. And the move routes the
+   running event started go on under its own dialogs (`Game::scene_talks`, `RouteRun::scene`);
 3. play time, the bodies' falls (`bodies.rs`: a figure lying down starts its `die` clip, one
    up again stands, a defeated one's body goes after its clip), achievements, the clock (`advance_hours`, crops regrow), *Time reached* triggers,
    corpses and left-behind loot that go by the clock (`corpses.rs`; a corpse's *Looted* triggers when its window closed with things taken);
@@ -967,8 +968,8 @@ border's fade, fish shadows, flat props, figures' blob shadows, the contact shad
 flies in depth order (collected by the scene, `scene3d::begin` to `finish`: the shadows of what stands are the sun's), combat / the fight's tiles / gathering /
 activity / FX / mouse overlays, decorations above everyone, parallax above, the light pass when it is dark or the weather tints, weather, the save
 thumbnail, the debug overlay, the fade, HUD, then the screens by their `Layer`: travel, the game's own window, the map, the choices, (a
-picture that waits for nobody, captions, toasts,) the level-up, the dialog, (the red of a defeat,) the creator or the menu, a
-script's window with the input box and the rest, rolling text, the picture an event waits for, fishing and sleep, (captions
+picture that waits for nobody, captions, toasts,) the level-up, (the red of a defeat,) the creator or the menu, a
+script's window with the input box and the rest, the dialog, rolling text, the picture an event waits for, fishing and sleep, (captions
 again over those two, achievements' cards,) the console.
 
 **The screens are one list** (`runtime/screens.rs`, 0.45): `Screen` names the 27 from the topmost down, the order they are asked for the keys
@@ -3628,7 +3629,8 @@ under the chasm's menu, as no other choice lets them.
 clock did not under the seven windows of play either, and an event that would wait for it for ever goes on). One order: the list
 goes from the topmost down, asked so and drawn backwards, and `update_screens` ends at an open window of play. The chasm's menu
 shuts out the exploring keys. The formation window keeps the HUD, and `update_crafting_ui` is told when it or a member's window
-took the input.
+took the input. Two exceptions came after: a scene's own move routes go on under its dialogs, and the dialog
+lies over a script's window and the title screen, where `update_title_dialog` alone goes on.
 
 **A12. The play tests each load the whole example.**
 *What:* the 193 tests stand in processes of their own, at most four at once (`tests/play/common.rs`), because the look, language

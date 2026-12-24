@@ -6,6 +6,7 @@ use rustpg_engine::defs::Behavior;
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::gfx::prelude::{KeyCode, MouseButton, Vec2};
 use rustpg_engine::map::Map;
+use rustpg_engine::menus::MenuEntry;
 use rustpg_engine::project::Project;
 use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
 use rustpg_engine::runtime::{Game, StartOptions};
@@ -13,7 +14,7 @@ use rustpg_engine::srd::{Abilities, StatBlock};
 
 use crate::common::{example_copy, field, frames, until, Scratch};
 
-/// The test room `scroom` (20 x 16 tiles of grass): the hero at 4,8, Kit standing at 4,4; with `goblin` one at 9,8 that
+/// The test room `scroom` (20 x 16 tiles of grass): the hero at 4,8, Kit standing at 4,4, Ansa at 4,12; with `goblin` one at 9,8 that
 /// can't hurt anyone much and takes long to fall.
 fn room(tmp: &Scratch, goblin: bool) -> Game {
     let root = tmp.join("proj");
@@ -22,9 +23,11 @@ fn room(tmp: &Scratch, goblin: bool) -> Game {
     let mut m = Map::new("scroom", 20, 16);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (20.0 * 32.0, 16.0 * 32.0), grass);
-    let mut people = vec![("guard_f", "kit", (4, 4))];
+    let mut people = vec![("guard_f", "kit", (4, 4)), ("guard_f", "ansa", (4, 12))];
     if goblin {
         people.push(("goblin", "Gob", (9, 8)));
+        // (Who can't fight stays out of it.)
+        people.push(("merchant_f", "mira", (12, 3)));
     }
     for (def, name, (x, y)) in people {
         let uid = m.alloc_uid();
@@ -60,6 +63,19 @@ fn t_boom() { set_flag("boom", true); }
 fn t_patrol() { move_route("kit", ["move right 3", "move left 3"], #{ repeat: true }); }
 fn t_hop() { move_route("kit", ["jump 2,0", "wait 60"], #{ wait: false }); }
 fn t_walk() { move_route("kit", ["move right 2"]); }
+fn t_scene() {
+    move_route("kit", ["move right 4"], #{ wait: false });
+    say("Kit", "I'll be over there.");
+    say("Kit", "Here I am.");
+}
+fn t_sent() { move_route("mira", ["move right 2"]); say("Mira", "There."); }
+fn t_talk_window() { window_open("t", "A window", [#{ button: "A line", run: "t_line" }]); }
+fn t_line() { say("Kit", "A line of talk."); }
+fn t_title() {
+    say("Kit", "Welcome.");
+    choice("Which one?", ["This", "That"], "t_pick");
+    say("Kit", "So be it.");
+}
 fn t_window() {
     window_open("t", "A window", [#{ button: "A number", run: "t_number" }, #{ button: "The credits", run: "t_credits" }, #{ button: "A picture", run: "t_picture" }]);
 }
@@ -239,4 +255,100 @@ fn what_a_scripts_window_opens_lies_over_it_and_takes_keys_and_mouse() {
     assert_eq!((field(&game, "image"), script(&game)), ("-".into(), open), "the click closes the picture");
     click(&mut game, beside);
     assert_eq!(script(&game), "-", "now the window is on top");
+}
+
+#[test]
+fn whom_a_scene_sends_walks_on_while_its_line_is_read_and_a_patrol_stands() {
+    if !crate::common::start("screens::whom_a_scene_sends_walks_on_while_its_line_is_read_and_a_patrol_stands", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-scene");
+    let mut game = room(&tmp, false);
+    let ansa = |g: &Game| g.named_entity_feet("ansa").expect("Ansa");
+    // Ansa's patrol is another event's, over long ago.
+    game.console_command("move_route(\"ansa\", [\"move right 3\", \"move left 3\"], #{ repeat: true })");
+    let start = ansa(&game);
+    assert!(until(&mut game, 120, |g| ansa(g).x > start.x + 0.3), "Ansa walks: {}", field(&game, "routes"));
+    let from = kit(&game);
+    game.console_command("call t_scene");
+    // (She ends the step she is on.)
+    frames(&mut game, 60);
+    assert!(field(&game, "dialog") != "false", "the line is read: {}", game.status());
+    let stood = ansa(&game);
+    let clock = field(&game, "clock");
+    assert!(until(&mut game, 400, |g| kit(g).x > from.x + 3.99), "Kit gets there while her line is read: {:?} from {from:?}", kit(&game));
+    assert_eq!((ansa(&game), field(&game, "clock")), (stood, clock), "Ansa and the clock stand");
+    // Read, the scene goes on; over, Ansa walks again.
+    for _ in 0..4 {
+        press(&mut game, KeyCode::E);
+    }
+    assert!(until(&mut game, 120, |g| ansa(g) != stood), "Ansa walks on after it: {}", game.status());
+}
+
+#[test]
+fn whom_an_event_sends_gets_there_in_a_fight() {
+    if !crate::common::start("screens::whom_an_event_sends_gets_there_in_a_fight", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-sent");
+    let mut game = room(&tmp, true);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| g.heros_turn()), "the hero's turn: {}", field(&game, "combat"));
+    assert!(field(&game, "clock").ends_with("+0.0s"), "no round has given the world time: {}", field(&game, "clock"));
+    let mira = |g: &Game| g.named_entity_feet("mira").expect("Mira");
+    let from = mira(&game);
+    assert!(!field(&game, "combat").contains("mira"), "she is not in the fight");
+    game.console_command("call t_sent");
+    assert!(until(&mut game, 400, |g| field(g, "dialog") == "true"), "the event waits for her, who gets there: {:?} from {from:?}, {}", mira(&game), field(&game, "routes"));
+    assert!((mira(&game).x - from.x - 2.0).abs() < 0.1, "two tiles on: {:?} from {from:?}", mira(&game));
+    press(&mut game, KeyCode::E);
+    press(&mut game, KeyCode::E);
+    assert!(game.heros_turn(), "and the hero's turn goes on");
+}
+
+#[test]
+fn a_dialog_lies_over_the_window_or_the_title_that_opened_it() {
+    if !crate::common::start("screens::a_dialog_lies_over_the_window_or_the_title_that_opened_it", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-talk");
+    let mut game = room(&tmp, false);
+    let script = |g: &Game| field(g, "script_window");
+    game.console_command("call t_talk_window");
+    frames(&mut game, 3);
+    let open = script(&game);
+    press(&mut game, KeyCode::Enter);
+    let talks = |g: &Game| field(g, "dialog") != "false";
+    assert!(talks(&game), "the button says a line: {}", game.status());
+    for _ in 0..2 {
+        assert_eq!(script(&game), open, "the window waits under it");
+        press(&mut game, KeyCode::Enter);
+    }
+    assert!(!talks(&game) && script(&game) == open, "read, the window is there again: {}", game.status());
+    drop(game);
+
+    // An entry of the title screen: a line, a question, a line; read and answered over the menu, which is there again after.
+    let root = tmp.join("proj");
+    let mut project = Project::load(&root).expect("the example loads");
+    project.config.title.entries = vec![MenuEntry::Custom { label: "A word".into(), function: "t_title".into(), detail: String::new() }, MenuEntry::NewGame];
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    frames(&mut game, 30);
+    let menu = field(&game, "menu");
+    press(&mut game, KeyCode::Up);
+    press(&mut game, KeyCode::Up);
+    press(&mut game, KeyCode::Enter);
+    assert!(talks(&game), "the entry's line: {}", game.status());
+    press(&mut game, KeyCode::Enter); // (the whole line)
+    press(&mut game, KeyCode::Enter);
+    assert!(talks(&game), "then the question");
+    press(&mut game, KeyCode::Enter);
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    assert_eq!(game.world.var("t_pick"), 1, "answered over the title: {}", game.status());
+    press(&mut game, KeyCode::Enter);
+    press(&mut game, KeyCode::Enter);
+    assert!(!talks(&game) && field(&game, "menu") == menu, "and the title's menu is there: {}", game.status());
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    assert_ne!(field(&game, "creator"), "None", "which takes the keys again (New game opens the creator)");
 }

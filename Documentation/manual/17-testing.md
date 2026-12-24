@@ -33,7 +33,8 @@ The game runner plays a script when it is started with `RUSTPG_AUTOPLAY="cmd; cm
 the editor's play-tests from agents (`play_test`) and the project's own test runs use it. Commands
 are separated by `;`, words by spaces; they run in order, each `wait` and `hold` taking its time,
 everything else one frame. Output goes to stdout: `[autoplay] …` lines from `status`, the game's
-own `[game]` / `[events]` messages, and `error:` lines.
+own `[game]` / `[events]` messages, and `error:` lines. (The messages also go into the game's log file,
+`RUSTPG_LOG` below, and `said` prints them again.)
 
 ## Commands
 
@@ -101,6 +102,7 @@ own `[game]` / `[events]` messages, and `error:` lines.
 | `close` | The open window's close button. |
 | `talkto NAME` | Right-clicks the character named NAME (the rest of the command: `talkto Warden Elm`) where it is drawn now, also someone lying in a bed or on the ground (since 0.45): the player walks there and talks (characters that wander). Prints `talkto: failed: 'NAME' …` when the click lands on something else (`is behind 'edda'…`) or on nothing (`is off the screen`, `is under a part of the interface`): the click is made all the same. |
 | `status` | Prints one `[autoplay]` line with the game state (below). |
+| `said [KIND]` / `said clear` | Prints the messages the game kept (the last 400: what it found wrong, why an event did nothing), the newest last, a line each: `[said] 12.3 s  village, Mira  [events] Show emotion: no character 'x' (3 times)`: the play time, the map, whose event or which thing, the script function if one ran, the kind, the text, how often it was said in a short while. With KIND only those (`events`, `travel`, `script`, `game`…: the word in brackets); `[said] nothing` when there are none, so a test can check that an event said why it did nothing. `clear` forgets them. `status` counts them as `said=`. *(0.45)* |
 | `shot NAME` | A PNG screenshot (play_test returns it as an image), opaque as players see the screen (a dimmed window's see-through pixels are made solid). |
 | `quit` | Ends the run (play_test appends it). |
 
@@ -119,6 +121,7 @@ update_ms=N
 draw_ms=N
 gpu=CALLS/PASSES:MS
 astar=searches/nodes …
+said=KIND:N,…|-
 menu=title|pause|options:TAB|…|-
 autosave=none|pending|saved
 cutscene=NAME dim=N fast=on|off|-
@@ -370,7 +373,11 @@ its pictures are the same every run. `RUSTPG_GFX_INFO=1` makes the game and the 
 draw with, as `[gfx]` lines on the terminal's error output: the graphics card, the backend (`Vulkan` on
 Linux and Windows, `Metal` on macOS: the only ones since 0.42; `WGPU_BACKEND` can't choose another, a
 name that leaves none gets the message that no graphics driver was found), its type and driver, and the
-device's limits. `RUSTPG_ALLOW_SOFTWARE=1` lets a software renderer (lavapipe, llvmpipe, SwiftShader)
+device's limits. `RUSTPG_LOG=0` keeps the game from writing its log, `RUSTPG_LOG=PATH` writes it to another file: without it
+the game writes what it says into `log.txt` beside its save games (a project run from its folder: `<project>/saves/log.txt`),
+begun anew at each start: the game's name, the engine's version and build, the graphics card, then every message as it comes
+(so a crash leaves them) with its play time and place, and a crash's own message; at most 4 MB (since 0.45; the editor
+writes none). `RUSTPG_ALLOW_SOFTWARE=1` lets a software renderer (lavapipe, llvmpipe, SwiftShader)
 draw, for tests on a machine without a graphics card; players never get one. With
 `RUSTPG_PERF=1` the game also logs the frame fields of the last second (without `astar=`: the
 path searches are in its `systems` line) as a `[perf] … poses=N entities=N fight=N round=N map=NAME` line (`poses`: poses of 3D models made in that second, live ones and pictures)

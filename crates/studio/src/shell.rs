@@ -545,8 +545,8 @@ impl Shell {
     /// What the window's parts of the project left kept beside them is let go of (they are
     /// dropped by then, and with them the textures they had egui show, `thumbs::Registered`):
     /// the quests' designers and the dialog box's preview game (kept by quest id and on the
-    /// thread), the renderer's and the game's drawing state on this thread (the 3D scene's
-    /// meshes and shapes, fonts, skin: as when the editor started), and the memory freed goes
+    /// thread), the renderer's drawing state on this thread (the map view's 3D scene, its
+    /// meshes and shapes: as when the editor started; a game's own went with it), and the memory freed goes
     /// back to the system (glibc keeps it otherwise; a few milliseconds, in a step that took
     /// seconds).
     fn forget_the_project_left() {

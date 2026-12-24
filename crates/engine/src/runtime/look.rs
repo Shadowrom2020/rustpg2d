@@ -1,6 +1,7 @@
 //! What belongs to a game and not to the thread it runs on: its [`Look`] (the skin, the fonts, the
 //! language and its units, high contrast, the text's size), its keys ([`keys::Keys`]: the player's and
-//! the plugins'), its dice and other random numbers, and the swing of its figures' cloth.
+//! the plugins'), its dice and other random numbers, the swing of its figures' cloth and its 3D scene
+//! ([`scene3d::Own`]: *Shadows*, *Smoothing* and *Water reflections*, the meshes, what the last frame drew).
 //!
 //! The drawing functions, `lang::tr`, `keys::act_pressed` and `dice::die` take no game: they use what is in
 //! place on the thread. A game puts its own in place while it runs ([`Game::put_in_place`]; every function of
@@ -13,7 +14,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{skin, text, ui, Game};
-use crate::render::sway;
+use crate::render::{scene3d, sway};
 use crate::srd::dice;
 use crate::{dialog_codes, keys, lang};
 
@@ -46,6 +47,8 @@ pub(super) struct Own {
     dice: dice::Dice,
     picks: gfx::rand::RandGenerator,
     cloth: sway::Cloth,
+    /// The 3D scene: the player's choices for it, its passes and meshes, what the last frame drew.
+    scene: scene3d::Own,
     in_place: bool,
 }
 
@@ -59,7 +62,7 @@ impl Own {
         let mut picks = gfx::rand::RandGenerator::new();
         picks.srand(dice.next_seed());
         gfx::rand::exchange(&mut picks);
-        Rc::new(RefCell::new(Own { look: Look::default(), keys: Default::default(), dice, picks, cloth: Default::default(), in_place: false }))
+        Rc::new(RefCell::new(Own { look: Look::default(), keys: Default::default(), dice, picks, cloth: Default::default(), scene: Default::default(), in_place: false }))
     }
 
     fn exchange(&mut self) {
@@ -68,6 +71,7 @@ impl Own {
         dice::exchange(&mut self.dice);
         gfx::rand::exchange(&mut self.picks);
         sway::exchange(&mut self.cloth);
+        scene3d::exchange(&mut self.scene);
         self.in_place = !self.in_place;
     }
 

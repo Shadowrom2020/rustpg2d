@@ -165,3 +165,47 @@ fn two_games_keep_their_own_look_keys_and_dice() {
     }));
     assert_eq!(nobody(), ("Save game".to_string(), false, vec![KeyCode::J], None));
 }
+
+/// Two games drawing the harbour's water, their frames in turn: each with its own *Shadows*, *Smoothing* and *Water
+/// reflections*, and each `status` with what its own last frame drew.
+#[test]
+fn two_games_keep_their_own_scene() {
+    if !crate::common::start_whole("two_games::two_games_keep_their_own_scene", 960, 540, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("two_scenes");
+    example_copy(&tmp.join("proj"));
+    let new = |name: &str, on: bool, map: &str| {
+        let mut project = Project::load(&tmp.join("proj")).expect("the example loads");
+        project.config.creation.enabled = false;
+        project.config.name = name.into();
+        Settings { shadows: Some(on), smoothing: Some(on), reflections: Some(on), ..Default::default() }.save(name).expect("the settings are written");
+        let (mut screen, mut input) = (gfx::Screen::new(960, 540, 1.0), gfx::input::Input::new());
+        let start = StartOptions { title: false, dev: true, silent: true, map: Some(map.into()), ..Default::default() };
+        let game = gfx::with_screen(&mut screen, &mut input, || Game::new(project, start)).expect("the game starts");
+        One { game, screen, input, did: Vec::new() }
+    };
+    let (mut full, mut plain, mut dry) = (new("All on", true, "harbour"), new("All off", false, "harbour"), new("Indoors", true, "house"));
+    play(&mut [&mut full, &mut plain, &mut dry]);
+    let said = |one: &One| ["shadows", "smoothing", "water"].map(|f| field(&one.game, f)).join(" ");
+    assert_eq!((said(&full), said(&plain), said(&dry)), ("on msaa reflections".into(), "off none plain".into(), "on msaa -".into()));
+    // What a frame drew stays the game's while the others draw theirs.
+    let drew = |one: &One| {
+        let _in = one.game.put_in_place();
+        format!("{:?}", rustpg_engine::render::scene3d::last_stats())
+    };
+    let before = drew(&full);
+    plain.frame();
+    dry.frame();
+    assert!(drew(&full) == before && drew(&plain) != before && drew(&dry) != before, "{before}\n{}\n{}", drew(&plain), drew(&dry));
+    // An option changed in one is not changed in the other, nor outside.
+    let on = |one: &One| {
+        let _in = one.game.put_in_place();
+        rustpg_engine::render::scene3d::options().reflections
+    };
+    {
+        let _in = full.game.put_in_place();
+        rustpg_engine::render::scene3d::set_reflections(Some(false));
+    }
+    assert_eq!((on(&full), on(&plain), on(&dry), rustpg_engine::render::scene3d::options().reflections), (false, false, true, true));
+}

@@ -134,7 +134,7 @@ pub use roadside::RoadEncounters;
 mod collide;
 use collide::Mover;
 mod drawing;
-use drawing::{Drawn, FigureDrawn};
+use drawing::Drawn;
 mod screens;
 use screens::{Layer, Rule};
 mod entermap;
@@ -157,9 +157,9 @@ mod timing;
 use timing::Perf;
 
 /// Lets go of everything the game and the renderer keep on the graphics device between frames on
-/// this thread (the 3D scene and its layers, the water's and the parchment's pictures, the blends),
+/// this thread (the 3D scene of what no game drew, the water's and the parchment's pictures, the blends),
 /// so that `gfx::close` after it destroys the device while the process is still whole. A game's own
-/// pictures, fonts and skin go with the game. The game calls it when it ends, the editor when its
+/// pictures, fonts, skin and 3D scene go with the game. The game calls it when it ends, the editor when its
 /// window has closed; what draws afterwards makes them again.
 pub fn release_graphics() {
     render::release();
@@ -404,8 +404,6 @@ pub struct Game {
     /// upright cameras agree with the world; `None` between frames), with the interface's scale
     /// it was made at (the view is the same in either: `View::rescaled`).
     frame_view: std::cell::Cell<Option<(render::iso::View, f32)>>,
-    /// The characters' figures as the last frame drew them, by where they stand ([`Game::figure_drawn`]).
-    figures_drawn: Vec<(Vec2, FigureDrawn)>,
     /// Blocks (walls, counters) drawn this frame and how many of them were cut down because they
     /// hide the hero (`status view=`, [`Game::block_cuts`]).
     blocks_drawn: std::cell::Cell<(u32, u32)>,
@@ -799,7 +797,6 @@ impl Game {
             perf: std::cell::RefCell::new(Perf { log: crate::perf::on(), ..Perf::default() }),
             light_here: std::cell::Cell::new(None),
             frame_view: std::cell::Cell::new(None),
-            figures_drawn: Vec::new(),
             blocks_drawn: std::cell::Cell::new((0, 0)),
             walls_cut: Default::default(),
             cover: Default::default(),

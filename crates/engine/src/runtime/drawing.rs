@@ -31,9 +31,6 @@ struct Support {
 /// ([`Support::face`]): wares on a counter rest on its top within it.
 const ON_TOP_SLACK: f32 = 2.0;
 
-/// A figure as it was drawn: the box round its pose (`render::scene3d::drawn_figure`), and whether it lay on its back.
-pub(super) type FigureDrawn = ((Vec3, Vec3), bool);
-
 /// What one step of the depth-sorted world drawing draws.
 #[derive(Clone, Copy)]
 pub(super) enum Drawn {
@@ -372,12 +369,6 @@ impl Game {
         let ts = self.ts();
         let p = vec2((tx + 0.5) * ts, (ty + 0.5) * ts);
         self.camera().world_to_screen(p) - vec2(0.0, self.deck_px(p))
-    }
-
-    /// The character's figure drawn at `at` in the game's last frame (`render::scene3d::drawn_figure`). None when nobody
-    /// was drawn there.
-    pub(super) fn figure_drawn(&self, at: Vec2) -> Option<FigureDrawn> {
-        self.figures_drawn.iter().find(|(p, _)| p.distance_squared(at) < 0.25).map(|(_, f)| *f)
     }
 
     pub fn draw(&mut self) {
@@ -776,8 +767,6 @@ impl Game {
             render::scene3d::finish(&self.assets, sky);
         }
         drop(standing);
-        // (Kept here: another game or a map view in the editor draws its own before this one's next frame.)
-        self.figures_drawn = self.loaded.entities.everyone().filter(|e| e.kind == EntityKind::Character).filter_map(|e| Some((e.body.pos, render::scene3d::drawn_figure(e.body.pos)?))).collect();
         let t = crate::perf::span("draw_overlays");
         self.cover_alpha.set(1.0);
         set_camera(&cam);
@@ -972,7 +961,7 @@ impl Game {
         let bodies: Vec<render::scene3d::Body> = watched
             .iter()
             .map(|(_, at, fallen)| {
-                let pose = self.figure_drawn(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b);
+                let pose = render::scene3d::drawn_figure(*at).filter(|(_, lying)| *fallen || *lying).map(|(b, _)| b);
                 render::scene3d::Body { pose, lift: self.deck_height(*at), ..render::scene3d::Body::standing(*at, ts * 0.6, tall) }
             })
             .collect();

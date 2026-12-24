@@ -320,7 +320,7 @@ impl Game {
         let (x, y) = self.named_entity_tile(name)?;
         let tile = self.tile_to_screen(x, y);
         let e = self.loaded.entities.iter().find(|e| e.active && e.name == name)?;
-        let drawn = self.figure_drawn(e.body.pos).map(|((lo, hi), _)| {
+        let drawn = crate::render::scene3d::drawn_figure(e.body.pos).map(|((lo, hi), _)| {
             let c = (lo + hi) / 2.0;
             [c.y, lo.y * 0.2 + hi.y * 0.8].map(|h| self.view().above(vec2(c.x, c.z), h * crate::render::iso::HEIGHT))
         });

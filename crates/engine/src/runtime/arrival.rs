@@ -405,6 +405,7 @@ impl Game {
     /// Whether the still models of the props and decorations in view are made for the scene
     /// (tests: entering a map leaves none for the first frame).
     pub fn models_ready(&self) -> bool {
+        let _in = self.put_in_place();
         let view = render::camera_view(&self.camera());
         render::scene3d::models_unprepared(self.assets.generation, &self.models_in(&self.loaded.map, view, true)).is_empty()
     }

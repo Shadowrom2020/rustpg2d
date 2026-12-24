@@ -436,7 +436,7 @@ AI agents place them with `place_objects`, `scatter` and `erase_objects` ([chapt
 
 ## Maps from older versions
 
-Maps are read when R(ust)PG 0.41.0 or later wrote them (map format 4). A map of an earlier version
+Maps are read when R(ust)PG 0.45.0 or later wrote them (map format 5). A map of an earlier version
 is refused with one message, as its project is ([Older projects](01-getting-started.md#older-projects)).
 
 ## Collision

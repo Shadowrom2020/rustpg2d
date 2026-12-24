@@ -75,7 +75,6 @@ impl Game {
 
     /// Runtime entities of the companions (entering a map; placed around the player later).
     pub(super) fn build_companions(&mut self) -> Vec<RtEntity> {
-        self.pack_members();
         let mut out = Vec::new();
         for c in &self.world.companions {
             let Some(inst) = self.placed_instance(&c.map, c.uid) else {
@@ -275,7 +274,7 @@ impl Game {
         let home = e.uid;
         let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() };
         // (What it wears and carries goes with it into its sheet.)
-        (member.sheet.equipment, member.sheet.inventory) = self.packed(e.things.clone());
+        (member.sheet.equipment, member.sheet.inventory) = e.things.clone().packed(&self.project);
         let e = &mut self.loaded.entities[i];
         e.things = Default::default();
         // (And the conditions it is in.)
@@ -283,9 +282,8 @@ impl Game {
         if let Some(m) = self.world.npc_items.get_mut(&map) {
             m.remove(&placed);
         }
-        self.world.companions.push(member);
         // Its runtime uid: by its own number, as long as it is a member.
-        self.world.number_members();
+        self.world.add_member(member);
         let runtime_uid = self.world.companions.last().map_or(COMPANION_UID_BASE, member_uid);
         make_companion(&mut self.loaded.entities[i], &map, triggers, runtime_uid);
         // (`make_companion` took the runtime uid as its placed one: a visitor's is its home map's.)
@@ -717,7 +715,7 @@ impl Game {
     /// The index in `world.companions` of the party member with the runtime uid `uid` (on this map or not).
     pub(super) fn member_of_uid(&self, uid: u32) -> Option<usize> {
         let n = uid.checked_sub(COMPANION_UID_BASE)?;
-        self.world.companions.iter().position(|c| c.number == Some(n))
+        self.world.companions.iter().position(|c| c.number == n)
     }
 
     /// The state the hero or party member `who` is played with (its class, slots, contagions…); `None` for anyone who isn't in
@@ -751,9 +749,9 @@ impl Game {
     }
 }
 
-/// The runtime uid of party member `c` (which has its number: `WorldState::number_members`).
+/// The runtime uid of party member `c` (by its number: `WorldState::add_member`).
 pub(super) fn member_uid(c: &Companion) -> u32 {
-    COMPANION_UID_BASE + c.number.unwrap_or(0)
+    COMPANION_UID_BASE + c.number
 }
 
 /// Turns a placed character's runtime entity into a companion with the runtime uid `uid`.

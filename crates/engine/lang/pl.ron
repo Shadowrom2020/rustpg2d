@@ -85,7 +85,7 @@
         "Saved \"{}\"": "Zapisano „{}”",
         "Save failed: {}": "Zapis nieudany: {}",
         "Load failed: {}": "Wczytywanie nieudane: {}",
-        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "To zostało utworzone wersją R(ust)PG sprzed 0.41.0, której ta wersja nie potrafi już odczytać.",
+        "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.": "To zostało utworzone wersją R(ust)PG sprzed 0.45.0, której ta wersja nie potrafi już odczytać.",
         "There is no saved game yet.": "Nie ma jeszcze żadnego zapisu.",
         "no saved game yet": "brak zapisu",
         "You can't save in the middle of an event.": "Nie można zapisać w trakcie zdarzenia.",
@@ -1609,5 +1609,7 @@
         "{} waits here.": "{} czeka tutaj.",
         "Shall I join you again?": "Mam znów do was dołączyć?",
         "Yes, join us.": "Tak, dołącz do nas.",
+        "Not played out by the game: for the story only.": "Gra tego nie rozgrywa: tylko dla opowieści.",
+        "Not played out by the game, for the story only:": "Gra tego nie rozgrywa, tylko dla opowieści:",
     },
 )

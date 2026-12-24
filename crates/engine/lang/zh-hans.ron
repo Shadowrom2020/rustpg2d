@@ -85,7 +85,7 @@
         "Saved \"{}\"": "已保存\"{}\"",
         "Save failed: {}": "保存失败：{}",
         "Load failed: {}": "读取失败：{}",
-        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "这是用 0.41.0 之前的 R(ust)PG 制作的，现在已无法读取。",
+        "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.": "这是用 0.45.0 之前的 R(ust)PG 制作的，现在已无法读取。",
         "There is no saved game yet.": "还没有存档。",
         "no saved game yet": "暂无存档",
         "You can't save in the middle of an event.": "事件进行中无法保存。",
@@ -1610,5 +1610,7 @@
         "{} waits here.": "{}在这里等着。",
         "Shall I join you again?": "要我再次加入你们？",
         "Yes, join us.": "是的，加入我们。",
+        "Not played out by the game: for the story only.": "游戏中不起作用：仅用于剧情。",
+        "Not played out by the game, for the story only:": "游戏中不起作用，仅用于剧情：",
     },
 )

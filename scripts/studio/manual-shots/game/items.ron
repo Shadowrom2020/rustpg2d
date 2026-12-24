@@ -1,10 +1,9 @@
 // The hero in Emberbrook's market square at ten in the morning, the intro seen (a crafted save:
 // loading it fires no Map enter triggers).
 (
-    version: 3,
+    version: 4,
     flags: ["intro_seen", "calendar_on"],
     vars: {},
-    inventory: (slots: []),
     entities: {},
     fired: [],
     current_map: "village",

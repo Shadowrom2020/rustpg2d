@@ -34,7 +34,7 @@ fn save_at(root: &Path, x: i32, y: i32) -> String {
     let slot = format!("door_{x}_{y}");
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let state = format!(
-        "(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"village\", player_pos: ({}.0, {}.0), player_facing: Up)",
+        "(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"village\", player_pos: ({}.0, {}.0), player_facing: Up)",
         x * 32 + 16,
         y * 32 + 31
     );

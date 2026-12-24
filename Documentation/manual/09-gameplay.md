@@ -212,7 +212,8 @@ round ([Time of day](#time-of-day)).
   hours** with 1 HP (SRD 5.2.1): for the hero the hours pass at once ("You come to after 3 hours."), a
   companion lies there until the world's clock reaches them. Exhaustion lowers death saves too.
   **Outside a fight** the same rules hold (since 0.42; before, 0 HP from a trap was game over at
-  once): a trap, a fall, a poison or a contagion, a script's damage that drops the hero (or a
+  once): a trap, a fall, a poison or a contagion, damage every round (a burn, a condition's; since
+  0.45, until then that was the end at once), a script's damage that drops the hero (or a
   companion) to 0 HP opens **the party's turns without foes**: the hero and the companions near take
   turns as in a fight (the turn strip and the fight's log show them, no *Fight!*, no *Combat start*
   or *Combat end* triggers), and the one down rolls its death saving throw at the start of each of
@@ -220,7 +221,8 @@ round ([Time of day](#time-of-day)).
   a healing spell, a potion), any healing (a script's `heal`) brings the hero up, and the turns end
   as soon as nobody is dying: up again, **stable** (they come to after 1d4 hours, which pass), or
   **dead**: for the hero the third failure is **game over**, as in a fight. Damage while down is a
-  failed save; massive damage kills at once. Foes that notice the party meanwhile join, and it is a
+  failed save; massive damage kills at once. (Dead at once, without saves: exhaustion's sixth level, a
+  contagion that took the whole hit point maximum, a deadly chasm.) Foes that notice the party meanwhile join, and it is a
   fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
   stable (or dead), the fight is lost: the *defeated* menu. A party member that dies is dead by the
@@ -397,8 +399,8 @@ is an ordinary SRD character from then on *(since 0.36.2;
 
 The classes follow the **SRD 5.2.1**: every class takes its **subclass at level 3**,
 every caster **prepares** its spells by its class table, and the paladin and ranger cast from
-level 1. The features the game can't play yet are named features with their text (marked *(Text.)*
-on the sheet; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
+level 1. The features the game can't play yet are named features with their text; the creator, the
+level-up window and the sheet say of each *Not played out by the game: for the story only.* (since 0.45; the list is in [The SRD 5.2.1 rules](19-srd-rules.md#classes)).
 
 - **Starting**: the class's saving throws and armor, weapon and tool proficiencies, the skills
   picked in the creator and its starting equipment (the SRD's option A, mapped to the library's
@@ -1093,7 +1095,7 @@ a day (up to 20 hit points, only what is missing, and Heroic Inspiration) and st
 
 ### Projects of earlier versions
 
-A project made before 0.41.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's
+A project made before 0.45.0 (among them those of 0.27 and older, with a skill tree instead of the SRD's
 proficiencies) is refused with one message ([Older projects](01-getting-started.md#older-projects)), and so is a
 save game of such a version: the game says so instead of loading it.
 

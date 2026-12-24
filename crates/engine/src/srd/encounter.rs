@@ -7,9 +7,6 @@ use serde::{Deserialize, Serialize};
 
 /// How an encounter's group is made: the listed monsters, or a group picked from them within the
 /// party's XP budget for one of the SRD 5.2.1's three encounter difficulties.
-///
-/// Before 0.42 the levels were Easy, Medium, Hard and Deadly with a budget of the engine's own; a
-/// file naming them is read as Low (Easy, Medium), Moderate (Hard) and High (Deadly).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Difficulty {
@@ -17,13 +14,10 @@ pub enum Difficulty {
     #[default]
     Fixed,
     /// Low: one or two scary moments, but the party should win without losses (some healing may be needed).
-    #[serde(alias = "Easy", alias = "Medium")]
     Low,
     /// Moderate: without healing and other resources it could go badly; a weaker hero may be taken out.
-    #[serde(alias = "Hard")]
     Moderate,
     /// High: could be lethal for one or more of the party; it takes good tactics and some luck.
-    #[serde(alias = "Deadly")]
     High,
 }
 
@@ -346,14 +340,6 @@ mod tests {
         // seven spiders and a rat.
         assert_eq!(scale_counts(&[(50, 1), (25, 2)], 400, 8), vec![3, 5]);
         assert_eq!((group_cap(1), group_cap(4), group_cap(6)), (8, 8, 12));
-    }
-
-    #[test]
-    fn the_old_levels_are_read_as_the_new() {
-        for (old, new) in [("Easy", Difficulty::Low), ("Medium", Difficulty::Low), ("Hard", Difficulty::Moderate), ("Deadly", Difficulty::High), ("Fixed", Difficulty::Fixed), ("Moderate", Difficulty::Moderate)] {
-            assert_eq!(ron::from_str::<Difficulty>(old).unwrap(), new, "{old}");
-        }
-        assert_eq!(ron::to_string(&Difficulty::High).unwrap(), "High");
     }
 
     #[test]

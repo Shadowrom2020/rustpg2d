@@ -101,6 +101,8 @@ pub(super) struct Blow {
     pub attacker: Option<Vec2>,
     /// Its damage type (resistances; `None` = untyped).
     pub damage_type: Option<crate::srd::DamageType>,
+    /// Ongoing damage (a poison's, a burn's round), no hit: never critical, and whoever takes it goes on walking.
+    pub ongoing: bool,
 }
 
 impl Projectile {
@@ -619,11 +621,11 @@ impl Game {
         let ts = self.ts();
         // Its damage type against its stat block's resistances (immune: nothing), and a helpless
         // target (paralyzed, unconscious) takes a critical hit.
-        let defenses = self.stat_block(&self.loaded.entities[i]).map(|s| s.defenses()).unwrap_or_default();
+        let defenses = self.fight_defenses(Who::of(uid));
         let e = &self.loaded.entities[i];
         let mut blow = blow;
         let mut dmg = dmg;
-        if !self.effects_of(e).is_empty() && crate::srd::conditions::rules(self.effects_of(e)).hits_crit && !blow.crit {
+        if !blow.ongoing && !self.effects_of(e).is_empty() && crate::srd::conditions::rules(self.effects_of(e)).hits_crit && !blow.crit {
             dmg *= 2;
             blow.crit = true;
         }
@@ -660,7 +662,9 @@ impl Game {
             e.bar_lag = before.max(0) as f32 / e.max_hp as f32;
         }
         e.bar = super::juice::BAR_TIME;
-        e.body.move_target = None;
+        if !blow.ongoing {
+            e.body.move_target = None;
+        }
         let kind = if e.companion.is_some() {
             NumberKind::Hurt
         } else if blow.crit {
@@ -676,10 +680,20 @@ impl Game {
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
-        if killed && self.loaded.entities[i].companion.is_some() {
+        let who = Who::of(uid);
+        if killed && self.loaded.entities[i].companion.is_some() && self.loaded.entities[i].summon.is_some() {
+            // (A summoned creature of the party vanishes at 0 HP, as in a fight.)
+            self.unsummon(i);
+        } else if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
+            // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
+            self.loaded.entities[i].hp = 1;
+        } else if killed && self.loaded.entities[i].companion.is_some() {
+            // (Its Wild Shape ends at 0 HP: it falls as itself.)
+            if self.member_shape(who).is_some() {
+                self.revert_member(uid);
+            }
             // (A companion: unconscious and its death saves, as in a fight; massive damage kills it.)
             let max = self.loaded.entities[i].max_hp;
-            let who = Who::of(uid);
             if crate::srd::combat::massive_damage(before, hit, max) {
                 self.loaded.entities[i].hp = 0;
                 self.member_dies(i, true);
@@ -883,7 +897,7 @@ impl Game {
             self.combat_damage(Who::HERO, dmg, damage_type, false, None);
             return;
         }
-        let mut taken = self.player_defenses().apply(dmg, damage_type);
+        let mut taken = self.fight_defenses(Who::HERO).apply(dmg, damage_type);
         if taken <= 0 {
             return;
         }

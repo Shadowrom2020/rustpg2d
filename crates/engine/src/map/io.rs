@@ -1,39 +1,50 @@
-//! Binary map format, version 4 (R(ust)PG 0.41.0; the layout of version 3, painted maps of
-//! 0.21, unchanged): `MAGIC | version (u32 LE) |
-//! lz4(postcard(Core3))`, where `Core3` holds the painted ground (`materials`, `ground`), the
-//! decorations (`decor_defs`, `decor`) and the collision in compact binary form, and everything
-//! else (entities, zones, links, triggers, properties) as a RON string ([`Meta`]). RON is
-//! self-describing, so new optional fields can be added to [`Meta`] without breaking existing maps.
+//! Binary map format, version 5 (R(ust)PG 0.45.0): `MAGIC | version (u32 LE) | lz4(postcard(Core))`,
+//! where [`Core`] holds the painted ground (`materials`, `ground`), the decorations (`decor_defs`,
+//! `decor`) and the collision in compact binary form, and everything else (entities, zones, links,
+//! triggers, properties) as a RON string ([`Meta`]). RON is self-describing, so new optional fields
+//! can be added to [`Meta`] without breaking existing maps. The binary part is read by position: a
+//! new field changes the format's version, or goes into the `spare` bytes each decoration and each
+//! chunk of the ground has for it (empty now; a version that doesn't know them says so and leaves
+//! them out).
 //!
-//! Older versions (maps written before 0.41.0) are refused with `project::MADE_BEFORE_041`.
+//! Older versions (maps written before 0.45.0, which began with `R2DMAP`) are refused with
+//! `project::MADE_BEFORE_045`.
 
 use anyhow::{bail, Context, Result};
+use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::path::Path;
 
 use super::{EdgeLinks, Map, Zone, MAX_MAP_SIZE};
 use crate::entity::EntityInstance;
 use crate::events::Trigger;
 
-const MAGIC: &[u8; 6] = b"R2DMAP";
-pub const FORMAT_VERSION: u32 = 4;
+const MAGIC: &[u8; 6] = b"RPGMAP";
+/// What maps began with until 0.45.0 (versions 1 to 4): only to say what such a file is.
+const OLD_MAGIC: &[u8; 6] = b"R2DMAP";
+pub const FORMAT_VERSION: u32 = 5;
 
-#[derive(Serialize)]
-struct CoreRef<'a> {
-    name: &'a str,
+/// The binary part of a map file (postcard: fields by position).
+#[derive(Serialize, Deserialize)]
+struct Core<'a> {
+    name: Cow<'a, str>,
     width: u32,
     height: u32,
-    collision: &'a [u8],
-    meta: String,
-    materials: &'a [String],
-    ground: &'a crate::ground::Ground,
-    decor_defs: &'a [String],
+    #[serde(borrow)]
+    collision: Cow<'a, [u8]>,
+    meta: Cow<'a, str>,
+    materials: Cow<'a, [String]>,
+    ground: Cow<'a, crate::ground::Ground>,
+    /// Room for what a later version keeps of each chunk of the ground, in the ground's order
+    /// (chunks beyond the list have nothing).
+    ground_spare: Vec<Vec<u8>>,
+    decor_defs: Cow<'a, [String]>,
     decor: Vec<FileDecor>,
 }
 
-/// A decoration as the binary part of a map file holds it (the layout of version 3, frozen):
-/// [`crate::decor::Decor`] without its angle, which goes into [`Meta::decor_angles`].
-#[derive(Clone, Copy, Serialize, Deserialize)]
+/// A decoration as a map file holds it.
+#[derive(Clone, Serialize, Deserialize)]
 struct FileDecor {
     def: u16,
     x: i32,
@@ -41,31 +52,19 @@ struct FileDecor {
     flip: bool,
     state: u8,
     layer: crate::decor::DecorLayer,
+    angle: i16,
+    /// Room for what a later version keeps of a decoration.
+    spare: Vec<u8>,
 }
 
 impl FileDecor {
     fn of(d: &crate::decor::Decor) -> FileDecor {
-        FileDecor { def: d.def, x: d.x, y: d.y, flip: d.flip, state: d.state, layer: d.layer }
+        FileDecor { def: d.def, x: d.x, y: d.y, flip: d.flip, state: d.state, layer: d.layer, angle: d.angle, spare: Vec::new() }
     }
 
-    fn decor(self) -> crate::decor::Decor {
-        crate::decor::Decor { def: self.def, x: self.x, y: self.y, flip: self.flip, state: self.state, layer: self.layer, angle: 0 }
+    fn decor(&self) -> crate::decor::Decor {
+        crate::decor::Decor { def: self.def, x: self.x, y: self.y, flip: self.flip, state: self.state, layer: self.layer, angle: self.angle }
     }
-}
-
-/// The painted ground and decorations (postcard: fields by position; the layout of version 3,
-/// frozen).
-#[derive(Deserialize)]
-struct Core3 {
-    name: String,
-    width: u32,
-    height: u32,
-    collision: Vec<u8>,
-    meta: String,
-    materials: Vec<String>,
-    ground: crate::ground::Ground,
-    decor_defs: Vec<String>,
-    decor: Vec<FileDecor>,
 }
 
 /// Everything on a map that isn't tile data: the RON part of a map file, and (as
@@ -92,11 +91,6 @@ pub struct Meta {
     /// The map's battle music: None = the project's, `""` = none.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub battle_music: Option<String>,
-    /// The decorations turned by an angle (0.42, [`crate::decor::Decor::angle`]): their place in
-    /// the file's list of decorations and the angle. Only in a map file (written by [`encode`],
-    /// read by [`decode`]); empty in the editor's snapshots of a map's objects.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub decor_angles: Vec<(u32, i16)>,
     /// The map's wind (0.42); the default breeze isn't written.
     #[serde(skip_serializing_if = "crate::map::Wind::is_default")]
     pub wind: crate::map::Wind,
@@ -121,7 +115,6 @@ impl Meta {
             weather: map.weather,
             parallax: map.parallax.clone(),
             battle_music: map.battle_music.clone(),
-            decor_angles: Vec::new(),
             wind: map.wind,
             water_ways: map.water_ways.clone(),
         }
@@ -161,90 +154,90 @@ impl Default for Meta {
             weather: Default::default(),
             parallax: Vec::new(),
             battle_music: None,
-            decor_angles: Vec::new(),
             wind: Default::default(),
             water_ways: Vec::new(),
         }
     }
 }
 
-/// `Meta` with its objects kept as text: read when `Meta` itself fails, so one entity, zone or
-/// trigger that can't be read (a hand edit, a newer version's variant) costs only itself.
-#[derive(Deserialize)]
-#[serde(default)]
-struct MetaLenient {
-    entities: Vec<Box<ron::value::RawValue>>,
-    zones: Vec<Box<ron::value::RawValue>>,
-    edges: EdgeLinks,
-    triggers: Vec<Box<ron::value::RawValue>>,
-    next_uid: u32,
-    background: [u8; 3],
-    music: String,
-    lighting: crate::map::MapLighting,
-    fog: bool,
-    weather: crate::map::Weather,
-    parallax: Vec<crate::map::ParallaxLayer>,
-    battle_music: Option<String>,
-    decor_angles: Vec<(u32, i16)>,
-    wind: crate::map::Wind,
-    water_ways: Vec<crate::map::WaterWay>,
-}
-
-impl Default for MetaLenient {
-    fn default() -> Self {
-        let d = Meta::default();
-        MetaLenient { entities: vec![], zones: vec![], edges: d.edges, triggers: vec![], next_uid: d.next_uid, background: d.background, music: d.music, lighting: d.lighting, fog: d.fog, weather: d.weather, parallax: d.parallax, battle_music: None, decor_angles: Vec::new(), wind: d.wind, water_ways: Vec::new() }
-    }
-}
-
-/// The map's objects: all of them, or (when one can't be read) all the others, each left-out
-/// one reported through `warn`.
+/// The map's objects: all of them, or (when one can't be read: a hand edit, a newer version's
+/// variant) all the others, each left-out one reported through `warn`.
 fn parse_meta(text: &str, warn: &mut dyn FnMut(String)) -> Result<Meta> {
     let whole = match ron::from_str::<Meta>(text) {
         Ok(m) => return Ok(m),
         Err(e) => e,
     };
-    let l: MetaLenient = ron::from_str(text).with_context(|| format!("parsing map objects: {whole}"))?;
-    let mut m = Meta { entities: vec![], zones: vec![], edges: l.edges, triggers: vec![], next_uid: l.next_uid, background: l.background, music: l.music, lighting: l.lighting, fog: l.fog, weather: l.weather, parallax: l.parallax, battle_music: l.battle_music, decor_angles: l.decor_angles, wind: l.wind, water_ways: l.water_ways };
+    // The objects as they are written (what else the text holds is passed over): those that can't
+    // be read are cut out of the text, and the rest is read as it stands.
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Written<'a> {
+        #[serde(borrow)]
+        entities: Vec<&'a RawValue>,
+        #[serde(borrow)]
+        zones: Vec<&'a RawValue>,
+        #[serde(borrow)]
+        triggers: Vec<&'a RawValue>,
+    }
     use crate::project::field_hint;
-    for (i, raw) in l.entities.iter().enumerate() {
-        match raw.into_rust::<EntityInstance>() {
-            Ok(e) => m.entities.push(e),
-            Err(e) => warn(format!("entity {} ({}, {}) can't be read and is left out: {e}", i + 1, field_hint(raw.get_ron(), "uid"), field_hint(raw.get_ron(), "def"))),
+    let w: Written = ron::from_str(text).with_context(|| format!("parsing map objects: {whole}"))?;
+    let mut bad: Vec<&str> = Vec::new();
+    for (i, raw) in w.entities.iter().map(|r| r.get_ron()).enumerate() {
+        if let Err(e) = ron::from_str::<EntityInstance>(raw) {
+            warn(format!("entity {} ({}, {}) can't be read and is left out: {e}", i + 1, field_hint(raw, "uid"), field_hint(raw, "def")));
+            bad.push(raw);
         }
     }
-    for (i, raw) in l.zones.iter().enumerate() {
-        match raw.into_rust::<Zone>() {
-            Ok(z) => m.zones.push(z),
-            Err(e) => warn(format!("zone {} ({}) can't be read and is left out: {e}", i + 1, field_hint(raw.get_ron(), "name"))),
+    for (i, raw) in w.zones.iter().map(|r| r.get_ron()).enumerate() {
+        if let Err(e) = ron::from_str::<Zone>(raw) {
+            warn(format!("zone {} ({}) can't be read and is left out: {e}", i + 1, field_hint(raw, "name")));
+            bad.push(raw);
         }
     }
-    for (i, raw) in l.triggers.iter().enumerate() {
-        match raw.into_rust::<Trigger>() {
-            Ok(t) => m.triggers.push(t),
-            Err(e) => warn(format!("map trigger {} can't be read and is left out: {e}", i + 1)),
+    for (i, raw) in w.triggers.iter().map(|r| r.get_ron()).enumerate() {
+        if let Err(e) = ron::from_str::<Trigger>(raw) {
+            warn(format!("map trigger {} can't be read and is left out: {e}", i + 1));
+            bad.push(raw);
         }
     }
-    Ok(m)
+    ron::from_str(&without(text, bad)).with_context(|| format!("parsing map objects: {whole}"))
+}
+
+/// `text` without `parts` (pieces of it, entries of its lists), each with the comma after it.
+fn without(text: &str, mut parts: Vec<&str>) -> String {
+    parts.sort_by_key(|p| p.as_ptr() as usize);
+    let (mut out, mut rest) = (String::with_capacity(text.len()), text);
+    for p in parts {
+        // (Where the piece begins in what is left: both are parts of the same string.)
+        let at = p.as_ptr() as usize - rest.as_ptr() as usize;
+        out.push_str(&rest[..at]);
+        let after = &rest[at + p.len()..];
+        rest = after.trim_start().strip_prefix(',').unwrap_or(after);
+    }
+    out + rest
 }
 
 pub fn encode(map: &Map) -> Result<Vec<u8>> {
     let mut map = map.clone();
     map.compact();
-    let mut meta = Meta::of(&map);
-    meta.decor_angles = map.decor.iter().enumerate().filter(|(_, d)| d.angle != 0).map(|(i, d)| (i as u32, d.angle)).collect();
-    let core = CoreRef {
-        name: &map.name,
+    let core = Core {
+        name: Cow::Borrowed(&map.name),
         width: map.width,
         height: map.height,
-        collision: &map.collision,
-        meta: ron::to_string(&meta).context("serializing map objects")?,
-        materials: &map.materials,
-        ground: &map.ground,
-        decor_defs: &map.decor_defs,
+        collision: Cow::Borrowed(&map.collision),
+        meta: ron::to_string(&Meta::of(&map)).context("serializing map objects")?.into(),
+        materials: Cow::Borrowed(&map.materials),
+        ground: Cow::Borrowed(&map.ground),
+        ground_spare: Vec::new(),
+        decor_defs: Cow::Borrowed(&map.decor_defs),
         decor: map.decor.iter().map(FileDecor::of).collect(),
     };
-    let raw = postcard::to_stdvec(&core).context("serializing map")?;
+    file_of(&core)
+}
+
+/// The bytes of a map file with `core` in it.
+fn file_of(core: &Core) -> Result<Vec<u8>> {
+    let raw = postcard::to_stdvec(core).context("serializing map")?;
     let mut out = Vec::with_capacity(raw.len() / 4 + 16);
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
@@ -269,13 +262,16 @@ pub fn decode_with(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<Map> {
 
 /// The map, and its objects and settings as the file writes them ([`Meta`] in RON).
 fn decode_parts(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<(Map, String)> {
+    if bytes.starts_with(OLD_MAGIC) {
+        bail!(crate::project::MADE_BEFORE_045);
+    }
     if bytes.len() < 14 || &bytes[..6] != MAGIC {
         bail!("not an R(ust)PG map file");
     }
     let version = u32::from_le_bytes(bytes[6..10].try_into().unwrap());
     match version {
         FORMAT_VERSION => {}
-        v if v < FORMAT_VERSION => bail!(crate::project::MADE_BEFORE_041),
+        v if v < FORMAT_VERSION => bail!(crate::project::MADE_BEFORE_045),
         v => bail!("unsupported map format version {v} (newest supported: {FORMAT_VERSION})"),
     }
     let claimed = u32::from_le_bytes(bytes[10..14].try_into().unwrap());
@@ -283,23 +279,21 @@ fn decode_parts(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<(Map, Stri
         bail!("corrupt map: {claimed} bytes of tile data claimed");
     }
     let raw = lz4_flex::decompress_size_prepended(&bytes[10..]).context("decompressing map")?;
-    let c: Core3 = postcard::from_bytes(&raw).context("deserializing map")?;
+    let c: Core = postcard::from_bytes(&raw).context("deserializing map")?;
     let meta = parse_meta(&c.meta, warn)?;
-    let mut decor: Vec<crate::decor::Decor> = c.decor.into_iter().map(FileDecor::decor).collect();
-    for &(i, angle) in &meta.decor_angles {
-        if let Some(d) = decor.get_mut(i as usize) {
-            d.angle = angle;
-        }
+    let newer = c.decor.iter().filter(|d| !d.spare.is_empty()).count() + c.ground_spare.iter().filter(|s| !s.is_empty()).count();
+    if newer > 0 {
+        warn(format!("{newer} decorations or pieces of ground hold something of a newer version of R(ust)PG, which is left out"));
     }
     let map = Map {
-        name: c.name,
+        name: c.name.into_owned(),
         width: c.width,
         height: c.height,
-        materials: c.materials,
-        ground: c.ground,
-        decor_defs: c.decor_defs,
-        decor,
-        collision: c.collision,
+        materials: c.materials.into_owned(),
+        ground: c.ground.into_owned(),
+        decor_defs: c.decor_defs.into_owned(),
+        decor: c.decor.iter().map(FileDecor::decor).collect(),
+        collision: c.collision.into_owned(),
         entities: meta.entities,
         zones: meta.zones,
         edges: meta.edges,
@@ -330,7 +324,7 @@ fn decode_parts(bytes: &[u8], warn: &mut dyn FnMut(String)) -> Result<(Map, Stri
     if map.decor.iter().any(|d| d.def as usize >= map.decor_defs.len()) {
         bail!("corrupt map: a decoration without its prop");
     }
-    Ok((map, c.meta))
+    Ok((map, c.meta.into_owned()))
 }
 
 pub fn save(map: &Map, path: &Path) -> Result<()> {
@@ -363,20 +357,42 @@ mod tests {
     use crate::entity::EntityKind;
     use crate::map::CollisionOverride;
 
-    /// Maps of the formats before 0.41.0 (1 and 2: tile maps; 3: the same layout as now) are
-    /// refused with the one message; a newer one says so.
+    /// Maps of before 0.45.0 (they began with `R2DMAP`), and a lower number under the present name,
+    /// are refused with the one message; a newer one says so.
     #[test]
-    fn maps_of_before_0_41_are_refused() {
+    fn maps_of_before_0_45_are_refused() {
         let good = encode(&Map::new("m", 8, 8)).unwrap();
-        assert_eq!(u32::from_le_bytes(good[6..10].try_into().unwrap()), FORMAT_VERSION);
-        for v in [1u32, 2, 3] {
-            let mut old = good.clone();
-            old[6..10].copy_from_slice(&v.to_le_bytes());
-            assert_eq!(decode(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+        assert_eq!((&good[..6], u32::from_le_bytes(good[6..10].try_into().unwrap())), (MAGIC.as_slice(), FORMAT_VERSION));
+        for v in [1u32, 2, 3, 4] {
+            for magic in [OLD_MAGIC, MAGIC] {
+                let mut old = good.clone();
+                old[..6].copy_from_slice(magic);
+                old[6..10].copy_from_slice(&v.to_le_bytes());
+                assert_eq!(decode(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
+            }
         }
         let mut newer = good.clone();
         newer[6..10].copy_from_slice(&(FORMAT_VERSION + 1).to_le_bytes());
         assert!(decode(&newer).unwrap_err().to_string().contains("newest supported"));
+    }
+
+    /// What a later version keeps in the spare bytes of a decoration or a chunk is left out with a
+    /// word; the map loads.
+    #[test]
+    fn spare_bytes_are_passed_over_and_said() {
+        let mut m = Map::new("m", 8, 8);
+        let oak = m.decor_slot("oak");
+        let d = crate::decor::Decor { def: oak, x: 100, y: 120, flip: false, state: 0, layer: Default::default(), angle: 12 };
+        m.decor.push(d);
+        let raw = lz4_flex::decompress_size_prepended(&encode(&m).unwrap()[10..]).unwrap();
+        let mut core: Core = postcard::from_bytes(&raw).unwrap();
+        core.decor[0].spare = vec![1, 2, 3];
+        core.ground_spare = vec![vec![], vec![9]];
+        let mut said = Vec::new();
+        let back = decode_with(&file_of(&core).unwrap(), &mut |w| said.push(w)).unwrap();
+        assert_eq!(back.decor, [d]);
+        assert!(said.len() == 1 && said[0].starts_with("2 decorations or pieces of ground"), "{said:?}");
+        decode_with(&encode(&m).unwrap(), &mut |w| panic!("{w}")).unwrap();
     }
 
     #[test]
@@ -459,20 +475,33 @@ mod tests {
         m.entities.push(EntityInstance::new(uid, EntityKind::Prop, "chest", 1.0, 2.0));
         let uid = m.alloc_uid();
         m.entities.push(EntityInstance::new(uid, EntityKind::Character, "guard", 3.0, 4.0));
-        let core: Core3 = postcard::from_bytes(&lz4_flex::decompress_size_prepended(&encode(&m).unwrap()[10..]).unwrap()).unwrap();
-        let broken = core.meta.replace("kind:Character", "kind:Dragon");
-        assert_ne!(broken, core.meta);
+        m.fog = true;
+        let text = ron::to_string(&Meta::of(&m)).unwrap();
+        let broken = text.replace("kind:Character", "kind:Dragon");
+        assert_ne!(broken, text);
         let mut warnings = Vec::new();
         let meta = parse_meta(&broken, &mut |w| warnings.push(w)).unwrap();
         assert_eq!(meta.entities.iter().map(|e| e.def.as_str()).collect::<Vec<_>>(), ["chest"]);
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].starts_with("entity 2 (uid 2, def \"guard\") can't be read"), "{}", warnings[0]);
-        assert_eq!(meta.next_uid, m.next_uid);
+        assert_eq!((meta.next_uid, meta.fog), (m.next_uid, true), "the settings are read whole");
         // Healthy objects parse in one go.
-        parse_meta(&core.meta, &mut |_| panic!("healthy")).unwrap();
+        parse_meta(&text, &mut |_| panic!("healthy")).unwrap();
+        // The first, a middle one and the last of a list, and one of each list, written over several lines.
+        let uid = m.alloc_uid();
+        m.entities.push(EntityInstance::new(uid, EntityKind::Item, "apple", 1.0, 2.0));
+        let uid = m.alloc_uid();
+        m.zones.push(Zone { uid, name: "den (north)".into(), x: 2, y: 3, w: 4, h: 3, kind: crate::map::ZoneKind::Trigger, triggers: vec![], loot: None, shape: Default::default() });
+        let text = crate::project::ron_text(&Meta::of(&m)).unwrap();
+        for (gone, left) in [("Prop", ["guard", "apple"]), ("Character", ["chest", "apple"]), ("Item", ["chest", "guard"])] {
+            let mut said = Vec::new();
+            let got = parse_meta(&text.replace(&format!("kind: {gone}"), "kind: Dragon").replace("kind: Trigger", "kind: Dragon"), &mut |w| said.push(w)).unwrap();
+            assert_eq!(got.entities.iter().map(|e| e.def.as_str()).collect::<Vec<_>>(), left, "{gone}");
+            assert!(got.zones.is_empty() && got.fog && said.len() == 2 && said[1].contains("name \"den (north"), "{said:?}");
+        }
     }
 
-    /// Version 3 keeps the painted ground.
+    /// The painted ground round trips.
     #[test]
     fn painted_ground_round_trips() {
         let mut m = Map::new("g", 50, 40);
@@ -508,18 +537,14 @@ mod tests {
         assert_eq!((back.decor_defs[back.decor[1].def as usize].as_str(), back.decor[1].x, back.decor[1].layer, back.decor[1].state), ("rock", -5, DecorLayer::Above, 1));
         assert!(back.decor[0].flip);
         // A decoration whose prop slot doesn't exist: a corrupt file.
-        let mut bad = m.clone();
-        bad.decor.push(Decor { def: 9, x: 0, y: 0, flip: false, state: 0, layer: DecorLayer::Flat, angle: 0 });
-        let core = CoreRef { name: "d", width: 30, height: 20, collision: &bad.collision, meta: ron::to_string(&Meta::of(&bad)).unwrap(), materials: &[], ground: &bad.ground, decor_defs: &bad.decor_defs, decor: bad.decor.iter().map(FileDecor::of).collect() };
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
-        bytes.extend_from_slice(&lz4_flex::compress_prepend_size(&postcard::to_stdvec(&core).unwrap()));
-        assert!(decode(&bytes).is_err());
+        let raw = lz4_flex::decompress_size_prepended(&encode(&m).unwrap()[10..]).unwrap();
+        let mut core: Core = postcard::from_bytes(&raw).unwrap();
+        core.decor[0].def = 9;
+        assert!(decode(&file_of(&core).unwrap()).unwrap_err().to_string().contains("a decoration without its prop"));
     }
 
     /// Angles beyond quarter turns (props placed freely, 0.42) survive the file: a decoration's in
-    /// the RON part beside its frozen binary record, a placed thing's on its own entry; a map
-    /// without angles writes none, and its quarter turns read back as they were.
+    /// its record, a placed thing's on its own entry; quarter turns read back as they were.
     #[test]
     fn free_angles_round_trip() {
         use crate::decor::{Decor, DecorLayer};
@@ -531,7 +556,6 @@ mod tests {
         let plain = encode(&m).unwrap();
         let back = decode(&plain).unwrap();
         assert_eq!((back.decor[0].turn(), back.decor[0].angle, back.decor[0].x), (2, 0, 101), "a quarter turn alone, as before");
-        assert!(!ron::to_string(&Meta::of(&back)).unwrap().contains("decor_angles"));
         let mut d2 = d;
         d2.set_degrees(-30);
         m.decor.push(d2);

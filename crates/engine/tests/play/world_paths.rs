@@ -297,7 +297,7 @@ fn the_boat_refuses_too_many_and_too_heavy_a_load() {
     // The hero and three companions: one too many for its three seats. (Counted from the party's
     // list, as recruiting writes it.)
     for (k, name) in ["Ada", "Bran", "Cole"].iter().enumerate() {
-        game.world.companions.push(Companion { map: "village".into(), uid: 900_000 + k as u32, name: name.to_string(), ..Default::default() });
+        game.world.add_member(Companion { map: "village".into(), uid: 900_000 + k as u32, name: name.to_string(), ..Default::default() });
     }
     pick(&mut game, "harbour", "own:rowing_boat");
     assert!(said(&game, "travel").contains("closed=\"Too many for Rowing boat.\""), "{}", said(&game, "travel"));
@@ -514,7 +514,7 @@ fn travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare() 
     game.run_script("paths_boat");
     assert!(until(&mut game, 30, |g| said(g, "vehicles") == format!("rowing_boat@{WORLD}/village")), "{}", said(&game, "vehicles"));
     for (k, name) in ["Ada", "Bran", "Cole"].iter().enumerate() {
-        game.world.companions.push(Companion { map: "village".into(), uid: 900_000 + k as u32, name: name.to_string(), ..Default::default() });
+        game.world.add_member(Companion { map: "village".into(), uid: 900_000 + k as u32, name: name.to_string(), ..Default::default() });
     }
     game.run_script("paths_row");
     frames(&mut game, 5);

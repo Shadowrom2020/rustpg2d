@@ -84,7 +84,7 @@
         "Saved \"{}\"": "\"{}\" sauvegardé",
         "Save failed: {}": "Échec de la sauvegarde : {}",
         "Load failed: {}": "Échec du chargement : {}",
-        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "Ceci a été créé avec une version de R(ust)PG antérieure à 0.41.0, que cette version ne peut plus lire.",
+        "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.": "Ceci a été créé avec une version de R(ust)PG antérieure à 0.45.0, que cette version ne peut plus lire.",
         "There is no saved game yet.": "Il n'y a encore aucune sauvegarde.",
         "no saved game yet": "aucune sauvegarde",
         "You can't save in the middle of an event.": "Impossible de sauvegarder pendant un événement.",
@@ -1608,5 +1608,7 @@
         "{} waits here.": "{} attend ici.",
         "Shall I join you again?": "Je vous rejoins de nouveau ?",
         "Yes, join us.": "Oui, rejoins-nous.",
+        "Not played out by the game: for the story only.": "Non géré par le jeu : seulement pour l'histoire.",
+        "Not played out by the game, for the story only:": "Non géré par le jeu, seulement pour l'histoire :",
     },
 )

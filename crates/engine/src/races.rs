@@ -34,6 +34,10 @@ pub struct RaceTrait {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Only told: the game doesn't play it out. The player's windows say so before its description (the character
+    /// creator, the character sheet).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
     /// What it does (the class features' vocabulary: Lucky, Brave's advantage, Breath Weapon as
     /// an action with its resource…); empty = its text only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

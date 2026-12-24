@@ -2102,7 +2102,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let (w, h) = (screen_width().round().max(1.0) as u32, screen_height().round().max(1.0) as u32);
         // What stands drawn mirrored through the water's plane, half the screen's size, without
         // lamps and shadows (what is under the water left out: `mirror_cut`), for the water to read.
-        if mirrored {
+        if mirrored && !gfx::unseen() {
             let _t = crate::perf::span("water_mirror");
             if st.mirror.is_none() {
                 st.mirror = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the water's reflections: {e}")).ok();
@@ -2145,7 +2145,15 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         let views: Vec<gfx::scene::ShadowView> = view_bytes.iter().enumerate().map(|(k, b)| gfx::scene::ShadowView { globals: b, viewport: [k as f32 * half, 0.0, half, half] }).collect();
         let frame = SceneFrame { width: w, height: h, smoothing: opts.smoothing, shadow_size: if shadows || lit_inside { opts.shadow_size } else { 0 }, shadow_redraw: redraw, shadow_views: &views, globals: &globals.bytes(), instances: &instances, bones: &bones, draws: &draws, extras: &extra_refs };
         let spot = (gfx::scene::made_on_the_spot(), crate::sys::now_secs());
-        let pictures = st.scene.draw(&frame);
+        // (A frame nobody sees, `gfx::set_unseen`: everything counted and collected as ever, no work for the card; the
+        // outline's shape stands for itself, the shadow map is drawn again in the next frame seen.)
+        let pictures = if gfx::unseen() {
+            st.shadow_keys = None;
+            let outline = draws.iter().any(|d| d.kind.outlines()).then(|| st.nothing.clone());
+            gfx::scene::ScenePictures { picture: st.nothing.clone(), marks: None, glow: None, outline, shadow_drawn: false }
+        } else {
+            st.scene.draw(&frame)
+        };
         on_the_spot("main", spot);
         stats.shadow_drawn = pictures.shadow_drawn;
         st.shadow_draws += pictures.shadow_drawn as u64;

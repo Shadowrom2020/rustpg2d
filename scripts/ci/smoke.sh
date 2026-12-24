@@ -103,7 +103,7 @@ line=$(game "wait 1; press f9; waitmap village 90; wait 1; status; keydown right
 expect "a save game loads" "$(status 1)" "map=village" "fixture_flag" '"potion": 2'
 expect "a map change with its autosave" "$(status 2)" "map=forest" "autosave=saved"
 if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
-if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-current.ron" ] && grep -q "version: 3" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
+if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-current.ron" ] && grep -q "version: 4" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
 
 # A turn-based fight: the giant rat asleep north of Whisperwood's path (10,15) notices the hero beside it and one starts; the AI plays the
 # enemy's turn (without pauses) until it is the player's turn again, and the player's attack is a roll.

@@ -372,6 +372,11 @@ impl Game {
     }
 
     pub fn draw(&mut self) {
+        // (A frame nobody would see (`gfx::set_unseen`, the play tests) is one when a save's thumbnail or a photo is
+        // taken of it.)
+        if self.thumb_request.is_some() || self.photo_taken_now() {
+            gfx::set_unseen(false);
+        }
         // The world is drawn in the screen's own points (its passes' pictures at the screen's
         // resolution), the HUD and the windows after it at the interface's size.
         set_ui_scale(1.0);

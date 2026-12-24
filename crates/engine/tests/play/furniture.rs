@@ -6,7 +6,6 @@
 use std::path::Path;
 
 use rustpg_engine::entity::{EntityKind, Facing};
-use rustpg_engine::gfx;
 use rustpg_engine::gfx::prelude::*;
 use rustpg_engine::project::Project;
 use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
@@ -32,7 +31,7 @@ fn press(game: &mut Game, key: KeyCode) {
 
 /// The screen's pixels inside `r` (screen pixels), top row first.
 fn crop(r: Rect) -> Vec<u8> {
-    let shot = gfx::texture::get_screen_data();
+    let shot = crate::common::picture();
     let (w, h) = (shot.width as i32, shot.height as i32);
     let mut out = Vec::new();
     for y in r.y as i32..(r.y + r.h) as i32 {
@@ -51,7 +50,7 @@ fn crop(r: Rect) -> Vec<u8> {
 fn below_the_bed(root: &Path, map: &str, feet: Vec2) -> Game {
     let save = root.join("saves/bed_test.ron");
     std::fs::create_dir_all(save.parent().unwrap()).unwrap();
-    let state = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}, {}), player_facing: Up)", feet.x, feet.y + 64.0);
+    let state = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({}, {}), player_facing: Up)", feet.x, feet.y + 64.0);
     std::fs::write(&save, state).unwrap();
     let start = StartOptions { load: Some(save), title: false, ..Default::default() };
     let mut game = Game::new(Project::load(root).expect("the example loads"), start).expect("the game starts");
@@ -95,7 +94,7 @@ fn lie_down(root: &Path, map: &str, uid: u32, feet: Vec2, invisible: bool) -> (G
     // (`RUSTPG_FURNITURE_SHOT=DIR` keeps the screen: `bed.png`, `bed-invisible.png`.)
     if let Some(dir) = std::env::var_os("RUSTPG_FURNITURE_SHOT") {
         let name = if invisible { "bed-invisible.png" } else { "bed.png" };
-        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+        crate::common::picture().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
     (game, pixels)
 }
@@ -105,6 +104,8 @@ fn a_turned_bed_is_lain_on_along_it_and_its_sleeper_keeps_their_tint() {
     if !crate::common::start("furniture::a_turned_bed_is_lain_on_along_it_and_its_sleeper_keeps_their_tint", 1280, 720, 1.0 / 60.0) {
         return;
     }
+    // (The bed is looked at on the screen.)
+    crate::common::see_every_frame();
     let tmp = Scratch::new("furniture");
     let root = tmp.join("proj");
     example_copy(&root);

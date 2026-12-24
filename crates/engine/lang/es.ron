@@ -84,7 +84,7 @@
         "Saved \"{}\"": "\"{}\" guardada",
         "Save failed: {}": "Error al guardar: {}",
         "Load failed: {}": "Error al cargar: {}",
-        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "Esto se hizo con una versión de R(ust)PG anterior a la 0.41.0, que esta versión ya no puede leer.",
+        "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.": "Esto se hizo con una versión de R(ust)PG anterior a la 0.45.0, que esta versión ya no puede leer.",
         "There is no saved game yet.": "Todavía no hay ninguna partida guardada.",
         "no saved game yet": "sin partida guardada",
         "You can't save in the middle of an event.": "No puedes guardar en medio de un evento.",
@@ -1608,5 +1608,7 @@
         "{} waits here.": "{} espera aquí.",
         "Shall I join you again?": "¿Vuelvo a unirme a vosotros?",
         "Yes, join us.": "Sí, únete.",
+        "Not played out by the game: for the story only.": "El juego no lo aplica: solo para la historia.",
+        "Not played out by the game, for the story only:": "El juego no lo aplica, solo para la historia:",
     },
 )

@@ -255,12 +255,12 @@ impl Game {
         }
         things.retain(|h| h.count > 0);
         let mut member = d.member.clone();
-        (member.sheet.equipment, member.sheet.inventory) = self.packed(NpcItems { equipment, inventory: things });
+        (member.sheet.equipment, member.sheet.inventory) = NpcItems { equipment, inventory: things }.packed(&self.project);
         let gear = member.sheet.equipment.clone();
         member.hp = None;
         let (map, placed) = (member.map.clone(), member.uid);
+        // (With the number it had.)
         self.world.companions.push(member);
-        self.world.number_members();
         let runtime_uid = self.world.companions.last().map_or(0, super::companions::member_uid);
         self.sync_body_defs();
         let Some(inst) = self.placed_instance(&map, placed) else {

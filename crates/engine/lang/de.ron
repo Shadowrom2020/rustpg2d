@@ -86,7 +86,7 @@
         "Saved \"{}\"": "\"{}\" gespeichert",
         "Save failed: {}": "Speichern fehlgeschlagen: {}",
         "Load failed: {}": "Laden fehlgeschlagen: {}",
-        "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.": "Dies wurde mit einer Version von R(ust)PG vor 0.41.0 erstellt, die diese Version nicht mehr lesen kann.",
+        "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.": "Dies wurde mit einer Version von R(ust)PG vor 0.45.0 erstellt, die diese Version nicht mehr lesen kann.",
         "There is no saved game yet.": "Es gibt noch keinen Spielstand.",
         "no saved game yet": "noch kein Spielstand",
         "You can't save in the middle of an event.": "Mitten in einem Ereignis kann nicht gespeichert werden.",
@@ -1610,5 +1610,7 @@
         "{} waits here.": "{} wartet hier.",
         "Shall I join you again?": "Soll ich mich euch wieder anschließen?",
         "Yes, join us.": "Ja, komm mit.",
+        "Not played out by the game: for the story only.": "Vom Spiel nicht umgesetzt: nur für die Geschichte.",
+        "Not played out by the game, for the story only:": "Vom Spiel nicht umgesetzt, nur für die Geschichte:",
     },
 )

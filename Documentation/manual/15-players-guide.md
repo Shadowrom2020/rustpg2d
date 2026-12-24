@@ -359,7 +359,7 @@ die; a 20 gets you back up. A companion's healing gets you up too, first aid (*H
 stable. A hit that leaves as much damage as your hit point maximum after you drop to 0 kills you at
 once (massive damage). If nobody of your side is left
 standing, the fight is lost. When the fight is won, those still down get up. **Outside a fight**
-the same holds: a trap or a fall that drops you to 0 hit points doesn't end the game at once; you
+the same holds: a trap, a fall, a poison or a burn that drops you to 0 hit points doesn't end the game at once; you
 roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
 gets you up, three successes and you come to after a few hours, three failures and the game is over.
 

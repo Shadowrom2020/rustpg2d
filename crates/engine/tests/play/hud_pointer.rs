@@ -47,7 +47,7 @@ fn the_pointer_over_the_hud_does_not_reach_the_world() {
     // The market square of the village at ten, the intro seen (no cut-scene).
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = root.join("saves").join("quick.ron");
-    std::fs::write(&save, "(version: 3, flags: [\"intro_seen\"], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1104.0, 816.0), player_facing: Up, hour: 10.0)").unwrap();
+    std::fs::write(&save, "(version: 4, flags: [\"intro_seen\"], vars: {}, entities: {}, fired: [], current_map: \"village\", player_pos: (1104.0, 816.0), player_facing: Up, hour: 10.0)").unwrap();
     let mut game = Game::new(Project::load(&root).expect("the example loads"), StartOptions { load: Some(save), title: false, ..Default::default() }).expect("the game starts");
     let middle = vec2(screen_width() / 2.0, screen_height() / 2.0);
     point(&mut game, middle, None, 90);

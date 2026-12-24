@@ -8,7 +8,6 @@ use std::path::Path;
 use rustpg_engine::diseases::{Course, DiseaseDef};
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
-use rustpg_engine::gfx;
 use rustpg_engine::gfx::prelude::{KeyCode, MouseButton};
 use rustpg_engine::inventory::ItemStack;
 use rustpg_engine::map::{Map, Zone, ZoneKind, ZoneShape};
@@ -37,7 +36,7 @@ fn room(tmp: &Scratch, edit: impl FnOnce(&mut Project, &mut Map)) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/endsroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"endsroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"endsroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     project.config.creation.enabled = false;
     project.config.party_size = 4;
@@ -76,7 +75,7 @@ fn press(game: &mut Game, key: KeyCode) {
 fn keep(name: &str) {
     if let Some(dir) = std::env::var_os("RUSTPG_PARTY_SHOT") {
         std::fs::create_dir_all(&dir).unwrap();
-        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+        crate::common::picture().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
 }
 

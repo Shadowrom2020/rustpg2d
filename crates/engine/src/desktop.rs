@@ -113,6 +113,6 @@ mod tests {
         assert!(super::graphics_failure(&gfx::Error::Gpu("only a software renderer was found (llvmpipe); a graphics driver is needed".into()).to_string()));
         assert!(super::graphics_failure("wgpu error: No suitable graphics adapter found; vulkan: found no adapters"));
         assert!(super::graphics_failure("WGPU error: Failed to create surface for any enabled backend: {}"));
-        assert!(!super::graphics_failure(crate::project::MADE_BEFORE_041));
+        assert!(!super::graphics_failure(crate::project::MADE_BEFORE_045));
     }
 }

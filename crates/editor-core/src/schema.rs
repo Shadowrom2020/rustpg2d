@@ -764,6 +764,9 @@ const LABELS: &[(&str, &str)] = &[
     ("FeatSpells.cantrips", "Cantrips"),
     ("FeatSpells.spells", "Level 1 spells (once a long rest)"),
     ("FeatSpells.abilities", "Spellcasting abilities (empty: INT, WIS, CHA)"),
+    ("ClassFeature.text_only", "Text only (not played out)"),
+    ("RaceTrait.text_only", "Text only (not played out)"),
+    ("FeatDef.text_only", "Text only (not played out)"),
     ("ClassFeature.requires", "Features it needs first"),
     ("FeatureChoice.Spells.lists", "Spell lists (classes; empty: its own)"),
     ("FeatureEffect.Act.spend", "Uses it spends (0: one)"),
@@ -991,14 +994,14 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
     ("GodDef", &[("Basics", "id name title pantheon description"), ("Faith", "alignment domains icon")]),
-    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
+    ("FeatDef", &[("Basics", "id name category description text_only icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version ~format"),
     ("Hero & party", "The player's character, the character creator, the bag, the party's size and how it is built, companions, levels.", "player player_portrait creation inventory_size party_size party_building progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
     ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
@@ -1226,10 +1229,10 @@ const REFERENCES: &[(&str, &[RefKind])] = {
 #[cfg(test)]
 const BY_CONTEXT: &[&str] = &["Value.Text"];
 
-/// Texts the engine writes itself whatever they held (the engine's version stamp): every probe
+/// Texts the engine writes itself whatever they held (the engine's version stamp, the format's number): every probe
 /// would see them change.
 #[cfg(test)]
-const WRITTEN_BY_THE_ENGINE: &[&str] = &["ProjectConfig.engine_version"];
+const WRITTEN_BY_THE_ENGINE: &[&str] = &["ProjectConfig.engine_version", "ProjectConfig.format"];
 
 /// Names a project makes up as it goes, which a text field takes one of: the form offers the
 /// ones in use, and a new one is typed.

@@ -141,10 +141,8 @@ impl Game {
         if !self.world.hero.effects.is_empty() {
             for (amount, kind) in conditions::tick(&mut self.world.hero.effects, dt) {
                 match kind {
-                    Some(t) => {
-                        let n = self.player_defenses().apply(amount, Some(t));
-                        self.effect_damage(n);
-                    }
+                    // (As any other damage: at 0 HP the hero falls and rolls death saves.)
+                    Some(t) => self.hurt_player_by(amount, Some(t)),
                     None if self.combat.enabled() => {
                         let max = self.player_max_hp();
                         self.world.player_hp = Some((self.hp() + amount).min(max));
@@ -159,7 +157,6 @@ impl Game {
             if ticks.is_empty() {
                 continue;
             }
-            let defenses = self.stat_block(&self.loaded.entities[i]).map(|s| s.defenses()).unwrap_or_default();
             for (amount, kind) in ticks {
                 let e = &mut self.loaded.entities[i];
                 if !e.active || e.max_hp <= 0 || e.hp <= 0 {
@@ -169,42 +166,9 @@ impl Game {
                     e.hp = (e.hp + amount).min(e.max_hp);
                     continue;
                 };
-                let n = defenses.apply(amount, Some(t));
-                if n <= 0 {
-                    continue;
-                }
-                let before = e.hp;
-                e.hp -= n;
-                e.flash = 0.15;
-                if e.bar <= 0.0 {
-                    e.bar_lag = before.max(0) as f32 / e.max_hp as f32;
-                }
-                e.bar = super::juice::BAR_TIME;
-                let kind = if e.companion.is_some() { super::juice::NumberKind::Hurt } else { super::juice::NumberKind::Hit };
-                let head = (e.body.pos, self.ts() * 1.1);
-                self.damage_number(head, n, kind);
-                let e = &self.loaded.entities[i];
-                if e.hp <= 0 {
-                    self.defeat(i);
-                    break;
-                } else {
-                    self.hp_dropped(i, before);
-                }
+                // (As any other damage outside a fight: a party member at 0 HP falls and rolls its death saves.)
+                self.strike_entity(i, amount, super::combat::Blow { damage_type: Some(t), ongoing: true, ..Default::default() });
             }
-        }
-    }
-
-    /// Ongoing damage: no defense, no knockback, no invulnerability.
-    fn effect_damage(&mut self, n: i32) {
-        if n <= 0 || !self.combat.enabled() || self.game_over.is_some() {
-            return;
-        }
-        let hp = (self.hp() - n).max(0);
-        self.world.player_hp = Some(hp);
-        let head = (self.player().pos, self.ts() * 1.1);
-        self.damage_number(head, n, super::juice::NumberKind::Hurt);
-        if hp == 0 {
-            self.player_defeated();
         }
     }
 

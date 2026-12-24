@@ -51,6 +51,41 @@ fn equip_caption(slot: EquipSlot) -> &'static str {
     }
 }
 
+/// A slot's caption as it is drawn: its text (cut only when it is too wide at the smallest size), its size, its place.
+pub struct Caption {
+    pub text: String,
+    pub size: f32,
+    /// Its left end, and its baseline.
+    pub at: Vec2,
+    pub width: f32,
+    /// What it may take of the line under its slot: from, to.
+    pub room: (f32, f32),
+}
+
+/// The room of `slot`'s caption (the slot's rectangle `r`) in a sheet's panel `p`: never past the slots' own outer edge,
+/// where a panel's frame begins; inwards to the figure beside the upper two rows, to the panel's middle under it.
+fn caption_room(slot: EquipSlot, r: Rect, p: Rect) -> (f32, f32) {
+    if slot.worn() {
+        return ((r.x - 1.0).max(p.x + PAD), (r.right() + 1.0).min(p.right() - PAD));
+    }
+    let (col, row) = equip_cell(slot);
+    let inwards = if row < 2 { PAD + SLOT + FIGURE_GAP } else { p.w / 2.0 - 6.0 };
+    if col == 0 { (p.x + PAD, p.x + inwards) } else { (p.right() - inwards, p.right() - PAD) }
+}
+
+/// `text` as `slot`'s caption: under the middle of its slot as far as its room lets it, smaller, then cut, when wider.
+fn caption(slot: EquipSlot, text: &str, r: Rect, p: Rect) -> Caption {
+    let (from, to) = caption_room(slot, r, p);
+    let full = if slot.worn() { 13.0 } else { 15.0 };
+    let size = super::text::fit_size(text, full, to - from, 10.0);
+    let text = super::text::fit_plain(text, size, to - from);
+    let width = super::text::measure_plain(&text, size).width;
+    let x = (r.x + r.w / 2.0 - width / 2.0).min(to - width).max(from);
+    Caption { text, size, at: vec2(x, r.y + r.h + full - 1.0), width, room: (from, to) }
+}
+
+/// Between a column of slots and the figure.
+const FIGURE_GAP: f32 = 12.0;
 /// Vertical distance of the equipment slots (a slot and its caption).
 const EQUIP_STEP: f32 = 70.0;
 /// The slots' first row below the panel's top (under its title).
@@ -158,6 +193,19 @@ impl Game {
     pub fn desc_thumb_drag(&self, name: &str, frac: f32) -> Option<(Vec2, Vec2)> {
         let _in = self.put_in_place();
         self.scrolls.thumb_drag(name, frac)
+    }
+
+    /// The equipment slots' captions as the open inventory window (the hero's or a party member's) draws them, for
+    /// tests: the whole label, and what is drawn of it and where.
+    pub fn slot_captions(&self) -> Vec<(String, Caption)> {
+        let layout = self.layout();
+        let Some(g) = layout.grid(Side::Gear) else { return Vec::new() };
+        let of = |(k, r): (usize, &Rect)| {
+            let label = crate::lang::tr_ui(equip_caption(EquipSlot::ALL[k])).into_owned();
+            let c = caption(EquipSlot::ALL[k], &label, *r, g.panel);
+            (label, c)
+        };
+        g.slots.iter().enumerate().map(of).collect()
     }
 
     /// Size of the Character tab's contents: character sheet + inventory grid, and the details
@@ -449,8 +497,8 @@ impl Game {
     fn draw_sheet(&self, g: &Grid, lead: bool, hover: Option<(Side, usize)>, dragging: Option<(Side, usize)>) {
         let p = g.panel;
         // The figure between the two columns of slots, as tall as three rows.
-        let fig_x = p.x + PAD + SLOT + 12.0;
-        let fig = Rect::new(fig_x, p.y + EQUIP_TOP, p.x + p.w - PAD - SLOT - 12.0 - fig_x, 3.0 * EQUIP_STEP - 14.0);
+        let fig_x = p.x + PAD + SLOT + FIGURE_GAP;
+        let fig = Rect::new(fig_x, p.y + EQUIP_TOP, p.x + p.w - PAD - SLOT - FIGURE_GAP - fig_x, 3.0 * EQUIP_STEP - 14.0);
         draw_rectangle(fig.x, fig.y, fig.w, fig.h, Color::new(0.0, 0.0, 0.0, 0.18));
         self.draw_figure(fig);
         let who = self.inv.whose();
@@ -467,17 +515,9 @@ impl Game {
                 }
             }
             // The caption under it (the item's name and numbers are in the details line).
-            // (Smaller, then cut, when it is wider than its room; kept inside the panel.)
-            let caption = crate::lang::tr_ui(equip_caption(slot));
-            let size = if slot.worn() { 13.0 } else { 15.0 };
-            let room = if slot.worn() { WORN_SLOT + WORN_GAP - 2.0 } else { SLOT + 2.0 * PAD - 8.0 };
-            let fs = super::text::fit_size(&caption, size, room, 10.0);
-            let caption = super::text::fit_plain(&caption, fs, room);
-            let w = super::text::measure_plain(&caption, fs).width;
-            let edge = skin::inset().min(12.0) - 2.0;
-            let x = (r.x + r.w / 2.0 - w / 2.0).clamp(p.x + edge, (p.right() - edge - w).max(p.x + edge));
+            let c = caption(slot, &crate::lang::tr_ui(equip_caption(slot)), *r, p);
             let colour = if item.is_some() { skin::dim() } else { skin::disabled() };
-            super::text::draw_plain(&caption, x.round(), r.y + r.h + size - 1.0, fs, colour);
+            super::text::draw_plain(&c.text, c.at.x.round(), c.at.y, c.size, colour);
         }
         let me = self.comp_index().map(|i| &self.loaded.entities[i]);
         let (hp, max_hp, ac) = (me.map_or_else(|| self.hp(), |e| e.hp), me.map_or_else(|| self.player_max_hp(), |e| e.max_hp), self.who_ac(who));

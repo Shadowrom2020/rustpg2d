@@ -348,6 +348,10 @@ impl Game {
             .collect();
         let attacker = cast.then_some(self.player().pos);
         for i in targets {
+            // (Gone by the blow before: summoned by a caster whose concentration broke.)
+            if !self.loaded.entities[i].active {
+                continue;
+            }
             self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }
         self.effects.push((center, 0.0));

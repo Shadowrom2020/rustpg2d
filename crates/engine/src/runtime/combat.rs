@@ -87,12 +87,13 @@ pub(super) struct Impact {
     pub at: Vec2,
 }
 
-/// Who dealt a hit, for its feedback (hit-stop, the number's color).
+/// What dealt damage outside an attack roll: a trap, a fall, a poison, an area. Never critical (SRD 5.2.1, *Critical
+/// Hits*: only an attack roll is, one that hits a paralyzed or unconscious creature from within 5 feet always; attacks
+/// are rolled in fights only, [`Game::make_attack`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Blow {
     /// The player's own hit (weapon or spell; not a companion's).
     pub by_player: bool,
-    pub crit: bool,
     /// Another character's hit (not the player's side): a kill gives no experience and isn't
     /// the player's in the bestiary.
     pub by_npc: bool,
@@ -101,7 +102,7 @@ pub(super) struct Blow {
     pub attacker: Option<Vec2>,
     /// Its damage type (resistances; `None` = untyped).
     pub damage_type: Option<crate::srd::DamageType>,
-    /// Ongoing damage (a poison's, a burn's round), no hit: never critical, and whoever takes it goes on walking.
+    /// Ongoing damage (a poison's, a burn's round), no hit: whoever takes it goes on walking.
     pub ongoing: bool,
 }
 
@@ -606,29 +607,21 @@ impl Game {
         self.strike_entity(i, dmg, Blow::default());
     }
 
-    /// [`Self::damage_entity`] with what dealt the blow: the player's own hits pause the world a
-    /// moment (longer for a critical hit or a kill), critical ones shake it a little. Outside a fight
-    /// the fight's rules hold (SRD 5.2.1): the damage after resistances, no flat armour, no knockback; a
-    /// companion at 0 HP falls unconscious and rolls death saves ([`Game::falls_outside_fight`]).
+    /// [`Self::damage_entity`] with what dealt the damage. Outside a fight
+    /// the fight's rules hold (SRD 5.2.1): the damage after resistances, no flat armour, no knockback, never doubled
+    /// on a helpless target (no attack roll hit it); a companion at 0 HP falls unconscious and rolls death saves ([`Game::falls_outside_fight`]).
     pub(super) fn strike_entity(&mut self, i: usize, dmg: i32, blow: Blow) {
         // In a fight: the turns' damage (death saves, the order).
         let uid = self.loaded.entities[i].uid;
         if self.fighting(uid) {
             let by = blow.by_player.then_some(Who::HERO);
-            self.combat_damage(Who::of(uid), dmg, blow.damage_type, blow.crit, by);
+            self.combat_damage(Who::of(uid), dmg, blow.damage_type, false, by);
             return;
         }
         let ts = self.ts();
-        // Its damage type against its stat block's resistances (immune: nothing), and a helpless
-        // target (paralyzed, unconscious) takes a critical hit.
+        // Its damage type against its stat block's resistances (immune: nothing).
         let defenses = self.fight_defenses(Who::of(uid));
         let e = &self.loaded.entities[i];
-        let mut blow = blow;
-        let mut dmg = dmg;
-        if !blow.ongoing && !self.effects_of(e).is_empty() && crate::srd::conditions::rules(self.effects_of(e)).hits_crit && !blow.crit {
-            dmg *= 2;
-            blow.crit = true;
-        }
         let typed = defenses.apply(dmg, blow.damage_type);
         if typed <= 0 && dmg > 0 {
             return;
@@ -638,7 +631,7 @@ impl Game {
         if self.hooked("damage") {
             let (name, def) = (e.name.clone(), e.def.clone());
             let attacker = if blow.by_player { "player" } else { "" };
-            let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (hit as i64).into()), ("crit", blow.crit.into())]));
+            let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (hit as i64).into()), ("crit", false.into())]));
             hit = hooks::int(&m, "amount", hit as i64).clamp(0, i32::MAX as i64) as i32;
             if hit == 0 || i >= self.loaded.entities.len() {
                 return;
@@ -647,8 +640,10 @@ impl Game {
         // (Asleep from a poison: the hit wakes it.)
         self.wake_poisoned(Who::of(uid));
         // (A party member's temporary hit points go first, as the hero's, 0.44.)
+        let taken = hit;
         let hit = self.soak_temp_hp(Who::of(uid), hit);
         if hit <= 0 {
+            self.damage_taken(Who::of(uid), taken);
             return;
         }
         let e = &mut self.loaded.entities[i];
@@ -665,28 +660,23 @@ impl Game {
         if !blow.ongoing {
             e.body.move_target = None;
         }
-        let kind = if e.companion.is_some() {
-            NumberKind::Hurt
-        } else if blow.crit {
-            NumberKind::Crit
-        } else {
-            NumberKind::Hit
-        };
+        let kind = if e.companion.is_some() { NumberKind::Hurt } else { NumberKind::Hit };
         let (head, killed) = ((e.body.pos, ts * 1.1), e.hp <= 0);
         self.damage_number(head, hit, kind);
-        if blow.by_player && blow.crit {
-            self.shake_screen(0.12, 0.6);
+        let who = Who::of(uid);
+        // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
+        if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
+            self.loaded.entities[i].hp = 1;
         }
+        // (A character in a beast's shape: itself again, the rest carried over, as in a fight.)
+        let (before, hit) = self.npc_shape_takes(i, before, hit);
+        let killed = self.loaded.entities[i].hp <= 0;
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
-        let who = Who::of(uid);
         if killed && self.loaded.entities[i].companion.is_some() && self.loaded.entities[i].summon.is_some() {
             // (A summoned creature of the party vanishes at 0 HP, as in a fight.)
             self.unsummon(i);
-        } else if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
-            // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
-            self.loaded.entities[i].hp = 1;
         } else if killed && self.loaded.entities[i].companion.is_some() {
             // (Its Wild Shape ends at 0 HP: it falls as itself.)
             if self.member_shape(who).is_some() {
@@ -714,6 +704,19 @@ impl Game {
             // (Hurt and sick, a party member as the hero: a contagion's fit.)
             if self.loaded.entities.get(i).is_some_and(|e| e.companion.is_some()) {
                 self.disease_fit(Who::of(uid), &[blow.damage_type]);
+            }
+        }
+        self.damage_taken(who, taken);
+    }
+
+    /// `n` damage of type `t` to `who`, the hero or anyone else on the map, in a fight or not.
+    pub(super) fn hurt_who(&mut self, who: Who, n: i32, t: Option<crate::srd::DamageType>) {
+        match who {
+            Who::HERO => self.hurt_player_by(n, t),
+            _ => {
+                if let Some(i) = self.who_index(who) {
+                    self.strike_entity(i, n, Blow { damage_type: t, ..Default::default() });
+                }
             }
         }
     }
@@ -910,9 +913,11 @@ impl Game {
             }
         }
         // (Temporary hit points go first.)
+        let whole = taken;
         let taken = self.soak_temp_hp(Who::HERO, taken);
         if taken <= 0 {
             self.loaded.entities.hero.invuln = HURT_INVULN;
+            self.damage_taken(Who::HERO, whole);
             return;
         }
         // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
@@ -938,6 +943,7 @@ impl Game {
             // (Hurt and sick: a contagion's fit, Cackle Fever's laughter.)
             self.disease_fit(Who::HERO, &[damage_type]);
         }
+        self.damage_taken(Who::HERO, whole);
     }
 
     /// The player's HP reached 0: the game-over screen, then the defeat menu.

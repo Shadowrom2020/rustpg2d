@@ -858,7 +858,8 @@ player's input (`ui.rs`). Attacks are `AttackSpec`s (the hero's weapon, a stat b
 derived block for characters without one) rolled by `srd/combat.rs` (pure: `odds`, `attack`,
 `crit_dice`, `Cover::of_lines`, `DeathSaves`); `combat_damage` applies them through the target's
 defenses and the `damage` hook, and `strike_entity` / `hurt_player_by` route every other damage
-(scripts, spells, areas) there while a fight is on. Party members at 0 HP fall (unconscious, death
+(scripts, spells, areas) there while a fight is on. All three end in `damage_taken` (Warding Bond's share, the
+concentration save), and `npc_shape_takes` gives a character in a beast's shape its own back at 0. Party members at 0 HP fall (unconscious, death
 saves), others die (`defeat`). `check_over` ends the fight when no enemy fights on, or loses it
 when nobody of the party stands and those down are stable. Movement reach is a Dijkstra over
 tiles (`reachable`: foes block, allies are passed, diagonals past free corners, difficult materials

@@ -47,6 +47,7 @@ mod kindpage;
 mod labels;
 mod langpage;
 mod layout;
+mod layouts;
 mod leaving;
 mod librarypage;
 mod logpage;

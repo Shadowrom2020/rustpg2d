@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::Hash;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
-pub use crate::threads::{run_side_by_side, threads_now, THREADS_BESIDE};
+use crate::threads::run_side_by_side;
 
 /// Whether the game loads only what is asked for (`RUSTPG_LOAD=asked`: the engine's play tests, each
 /// a game of its own for a few seconds): no model beside the frame for a map that may come

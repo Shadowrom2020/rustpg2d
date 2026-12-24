@@ -4,7 +4,7 @@
 
 use super::*;
 
-pub use crate::model::MANNEQUIN;
+use crate::model::MANNEQUIN;
 
 const BUILTIN: &str = "<engine>/mannequin.glb";
 

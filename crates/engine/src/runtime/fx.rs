@@ -8,7 +8,7 @@ use gfx::prelude::*;
 use super::Game;
 use crate::defs::LightSpec;
 use crate::events::FxSprite;
-use crate::render::lighting::Light;
+use crate::light::Light;
 
 pub(super) struct Fx {
     sprite: FxSprite,

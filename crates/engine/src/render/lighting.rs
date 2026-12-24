@@ -19,7 +19,7 @@
 use gfx::material::{BlendFactor, BlendState, BlendValue, Equation, PipelineParams};
 use gfx::prelude::*;
 
-pub use crate::light::{daylight, is_night, Light};
+use crate::light::{daylight, Light};
 use crate::map::{LightMode, MapLighting};
 
 /// How light a room is where no lamp, fire or window reaches (a map lit *Indoors*): dim corners,
@@ -377,7 +377,7 @@ mod tests {
         assert_eq!(daylight(0.0), 0.0);
         assert!(daylight(6.0) > 0.4 && daylight(6.0) < 0.6);
         assert!(daylight(19.5) > 0.4 && daylight(19.5) < 0.6);
-        assert!(is_night(23.0) && !is_night(9.0));
+        assert!(crate::light::is_night(23.0) && !crate::light::is_night(9.0));
         let out = MapLighting { mode: LightMode::Outdoor, darkness: 0.7, ..Default::default() };
         assert!(ambient(out, 12.0).is_none());
         // Darkvision lifts the night but never darkens.

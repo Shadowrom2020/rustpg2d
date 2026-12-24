@@ -6,7 +6,8 @@ use super::{Game, RtEntity};
 use crate::defs::{EquipSlot, LightSpec, TextureRef};
 use crate::entity::EntityKind;
 use crate::map::LightMode;
-use crate::render::lighting::{self, Light, LitPane};
+use crate::light::Light;
+use crate::render::lighting::{self, LitPane};
 use super::text::{draw_text, measure_text};
 
 /// A building on the current map: scenery (its number in the map's decorations) or a placed prop
@@ -330,7 +331,7 @@ impl Game {
         if !matches!(self.loaded.map.lighting.mode, LightMode::Outdoor | LightMode::Indoors) {
             return;
         }
-        let night = crate::render::lighting::is_night(self.world.hour);
+        let night = crate::light::is_night(self.world.hour);
         let text = format!("{} {}", if night { "Night" } else { "Day" }, self.clock_text());
         let size = 20.0;
         let w = measure_text(&text, None, size as u16, 1.0).width;

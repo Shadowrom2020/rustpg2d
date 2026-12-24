@@ -1,6 +1,6 @@
 //! Water (0.41, *Water: depth, reflection and a free flow*): ground materials with a water look
 //! ([`crate::ground::WaterLook`]) are drawn by the scene's shader as water instead of their texture
-//! (`render/scene3d.rs`, the ground's `surface`): deep and dark away from the bank and clear over its
+//! (`render/scene3d/`, the ground's `surface`): deep and dark away from the bank and clear over its
 //! bed near it, two layers of ripples that drift with the wind or run along a stream (faster in its
 //! middle, along its own course), foam at the banks and round what stands in the water, rings where
 //! rain falls, the sky of the hour with a glint toward the sun or the moon. What stands in the water

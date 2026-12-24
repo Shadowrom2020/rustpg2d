@@ -1,4 +1,4 @@
-// The ground's own functions, shared by the 2D shader (`render/ground.rs`) and the 3D scene's (`render/scene3d.rs`):
+// The ground's own functions, shared by the 2D shader (`render/ground.rs`) and the 3D scene's (`render/scene3d/`):
 // `ground_at(local)`, the ground's colour (not premultiplied; clear where there is none) at
 // point `local` of a chunk (world pixels from its corner). They read `u.Origin` (the chunk's
 // corner, world pixels), `u.AtlasPx` (the atlas's size), `u._Time.x` (seconds), the chunk's

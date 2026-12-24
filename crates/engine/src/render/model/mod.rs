@@ -2,7 +2,7 @@
 //! together once: the skinned model, the pieces it wears, the held items' models at its hands and
 //! a carried prop's model in front, turned to its facing for the isometric view (30° from above,
 //! portraits 20°). The world in three dimensions draws it live ([`Cell::live`]: its meshes and
-//! their bones go into the scene, `render/scene3d.rs`), as do the game's windows (portraits, the
+//! their bones go into the scene, `render/scene3d/`), as do the game's windows (portraits, the
 //! creator); the editor's pictures of figures (thumbnails, workshops), contact sheets and busts are
 //! the same meshes drawn once through the scene's pass into a picture of their own ([`Cell`]'s
 //! picture, its colours premultiplied by their alpha), kept until [`PICTURES_MB`] of them is

@@ -716,7 +716,7 @@ and draw mode, and dropped with their material; the plain drawing has no depth b
 3D camera's depth-tested drawing, which only the old pose renderer used, went; `Camera3D` only
 makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders are files (`render/shaders/*.wgsl`, read with
 `include_str!`; `gfx::material::check_material` validates one without a device, in tests): the painted ground
-(`render/ground.rs`), the scene's (`render/scene3d.rs`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
+(`render/ground.rs`), the scene's (`render/scene3d/`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
 (`render/lighting.rs`) and additive pictures (`runtime/pictures.rs`) are blend states over
 `DEFAULT_SHADER`.
 
@@ -1221,7 +1221,7 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 
 ### Rendering and assets
 
-**The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d.rs` over
+**The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d/` over
 `gfx::scene`): the one way the game and the editor's map view draw. The frame still
 walks what stands on the map in its depth order (`Game::draw`, the editor's `scene.rs`), but between
 `scene3d::begin` and `finish` nothing standing is drawn: it is collected, `set_anchor` numbering each
@@ -2864,7 +2864,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - The hot definition lookups (`db.item(id)`, `prop`, `character`, `texture`) go through
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
-- Characters are 3D models drawn live in the scene (`render/model/`, `render/scene3d.rs`):
+- Characters are 3D models drawn live in the scene (`render/model/`, `render/scene3d/`):
   - The game reads a model when something first needs it (*Loading and threads*, §4): the first
     map's before the game starts, side by side, the rest beside the frame while it plays; the
     editor reads all of them when it opens a project, side by side. The example's models are about
@@ -3665,7 +3665,7 @@ save's layout: before 1.0.0 or never), low for the others.
 **A18. The look, language and keys are globals of a thread.**
 *What:* the crates have 71 thread-local values and many statics. Of the thread-local ones these belong to a game, not to a
 thread: `runtime/skin.rs` `ACTIVE`, `runtime/text.rs` `SET`, `lang.rs` `CURRENT` and `METRIC`, `runtime/input.rs` `BINDINGS` and
-`PLUGIN_KEYS`, the dice's `STATE`, `runtime/ui.rs` `CONTRAST` and `TEXT_SCALE`, and `scene3d.rs`'s `STATE` and `LAMPS_NOW`.
+`PLUGIN_KEYS`, the dice's `STATE`, `runtime/ui.rs` `CONTRAST` and `TEXT_SCALE`, and `scene3d`'s `STATE` and `LAMPS_NOW`.
 `gfx`'s context is one too; there it is the design (one window, one device) and is fine.
 *Costs today:* two games in the editor disturb each other, so the title's and the dialog's preview wait while the Play tab
 runs (§5); each play test needs its own process (A12).

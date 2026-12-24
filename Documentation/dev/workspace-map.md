@@ -23,7 +23,7 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a storage buffer (`vs_skin`);
                         Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); Kind::Outline / OutlineCard =
                         what is outlined drawn again into the outline mask (a side picture, 0.42); only the engine's
-                        render/scene3d.rs uses it)
+                        render/scene3d/ uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -188,7 +188,7 @@ crates/engine/src/      library: everything shared by game and editor
                         removed), skin (CPU), facing_of (clip alignment); render/model/posed.rs puts poses
                         together (held items at the hand bones, pieces, a carried prop, busts; Models in Assets;
                         PoseReq / Cell / Gear): live in the game (Models::set_live, Cell::live: the meshes and
-                        their bones for render/scene3d.rs, LIVE_PER_FRAME / LIVE_KEEP), else a picture drawn
+                        their bones for render/scene3d/, LIVE_PER_FRAME / LIVE_KEEP), else a picture drawn
                         by the scene's pass (Models::picture, PX = 2 or the density asked; PICTURES_MB,
                         RENDERS_PER_FRAME), render_item_icon (scene3d::parts_picture); status / made /
                         poses_report; ModelDef in defs/models.ron, Appearance.model
@@ -362,7 +362,12 @@ crates/engine/src/      library: everything shared by game and editor
   render/sway.rs        cloth that swings (ModelDef::sway): rig_of (the Sway… bone chains of a piece), settle (a
                         pose's chains at rest, for pictures), live_bones (a figure's own chains stepped at a fixed
                         step in the world's pixels, by owner: sway::owner round the hero and each entity), Sim::step
-  render/scene3d.rs     the world as a 3D scene, the one way the game and the editor's map view draw:
+  render/scene3d/       the world as a 3D scene, the one way the game and the editor's map view draw; one path for all, `scene3d::X`
+                        (0.45, A16: until then one file): mod.rs (options, the camera, State = what lives from frame to frame, Globals, glow
+                        and outline over the screen), scene3d/capture.rs (what is asked: begin, set_anchor, prop, block, card, pane, figure,
+                        outline, ground, flats, lamps, indoor), scene3d/finish.rs (finish, figures, card_bias, caster_view), scene3d/cover.rs
+                        (drawn_rect, pick_box, mesh_hit, model_cover, card_cover), scene3d/sky.rs (Sky, sun, contact_share),
+                        scene3d/pictures.rs (live_draw and the pictures made with it), scene3d/tests.rs (those that draw);
                         live_picture / parts_picture / live_stills draw live poses into pictures (thumbnails, workshops,
                         Models::sheet, bust_image, item icons) and Models::still (sketches);
                         what stands is collected while Game::draw (and the editor's map view, studio's scene.rs) walks
@@ -413,8 +418,8 @@ crates/engine/src/      library: everything shared by game and editor
                         on entering and at most four times a second while the ground or decorations change); tests
                         a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
   render/shaders/       the engine's shaders, a .wgsl file each, read with include_str!: scene (+ ground + water = the 3D scene's,
-                        joined in render/scene3d.rs), ground_chunk_vertex + ground + ground_chunk_fragment (the 2D ground's, in
-                        render/ground.rs), grade, outline (scene3d.rs), white (runtime/juice.rs), map_ink and map_fog
+                        joined in render/scene3d/mod.rs), ground_chunk_vertex + ground + ground_chunk_fragment (the 2D ground's, in
+                        render/ground.rs), grade, outline (render/scene3d/mod.rs), white (runtime/juice.rs), map_ink and map_fog
                         (runtime/parchment.rs); render/shader_tests.rs validates each as it is put together (a new file is added
                         there); gfx's own two (default, present) are in crates/gfx/src/shaders/
   render/chasm.rs       chasms (0.43, MaterialDef.depth > 0): Specs (the chasm materials by cell value: depth, floor,
@@ -422,7 +427,7 @@ crates/engine/src/      library: everything shared by game and editor
                         rows from the rim down, rough at depth and none at the rim, smooth normals over a ring of one
                         square, a skirt only where a chasm meets the map's edge, the floor's rectangles), rock_picture
                         (the built-in wall rock), Chasms (the map's cache: rebuilt per chunk when the 3x3 chunks'
-                        Ground::chunk_edit changed) -> Drawn (walls, floors, deepest); drawn by render/scene3d.rs
+                        Ground::chunk_edit changed) -> Drawn (walls, floors, deepest); drawn by render/scene3d/
                         (fs_solid chasm_wall, fs_terrain chasm_floor, lava's glow in render/water.rs fs_glow); tests
                         a_pit_has_walls_from_its_rim_to_its_depth, a_skirt_only_where_the_chasm_meets_the_edge
   render/interior.rs    the light inside a building (0.41, LightMode::Indoors): Window (window_of: a prop with
@@ -430,7 +435,7 @@ crates/engine/src/      library: everything shared by game and editor
                         patches (the sky's band and the sun's patch through each window by the hour, rain; Patch =
                         a quad on the floor), fills / fill_of (a room's daylight), casters (the nearest CASTERS = 2
                         lamps or sunlit windows that cast shadows: Caster::Lamp / Window), patch_picture; drawn into
-                        the light map by lighting.rs LightPass::draw_indoors and in the scene's shader (scene3d.rs
+                        the light map by lighting.rs LightPass::draw_indoors and in the scene's shader (scene3d/capture.rs
                         `indoor`: Globals.patches / casters, the casters' shadow views in halves of the sun's
                         shadow map, gfx::scene::ShadowView); runtime/interiors.rs gathers it for a frame
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs); ActionCtx.subject = who set the event off

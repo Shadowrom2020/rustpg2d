@@ -135,6 +135,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   summoned creature, which carries nothing of its own, has no such window.
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it
   wrote all 27 lists at each save. Version control and backups see only the files that really changed.
+- **For developers: the example keeps its shared files in git once.** 3,115 models, pictures and sounds of `example_project/` are
+  the starter library's and are kept there only. The game, the editor, the tests and the scripts put them in place by
+  themselves (hard links); `cargo xtask fill-example` does it by hand, and with `--list` brings the list up to date
+  (`example_project/.gitignore`). A checkout takes 829 MB where it took 1,318 MB.
 
 ## 0.44.0-beta.1 — 2026-12-23
 

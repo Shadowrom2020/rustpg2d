@@ -841,7 +841,8 @@ builds only the gear in the editor (`kit_build`: seconds, no Blender), when only
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
-After applying, run `cargo run -p rustpg-editor-core --example starter_history`.
+After applying, run `cargo run -p rustpg-editor-core --example starter_history` and `cargo xtask fill-example --list` (the example's
+files that are the library's are on a list and in git only once).
 
 **A rebuild of an unchanged kit changes nothing** (checked 2026-12-18: two full builds in a row, manifest and every output byte for byte
 the same). What once made it drift, and what keeps it still:

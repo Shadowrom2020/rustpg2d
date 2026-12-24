@@ -430,7 +430,9 @@ Library tab and the agent server's `library_send` change the repository's files.
 on the command line opens instead of the example; `RUSTPG_LIBRARY` still picks another library,
 and `RUSTPG_REPO=0` turns the mode off. The starter library isn't filled from a starter set in
 this mode (it is the starter set), so assets deleted there stay deleted; after changing it, run
-`cargo run -p rustpg-editor-core --example starter_history`. Releases publish it as
+`cargo run -p rustpg-editor-core --example starter_history`. The example's models, pictures and sounds that are the
+library's are not in git a second time: opening the example puts them in place. After changing one, or adding one that the
+library has too, run `cargo xtask fill-example --list`. Releases publish it as
 the pack `rustpg-starter-library-X.Y.Z.rpgpack` with the `index.ron` that offers it
 (`cargo xtask-dist` writes them, or `cargo run -p xtask --features dist -- starter-pack DIR` alone).
 

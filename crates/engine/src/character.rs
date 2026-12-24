@@ -5,7 +5,7 @@
 //! In a save the fields stand among those of the hero's world and of the member's record, as they did when each had its
 //! own (`xp: 300` beside `current_map: …`; no `hero: (…)`): [`write_flat`] and [`read_flat`]. serde's own `flatten` can't
 //! do that in RON: it writes such a struct as a map (`{"xp": 300}`) and reads nothing else (the test
-//! `serdes_flatten_reads_no_save`).
+//! `serdes_flatten_reads_no_save` in `tests/play/save_round_trip.rs`).
 
 use std::collections::BTreeMap;
 
@@ -297,20 +297,5 @@ mod tests {
         // (On one line too, as `ron::to_string` writes.)
         let short: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
         assert_eq!((short.hero, short.companions), (w.hero, w.companions));
-    }
-
-    /// Why serde's `flatten` isn't used: in RON such a struct is written as a map, and a save, whose structs are `(…)`, is
-    /// refused.
-    #[test]
-    fn serdes_flatten_reads_no_save() {
-        #[derive(Debug, Default, Serialize, Deserialize)]
-        struct Flattened {
-            uid: u32,
-            #[serde(flatten)]
-            sheet: CharacterState,
-        }
-        let text = ron::to_string(&Flattened { uid: 7, sheet: CharacterState { xp: 300, ..Default::default() } }).unwrap();
-        assert_eq!(text, r#"{"uid":7,"xp":300}"#);
-        assert_eq!(ron::from_str::<Flattened>("(uid: 7, xp: 300)").unwrap_err().code, ron::Error::ExpectedMap);
     }
 }

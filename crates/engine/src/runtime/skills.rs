@@ -37,7 +37,7 @@ pub(super) struct Skills {
     /// Magic targeting: waiting for the player to click a target.
     aiming: Option<Aim>,
     /// Characters who are no party member concentrating on a spell: uid -> (its effects' source, seconds left). Not
-    /// saved; a member's is in its record (`Companion::concentration`).
+    /// saved; a member's is in its record (`CharacterState::concentration`).
     pub(super) npc_concentration: HashMap<u32, (String, f32)>,
     /// Monsters' spellcasting used today (by map and uid): slots spent by level, innate spells'
     /// uses. Not saved; dawn gives them back.
@@ -941,7 +941,7 @@ impl Game {
         super::text::draw_plain(&line, r.x + PAD, r.y + 56.0, 17.0, skin::dim());
         if self.progression_on() && member.is_none() {
             let p = &self.project.config.progression;
-            let xp = format!("XP {} / {}", w.xp, p.xp_for_level(w.player_level() + 1));
+            let xp = format!("XP {} / {}", w.hero.xp, p.xp_for_level(w.player_level() + 1));
             let tw = super::text::measure_text(&xp, None, 17, 1.0).width;
             draw_text(&xp, r.right() - PAD - tw, r.y + 56.0, 17.0, skin::dim());
         }
@@ -992,18 +992,18 @@ impl Game {
             ("Armor class", self.armor_class().to_string()),
             ("Initiative", abilities::signed(self.hero_initiative_bonus() as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
-            ("Hit points", if hp_max > 0 { hp_shown(w.player_hp.unwrap_or(hp_max), hp_max, w.temp_hp) } else { "-".into() }),
+            ("Hit points", if hp_max > 0 { hp_shown(w.player_hp.unwrap_or(hp_max), hp_max, w.hero.temp_hp) } else { "-".into() }),
             ("Hit dice", self.hit_dice_shown(level)),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
             // (SRD 5.2.1: held or not; "Armed" once armed by hand.)
-            ("Heroic Inspiration", crate::lang::tr_ui(if !w.heroic_inspiration { "No" } else if self.settings.keep_inspiration && w.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
+            ("Heroic Inspiration", crate::lang::tr_ui(if !w.heroic_inspiration { "No" } else if self.settings.keep_inspiration && w.hero.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
         let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32))));
         // (A party member's own, 0.44.)
-        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.survival, |k| &w.companions[k].survival);
+        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.companions[k].sheet.survival);
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));
         let loaded = match member {
             Some(i) => self.member_load(i).2 != crate::srd::survival::Load::Light,

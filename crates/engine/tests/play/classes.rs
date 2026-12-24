@@ -90,7 +90,7 @@ fn prepared_spells_follow_the_class_table() {
     // (Level 1's cantrips were not chosen in the definition: the first ones. The window asks for
     // nothing else: the definition's Divine Order stays Protector.)
     close_levelups(&mut game);
-    let picks = game.world.class.as_ref().expect("the hero's class").picks.clone();
+    let picks = game.world.hero.class.as_ref().expect("the hero's class").picks.clone();
     assert_eq!(picks.get("divine-order").cloned(), Some(vec!["divine-order-protector".to_string()]), "the definition's pick kept: {picks:?}");
     let status = game.status();
     // The cleric's table: 6 prepared spells at level 3; a new hero chooses them freely.
@@ -120,7 +120,7 @@ fn prepared_spells_follow_the_class_table() {
     long_rest(&mut game, "swaps=99");
 
     // Channel Divinity (2 at level 3): one use back after a short rest, all after a long one.
-    game.world.spent.insert("channel-divinity".into(), 2);
+    game.world.hero.spent.insert("channel-divinity".into(), 2);
     frames(&mut game, 2);
     assert!(game.status().contains("player:channel-divinity:0/2"), "{}", game.status());
     short_rest(&mut game);

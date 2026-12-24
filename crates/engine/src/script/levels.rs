@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Experience and levels.
-    engine.register_fn("xp", with!(ctx, |c| c.world.xp.min(i64::MAX as u64) as i64));
+    engine.register_fn("xp", with!(ctx, |c| c.world.hero.xp.min(i64::MAX as u64) as i64));
     engine.register_fn("level", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_level(), |s| s.level) as i64));
     engine.register_fn("give_xp", with!(ctx, |c, n: i64| c.actions.push(Action::GiveXp { amount: n, target: String::new() })));
     // A party member's experience: give_xp(50, "dagny") (the target last), xp("dagny") (-1 = no member).
@@ -17,17 +17,17 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         }
     }));
     engine.register_fn("xp", with!(ctx, |c, t: &str| match t {
-        "" | "player" => c.world.xp.min(i64::MAX as u64) as i64,
-        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.xp.min(i64::MAX as u64) as i64),
+        "" | "player" => c.world.hero.xp.min(i64::MAX as u64) as i64,
+        name => c.world.companions.iter().find(|m| m.name.eq_ignore_ascii_case(name)).map_or(-1, |m| m.sheet.xp.min(i64::MAX as u64) as i64),
     }));
     engine.register_fn("xp_for_level", |n: i64| crate::progression::Progression::default().xp_for_level(n.clamp(1, 20) as u32) as i64);
     engine.register_fn("class", with!(ctx, |c| match &c.speaker {
         Some(s) => s.classes.first().map_or(String::new(), |h| h.0.class.clone()),
-        None => c.world.class.as_ref().map_or(String::new(), |h| h.class.clone()),
+        None => c.world.hero.class.as_ref().map_or(String::new(), |h| h.class.clone()),
     }));
     engine.register_fn("subclass", with!(ctx, |c| match &c.speaker {
         Some(s) => s.classes.first().map_or(String::new(), |h| h.0.subclass.clone()),
-        None => c.world.class.as_ref().map_or(String::new(), |h| h.subclass.clone()),
+        None => c.world.hero.class.as_ref().map_or(String::new(), |h| h.subclass.clone()),
     }));
     engine.register_fn("resource", with!(ctx, |c, id: &str| c.player.resources.iter().find(|r| r.0 == id).map_or(0, |r| r.1)));
     engine.register_fn("class_level", with!(ctx, |c| match &c.speaker {

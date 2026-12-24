@@ -769,7 +769,7 @@ impl Game {
                 } else if input::act_pressed(Act::TakeAll) && self.inv.loot.is_none() && matches!(side, Side::Player | Side::Equip) {
                     // T in the hero's own window: attune to the item / end it.
                     if let Some(item) = self.slot_stack(side, i).map(|s| s.item) {
-                        self.toggle_attunement(&item);
+                        self.toggle_attunement(super::turns::Who::Player, &item);
                     }
                 } else if input::act_pressed(Act::Drop) && side == Side::Player {
                     // G drops the stack, Shift+G a single item.
@@ -907,7 +907,7 @@ impl Game {
         // Details of the hovered or selected stack, and the help line.
         let focus = hover.or(self.inv.sel);
         let stack = focus.and_then(|(side, i)| self.slot_stack(side, i));
-        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.attuned, &self.scrolls);
+        super::ui::draw_item_detail(&self.project.db, layout.detail, PAD, stack.as_ref(), self.hint(), &self.world.hero.attuned, &self.scrolls);
 
         // The stack being dragged follows the cursor.
         if let Some((side, i)) = dragging {
@@ -947,7 +947,7 @@ impl Game {
                 let icon = Rect::new(r.x + (r.w - 32.0) / 2.0, r.y + (r.h - 32.0) / 2.0, 32.0, 32.0);
                 self.assets.draw_icon_in(&d.icon, icon, tint);
                 // An attuned item: a small mark in the corner.
-                if self.is_attuned(&d.id) {
+                if self.is_attuned(super::turns::Who::Player, &d.id) {
                     draw_circle(r.x + r.w - 6.0, r.y + 6.0, 3.5, skin::highlight());
                 }
                 // A stack (ammunition): its count.

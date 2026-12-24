@@ -47,9 +47,9 @@ fn room(tmp: &Scratch, food: bool) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "stateroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 1;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 1;
     game.world.hero_own.max_hp = 30;
     game.world.player_hp = Some(30);
     game.console_command(r#"join_party("fen")"#);
@@ -146,7 +146,7 @@ fn a_member_heals_by_its_hit_dice_and_rests_only() {
     frames(&mut game, 3);
     game.console_command("long_rest()");
     assert!(until(&mut game, 600, |g| fen_said(g).contains(":hd=1/1") && fen_hp(g) == 8 && !g.fading()), "after a long rest: {}", fen_said(&game));
-    assert!(fen(&game).hit_dice_spent.is_empty(), "the record says so too: {:?}", fen(&game).hit_dice_spent);
+    assert!(fen(&game).sheet.hit_dice_spent.is_empty(), "the record says so too: {:?}", fen(&game).sheet.hit_dice_spent);
 }
 
 /// Poisoned for half a minute, with two levels of exhaustion, five temporary hit points and a coated weapon, Fenwick
@@ -163,7 +163,7 @@ fn a_members_conditions_and_temporary_hit_points_are_kept() {
     game.console_command(r#"apply_condition("fen", "exhaustion", 0, #{ level: 2 })"#);
     frames(&mut game, 3);
     let k = game.world.companions.iter().position(|c| c.name == "fen").expect("Fenwick");
-    game.world.companions[k].temp_hp = 5;
+    game.world.companions[k].sheet.temp_hp = 5;
     // (A dagger of his own bag in his hand, coated with his own vial, walked alone.)
     game.walk_alone("fen").expect("Fenwick walks alone");
     frames(&mut game, 3);
@@ -220,7 +220,7 @@ fn a_member_eats_and_drinks_from_its_own_bag() {
     game.world.give_item("rations-1-day", 1);
     frames(&mut game, 3);
     // (The day he joined counts as eaten.)
-    assert!(fen(&game).survival.day.is_some() && fen(&game).survival.food >= 1.0, "his day started fed: {:?}", fen(&game).survival);
+    assert!(fen(&game).sheet.survival.day.is_some() && fen(&game).sheet.survival.food >= 1.0, "his day started fed: {:?}", fen(&game).sheet.survival);
     // That day ends: fed. The next one passes without food or water.
     game.world.advance_hours(24.0);
     frames(&mut game, 3);
@@ -229,7 +229,7 @@ fn a_member_eats_and_drinks_from_its_own_bag() {
     assert!(until(&mut game, 10, |g| toasts(g).to_lowercase().contains("fen goes hungry")), "he goes hungry: {}", toasts(&game));
     assert!(toasts(&game).contains("is parched"), "and thirsty: {}", toasts(&game));
     assert!(fen_effects(&game).contains("exhaustion"), "thirst brings exhaustion: {}", fen_effects(&game));
-    assert_eq!(fen(&game).survival.unfed, 1.0, "a day unfed: {:?}", fen(&game).survival);
+    assert_eq!(fen(&game).sheet.survival.unfed, 1.0, "a day unfed: {:?}", fen(&game).sheet.survival);
 
     // Walked alone he eats a ration and drinks his waterskin: his own bag, his own day.
     game.walk_alone("fen").expect("Fenwick walks alone");
@@ -238,9 +238,9 @@ fn a_member_eats_and_drinks_from_its_own_bag() {
     frames(&mut game, 5);
     assert_eq!(game.item_command("use", "waterskin"), "used");
     frames(&mut game, 5);
-    let s = fen(&game).survival.clone();
+    let s = fen(&game).sheet.survival.clone();
     assert!(s.food >= 1.0 && s.water >= 0.5, "he ate and drank: {s:?}");
-    assert_eq!(game.world.survival.food, 0.0, "the hero ate nothing: {:?}", game.world.survival);
+    assert_eq!(game.world.hero.survival.food, 0.0, "the hero ate nothing: {:?}", game.world.hero.survival);
     assert_eq!(game.world.item_count("rations-1-day"), 1, "the hero's ration stays");
     let bag = field(&game, "npcs");
     assert!(bag.contains("waterskin_empty"), "the empty waterskin is in his bag: {bag}");

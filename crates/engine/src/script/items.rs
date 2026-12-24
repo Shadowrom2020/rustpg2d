@@ -50,12 +50,12 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("used_item", with!(ctx, |c| c.used_item.clone()));
     engine.register_fn("is_consumable", with!(ctx, |c, item: &str| c.consumables.contains(item)));
     // Magic items (immediate).
-    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.speaker.as_ref().map_or(&c.world.attuned, |s| &s.attuned).iter().any(|a| a == item)));
+    engine.register_fn("attuned", with!(ctx, |c, item: &str| c.speaker.as_ref().map_or(&c.world.hero.attuned, |s| &s.attuned).iter().any(|a| a == item)));
     engine.register_fn("attune", with!(ctx, |c, item: &str| {
         let w = &mut c.world;
-        let ok = w.item_count(item) > 0 && !w.attuned.iter().any(|a| a == item) && w.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
+        let ok = w.item_count(item) > 0 && !w.hero.attuned.iter().any(|a| a == item) && w.hero.attuned.len() < crate::srd::magic_items::MAX_ATTUNED;
         if ok {
-            w.attuned.push(item.to_string());
+            w.hero.attuned.push(item.to_string());
             // (A cursed item's curse falls on the hero, named by the item: SRD 5.2.1 *Cursed Items*.)
             if c.cursed_items.contains(item) {
                 c.actions.push(Action::ApplyEffect { target: "player".into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
@@ -65,12 +65,12 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("end_attunement", with!(ctx, |c, item: &str| {
         // (Not while a cursed item's curse binds the hero to it.)
-        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
+        if c.cursed_items.contains(item) && crate::srd::conditions::buffs(&c.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
             return false;
         }
-        let before = c.world.attuned.len();
-        c.world.attuned.retain(|a| a != item);
-        c.world.attuned.len() < before
+        let before = c.world.hero.attuned.len();
+        c.world.hero.attuned.retain(|a| a != item);
+        c.world.hero.attuned.len() < before
     }));
     engine.register_fn("item_charges", with!(ctx, |c, item: &str| {
         let max = c.item_charges.get(item).copied().unwrap_or(0);

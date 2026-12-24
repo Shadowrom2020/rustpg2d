@@ -73,15 +73,15 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     assert!(until(&mut game, 200, |g| field(g, "map") == "longfight" && !g.fading()), "the test room: {}", game.status());
     // Long unfed (beyond the days a body lasts), but with water today: the day's end makes the
     // hero hungry, a level of exhaustion, and nothing else.
-    game.world.survival.unfed = 50.0;
-    game.world.survival.water = 1.0;
+    game.world.hero.survival.unfed = 50.0;
+    game.world.hero.survival.water = 1.0;
     // (Fifty rounds of a giant rat's bites: 2 to 10 hit points each that hits.)
     game.world.hero_own.max_hp = 1000;
     game.world.player_hp = Some(1000);
     game.console_command("set_weather(\"rain\", 0.8)");
     assert!(until(&mut game, 100, |g| field(g, "weather").starts_with("rain")), "rain: {}", field(&game, "weather"));
     assert_eq!(field(&game, "crops"), "[\"wheat_seeds:1/3@2,3\"]");
-    let exhaustion = |g: &Game| rustpg_engine::srd::conditions::exhaustion(&g.world.effects);
+    let exhaustion = |g: &Game| rustpg_engine::srd::conditions::exhaustion(&g.world.hero.effects);
     assert_eq!(exhaustion(&game), 0);
 
     game.console_command("start_combat()");
@@ -98,9 +98,9 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     assert_eq!(field(&game, "crops"), "[\"wheat_seeds:2/3@2,3\"]");
     // The day that ended in the fight counted the hunger once.
     assert_eq!(exhaustion(&game), 1, "one level of exhaustion for the day without food: {}", field(&game, "effects"));
-    assert_eq!(game.world.survival.unfed, 51.0);
+    assert_eq!(game.world.hero.survival.unfed, 51.0);
     // Ten more rounds in the same day: nothing more.
     play_to(&mut game, first + 50);
     assert_eq!(exhaustion(&game), 1);
-    assert_eq!(game.world.survival.unfed, 51.0);
+    assert_eq!(game.world.hero.survival.unfed, 51.0);
 }

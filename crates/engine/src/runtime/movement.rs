@@ -189,7 +189,7 @@ impl Game {
 
     /// Whether one of the hero's boons is like `f` (Feather Fall, Fly, Spider Climb).
     pub(super) fn hero_buff(&self, f: impl Fn(&crate::srd::conditions::Buff) -> bool) -> bool {
-        crate::srd::conditions::buffs(&self.world.effects).any(f)
+        crate::srd::conditions::buffs(&self.world.hero.effects).any(f)
     }
 
     /// Whether the hero is in the air (a jump of a route).

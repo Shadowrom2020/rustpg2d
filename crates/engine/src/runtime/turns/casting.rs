@@ -1540,7 +1540,7 @@ impl Game {
     pub(super) fn dispel_on(&mut self, caster: Who, t: Who, slot: u32) {
         let mut sources: Vec<String> = self.who_conditions(t).iter().map(|a| a.source.trim_start_matches(crate::runtime::poisons::WAKE_ON_HIT).to_string()).filter(|s| s.contains('@')).collect();
         match t {
-            Who::Player => sources.extend(self.world.shape.as_ref().map(|s| s.source.clone())),
+            Who::Player => sources.extend(self.world.hero.shape.as_ref().map(|s| s.source.clone())),
             w => {
                 if let Some(i) = self.who_index(w) {
                     let e = &self.loaded.entities[i];
@@ -1591,9 +1591,9 @@ impl Game {
                 return true;
             }
         }
-        crate::srd::conditions::remove_source(&mut self.world.effects, source);
+        crate::srd::conditions::remove_source(&mut self.world.hero.effects, source);
         let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
-        crate::srd::conditions::remove_source(&mut self.world.effects, &wake);
+        crate::srd::conditions::remove_source(&mut self.world.hero.effects, &wake);
         for e in &mut self.loaded.entities {
             crate::srd::conditions::remove_source(&mut e.effects, source);
             crate::srd::conditions::remove_source(&mut e.effects, &wake);

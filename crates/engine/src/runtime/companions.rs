@@ -9,7 +9,9 @@
 use gfx::prelude::*;
 
 use super::patrol::{Walk, Walker};
+use super::turns::Who;
 use super::{Game, RtEntity};
+use crate::character::CharacterState;
 use crate::entity::{EntityKind, Facing};
 use crate::events::Trigger;
 use crate::lang::tr_ui;
@@ -59,7 +61,7 @@ pub(super) struct Link {
     /// `survival.rs`; a capacity of 0 = not yet worked out).
     pub carried: f32,
     pub capacity: f32,
-    /// In its Wild Shape (`Companion::shape`): its own model, back when the shape ends (it is drawn as the beast, its
+    /// In its Wild Shape (`CharacterState::shape`): its own model, back when the shape ends (it is drawn as the beast, its
     /// gear not shown; not saved: the shape's look is put on again from the saved shape).
     pub own_look: Option<Box<crate::defs::Appearance>>,
     pub load: crate::srd::survival::Load,
@@ -94,7 +96,7 @@ impl Game {
             let mut rt = self.build_placed(&c.map, &inst);
             make_companion(&mut rt, &c.map, inst.triggers.clone(), member_uid(c));
             // (What its contagions took of its hit point maximum stays taken, 0.44.)
-            let lost: i32 = c.diseases.iter().map(|d| d.hp_lost).sum();
+            let lost: i32 = c.sheet.diseases.iter().map(|d| d.hp_lost).sum();
             if lost > 0 {
                 rt.max_hp = (rt.max_hp - lost).max(1);
                 rt.hp = rt.hp.min(rt.max_hp);
@@ -107,10 +109,10 @@ impl Game {
                 l.post = c.post.map(|[x, y]| vec2(x, y));
             }
             // (Its conditions and its weapon's poison go on where they were: 0.44, as the hero's.)
-            rt.effects = c.effects.clone();
-            rt.coating = c.coating.clone();
+            rt.effects = c.sheet.effects.clone();
+            rt.coating = c.sheet.coating.clone();
             // (In its Wild Shape: drawn as the beast, on every map and after loading.)
-            if let Some(shape) = &c.shape {
+            if let Some(shape) = &c.sheet.shape {
                 self.wear_beast_look(&mut rt, &shape.form);
             }
             if let Some([x, y]) = c.post {
@@ -251,7 +253,7 @@ impl Game {
         let (effects, coating) = (e.effects.clone(), e.coating.clone());
         if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == l.map && c.uid == l.uid) {
             c.hp = hp;
-            (c.effects, c.coating) = (effects, coating);
+            (c.sheet.effects, c.sheet.coating) = (effects, coating);
         }
     }
 
@@ -360,10 +362,10 @@ impl Game {
         let level = self.world.player_level();
         let least = self.project.config.progression.xp_for_level(level);
         let c = &self.world.companions[k];
-        if c.level >= level || c.xp >= least {
+        if c.sheet.level >= level || c.sheet.xp >= least {
             return;
         }
-        let lacking = least - c.xp;
+        let lacking = least - c.sheet.xp;
         self.member_xp(uid, lacking as i64);
     }
 
@@ -415,7 +417,7 @@ impl Game {
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
         let left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
         // (The spell it concentrated on ends: nobody holds it any more.)
-        if let Some((source, _)) = left.and_then(|c| c.concentration) {
+        if let Some((source, _)) = left.and_then(|c| c.sheet.concentration) {
             self.end_spell_of(&source);
         }
         // (It led: the hero leads again.)
@@ -735,6 +737,31 @@ impl Game {
     pub(super) fn member_of_uid(&self, uid: u32) -> Option<usize> {
         let n = uid.checked_sub(COMPANION_UID_BASE)?;
         self.world.companions.iter().position(|c| c.number == Some(n))
+    }
+
+    /// The state the hero or party member `who` is played with (its class, slots, contagions…); `None` for anyone who isn't in
+    /// the party. A member's conditions and coating are its entity's while it is on this map (`who_conditions`), not the
+    /// `effects` and `coating` here.
+    pub(super) fn sheet(&self, who: Who) -> Option<&CharacterState> {
+        match who {
+            Who::Player => Some(&self.world.hero),
+            Who::Npc(uid) => self.member_of_uid(uid).map(|k| &self.world.companions[k].sheet),
+        }
+    }
+
+    /// [`Game::sheet`], to change it.
+    pub(super) fn sheet_mut(&mut self, who: Who) -> Option<&mut CharacterState> {
+        match who {
+            Who::Player => Some(&mut self.world.hero),
+            Who::Npc(uid) => self.member_of_uid(uid).map(|k| &mut self.world.companions[k].sheet),
+        }
+    }
+
+    /// Whom a rest counts for: the hero, the party members on this map, after a long one those elsewhere too.
+    pub(super) fn who_rests(&self, long: bool) -> Vec<Who> {
+        let here = |uid: u32| self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some());
+        let members = self.world.companions.iter().map(member_uid).filter(|uid| long || here(*uid));
+        std::iter::once(Who::Player).chain(members.map(Who::Npc)).collect()
     }
 }
 

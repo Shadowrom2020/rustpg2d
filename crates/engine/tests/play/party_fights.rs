@@ -45,13 +45,13 @@ fn room(tmp: &Scratch, dagny: (i32, i32), hp: i32) -> Game {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "partyroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 7;
+    game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 7;
     game.world.abilities = Abilities([10, 12, 30, 20, 10, 10]);
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     game.world.spells = ["vitriolic-sphere".to_string()].into_iter().collect();
-    game.world.prepared = ["vitriolic-sphere".to_string()].into_iter().collect();
+    game.world.hero.prepared = ["vitriolic-sphere".to_string()].into_iter().collect();
     game.world.hero_own.max_hp = 1000;
     game.world.player_hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);

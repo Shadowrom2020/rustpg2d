@@ -118,7 +118,7 @@ impl Game {
         let by_die = self.hit_dice_left_by_die();
         let die = if by_die.len() > 1 {
             let d = by_die.iter().find(|x| x.1 > 0).map_or(self.hit_die() as u32, |x| x.0);
-            *self.world.hit_dice_spent.entry(d).or_default() += 1;
+            *self.world.hero.hit_dice_spent.entry(d).or_default() += 1;
             d as i32
         } else {
             self.hit_die()
@@ -157,7 +157,9 @@ impl Game {
             self.ui.toast(format!("{name}{} +{n}", crate::lang::tr_ui("Song of Rest")));
         }
         // (Arcane / Natural Recovery: before the resources come back.)
-        self.slot_recovery();
+        for who in self.who_rests(false) {
+            self.slot_recovery(who);
+        }
         self.rest = None;
         self.rest_resources(false);
         self.rest_slots(false);
@@ -283,19 +285,19 @@ impl Game {
         }
         self.world.last_long_rest = Some(now);
         // (Temporary hit points last until a long rest.)
-        self.world.temp_hp = 0;
+        self.world.hero.temp_hp = 0;
         if self.combat.enabled() {
             // (None: all of them.)
             self.world.hit_dice = None;
-            self.world.hit_dice_spent.clear();
+            self.world.hero.hit_dice_spent.clear();
         }
         self.rest_resources(true);
         // (With food and water counting, only after eating and drinking that day.)
         // (A disease can keep its exhaustion: Cackle Fever's, Sewer Plague's.)
         if self.rest_survival() && !self.disease_keeps_exhaustion(super::turns::Who::Player) {
-            crate::srd::conditions::lower_exhaustion(&mut self.world.effects, 1);
+            crate::srd::conditions::lower_exhaustion(&mut self.world.hero.effects, 1);
         }
-        crate::srd::conditions::pass_hours(&mut self.world.effects, hours);
+        crate::srd::conditions::pass_hours(&mut self.world.hero.effects, hours);
         if self.combat.enabled() {
             // (A disease can keep natural healing away: only magic heals.)
             if !self.disease_blocks_rest_healing(super::turns::Who::Player) {

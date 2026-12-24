@@ -77,9 +77,9 @@ fn room(tmp: &Scratch) -> Game {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "playedroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
     game.world.hero_own.max_hp = 200;
     game.world.player_hp = Some(200);
     for who in ["kit", "lin", "max"] {
@@ -95,12 +95,12 @@ fn room(tmp: &Scratch) -> Game {
             "max" => ("fighter", 2),
             _ => ("fighter", 1),
         };
-        c.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        c.level = level;
+        c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        c.sheet.level = level;
         if c.name == "lin" {
             c.spells = vec!["magic-missile".into()];
-            c.prepared = vec!["magic-missile".into()];
-            c.slots_spent = [0; 9];
+            c.sheet.prepared = vec!["magic-missile".into()];
+            c.sheet.slots_spent = [0; 9];
         }
     }
     // A potion each for the hero and Max (his in his own bag), and a pouch for Lin's spells.
@@ -174,7 +174,7 @@ fn every_member_is_played_by_the_player_and_the_camera_follows() {
                 let after = combat(&game).split("-Gob:").nth(1).and_then(|s| s.split('/').next()).and_then(|n| n.parse::<i32>().ok()).expect("the goblin's hit points");
                 assert!(after < gob, "Magic Missile hurt the goblin: {gob} -> {after} | {}", game.turn_command("log 6"));
                 let lin = game.world.companions.iter().find(|c| c.name == "lin").expect("Lin");
-                assert_eq!(lin.slots_spent[0], 1, "a level 1 slot of hers spent");
+                assert_eq!(lin.sheet.slots_spent[0], 1, "a level 1 slot of hers spent");
             }
             "max" if !done.contains(&who) => {
                 // (Action Surge comes after the action: a Dodge first.)

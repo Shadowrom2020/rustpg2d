@@ -53,15 +53,12 @@ impl Game {
 
     /// The magic items `who` is attuned to.
     pub(super) fn attuned_of(&self, who: Who) -> Vec<String> {
-        match who {
-            Who::Player => self.world.attuned.clone(),
-            Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].attuned.clone()),
-        }
+        self.sheet(who).map_or(Vec::new(), |s| s.attuned.clone())
     }
 
-    /// Whether the hero is attuned to `item`.
-    pub(super) fn is_attuned(&self, item: &str) -> bool {
-        self.world.attuned.iter().any(|a| a == item)
+    /// Whether `who` is attuned to `item`.
+    pub(super) fn is_attuned(&self, who: Who, item: &str) -> bool {
+        self.sheet(who).is_some_and(|s| s.attuned.iter().any(|a| a == item))
     }
 
     fn equipment_of(&self, who: Who) -> Option<&crate::state::Equipment> {
@@ -108,7 +105,7 @@ impl Game {
     /// The +N of an item (its `magic.bonus`; 0 = none or not attuned when it must be).
     pub(super) fn item_bonus(&self, who: Who, item: &str) -> i32 {
         let Some(d) = self.project.db.item(item) else { return 0 };
-        if d.needs_attunement() && !self.attuned_of(who).iter().any(|a| a == item) {
+        if d.needs_attunement() && !self.is_attuned(who, item) {
             return 0;
         }
         d.magic_bonus()
@@ -119,7 +116,7 @@ impl Game {
     /// Once a frame.
     pub(super) fn refresh_item_abilities(&mut self) {
         let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::Player).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
-        floors.extend(crate::srd::conditions::buffs(&self.world.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
+        floors.extend(crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
         let base = self.world.ability_base.unwrap_or(self.world.abilities);
         if floors.is_empty() {
             if let Some(b) = self.world.ability_base.take() {
@@ -147,7 +144,7 @@ impl Game {
         for s in self.world.equipment.stacks() {
             s.item.hash(&mut h);
         }
-        self.world.attuned.hash(&mut h);
+        self.world.hero.attuned.hash(&mut h);
         let key = h.finish();
         if key != self.magic_key {
             self.magic_key = key;
@@ -157,109 +154,93 @@ impl Game {
 
     // ------------------------------------------------------------------ attunement
 
-    /// Whether the hero may attune to item `d` (`attune_by`: classes, races, `spellcaster`).
-    fn may_attune(&self, d: &ItemDef) -> bool {
+    /// Whether `who` may attune to item `d` (`attune_by`: classes, races, `spellcaster`).
+    fn may_attune(&self, who: Who, d: &ItemDef) -> bool {
         let Some(m) = &d.magic else { return false };
         if m.attune_by.is_empty() {
             return true;
         }
-        let class = self.world.class.as_ref().map(|c| c.class.clone()).unwrap_or_default();
+        let class = self.who_classes(who).first().map(|c| c.0.class.clone()).unwrap_or_default();
+        let race = match who {
+            Who::Player => self.world.player_race.clone(),
+            Who::Npc(uid) => self.member_race(uid).map_or(String::new(), |r| r.0.id.clone()),
+        };
         m.attune_by.iter().any(|w| match w.as_str() {
-            "spellcaster" => self.spellcasting(Who::Player).is_some(),
-            w => w == class || (!self.world.player_race.is_empty() && self.world.player_race.contains(w)),
+            "spellcaster" => self.spellcasting(who).is_some(),
+            w => w == class || (!race.is_empty() && race.contains(w)),
         })
     }
 
-    /// The hero attunes to `item` (carried or worn): an hour outside fights, at most three.
-    pub(super) fn attune(&mut self, item: &str) -> Result<(), &'static str> {
+    /// `who` attunes to `item` (carried or worn): an hour outside fights, at most three.
+    pub(super) fn attune(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
         let d = self.project.db.item(item).cloned().ok_or("No such item")?;
         if !d.needs_attunement() {
             return Err("It needs no attunement");
         }
-        if self.is_attuned(item) {
+        let attuned = self.sheet(who).ok_or("Only party members attune")?.attuned.len();
+        if self.is_attuned(who, item) {
             return Err("Already attuned");
         }
-        if self.world.item_count(item) == 0 {
+        if self.charged_stacks(who, item).is_empty() {
             return Err("You don't have it");
         }
         if self.fight.is_some() {
             return Err("Not in a fight");
         }
-        if self.world.attuned.len() >= MAX_ATTUNED {
+        if attuned >= MAX_ATTUNED {
             return Err("You can attune to at most three items");
         }
-        if !self.may_attune(&d) {
+        if !self.may_attune(who, &d) {
             return Err("You can't attune to this item");
         }
-        self.world.attuned.push(item.to_string());
+        if let Some(s) = self.sheet_mut(who) {
+            s.attuned.push(item.to_string());
+        }
         // (The SRD: a short rest focused on the item.)
         self.world.advance_hours(1.0);
-        self.refresh_training();
-        self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &crate::lang::tr(&d.name), 1));
-        // (A cursed item: its curse falls on the hero, SRD 5.2.1 *Cursed Items*.)
+        if who == Who::Player {
+            self.refresh_training();
+        }
+        let name = crate::lang::tr(&d.name);
+        self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));
+        // (A cursed item: its curse falls on whoever attunes, SRD 5.2.1 *Cursed Items*; `curse` tells the hero.)
         if d.magic.as_ref().is_some_and(|m| m.cursed) {
-            self.curse(super::turns::Who::Player, item, 0.0);
+            self.curse(who, item, 0.0);
+            if who != Who::Player {
+                self.ui.toast(format!("{}: {}", self.who_name(who), crate::lang::tr_ui("Cursed: {}").replacen("{}", &name, 1)));
+            }
         }
         Ok(())
     }
 
-    /// The hero ends attunement to `item` (free); not to a cursed item while its curse holds.
-    pub(super) fn end_attunement(&mut self, item: &str) -> bool {
-        if self.cursed_item_holds(item) {
-            self.ui.toast(crate::lang::tr_ui("A curse binds you to it.").into_owned());
+    /// `who` ends attunement to `item` (free); not to a cursed item while its curse holds.
+    pub(super) fn end_attunement(&mut self, who: Who, item: &str) -> bool {
+        if self.cursed_item_holds(who, item) {
+            let line = crate::lang::tr_ui("A curse binds you to it.").into_owned();
+            self.ui.toast(if who == Who::Player { line } else { format!("{}: {line}", self.who_name(who)) });
             return false;
         }
-        let before = self.world.attuned.len();
-        self.world.attuned.retain(|a| a != item);
-        let done = self.world.attuned.len() < before;
-        if done {
+        if !self.is_attuned(who, item) {
+            return false;
+        }
+        if let Some(s) = self.sheet_mut(who) {
+            s.attuned.retain(|a| a != item);
+        }
+        if who == Who::Player {
             self.refresh_training();
-            let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
-            self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
         }
-        done
-    }
-
-    /// Attune / end attunement, whichever applies (the character window's key).
-    pub(super) fn toggle_attunement(&mut self, item: &str) {
-        if self.is_attuned(item) {
-            self.end_attunement(item);
-        } else if let Err(why) = self.attune(item) {
-            self.ui.toast(crate::lang::tr_ui(why).into_owned());
-        }
-    }
-
-    /// A party member attunes to an item it wears or holds (an hour, outside fights, three at
-    /// most) or ends it (the companion window's key).
-    pub(super) fn toggle_member_attunement(&mut self, uid: u32, item: &str) {
-        let Some(k) = self.member_save_index(uid) else {
-            self.ui.toast(crate::lang::tr_ui("Only party members attune").into_owned());
-            return;
-        };
         let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
-        if self.world.companions[k].attuned.iter().any(|a| a == item) {
-            self.world.companions[k].attuned.retain(|a| a != item);
-            self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
-            return;
-        }
-        let why = match self.project.db.item(item) {
-            None => Some("No such item"),
-            Some(d) if !d.needs_attunement() => Some("It needs no attunement"),
-            _ if self.fight.is_some() => Some("Not in a fight"),
-            _ if self.world.companions[k].attuned.len() >= MAX_ATTUNED => Some("You can attune to at most three items"),
-            Some(d) => {
-                let class = self.member_class(uid).map(|c| c.0.class).unwrap_or_default();
-                let ok = d.magic.as_ref().is_some_and(|m| m.attune_by.is_empty() || m.attune_by.iter().any(|w| *w == class || (w == "spellcaster" && self.spellcasting(Who::Npc(uid)).is_some())));
-                (!ok).then_some("You can't attune to this item")
-            }
-        };
-        if let Some(why) = why {
+        self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
+        true
+    }
+
+    /// Attune / end attunement, whichever applies (the key of the character window and of a party member's).
+    pub(super) fn toggle_attunement(&mut self, who: Who, item: &str) {
+        if self.is_attuned(who, item) {
+            self.end_attunement(who, item);
+        } else if let Err(why) = self.attune(who, item) {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
-            return;
         }
-        self.world.companions[k].attuned.push(item.to_string());
-        self.world.advance_hours(1.0);
-        self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));
     }
 
     // ------------------------------------------------------------------ charges
@@ -642,11 +623,11 @@ impl Game {
     /// Autoplay `attune ITEM`, `unattune ITEM`, `use ITEM`, `equip ITEM`: what happened.
     pub fn item_command(&mut self, cmd: &str, item: &str) -> String {
         match cmd {
-            "attune" => match self.attune(item) {
+            "attune" => match self.attune(Who::Player, item) {
                 Ok(()) => "ok".into(),
                 Err(why) => why.into(),
             },
-            "unattune" => if self.end_attunement(item) { "ok".into() } else { "not attuned".into() },
+            "unattune" => if self.end_attunement(Who::Player, item) { "ok".into() } else { "not attuned".into() },
             "equip" => if self.equip_item(item) { "ok".into() } else { "can't".into() },
             _ => {
                 let (before, toasts) = (self.use_trace(), self.ui.toast_count());
@@ -685,7 +666,7 @@ impl Game {
 
     /// `attuned=` for status: the hero's attuned items.
     pub(super) fn attuned_status(&self) -> String {
-        if self.world.attuned.is_empty() { "-".into() } else { self.world.attuned.join(",") }
+        if self.world.hero.attuned.is_empty() { "-".into() } else { self.world.hero.attuned.join(",") }
     }
 
     /// `charges=` for status: item:left/max of the hero's charged items.

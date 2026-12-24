@@ -100,12 +100,12 @@ impl Game {
         if self.world.leader == key {
             self.world.hero_leads();
         }
-        if let Some((source, _)) = member.concentration.take() {
+        if let Some((source, _)) = member.sheet.concentration.take() {
             self.end_spell_of(&source);
         }
-        (member.hp, member.down, member.post, member.wake_at, member.shape, member.inspiration_armed) = (None, None, None, None, None, false);
+        (member.hp, member.down, member.post, member.wake_at, member.sheet.shape, member.sheet.inspiration_armed) = (None, None, None, None, None, false);
         // (Death ends its conditions, its temporary hit points and its weapon's poison.)
-        (member.effects, member.coating, member.temp_hp) = (Vec::new(), None, 0);
+        (member.sheet.effects, member.sheet.coating, member.sheet.temp_hp) = (Vec::new(), None, 0);
         let (now, map) = (self.world.total_hours(), self.loaded.map.name.clone());
         let e = &mut self.loaded.entities[i];
         let worn = std::mem::take(&mut e.equipment);

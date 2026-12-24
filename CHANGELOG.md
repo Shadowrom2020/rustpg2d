@@ -12,6 +12,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   ignoring them.
 
 ### Fixed
+- **A party member's rules that only the hero had:**
+  - *Arcane Recovery* and *Natural Recovery* give a wizard or druid of the party spent slots back at a short rest, as they
+    do the hero; until now its use was never spent and no slot came back.
+  - A cursed magic item curses the party member who attunes to it (a message says so) and holds it to the item until the
+    curse is lifted, which also ends the attunement; until now it did so to the hero alone.
+  - An item only a race may attune to (`attune_by`) is open to a party member of that race; only its class and spells counted.
 - **A party member's things are used with the mouse:** in a member's window a double-click on an item of its bag
   uses it or puts it on, as in the hero's inventory (a starter pack is unpacked, a potion drunk). Until now only Enter
   did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the

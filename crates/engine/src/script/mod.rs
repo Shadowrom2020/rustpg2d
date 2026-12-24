@@ -1277,8 +1277,8 @@ mod tests {
                fn read() { [xp("guard"), xp("nobody"), xp_for_level(1), xp_for_level(3), xp_for_level(20), xp_for_level(99), xp()] }"#,
         )
         .unwrap();
-        let mut w = WorldState { xp: 950, ..Default::default() };
-        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), xp: 300, level: 2, ..Default::default() });
+        let mut w = WorldState { hero: crate::character::CharacterState { xp: 950, ..Default::default() }, ..Default::default() };
+        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), sheet: crate::character::CharacterState { xp: 300, level: 2, ..Default::default() }, ..Default::default() });
         // (Nobody is no party member: nothing queued for them.)
         assert_eq!(
             host.call(&mut w, "grow", None),

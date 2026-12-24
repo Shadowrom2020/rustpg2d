@@ -84,11 +84,11 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
         }
     }));
-    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(c.speaker.as_ref().map_or(&c.world.effects, |s| &s.effects), k))));
+    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(c.speaker.as_ref().map_or(&c.world.hero.effects, |s| &s.effects), k))));
     engine.register_fn("has_condition", with!(ctx, |c, t: &str, cond: &str| {
         let Some(k) = condition(cond) else { return false };
         match t {
-            "player" => crate::srd::conditions::has(&c.world.effects, k),
+            "player" => crate::srd::conditions::has(&c.world.hero.effects, k),
             "" | "self" => c.owner.and_then(|u| c.npc_conditions.iter().find(|n| n.0 == u)).is_some_and(|n| crate::srd::conditions::has(&n.2, k)),
             name => c.npc_conditions.iter().find(|n| n.1 == name).is_some_and(|n| crate::srd::conditions::has(&n.2, k)),
         }
@@ -98,8 +98,8 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.npc_conditions.iter().find(|n| n.0 as i64 == uid).is_some_and(|n| crate::srd::conditions::has(&n.2, k))
     }));
     engine.register_fn("srd_attribution", with!(ctx, |c| c.srd_attribution.clone()));
-    engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.effects) as i64));
-    engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.effects, n.clamp(0, 6) as u8)));
+    engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.hero.effects) as i64));
+    engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.hero.effects, n.clamp(0, 6) as u8)));
     engine.register_fn("give_heroic_inspiration", with!(ctx, |c| c.world.give_inspiration()));
     engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.world.heroic_inspiration));
     engine.register_fn("take_heroic_inspiration", with!(ctx, |c| std::mem::take(&mut c.world.heroic_inspiration)));
@@ -128,13 +128,13 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
     engine.register_fn("has_disease", with!(ctx, |c, d: &str| match &c.speaker {
         Some(s) => s.diseases.iter().any(|x| d.is_empty() || x == d),
-        None => c.world.diseases.iter().any(|x| d.is_empty() || x.id == d),
+        None => c.world.hero.diseases.iter().any(|x| d.is_empty() || x.id == d),
     }));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
     engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));
     engine.register_fn("has_curse", with!(ctx, |c, name: &str| {
-        let cursed = crate::srd::conditions::buffs(&c.world.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
+        let cursed = crate::srd::conditions::buffs(&c.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
         cursed
     }));
 }

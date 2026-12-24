@@ -4,6 +4,7 @@ pub mod achievements;
 pub mod alignment;
 pub mod backgrounds;
 pub mod building;
+pub mod character;
 pub mod classes;
 pub mod diseases;
 pub mod feats;

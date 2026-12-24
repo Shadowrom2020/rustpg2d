@@ -87,21 +87,21 @@ impl Game {
         })
     }
 
-    /// Tactical Master's choice of `who`: the hero's, a party member's own (0.44; `Companion::tactical_mastery`).
+    /// Tactical Master's choice of `who`: the hero's, a party member's own (0.44; `CharacterState::tactical_mastery`).
     pub(super) fn tactical_of(&self, who: Who) -> Option<Mastery> {
         match who {
-            Who::Player => self.world.tactical_mastery,
-            Who::Npc(uid) => self.member_save(uid).and_then(|k| self.world.companions[k].tactical_mastery),
+            Who::Player => self.world.hero.tactical_mastery,
+            Who::Npc(uid) => self.member_save_index(uid).and_then(|k| self.world.companions[k].sheet.tactical_mastery),
         }
     }
 
     /// Sets Tactical Master's choice of `who` (the hero's, a party member's).
     pub(super) fn set_tactical(&mut self, who: Who, m: Option<Mastery>) {
         match who {
-            Who::Player => self.world.tactical_mastery = m,
+            Who::Player => self.world.hero.tactical_mastery = m,
             Who::Npc(uid) => {
-                if let Some(k) = self.member_save(uid) {
-                    self.world.companions[k].tactical_mastery = m;
+                if let Some(k) = self.member_save_index(uid) {
+                    self.world.companions[k].sheet.tactical_mastery = m;
                 }
             }
         }
@@ -175,7 +175,7 @@ impl Game {
         let full = chosen.len() >= count as usize;
         let mut rows = Vec::new();
         if self.who_traits(Who::Player).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
-            let now = self.world.tactical_mastery.map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), mastery_name);
+            let now = self.world.hero.tactical_mastery.map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), mastery_name);
             rows.push(BarRow { label: crate::lang::tr_ui("Tactical Master").into_owned(), detail: now, why: None, pick: BarPick::Act(format!("{ACT}tactical")) });
         }
         for (kind, name, m) in self.mastery_choices() {
@@ -206,7 +206,7 @@ impl Game {
     pub(super) fn mastery_act(&mut self, act: &str) -> bool {
         let Some(what) = act.strip_prefix(ACT) else { return false };
         let result = if what == "tactical" {
-            self.world.tactical_mastery = Self::next_tactical(self.world.tactical_mastery);
+            self.world.hero.tactical_mastery = Self::next_tactical(self.world.hero.tactical_mastery);
             Ok(())
         } else if self.world.masteries.iter().any(|k| k == what) {
             self.drop_mastery(what)
@@ -306,7 +306,7 @@ impl Game {
         let mut parts: Vec<String> = chosen.iter().map(|k| format!("{k}:{}", prop(k))).collect();
         parts.extend(held.iter().map(|k| format!("+{k}:{}", prop(k))));
         let mut s = format!("{}/{count}:changes={}", parts.join(","), self.world.mastery_changes);
-        if let Some(m) = self.world.tactical_mastery {
+        if let Some(m) = self.world.hero.tactical_mastery {
             s.push_str(&format!(":tactical={}", m.id()));
         }
         s

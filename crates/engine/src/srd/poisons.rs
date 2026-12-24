@@ -181,7 +181,7 @@ impl PoisonDef {
     }
 }
 
-/// A weapon or ammunition coated with a poison (`WorldState::coating`): one dose, delivered by
+/// A weapon or ammunition coated with a poison (`CharacterState::coating`): one dose, delivered by
 /// the next hit with it (ammunition coated with Basic Poison: the next three hits).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

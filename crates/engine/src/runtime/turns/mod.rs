@@ -50,6 +50,16 @@ pub(super) enum Who {
     Npc(u32),
 }
 
+impl Who {
+    /// The runtime uid of anyone but the hero.
+    pub(super) fn uid(self) -> Option<u32> {
+        match self {
+            Who::Player => None,
+            Who::Npc(uid) => Some(uid),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Side {
     Party,
@@ -405,14 +415,14 @@ impl Game {
 
     pub(super) fn who_conditions(&self, who: Who) -> &[crate::srd::ActiveCondition] {
         match who {
-            Who::Player => &self.world.effects,
+            Who::Player => &self.world.hero.effects,
             Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(&[], |e| &e.effects),
         }
     }
 
     pub(super) fn who_conditions_mut(&mut self, who: Who) -> Option<&mut Vec<crate::srd::ActiveCondition>> {
         match who {
-            Who::Player => Some(&mut self.world.effects),
+            Who::Player => Some(&mut self.world.hero.effects),
             Who::Npc(uid) => self.loaded.entities.iter_mut().find(|e| e.uid == uid).map(|e| &mut e.effects),
         }
     }
@@ -943,7 +953,7 @@ impl Game {
         }
         // (What holds until someone's next turn, Shield's armour, has no turn left to end on; a spell still concentrated on
         // keeps its time.)
-        let held: Vec<String> = std::iter::once(Who::Player).chain(self.npcs_concentrating().into_iter().map(Who::Npc)).filter_map(|w| self.concentration_of(w)).collect();
+        let held: Vec<String> = self.concentrating().into_iter().filter_map(|w| self.concentration_of(w)).collect();
         for f in &c.order {
             if let Some(list) = self.who_conditions_mut(f.who) {
                 list.retain(|a| a.remaining.is_none_or(|t| t > conditions::ROUND) || held.contains(&a.source));
@@ -1805,7 +1815,7 @@ impl Game {
     pub(super) fn attack_specs(&self, who: Who) -> Vec<AttackSpec> {
         match who {
             // (In a beast's shape: the beast's attacks.)
-            Who::Player if self.world.shape.is_none() => {
+            Who::Player if self.world.hero.shape.is_none() => {
                 let w = self.attack_weapon();
                 let mut v = vec![self.hero_spec(&w, false)];
                 // A thrown weapon: a ranged attack too (it stays in hand: a simplification).
@@ -1971,7 +1981,7 @@ impl Game {
         let mut m = self.world.abilities.modifier(ability);
         // Shillelagh: a melee weapon's new die, the spellcasting ability, magical hits.
         // (The right hand's weapon: the spell names one weapon.)
-        let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
+        let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.hero.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
         if shillelagh.is_some() {
             m = m.max(self.spell_mod(Who::Player));
         }

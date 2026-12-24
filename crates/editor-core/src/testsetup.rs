@@ -76,8 +76,8 @@ impl TestSetup {
         let mut quests: Vec<(&String, &QuestProgress)> = w.quests.iter().collect();
         quests.sort_by_key(|(_, q)| q.order);
         TestSetup {
-            level: w.level,
-            class: w.class.as_ref().map(|c| c.class.clone()).unwrap_or_default(),
+            level: w.hero.level,
+            class: w.hero.class.as_ref().map(|c| c.class.clone()).unwrap_or_default(),
             items: items.into_iter().collect(),
             flags: w.flags.iter().cloned().collect(),
             vars: w.vars.iter().map(|(k, v)| (k.clone(), *v)).collect(),
@@ -109,14 +109,14 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
     let mut problems = Vec::new();
     if !setup.class.is_empty() {
         if project.db.classes.iter().any(|c| c.id == setup.class) {
-            w.class = Some(rustpg_engine::classes::HeroClass { class: setup.class.clone(), ..Default::default() });
+            w.hero.class = Some(rustpg_engine::classes::HeroClass { class: setup.class.clone(), ..Default::default() });
         } else {
             problems.push(format!("no class '{}'", setup.class));
         }
     }
     if setup.level > 1 {
-        w.level = setup.level;
-        w.xp = cfg.progression.xp_for_level(setup.level);
+        w.hero.level = setup.level;
+        w.hero.xp = cfg.progression.xp_for_level(setup.level);
     }
     // Items, in stacks as big as the item allows.
     let mut inv = Inventory::default();
@@ -243,7 +243,7 @@ mod tests {
         };
         let (w, problems) = crafted_save(&project, &setup, "village", (10, 12));
         assert_eq!((w.current_map.as_str(), w.player_pos), ("village", (336.0, 400.0)));
-        assert_eq!((w.level, w.xp > 0, w.hour, w.day), (3, true, 21.5, 3));
+        assert_eq!((w.hero.level, w.hero.xp > 0, w.hour, w.day), (3, true, 21.5, 3));
         assert_eq!(w.inventory.count("bread"), 3);
         assert!(w.flags.contains("gate_open") && w.vars["gold_found"] == 7);
         assert_eq!(w.quests[&project.db.quests[0].id].stage, 2);

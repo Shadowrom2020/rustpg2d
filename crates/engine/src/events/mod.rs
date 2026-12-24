@@ -551,9 +551,9 @@ impl Condition {
             Cond::PlayerSex { sex } => world.player_sex == *sex,
             Cond::TimeBetween { from, to } => hour_between(world.hour, *from, *to),
             Cond::Skill { skill, op, level } => op.apply(world.lead_proficient(skill) as i64, *level),
-            Cond::KnowsSpell { spell } => world.spells.contains(spell) || world.prepared.iter().any(|s| s == spell),
+            Cond::KnowsSpell { spell } => world.spells.contains(spell) || world.hero.prepared.iter().any(|s| s == spell),
             Cond::Level { op, value } => op.apply(world.player_level() as i64, *value),
-            Cond::HasEffect { kind } => crate::srd::conditions::has(&world.effects, *kind),
+            Cond::HasEffect { kind } => crate::srd::conditions::has(&world.hero.effects, *kind),
             Cond::Defeated { character, op, count } => op.apply(world.defeated(character) as i64, *count),
             // Needs the running game (see `conditions_met`).
             Cond::Pose { .. } => false,
@@ -578,11 +578,11 @@ impl Condition {
                 found.is_some_and(|(_, l)| op.apply(if class.is_empty() { world.player_level() } else { *l } as i64, *level))
             }
             Cond::Money { op, cp } => op.apply(world.money_cp() as i64, *cp),
-            Cond::Attuned { item } => world.attuned.iter().any(|a| a == item),
+            Cond::Attuned { item } => world.hero.attuned.iter().any(|a| a == item),
             Cond::KnockedOut { name } => world.was_knocked_out(name),
             Cond::Passive { what, dc } => world.lead_passive(what).is_some_and(|v| v >= *dc as i64),
             Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
-            Cond::HasDisease { disease } => world.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
+            Cond::HasDisease { disease } => world.hero.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
             Cond::HasFeat { feat } => world.has_feat(feat),
             Cond::Alignment { law, morality } => crate::alignment::matches(world.alignment, law, morality),
             Cond::Worships { god } => !world.god.is_empty() && (god.is_empty() || world.god == *god),
@@ -1913,13 +1913,13 @@ mod tests {
         // A fresh world (and an old save) is level 1.
         let level = |op, value| Condition::new(Cond::Level { op, value });
         assert!(met(&[level(CmpOp::Eq, 1)], &w, &mut no_script));
-        w.level = 3;
+        w.hero.level = 3;
         assert!(met(&[level(CmpOp::Ge, 3)], &w, &mut no_script));
         assert!(!met(&[level(CmpOp::Lt, 3)], &w, &mut no_script));
         let poisoned = [Condition::new(Cond::HasEffect { kind: crate::srd::Condition::Poisoned })];
         let any = [Condition::new(Cond::HasEffect { kind: crate::srd::Condition::Any })];
         assert!(!met(&poisoned, &w, &mut no_script) && !met(&any, &w, &mut no_script));
-        crate::srd::conditions::apply(&mut w.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 3.0));
+        crate::srd::conditions::apply(&mut w.hero.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 3.0));
         assert!(met(&poisoned, &w, &mut no_script) && met(&any, &w, &mut no_script));
         let slimes = |count| [Condition::new(Cond::Defeated { character: "slime".into(), op: CmpOp::Ge, count })];
         assert!(met(&slimes(0), &w, &mut no_script) && !met(&slimes(1), &w, &mut no_script));

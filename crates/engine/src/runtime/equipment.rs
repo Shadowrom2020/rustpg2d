@@ -79,7 +79,7 @@ impl Game {
         let base = walk + self.class_speed_ft(self.unarmored());
         let base = if self.armor_too_heavy() { base.saturating_sub(10) } else { base };
         // (Fly: its flying speed when faster.)
-        let fly = crate::srd::conditions::buffs(&self.world.effects).find_map(|b| if let crate::srd::conditions::Buff::Fly { feet } = b { Some(*feet) } else { None }).unwrap_or(0);
+        let fly = crate::srd::conditions::buffs(&self.world.hero.effects).find_map(|b| if let crate::srd::conditions::Buff::Fly { feet } = b { Some(*feet) } else { None }).unwrap_or(0);
         let base = base.max(fly);
         // What the hero carries (over the carrying capacity: dragging at 5 ft).
         self.hero_load().speed(base)
@@ -167,7 +167,7 @@ impl Game {
     pub(super) fn player_defenses(&self) -> crate::srd::Defenses {
         let mut resistances: Vec<String> = self.world.resistances.iter().cloned().collect();
         resistances.extend(self.armor_pieces().flat_map(|a| a.resistances.iter().cloned()));
-        if crate::srd::conditions::rules(&self.world.effects).resist_all {
+        if crate::srd::conditions::rules(&self.world.hero.effects).resist_all {
             resistances.push("all".into());
         }
         // The class's (Purity of Body: poison).
@@ -184,7 +184,7 @@ impl Game {
     /// Movement speed factor from the race, the conditions, exhaustion's feet and what the hero carries.
     pub(super) fn speed_factor(&self) -> f32 {
         let base = self.player_race().map_or(1.0, |r| r.speed_factor()).clamp(0.3, 2.0);
-        let r = crate::srd::conditions::rules(&self.world.effects);
+        let r = crate::srd::conditions::rules(&self.world.hero.effects);
         base * r.speed * exhaustion_factor(self.hero_speed_ft(), r.speed_less_ft) * self.load_factor()
     }
 

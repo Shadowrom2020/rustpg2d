@@ -52,7 +52,7 @@ impl Game {
         }
         // Without the creator, the player character's class, level and stat block make the hero
         // (with it, the creator does).
-        if fresh && !self.project.config.creation.enabled && self.world.class.is_none() && self.world.level == 0 {
+        if fresh && !self.project.config.creation.enabled && self.world.hero.class.is_none() && self.world.hero.level == 0 {
             self.begin_as_player_definition();
         }
         self.refresh_player_size();

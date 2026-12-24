@@ -46,7 +46,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
 - **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: the window, its dock
   and tabs; `menus.rs`, `palette.rs`, `leaving.rs`, `layouts.rs` are more of `impl Shell`; `browser.rs`, `overview.rs`, `homepage.rs`,
   `problemspage.rs`, `historypage.rs`, `kindpage.rs`, `settingspage.rs`, `definitionpage.rs` are pages as `impl Viewer`) and the game in
-  a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
+  a tab (`play.rs`). Definitions have forms made from the field schema (the folder `form/` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
   (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
@@ -56,7 +56,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   The window is driven by `RUSTPG_STUDIO_SCRIPT` (real clicks, keys and typing, controls by
   name, the map view by tiles, every page's and workshop's words, the `status` lines): every
   word is in **`Documentation/dev/editor-script.md`** (a test fails when `run_script` knows a word
-  it lacks). Form behaviour is tested in `form.rs` (`ui_tests`: egui_kittest clicks and types
+  it lacks). Form behaviour is tested in the files of `form/` (`ui_tests`, their harnesses in `form/tests.rs`: egui_kittest clicks and types
   through AccessKit; every control must have a name, so pass a row's label id on with
   `labelled_by`).
 - **The field schema** (`crates/editor-core/src/schema.rs`): shapes come from the engine's types
@@ -74,7 +74,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `units_are_on_number_fields`), `CHOSEN_NAMES` (names only chosen from what the project has: a
   recipe's tools, `Gather.tool`, `ItemDef.wear`), `LEFT_OUT_DEFAULTS` (defaults schemars doesn't
   write). Hand-made editors plug into the form by type (`form::body`: `StatBlock` = `statblock.rs`)
-  or by field (`form::hand_made`: `ClassDef.levels` = `classlevels.rs`). `schema::describe` /
+  or by field (`hand_made` in `form/rows.rs`: `ClassDef.levels` = `classlevels.rs`). `schema::describe` /
   `holds` feed the agents' `fields` tool and `def_template`, and `schema::reference_markdown` the
   manual's `21-field-reference.md`: after a schema change `RUSTPG_BLESS=1 cargo test -p
   rustpg-editor-core reference_chapter` writes it again (test `reference_chapter_is_the_schema`).
@@ -365,7 +365,7 @@ itself is still built as content on top of it. The checklist below is for that c
   until it is in one) and, when it deserves words of its own, its line in `action_summary` /
   `condition_summary` there (the event sheet's rows), execution in `runtime/execute.rs` (`execute`) or `Condition::eval` /
   `runner::conditions_met`; its fields in the event sheet are a form made from the field schema
-  (`studio/src/sheet.rs` over `form.rs`: doc comments on the variant's fields are its help, a field
+  (`studio/src/sheet.rs` over `studio/src/form/`: doc comments on the variant's fields are its help, a field
   holding an id needs its line in `schema.rs`'s `REFERENCES`, a flag or variable its line in
   `NAMES`), `refactor.rs` if it references ids, and a Rhai function in `script/` if useful.
 - **New script function:** register it in its section's file in `engine/src/script/` and add it to the `API` table in
@@ -474,7 +474,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   `Accept: application/json, text/event-stream`, `initialize` returns `Mcp-Session-Id`,
   `tools/call`; `play_test` opens a game window).
 - **Editor UI tests** (part of `cargo test`): `egui_kittest` in a `#[cfg(test)] mod ui_tests` at
-  the end of each UI file of `crates/studio/src` (`form.rs` for forms, `sheet.rs`, `pluginspage.rs`,
+  the end of each UI file of `crates/studio/src` (those of `form/` for forms, `sheet.rs`, `pluginspage.rs`,
   `librarypage.rs`…): the harness draws a page's `show` over a `Workspace::new(dir, Gpu::No)` (no
   graphics device: what needs loaded models or textures is tested in the window) and clicks and
   types through egui's AccessKit tree (`get_by_label`, `query_all_by_label`, `type_text`); every

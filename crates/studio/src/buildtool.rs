@@ -1,6 +1,6 @@
 //! The Build tool's choices and its panel: what it builds (walls, a room, a house, a roof, doors
 //! and windows) and of which props. The building itself is `editor-core`'s (`build.rs`); the
-//! map tab (`mapview.rs`) says where the pointer pressed and dragged.
+//! map tab (`mapview/`) says where the pointer pressed and dragged.
 
 use std::collections::BTreeSet;
 

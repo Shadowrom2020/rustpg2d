@@ -49,8 +49,8 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
   (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
-  as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
-  selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
+  as cards or a list. A map is a tab (the folder `mapview/`: `MapView` per map with camera, tool,
+  selection in `mod.rs`, its input, drawing, Outliner, Inspector and panels in a file each; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
   and the Inspector's form beside it); a placed thing's Inspector shows its definition's events read only under its own (`sheet::set_inherited`), each with *Try it* (`clickon Try it #K`: the placed ones first, then the definition's); a prop's or a character's own tab has *Try it* too (`clickon Try it`: the event played for a placed one, `Workspace::placed_one`, start map first; placed nowhere: for a stand-in beside the hero on the start map, `Workspace::start_tile`, `Game::add_stand_in`, in that game alone); what changes a map is in `editor-core/src/mapedit.rs` (also `create_map` / `resize_map` / `delete_map`: commands `map.new NAME [W H] [GROUND]`, `map.resize W H` (on a structure's map `@structure:ID` it resizes the structure), `map.delete_map NAME [force]` (a whole map: never the start map, one led to or named only with `force`; one step of the history, `Extra::Written` writing the file back on undo, a copy in `editor/backup/<time>/maps/`; `map.delete` deletes placed things); `new map` opens *New…* on a map).
   The window is driven by `RUSTPG_STUDIO_SCRIPT` (real clicks, keys and typing, controls by
   name, the map view by tiles, every page's and workshop's words, the `status` lines): every

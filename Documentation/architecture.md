@@ -3822,11 +3822,11 @@ save's layout: before 1.0.0 or never), low for the others.
   `fighter`). Test `the_common_entity_is_small`.
 
 Not done of the change proposed: one list that clears every system for a new map or a new world. `enter_map_now`, `reset_world` (a new game) and
+`load_game` clear in their own order and not the same things, so one list would change what happens; only `Effects` has its `entering_map()`.
 
 Measured before and after (2026-12-24, `scripts/perf/measure.sh` on the example, debug builds, medians of three runs, another job running
 beside): the first frame 1948 and 1903 ms after the start, an idle frame 2.1 and 2.1 ms, a walking frame 2.2 and 2.0 ms, a frame of a fight 3.5 and
 3.3 ms, the map change's worst frame 40.8 and 37.0 ms: no change that stands out of the runs' spread.
-`load_game` clear in their own order and not the same things, so one list would change what happens; only `Effects` has its `entering_map()`.
 
 **A18. The look, language and keys are globals of a thread.**
 *What:* the crates have 71 thread-local values and many statics. Of the thread-local ones these belong to a game, not to a

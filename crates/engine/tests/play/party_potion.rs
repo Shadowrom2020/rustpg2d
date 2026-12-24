@@ -52,7 +52,7 @@ fn room(tmp: &Scratch) -> Game {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "potionroom" && !g.fading()), "the test room: {}", game.status());
     game.world.hero_own.max_hp = 500;
-    game.world.player_hp = Some(500);
+    game.world.hero.hp = Some(500);
     game.console_command(r#"give_item("potion", 1)"#);
     for name in ["kit", "lin"] {
         game.console_command(&format!(r#"join_party("{name}")"#));
@@ -101,7 +101,7 @@ fn a_potion_raises_a_member_lying_stable() {
     let wake = game.world.game_hours() + 8.0;
     let (x, y) = (4.0 * 32.0 + 16.0, 7.0 * 32.0 + 31.0);
     let kit = game.world.companions.iter_mut().find(|c| c.name == "kit").expect("Kit is a member");
-    (kit.hp, kit.down, kit.wake_at) = (Some(0), Some([x, y]), Some(wake));
+    (kit.sheet.hp, kit.down, kit.wake_at) = (Some(0), Some([x, y]), Some(wake));
     game.save_game("stable").expect("saved");
     game.load_game("stable").expect("the save loads");
     assert!(until(&mut game, 300, |g| field(g, "map") == "potionroom" && !g.fading()), "loaded: {}", game.status());
@@ -122,7 +122,7 @@ fn a_potion_raises_a_member_lying_stable() {
     assert!(!member(&game, "kit").contains(":down"), "Kit got up with {kit_hp} HP: {}", companions(&game));
     assert!(!field(&game, "bodies").split(',').any(|b| b.starts_with("kit:") && !b.starts_with("kit:rising")), "Kit lies no more: bodies={}", field(&game, "bodies"));
     let saved = game.world.companions.iter().find(|c| c.name == "kit").expect("still a member");
-    assert_eq!((saved.down, saved.wake_at, saved.hp.unwrap_or(12) > 0), (None, None, true), "the world state knows it: {saved:?}");
+    assert_eq!((saved.down, saved.wake_at, saved.sheet.hp.unwrap_or(12) > 0), (None, None, true), "the world state knows it: {saved:?}");
 
     // Saved and loaded: still standing, with its hit points.
     game.save_game("healed").expect("saved");

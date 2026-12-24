@@ -233,7 +233,7 @@ const THROWN_SIDE: f32 = 16.0;
 
 impl Game {
     pub(super) fn hp(&self) -> i32 {
-        self.world.player_hp.unwrap_or(self.player_max_hp())
+        self.world.hero.hp.unwrap_or(self.player_max_hp())
     }
 
     /// Advances the game-over screen; returns true while it is showing. Once the red fade is
@@ -273,14 +273,14 @@ impl Game {
 
     /// A fresh world (the start map is entered by the caller).
     pub(super) fn reset_world(&mut self) {
-        self.world = WorldState { player_hp: Some(0), hour: self.project.config.start_hour, ..Default::default() };
+        self.world = WorldState { hero: crate::character::CharacterState { hp: Some(0), ..Default::default() }, hour: self.project.config.start_hour, ..Default::default() };
         // The hero's SRD ability scores and proficiencies (the creator / race may change them).
         let rules = &self.project.config.rules;
         self.world.abilities = rules.abilities;
         self.world.proficiencies = rules.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect();
         // (Full SRD hit points with those scores.)
         if self.combat.enabled() {
-            self.world.player_hp = Some(self.player_max_hp());
+            self.world.hero.hp = Some(self.player_max_hp());
         }
         self.clock_seen = None;
         self.slot = None;
@@ -316,7 +316,7 @@ impl Game {
             e.hurt = (e.hurt - dt).max(0.0);
             e.strike = (e.strike - dt).max(0.0);
             // The bar's lost part waits a moment, then drains to the HP left.
-            let frac = if e.max_hp > 0 { e.hp.max(0) as f32 / e.max_hp as f32 } else { 0.0 };
+            let frac = if e.max_hp > 0 { super::hitpoints::hp_in(&self.world, e).max(0) as f32 / e.max_hp as f32 } else { 0.0 };
             if e.bar < super::juice::BAR_TIME - 0.3 {
                 e.bar_lag -= dt * 0.8;
             }
@@ -352,7 +352,7 @@ impl Game {
         if let Some(i) = self.walked() {
             let near = (0..self.loaded.entities.len()).any(|j| {
                 let e = &self.loaded.entities[j];
-                e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
+                e.active && e.hostile && e.max_hp > 0 && self.hp_of(e) > 0 && e.kind == crate::entity::EntityKind::Character && self.starts_fight_with(j)
             });
             let able = crate::srd::conditions::can_act(self.effects_of(&self.loaded.entities[i]));
             if near && self.combat.enabled() && able {
@@ -449,7 +449,7 @@ impl Game {
             .loaded
             .entities
             .iter()
-            .filter(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0)))
+            .filter(|e| e.active && e.hostile && e.max_hp > 0 && self.hp_of(e) > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0)))
             .map(|e| (e.uid, e.body.pos))
             .collect();
         let score = |p: Vec2| match aim {
@@ -467,7 +467,7 @@ impl Game {
         let me = self.walked_body();
         let eye = me.pos - vec2(0.0, me.hitbox.y / 2.0);
         self.loaded.entities.iter().any(|e| {
-            e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
+            e.active && e.hostile && e.max_hp > 0 && self.hp_of(e) > 0 && e.kind == crate::entity::EntityKind::Character && e.body.pos.distance(me.pos) <= tiles * ts && self.line_clear(eye, e.body.pos - vec2(0.0, e.body.hitbox.y / 2.0))
         })
     }
 
@@ -646,9 +646,9 @@ impl Game {
             self.damage_taken(Who::of(uid), taken);
             return;
         }
+        let before = self.hp_of(&self.loaded.entities[i]);
+        self.set_hp_at(i, before - hit);
         let e = &mut self.loaded.entities[i];
-        let before = e.hp;
-        e.hp -= hit;
         e.last_hit = hit;
         e.flash = super::juice::HIT_FLASH;
         e.hurt = 0.25;
@@ -661,16 +661,16 @@ impl Game {
             e.body.move_target = None;
         }
         let kind = if e.companion.is_some() { NumberKind::Hurt } else { NumberKind::Hit };
-        let (head, killed) = ((e.body.pos, ts * 1.1), e.hp <= 0);
+        let (head, killed) = ((e.body.pos, ts * 1.1), before - hit <= 0);
         self.damage_number(head, hit, kind);
         let who = Who::of(uid);
         // (Death Ward, Relentless Endurance: 1 HP instead of 0, as the hero.)
         if killed && self.loaded.entities[i].companion.is_some() && (self.death_ward(who) || self.relentless(who)) {
-            self.loaded.entities[i].hp = 1;
+            self.set_hp_at(i, 1);
         }
         // (A character in a beast's shape: itself again, the rest carried over, as in a fight.)
         let (before, hit) = self.npc_shape_takes(i, before, hit);
-        let killed = self.loaded.entities[i].hp <= 0;
+        let killed = self.hp_of(&self.loaded.entities[i]) <= 0;
         if let Some(at) = blow.attacker.filter(|_| !killed) {
             self.notice_attack(i, at);
         }
@@ -685,10 +685,10 @@ impl Game {
             // (A companion: unconscious and its death saves, as in a fight; massive damage kills it.)
             let max = self.loaded.entities[i].max_hp;
             if crate::srd::combat::massive_damage(before, hit, max) {
-                self.loaded.entities[i].hp = 0;
+                self.set_hp_at(i, 0);
                 self.member_dies(i, true);
             } else {
-                self.loaded.entities[i].hp = 0;
+                self.set_hp_at(i, 0);
                 self.falls_outside_fight(who);
             }
         } else if killed {
@@ -731,7 +731,7 @@ impl Game {
             .collect();
         // A scripted defeat gives no experience: the player didn't fight.
         for &i in &hostile {
-            self.loaded.entities[i].hp = 0;
+            self.set_hp_at(i, 0);
             self.defeat_with(i, false);
         }
         // A fight in progress is decided at once, not when the turn ends or the *Defeat* triggers
@@ -807,7 +807,7 @@ impl Game {
             e.knocked_out = true;
             e.wakes = Some((self.world.game_hours() + KNOCKED_OUT_HOURS, e.hostile));
             e.hostile = false;
-            e.hp = 1;
+            e.own_hp = 1;
             e.patrol = None;
             e.schedule = None;
             e.body.moving = false;
@@ -847,12 +847,12 @@ impl Game {
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
             let Some((at, hostile)) = e.wakes.filter(|_| e.knocked_out && e.active) else { continue };
-            if now < at && e.hp <= 1 {
+            if now < at && self.hp_of(e) <= 1 {
                 continue;
             }
             let e = &mut self.loaded.entities[i];
             (e.knocked_out, e.wakes, e.hostile) = (false, None, hostile);
-            e.hp = e.hp.max(1);
+            e.own_hp = e.own_hp.max(1);
             crate::srd::conditions::remove(&mut e.own_effects, crate::srd::Condition::Unconscious);
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(crate::lang::tr_ui("{} comes to").replacen("{}", &name, 1));
@@ -927,7 +927,7 @@ impl Game {
         if hp == 0 && (self.death_ward(Who::HERO) || self.relentless(Who::HERO)) {
             hp = 1;
         }
-        self.world.player_hp = Some(hp);
+        self.world.hero.hp = Some(hp);
         // (The hero blinks a moment: only the look, it doesn't protect.)
         self.loaded.entities.hero.invuln = HURT_INVULN;
         self.audio.play(&self.project.config.sfx.hurt);
@@ -978,7 +978,7 @@ impl Game {
             return;
         }
         let hp = (self.hp() + amount).min(self.player_max_hp());
-        self.world.player_hp = Some(hp);
+        self.world.hero.hp = Some(hp);
         self.ui.toast(format!("+{amount} HP"));
     }
 
@@ -1053,7 +1053,7 @@ impl Game {
             self.upright(self.player().pos, || self.draw_swing());
         }
         let shown = |e: &super::RtEntity| self.shown_hp(e.who()).0;
-        for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.bar > 0.0 && !e.companion.as_ref().is_some_and(|l| l.down.is_some())) {
+        for e in self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && shown(e) > 0 && e.bar > 0.0 && !super::companions::down_in(&self.world, e)) {
             self.upright(e.body.pos, || {
                 // Health bars of characters hurt in the last few seconds (fading out), the lost
                 // part draining in white.

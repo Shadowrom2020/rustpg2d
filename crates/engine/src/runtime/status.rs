@@ -177,7 +177,7 @@ impl Game {
         out.debug("crafting", self.crafting_status());
         out.put("map", &self.loaded.map.name);
         out.put("tile", format_args!("({},{})", p.x.floor(), p.y.floor()));
-        out.debug("hp", self.world.player_hp);
+        out.debug("hp", self.world.hero.hp);
         out.put("temp_hp", self.world.hero.temp_hp);
         out.debug("vars", &self.world.vars);
         out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.hero.equipment.item(s).unwrap_or("-").to_string()));
@@ -237,7 +237,7 @@ impl Game {
         out.put("class_fx", self.class_fx_status().join(","));
         out.put("money", self.money_status());
         out.put("weapon", self.weapon_status());
-        out.put("masteries", self.masteries_status());
+        out.put("masteries", self.masteries_status(super::who::Who::HERO));
         out.put("armor", self.armor_status());
         out.put("attuned", self.attuned_status());
         out.put("charges", self.charges_status());

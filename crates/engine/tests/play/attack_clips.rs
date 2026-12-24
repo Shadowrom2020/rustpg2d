@@ -33,7 +33,7 @@ fn wolf_hp(game: &Game) -> i32 {
 }
 
 fn hero_hp(game: &Game) -> i32 {
-    game.world.player_hp.unwrap_or(-1)
+    game.world.hero.hp.unwrap_or(-1)
 }
 
 /// `numbers=`: the last damage numbers shown.

@@ -115,7 +115,7 @@ fn prepared_spells_follow_the_class_table() {
     assert!(prepared(&status).iter().any(|s| s == other) && !prepared(&status).contains(&chosen), "{status}");
 
     // No changes left: taking one off waits for a long rest, which gives them all back.
-    game.world.prepare_swaps = 0;
+    game.world.hero.prepare_swaps = 0;
     assert_eq!(game.prepare_command("unprepare", other), "You can change your prepared spells after a long rest");
     long_rest(&mut game, "swaps=99");
 
@@ -134,7 +134,7 @@ fn prepared_spells_follow_the_class_table() {
     close_levelups(&mut game);
     let status = game.status();
     assert_eq!(said(&status, "swaps="), "swaps=99", "{status}");
-    game.world.prepare_swaps = 0;
+    game.world.hero.prepare_swaps = 0;
     long_rest(&mut game, "swaps=0");
     let status = game.status();
     let one = prepared(&status).first().cloned().expect("a bard's prepared spell");

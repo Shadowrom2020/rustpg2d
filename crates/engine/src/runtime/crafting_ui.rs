@@ -131,7 +131,7 @@ impl Game {
         let (i, mut view) = self.crafter_view()?;
         let roll = if r.quality.iter().any(|q| !q.result.is_empty()) {
             let dc = r.quality.iter().map(|q| q.dc).min().unwrap_or(10) as i32;
-            let lead = self.speaker_of(self.loaded.entities[i].uid)?.lead;
+            let lead = self.speaker_of(self.loaded.entities[i].uid)?.lead(&self.world);
             self.world.check_as(&lead, &r.check_what(), dc, crate::srd::Mode::Normal, false)
         } else {
             None

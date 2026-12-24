@@ -159,7 +159,7 @@ fn the_lock_menu_offers_what_works_and_waits_for_the_choice() {
     game.world.hero.more_classes.clear();
     game.world.hero.level = 5;
     game.world.hero.slots_spent = [0; 9];
-    game.world.spells = ["knock".to_string()].into();
+    game.world.hero.spells = ["knock".to_string()].into();
     game.world.hero.prepared = ["knock".to_string()].into();
     frames(&mut game, 2);
     press(&mut game, "e");

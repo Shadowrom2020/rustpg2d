@@ -64,14 +64,6 @@ impl Game {
         }
     }
 
-    pub(in crate::runtime) fn who_hp(&self, who: Who) -> (i32, i32) {
-        // (The hero's are the save's and their most is worked out each time; anyone else's stand on its entity.)
-        match who.npc() {
-            None => (self.hp(), self.player_max_hp()),
-            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or((0, 0), |e| (e.hp, e.max_hp)),
-        }
-    }
-
     pub(in crate::runtime) fn who_conditions(&self, who: Who) -> &[crate::srd::ActiveCondition] {
         match self.sheet(who) {
             Some(s) => &s.effects,

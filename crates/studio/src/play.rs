@@ -698,7 +698,7 @@ impl StatePanel {
             });
             egui::CollapsingHeader::new(format!("Party ({})", world.companions.len())).default_open(true).show(ui, |ui| {
                 for c in &world.companions {
-                    ui.label(format!("{}{}{}", if c.name.is_empty() { format!("#{}", c.uid) } else { c.name.clone() }, c.hp.map_or(String::new(), |hp| format!(" · {hp} hit points")), if c.down.is_some() { " · down" } else { "" }));
+                    ui.label(format!("{}{}{}", if c.name.is_empty() { format!("#{}", c.uid) } else { c.name.clone() }, c.sheet.hp.map_or(String::new(), |hp| format!(" · {hp} hit points")), if c.down.is_some() { " · down" } else { "" }));
                 }
                 if world.companions.is_empty() {
                     ui.weak("The hero is alone.");

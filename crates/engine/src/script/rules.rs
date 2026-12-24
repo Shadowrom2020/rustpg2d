@@ -8,7 +8,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Checks outside fights: passive values, group checks, contests.
     engine.register_fn("search_roll", with!(ctx, |c| c.world.last_search.unwrap_or(-1)));
     engine.register_fn("passive", with!(ctx, |c, what: &str| match &c.speaker {
-        Some(s) => c.world.passive_as(&s.lead, what),
+        Some(s) => c.world.passive_as(&s.lead(&c.world), what),
         None => c.world.lead_passive(what),
     }
     .unwrap_or(-1)));
@@ -30,24 +30,26 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("contest", with!(ctx, |c, what: &str, name: &str| contest_with(&mut c, what, name, "")));
     engine.register_fn("contest", with!(ctx, |c, what: &str, name: &str, against: &str| contest_with(&mut c, what, name, against)));
     // (By the party member who set the event off, else by the leader.)
-    fn check_by(c: &mut Ctx, what: &str, dc: i64, mode: crate::srd::Mode) -> bool {
-        let lead = c.speaker.as_ref().map(|s| s.lead.clone());
+    fn check_by(c: &mut Ctx, what: &str, dc: i64, mode: crate::srd::Mode, save: bool) -> bool {
+        let lead = c.speaker.as_ref().map(|s| s.lead(&c.world));
         match lead {
-            Some(l) => c.world.check_as(&l, what, dc as i32, mode, false),
+            Some(l) => c.world.check_as(&l, what, dc as i32, mode, save),
+            // (A saving throw outside an event of a member's is the hero's own.)
+            None if save => c.world.check(what, dc as i32, mode, true),
             None => c.world.lead_check(what, dc as i32, mode),
         }
         .is_some_and(|r| r.success == Some(true))
     }
-    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64| check_by(&mut c, what, dc, crate::srd::Mode::Normal)));
-    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64, mode: &str| check_by(&mut c, what, dc, crate::srd::Mode::parse(mode))));
-    engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64| c.world.check(ability, dc as i32, crate::srd::Mode::Normal, true).is_some_and(|r| r.success == Some(true))));
-    engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64, mode: &str| c.world.check(ability, dc as i32, crate::srd::Mode::parse(mode), true).is_some_and(|r| r.success == Some(true))));
+    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64| check_by(&mut c, what, dc, crate::srd::Mode::Normal, false)));
+    engine.register_fn("check", with!(ctx, |c, what: &str, dc: i64, mode: &str| check_by(&mut c, what, dc, crate::srd::Mode::parse(mode), false)));
+    engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64| check_by(&mut c, ability, dc, crate::srd::Mode::Normal, true)));
+    engine.register_fn("save", with!(ctx, |c, ability: &str, dc: i64, mode: &str| check_by(&mut c, ability, dc, crate::srd::Mode::parse(mode), true)));
     engine.register_fn("modifier", with!(ctx, |c, what: &str| {
         let w = what.trim();
         match (w.strip_prefix("save:"), &c.speaker) {
-            (Some(a), Some(s)) => crate::state::WorldState::bonus_as(&s.lead, a, true),
+            (Some(a), Some(s)) => crate::state::WorldState::bonus_as(&s.lead(&c.world), a, true),
             (Some(a), None) => c.world.check_bonus(a, true),
-            (None, Some(s)) => crate::state::WorldState::bonus_as(&s.lead, w, false),
+            (None, Some(s)) => crate::state::WorldState::bonus_as(&s.lead(&c.world), w, false),
             (None, None) => c.world.lead_bonus(w, false),
         }
         .unwrap_or_else(|| {
@@ -55,14 +57,14 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             0
         })
     }));
-    engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.speaker.as_ref().map_or(&c.world.abilities, |s| &s.abilities).score(a) as i64)));
+    engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.speaker.as_ref().map_or(&c.world.abilities, |s| &s.block.abilities).score(a) as i64)));
     engine.register_fn("set_ability", with!(ctx, |c, name: &str, score: i64| match crate::srd::Ability::parse(name) {
         Some(a) => c.world.base_abilities_mut().set(a, score.clamp(1, 30) as i32),
         None => crate::say!(Script, "set_ability: '{name}' is no ability (str, dex, con, int, wis, cha)"),
     }));
     engine.register_fn("proficiency", with!(ctx, |c| crate::srd::abilities::proficiency_bonus(c.world.player_level()) as i64));
     engine.register_fn("is_proficient", with!(ctx, |c, what: &str| match &c.speaker {
-        Some(s) => crate::state::WorldState::proficient_as(&s.lead, what),
+        Some(s) => crate::state::WorldState::proficient_as(&s.lead(&c.world), what),
         None => c.world.lead_proficient(what),
     }));
     engine.register_fn("set_proficient", with!(ctx, |c, what: &str, on: bool| c.world.set_proficient(what, on)));
@@ -84,7 +86,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             c.actions.push(Action::CureEffect { target: t.into(), kind: Some(k) });
         }
     }));
-    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| crate::srd::conditions::has(c.speaker.as_ref().map_or(&c.world.hero.effects, |s| &s.effects), k))));
+    engine.register_fn("has_condition", with!(ctx, |c, cond: &str| condition(cond).is_some_and(|k| c.sheet().is_some_and(|s| crate::srd::conditions::has(&s.effects, k)))));
     engine.register_fn("has_condition", with!(ctx, |c, t: &str, cond: &str| {
         let Some(k) = condition(cond) else { return false };
         match t {
@@ -98,11 +100,20 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.npc_conditions.iter().find(|n| n.0 as i64 == uid).is_some_and(|n| crate::srd::conditions::has(&n.2, k))
     }));
     engine.register_fn("srd_attribution", with!(ctx, |c| c.srd_attribution.clone()));
-    engine.register_fn("exhaustion", with!(ctx, |c| crate::srd::conditions::exhaustion(&c.world.hero.effects) as i64));
-    engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| crate::srd::conditions::set_exhaustion(&mut c.world.hero.effects, n.clamp(0, 6) as u8)));
-    engine.register_fn("give_heroic_inspiration", with!(ctx, |c| c.world.give_inspiration()));
-    engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.world.heroic_inspiration));
-    engine.register_fn("take_heroic_inspiration", with!(ctx, |c| std::mem::take(&mut c.world.heroic_inspiration)));
+    engine.register_fn("exhaustion", with!(ctx, |c| c.sheet().map_or(0, |s| crate::srd::conditions::exhaustion(&s.effects)) as i64));
+    engine.register_fn("set_exhaustion", with!(ctx, |c, n: i64| if let Some(s) = c.sheet_mut() {
+        crate::srd::conditions::set_exhaustion(&mut s.effects, n.clamp(0, 6) as u8);
+    }));
+    engine.register_fn("give_heroic_inspiration", with!(ctx, |c| {
+        let given = c.sheet_mut().is_some_and(|s| !std::mem::replace(&mut s.inspiration, true));
+        if given {
+            let who = c.subject();
+            c.world.inspiration_given.push(who);
+        }
+        given
+    }));
+    engine.register_fn("has_heroic_inspiration", with!(ctx, |c| c.sheet().is_some_and(|s| s.inspiration)));
+    engine.register_fn("take_heroic_inspiration", with!(ctx, |c| c.sheet_mut().is_some_and(|s| std::mem::take(&mut s.inspiration))));
     engine.register_fn("short_rest", with!(ctx, |c| c.actions.push(Action::ShortRest)));
     engine.register_fn("start_combat", with!(ctx, |c| c.actions.push(Action::StartCombat)));
     engine.register_fn("in_combat", with!(ctx, |c| c.player.combat_round > 0));
@@ -111,7 +122,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("long_rest", with!(ctx, |c, h: Dynamic| c.actions.push(Action::LongRest { hours: num(&h).max(0.0) })));
     // SRD: the hero's armor class and hit dice, a character's stat block (-1 without one).
     engine.register_fn("armor_class", with!(ctx, |c| c.player.armor_class as i64));
-    engine.register_fn("hit_dice", with!(ctx, |c| c.player.hit_dice as i64));
+    engine.register_fn("hit_dice", with!(ctx, |c| c.speaker.as_ref().map_or(c.player.hit_dice, |s| s.hit_dice) as i64));
     engine.register_fn("npc_stat", with!(ctx, |c, t: &str, field: &str| {
         let who = match t {
             "" | "self" => c.owner.and_then(|u| c.stat_blocks.iter().find(|s| s.0 == u)),
@@ -126,15 +137,12 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("own_shape", with!(ctx, |c, who: &str| c.actions.push(Action::ChangeShape { who: who.into(), form: String::new(), keep_hp: true })));
     engine.register_fn("infect", with!(ctx, |c, d: &str| c.actions.push(Action::ExposeDisease { disease: d.into(), save: true })));
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
-    engine.register_fn("has_disease", with!(ctx, |c, d: &str| match &c.speaker {
-        Some(s) => s.diseases.iter().any(|x| d.is_empty() || x == d),
-        None => c.world.hero.diseases.iter().any(|x| d.is_empty() || x.id == d),
-    }));
+    engine.register_fn("has_disease", with!(ctx, |c, d: &str| c.sheet().is_some_and(|s| s.diseases.iter().any(|x| d.is_empty() || x.id == d))));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
     engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
     engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));
     engine.register_fn("has_curse", with!(ctx, |c, name: &str| {
-        let cursed = crate::srd::conditions::buffs(&c.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name));
+        let cursed = c.sheet().is_some_and(|s| crate::srd::conditions::buffs(&s.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name)));
         cursed
     }));
 }

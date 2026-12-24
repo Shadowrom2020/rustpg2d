@@ -49,7 +49,7 @@ impl Game {
     /// Why the hero can't rest now (None = they can): enemies close or a fight going on.
     pub(super) fn cant_rest(&self) -> Option<&'static str> {
         let ts = self.ts();
-        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.body.pos.distance(self.player().pos) < 8.0 * ts);
+        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && self.hp_of(e) > 0 && e.body.pos.distance(self.player().pos) < 8.0 * ts);
         if danger || self.player_in_combat() {
             Some("You can't rest with enemies nearby.")
         } else {
@@ -68,7 +68,7 @@ impl Game {
         }
         // (On the first one who can spend a die, else on *Done*.)
         let party = self.rest_party();
-        let sel = party.iter().position(|w| self.can_spend(*w)).unwrap_or(party.len());
+        let sel = party.iter().position(|w| self.can_spend_hit_die(*w)).unwrap_or(party.len());
         self.rest = Some(ShortRest { sel, got: Vec::new() });
     }
 
@@ -79,57 +79,18 @@ impl Game {
     /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44).
     fn rest_party(&self) -> Vec<Who> {
         let mut v = vec![Who::HERO];
-        v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.loaded.entities[i].hp > 0 && !self.is_down(i)).map(|(i, _)| self.loaded.entities[i].who()));
+        v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.hp_of(&self.loaded.entities[i]) > 0 && !self.is_down(i)).map(|(i, _)| self.loaded.entities[i].who()));
         v
     }
 
-    fn can_spend(&self, who: Who) -> bool {
-        match who.npc() {
-            None => self.can_spend_hit_die(),
-            Some(uid) => self.member_can_spend_hit_die(uid),
-        }
-    }
-
-    fn can_spend_hit_die(&self) -> bool {
-        self.hit_dice_left() > 0 && self.hp() < self.player_max_hp()
-    }
-
-    /// `who` spends a hit die in the window: the hero's (below), a member's ([`Game::member_spend_hit_die`]).
+    /// `who` spends a hit die in the window ([`Game::spend_hit_die`]).
     fn spend_hit_die_of(&mut self, who: Who) {
-        let gain = match who.npc() {
-            None => self.spend_hit_die(),
-            Some(uid) => self.member_spend_hit_die(uid),
-        };
+        let gain = self.spend_hit_die(who);
         if let (Some(gain), Some(r)) = (gain, &mut self.rest) {
             let g = r.got(who);
             g.1 += 1;
             g.2 += gain;
         }
-    }
-
-    /// Spends a hit die of the hero's: d10 + CON (at least 0) HP, into the roll log. The HP gained (None: none to spend).
-    fn spend_hit_die(&mut self) -> Option<i32> {
-        if !self.can_spend_hit_die() {
-            return None;
-        }
-        let left = self.hit_dice_left();
-        self.world.hit_dice = Some(left - 1);
-        // (Several classes' hit dice: the largest left first.)
-        let by_die = self.hit_dice_left_by_die();
-        let die = if by_die.len() > 1 {
-            let d = by_die.iter().find(|x| x.1 > 0).map_or(self.hit_die() as u32, |x| x.0);
-            *self.world.hero.hit_dice_spent.entry(d).or_default() += 1;
-            d as i32
-        } else {
-            self.hit_die()
-        };
-        let gain = self.world.roll_dice(&format!("1d{die}+CON")).map_or(0, |r| r.total.max(0) as i32);
-        // (A disease halves it, or lets only magic heal.)
-        let gain = self.disease_hit_dice_heal(super::who::Who::HERO, gain);
-        let max = self.player_max_hp();
-        let hp = (self.hp() + gain).min(max);
-        self.world.player_hp = Some(hp);
-        Some(gain)
     }
 
     /// Ends the short rest: an hour passes.
@@ -143,16 +104,7 @@ impl Game {
                 continue;
             }
             let n = self.world.roll_dice(&format!("1d{die}")).map_or(0, |r| r.total.max(0) as i32);
-            match who {
-                Who::HERO => self.world.player_hp = Some((self.hp() + n).min(self.player_max_hp())),
-                _ => {
-                    if let Some(i) = self.who_index(who) {
-                        let e = &mut self.loaded.entities[i];
-                        e.hp = (e.hp + n).min(e.max_hp);
-                        self.sync_companion_hp(i);
-                    }
-                }
-            }
+            self.gain_hp(who, n);
             let name = if who == Who::HERO { String::new() } else { format!("{}: ", self.who_name(who)) };
             self.ui.toast(format!("{name}{} +{n}", crate::lang::tr_ui("Song of Rest")));
         }
@@ -232,7 +184,7 @@ impl Game {
                 continue;
             };
             // Its name and hit points (what this rest gave in green), below its hit dice and CON.
-            let can = self.can_spend(who);
+            let can = self.can_spend_hit_die(who);
             let name_color = if !can { skin::disabled() } else if k == r.sel { skin::highlight() } else { skin::normal() };
             let (hp, max) = self.who_hp(who);
             let hp_text = format!("{} {} / {max}", crate::lang::tr_ui("Hit points"), hp.max(0));
@@ -247,7 +199,7 @@ impl Game {
                 draw_text(&plus, row.right() - 12.0 - pw + 12.0, row.y + 19.0, 18.0, skin::text(skin::Text::Positive, Color::new(0.6, 0.95, 0.6, 1.0)));
             }
             let con = self.who_mod(who, crate::srd::Ability::Con);
-            let dice = format!("{} {}   ({} {})", crate::lang::tr_ui("Hit dice"), self.who_hit_dice_shown(who), crate::srd::Ability::Con.shown(), crate::srd::abilities::signed(con as i64));
+            let dice = format!("{} {}   ({} {})", crate::lang::tr_ui("Hit dice"), self.hit_dice_shown(who), crate::srd::Ability::Con.shown(), crate::srd::abilities::signed(con as i64));
             super::text::draw_plain(&dice, row.x + 12.0, row.y + 37.0, 15.0, skin::dim());
         }
         super::hints::draw_hint_in("{key:up}/{key:down} + {key:confirm} or click · {key:cancel}: done", p.x + 24.0, skin::hint_baseline(p.bottom()), 16.0, W - 48.0, skin::disabled());
@@ -266,7 +218,8 @@ impl Game {
                     Some(w) => self.who_index(*w).map_or("?".into(), |i| self.loaded.entities[i].name.replace(' ', "_")),
                     None => "done".into(),
                 };
-                format!("short:{}/{}{long}>{at}", self.hit_dice_left(), self.world.player_level())
+                let (left, all) = self.hit_dice_count(Who::HERO);
+                format!("short:{left}/{all}{long}>{at}")
             }
         }
     }
@@ -284,44 +237,26 @@ impl Game {
             return false;
         }
         self.world.last_long_rest = Some(now);
-        // (Temporary hit points last until a long rest.)
-        self.world.hero.temp_hp = 0;
-        if self.combat.enabled() {
-            // (None: all of them.)
-            self.world.hit_dice = None;
-            self.world.hero.hit_dice_spent.clear();
-        }
         self.rest_resources(true);
-        // (With food and water counting, only after eating and drinking that day.)
-        // (A disease can keep its exhaustion: Cackle Fever's, Sewer Plague's.)
-        if self.rest_survival() && !self.disease_keeps_exhaustion(super::who::Who::HERO) {
-            crate::srd::conditions::lower_exhaustion(&mut self.world.hero.effects, 1);
+        let party = self.who_rests(true);
+        for &who in &party {
+            self.long_rest_of(who, hours);
         }
-        crate::srd::conditions::pass_hours(&mut self.world.hero.effects, hours);
-        if self.combat.enabled() {
-            // (A disease can keep natural healing away: only magic heals.)
-            if !self.disease_blocks_rest_healing(super::who::Who::HERO) {
-                self.world.player_hp = Some(self.player_max_hp());
-            }
-        }
-        // (The party members rest as the hero does, 0.44.)
-        self.members_long_rest(hours);
         // Diseases run their course: a save against each one's DC (or worse sight), the hero's and each member's here.
-        self.rest_diseases(super::who::Who::HERO);
-        for (i, _) in self.members_here() {
-            let uid = self.loaded.entities[i].uid;
-            self.rest_diseases(super::who::Who::of(uid));
+        for &who in party.iter().filter(|w| self.loaded.entities.who(**w).is_some()).collect::<Vec<_>>() {
+            self.rest_diseases(who);
         }
         self.rest_slots(true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();
-        // (A human's Resourceful: Heroic Inspiration.)
-        if self.hero_traits().is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
-            self.world.give_inspiration();
+        for &who in &party {
+            // (A human's Resourceful: Heroic Inspiration.)
+            if self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
+                self.give_inspiration(who);
+            }
+            // (Weapon Mastery: its choices may change.)
+            self.mastery_after_long_rest(who);
         }
-        self.members_inspiration_on_rest();
-        // (Weapon Mastery: its choices may change.)
-        self.mastery_after_long_rest();
         true
     }
 }

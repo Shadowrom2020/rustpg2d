@@ -158,14 +158,6 @@ impl Game {
         self.members_march(hours);
     }
 
-    /// A long rest: the march is over; exhaustion goes down only after some food and water that
-    /// day (when they count). Returns whether the rest lowers exhaustion.
-    pub(super) fn rest_survival(&mut self) -> bool {
-        let fed = self.world.hero.survival.fed();
-        self.world.hero.survival.rested();
-        !self.project.config.rules.food_water || fed
-    }
-
     /// Once a frame: the end of each day that passed (food and water, when they count).
     pub(super) fn update_survival(&mut self) {
         // (Each party member's own food and water, 0.44: `member_state.rs`.)

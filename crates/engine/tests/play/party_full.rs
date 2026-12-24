@@ -51,7 +51,7 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.level = 1;
     game.world.hero.prepared = vec!["bless".into()];
     game.world.hero_own.max_hp = 40;
-    game.world.player_hp = Some(40);
+    game.world.hero.hp = Some(40);
     game.console_command(r#"join_party("fen")"#);
     assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
@@ -202,7 +202,7 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
 
     // His potions: walked alone he drinks one (the choice opens on the one hurt most: him), then gives one to the hero.
     game.console_command(r#"heal_character("fen", -4)"#);
-    game.world.player_hp = Some(30);
+    game.world.hero.hp = Some(30);
     game.walk_alone("fen").expect("Fenwick walks alone");
     frames(&mut game, 3);
     let fen_hp = |g: &Game| field(g, "companions").split("fen:").nth(1).and_then(|s| s.split('/').next()).and_then(|n| n.parse::<i32>().ok()).unwrap_or(-1);
@@ -212,12 +212,12 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     press(&mut game, KeyCode::E);
     assert!(until(&mut game, 60, |g| fen_hp(g) > hurt), "Fenwick drank it: {}", field(&game, "companions"));
     game.console_command(r#"heal_character("fen", 100)"#);
-    game.world.player_hp = Some(10);
+    game.world.hero.hp = Some(10);
     frames(&mut game, 3);
     assert_eq!(game.item_command("use", "potion"), "used");
     assert!(until(&mut game, 30, |g| field(g, "aim") == "heal:player"), "the choice opens on the hero: {}", game.status());
     press(&mut game, KeyCode::E);
-    assert!(until(&mut game, 60, |g| g.world.player_hp.unwrap_or(0) > 10), "the hero was healed: {:?}", game.world.player_hp);
+    assert!(until(&mut game, 60, |g| g.world.hero.hp.unwrap_or(0) > 10), "the hero was healed: {:?}", game.world.hero.hp);
     frames(&mut game, 5);
     assert!(!field(&game, "npcs").contains("potion"), "both potions came out of his bag: {}", field(&game, "npcs"));
 }

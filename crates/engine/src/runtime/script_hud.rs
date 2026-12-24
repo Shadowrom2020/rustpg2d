@@ -58,7 +58,7 @@ impl Game {
             Source::Var(v) => self.world.var(&v) as f32,
             Source::Hp(n) if n == "player" => self.hp() as f32,
             Source::MaxHp(n) if n == "player" => self.player_max_hp() as f32,
-            Source::Hp(n) => find(&n).filter(|e| e.active).map_or(0.0, |e| e.hp.max(0) as f32),
+            Source::Hp(n) => find(&n).filter(|e| e.active).map_or(0.0, |e| self.hp_of(e).max(0) as f32),
             Source::MaxHp(n) => find(&n).map_or(0.0, |e| e.max_hp as f32),
         }
     }

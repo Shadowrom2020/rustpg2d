@@ -817,7 +817,7 @@ impl Game {
         if self.loaded.entities[i].shape.is_some() || self.loaded.entities[i].summon.is_some() {
             return false;
         }
-        let hp = self.loaded.entities[i].hp;
+        let hp = self.hp_of(&self.loaded.entities[i]);
         let defenses = self.fight_defenses(target);
         let n: i32 = parts.iter().map(|(a, t)| defenses.apply_hit(*a, *t, spec.hit)).sum();
         hp > 0 && n >= hp
@@ -916,7 +916,7 @@ impl Game {
                 if hp == 0 && (self.death_ward(target) || self.relentless(target)) {
                     hp = 1;
                 }
-                self.world.player_hp = Some(hp);
+                self.world.hero.hp = Some(hp);
                 self.show(Show::HeroHurt);
                 if hp == 0 && rules::massive_damage(before, n, self.player_max_hp()) {
                     self.dies_instantly(target);
@@ -930,26 +930,25 @@ impl Game {
             }
             _ => {
                 let Some(i) = self.who_index(target) else { return };
-                let e = &mut self.loaded.entities[i];
-                let before = e.hp;
-                e.hp = (e.hp - n).max(0);
-                if e.hp == 0 && (self.death_ward(target) || (party && self.relentless(target))) {
-                    if let Some(i) = self.who_index(target) {
-                        self.loaded.entities[i].hp = 1;
-                    }
+                let before = self.hp_of(&self.loaded.entities[i]);
+                let mut hp = (before - n).max(0);
+                self.set_hp(target, hp);
+                if hp == 0 && (self.death_ward(target) || (party && self.relentless(target))) {
+                    hp = 1;
+                    self.set_hp(target, hp);
                 }
                 let Some(i) = self.who_index(target) else { return };
                 self.show(Show::Hurt(target, before));
                 let e = &self.loaded.entities[i];
                 // (A party member's Wild Shape ends at 0 hit points, its own: it falls as itself.)
-                if e.hp == 0 && self.member_shape(target).is_some() {
+                if self.hp_of(e) == 0 && self.member_shape(target).is_some() {
                     let uid = e.uid;
                     self.revert_member(uid);
                 }
                 // (A character in a beast's shape: itself again, the rest carried over.)
                 let (before, n) = self.npc_shape_takes(i, before, n);
                 let e = &self.loaded.entities[i];
-                if e.hp == 0 {
+                if self.hp_of(e) == 0 {
                     let max = e.max_hp;
                     let knocking = self.fight.as_ref().is_some_and(|c| c.knocking);
                     // (A summoned creature of the party vanishes at 0 HP, SRD 5.2.1: no death saves.)

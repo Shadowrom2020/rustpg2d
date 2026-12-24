@@ -1,6 +1,14 @@
 (
     version: 4,
     hero: (
+        hp: Some(43),
+        spells: [
+            "guidance",
+            "light",
+            "resistance",
+            "spare-the-dying",
+        ],
+        prepare_swaps: 99,
         inventory: (
             slots: [
                 Some((
@@ -139,7 +147,6 @@
     current_map: "village",
     player_pos: (176.0, 991.0),
     player_facing: Right,
-    player_hp: Some(43),
     saved_at: 1797444522,
     play_time: 32.93339762091637,
     hour: 8.073494,
@@ -203,12 +210,6 @@
         "simple-weapons",
         "thieves-tools",
     ],
-    spells: [
-        "guidance",
-        "light",
-        "resistance",
-        "spare-the-dying",
-    ],
     player_appearance: Some((
         model: "dwarf",
     )),
@@ -225,7 +226,6 @@
             ],
         ),
     ],
-    prepare_swaps: 99,
     last_dawn: Some(0),
     money: 6000,
     dialog_log: [

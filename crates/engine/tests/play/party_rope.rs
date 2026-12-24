@@ -41,7 +41,7 @@ fn forest(tmp: &Scratch) -> Game {
     let mut game = Game::new(project, StartOptions { map: Some("forest".into()), pos: Some(pos), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 400, |g| field(g, "map") == "forest" && !g.fading()), "Whisperwood: {}", game.status());
     game.world.hero_own.max_hp = 300;
-    game.world.player_hp = Some(300);
+    game.world.hero.hp = Some(300);
     game.console_command(r#"follow("Lin")"#);
     game.console_command(r#"order("Lin", "stay")"#);
     frames(&mut game, 3);

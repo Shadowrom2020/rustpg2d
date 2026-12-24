@@ -307,7 +307,7 @@ impl Game {
             "hp" if num(1).is_some() => {
                 let max = self.player_max_hp();
                 let hp = (num(1).unwrap_or(1) as i32).clamp(1, max.max(1));
-                self.world.player_hp = Some(hp);
+                self.world.hero.hp = Some(hp);
                 self.dev.print(format!("hp {hp} / {max}"));
             }
             // (Damage on the hero as a blow outside fights or a hit in one: temporary hit points first.)

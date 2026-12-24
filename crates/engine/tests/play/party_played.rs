@@ -81,7 +81,7 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.more_classes.clear();
     game.world.hero.level = 3;
     game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.hp = Some(200);
     for who in ["kit", "lin", "max"] {
         game.console_command(&format!(r#"follow("{who}")"#));
         frames(&mut game, 3);
@@ -98,7 +98,7 @@ fn room(tmp: &Scratch) -> Game {
         c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
         c.sheet.level = level;
         if c.name == "lin" {
-            c.spells = vec!["magic-missile".into()];
+            c.sheet.spells = ["magic-missile".to_string()].into();
             c.sheet.prepared = vec!["magic-missile".into()];
             c.sheet.slots_spent = [0; 9];
         }

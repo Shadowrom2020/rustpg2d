@@ -141,7 +141,6 @@ impl Game {
         if let (Some(uid), true) = (who.npc(), a.hp_lost > 0) {
             if let Some(i) = self.uid_index(uid) {
                 self.loaded.entities[i].max_hp += a.hp_lost;
-                self.sync_companion_hp(i);
             }
         }
     }
@@ -217,13 +216,13 @@ impl Game {
                         let left = raw - self.disease_hp_lost(who);
                         self.ui.toast(crate::lang::tr_ui("{} weakens you: -{} hit point maximum.").replacen("{}", &disease, 1).replacen("{}", &lost.to_string(), 1));
                         if left <= 0 {
-                            self.world.player_hp = Some(0);
+                            self.world.hero.hp = Some(0);
                             self.player_defeated();
                             return;
                         }
                         let max = self.player_max_hp();
                         if self.hp() > max {
-                            self.world.player_hp = Some(max);
+                            self.world.hero.hp = Some(max);
                         }
                     }
                     Some(uid) => {
@@ -233,12 +232,11 @@ impl Game {
                         e.max_hp -= lost;
                         if e.max_hp <= 0 {
                             e.max_hp = 0;
-                            e.hp = 0;
                             self.member_dies(i, true);
                             return;
                         }
-                        e.hp = e.hp.min(e.max_hp);
-                        self.sync_companion_hp(i);
+                        // (Those above the new most are gone.)
+                        self.gain_hp(who, 0);
                     }
                 }
             }

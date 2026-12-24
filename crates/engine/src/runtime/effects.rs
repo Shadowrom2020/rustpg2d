@@ -7,6 +7,7 @@
 use gfx::prelude::*;
 
 use super::text::{draw_text, measure_text};
+use super::who::Who;
 use super::Game;
 use crate::srd::conditions::{self, ActiveCondition, Condition, ConditionSpec};
 
@@ -51,7 +52,7 @@ impl Game {
         if let Some(spec) = self.effect_hook("player", spec) {
             conditions::apply(&mut self.world.hero.effects, &spec);
             if conditions::rules(&self.world.hero.effects).dead {
-                self.world.player_hp = Some(0);
+                self.world.hero.hp = Some(0);
                 self.player_defeated();
             }
         }
@@ -59,8 +60,8 @@ impl Game {
 
     /// The hero at exhaustion 6 dies (SRD 5.2.1), whatever gave the levels; once a frame.
     pub(super) fn exhaustion_death_check(&mut self) {
-        if self.game_over.is_none() && self.world.player_hp != Some(0) && conditions::rules(&self.world.hero.effects).dead {
-            self.world.player_hp = Some(0);
+        if self.game_over.is_none() && self.world.hero.hp != Some(0) && conditions::rules(&self.world.hero.effects).dead {
+            self.world.hero.hp = Some(0);
             self.player_defeated();
         }
     }
@@ -96,7 +97,7 @@ impl Game {
         let Some(list) = self.who_conditions_mut(me) else { return };
         conditions::apply(list, &spec);
         if conditions::rules(list).dead && mortal {
-            self.loaded.entities[i].hp = 0;
+            self.set_hp_at(i, 0);
             self.defeat(i);
         }
     }
@@ -143,10 +144,7 @@ impl Game {
                 match kind {
                     // (As any other damage: at 0 HP the hero falls and rolls death saves.)
                     Some(t) => self.hurt_player_by(amount, Some(t)),
-                    None if self.combat.enabled() => {
-                        let max = self.player_max_hp();
-                        self.world.player_hp = Some((self.hp() + amount).min(max));
-                    }
+                    None if self.combat.enabled() => self.gain_hp(Who::HERO, amount),
                     None => {}
                 }
             }
@@ -158,12 +156,12 @@ impl Game {
                 continue;
             }
             for (amount, kind) in ticks {
-                let e = &mut self.loaded.entities[i];
-                if !e.active || e.max_hp <= 0 || e.hp <= 0 {
+                let e = &self.loaded.entities[i];
+                if !e.active || e.max_hp <= 0 || self.hp_of(e) <= 0 {
                     break;
                 }
                 let Some(t) = kind else {
-                    e.hp = (e.hp + amount).min(e.max_hp);
+                    self.gain_hp(e.who(), amount);
                     continue;
                 };
                 // (As any other damage outside a fight: a party member at 0 HP falls and rolls its death saves.)
@@ -319,7 +317,7 @@ impl Game {
         for _ in self.world.hero.diseases.iter().filter(|d| d.sick) {
             out.push((crate::lang::badge("CTG", "CTG"), CONTAGION_COLOR));
         }
-        if self.world.heroic_inspiration {
+        if self.world.hero.inspiration {
             let word = crate::lang::badge("INS", "INS");
             let armed = self.settings.keep_inspiration && self.world.hero.inspiration_armed;
             out.push((if armed { format!("{word}*") } else { word }, [230, 190, 70]));

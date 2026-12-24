@@ -95,7 +95,7 @@ fn room_in(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, rat_hp: i32, hp: 
         frames(&mut game, 3);
     }
     game.world.hero_own.max_hp = 12;
-    game.world.player_hp = Some(hp);
+    game.world.hero.hp = Some(hp);
     frames(&mut game, 2);
     game
 }
@@ -347,7 +347,7 @@ fn a_large_creature_in_a_narrow_corridor_fights_without_penalties() {
     };
     let mut game = room_in(&tmp, false, None, 4, 12, None, &corridor);
     game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.hp = Some(200);
     game.console_command("start_combat()");
     assert!(until(&mut game, 400, |g| combat(g) != "off"), "a fight: {}", game.status());
     // The ogre walks into the corridor (squeezed: each step costs double) up to the hero; from then on (it next to the

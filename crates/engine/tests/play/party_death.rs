@@ -77,7 +77,7 @@ fn room_with(tmp: &Scratch, foe: bool) -> Game {
     assert!(until(&mut game, 200, |g| field(g, "map") == "deathroom" && !g.fading()), "the test room: {}", game.status());
     hero_ready(&mut game);
     game.world.hero.slots_spent = [0; 9];
-    game.world.spells = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.spells = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.world.hero.prepared = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.console_command(r#"give_item("diamond", 20); give_item("component-pouch", 1)"#);
     for name in ["kit", "lin"] {
@@ -96,7 +96,7 @@ fn hero_ready(game: &mut Game) {
     game.world.abilities = Abilities([16, 12, 14, 12, 18, 12]);
     game.world.ability_base = None;
     game.world.hero_own.max_hp = 500;
-    game.world.player_hp = Some(500);
+    game.world.hero.hp = Some(500);
 }
 
 fn var(game: &Game, name: &str) -> i64 {
@@ -351,7 +351,7 @@ fn true_resurrection_needs_no_body() {
     let tmp = Scratch::new("party_death_true");
     let mut game = room(&tmp);
     game.world.hero.level = 17;
-    game.world.spells = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.spells = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.world.hero.prepared = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.console_command(r#"give_item("flawless-diamond", 1)"#);
     frames(&mut game, 2);

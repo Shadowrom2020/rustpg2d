@@ -86,7 +86,7 @@ fn room(tmp: &Scratch, def: &str, who: &str, class: &str, level: u32, edit: impl
     game.world.hero.more_classes.clear();
     game.world.hero.level = 3;
     game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.hp = Some(200);
     game.console_command(&format!(r#"follow("{who}")"#));
     frames(&mut game, 3);
     assert!(companions(&game).contains(&format!("{who}:")), "{who} follows: {}", companions(&game));
@@ -126,7 +126,7 @@ fn a_members_reaction_asks_the_player() {
     let tmp = Scratch::new("party_members_react");
     let mut game = room(&tmp, "guard_f", "lin", "wizard", 3, |_| {});
     for c in game.world.companions.iter_mut() {
-        c.spells = vec!["shield".into()];
+        c.sheet.spells = ["shield".to_string()].into();
         c.sheet.prepared = vec!["shield".into()];
         c.sheet.slots_spent = [0; 9];
     }
@@ -372,7 +372,7 @@ fn a_member_far_away_told_to_stay_joins_the_fight() {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "farroom" && !g.fading()), "the field: {}", game.status());
     game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.hp = Some(200);
     // Lin joins and is told to stay where she is, far from the hero.
     game.console_command(r#"follow("lin"); order("lin", "stay")"#);
     assert!(until(&mut game, 50, |g| companions(g).contains(":stay")), "Lin stays: {}", companions(&game));

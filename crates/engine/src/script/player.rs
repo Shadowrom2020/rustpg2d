@@ -3,7 +3,7 @@
 use super::*;
 
 pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
-    engine.register_fn("player_hp", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.player_hp.unwrap_or(0) as i64, |s| s.hp as i64)));
+    engine.register_fn("player_hp", with!(ctx, |c| c.speaker.as_ref().map_or(c.world.hero.hp.unwrap_or(0) as i64, |s| s.hp as i64)));
     engine.register_fn("player_name", with!(ctx, |c| c.world.player_name.clone()));
     // The player (position in tiles, updated every frame).
     engine.register_fn("player_x", with!(ctx, |c| c.player.x as f64));

@@ -920,7 +920,7 @@ impl Game {
             // (Exhaustion 6 is death, SRD 5.2.1: a party member's here, the hero's by the frame's check.)
             if let (Some(uid), true) = (who.npc(), conditions::rules(self.who_conditions(who)).dead) {
                 if let Some(i) = self.loaded.entities.iter().position(|e| e.uid == uid) {
-                    self.loaded.entities[i].hp = 0;
+                    self.set_hp_at(i, 0);
                     self.defeat(i);
                 }
             }

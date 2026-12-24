@@ -21,7 +21,7 @@ the engine has built in (`de`, `es`, `fr`, `it`, `ja`, `pl`, `pt-br`, `ru`, `zh-
 windows in it, the game's content as written; `status` prints `lang=`). A crafted save in `saves/quick.ron` loaded with `press f9`
 starts in a precise situation (loading never fires *Map enter* triggers; what it leaves out has its
 default: without `abilities` the hero has 10 in each). It begins with `version: 4`; the hero's class, level, experience,
-prepared spells, conditions, bag and gear stand together in `hero: (…)`, a party member's in its `sheet: (…)`.
+hit points, spells (known and prepared), conditions, bag and gear stand together in `hero: (…)`, a party member's in its `sheet: (…)`.
 
 What a script can't hear or see is still tested by hand: the sound by ear, the game on another
 platform or on a big screen with a real graphics card. Keep a list of such checks for your game, a line a check

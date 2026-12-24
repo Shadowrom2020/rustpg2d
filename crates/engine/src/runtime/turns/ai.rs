@@ -31,7 +31,7 @@ impl Game {
             crate::defs::Behavior::Chase { flee_below, .. } => flee_below,
             _ => 0.0,
         };
-        e.companion.is_none() && e.max_hp > 0 && flee_below > 0.0 && (e.hp as f32) < flee_below * e.max_hp as f32
+        e.companion.is_none() && e.max_hp > 0 && flee_below > 0.0 && (self.hp_of(e) as f32) < flee_below * e.max_hp as f32
     }
 
     /// One step of an AI turn: attack, walk, act, or end the turn.
@@ -72,7 +72,7 @@ impl Game {
             return;
         }
         // A companion told to stay out of fights (order "passive") only dodges.
-        let passive = self.who_index(me.who).and_then(|i| self.loaded.entities[i].companion.as_ref()).is_some_and(|l| l.order == crate::state::Order::Passive);
+        let passive = self.who_index(me.who).is_some_and(|i| crate::runtime::companions::order_in(&self.world, &self.loaded.entities[i]) == crate::state::Order::Passive);
         if passive {
             if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {
                 f.dodging = true;

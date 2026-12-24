@@ -81,11 +81,11 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.item_cd = (e.item_cd - dt).max(0.0);
         let e = &self.loaded.entities[i];
-        if e.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || e.hp <= 0 || down || !crate::srd::conditions::can_act(self.effects_of(e)) {
+        if e.item_cd > 0.0 || self.bag_of(e).is_empty() || e.max_hp <= 0 || self.hp_of(e) <= 0 || down || !crate::srd::conditions::can_act(self.effects_of(e)) {
             return;
         }
         let e = &self.loaded.entities[i];
-        let hurt = e.hp < e.max_hp && ((e.hp as f32) <= CRITICAL * e.max_hp as f32 || e.hp <= e.last_hit);
+        let hurt = self.hp_of(e) < e.max_hp && ((self.hp_of(e) as f32) <= CRITICAL * e.max_hp as f32 || self.hp_of(e) <= e.last_hit);
         // The bad ones: conditions (Any stands for ongoing damage, which only "all" cures).
         let bad: Vec<Condition> = self.effects_of(e).iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
         let ts = self.ts();
@@ -111,10 +111,10 @@ impl Game {
     /// critical or a condition troubles it (the *Utilize* action, SRD 5.2.1); whether it did.
     pub(super) fn npc_drink_now(&mut self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        if self.bag_of(e).is_empty() || e.max_hp <= 0 || e.hp <= 0 {
+        if self.bag_of(e).is_empty() || e.max_hp <= 0 || self.hp_of(e) <= 0 {
             return false;
         }
-        let hurt = e.hp < e.max_hp && (e.hp as f32) <= CRITICAL * e.max_hp as f32;
+        let hurt = self.hp_of(e) < e.max_hp && (self.hp_of(e) as f32) <= CRITICAL * e.max_hp as f32;
         let bad: Vec<Condition> = self.effects_of(e).iter().filter(|a| active_buff(a).is_none()).map(|a| a.condition.unwrap_or(Condition::Any)).collect();
         let items: Vec<String> = self.bag_of(e).into_iter().map(|s| s.item.clone()).collect();
         let pick = items.into_iter().find(|item| {

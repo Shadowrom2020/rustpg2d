@@ -30,39 +30,35 @@ impl Game {
         if self.in_party(who) { who } else { Who::HERO }
     }
 
-    /// What the conditions and scripts read about party member `uid` (None: no member by that uid here).
+    /// What the conditions and scripts read about party member `uid` beside its sheet, worked out with the definitions
+    /// (None: no member by that uid here).
     pub(super) fn speaker_of(&self, uid: u32) -> Option<Speaker> {
         let i = self.loaded.entities.iter().position(|e| e.uid == uid && e.companion.is_some())?;
         let e = &self.loaded.entities[i];
         let who = Who::of(uid);
-        let block = self.who_block(who).unwrap_or_default();
-        let shown = self.display_name(i);
         let (hp, max_hp) = self.who_hp(who);
         let race = self.project.db.character(&e.def).map(|d| d.race.clone()).unwrap_or_default();
         let race_parent = self.project.db.race(&race).map(|r| r.parent.clone()).unwrap_or_default();
         let mut spells = self.known_of(who);
         spells.extend(self.prepared_of(who));
         Some(Speaker {
-            uid,
+            member: self.member_of_uid(uid),
             name: self.who_key(who),
-            shown: shown.clone(),
-            items: self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).filter(|s| s.count > 0).map(|s| (s.item.clone(), s.count)).collect(),
-            bag: self.sheet(who).map(|s| s.inventory.clone()).unwrap_or_default(),
+            shown: self.display_name(i),
             spells,
             level: self.who_class_level(who),
             classes: self.who_classes(who),
-            attuned: self.attuned_of(who),
             feats: self.who_feats(who).into_iter().map(|f| f.id).collect(),
             alignment: self.companion_alignment(i).unwrap_or(crate::alignment::Alignment::Unaligned),
             hp,
             max_hp,
-            abilities: block.abilities,
+            hit_dice: self.hit_dice_count(who).0,
             sex: self.member_sex(uid).unwrap_or_default(),
             race,
             race_parent,
-            effects: self.who_conditions(who).to_vec(),
-            diseases: self.member_save_index(uid).map(|k| self.world.companions[k].sheet.diseases.iter().map(|d| d.id.clone()).collect()).unwrap_or_default(),
-            lead: crate::state::Leading { name: shown, block, effects: self.who_conditions(who).to_vec() },
+            block: self.who_block(who).unwrap_or_default(),
+            attuner: self.attuner(who),
+            queued: Vec::new(),
         })
     }
 
@@ -76,7 +72,7 @@ impl Game {
     /// own, or the leader's check (the hero's save) when nobody set the event off.
     pub(super) fn check_by_subject(&mut self, subject: Option<Who>, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
         let rec = match subject.and_then(Who::npc).and_then(|uid| self.speaker_of(uid)) {
-            Some(s) => self.world.check_as(&s.lead, what, dc, mode, save),
+            Some(s) => self.world.check_as(&s.lead(&self.world), what, dc, mode, save),
             None if save || subject == Some(Who::HERO) => self.world.check(what, dc, mode, save),
             None => self.world.lead_check(what, dc, mode),
         };

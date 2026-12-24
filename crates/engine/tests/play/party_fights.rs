@@ -50,10 +50,10 @@ fn room(tmp: &Scratch, dagny: (i32, i32), hp: i32) -> Game {
     game.world.hero.level = 7;
     game.world.abilities = Abilities([10, 12, 30, 20, 10, 10]);
     game.world.hero.slots_spent = [0; 9];
-    game.world.spells = ["vitriolic-sphere".to_string()].into_iter().collect();
+    game.world.hero.spells = ["vitriolic-sphere".to_string()].into_iter().collect();
     game.world.hero.prepared = ["vitriolic-sphere".to_string()].into_iter().collect();
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);
     game.console_command(r#"follow("dagny")"#);
     frames(&mut game, 5);

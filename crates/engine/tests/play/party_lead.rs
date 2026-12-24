@@ -51,7 +51,7 @@ fn weak_hero(game: &mut Game) {
     game.world.abilities = Abilities([1, 10, 10, 10, 10, 10]);
     game.world.ability_base = None;
     game.world.proficiencies.clear();
-    game.world.heroic_inspiration = false;
+    game.world.hero.inspiration = false;
     frames(game, 2);
 }
 

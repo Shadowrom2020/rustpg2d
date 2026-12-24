@@ -95,6 +95,8 @@ struct Ctx {
     vehicles: Vec<crate::vehicles::VehicleDef>,
     /// Magic items' charges by item id (`item_charges`).
     item_charges: std::collections::BTreeMap<String, u32>,
+    /// Whom the magic items that need attunement are for, by item id (`attune`; an empty list: anyone).
+    attune_by: std::collections::BTreeMap<String, Vec<String>>,
     /// Cursed magic items' ids (`attune` curses, `end_attunement` refuses while the curse holds).
     cursed_items: std::collections::BTreeSet<String>,
     /// The project's gods and their alignments (`god_alignment`).
@@ -141,6 +143,8 @@ pub struct PlayerInfo {
     pub armor_class: i32,
     /// The hero's hit dice left (`hit_dice()`).
     pub hit_dice: u32,
+    /// What a magic item's `attune_by` asks of the hero (`attune()`).
+    pub attuner: crate::srd::magic_items::Attuner,
     /// The round of the fight going on (`combat_round()`; 0 = none).
     pub combat_round: u32,
     /// Pounds the hero carries (`carried_weight()`) and their carrying capacity (`carrying_capacity()`).
@@ -177,6 +181,28 @@ pub struct MemberCarry {
 }
 
 impl Ctx {
+    /// The sheet of whom the script means where it names nobody: the party member who set the event off, else the hero
+    /// (None: a summoned creature did, which has none).
+    fn sheet(&self) -> Option<&crate::character::CharacterState> {
+        match &self.speaker {
+            Some(s) => s.sheet(&self.world),
+            None => Some(&self.world.hero),
+        }
+    }
+
+    /// [`Ctx::sheet`], to change it.
+    fn sheet_mut(&mut self) -> Option<&mut crate::character::CharacterState> {
+        match &self.speaker {
+            Some(s) => self.world.companions.get_mut(s.member?).map(|c| &mut c.sheet),
+            None => Some(&mut self.world.hero),
+        }
+    }
+
+    /// Whom [`Ctx::sheet`] is of, as an action's target names it.
+    fn subject(&self) -> String {
+        self.speaker.as_ref().map_or_else(|| "player".to_string(), |s| s.name.clone())
+    }
+
     /// The party member a script means: "self" (or "") the trigger's owner, else by name (case doesn't matter).
     fn member(&self, who: &str) -> Option<&MemberCarry> {
         match who {
@@ -336,6 +362,11 @@ impl ScriptHost {
     /// The project's magic items' charges, for `item_charges(id)`.
     pub fn set_item_charges(&mut self, charges: std::collections::BTreeMap<String, u32>) {
         self.ctx.borrow_mut().item_charges = charges;
+    }
+
+    /// Whom the project's magic items that need attunement are for, for `attune(id)`.
+    pub fn set_attune_by(&mut self, by: std::collections::BTreeMap<String, Vec<String>>) {
+        self.ctx.borrow_mut().attune_by = by;
     }
 
     /// The project's cursed magic items, for `attune(id)` and `end_attunement(id)`.
@@ -1077,7 +1108,7 @@ mod tests {
         let mut host = ScriptHost::new();
         host.load_source(r#"fn hp() { [hp_of("self"), hp_of(SELF), hp_of("chief"), hp_of("nobody"), hp_of("player")] }"#).unwrap();
         host.set_characters(vec![(7, "chief".into(), 5), (9, String::new(), 2)]);
-        let mut w = WorldState { player_hp: Some(11), ..Default::default() };
+        let mut w = WorldState { hero: crate::character::CharacterState { hp: Some(11), ..Default::default() }, ..Default::default() };
         let v = host.call_inner(&mut w, "hp", vec![], Some(9)).unwrap().into_typed_array::<i64>().unwrap();
         assert_eq!(v, vec![2, 2, 5, -1, 11]);
     }
@@ -1112,7 +1143,7 @@ mod tests {
         assert!(host.condition(&mut world, "rich", None));
         let actions = host.call(&mut world, "talk", None);
         assert_eq!(actions, vec![Action::Dialog { speaker: String::new(), text: "Again?".into() }]);
-        world.player_hp = Some(1);
+        world.hero.hp = Some(1);
         let actions = host.call(&mut world, "fight", None);
         assert_eq!(
             actions,
@@ -1265,7 +1296,7 @@ mod tests {
         let actions = host.call(&mut WorldState::default(), "party", None);
         assert_eq!(actions, vec![Action::Companion { target: "guard".into(), join: true }, Action::Companion { target: "self".into(), join: false }]);
         let mut w = WorldState::default();
-        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), hp: None, down: None, order: Default::default(), post: None, ..Default::default() });
+        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), ..Default::default() });
         assert!(host.call(&mut w, "party", None).len() == 1, "already following: only stop_following");
     }
 

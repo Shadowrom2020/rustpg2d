@@ -4,7 +4,7 @@
 //!
 //! In a save it is one value of its own: `hero: (…)` of the world, `sheet: (…)` of a member's record.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -13,8 +13,8 @@ use crate::state::{Equipment, HeroShape};
 
 /// The state of one of the party's characters that is the same kind for the hero and a member.
 ///
-/// It is the only place these things stand, also while the member is on the map (`Game::sheet`); only its hit points are its
-/// entity's there, and written into the record beside it (`Game::sync_companion_hp`).
+/// It is the only place these things stand, also while the member is on the map (`Game::sheet`; its hit points too:
+/// `runtime/hitpoints.rs`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -24,6 +24,10 @@ pub struct CharacterState {
     pub inventory: Inventory,
     /// What it wears and holds (not part of the bag's slots).
     pub equipment: Equipment,
+    /// Its hit points (`None`: all of them); while a spell gave the hero a beast's hit points (*Polymorph*) those, its own waiting
+    /// in `shape`. A member's in such a shape stay here, the beast's run on its entity.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hp: Option<i32>,
     /// Its class (its subclass and choices): the first one, which has every level the classes taken later
     /// (`more_classes`) don't. `None`: the hero has none (a d10 hit die, no features), a member its definition's class at
     /// its level.
@@ -45,8 +49,7 @@ pub struct CharacterState {
     /// `progression::max_hp` adds CON to them.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub hp_rolls: Vec<i32>,
-    /// The hit dice spent since the last long rest by their sides (d10 -> 2). The hero's only with classes of different
-    /// hit dice (a hero of one class: `WorldState::hit_dice`); a member's always.
+    /// The hit dice spent since the last long rest by their sides (d10 -> 2).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub hit_dice_spent: BTreeMap<u32, u32>,
     /// Temporary hit points (SRD 5.2.1): lost before hit points, not added together (the higher counts), gone after a
@@ -57,10 +60,16 @@ pub struct CharacterState {
     /// `relentless-rage` counts Relentless Rage's saves).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub spent: BTreeMap<String, i32>,
-    /// Spells prepared for the day (prepared casters and wizards; the known ones, cantrips and a wizard's spellbook, are
-    /// `WorldState::spells` and `Companion::spells`).
+    /// The spells it knows (spell ids): cantrips, a known caster's spells, a wizard's spellbook.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub spells: BTreeSet<String>,
+    /// Spells prepared for the day (prepared casters and wizards).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub prepared: Vec<String>,
+    /// The changes of prepared spells it may still make (a spell taken off the list): renewed by a long rest or a level
+    /// gained as the class allows (SRD 5.2.1, *Changing Your Prepared Spells*).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub prepare_swaps: u32,
     /// Spell slots spent since their rest, by slot level (index 0 = level 1).
     #[serde(skip_serializing_if = "slots_unspent")]
     pub slots_spent: [u32; 9],
@@ -71,10 +80,20 @@ pub struct CharacterState {
     /// The spell concentrated on: (its effects' source, `spell@player` or `spell@uid`; seconds left).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub concentration: Option<(String, f32)>,
+    /// The kinds of weapons it chose for Weapon Mastery (SRD 5.2.1; a kind is an item's SRD name, `longsword`, else its id);
+    /// places not chosen follow the weapons in hand.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub masteries: Vec<String>,
+    /// The changes of those choices it may still make (a kind given up): renewed by a long rest.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub mastery_changes: u32,
     /// Tactical Master: the property the attacks use instead of their weapon's mastery (Push, Sap or Slow; `None` = the
     /// weapon's own).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tactical_mastery: Option<crate::defs::Mastery>,
+    /// It holds Heroic Inspiration (SRD 5.2.1: one at a time; spent to reroll a failed d20 test).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub inspiration: bool,
     /// Heroic Inspiration is to be spent on the next failed d20 test (always so with the option *Auto*; with *Keep it*
     /// only once the player armed it).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -137,6 +156,19 @@ impl Who {
 }
 
 impl CharacterState {
+    /// Its first stack of `item`: worn first, then the bag.
+    pub fn stack_of(&self, item: &str) -> Option<&crate::inventory::ItemStack> {
+        self.equipment.stacks().find(|s| s.item == item).or_else(|| self.inventory.slots.iter().flatten().find(|s| s.item == item))
+    }
+
+    /// [`CharacterState::stack_of`], to change it.
+    pub fn stack_of_mut(&mut self, item: &str) -> Option<&mut crate::inventory::ItemStack> {
+        if self.equipment.stacks().any(|s| s.item == item) {
+            return self.equipment.stacks_mut().find(|s| s.item == item);
+        }
+        self.inventory.slots.iter_mut().flatten().find(|s| s.item == item)
+    }
+
     /// Takes up to `count` of `item` from the bag, then from what is worn; how many were taken.
     pub fn take(&mut self, item: &str, count: u32) -> u32 {
         let mut taken = self.inventory.remove(item, count);
@@ -180,6 +212,7 @@ mod tests {
         CharacterState {
             inventory: Inventory::with_stacks(3, &[crate::inventory::ItemStack { spent: 2, ..crate::inventory::ItemStack::new("wand", 1) }], Default::default()),
             equipment: Equipment { weapon: Some(crate::inventory::ItemStack::new("dagger", 1)), ..Default::default() },
+            hp: Some(17),
             class: Some(hero_class("wizard")),
             more_classes: vec![crate::classes::HeroClass { level: 2, ..hero_class("cleric") }],
             levelled_class: "cleric".into(),
@@ -189,10 +222,15 @@ mod tests {
             hit_dice_spent: BTreeMap::from([(6, 1), (8, 2)]),
             temp_hp: 7,
             spent: BTreeMap::from([("arcane-recovery".into(), 1)]),
+            spells: BTreeSet::from(["light".into(), "shield".into()]),
             prepared: vec!["shield".into()],
+            prepare_swaps: 1,
             slots_spent: [1, 2, 0, 0, 0, 0, 0, 0, 0],
             pact_spent: 1,
             concentration: Some(("blur@player".into(), 42.5)),
+            masteries: vec!["longsword".into()],
+            mastery_changes: 2,
+            inspiration: true,
             tactical_mastery: Some(crate::defs::Mastery::Sap),
             inspiration_armed: true,
             shape: Some(HeroShape { form: "wolf".into(), source: "wild-shape".into(), own_hp: true, ..Default::default() }),
@@ -214,7 +252,7 @@ mod tests {
         w.dead.push(crate::state::DeadMember { member: w.companions[0].clone(), def: "party_wizard".into(), ..Default::default() });
         let text = w.to_ron().unwrap();
         assert!(text.contains("\n    hero: (\n") && text.contains("\n            sheet: (\n"), "{text}");
-        let fields = ["inventory:", "equipment:", "class: Some", "more_classes:", "levelled_class:", "xp: 6500", "level: 5", "hp_rolls:", "hit_dice_spent:", "temp_hp: 7", "spent:", "prepared:", "slots_spent:", "pact_spent:", "concentration:", "tactical_mastery:", "inspiration_armed:", "shape:", "attuned:", "effects:", "coating:", "diseases:", "immune_until:", "survival:"];
+        let fields = ["inventory:", "equipment:", "hp: Some(17)", "class: Some", "more_classes:", "levelled_class:", "xp: 6500", "level: 5", "hp_rolls:", "hit_dice_spent:", "temp_hp: 7", "spent:", "spells:", "prepared:", "prepare_swaps: 1", "slots_spent:", "pact_spent:", "concentration:", "masteries:", "mastery_changes: 2", "tactical_mastery:", "inspiration: true", "inspiration_armed:", "shape:", "attuned:", "effects:", "coating:", "diseases:", "immune_until:", "survival:"];
         for f in fields {
             assert!(text.contains(&format!("\n        {f}")) && !text.contains(&format!("\n    {f}")), "the hero's {f} in `hero`: {text}");
             assert!(text.contains(&format!("\n                {f}")) && !text.contains(&format!("\n            {f}")), "the member's {f} in `sheet`: {text}");

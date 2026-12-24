@@ -289,7 +289,9 @@ impl Game {
             s.pact_spent = 0;
         }
         if long {
-            self.renew_prepare_swaps(true);
+            for who in self.who_rests(true) {
+                self.renew_prepare_swaps(who, true);
+            }
         }
     }
 
@@ -304,10 +306,7 @@ impl Game {
     /// The spells a caster knows: its cantrips, known spells, a wizard's spellbook (the hero's
     /// learned ones; a party member's).
     pub(super) fn known_of(&self, who: Who) -> Vec<String> {
-        let mut v: Vec<String> = match who.npc() {
-            None => self.world.spells.iter().cloned().collect(),
-            Some(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].spells.clone()),
-        };
+        let mut v: Vec<String> = self.sheet(who).map_or(Vec::new(), |s| s.spells.iter().cloned().collect());
         // (The cantrips its features' choices gave: Thaumaturge, Blessed Warrior.)
         for id in self.feature_spells(who) {
             if !v.contains(&id) && self.project.db.spell(&id).is_some_and(|d| d.level == 0) {
@@ -466,29 +465,21 @@ impl Game {
         out
     }
 
-    /// The changes of prepared spells the hero may make now (a spell taken off the list).
-    pub(super) fn prepare_swaps(&self) -> u32 {
-        self.world.prepare_swaps
-    }
-
-    /// A long rest (`long`) or a level gained: the changes of prepared spells the hero's class
-    /// allows (SRD 5.2.1, *Changing Your Prepared Spells*).
-    pub(super) fn renew_prepare_swaps(&mut self, long: bool) {
+    /// `who`'s long rest (`long`) or a level it gained: the changes of prepared spells (spells taken off the list) its
+    /// class allows until the next (SRD 5.2.1, *Changing Your Prepared Spells*).
+    pub(super) fn renew_prepare_swaps(&mut self, who: Who, long: bool) {
         // (Several casting classes: the most any of them allows.)
-        let swaps: Vec<crate::classes::PrepareSwap> = self.casting_classes(Who::HERO).iter().map(|x| x.1.swap).collect();
+        let swaps: Vec<crate::classes::PrepareSwap> = self.casting_classes(who).iter().map(|x| x.1.swap).collect();
         if swaps.is_empty() {
             return;
         }
-        if long {
-            if let Some(n) = swaps.iter().filter_map(|s| s.after_long_rest()).max() {
-                self.world.prepare_swaps = n;
-            } else {
-                // (Those that change one at a level-up keep it, a new hero's free choice ends.)
-                self.world.prepare_swaps = self.world.prepare_swaps.min(1);
-            }
+        let Some(s) = self.sheet_mut(who) else { return };
+        s.prepare_swaps = if long {
+            // (Those that change one at a level-up keep it, a new character's free choice ends.)
+            swaps.iter().filter_map(|x| x.after_long_rest()).max().unwrap_or(s.prepare_swaps.min(1))
         } else {
-            self.world.prepare_swaps = self.world.prepare_swaps.max(swaps.iter().map(|s| s.at_level_up()).max().unwrap_or(0));
-        }
+            s.prepare_swaps.max(swaps.iter().map(|x| x.at_level_up()).max().unwrap_or(0))
+        };
     }
 
     /// One spent slot of `level` back.
@@ -570,14 +561,12 @@ impl Game {
             if !list.iter().any(|x| x == id) {
                 return Ok(());
             }
-            // (Taking one off the list is a change of prepared spells: the hero's class allows
-            // them after a long rest or at a level-up.)
-            if who == Who::HERO {
-                if self.world.prepare_swaps == 0 {
-                    let one_at_level = self.hero_class().and_then(|c| c.spellcasting.as_ref()).is_some_and(|sc| sc.swap == crate::classes::PrepareSwap::OneAtLevelUp);
-                    return Err(if one_at_level { "You can change a prepared spell when you gain a level" } else { "You can change your prepared spells after a long rest" });
-                }
-                self.world.prepare_swaps -= 1;
+            // (Taking one off the list is a change of prepared spells: its class allows them after a long rest or at a
+            // level-up.)
+            let one_at_level = self.casting_classes(who).first().is_some_and(|x| x.1.swap == crate::classes::PrepareSwap::OneAtLevelUp);
+            match self.sheet_mut(who) {
+                Some(s) if s.prepare_swaps > 0 => s.prepare_swaps -= 1,
+                _ => return Err(if one_at_level { "You can change a prepared spell when you gain a level" } else { "You can change your prepared spells after a long rest" }),
             }
             list.retain(|x| x != id);
         }
@@ -589,18 +578,8 @@ impl Game {
 
     /// Adds spells to what a caster knows (level-up picks, a wizard copying a scroll).
     pub(super) fn add_known(&mut self, who: Who, ids: &[String]) {
-        match who.npc() {
-            None => self.world.spells.extend(ids.iter().cloned()),
-            Some(uid) => {
-                if let Some(k) = self.member_save_index(uid) {
-                    let s = &mut self.world.companions[k].spells;
-                    for id in ids {
-                        if !s.contains(id) {
-                            s.push(id.clone());
-                        }
-                    }
-                }
-            }
+        if let Some(s) = self.sheet_mut(who) {
+            s.spells.extend(ids.iter().cloned());
         }
     }
 
@@ -1141,7 +1120,7 @@ impl Game {
             if slots.is_empty() { "-".to_string() } else { slots.join(",") },
             self.prepared_of(Who::HERO),
             self.prepare_max(Who::HERO),
-            self.prepare_swaps(),
+            self.world.hero.prepare_swaps,
             self.world.hero.concentration.as_ref().map_or("-".to_string(), |c| format!("{}:{:.0}", c.0.split('@').next().unwrap_or(""), c.1)),
             self.spell_dc(Who::HERO),
             self.spell_attack_bonus(Who::HERO)

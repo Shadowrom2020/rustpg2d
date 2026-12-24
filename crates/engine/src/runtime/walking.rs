@@ -161,7 +161,7 @@ impl Game {
     /// here, on its feet.
     pub(super) fn walkable(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        e.active && e.hp > 0 && e.companion.as_ref().is_some_and(|l| !l.map.is_empty() && l.down.is_none())
+        e.active && self.hp_of(e) > 0 && e.companion.as_ref().is_some_and(|l| !l.map.is_empty()) && !super::companions::down_in(&self.world, e)
     }
 
     /// Walks `target` alone: "player" (or "hero") the hero, else a party member here by name (as scripts name it, or
@@ -382,7 +382,7 @@ impl Game {
         if dmg > 0 {
             self.damage_entity(i, dmg);
             // (SRD 5.2.1, *Falling*: prone on landing unless the fall did no damage.)
-            if self.loaded.entities.get(i).is_some_and(|e| e.hp > 0) {
+            if self.loaded.entities.get(i).is_some_and(|e| self.hp_of(e) > 0) {
                 self.apply_entity_effect(i, &crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, super::movement::FALL_PRONE));
             }
         }

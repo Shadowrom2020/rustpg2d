@@ -15,7 +15,8 @@ use crate::character::CharacterState;
 use crate::entity::{EntityKind, Facing};
 use crate::events::Trigger;
 use crate::lang::tr_ui;
-use crate::state::Companion;
+use super::hitpoints::record;
+use crate::state::{Companion, Order, WorldState};
 
 /// Runtime uids of party members (`COMPANION_UID_BASE` + [`Companion::number`], the same on every map), apart from
 /// placed entities and dropped items.
@@ -34,12 +35,10 @@ pub(super) struct Link {
     pub uid: u32,
     /// Its placed instance's triggers (talking to it).
     pub triggers: Vec<Trigger>,
-    /// Knocked down: seconds it has been lying there.
-    pub down: Option<f32>,
-    /// How it fights (the player's order).
-    pub order: crate::state::Order,
-    /// Told to stay: where it waits (world pixels).
-    pub post: Option<Vec2>,
+    /// A summoned creature's order and the post it was told to keep (world pixels); a party member's stand in its record,
+    /// saved with it: [`order_in`], [`post_in`].
+    own_order: Order,
+    own_post: Option<Vec2>,
     /// It fought in its last step (`status()`, its battle stance).
     pub fighting: bool,
     /// The AI plays its turns in fights: a summoned creature's (`make_summoned`); a party member's turns are the
@@ -84,19 +83,8 @@ impl Game {
             let mut rt = self.build_placed(&c.map, &inst);
             make_companion(&mut rt, &c.map, inst.triggers.clone(), member_uid(c));
             self.dress_member(&mut rt, &c.sheet.equipment);
-            // (What its contagions took of its hit point maximum stays taken, 0.44.)
-            let lost: i32 = c.sheet.diseases.iter().map(|d| d.hp_lost).sum();
-            if lost > 0 {
-                rt.max_hp = (rt.max_hp - lost).max(1);
-                rt.hp = rt.hp.min(rt.max_hp);
-            }
-            if let Some(hp) = c.hp {
-                rt.hp = hp.clamp(1, rt.max_hp.max(1));
-            }
-            if let Some(l) = &mut rt.companion {
-                l.order = c.order;
-                l.post = c.post.map(|[x, y]| vec2(x, y));
-            }
+            // (The hit points it has are its sheet's, `hitpoints.rs`; the most it can have by its class: `place_companions`.)
+            less_lost(&mut rt, &c.sheet);
             // (In its Wild Shape: drawn as the beast, on every map and after loading.)
             if let Some(shape) = &c.sheet.shape {
                 self.wear_beast_look(&mut rt, &shape.form);
@@ -107,12 +95,8 @@ impl Game {
             }
             // Still lying where it fell (a save loaded on that map).
             if let Some([x, y]) = c.down {
-                rt.hp = 0;
                 rt.body.pos = vec2(x, y);
                 rt.home = rt.body.pos;
-                if let Some(l) = &mut rt.companion {
-                    l.down = Some(0.0);
-                }
             }
             out.push(rt);
         }
@@ -121,10 +105,11 @@ impl Game {
 
     /// Puts the party in its formation on free spots (entering a map, landing after a fall: `formation.rs`).
     pub(super) fn place_companions(&mut self) {
-        // Party members with a class: hit points by their class and level.
+        // The most hit points each party member can have: by its class and level, less what its contagions took. (Those it
+        // has stay as they are: arriving heals nobody.)
         let classed: Vec<u32> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| e.uid).collect();
         for uid in classed {
-            self.refresh_member(uid);
+            self.count_member_hp(uid);
         }
         self.place_party();
         // (Those waiting for the party here: on free spots.)
@@ -136,7 +121,7 @@ impl Game {
         if self.loaded.entities[i].companion.is_none() {
             return false;
         }
-        if self.companion_lying(i, dt) {
+        if self.companion_lying(i) {
             return true;
         }
         // One of the party walks alone (`walking.rs`): the one walked moves by the keys and the clicks, the others hold
@@ -156,7 +141,7 @@ impl Game {
         let pos = self.loaded.entities[i].body.pos;
         // (From the one in front: the hero, or the member who leads.)
         let dist = pos.distance(self.walked_body().pos);
-        let post = self.loaded.entities[i].companion.as_ref().and_then(|l| l.post);
+        let post = self.loaded.entities[i].companion.as_ref().and(post_in(&self.world, &self.loaded.entities[i]));
         // (What it carries: over its capacity it walks at 5 ft and stays behind, over twice it can't move; neither
         // catches up by itself.)
         let load = self.loaded.entities[i].companion.as_ref().map_or(Default::default(), |l| l.load);
@@ -213,22 +198,6 @@ impl Game {
         true
     }
 
-    /// Writes companion `i`'s HP into the world state (saved, carried to the next map).
-    pub(super) fn sync_companion_hp(&mut self, i: usize) {
-        let e = &self.loaded.entities[i];
-        let Some(l) = &e.companion else { return };
-        // (In a shape with hit points of its own, Polymorph or Wild Shape: its own ones, which come
-        // back with its own shape; a map change or a loaded game brings it back in that shape.)
-        let (hp, max) = match &e.shape {
-            Some(s) if !s.keep_hp => (s.orig.hp, s.orig.max_hp),
-            _ => (e.hp, e.max_hp),
-        };
-        let hp = (hp < max).then_some(hp);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == l.map && c.uid == l.uid) {
-            c.hp = hp;
-        }
-    }
-
     /// A placed character on this map joins (`Action::Companion`).
     pub(super) fn recruit(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
@@ -272,7 +241,10 @@ impl Game {
         self.world.waiting.retain(|w| !(w.map == map && w.uid == placed));
         let e = &self.loaded.entities[i];
         let home = e.uid;
-        let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), hp: (e.hp < e.max_hp).then_some(e.hp), down: None, order: Default::default(), post: None, ..Default::default() };
+        let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), ..Default::default() };
+        // (Its hit points stand on its sheet from now on; polymorphed, its own ones, the beast's stay its entity's.)
+        let own = e.shape.as_ref().filter(|s| !s.keep_hp).map_or(e, |s| &s.orig);
+        member.sheet.hp = (own.own_hp < own.max_hp).then_some(own.own_hp);
         // (What it wears and carries goes with it into its sheet.)
         (member.sheet.equipment, member.sheet.inventory) = e.things.clone().packed(&self.project);
         let e = &mut self.loaded.entities[i];
@@ -301,6 +273,8 @@ impl Game {
                 // (Its level and experience count from now on: `xp(name)` reads them.)
                 if let Some(k) = self.member_save_index(uid) {
                     self.member_record(k, &hc, level);
+                    // (New to the party, it may choose its prepared spells freely, as a new hero.)
+                    self.world.companions[k].sheet.prepare_swaps = crate::classes::ANY_SWAPS;
                 }
                 // (The window asks only for what the definition leaves open: its picks stay; spells it names are all
                 // it starts with, as the hero's definition's.)
@@ -347,7 +321,7 @@ impl Game {
             return;
         }
         let lacking = least - c.sheet.xp;
-        self.member_xp(uid, lacking as i64);
+        self.gain_xp(Who::of(uid), lacking as i64);
     }
 
     /// The characters in the party now: the hero and the companions who joined (summoned creatures don't count).
@@ -396,7 +370,10 @@ impl Game {
             self.revert_member(uid);
         }
         self.sent_from_fight(super::who::Who::of(uid));
+        // (Its hit points are its entity's again.)
+        let hp = self.hp_of(&self.loaded.entities[i]);
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
+        self.loaded.entities[i].own_hp = hp;
         let mut left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
         // (What it wears and carries stays with it.)
         if let Some(c) = &mut left {
@@ -492,7 +469,7 @@ impl Game {
     /// while it does.
     fn companion_back_off(&mut self, i: usize, dt: f32) -> bool {
         let e = &self.loaded.entities[i];
-        if e.companion.as_ref().is_none_or(|l| l.order != crate::state::Order::Passive) {
+        if e.companion.is_none() || order_in(&self.world, e) != Order::Passive {
             return false;
         }
         let (me, ts) = (e.body.pos, self.ts());
@@ -513,17 +490,16 @@ impl Game {
     /// is (`stay`: Some(true) = wait here, Some(false) = follow). Saved.
     pub(super) fn give_order(&mut self, i: usize, order: Option<crate::state::Order>, stay: Option<bool>) {
         let pos = self.loaded.entities[i].body.pos;
+        let mut record = self.member_of_uid(self.loaded.entities[i].uid).map(|k| &mut self.world.companions[k]);
         let Some(l) = self.loaded.entities[i].companion.as_mut() else { return };
         if let Some(o) = order {
-            l.order = o;
+            *record.as_mut().map_or(&mut l.own_order, |c| &mut c.order) = o;
         }
         if let Some(s) = stay {
-            l.post = s.then_some(pos);
-        }
-        let (map, uid, o, post) = (l.map.clone(), l.uid, l.order, l.post);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            c.order = o;
-            c.post = post.map(|p| [p.x, p.y]);
+            match record {
+                Some(c) => c.post = s.then_some([pos.x, pos.y]),
+                None => l.own_post = s.then_some(pos),
+            }
         }
         if stay.is_some() {
             let f = &mut self.loaded.entities[i].follow;
@@ -544,7 +520,7 @@ impl Game {
     /// Changing maps: companions told to stay catch up and follow again.
     pub(super) fn companions_follow_again(&mut self) {
         for i in 0..self.loaded.entities.len() {
-            if self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.post.is_some()) {
+            if post_in(&self.world, &self.loaded.entities[i]).is_some() {
                 self.give_order(i, None, Some(false));
             }
         }
@@ -579,30 +555,20 @@ impl Game {
 
     /// Whether companion `i` is knocked down.
     pub(super) fn is_down(&self, i: usize) -> bool {
-        self.loaded.entities[i].companion.as_ref().is_some_and(|l| l.down.is_some())
+        down_in(&self.world, &self.loaded.entities[i])
     }
 
     /// A knocked-down companion lies still (and gets up when it lay stable after a fight and its hours are over).
     /// Returns false when it isn't down.
-    fn companion_lying(&mut self, i: usize, dt: f32) -> bool {
-        let now = self.world.game_hours();
-        let wake = self.companion_wake_at(i).is_some_and(|t| now >= t);
-        let e = &mut self.loaded.entities[i];
-        let Some(l) = &mut e.companion else { return false };
-        let Some(t) = &mut l.down else { return false };
-        *t += dt;
-        e.body.moving = false;
+    fn companion_lying(&mut self, i: usize) -> bool {
+        let Some(c) = record(&self.world, &self.loaded.entities[i]).filter(|c| c.down.is_some()) else { return false };
+        let wake = c.wake_at.is_some_and(|t| self.world.game_hours() >= t);
+        self.loaded.entities[i].body.moving = false;
         if wake {
-            e.hp = e.hp.max(1);
+            self.set_hp_at(i, self.hp_of(&self.loaded.entities[i]).max(1));
             self.get_up(i);
         }
         true
-    }
-
-    /// The game hour companion `i`, stable after a fight, gets up (None: not lying stable).
-    fn companion_wake_at(&self, i: usize) -> Option<f64> {
-        let l = self.loaded.entities[i].companion.as_ref()?;
-        self.world.companions.iter().find(|c| c.map == l.map && c.uid == l.uid).and_then(|c| c.wake_at)
     }
 
     /// Companion `i` is down and stable when a fight ends: it lies where it fell and gets up on 1 HP after `hours`
@@ -610,40 +576,34 @@ impl Game {
     pub(super) fn companion_stable(&mut self, i: usize, hours: f64) {
         let wake = self.world.game_hours() + hours;
         let name = self.display_name(i);
+        self.set_hp_at(i, 0);
         let e = &mut self.loaded.entities[i];
-        e.hp = 0;
         e.body.moving = false;
-        let pos = e.body.pos;
-        let Some(l) = &mut e.companion else { return };
-        l.down = Some(0.0);
         (e.follow.walker, e.follow.goal) = Default::default();
-        let (map, uid) = (l.map.clone(), l.uid);
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
-            (c.down, c.hp, c.wake_at) = (Some([pos.x, pos.y]), Some(0), Some(wake));
+        let (pos, uid) = (e.body.pos, e.uid);
+        if let Some(k) = self.member_of_uid(uid) {
+            let c = &mut self.world.companions[k];
+            (c.down, c.wake_at) = (Some([pos.x, pos.y]), Some(wake));
         }
         self.ui.toast(tr_ui("{} is stable and comes to in a few hours.").replacen("{}", &name, 1));
     }
 
-    /// After healing character `i`: a knocked-down companion with HP again gets up; a
-    /// companion's HP is saved.
+    /// After healing character `i`: a knocked-down companion with HP again gets up.
     pub(super) fn companion_healed(&mut self, i: usize) {
-        if self.is_down(i) && self.loaded.entities[i].hp > 0 {
+        if self.is_down(i) && self.hp_of(&self.loaded.entities[i]) > 0 {
             self.get_up(i);
         }
-        self.sync_companion_hp(i);
     }
 
     fn get_up(&mut self, i: usize) {
         let name = self.display_name(i);
         let e = &mut self.loaded.entities[i];
-        let Some(l) = &mut e.companion else { return };
-        l.down = None;
-        let (map, uid) = (l.map.clone(), l.uid);
         e.invuln = 1.0;
-        if let Some(c) = self.world.companions.iter_mut().find(|c| c.map == map && c.uid == uid) {
+        let uid = e.uid;
+        if let Some(k) = self.member_of_uid(uid) {
+            let c = &mut self.world.companions[k];
             (c.down, c.wake_at) = (None, None);
         }
-        self.sync_companion_hp(i);
         self.ui.toast(tr_ui("{} gets back up.").replacen("{}", &name, 1));
     }
 
@@ -655,12 +615,12 @@ impl Game {
     /// Entity `c` as an enemy's target, when it is a living companion that can be hurt now: its
     /// feet and the middle of its body.
     pub(super) fn companion_target(&self, c: usize) -> Option<(Vec2, Vec2)> {
-        self.loaded.entities.get(c).filter(|e| is_hurtable_companion(e)).map(|e| (e.body.pos, o_mid(e)))
+        self.loaded.entities.get(c).filter(|e| is_hurtable_companion(&self.world, e)).map(|e| (e.body.pos, o_mid(e)))
     }
 
     /// Living companions that can be hurt (enemies go for them too): index and body middle.
     pub(super) fn companion_targets(&self) -> Vec<(usize, Vec2)> {
-        (0..self.loaded.entities.len()).filter(|&i| is_hurtable_companion(&self.loaded.entities[i])).map(|i| (i, o_mid(&self.loaded.entities[i]))).collect()
+        (0..self.loaded.entities.len()).filter(|&i| is_hurtable_companion(&self.world, &self.loaded.entities[i])).map(|i| (i, o_mid(&self.loaded.entities[i]))).collect()
     }
 
     /// For `status()`: "name:hp/max@x,y" per companion on this map.
@@ -674,9 +634,9 @@ impl Game {
                 let t = self.tile_of(e.body.pos);
                 let name = if e.name.is_empty() { e.def.as_str() } else { e.name.as_str() };
                 let l = e.companion.as_ref();
-                let down = if l.is_some_and(|l| l.down.is_some()) { ":down" } else { "" };
-                let order = l.map(|l| l.order).filter(|o| *o != crate::state::Order::Attack).map_or(String::new(), |o| format!(":{}", o.id()));
-                let stay = if l.is_some_and(|l| l.post.is_some()) { ":stay" } else { "" };
+                let down = if down_in(&self.world, e) { ":down" } else { "" };
+                let order = Some(order_in(&self.world, e)).filter(|o| *o != Order::Attack).map_or(String::new(), |o| format!(":{}", o.id()));
+                let stay = if post_in(&self.world, e).is_some() { ":stay" } else { "" };
                 let fighting = if l.is_some_and(|l| l.fighting) { ":fighting" } else { "" };
                 let magic = self.companion_magic_status(i);
                 // (Its Heroic Inspiration, 0.44: held, or armed to be spent.)
@@ -684,12 +644,12 @@ impl Game {
                 let inspired = if !self.holds_inspiration(who) { "" } else if self.settings.keep_inspiration && self.inspiration_is_armed(who) { ":inspiration_armed" } else { ":inspiration" };
                 // (Its hit dice left / all and its temporary hit points, 0.44; a summoned creature has none.)
                 let own = l.is_some_and(|l| !l.map.is_empty());
-                let hd = if own { let (left, all) = self.member_hit_dice_count(e.uid); format!(":hd={left}/{all}") } else { String::new() };
+                let hd = if own { let (left, all) = self.hit_dice_count(who); format!(":hd={left}/{all}") } else { String::new() };
                 let temp = self.temp_hp_of(who);
                 let temp = if own && temp > 0 { format!(":temp={temp}") } else { String::new() };
                 // (The spell it concentrates on, 0.45.)
                 let conc = self.concentration_of(who).map_or(String::new(), |c| format!(":conc={}", c.split('@').next().unwrap_or_default()));
-                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{hd}{temp}{conc}{magic}@{},{}", e.hp, e.max_hp, t.0, t.1)
+                format!("{name}:{}/{}{down}{order}{stay}{fighting}{inspired}{hd}{temp}{conc}{magic}@{},{}", self.hp_of(e), e.max_hp, t.0, t.1)
             })
             .collect()
     }
@@ -772,9 +732,8 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
         map: map.to_string(),
         uid: home_uid,
         triggers,
-        down: None,
-        order: Default::default(),
-        post: None,
+        own_order: Default::default(),
+        own_post: None,
         fighting: false,
         ai: false,
         carried: 0.0,
@@ -784,8 +743,39 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
     }));
 }
 
-fn is_hurtable_companion(e: &RtEntity) -> bool {
-    e.active && e.companion.as_ref().is_some_and(|l| l.down.is_none()) && e.max_hp > 0
+/// What a member's contagions took of its hit point maximum stays taken (0.44): `rt` just built, `sheet` its sheet.
+pub(super) fn less_lost(rt: &mut RtEntity, sheet: &CharacterState) {
+    let lost: i32 = sheet.diseases.iter().map(|d| d.hp_lost).sum();
+    if lost > 0 {
+        rt.max_hp = (rt.max_hp - lost).max(1);
+    }
+}
+
+/// Whether companion `e` is knocked down (a summoned creature never is: it vanishes at 0 hit points).
+pub(super) fn down_in(world: &WorldState, e: &RtEntity) -> bool {
+    record(world, e).is_some_and(|c| c.down.is_some())
+}
+
+/// Whether `e` is a companion on its feet.
+pub(super) fn up_in(world: &WorldState, e: &RtEntity) -> bool {
+    e.companion.is_some() && !down_in(world, e)
+}
+
+/// How companion `e` fights: the order the player gave it.
+pub(super) fn order_in(world: &WorldState, e: &RtEntity) -> Order {
+    record(world, e).map(|c| c.order).or(e.companion.as_ref().map(|l| l.own_order)).unwrap_or_default()
+}
+
+/// Where companion `e` waits when it was told to stay (world pixels; None: it follows).
+pub(super) fn post_in(world: &WorldState, e: &RtEntity) -> Option<Vec2> {
+    match record(world, e) {
+        Some(c) => c.post.map(|[x, y]| vec2(x, y)),
+        None => e.companion.as_ref()?.own_post,
+    }
+}
+
+fn is_hurtable_companion(world: &WorldState, e: &RtEntity) -> bool {
+    e.active && up_in(world, e) && e.max_hp > 0
 }
 
 /// The middle of a character's body (what is aimed at).

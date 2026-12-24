@@ -63,7 +63,7 @@ fn a_spawner_counts_the_clock_and_brings_nobody_back_during_a_fight() {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "respawntest" && !g.fading()), "the test room: {}", game.status());
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     assert!(game.spawner_status().starts_with("den 1/1 (0 pending"), "the rat is in its den: {}", game.spawner_status());
 
     // A fight; the rat falls at once, the wolf fights on.
@@ -127,7 +127,7 @@ fn a_loaded_game_brings_no_cleared_encounter_back() {
     let whole = "cleared 2/2 (0 pending, 0 killed for good); half 2/2 (0 pending, 0 killed for good); timed 1/1 (0 pending, 0 killed for good)";
     assert_eq!(game.spawner_status(), whole);
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
 
     // Every zone cleared, then saved and loaded.
     game.console_command("defeat_enemies()");

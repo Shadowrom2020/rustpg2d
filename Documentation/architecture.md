@@ -413,13 +413,11 @@ fight, event or dialog runs.
 
 A party member's state lives in its saved `Companion` (0.44, `runtime/member_state.rs`; its `CharacterState`, 0.45): its
 conditions and weapon's poison (`effects`, `coating`; everyone else's conditions are `RtEntity::own_effects`: ask
-`Game::effects_of`), `temp_hp`, `hit_dice_spent` and its own `survival` day. Its hit points alone run on its runtime entity while
-it is on the map: `sync_companion_hp` writes them into `Companion::hp` whenever the map is left or the game saved
-(`persist_patrols`), and `build_companions` puts them back on the entity made on the next map or after loading.
-Temporary hit points and spent hit dice are only in the record (`temp_hp_of` / `gain_temp_hp` / `soak_temp_hp` go
-there for a member, the fight's `ClassFx::temp_hp` serves other characters). Members don't regenerate: hit points
-come back by the short rest's hit dice (one row per member, `rest.rs`), the long rest (`members_long_rest`, from
-`long_rest_effects`) and healing.
+`Game::effects_of`), hit points (`hp`), `temp_hp`, `hit_dice_spent` and its own `survival` day. Everyone else's hit points are
+`RtEntity::own_hp`, a member's in a beast's shape with hit points of its own (Polymorph) too: `runtime/hitpoints.rs` asks and
+changes them by `Who` (`who_hp`, `set_hp`, `gain_hp`), and nothing is copied when a map is left or entered. (The fight's
+`ClassFx::temp_hp` serves characters who are no members.) Members don't regenerate: hit points come back by the short rest's
+hit dice (one row per member, `rest.rs`), the long rest (`long_rest_of`, for the hero as well) and healing.
 
 The features that act are effects too: `Resource` (a pool of uses: a count, a class number, an
 ability modifier, per level; back after a short or long rest), `Act` (a class action with its cost,
@@ -508,7 +506,7 @@ Spells (`skills.rs`) are the SRD's since 0.30: a `SpellDef` carries the SRD's fi
 mechanics as `SpellPart`s. A class's `Spellcasting` says how it has its spells; slots
 come from its level table (`spellcasting.spell_slots_level_N`), spent ones live in
 `CharacterState::slots_spent` (rests reset them), known spells in
-`WorldState::spells` / `Companion::spells`, prepared ones in `prepared` (empty = the first ones it
+`CharacterState::spells`, prepared ones in `prepared` (empty = the first ones it
 may prepare). `runtime/spells.rs` answers who casts what (`cast_options`: spell and slot pairs),
 concentration (`CharacterState::concentration`, the hero's and party members', saved; a foe's in `Skills`), scrolls and
 casting outside fights; `runtime/turns/casting.rs` resolves a cast in or out of a fight

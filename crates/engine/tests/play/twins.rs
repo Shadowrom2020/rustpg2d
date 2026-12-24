@@ -113,7 +113,7 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     let limits = w.hero.inventory.limits();
     w.hero.inventory = Default::default();
     w.hero.inventory.set_limits(limits);
-    w.spells = class.picks["cantrips"].iter().chain(&class.picks["spells"]).cloned().collect();
+    w.hero.spells = class.picks["cantrips"].iter().chain(&class.picks["spells"]).cloned().collect();
     w.hero.class = Some(class);
     for s in bag() {
         w.give_item(&s.item, s.count);
@@ -130,11 +130,11 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     }
     assert_eq!(field(&game, "dialog"), "false", "the joining line is closed: {}", game.status());
     let max: i32 = sheet(&game, "player").iter().find(|x| x.0 == "max").unwrap().1.parse().unwrap();
-    game.world.player_hp = Some(max);
+    game.world.hero.hp = Some(max);
     let w = &mut game.world;
     for s in ["expeditious-retreat", "false-life"] {
-        w.spells.insert(s.into());
-        w.companions[0].spells.push(s.into());
+        w.hero.spells.insert(s.into());
+        w.companions[0].sheet.spells.insert(s.into());
     }
     w.companions[0].sheet.prepared = vec!["expeditious-retreat".into(), "false-life".into()];
     w.hero.prepared = w.companions[0].sheet.prepared.clone();

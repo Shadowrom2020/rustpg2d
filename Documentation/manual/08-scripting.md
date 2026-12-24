@@ -145,9 +145,9 @@ fn double_damage(m) {
 |---|---|---|
 | `damage` | `attacker`, `target`, `target_def`, `amount`, `crit` | A hit on the player or a character: `amount` is the damage after resistances; set it (0 = no damage). `attacker` is `"player"` for the player's own hits, else `""`; `target` is `"player"` or the character's name, `target_def` its definition. Poison and burning aren't hits. |
 | `heal` | `target`, `amount` | Healing of the player or a character (items, spells, *Heal* actions); 0 = none. |
-| `item_use` | `item`, `cancel` | The player uses an item from the inventory (also equipping it): `cancel = true` stops it. |
+| `item_use` | `item`, `cancel`, `user` | The hero or a party member uses an item from its bag (also equipping it; `user`: `"player"`, the member's name): `cancel = true` stops it. |
 | `xp` | `amount` | Experience the player is about to gain (or lose). |
-| `level_up` | `level`, `hp`, `mana` | What reaching `level` gives: HP healed (max HP follows *Experience and levels*). `mana` is always 0 and does nothing (spells use slots since 0.30). |
+| `level_up` | `level`, `hp`, `mana`, `who` | What reaching `level` gives the hero or a party member (`who`: `"player"`, the member's name; members since 0.45): HP healed (max HP follows *Experience and levels*). `mana` is always 0 and does nothing (spells use slots since 0.30). |
 | `buy` | `item`, `price`, `merchant` | The price of one item in a merchant's stock. Asked when the trade window opens and after each trade, so the window shows it. `merchant` is the merchant's name on the map. |
 | `sell` | `item`, `price`, `merchant` | What a merchant pays for one item; -1 = not interested (it may be -1 coming in, too). |
 | `craft` | `recipe`, `count`, `cancel` | Making a recipe: `count` results per make; `cancel = true` stops it ("You can't make that now."). |
@@ -179,7 +179,9 @@ player" mean that member: its bag (`has_item`, `item_count(item)`, `give_item`, 
 purse), its hit points (`player_hp`, `player_max_hp`), its abilities, proficiencies and checks (`ability`, `modifier`,
 `is_proficient`, `check`, `passive`), its spells (`knows_spell`, `cast_spell(spell)` casts with its slot on itself), its
 level and classes (`level`, `class`, `subclass`, `class_level`, `classes`), feats (`has_feat`, `feats`), attunement
-(`attuned`), race (`player_race`), conditions (`has_condition(id)`) and alignment (`alignment`, `alignment_law`,
+(`attuned`, and since 0.45 `attune`, `end_attunement`, `item_charges`, `set_item_charges`), race (`player_race`), conditions (`has_condition(id)`, since 0.45 `exhaustion`,
+`set_exhaustion`, `has_curse`, `concentrating`), saving throws (`save`), hit dice (`hit_dice`) and Heroic Inspiration
+(`give_heroic_inspiration`…; all since 0.45) and alignment (`alignment`, `alignment_law`,
 `alignment_morality`, `alignment_is`), sex (`player_sex`, `is_female`, `is_male`, `{speaker:sir|madam}` in texts) and
 contagions (`has_disease`, `infect`, `cure_disease`); a member worships no god (`god()` is `""`, `worships(..)` false).
 What belongs to the party stays the party's: money, quests, flags, variables, reputation, experience; and what only the
@@ -472,7 +474,7 @@ definition. These functions let a story attune the hero or play with an item's c
 | Function | Description |
 |---|---|
 | `attuned(item)` | Whether the hero is attuned to the magic item. *(since 0.31)* |
-| `attune(item)` | Attunes the hero to a magic item they carry at once: a story's attunement, with no hour passing and no class asked. `false` when they don't have it, already are attuned, or have three items. A cursed item curses them ([Gameplay › Curses](09-gameplay.md#curses)). *(since 0.31)* |
+| `attune(item)` | Attunes the hero ([whoever speaks](#whoever-speaks)) to a magic item they carry at once: no hour passes, else the rules are those of T in the window. `false` when they don't have it, it needs no attunement, it is for other classes or races (`attune_by`; until 0.45 not asked), they are attuned to it already, or to three items. A cursed item curses them ([Gameplay › Curses](09-gameplay.md#curses)). *(since 0.31)* |
 | `knocked_out(name)` | Whether a fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* at its finishing blow. A bandit to bring in alive: `if knocked_out("Bandit Chief") { … }`. *(since 0.32)* |
 | `end_attunement(item)` | Ends the hero's attunement to a magic item; `false` when they weren't attuned, or while a cursed item's curse binds them. *(since 0.31)* |
 | `item_charges(item)` | The charges left on the hero's first stack of a magic item (worn first, then the bag); `-1` when they don't have it or it has no charges. *(since 0.31)* |

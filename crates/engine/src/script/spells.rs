@@ -5,8 +5,8 @@ use super::*;
 pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Magic.
     engine.register_fn("knows_spell", with!(ctx, |c, id: &str| match &c.speaker {
-        Some(s) => s.knows(id),
-        None => c.world.spells.contains(id) || c.player.prepared.iter().any(|s| s == id),
+        Some(s) => s.knows(id, &c.world),
+        None => c.world.hero.spells.contains(id) || c.player.prepared.iter().any(|s| s == id),
     }));
     engine.register_fn("spell_slots", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.0 as i64)));
     engine.register_fn("slots_left", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.1 as i64)));
@@ -28,7 +28,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         c.world.hero.prepared = c.player.prepared.clone();
         true
     }));
-    engine.register_fn("concentrating", with!(ctx, |c| c.world.hero.concentration.as_ref().map_or(String::new(), |x| x.0.split('@').next().unwrap_or("").to_string())));
+    engine.register_fn("concentrating", with!(ctx, |c| c.sheet().and_then(|s| s.concentration.as_ref()).map_or(String::new(), |x| x.0.split('@').next().unwrap_or("").to_string())));
     // (On the caster itself: whoever set the event off, else the hero.)
     engine.register_fn("cast_spell", with!(ctx, |c, id: &str| c.actions.push(Action::CastSpell { spell: id.into(), target: String::new(), free: false })));
     engine.register_fn("cast_spell", with!(ctx, |c, id: &str, t: &str, free: bool| c.actions.push(Action::CastSpell { spell: id.into(), target: t.into(), free })));

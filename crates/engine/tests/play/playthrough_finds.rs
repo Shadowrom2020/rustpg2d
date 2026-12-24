@@ -205,7 +205,7 @@ fn a_feats_spells_are_cast_outside_fights() {
         return;
     }
     let tmp = Scratch::new("finds-feat");
-    let hero = ", player_hp: Some(3), player_race: \"human\", abilities: (15, 13, 14, 10, 13, 10), hero: (class: Some((class: \"fighter\", picks: {\"fighter-fighting-style\": [\"feat:archery\"]}))), feats: [(id: \"magic-initiate\", picks: [\"list:cleric\", \"casting:wis\", \"spell:light\", \"spell:sacred-flame\", \"spell:cure-wounds\"])]";
+    let hero = ", player_race: \"human\", abilities: (15, 13, 14, 10, 13, 10), hero: (hp: Some(3), class: Some((class: \"fighter\", picks: {\"fighter-fighting-style\": [\"feat:archery\"]}))), feats: [(id: \"magic-initiate\", picks: [\"list:cleric\", \"casting:wis\", \"spell:light\", \"spell:sacred-flame\", \"spell:cure-wounds\"])]";
     let mut game = room(&tmp, &[], hero);
     frames(&mut game, 5);
     assert!(game.bar_pick_entry("class"), "{}", game.status());
@@ -218,13 +218,13 @@ fn a_feats_spells_are_cast_outside_fights() {
     assert!(list.split('|').any(|r| r.contains("Sacred Flame") && r.contains("No enemy in sight")), "{list}");
     press(&mut game, KeyCode::Escape);
     // Cure Wounds by its id, on the hero alone: healed, its use spent; no second one before a long rest.
-    let hp = |g: &Game| g.world.player_hp.unwrap_or(0);
+    let hp = |g: &Game| g.world.hero.hp.unwrap_or(0);
     assert_eq!(hp(&game), 3);
     game.cast_spell("cure-wounds");
     frames(&mut game, 60);
     let healed = hp(&game);
     assert!(healed > 3, "healed: {}", game.status());
-    game.world.player_hp = Some(1);
+    game.world.hero.hp = Some(1);
     game.cast_spell("cure-wounds");
     frames(&mut game, 60);
     assert_eq!(hp(&game), 1, "the use is spent: {}", game.status());
@@ -397,7 +397,7 @@ fn a_refused_use_is_said() {
     let chair = game.item_command("use", "furn_chair");
     assert!(chair.starts_with("refused: "), "{chair}");
     assert_eq!(game.world.item_count("furn_chair"), 1);
-    game.world.player_hp = Some(1);
+    game.world.hero.hp = Some(1);
     assert_eq!(game.item_command("use", "potion"), "used");
     assert_eq!(game.world.item_count("potion"), 1);
 }
@@ -512,7 +512,7 @@ fn the_mines_rat_gives_a_fever_and_brother_ansel_heals_it() {
     assert!(format!("{:?}", nest.kind).contains("diseased_rat"), "{:?}", nest.kind);
     // Bitten until the save fails.
     game.world.hero_own.max_hp = 500;
-    game.world.player_hp = Some(500);
+    game.world.hero.hp = Some(500);
     game.console_command("heal_character(\"Rat\", 1)");
     game.turn_command("start");
     game.turn_command("fast");

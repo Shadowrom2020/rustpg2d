@@ -594,12 +594,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::HeroicInspiration => {
-                match ctx.member() {
-                    Some(uid) => self.give_member_inspiration(uid),
-                    None => {
-                        self.world.give_inspiration();
-                    }
-                }
+                self.give_inspiration(ctx.member().map_or(Who::HERO, Who::of));
                 Step::Continue
             }
             Action::GiveFeat { feat } => {

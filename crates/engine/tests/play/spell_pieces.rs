@@ -69,10 +69,10 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
     // (STR 16, INT, WIS and CHA 20: a spell save DC the foes' 1s never meet; CON 30 keeps concentration.)
     game.world.abilities = Abilities([16, 12, 30, 20, 20, 20]);
     game.world.hero.slots_spent = [0; 9];
-    game.world.spells = spells.iter().map(|s| s.to_string()).collect();
+    game.world.hero.spells = spells.iter().map(|s| s.to_string()).collect();
     game.world.hero.prepared = spells.iter().map(|s| s.to_string()).collect();
     game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.hero.hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);
     frames(&mut game, 3);
     prep(&mut game);

@@ -72,9 +72,9 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.more_classes.clear();
     game.world.hero.level = 5;
     game.world.abilities = Abilities([16, 12, 28, 20, 10, 20]);
-    game.world.spells = ["fire-bolt".to_string()].into();
+    game.world.hero.spells = ["fire-bolt".to_string()].into();
     game.world.hero_own.max_hp = 100;
-    game.world.player_hp = Some(100);
+    game.world.hero.hp = Some(100);
     // (Nobody notices anybody: a fight starts only when a test says so.)
     for foe in ["Gob", "Nab"] {
         game.console_command(&format!(r#"apply_condition("{foe}", "paralyzed", 0)"#));
@@ -327,21 +327,21 @@ fn warding_bond_shares_damage_outside_a_fight() {
     assert!(until(&mut game, 100, |g| list(g, "npc_effects").contains("Brom:")), "the hero casts it on Brom: {}", game.status());
     let bond = game.world.companions.iter().find(|c| c.name == "Brom").and_then(|c| c.sheet.effects.iter().find(|a| matches!(a.buff, Some(Buff::Bond { .. })))).cloned();
     let mut bond = bond.unwrap_or_else(|| panic!("the bond is on Brom: {}", list(&game, "npc_effects")));
-    let (brom, hero) = (hp(&game, "Brom"), game.world.player_hp.unwrap());
+    let (brom, hero) = (hp(&game, "Brom"), game.world.hero.hp.unwrap());
     game.console_command(r#"heal_character("Brom", -9)"#);
     frames(&mut game, 1);
     let lost = brom - hp(&game, "Brom");
     assert!(lost > 0, "Brom is hurt: {}", list(&game, "companions"));
-    assert_eq!(game.world.player_hp, Some(hero - lost), "the hero takes the same");
+    assert_eq!(game.world.hero.hp, Some(hero - lost), "the hero takes the same");
     // The other way about: Fenwick bound to the hero (the effect put on by hand), concentrating.
     fen_casts(&mut game, "expeditious-retreat");
     let uid = game.world.companions.iter().find(|c| c.name == "fen").and_then(|c| c.sheet.effects.iter().find_map(|a| a.source.split('@').nth(1).map(str::to_string))).expect("Fenwick's uid");
     (bond.buff, bond.source) = (Some(Buff::Bond { mark: uid.clone() }), format!("warding-bond@{uid}"));
     game.world.hero.effects.push(bond);
-    let (fen, hero, from) = (hp(&game, "fen"), game.world.player_hp.unwrap(), game.world.rolls.len());
+    let (fen, hero, from) = (hp(&game, "fen"), game.world.hero.hp.unwrap(), game.world.rolls.len());
     game.console_command("heal(-8)");
     frames(&mut game, 1);
-    let lost = hero - game.world.player_hp.unwrap();
+    let lost = hero - game.world.hero.hp.unwrap();
     assert!(lost > 0, "the hero is hurt: {}", field(&game, "hp"));
     assert_eq!(hp(&game, "fen"), fen - lost, "Fenwick takes the same: {}", list(&game, "companions"));
     assert_eq!(con_saves(&game, from), [(10, true)], "and keeps his spell with a save");

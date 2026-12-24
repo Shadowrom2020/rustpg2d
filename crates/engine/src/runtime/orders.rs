@@ -88,7 +88,7 @@ impl Game {
         let several = self.order_targets().len() > 1;
         // Start on the order the (first) companion doesn't follow yet: Follow me for one told to stay.
         let first = self.order_targets()[0];
-        let staying = self.loaded.entities[first].companion.as_ref().is_some_and(|l| l.post.is_some());
+        let staying = super::companions::post_in(&self.world, &self.loaded.entities[first]).is_some();
         let sel = CHOICES.iter().position(|c| *c == Choice::Stay(!staying)).unwrap_or(0);
         self.order_menu = Some(OrderMenu { who: if several { 0 } else { 1 }, sel, on_who: false, mouse: input::mouse_pos() });
     }
@@ -245,9 +245,8 @@ impl Game {
         let addressed: Vec<usize> = if m.who == 0 { targets.clone() } else { vec![targets[m.who - 1]] };
         let has = |c: Choice| {
             addressed.iter().all(|&i| {
-                let Some(l) = &self.loaded.entities[i].companion else { return false };
                 match c {
-                    Choice::Stay(s) => l.post.is_some() == s,
+                    Choice::Stay(s) => super::companions::post_in(&self.world, &self.loaded.entities[i]).is_some() == s,
                     Choice::Gear | Choice::Formation => false,
                 }
             })

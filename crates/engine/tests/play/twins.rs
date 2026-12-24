@@ -266,11 +266,14 @@ fn ring(g: &mut Game, who: &str, on: bool) -> String {
     }
     g.console_command("open_companion(\"fen\")");
     assert!(until(g, 30, |g| field(g, "compwin").starts_with("fen")), "his window: {}", field(g, "compwin"));
-    // (Bag, the right-hand panel, gear; there 13 down: the ring.)
+    // (Bag, the right-hand panel, gear: from the clothing down to the row under the figure, along it to the ring.)
     press(g, KeyCode::Tab);
     press(g, KeyCode::Tab);
-    for _ in 0..13 {
+    for _ in 0..3 {
         press(g, KeyCode::Down);
+    }
+    for _ in 0..5 {
+        press(g, KeyCode::Right);
     }
     press(g, KeyCode::T);
     press(g, KeyCode::Escape);

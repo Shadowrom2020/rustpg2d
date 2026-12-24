@@ -182,12 +182,10 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     assert_eq!(used_of(&game), base + 2, "two slots more than the base size: {}", field(&game, "memberbags"));
     game.console_command(r#"open_companion("fen")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("fen")), "his window opens: {}", game.status());
-    // (Tab to the gear, down to the back's slot, Enter takes it off: refused.)
+    // (Tab to the gear, above the clothing the back's slot, Enter takes it off: refused.)
     press(&mut game, KeyCode::Tab);
     press(&mut game, KeyCode::Tab);
-    for _ in 0..3 {
-        press(&mut game, KeyCode::Down);
-    }
+    press(&mut game, KeyCode::Up);
     press(&mut game, KeyCode::Enter);
     frames(&mut game, 3);
     assert!(field(&game, "memberbags").contains("+small_backpack"), "the full backpack stays on: {}", field(&game, "memberbags"));

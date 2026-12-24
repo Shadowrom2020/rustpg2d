@@ -73,7 +73,7 @@ impl Game {
     pub(super) fn win_tab(&self) -> Option<WinTab> {
         if self.skills_open() {
             Some(if self.skills_tab() == 0 { WinTab::Skills } else { WinTab::Spells })
-        } else if self.inv.is_open() && !self.looting() {
+        } else if self.inv.is_open() && !self.looting() && !self.companion_win_open() {
             Some(WinTab::Character)
         } else {
             None
@@ -85,7 +85,7 @@ impl Game {
         match t {
             WinTab::Character => {
                 self.close_skills();
-                self.open_inventory(Side::Player);
+                self.open_inventory(Side::Bag);
             }
             WinTab::Skills | WinTab::Spells => {
                 self.inv.close();
@@ -191,7 +191,7 @@ impl Game {
                     self.open_tab(t);
                     // C opens the character sheet at the equipment, I at the inventory grid.
                     if t == WinTab::Character && input::pressed(KeyCode::C) {
-                        self.inv_select(Side::Equip, 0);
+                        self.inv_select(Side::Gear, 0);
                     }
                 }
                 return (true, false);

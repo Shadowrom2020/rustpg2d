@@ -119,7 +119,6 @@ impl Game {
             return false;
         }
         self.inv.close();
-        self.comp_win = None;
         self.form_win = Some(FormWin::default());
         self.audio.play(&self.project.config.sfx.open_container);
         true

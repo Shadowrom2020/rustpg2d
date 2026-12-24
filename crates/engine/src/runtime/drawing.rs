@@ -896,8 +896,6 @@ impl Game {
             self.draw_sleep();
             if self.formation_win_open() {
                 self.draw_formation_window();
-            } else if self.companion_win_open() {
-                self.draw_companion_window();
             } else if self.crafting_open() {
                 self.draw_crafting_ui();
             } else if self.shop_open() {

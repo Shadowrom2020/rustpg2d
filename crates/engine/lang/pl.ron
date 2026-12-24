@@ -307,9 +307,8 @@
         "Level {}!  {}": "Poziom {}!  {}",
 
         // ---- companions
-        "Double-click / {key:confirm} on a bag item: use or equip · Drag (right-click: one): give · Click on the right: take · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Dwuklik / {key:confirm} na przedmiocie z torby: użyj lub załóż · Przeciągnij (prawy przycisk: jeden): daj · Kliknięcie po prawej: weź · {key:take_all}: zestrój · {key:next_tab}: następny panel · {key:cancel}: zamknij",
+        "Double-click / {key:confirm}: use or equip · Drag (right-click: one): give · Click on the right: take · {key:drop}: drop · {key:take_all}: attune · {key:next_tab}: next panel · {key:cancel}: close": "Dwuklik / {key:confirm}: użyj lub załóż · Przeciągnij (prawy przycisk: jeden): daj · Kliknięcie po prawej: weź · {key:drop}: upuść · {key:take_all}: zestrój · {key:next_tab}: następny panel · {key:cancel}: zamknij",
         "Double-click / {key:confirm}: use or equip · Drag: give / take · {key:next_tab}: next panel · {key:cancel}: close": "Dwuklik / {key:confirm}: użyj lub załóż · Przeciągnij: daj / weź · {key:next_tab}: następny panel · {key:cancel}: zamknij",
-        "Their bag is full": "Torba jest pełna",
         "That can't be worn or held.": "Tego nie da się założyć ani trzymać.",
         "{} can't wear gear.": "{} nie może nosić wyposażenia.",
         "{} keeps what it wears.": "{} zatrzymuje to, co nosi.",
@@ -319,7 +318,6 @@
         "{} dmg": "{} obr.",
         "Health  {} / {}": "Zdrowie {} / {}",
         "Defense {}": "Obrona  {}",
-        "Weapon  {}": "Broń    {}",
         "Can't wear gear": "Nie może nosić wyposażenia",
         "{} is out of {}.": "{}: skończyło się {}.",
         "The whole party walks.": "Cała drużyna idzie.",
@@ -560,7 +558,6 @@
         "Head": "Głowa",
         "Left hand": "Lewa ręka",
         "Weapon": "Broń",
-        "empty": "pusto",
         "bare hands": "gołe ręce",
         "shield / light": "tarcza / światło",
         "fishing rod, ...": "wędka, ...",

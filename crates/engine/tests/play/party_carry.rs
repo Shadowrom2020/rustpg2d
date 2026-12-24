@@ -268,3 +268,89 @@ fn an_older_saves_members_keep_their_things() {
     assert!(until(&mut game, 30, |g| g.world.companions.len() == 3), "she is back: {}", game.status());
     has(&game);
 }
+
+/// A member's window is the hero's inventory opened for it (0.45): a click selects and a double-click takes off, dragging
+/// puts on (from the bag beside it too, with its own bag full), G drops one or all, a drag out of the window drops.
+#[test]
+fn a_members_window_does_what_the_heros_does() {
+    if !crate::common::start("party_carry::a_members_window_does_what_the_heros_does", 1280, 720, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_carry_window");
+    let mut game = room(&tmp);
+    let g = &mut game;
+    let gear = |g: &Game| {
+        let e = &g.world.companions.iter().find(|c| c.name == "kit").unwrap().sheet.equipment;
+        e.stacks().map(|s| s.item.clone()).collect::<Vec<_>>().join(",")
+    };
+    let index = |slot: rustpg_engine::defs::EquipSlot| rustpg_engine::defs::EquipSlot::ALL.iter().position(|s| *s == slot).unwrap();
+    use rustpg_engine::defs::EquipSlot::{Offhand, Weapon};
+    let drag = |g: &mut Game, from: Vec2, to: Vec2| {
+        let b = MouseButton::Left;
+        let step = |g: &mut Game, pos: Vec2, m: MouseInject| {
+            inject_mouse(Some(MouseInject { pos, ..m }));
+            frames(g, 1);
+        };
+        step(g, from, MouseInject { pressed: vec![b], down: vec![b], ..Default::default() });
+        step(g, (from + to) / 2.0, MouseInject { down: vec![b], ..Default::default() });
+        step(g, to, MouseInject { down: vec![b], ..Default::default() });
+        step(g, to, MouseInject { released: vec![b], ..Default::default() });
+        inject_mouse(None);
+        frames(g, 2);
+    };
+    let key = |g: &mut Game, held: &[KeyCode], k: KeyCode| {
+        let down: Vec<KeyCode> = held.iter().copied().chain([k]).collect();
+        inject(&down, &[k]);
+        frames(g, 1);
+        inject(&[], &[]);
+        frames(g, 2);
+    };
+    g.console_command(r#"give_item_to("kit", "dagger", 1); give_item("dagger", 1); give_item_to("kit", "anvil", 3)"#);
+    frames(g, 3);
+    g.console_command(r#"open_companion("kit")"#);
+    assert!(until(g, 30, |g| compwin(g).starts_with("kit")), "Kit's window: {}", g.status());
+    let at = |g: &Game, side: &str, i: usize| g.slot_screen_pos(side, i).unwrap_or_else(|| panic!("{side} {i}"));
+    // Shift+Enter: the dagger into the left hand; a click only selects it, a double-click takes it off.
+    key(g, &[KeyCode::LeftShift], KeyCode::Enter);
+    assert_eq!((gear(g).as_str(), compwin(g).as_str()), ("dagger", "kit[anvilx3]"), "held in the left hand: {}", g.status());
+    let left = at(g, "equip", index(Offhand));
+    click(g, left);
+    frames(g, 40);
+    assert_eq!(gear(g), "dagger", "a click selects");
+    click(g, left);
+    click(g, left);
+    assert_eq!((gear(g).as_str(), compwin(g).as_str()), ("", "kit[daggerx1,anvilx3]"), "a double-click takes it off");
+    // Dragged onto the figure from the hero's bag, with every slot of Kit's full: worn, then swapped.
+    let clubs = g.world.companions.iter().find(|c| c.name == "kit").unwrap().sheet.inventory.slots.iter().filter(|s| s.is_none()).count();
+    for c in g.world.companions.iter_mut().filter(|c| c.name == "kit") {
+        c.sheet.inventory.slots.iter_mut().filter(|s| s.is_none()).for_each(|s| *s = Some(rustpg_engine::inventory::ItemStack::new("club", 1)));
+    }
+    let (from, hand) = (at(g, "player", 0), at(g, "equip", index(Weapon)));
+    drag(g, from, hand);
+    assert_eq!(gear(g), "dagger", "put on past the full bag: {}", g.status());
+    assert!(g.world.hero.inventory.is_empty(), "out of the hero's bag");
+    g.console_command(r#"give_item("club", 1)"#);
+    frames(g, 2);
+    drag(g, from, hand);
+    assert_eq!(gear(g), "club", "swapped: {}", g.status());
+    assert_eq!(g.world.hero.inventory.count("dagger"), 1, "what she held goes where the club came from");
+    // Taken off: her bag is full, the hero's isn't.
+    click(g, hand);
+    click(g, hand);
+    assert_eq!(gear(g), "club", "no room in her bag: {}", g.status());
+    let to = at(g, "player", 5);
+    drag(g, hand, to);
+    assert_eq!((gear(g).as_str(), g.world.hero.inventory.slots[5].as_ref().map(|s| s.item.as_str())), ("", Some("club")), "dragged into the hero's bag");
+    // Shift+G drops one anvil, G the rest, a drag out of the window a club.
+    let anvils = at(g, "bag", 1);
+    click(g, anvils);
+    let on_ground = |g: &Game, item: &str| g.world.dropped.get("carryroom").map_or(0, |d| d.iter().filter(|d| d.item == item).map(|d| d.count).sum::<u32>());
+    key(g, &[KeyCode::LeftShift], KeyCode::G);
+    assert_eq!((on_ground(g, "anvil"), load(g, "kit").starts_with("200") || compwin(g).contains("anvilx2")), (1, true), "one dropped: {}", g.status());
+    key(g, &[], KeyCode::G);
+    assert_eq!(on_ground(g, "anvil"), 3, "the rest dropped: {}", g.status());
+    let club = at(g, "bag", 2);
+    drag(g, club, Vec2::new(4.0, 400.0));
+    assert_eq!(on_ground(g, "club"), 1, "dragged out: {} ({clubs} clubs before)", g.status());
+    assert!(compwin(g).starts_with("kit"), "the window stays open");
+}

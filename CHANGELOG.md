@@ -124,6 +124,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   took the keyboard away from the text.
 
 ### Changed
+- **A party member's window is the hero's inventory, opened for the member:** the same character sheet (the figure with
+  the slots around it, the attack with its bonus, speed, reach or range) and the same keys and clicks, with the bag to
+  hand things over beside it as before. New in it: G or a drag out of the window drops a stack at the member's feet
+  (Shift+G one item); T attunes to an item in its bag too, not only to one it wears; Shift with Enter or a
+  double-click holds a light weapon in the left hand; the arrow keys walk around the figure; a worn stack shows its
+  count; the details line says which items the member (not the hero) is attuned to. A click on something it wears now
+  selects it, as in the hero's window (a double-click, right-click or Enter takes it off), and a double-click on a
+  staff casts its spell (drag it into the hand to wield it). The names of what it wears are in the details line. A
+  summoned creature, which carries nothing of its own, has no such window.
 - **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it
   wrote all 27 lists at each save. Version control and backups see only the files that really changed.
 

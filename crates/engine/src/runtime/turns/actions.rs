@@ -844,7 +844,7 @@ impl Game {
             self.open_item_casts(item);
             return Ok(());
         }
-        // (Gear is put on in its window, `companion_ui.rs`.)
+        // (Gear is put on in its window, `inventory_ui.rs`.)
         if d.equip_slot().is_some() {
             return Err("Nothing happens");
         }

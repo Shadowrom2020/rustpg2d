@@ -1,5 +1,5 @@
 //! Equipment (head, body, weapon, left hand): equipping from the inventory, two-handed weapons,
-//! derived stats, armor overlays.
+//! derived stats.
 
 use gfx::prelude::*;
 
@@ -510,16 +510,6 @@ impl Game {
         } else {
             self.equip_item(Who::Player, &next);
         }
-    }
-
-    /// Draws the player's idle front frame scaled into `dest` (character sheet portrait).
-    pub(super) fn draw_portrait(&self, dest: Rect) {
-        let Some(a) = self.player_appearance() else { return };
-        let (fw, fh) = self.character_frame_size(&a);
-        let scale = (dest.w / fw).min(dest.h / fh).floor().max(1.0);
-        let (w, h) = (fw * scale, fh * scale);
-        let gear = self.player_gear();
-        self.draw_character_in(&a, &gear, Rect::new(dest.x + (dest.w - w) / 2.0, dest.y + dest.h - h, w, h));
     }
 }
 

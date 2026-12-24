@@ -1,0 +1,888 @@
+//! A map's tab: the map drawn by the engine's renderer into a picture of its own (`scene.rs`)
+//! with the tools' overlays, its camera and its selection; beside it what the tool offers, the
+//! Outliner (everything on the map) and the Inspector (the selected thing's form). One
+//! [`MapView`] per open map; several can be shown side by side.
+//!
+//! Changes go through `editor-core` (`mapedit.rs`, `doc.rs`): the view only says what was
+//! pressed where.
+
+use editor_core::Workspace;
+use editor_core::doc::MapDoc;
+use editor_core::mapedit::{Brush, MapSnap, Spot};
+use editor_core::schema::{self, Shape};
+use editor_core::workspace::{Selection, ViewOpts};
+use eframe::egui;
+use eframe::egui_wgpu::RenderState;
+use gfx::input::Input;
+use gfx::prelude::{vec2, Vec2};
+use rustpg_engine::decor::DecorLayer;
+use rustpg_engine::map::Map;
+use rustpg_engine::refactor::RefKind;
+use rustpg_engine::render::ground::GroundRenderer;
+use rustpg_engine::render::lighting::LightPass;
+use rustpg_engine::render::weather::WeatherFx;
+
+use crate::buildtool::BuildTool;
+use crate::scene::{Look, Scene};
+use crate::thumbs::Thumbs;
+use bar::BarFit;
+
+mod acts;
+mod along;
+mod bar;
+mod draw;
+mod input;
+mod inspector;
+mod outliner;
+mod panels;
+mod press;
+
+/// What the pointer does on the map.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tool {
+    Select,
+    Terrain,
+    Place,
+    Build,
+    Zones,
+    Collision,
+}
+
+impl Tool {
+    pub const ALL: [Tool; 6] = [Tool::Select, Tool::Terrain, Tool::Place, Tool::Build, Tool::Zones, Tool::Collision];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Tool::Select => "Select",
+            Tool::Terrain => "Terrain",
+            Tool::Place => "Place",
+            Tool::Build => "Build",
+            Tool::Zones => "Zones",
+            Tool::Collision => "Collision",
+        }
+    }
+
+    fn key(self) -> egui::Key {
+        match self {
+            Tool::Select => egui::Key::V,
+            Tool::Terrain => egui::Key::P,
+            Tool::Place => egui::Key::N,
+            Tool::Build => egui::Key::B,
+            Tool::Zones => egui::Key::Z,
+            Tool::Collision => egui::Key::C,
+        }
+    }
+
+    fn help(self) -> &'static str {
+        match self {
+            Tool::Select => "Click something to select it, drag it to move it (scenery and zones: once they are selected); drag on empty ground to select what is inside. Shift or Ctrl+click adds to the selection.",
+            Tool::Terrain => "Paint the ground with the material picked on the left. Shift erases, the right button picks the material under the pointer, [ and ] size the brush.",
+            Tool::Place => "Pick what to put down on the left, then click the map: characters, objects, items, scenery, whole structures, scatter sets. Shift places off the grid, R turns it first.",
+            Tool::Build => "Walls painted along the tiles, rooms, houses and roofs dragged as rectangles, doors and windows clicked into walls: pick what to build on the left.",
+            Tool::Zones => "Drag a rectangle to make a zone of the kind picked on the left; drag a zone to move it, its corners to size it.",
+            Tool::Collision => "Paint where nobody can walk: left button blocks tiles, Shift gives them back to the ground's own rule, right button opens them.",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Tool> {
+        Tool::ALL.into_iter().find(|t| t.label().eq_ignore_ascii_case(name))
+    }
+
+    /// The tools of map `map`: a structure's map has no zones (a structure can't hold any).
+    pub fn offered(map: &str) -> impl Iterator<Item = Tool> {
+        let structure = editor_core::structdoc::structure_of(map).is_some();
+        Tool::ALL.into_iter().filter(move |t| !(structure && *t == Tool::Zones))
+    }
+}
+
+/// How the Terrain tool paints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroundMode {
+    Brush,
+    Line,
+    Rect,
+    Circle,
+    Ellipse,
+    Smooth,
+    Fill,
+    /// The way a body of water runs (0.42): a drag along it sets it, a click picks the body for
+    /// the panel's buttons.
+    Water,
+}
+
+impl GroundMode {
+    const ALL: [GroundMode; 8] = [GroundMode::Brush, GroundMode::Line, GroundMode::Rect, GroundMode::Circle, GroundMode::Ellipse, GroundMode::Smooth, GroundMode::Fill, GroundMode::Water];
+
+    fn label(self) -> &'static str {
+        match self {
+            GroundMode::Brush => "Brush",
+            GroundMode::Line => "Line",
+            GroundMode::Rect => "Rectangle",
+            GroundMode::Circle => "Circle",
+            GroundMode::Ellipse => "Ellipse",
+            GroundMode::Smooth => "Smooth",
+            GroundMode::Fill => "Fill",
+            GroundMode::Water => "Water's way",
+        }
+    }
+
+    /// Its word in the script's `mapground` and the status line.
+    fn word(self) -> &'static str {
+        match self {
+            GroundMode::Water => "water",
+            GroundMode::Rect => "rect",
+            m => m.label(),
+        }
+    }
+
+    fn help(self) -> &'static str {
+        match self {
+            GroundMode::Brush => "Click or drag a brush: round, or square for straight edges",
+            GroundMode::Line => "Drag from one end to the other: a road or a stream as wide as the brush",
+            GroundMode::Rect => "Drag from one corner to the other: a filled rectangle (a floor, a carpet, a field)",
+            GroundMode::Circle => "Drag from the middle out: a round pond, clearing or plaza, filled or a ring as wide as the brush (a path round it). Ctrl snaps it to tiles",
+            GroundMode::Ellipse => "Drag from the middle to a corner: a long lake or an oval clearing, filled or a ring as wide as the brush. Ctrl snaps it to tiles",
+            GroundMode::Smooth => "Drag over a painted edge: its steps and corners become curves, lone cells go (whatever the materials; no material needed)",
+            GroundMode::Fill => "Click: the connected area of the same material (or of no ground)",
+            GroundMode::Water => "Drag along a body of water the way it runs downstream (a brook, a river); click one to make it still (a pond: only the wind moves it) or let it find its own way (still when closed, else toward where it leaves the map)",
+        }
+    }
+
+    /// A circle or an ellipse, dragged from its middle.
+    fn round(self) -> bool {
+        matches!(self, GroundMode::Circle | GroundMode::Ellipse)
+    }
+
+    pub fn named(name: &str) -> Option<GroundMode> {
+        GroundMode::ALL.into_iter().find(|m| m.label().eq_ignore_ascii_case(name) || m.word().eq_ignore_ascii_case(name))
+    }
+}
+
+/// What the Select tool picks.
+#[derive(Clone, Copy, Debug)]
+pub struct Picks {
+    pub things: bool,
+    pub scenery: bool,
+    pub zones: bool,
+}
+
+enum Drag {
+    Pan,
+    /// The selection follows the pointer: each thing as it is now and where it was (entities
+    /// and scenery: feet, zones: corner tile), where the press was against the first one's feet.
+    /// `toggle`: pressed with Ctrl or Shift on one already selected: a click without a drag takes
+    /// it out of the selection, a drag moves (snapped by the keys held, 0.42).
+    Move { from: Vec2, grab: Vec2, origs: Vec<(Selection, Vec2)>, before: Box<MapSnap>, moved: bool, toggle: Option<Selection> },
+    /// A box over what gets selected, from this pixel. `pick`: what a click without a drag
+    /// selects (a zone or scenery under the press: they are picked by a click, so that a drag
+    /// inside a big one still draws a box).
+    Box { from: Vec2, pick: Option<Selection> },
+    /// A new zone from this tile (`at`: the pixel); `pick` as for the box.
+    NewZone { from: (i32, i32), at: Vec2, pick: Option<Selection> },
+    /// A region of tiles selected from this tile (Alt+drag with the Select tool).
+    Region { from: (i32, i32) },
+    /// A zone's corner follows the pointer; `fixed` is the opposite corner (tile lines).
+    Resize { uid: u32, fixed: (i32, i32), before: Box<MapSnap> },
+    /// Collision painted tile by tile.
+    Paint { last: (i32, i32), value: u8 },
+    /// The ground's brush: where it was last, and the cells changed so far.
+    Ground { last: Vec2, value: u8, cells: Vec<(i32, i32, u8)> },
+    /// A line, a rectangle, a circle or an ellipse of ground from here, painted when the button
+    /// goes up.
+    GroundShape { from: Vec2, value: u8 },
+    /// The smoothing brush: where it was last, and the cells it changed so far (x, y, old, new).
+    Smooth { last: Vec2, changes: Vec<(i32, i32, u8, u8)> },
+    /// A water's way dragged from here (the Terrain tool's *Water's way*).
+    WaterWay { from: Vec2 },
+    /// A row of scenery from here (props with a grid of their own: walls, fences).
+    Row { from: Vec2 },
+    /// A line of the prop being placed from here (*Along a line*, 0.43), put down when the button goes up; `at`: where
+    /// the button went down on the screen (let go within a few pixels of it, it was a click: a corner).
+    Along { from: Vec2, at: Vec2 },
+    /// A scatter set brushed on: where the last dab was.
+    Scatter { last: Vec2, before: Box<MapSnap> },
+    /// A wall painted: the wall point it has reached (`None`: a straight line from `from`,
+    /// built when the button goes up) and the pieces placed so far.
+    Wall { last: Option<(i32, i32)>, from: Vec2, before: Box<MapSnap>, pieces: usize },
+    /// A room, a house or a roof dragged as a rectangle from here.
+    BuildRect { from: Vec2 },
+    /// A roof's tiles marked (or cleared) one by one.
+    RoofPaint { clearing: bool },
+    /// A waypoint of the selected character's route or a stop of its schedule follows the
+    /// pointer.
+    Spot { uid: u32, spot: Spot, before: Box<MapSnap> },
+}
+
+/// What a map tab asks of the window.
+pub enum Ask {
+    OpenDef(RefKind, String),
+    OpenMap(String),
+    /// The map's events graph.
+    Graph,
+    /// *Test setup…*.
+    TestSetup,
+    New(RefKind),
+    /// Play the game with the hero on this tile of this map; true: with the test setup.
+    PlayHere((i32, i32), bool),
+    /// Show where a definition is used.
+    Usages(RefKind, String),
+    /// Play with the hero on this tile and this event raised for the thing (`Selection::None`:
+    /// the map itself); the last is what to say of it.
+    Try((i32, i32), rustpg_engine::events::TriggerOn, Selection, Option<rustpg_engine::runtime::EventAt>, String),
+}
+
+/// What the window lends a map tab for a frame.
+pub struct Parts<'a> {
+    pub ws: &'a mut Workspace,
+    pub rs: Option<&'a RenderState>,
+    pub lists: &'a [(RefKind, Vec<(String, String)>)],
+    pub thumbs: &'a mut Thumbs,
+    pub show_all: bool,
+    /// A transition zone waiting for its other side to be drawn on another map: (map, zone).
+    pub link: &'a mut Option<(String, String)>,
+    /// A cut-scene's moment on this map (its timeline is in view): where its actors are, what
+    /// the camera frames.
+    pub scrub: Option<&'a editor_core::cutscene::Preview>,
+    /// The Library tab, whose pictures of the library's assets the Inspector's pickers show in
+    /// their *From library…* lists (`None`: names only).
+    pub library: Option<&'a mut crate::librarypage::LibraryPage>,
+    /// How hard a selected encounter zone is for the party (`None`: not shown).
+    pub encounter: Option<&'a mut crate::encounterblock::EncounterBlock>,
+    pub asks: Vec<Ask>,
+}
+
+pub struct MapView {
+    /// The picture the map is drawn into (made with the first drawing: none without a
+    /// graphics adapter), and its size in pixels.
+    screen: Option<gfx::Screen>,
+    size: (u32, u32),
+    input: Input,
+    texture: Option<(crate::thumbs::Registered, (u32, u32))>,
+    /// The world point in the middle and the zoom; `None` until the view was shown once.
+    cam: Option<(Vec2, f32)>,
+    pub sel: Vec<Selection>,
+    pub tool: Tool,
+    pub opts: ViewOpts,
+    ground: GroundRenderer,
+    light_pass: Option<LightPass>,
+    weather_fx: WeatherFx,
+    drag: Option<Drag>,
+    /// The world point under the pointer while it is over the map.
+    hover: Option<Vec2>,
+    /// Where the view was shown last (window points): the script clicks by tile through it.
+    rect: egui::Rect,
+    ppp: f32,
+    /// The Place tool's pick (a character, prop, item, structure or scatter set) and the
+    /// list's filter and kind.
+    pub place: Option<(RefKind, String)>,
+    place_filter: String,
+    place_kind: Option<RefKind>,
+    /// Quarter turns of the scenery about to be placed, its layer (`None`: by the prop), and
+    /// whether each is mirrored at random.
+    place_turn: u8,
+    /// Degrees beyond the quarter turns of what is about to be placed (a prop that turns freely:
+    /// R turns it 15 degrees, Alt+R one; 0.42).
+    place_angle: i16,
+    /// The Inspector's position and angle while they are typed or dragged (the selection, its feet
+    /// in pixels, its angle): taken when the field lets go, as one step.
+    inspect_edit: Option<(Selection, [f32; 3])>,
+    place_layer: Option<DecorLayer>,
+    place_flip: bool,
+    /// The Place tool's *Along a line* (0.43): a prop placed by dragging a line, each piece turned to it, `along_step`
+    /// tiles apart at most (0: each piece's own length).
+    pub place_along: bool,
+    pub along_step: f32,
+    /// *Along a line* by clicks (0.43): the corners clicked so far (world pixels, as clicked: `along_line` holds them to
+    /// rows and columns for a prop that keeps quarter turns); a double click, Enter or `mapalong done` places the line (`along_done`), Esc cancels.
+    pub along_corners: Vec<Vec2>,
+    along_done: bool,
+    /// The scatter brush's radius (world pixels), and what its dabs are told apart by.
+    pub scatter_size: f32,
+    seed: u64,
+    /// The Terrain tool: the material (`None`: none picked yet, "" = erase), how it paints,
+    /// the brush.
+    pub material: Option<String>,
+    pub ground_mode: GroundMode,
+    pub brush: Brush,
+    /// The Terrain tool's *Water's way*: a point in the body of water clicked last (world pixels),
+    /// which the panel's buttons set the way of.
+    pub water_at: Option<Vec2>,
+    /// What the Select tool picks.
+    pub picks: Picks,
+    /// The layers shown: the painted ground, scenery, characters objects and items (what is
+    /// hidden can't be picked either).
+    pub layers: [bool; 3],
+    /// The Zones tool's kind (a variant of `ZoneKind`).
+    pub zone_kind: String,
+    /// The Zones tool's new zones are round (the ellipse in the rectangle dragged).
+    pub zone_round: bool,
+    /// The Build tool's choices.
+    pub build: BuildTool,
+    outliner_filter: String,
+    /// *Replace with…*: what the list is searched for.
+    replace_filter: String,
+    /// The character whose patrol route the map's clicks add waypoints to.
+    pub route_edit: Option<u32>,
+    /// The character whose daily schedule the map's clicks add stops to.
+    pub stops_edit: Option<u32>,
+    /// A cut-scene's moment to draw (given by the window each frame its timeline is in view).
+    scrub: Option<editor_core::cutscene::Preview>,
+    /// The Inspector's form holding something that can't be taken yet, and why.
+    pending: Option<(Selection, serde_json::Value, String)>,
+    /// A thing to bring into view with the next frame (true: centred on it).
+    reveal: Option<(Selection, bool)>,
+    /// The transition (map, zone) waiting for its other side that this map's Zones tool was
+    /// readied for, once (`bar`).
+    link_ready: Option<(String, String)>,
+    /// *Save as structure*: the name typed, and whether the ground comes along.
+    structure_name: String,
+    structure_ground: bool,
+    /// The tile the right button was last pressed on (the menu's *Play from here*).
+    menu_tile: (i32, i32),
+    /// The things under the last press, when the front one was selected already: a click
+    /// without a drag goes on to the next.
+    cycle: Option<Vec<Selection>>,
+    /// Shift is held (the tools' previews show what it does).
+    shift: bool,
+    /// Ctrl is held (the Terrain tool's circles and ellipses snap to tiles).
+    ctrl: bool,
+    /// The Terrain tool's circles and ellipses are rings as wide as the brush (else filled).
+    pub ground_ring: bool,
+    /// Milliseconds the last frame's drawing took (CPU).
+    pub draw_ms: f32,
+    /// How the bar above the map fits its width.
+    bar: BarFit,
+    /// The Place tool's structure as a map of its own (with its margin), to be drawn as a ghost
+    /// under the pointer: what it was made from (the id, a fingerprint of the definition), and
+    /// the ground's renderer for it.
+    ghost: Option<(String, u64, Map, GroundRenderer)>,
+    /// A picture for an agent (`screenshot_map`): its grid is drawn plainly enough to count
+    /// tiles by (the window's is faint, not to cover the map).
+    plain_grid: bool,
+}
+
+impl Default for MapView {
+    fn default() -> MapView {
+        MapView {
+            plain_grid: false,
+            screen: None,
+            size: (16, 16),
+            input: Input::new(),
+            texture: None,
+            cam: None,
+            sel: Vec::new(),
+            tool: Tool::Select,
+            opts: ViewOpts::default(),
+            ground: {
+                // (Painting the ground mends the water field block by block, beside the frame.)
+                let mut g = GroundRenderer::new();
+                g.mend_water();
+                g
+            },
+            light_pass: None,
+            weather_fx: WeatherFx::default(),
+            drag: None,
+            hover: None,
+            rect: egui::Rect::NOTHING,
+            ppp: 1.0,
+            place: None,
+            place_filter: String::new(),
+            place_kind: None,
+            place_turn: 0,
+            place_angle: 0,
+            inspect_edit: None,
+            place_layer: None,
+            place_flip: false,
+            place_along: false,
+            along_step: 0.0,
+            along_corners: Vec::new(),
+            along_done: false,
+            scatter_size: 48.0,
+            seed: 1,
+            material: None,
+            ground_mode: GroundMode::Brush,
+            water_at: None,
+            brush: Brush { size: 16.0, square: false, snap: false },
+            picks: Picks { things: true, scenery: true, zones: true },
+            layers: [true; 3],
+            zone_kind: "Trigger".into(),
+            zone_round: false,
+            build: BuildTool::default(),
+            outliner_filter: String::new(),
+            replace_filter: String::new(),
+            route_edit: None,
+            stops_edit: None,
+            scrub: None,
+            pending: None,
+            reveal: None,
+            link_ready: None,
+            structure_name: String::new(),
+            structure_ground: true,
+            menu_tile: (0, 0),
+            cycle: None,
+            shift: false,
+            ctrl: false,
+            ground_ring: false,
+            draw_ms: 0.0,
+            bar: BarFit::default(),
+            ghost: None,
+        }
+    }
+}
+
+/// The open map called `name` (the one being worked on, or one beside it).
+fn doc_of<'a>(ws: &'a Workspace, name: &str) -> Option<&'a MapDoc> {
+    ws.doc.as_ref().filter(|d| d.map.name == name).or_else(|| ws.parked.get(name))
+}
+
+/// The kind of zone a script calls `said`, as its file names it: `Fishing spot` (the panel's
+/// words, in any case) is `FishingSpot`. What is no kind stays as it is, and is said when a zone
+/// is drawn.
+pub fn zone_kind_named(said: &str) -> String {
+    match schema::zone().at("/kind").map(|n| n.shape()) {
+        Some(Shape::Choice(variants)) => variants.iter().find(|v| v.name == said || schema::variant_label(v.name).eq_ignore_ascii_case(said)).map(|v| v.name.to_string()),
+        _ => None,
+    }
+    .unwrap_or_else(|| said.to_string())
+}
+
+impl MapView {
+    /// `map=… tool=… sel=… zoom=… at=X,Y … parallax=on|off:N` for the script's `status` (`at`:
+    /// the tile in the middle of the view; `parallax`: whether the map's N parallax layers are
+    /// drawn).
+    pub fn status(&self, ws: &Workspace, name: &str) -> String {
+        let sel: Vec<String> = self.sel.iter().map(|s| match s {
+            Selection::Entity(u) => format!("e{u}"),
+            Selection::Zone(u) => format!("z{u}"),
+            Selection::Scenery(d) => format!("s{},{}", d.x, d.y),
+            Selection::Region((x, y, w, h)) => format!("r{x},{y}:{w}x{h}"),
+            _ => "-".into(),
+        }).collect();
+        // (Where the selection stands and how it is turned, 0.42: feet in pixels, degrees in all.)
+        let placed: Vec<String> = self.sel.iter().filter(|s| matches!(s, Selection::Entity(_) | Selection::Scenery(_))).filter_map(|s| {
+            let at = ws.feet_of(*s)?;
+            Some(format!("{},{}@{}{}", at.x, at.y, ws.degrees_of(*s).unwrap_or(0), if ws.turns_freely(*s) { "" } else { "q" }))
+        }).collect();
+        let (e, z, d) = doc_of(ws, name).map_or((0, 0, 0), |d| (d.map.entities.len(), d.map.zones.len(), d.map.decor.len()));
+        let size = doc_of(ws, name).map_or("-".to_string(), |d| format!("{}x{}", d.map.width, d.map.height));
+        let place = self.place.as_ref().map_or("-".to_string(), |(_, id)| id.clone());
+        let mut along = match (self.place_along, self.along_step) {
+            (false, _) => "off".to_string(),
+            (true, s) if s <= 0.0 => "on:own".to_string(),
+            (true, s) => format!("on:{s}"),
+        };
+        if !self.along_corners.is_empty() {
+            along += &format!(":corners{}", self.along_corners.len());
+        }
+        let ts = ws.ts();
+        let ground = format!("{}:{}:{}{}{}", match self.material.as_deref() {
+            None => "-",
+            Some("") => "erase",
+            Some(m) => m,
+        }, self.ground_mode.word().to_lowercase(), self.brush.size * 2.0 / ws.ts(), if self.brush.square { ":square" } else { "" }, if self.brush.snap { ":snap" } else { "" }) + if self.ground_ring { ":ring" } else { "" };
+        let (hidden, locked) = doc_of(ws, name).map_or((0, 0), |d| (ws.view_marks(name, false).count(&d.map), ws.view_marks(name, true).count(&d.map)));
+        let parallax = format!("{}:{}", if self.opts.parallax { "on" } else { "off" }, doc_of(ws, name).map_or(0, |d| d.map.parallax.len()));
+        format!("map={name} size={size} tool={} sel=[{}] placed=[{}] turn={} entities={e} zones={z} decor={d} zoom={:.2} at={} place={place} along={along} zonekind={}{} ground={ground} build={} route={} stops={} hidden={hidden} locked={locked} parallax={parallax} walls={} canvas_ms={:.1}", self.tool.label().to_lowercase(), sel.join(","), placed.join(","), rustpg_engine::decor::total_degrees(self.place_turn, self.place_angle), self.cam.map_or(0.0, |c| c.1), self.cam.map_or("-".to_string(), |(c, _)| format!("{:.1},{:.1}", c.x / ts - 0.5, c.y / ts - 0.5)), self.zone_kind, if self.zone_round { ":round" } else { "" }, self.build.status(), self.route_edit.map_or("-".to_string(), |u| format!("e{u}")), self.stops_edit.map_or("-".to_string(), |u| format!("e{u}")), if self.opts.whole_walls { "whole" } else { "low" }, self.draw_ms)
+    }
+
+    /// Selects a thing and brings it into view (a search hit, a problem's place).
+    pub fn select(&mut self, sel: Selection) {
+        self.sel = vec![sel];
+        self.reveal = Some((sel, false));
+    }
+
+    /// Selects `sel` and looks at it: the view centred on it (zoomed in to at least 80 % when
+    /// it was further out), whether it was in view or not. A thing gone to from elsewhere (the
+    /// Play tab's *Inspect*, Go to anything, a problem, a usage).
+    pub fn go_to(&mut self, sel: Selection) {
+        self.sel = vec![sel];
+        self.reveal = Some((sel, true));
+    }
+
+    /// The world point in the middle of the view.
+    pub fn center(&self) -> Vec2 {
+        self.cam.map_or(Vec2::ZERO, |c| c.0)
+    }
+
+    /// Looks at world point `center` at `zoom` (the script's `mapview`).
+    pub fn look_at(&mut self, center: Vec2, zoom: f32) {
+        self.cam = Some((center, zoom.clamp(0.02, 16.0)));
+    }
+
+    fn look(&self) -> Look {
+        let (center, zoom) = self.cam.unwrap_or((Vec2::ZERO, 1.0));
+        Look { center, zoom, screen: vec2(self.size.0 as f32, self.size.1 as f32) }
+    }
+
+    /// Whether the map has been drawn in the window (its tab shown): only then has a tile a place there.
+    pub fn shown(&self) -> bool {
+        self.rect.width() > 0.0 && self.rect.height() > 0.0
+    }
+
+    /// The window position (points) showing the middle of tile `(x, y)` (fractions allowed):
+    /// where the script's `mapclick` clicks.
+    pub fn window_pos(&self, ts: f32, x: f32, y: f32) -> egui::Pos2 {
+        let s = self.look().to_screen(vec2((x + 0.5) * ts, (y + 0.5) * ts));
+        self.rect.min + egui::vec2(s.x, s.y) / self.ppp
+    }
+
+    fn to_points(&self, px: Vec2) -> egui::Pos2 {
+        self.rect.min + egui::vec2(px.x, px.y) / self.ppp
+    }
+
+    /// The whole tab.
+    pub fn show(&mut self, ui: &mut egui::Ui, p: &mut Parts, name: &str) {
+        if doc_of(p.ws, name).is_none() {
+            ui.weak(format!("Map \"{name}\" isn't open."));
+            if p.ws.maps.iter().any(|m| m == name) && ui.button("Open it").clicked() {
+                p.ws.open_map(name);
+            }
+            return;
+        }
+        // What a command selected on this map (what it placed, pasted, moved…) is the view's
+        // selection now: the view writes its own into the workspace every frame.
+        if p.ws.picked.as_ref().is_some_and(|(m, _)| m == name) {
+            self.sel = p.ws.picked.take().map(|(_, s)| s).unwrap_or_default();
+        }
+        // Things that went away (undone, deleted elsewhere) leave the selection.
+        if let Some(doc) = doc_of(p.ws, name) {
+            self.sel.retain(|s| match s {
+                Selection::Entity(u) => doc.map.entity(*u).is_some(),
+                Selection::Zone(u) => doc.map.zones.iter().any(|z| z.uid == *u),
+                Selection::Scenery(d) => doc.map.decor.contains(d),
+                // (A region of tiles stays while it lies on the map: a resize may cut it off.)
+                Selection::Region((x, y, w, h)) => x + w <= doc.map.width && y + h <= doc.map.height,
+                _ => false,
+            });
+        }
+        if self.route_edit.is_some_and(|uid| self.sel != [Selection::Entity(uid)] || self.tool != Tool::Select) {
+            self.route_edit = None;
+        }
+        if self.stops_edit.is_some_and(|uid| self.sel != [Selection::Entity(uid)] || self.tool != Tool::Select) {
+            self.stops_edit = None;
+        }
+        egui::Panel::top(egui::Id::unique(("map bar", name))).show(ui, |ui| self.bar(ui, p, name));
+        egui::Panel::right(egui::Id::unique(("map side", name))).default_size(350.0).resizable(true).show(ui, |ui| self.side(ui, p, name));
+        if self.tool != Tool::Select {
+            egui::Panel::left(egui::Id::unique(("map tool", name))).default_size(210.0).resizable(true).show(ui, |ui| self.tool_panel(ui, p));
+        }
+        if std::mem::take(&mut self.build.make) {
+            p.ws.open_map(name);
+            self.build_marked(p);
+        }
+        self.scrub = p.scrub.map(|s| editor_core::cutscene::Preview { actors: s.actors.clone(), camera: s.camera });
+        self.canvas(ui, p, name);
+        if p.ws.doc.as_ref().is_some_and(|d| d.map.name == name) {
+            p.ws.sel = self.sel.first().copied().unwrap_or_default();
+        }
+    }
+
+    fn fit(&mut self, ws: &Workspace, name: &str) {
+        let Some(doc) = doc_of(ws, name) else { return };
+        let ts = ws.ts();
+        let (w, h) = (doc.map.width as f32 * ts, doc.map.height as f32 * ts);
+        let look = self.look();
+        self.cam = Some((vec2(w / 2.0, h / 2.0), Look::fit(w, h, look.screen).clamp(0.02, 16.0)));
+    }
+
+    // ------------------------------------------------------------ the map itself
+
+    fn canvas(&mut self, ui: &mut egui::Ui, p: &mut Parts, name: &str) {
+        let rect = ui.available_rect_before_wrap();
+        let resp = ui.interact(rect, egui::Id::unique(("map view", name)), egui::Sense::click_and_drag());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Image, true, format!("Map {name}")));
+        let ppp = ui.ctx().pixels_per_point();
+        let size = ((rect.width() * ppp).round().max(16.0) as u32, (rect.height() * ppp).round().max(16.0) as u32);
+        (self.size, self.rect, self.ppp) = (size, rect, ppp);
+        let ts = p.ws.ts();
+        if self.cam.is_none() {
+            // The first look: the whole map when it is small, else its middle at a size where
+            // things can be told apart.
+            self.fit(p.ws, name);
+            self.cam = self.cam.map(|(c, z)| (c, z.clamp(0.6, 2.0)));
+        }
+        if let Some((what, centre)) = self.reveal.take() {
+            let at = doc_of(p.ws, name).and_then(|d| match what {
+                Selection::Entity(uid) => d.map.entity(uid).map(|e| vec2(e.x, e.y)),
+                Selection::Zone(uid) => d.map.zones.iter().find(|z| z.uid == uid).map(|z| z.pixel_rect(ts).center()),
+                _ => None,
+            });
+            if let (Some(at), Some((c, z))) = (at, self.cam) {
+                let s = self.look().to_screen(at);
+                let inside = s.x > 40.0 && s.y > 40.0 && s.x < size.0 as f32 - 40.0 && s.y < size.1 as f32 - 40.0;
+                self.cam = Some(if centre { (at, z.max(0.8)) } else { (if inside { c } else { at }, z) });
+            }
+        }
+        self.input_frame(ui, p, name, &resp);
+        self.draw(p.ws, name);
+        // egui shows the picture; a new size is a new texture.
+        if let (Some(rs), Some(screen)) = (p.rs, &self.screen) {
+            let view = screen.texture().view();
+            let id = match &mut self.texture {
+                Some((t, at)) if *at == size => t.id,
+                Some((t, at)) => {
+                    rs.renderer.write().update_egui_texture_from_wgpu_texture(&rs.device, view, eframe::wgpu::FilterMode::Linear, t.id);
+                    *at = size;
+                    t.id
+                }
+                None => {
+                    let t = crate::thumbs::Registered::new(rs, view, eframe::wgpu::FilterMode::Linear);
+                    let id = t.id;
+                    self.texture = Some((t, size));
+                    id
+                }
+            };
+            // (The picture isn't fully opaque everywhere: it is laid on the dark it was made for, not
+            // on the theme's background, which would wash it out in the light theme.)
+            ui.painter().rect_filled(rect, 0.0, egui::Color32::from_gray(27));
+            ui.painter().image(id, rect, egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), egui::Color32::WHITE);
+        }
+        self.labels(ui, p, name);
+        // An asset carried over the map (from the Project browser or the Library tab, of this
+        // window or another): green when the map puts it down, red when it doesn't.
+        let carried = crate::dragref::hover_payload::<crate::librarypage::FromLibrary>(&resp).map(|d| d.0).or_else(|| crate::dragref::hover_payload::<crate::dragref::Payload>(&resp).map(|d| d.0));
+        if let Some(kind) = carried {
+            let color = if editor_core::library::placeable(kind) { crate::prefs::ok_color(ui) } else { ui.visuals().error_fg_color };
+            ui.painter().rect_stroke(resp.rect.shrink(2.0), 3.0, egui::Stroke::new(3.0, color), egui::StrokeKind::Inside);
+        }
+        self.context_menu(p, name, &resp);
+    }
+
+    fn scene<'a>(&self, ws: &'a Workspace) -> Scene<'a> {
+        Scene { db: &ws.project.db, assets: &ws.assets, look: self.look(), hour: self.opts.lighting.then_some(self.opts.hour), softness: ws.project.config.shadow_softness, whole_walls: self.opts.whole_walls, outlined: Default::default() }
+    }
+
+    /// What is under pixel `at` of what the Select tool picks: characters, objects and items in
+    /// front first, then scenery, then (where zone areas are shown) the zones around it, the
+    /// smallest first.
+    fn things_at(&self, ws: &Workspace, map: &Map, at: Vec2) -> Vec<Selection> {
+        let scene = self.scene(ws);
+        let mut out: Vec<Selection> = Vec::new();
+        if self.picks.things && self.layers[2] {
+            out.extend(scene.entities_at(map, at).into_iter().map(Selection::Entity));
+        }
+        if self.picks.scenery && self.layers[1] {
+            out.extend(scene.scenery_at(map, at).into_iter().map(Selection::Scenery));
+        }
+        if self.opts.zones && self.picks.zones {
+            out.extend(self.zones_at(ws, map, at));
+        }
+        // What is hidden or locked in the Outliner isn't hit: a click goes on to what is beneath.
+        let (hidden, locked) = (ws.view_marks(&map.name, false), ws.view_marks(&map.name, true));
+        out.retain(|s| !hidden.has(map, s) && !locked.has(map, s));
+        out
+    }
+
+    fn zones_at(&self, ws: &Workspace, map: &Map, at: Vec2) -> Vec<Selection> {
+        let p = self.look().to_world(at);
+        let (hidden, locked) = (ws.view_marks(&map.name, false), ws.view_marks(&map.name, true));
+        let mut zones: Vec<_> = map.zones.iter().filter(|z| z.contains(p, ws.ts()) && !hidden.zones.contains(&z.uid) && !locked.zones.contains(&z.uid)).collect();
+        zones.sort_by_key(|z| z.w * z.h);
+        zones.iter().map(|z| Selection::Zone(z.uid)).collect()
+    }
+
+    /// The corners of the selected zone as handles: (pixel, the opposite corner in tile lines).
+    fn handles(&self, ws: &Workspace, map: &Map) -> Vec<(u32, Vec2, (i32, i32))> {
+        let [Selection::Zone(uid)] = self.sel.as_slice() else { return Vec::new() };
+        if !matches!(self.tool, Tool::Select | Tool::Zones) {
+            return Vec::new();
+        }
+        let Some(z) = map.zones.iter().find(|z| z.uid == *uid) else { return Vec::new() };
+        let (ts, look) = (ws.ts(), self.look());
+        let (x0, y0, x1, y1) = (z.x as i32, z.y as i32, (z.x + z.w) as i32, (z.y + z.h) as i32);
+        [(x0, y0, x1, y1), (x1, y0, x0, y1), (x0, y1, x1, y0), (x1, y1, x0, y0)].into_iter().map(|(x, y, fx, fy)| (*uid, look.to_screen(vec2(x as f32 * ts, y as f32 * ts)), (fx, fy))).collect()
+    }
+}
+
+#[cfg(test)]
+mod ui_tests {
+    use super::*;
+    use egui_kittest::Harness;
+
+    pub(super) struct State {
+        pub(super) ws: Workspace,
+        pub(super) view: MapView,
+        pub(super) thumbs: Thumbs,
+        pub(super) lists: Vec<(RefKind, Vec<(String, String)>)>,
+        pub(super) asks: Vec<String>,
+        pub(super) link: Option<(String, String)>,
+        pub(super) dir: std::path::PathBuf,
+    }
+
+    pub(super) fn copy(from: &std::path::Path, to: &std::path::Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap().flatten() {
+            let (src, dst) = (e.path(), to.join(e.file_name()));
+            if src.is_dir() {
+                if e.file_name() != "saves" {
+                    copy(&src, &dst);
+                }
+            } else {
+                std::fs::copy(&src, &dst).unwrap();
+            }
+        }
+    }
+
+    /// The tab of the village of a scratch copy of the example, without a graphics adapter (the
+    /// map itself isn't drawn; its panels and its input work).
+    pub(super) fn village(test: &str) -> Harness<'static, State> {
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-{test}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        ws.refresh_refs();
+        ws.history_frame(None);
+        ws.open_map("village");
+        let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).collect();
+        let state = State { ws, view: MapView::default(), thumbs: Thumbs::default(), lists, asks: Vec::new(), link: None, dir };
+        Harness::builder().with_size(egui::vec2(1300.0, 1400.0)).build_ui_state(
+            |ui, s: &mut State| {
+                s.ws.history_frame(None);
+                let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
+                s.view.show(ui, &mut parts, "village");
+                for ask in parts.asks {
+                    s.asks.push(match ask {
+                        Ask::OpenDef(k, id) => format!("open {} {id}", k.name()),
+                        Ask::OpenMap(m) => format!("map {m}"),
+                        Ask::Graph => "graph".into(),
+                        Ask::TestSetup => "test setup".into(),
+                        Ask::New(k) => format!("new {}", k.name()),
+                        Ask::PlayHere(t, setup) => format!("play {},{}{}", t.0, t.1, if setup { " setup" } else { "" }),
+                        Ask::Usages(k, id) => format!("usages {} {id}", k.name()),
+                        Ask::Try(t, on, _, at, _) => format!("try {},{} {on:?} {at:?}", t.0, t.1),
+                    });
+                }
+            },
+            state,
+        )
+    }
+
+    /// A transition drawn on another map waits for its other side: this map's Zones tool is
+    /// readied for it once (Transition picked), and another tool picked after stays.
+    /// The script's `mapzone` takes the panel's names, also those of two words (E2 of the
+    /// editor's complete test).
+    #[test]
+    fn a_kind_of_zone_is_named_as_the_panel_names_it() {
+        assert_eq!(["Trigger", "Fishing spot", "world exit", "FishingSpot", "Nothing such"].map(zone_kind_named), ["Trigger", "FishingSpot", "WorldExit", "FishingSpot", "Nothing such"]);
+    }
+
+    /// The canvas as a picture compared with a kept one: the example's house drawn by the map
+    /// view's own drawing (`scene.rs` through `MapView::draw`, as agents get it), with its grid,
+    /// zones and blocked tiles. Needs a graphics adapter: skipped without one, unless
+    /// `RUSTPG_GPU_TESTS=1` asks for it (CI runs it on Vulkan's software renderer).
+    /// `RUSTPG_BLESS=1` writes the kept picture anew (`crate::golden`).
+    #[test]
+    fn the_canvas_draws_the_house_as_the_kept_picture() {
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-canvas", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        ws.open_map("house");
+        let (w, h) = ws.doc.as_ref().map(|d| (d.map.width, d.map.height)).unwrap();
+        let spec = editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(1.0), grid: Some(true), collision: Some(true), zones: Some(true), text: String::new() };
+        let shot = MapView::shot(&mut ws, &spec).expect("the house is drawn");
+        assert!(shot.w > 200 && shot.h > 100, "{}x{}", shot.w, shot.h);
+        // (Graphics cards round edges differently, and the software renderer filters a little
+        // differently: a little may be off; a broken drawing is not. Measured on 2026-12-03: the
+        // card that wrote it byte for byte, lavapipe 0.035 %.)
+        let kept = crate::golden::compare("map_house", &shot, crate::golden::Tolerance { channel: 24, percent: 0.5 });
+        let _ = std::fs::remove_dir_all(dir);
+        kept.unwrap();
+    }
+
+    /// The editor loads a model when it is first shown: a project opened holds none, a map drawn
+    /// those it shows (side by side before its first frame), another map adds its own; the art
+    /// loaded again keeps them, reading again only a file that changed. Needs a graphics adapter.
+    #[test]
+    fn a_map_tab_loads_what_its_map_shows_and_a_reload_keeps_it() {
+        use rustpg_engine::render::model::Need;
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-needs", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        assert!(ws.assets.models.loaded_needs().is_empty(), "nothing loaded for nothing");
+        let shot = |ws: &mut Workspace, map: &str| {
+            ws.open_map(map);
+            let (w, h) = ws.doc.as_ref().map(|d| (d.map.width, d.map.height)).unwrap();
+            MapView::shot(ws, &editor_core::mcp::exec::ShotSpec { rect: Some((0, 0, w, h)), zoom: Some(0.5), grid: None, collision: None, zones: None, text: String::new() }).unwrap();
+            rustpg_engine::runtime::needs::map_needs(&ws.project.db, &ws.doc.as_ref().unwrap().map, true)
+        };
+        let house = shot(&mut ws, "house");
+        let loaded = ws.assets.models.loaded_needs();
+        assert!(ws.assets.models.all_loaded(&house) && !loaded.is_empty());
+        assert!(loaded.iter().all(|n| house.contains(n)), "only what the house shows: {:?}", loaded.iter().filter(|n| !house.contains(n)).collect::<Vec<_>>());
+        let village = shot(&mut ws, "village");
+        let both = ws.assets.models.loaded_needs();
+        assert!(both.len() > loaded.len() && both.iter().all(|n| house.contains(n) || village.contains(n)));
+        // A model's file written anew (as an import does): read again; the rest kept as it was.
+        let id = loaded.iter().find_map(|n| if let Need::Model(id) = n { Some(id.clone()) } else { None }).unwrap();
+        let file = ws.project.db.model(&id).unwrap().file.clone();
+        let other = ws.project.db.models.iter().find(|m| m.file != file && m.part.is_none() && m.clip_files.is_empty() && m.shared_clips.is_empty() && m.texture.is_empty()).unwrap().file.clone();
+        let was = ws.assets.models.info(&id).unwrap().vertices;
+        std::fs::copy(dir.join(&other), dir.join(&file)).unwrap();
+        rustpg_engine::sys::file_changed(&dir.join(&file));
+        ws.reload_assets();
+        assert_eq!(ws.assets.models.loaded_needs(), both, "what was shown is still loaded");
+        assert!(ws.assets.models.is_loaded(&id) && ws.assets.models.info(&id).unwrap().vertices != was, "{id} read again from {other}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A click on what hangs above everyone (a window's glow on Tilda's shop, as older projects
+    /// placed them: put there for the test, the example's windows light themselves) picks it, not
+    /// the house it hangs on; and a building is hit where it is drawn, not far above it (the
+    /// thatched cottage south of the shop caught every click over the shop's front). Needs a
+    /// graphics adapter (the buildings' models give their frames), as the test above.
+    #[test]
+    fn a_click_picks_what_is_drawn_there() {
+        let required = crate::golden::gpu_required();
+        if let Err(e) = gfx::init_headless(1280, 720) {
+            assert!(!required, "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-picks", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
+        let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::Yes).unwrap();
+        ws.open_map("village");
+        let ts = ws.ts();
+        let mut view = MapView::default();
+        let mut map = ws.doc.as_ref().unwrap().map.clone();
+        let slot = |map: &Map, id: &str| map.decor_defs.iter().position(|d| d == id).unwrap() as u16;
+        let shop = *map.decor.iter().find(|d| d.def == slot(&map, "house_red_small")).unwrap();
+        let shop_feet = vec2(shop.x as f32, shop.y as f32);
+        // A glow hung by the shop's west window, and the thatched cottage nearest south of it.
+        let glow = rustpg_engine::decor::Decor { def: map.decor_slot("window_glow"), x: shop.x - 48, y: shop.y - 32, flip: false, state: 0, layer: rustpg_engine::decor::DecorLayer::Above, angle: 0 };
+        map.decor.push(glow);
+        let slot = |id: &str| slot(&map, id);
+        let cottage = *map.decor.iter().filter(|d| d.def == slot("cottage_thatched") && d.y > shop.y + 5 * ts as i32).min_by_key(|d| (d.x - shop.x).abs() + (d.y - shop.y).abs()).unwrap();
+        view.cam = Some((shop_feet, 3.0));
+        view.size = (1200, 800);
+        let look = view.look();
+        let pick = |at: Vec2| view.things_at(&ws, &map, at);        // The middle of the glow's picture: half its height above its feet.
+        let glow_at = look.to_screen(vec2(glow.x as f32, glow.y as f32)) - vec2(0.0, 16.0 * look.iso().upright_scale());
+        let here = pick(glow_at);
+        assert_eq!(here.first(), Some(&Selection::Scenery(glow)), "{here:?}");
+        // The shop's wall below the window: the shop, never the cottage four tiles south.
+        let wall = look.to_screen(shop_feet - vec2(40.0, 4.0)) - vec2(0.0, 20.0 * look.iso().upright_scale());
+        let there = pick(wall);
+        assert!(there.contains(&Selection::Scenery(shop)), "{there:?}");
+        assert!(!there.contains(&Selection::Scenery(cottage)), "the cottage at {},{} is hit over the shop: {there:?}", cottage.x, cottage.y);
+        // The cottage itself still is, where it is drawn.
+        let roof = look.to_screen(vec2(cottage.x as f32, cottage.y as f32) - vec2(0.0, 80.0)) - vec2(0.0, 40.0 * look.iso().upright_scale());
+        assert!(pick(roof).contains(&Selection::Scenery(cottage)), "{:?}", pick(roof));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

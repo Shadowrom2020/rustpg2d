@@ -1,7 +1,7 @@
 //! The hero's alignment and god at runtime (0.42; `alignment.rs` and `gods.rs` have the types):
 //! the actions *Set alignment* and *Set god*, the autoplay commands `alignment` and `god`, the
 //! `alignment=` and `god=` status fields, and the lines the character sheet shows. The creator's
-//! step is in `creator.rs`, a god asked for when a class that must have one is taken later in
+//! step is in `creator/`, a god asked for when a class that must have one is taken later in
 //! `levelup.rs`.
 
 use super::Game;

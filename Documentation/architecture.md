@@ -101,7 +101,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
    (`-i winit`) shows egui-wgpu X.Y uses, so `Cargo.lock` holds one of each.
 2. `cargo build --workspace`, then port what changed in `crates/gfx` (device, surface, pipeline
    and texture descriptors) and in the studio's `egui_wgpu` calls (textures handed to egui:
-   `play.rs`, `mapview.rs`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
+   `play.rs`, `mapview/`, `thumbs.rs`, the workshops; `snapshots.rs`' renderer).
 3. The shaders: `RUSTPG_GPU_TESTS=1 cargo test --workspace` on a graphics card and on lavapipe
    (CLAUDE.md, *Checks that draw*): every material is made by the engine's headless test, the map
    view's and the editor's kept pictures; a refused shader fails them with naga's message. Fix the
@@ -124,7 +124,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
 player, inventory size, magic, the SRD `rules`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `textures/`, `materials/`, `tilesets/` (pictures of converted tiles),
 `sounds/`, `scripts/*.rhai`, `lang/<code>.ron`, the editor's own `editor/meta.ron` (§5) and the
 ignored `saves/`. `Project::load` reads it
-all into `Database` (`defs.rs`), one `Vec` per kind, referenced by string ids everywhere
+all into `Database` (`defs/database.rs`), one `Vec` per kind, referenced by string ids everywhere
 (`refactor.rs` knows every reference for renames and library exports: `refs_of_*`).
 
 **Maps** (`map/`): `Map` = size (up to 1024×1024 tiles of 32 px), the painted ground, decorations,
@@ -365,7 +365,7 @@ increase the creator places as `choices["background-abilities"]`, an Origin feat
 picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
 long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); both
 are written from the SRD 5.2.1 document since 0.42 (the import that read the SRD 5.1's data from
-5e-database was removed then); the creator (`runtime/creator.rs`) has one page for the background and the scores
+5e-database was removed then); the creator (`runtime/creator/`) has one page for the background and the scores
 (since 0.42: the increase shows beside each score as it is placed, `Page::Background`, its left column
 `origin_left`; a placement or a point that would pass 20 is refused, `passes_20`), with the race's choices and
 expertise on it; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.
@@ -524,7 +524,7 @@ and `coin_cp`; `Weapon` a `WeaponCategory`, `WeaponProperty`s, versatile dice an
 disadvantage. `srd/equipment.rs` holds the pure rules (`armor_class`, `armor_proficient`,
 `weapon_proficient`, `change`, `format_cp`, the `FOCUS` list); `runtime/equipment.rs` applies them to
 the hero (AC, training, the STR minimum through `hero_speed_ft`, `Training::armor_untrained` and
-`stealth_disadvantage` that `WorldState::check` reads) and `turns/mod.rs` `weapon_spec` builds the
+`stealth_disadvantage` that `WorldState::check` reads) and `turns/attack.rs` `weapon_spec` builds the
 attack (finesse, versatile, reach, thrown, heavy, loading). Money is coins: `WorldState::coins` (the
 project's coin ids by worth, filled when the world is prepared, not saved) lets `money_cp`, `pay_cp`
 (smallest coins first, change back, refused when the change wouldn't fit) and `give_cp` work in
@@ -716,7 +716,7 @@ and draw mode, and dropped with their material; the plain drawing has no depth b
 3D camera's depth-tested drawing, which only the old pose renderer used, went; `Camera3D` only
 makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders are files (`render/shaders/*.wgsl`, read with
 `include_str!`; `gfx::material::check_material` validates one without a device, in tests): the painted ground
-(`render/ground.rs`), the scene's (`render/scene3d.rs`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
+(`render/ground.rs`), the scene's (`render/scene3d/`), a picture's shape in white (`runtime/juice.rs`); the light map's multiply
 (`render/lighting.rs`) and additive pictures (`runtime/pictures.rs`) are blend states over
 `DEFAULT_SHADER`.
 
@@ -835,7 +835,7 @@ schedule, activity, patrol, then a wander fallback. The chase AI (`ai.rs`) notic
 character that notices the player or a companion calls `start_combat`.
 
 Damage outside a fight never ends the game by itself (0.42, the SRD 5.2.1's dying): `hurt_player_by` and
-`damage_entity` call `falls_outside_fight` (`turns/mod.rs`) when the hero or a companion reaches 0 HP, which opens a
+`damage_entity` call `falls_outside_fight` (`turns/begin.rs`) when the hero or a companion reaches 0 HP, which opens a
 `Combat` whose order holds only the party (the hero and the companions near, `Side::Party`; no foes, so no *Combat
 start* / *Combat end* triggers): the fight's machinery then rolls the death saves (`Turn::save_due`, one a
 `SAVE_PAUSE` apart so each is seen), takes healing and first aid, and `check_over` ends it when nobody is dying
@@ -1249,7 +1249,7 @@ the *Quest* action: the old step's done actions, the new step's start actions, t
 
 ### Rendering and assets
 
-**The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d.rs` over
+**The world in three dimensions** (0.39, *In three dimensions*; `render/scene3d/` over
 `gfx::scene`): the one way the game and the editor's map view draw. The frame still
 walks what stands on the map in its depth order (`Game::draw`, the editor's `scene.rs`), but between
 `scene3d::begin` and `finish` nothing standing is drawn: it is collected, `set_anchor` numbering each
@@ -1270,7 +1270,7 @@ tiles, zones, traps, the editor's tools) is drawn after the scene, over everythi
 decides what the depth order decided by hand, with two exceptions that keep the look of the pictures:
 what is faded over the hero is drawn after everything, blended once, and a card drawn after another
 one in the depth order is pushed toward the camera just far enough to be in front (`card_bias`); that
-is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water.rs`, a material with
+is why the depth sort stays (`draw_sort`). **Water** (0.41, `render/water/`, a material with
 `MaterialDef.water`) is drawn by depth instead of by its picture. A field of the map's water (a
 texel a ground cell, 8 px, on every map, since 0.41) is made on a thread beside the frames
 (`GroundRenderer::water_field`, keyed by the ground's edition and a hash of the decorations' places
@@ -1374,7 +1374,7 @@ fight's tiles and path, the pointer's marks, quest markers, bars over heads, are
 `decks::raised_light`; the camera's target by the hero's deck. The pointer finds the top it sees
 (`Decks::seen_at`: the ground point whose raised top is under the screen point, a few steps along a
 ramp or an arch; the nearest wins), in the game (`mouse_world_at`, `seen_on_screen`) and in the
-editor's map view (`scene.rs`'s `decks`, `mapview.rs`). Walking onto a deck over water needs its
+editor's map view (`scene.rs`'s `decks`, `mapview/input.rs`). Walking onto a deck over water needs its
 tiles *Walkable* (`CollisionOverride`); Problems warns (`problems.rs`, `deck_problems`). **The sun** (`Sky::of`, `sun`): on an *Outdoor* map east
 at 6, 50° high in the south at noon, west at 20, the moon's faint shadow by night; a map whose sun
 stands still (`MapLighting.fixed_sun`) and maps inside have the fixed sun (`FIXED_SUN`: compass 257°,
@@ -1449,7 +1449,7 @@ ring of one square of the neighbour chunks so chunks meet without a seam, a vert
 materials the wall starts at the shallower floor. A skirt (a flat wall down to the deepest floor) only where a chasm
 cell lies on the map's edge. The walls are textured triplanar (`chasm_wall`: the wall picture or the built-in rock,
 `rock_picture`, made once a project on the CPU, 512 px of Worley facets and grain, with a second copy blended in by
-noise to hide its repeat) and darkened with depth; lava lights them from below in the glow pass (`water.rs` `fs_glow`,
+noise to hide its repeat) and darkened with depth; lava lights them from below in the glow pass (`water.wgsl` `fs_glow`,
 also at night). The cache (`Chasms`) is keyed per chunk by an FNV hash of the 3 x 3 chunks' `Ground::chunk_edit`
 (the unique edit number of a chunk), so a stroke in the editor builds only the chunks round it again. The scene's
 plane under the chunks lies below the deepest floor on a chasm map, the shadow box (`light_matrix`) reaches down to
@@ -2446,7 +2446,7 @@ project, the layouts and the older pages' words are `impl Shell` blocks in files
 definition's tab are `impl Viewer` blocks in theirs (`browser.rs`, `overview.rs`, `homepage.rs`, `problemspage.rs`, `historypage.rs`,
 `kindpage.rs`, `settingspage.rs`, `definitionpage.rs`): they draw with nearly everything `Viewer` lends.
 
-**Maps in the editor.** A map's tab is a `MapView` (`mapview.rs`: its camera, tool and selection;
+**Maps in the editor.** A map's tab is a `MapView` (the folder `mapview/`: its camera, tool and selection;
 two tabs of two maps each have their own); the map pressed on becomes the workspace's `doc`, the one
 commands and agents act on (`Workspace::open_map`). The view draws the map with the engine's
 renderer into a `gfx::Screen` of the tab's size in pixels, inside `with_screen` (`scene.rs`: the
@@ -2796,7 +2796,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   calls go straight to gfx. Wrapping is `text::wrap` / `wrap_counted` (lines and
   the characters each uses, for text that types out): pieces split at spaces and, in Chinese and
   Japanese, between characters except before closing / after opening punctuation (`breaks_anywhere`,
-  kinsoku sets), measured with `measure_plain`; `render::wrap_text` calls it.
+  kinsoku sets), measured with `measure_plain`.
 - Dialog message codes (`dialog_codes.rs`) are kept in the text through translation and
   `expand_text` (which leaves `{x:…}` alone). The dialog box (`runtime/ui.rs`, `Dialog::new`)
   replaces each colour / icon / pause / speed code with a private-use character (U+F0000 + its
@@ -2892,7 +2892,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
 - The hot definition lookups (`db.item(id)`, `prop`, `character`, `texture`) go through
   an id index that verifies its hits and falls back to a scan, so an index left stale by an
   in-place edit is slower, never wrong; `Database::reindex` refreshes it.
-- Characters are 3D models drawn live in the scene (`render/model/`, `render/scene3d.rs`):
+- Characters are 3D models drawn live in the scene (`render/model/`, `render/scene3d/`):
   - The game reads a model when something first needs it (*Loading and threads*, §4): the first
     map's before the game starts, side by side, the rest beside the frame while it plays; the
     editor reads all of them when it opens a project, side by side. The example's models are about
@@ -3679,13 +3679,32 @@ them; making them private to `loading.rs` needs new functions there, not a move.
 
 | File (lines, without tests) | Split |
 |---|---|
-| `studio/src/mapview.rs` (4,452) | `mapview/input.rs` (`input_frame`, 563 lines, `keys`), `draw.rs` (`draw_map`, 527), `inspector.rs` (476), `panels.rs`, `along.rs` |
+| `studio/src/mapview.rs` (4,452), done | `mapview/input.rs` (`input_frame`, 563 lines, `keys`), `draw.rs` (`draw_map`, 527), `inspector.rs` (476), `panels.rs`, `along.rs` |
 | `engine/src/defs.rs` (4,051) | `defs/items.rs`, `props.rs`, `characters.rs`, `models.rs`, `shops.rs`, `database.rs`; `pub use` keeps the paths |
 | `render/scene3d.rs` (3,604) | after A14: `capture.rs` (what is asked), `finish.rs` (`finish` alone is 596 lines), `cover.rs` |
 | `runtime/turns/mod.rs` (3,492) | `who.rs` (the `who_*` functions, most of which A4 removes), `begin.rs` (starting and joining), `attack.rs`, `downed.rs`, `command.rs` (`turn_command`) |
 | `runtime/creator.rs` (2,931, no unit tests) | `creator/pages.rs` (what a page offers), `rules.rs` (points, picks, increases), `draw.rs`; the rules then get unit tests |
 | `render/water.rs` (2,295) | the field's making (`Grid`, `Made`, `Sampling`) apart from its drawing |
 | `studio/src/form.rs` (2,215) | the pickers and the combo of variants apart from the rows |
+
+*The engine's rows done (2026-12-25):* moves only, every line as it was, every path outside as before (lines with tests). Open: `studio/src/form.rs`.
+- `defs.rs` (4,018) is `defs/`: `mod.rs` (154: lights, sounds), `items.rs` (900), `props.rs` (981), `buildings.rs` (227), `characters.rs` (224), `models.rs`
+  (508), `textures.rs` (165), `shops.rs` (210, with loot), `database.rs` (728).
+- `render/scene3d.rs` (3,720) is `render/scene3d/`: `mod.rs` (769), `capture.rs` (487), `finish.rs` (1,007), `cover.rs` (427), `sky.rs` (190), `pictures.rs` (141),
+  `tests.rs` (749: those that draw).
+- `runtime/turns/mod.rs` went from 3,529 to 648 (`Combat`, whose turn it is): `begin.rs` (359), `walking.rs` (512), `attack.rs` (1,037), `downed.rs` (184), `ending.rs`
+  (190), `command.rs` (457) and `asked.rs` (200: the `who_*` functions; not `who.rs`, which `runtime/` has since A4).
+- `runtime/creator.rs` (2,931) is `runtime/creator/`: `mod.rs` (1,121: the state, what a key and a click do, the hero made), `pages.rs` (453), `rules.rs` (373), `draw.rs`
+  (1,006). The rules have no unit tests yet.
+- `render/water.rs` (2,492) is `render/water/`: `mod.rs` (350: the field on the card, the frame's numbers), `making.rs` (1,431), `tests.rs` (719).
+
+*`mapview.rs` done (2026-12-25).* Every line moved as it was, blocks of `impl MapView`: `studio/src/mapview.rs` (5,693 lines,
+4,470 without tests) is the folder `mapview/` (5,899 and 4,616): `mod.rs` (888 lines, 696 without tests: the struct, `Tool`, `Drag`, `Ask`, `Parts`, `show`, the
+camera, what is under a point), `draw.rs` (937, 868), `input.rs` (906, 785: `input_frame`, `keys`, the right button's menu), `inspector.rs` (949, 667),
+`outliner.rs` (514, 353), `panels.rs` (444, 293), `along.rs` (392, 217), `bar.rs` (316, 253), `press.rs` (247: what a press places, builds or paints),
+`acts.rs` (306, 237: `act`, turning, *Try it*). The tests moved with their code; the kept picture's, `the_canvas_draws_the_house_as_the_kept_picture`,
+stays in `mapview::ui_tests`. Its two longest functions, `input_frame` and `draw_map`, are as long as before: taking them apart is no move. No other
+file of the editor is over 2,500 lines without tests except `shell.rs` (A13), and `form.rs` (2,811, 2,179) waits for its own row.
 
 **A17. `Game` has 182 fields, `WorldState` 125, `RtEntity` 74.**
 *What:* flat lists in which a system's state is several neighbours. `Game` holds a few system structs already (`skills`, `ui`,
@@ -3699,7 +3718,7 @@ save's layout: before 1.0.0 or never), low for the others.
 **A18. The look, language and keys are globals of a thread.**
 *What:* the crates have 71 thread-local values and many statics. Of the thread-local ones these belong to a game, not to a
 thread: `runtime/skin.rs` `ACTIVE`, `runtime/text.rs` `SET`, `lang.rs` `CURRENT` and `METRIC`, `runtime/input.rs` `BINDINGS` and
-`PLUGIN_KEYS`, the dice's `STATE`, `runtime/ui.rs` `CONTRAST` and `TEXT_SCALE`, and `scene3d.rs`'s `STATE` and `LAMPS_NOW`.
+`PLUGIN_KEYS`, the dice's `STATE`, `runtime/ui.rs` `CONTRAST` and `TEXT_SCALE`, and `scene3d`'s `STATE` and `LAMPS_NOW`.
 `gfx`'s context is one too; there it is the design (one window, one device) and is fine.
 *Costs today:* two games in the editor disturb each other, so the title's and the dialog's preview wait while the Play tab
 runs (§5); each play test needs its own process (A12).

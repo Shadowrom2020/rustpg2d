@@ -3433,7 +3433,7 @@ them ask about the others and the hero stays when the map changes (`take_hero`):
 One `walk_to_tile`, one `follow`, one formation order serve everyone. `player` as a bare name of a branch stood on 367 lines of 62 files
 before and `HERO` on 329 of 61 now; 177 functions branched on it, 121 do (counted by one script, so other than above).
 Step 7: a member's conditions and weapon's poison stand in its `CharacterState` alone (`effects_of`, `who_conditions`), copied nowhere;
-who joins brings its conditions there, who leaves takes them along. *Left of 7:* the hit points, which run on the member's entity (as everyone's
+who joins brings its conditions there, who leaves and stays takes them back on its entity. *Left of 7:* the hit points, which run on the member's entity (as everyone's
 in a fight) and are written into `Companion::hp` by `sync_companion_hp` and read by `build_companions`; and `Speaker`, still a snapshot: a script
 borrows the world while conditions are asked. Real differences that stay after 6, each with its reason beside it in the code: hit points and
 name (`who_hp`, `who_name`), a chasm's rim (the hero's is saved with the world), the pose and gear by what the player does (the keys, a tool,

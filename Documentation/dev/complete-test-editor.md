@@ -242,7 +242,7 @@ example defines none). Table view: item, character, spell, sound.
 
 ### Script words
 
-Every word of `run_script` and of the table in `words.rs` is used at least once:
+Every word of `run_script` (the table in `words.rs`) is used at least once:
 
 | Words | Stage |
 |---|---|

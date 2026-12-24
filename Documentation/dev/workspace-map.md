@@ -553,7 +553,7 @@ crates/engine/src/      library: everything shared by game and editor
   glibc_compat.rs       math functions newer glibc re-versioned, defined in the engine so the game
                         and editor binaries need only glibc 2.34 even when built on a rolling
                         release (check: `readelf -V target/release/rustpg-game`, weak needs don't count)
-crates/game/src/main.rs game binary: CLI args, window, RUSTPG_AUTOPLAY script runner
+crates/game/src/main.rs game binary: CLI args, window, RUSTPG_AUTOPLAY script runner; words.rs = its commands (a table, a word a line in alphabetical order, a function each)
 crates/packaging/       AppImage (pinned type2 runtime + squashfs via backhand) and Flatpak bundles
                         (flatpak CLI, or `flatpak-spawn --host` inside a sandbox) from an AppSpec;
                         glibc_needed (ELF version needs); re-exports the engine's icon.rs

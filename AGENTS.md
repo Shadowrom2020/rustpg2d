@@ -227,7 +227,7 @@ cargo test --workspace                       # every test, the 195 play tests to
 - A tile is always 32 world pixels (`project::TILE_SIZE`); the screen shows it at the view's scale, which follows
   the window's size (0.37: no longer a fixed number of screen pixels).
 - Features are verified end to end with scripted runs: `RUSTPG_AUTOPLAY` for the game and
-  `RUSTPG_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
-  `crates/studio/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
+  `RUSTPG_STUDIO_SCRIPT` for the editor (see `crates/game/src/words.rs` and
+  `crates/studio/src/words.rs` for the commands), plus screenshots. Run destructive tests on a
   copy of `example_project`, and set `RUSTPG_EDITOR_CONFIG` / `RUSTPG_LIBRARY` to scratch folders
   so the user's recent-projects list and asset library are not touched.

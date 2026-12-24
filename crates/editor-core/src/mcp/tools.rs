@@ -1325,23 +1325,10 @@ mod tests {
     /// Documentation/manual/17-testing.md names every autoplay command of the game runner.
     #[test]
     fn autoplay_docs_are_complete() {
-        let src = include_str!("../../../game/src/main.rs");
+        let src = include_str!("../../../game/src/words.rs");
         let doc = include_str!("../../../../Documentation/manual/17-testing.md");
-        let start = src.find("while let Some(cmd) = self.cmds.pop_front()").expect("the autoplay loop");
-        let body = &src[start..];
-        let end = body.find("\n        }\n").unwrap_or(body.len());
-        let mut names = Vec::new();
-        for line in body[..end].lines() {
-            let t = line.trim();
-            if t.starts_with('"') && t.contains("=>") {
-                for part in t.split("=>").next().unwrap_or("").split('|') {
-                    let n = part.trim().trim_matches('"');
-                    if !n.is_empty() {
-                        names.push(n.to_string());
-                    }
-                }
-            }
-        }
+        let table = src.split("pub const WORDS").nth(1).and_then(|t| t.split("\n];").next()).expect("the autoplay commands' table");
+        let names: Vec<&str> = table.lines().filter_map(|l| l.trim().strip_prefix("(\"")?.split('"').next()).collect();
         assert!(names.len() > 20, "{names:?}");
         for n in names {
             assert!(doc.contains(&format!("`{n}")) || doc.contains(&format!(" {n} ")) || doc.contains(&format!("`{n} ")) || doc.contains(&format!("{n}\\|")) || doc.contains(&format!("\\|{n}")), "Documentation/manual/17-testing.md doesn't mention `{n}`");

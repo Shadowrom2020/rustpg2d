@@ -767,13 +767,13 @@ The SRD's **conditions** on the hero and on characters (until 0.27 they were sta
 | **Grappled** | Speed 0; disadvantage on attacks against anyone but the grappler. Ends when the grappler lets go or isn't next to it any more, and when the fight ends |
 | **Incapacitated** | No actions, bonus actions or reactions; can't speak; concentration ends; disadvantage on initiative |
 | **Invisible** | Drawn faint; enemies notice an invisible hero only up close; advantage on initiative |
-| **Paralyzed** | Incapacitated and can't move; STR and DEX saving throws fail; hits against it are critical |
+| **Paralyzed** | Incapacitated and can't move; STR and DEX saving throws fail; an attack that hits it from within 5 ft is critical (other damage, a trap's or an area's, never) |
 | **Petrified** | Like paralyzed, grey, and resistant to all damage |
 | **Poisoned** | Disadvantage on attack rolls and ability checks |
 | **Prone** | Lies on the ground and crawls at half speed; attacks against it from within 5 ft have advantage, from farther disadvantage. In a fight it stands up at the start of its turn (half its speed); when the fight ends (also by leaving the map), everyone in it stands up |
 | **Restrained** | Speed 0; disadvantage on DEX saving throws. A net's or a monster's hold ends when the fight does (a spell's with the spell) |
 | **Stunned** | Incapacitated (it can still move, SRD 5.2.1); STR and DEX saving throws fail; attacks against it have advantage |
-| **Unconscious** | Lies on the ground, incapacitated; STR and DEX saving throws fail; hits against it are critical |
+| **Unconscious** | Lies on the ground, incapacitated; STR and DEX saving throws fail; an attack that hits it from within 5 ft is critical |
 | **Exhaustion** | Six levels (SRD 5.2.1): each level takes 2 off every d20 test (attack rolls, ability checks, saving throws, initiative, death saves) and 5 ft off the speed; level 6 is death (also a character's, and a Berserker's Frenzy that brings one there). A long rest takes one level off |
 
 The character window's *Sheet* lists the hero's conditions first under *Features and traits*; the one
@@ -1269,7 +1269,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   or loses the attack; attacking ends it), *Protection from Evil and Good* (aberrations,
   celestials, elementals, fey, fiends and undead attack with disadvantage), *Protection from Energy*
   (resistance to fire), *Death Ward* (the first drop to 0 HP leaves 1), *Warding Bond* (+1 AC and
-  saves, resistance to all damage; the caster takes the same damage), *Freedom of Movement* and
+  saves, resistance to all damage; the caster takes the same damage, outside fights too since 0.45), *Freedom of Movement* and
   *Mind Blank* (immunity to conditions: paralyzed and restrained, charmed).
 - **Ending spells**: *Greater Restoration* (charmed, petrified, a level of exhaustion; a *Cure*
   part's new switch), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
@@ -1326,7 +1326,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
-  ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30); a failure ends what the
+  ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30), in a fight and outside one
+  (since 0.45), also when temporary hit points take it; a failure, or falling to 0 hit points, ends what the
   spell gave everyone.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,
@@ -2109,7 +2110,7 @@ hero keeps theirs between fights (saved with the game); the HUD shows them after
 or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a
 foe that fails its WIS save becomes the weakest beast it may (an orc warrior an owl), an ally the
 strongest. The shape lasts while the caster concentrates, and at 0 hit points the creature is
-itself again (the rest of the damage carried over) and the spell ends.
+itself again (the rest of the damage carried over) and the spell ends, in a fight and outside one.
 
 **Summons** (a spell part *Summon*: a character and how many): the creatures appear at the aimed
 tile, or next to the caster, on its side. The party's are companions the AI plays (the orders

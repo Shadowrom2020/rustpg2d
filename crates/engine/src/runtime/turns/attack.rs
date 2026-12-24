@@ -878,6 +878,7 @@ impl Game {
             let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (n as i64).into()), ("crit", crit.into())]));
             n = hooks::int(&m, "amount", n as i64).clamp(0, i32::MAX as i64) as i32;
         }
+        let taken = n;
         // Temporary hit points (rage's resistance was counted per part).
         if !self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down) {
             n = self.class_absorb(target, n, None);
@@ -899,6 +900,7 @@ impl Game {
             return;
         }
         if n <= 0 {
+            self.damage_taken(target, taken);
             return;
         }
         // (Asleep from a poison: the hit wakes it.)
@@ -944,13 +946,8 @@ impl Game {
                     let uid = e.uid;
                     self.revert_member(uid);
                 }
-                let e = &self.loaded.entities[i];
                 // (A character in a beast's shape: itself again, the rest carried over.)
-                if e.hp == 0 && e.shape.is_some() {
-                    let source = e.shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
-                    self.revert_npc(i, n - before);
-                    self.spell_over(&source);
-                }
+                let (before, n) = self.npc_shape_takes(i, before, n);
                 let e = &self.loaded.entities[i];
                 if e.hp == 0 {
                     let max = e.max_hp;
@@ -979,12 +976,8 @@ impl Game {
             }
         }
         self.after_damage(target, by);
-        // (Warding Bond: the caster takes the same.)
-        self.share_bond(target, n);
-        // (Concentration: a CON save, the spell ends on a failure.)
-        if n > 0 {
-            self.concentration_check(target, n);
-        }
+        // (Warding Bond's caster takes the same; concentration: a CON save.)
+        self.damage_taken(target, taken);
     }
 }
 

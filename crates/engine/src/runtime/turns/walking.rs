@@ -30,8 +30,6 @@ impl Game {
 
     // ---------------------------------------------------------------------------- moving
 
-    /// Tiles a creature may not enter: solid tiles, props, and the tiles of its foes (allies may
-    /// be passed, not stopped on: `stop`).
     /// Whether a creature can't step onto `t`: a walker [`Game::terrain_closed`], a flier only
     /// what stops shots too (walls, solid ground, props that aren't low).
     pub(in crate::runtime) fn closed_for(&self, t: TilePos, fly: bool) -> bool {

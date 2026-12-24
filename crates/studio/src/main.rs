@@ -391,7 +391,26 @@ impl eframe::App for Studio {
 /// a software renderer only with `RUSTPG_ALLOW_SOFTWARE=1`) textures and models are loaded
 /// and map pictures, model sheets and checks are drawn off screen as in the window; without one
 /// they say so. Play-tests start the game as usual.
+///
+/// A project named that can't be opened (none there, one made before the formats of now) is a failure: said, no server,
+/// exit code 1; so is a port that is taken.
 fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::process::ExitCode {
+    let done = serve(project, port, seconds);
+    // However it ended, the graphics device goes before the process does (`gfx::close`): its pipelines are still being
+    // made on threads of their own then, and the driver unloaded under them ended a refused project in a segmentation fault.
+    rustpg_engine::runtime::release_graphics();
+    gfx::close();
+    match done {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(why) => {
+            eprintln!("[studio] {why}");
+            std::process::ExitCode::FAILURE
+        }
+    }
+}
+
+/// [`headless`]'s work: the project opened and the agent server answering. Err: why there is none.
+fn serve(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> Result<(), String> {
     use editor_core::{Gpu, Workspace};
     // (The size of the screen is no matter: map pictures are drawn into pictures of their own.)
     let gpu = match gfx::init_headless(64, 64) {
@@ -413,24 +432,16 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
             eprintln!("[studio] no project open: an agent makes one with create_project");
             ws
         }
-        Some(project) => match Workspace::open_path(project.clone(), gpu) {
-            Ok(ws) => {
-                rustpg_engine::perf::step("editor", "project_open", rustpg_engine::perf::since_start_ms(), "headless");
-                ws.perf_memory("project_open");
-                ws
-            }
-            Err(e) => {
-                eprintln!("[studio] {}", editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())));
-                return std::process::ExitCode::FAILURE;
-            }
-        },
+        Some(project) => {
+            let ws = Workspace::open_path(project.clone(), gpu).map_err(|e| editor_core::project_file::creator_words(&format!("{}: {e:#}", project.display())))?;
+            rustpg_engine::perf::step("editor", "project_open", rustpg_engine::perf::since_start_ms(), "headless");
+            ws.perf_memory("project_open");
+            ws
+        }
     };
     ws.looking_at = "nothing (no window)".into();
     ws.refresh_refs();
-    if let Err(e) = ws.mcp.start(port) {
-        eprintln!("[studio] the agent server: {e}");
-        return std::process::ExitCode::FAILURE;
-    }
+    ws.mcp.start(port).map_err(|e| format!("the agent server: {e}"))?;
     let started = std::time::Instant::now();
     let mut last_tick = 0.0;
     while seconds.is_none_or(|s| started.elapsed().as_secs_f64() < s) {
@@ -458,11 +469,8 @@ fn headless(project: Option<PathBuf>, port: u16, seconds: Option<f64>) -> std::p
     }
     ws.mcp.stop();
     ws.finish_project_file();
-    // The workspace's pictures, then the graphics device, before the process ends (`gfx::close`).
-    drop(ws);
-    rustpg_engine::runtime::release_graphics();
-    gfx::close();
-    std::process::ExitCode::SUCCESS
+    // (The workspace's pictures go with it, before the graphics device.)
+    Ok(())
 }
 
 fn main() -> std::process::ExitCode {

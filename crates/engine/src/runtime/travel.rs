@@ -590,7 +590,7 @@ impl Game {
                 return;
             }
             let db = &self.project.db;
-            let pick = self.world.inventory.slots.iter().flatten().map(|s| s.item.clone()).find(|id| {
+            let pick = self.world.hero.inventory.slots.iter().flatten().map(|s| s.item.clone()).find(|id| {
                 let (f, w) = nourishment(db, id);
                 (need_food && f > 0.0) || (need_water && w > 0.0)
             });

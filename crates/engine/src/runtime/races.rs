@@ -133,13 +133,13 @@ impl Game {
             items.sort_by_key(|i| kit.iter().position(|k| k == i).unwrap_or(usize::MAX));
         }
         let (armor, weapon, shield) = starting_wear(&self.project.db, &items);
-        if let Some(a) = armor.filter(|_| self.world.equipment.item(EquipSlot::Body).is_none()) {
+        if let Some(a) = armor.filter(|_| self.world.hero.equipment.item(EquipSlot::Body).is_none()) {
             self.equip_item(&a);
         }
-        if let Some(w) = weapon.filter(|_| self.world.equipment.item(EquipSlot::Weapon).is_none()) {
+        if let Some(w) = weapon.filter(|_| self.world.hero.equipment.item(EquipSlot::Weapon).is_none()) {
             self.equip_item(&w);
         }
-        if let Some(s) = shield.filter(|_| self.world.equipment.item(EquipSlot::Offhand).is_none()) {
+        if let Some(s) = shield.filter(|_| self.world.hero.equipment.item(EquipSlot::Offhand).is_none()) {
             if !self.two_handed_equipped() {
                 self.equip_item(&s);
             }

@@ -9,7 +9,7 @@ use crate::defs::{EquipSlot, Weapon};
 impl Game {
     /// The equipped weapon's definition.
     pub(super) fn current_weapon(&self) -> Option<Weapon> {
-        let id = self.world.equipment.item(EquipSlot::Weapon)?;
+        let id = self.world.hero.equipment.item(EquipSlot::Weapon)?;
         self.project.db.item(id).and_then(|d| d.weapon.clone())
     }
 
@@ -21,13 +21,13 @@ impl Game {
     fn armor_pieces(&self) -> impl Iterator<Item = &crate::defs::Armor> {
         [EquipSlot::Clothing, EquipSlot::Head, EquipSlot::Body, EquipSlot::Offhand]
             .into_iter()
-            .filter_map(|s| self.world.equipment.item(s))
+            .filter_map(|s| self.world.hero.equipment.item(s))
             .filter_map(|id| self.project.db.item(id)?.armor.as_ref())
     }
 
     /// The armor the hero wears in a slot (its definition's armor part).
     fn worn_armor(&self, slot: EquipSlot) -> Option<&crate::defs::Armor> {
-        let id = self.world.equipment.item(slot)?;
+        let id = self.world.hero.equipment.item(slot)?;
         self.project.db.item(id)?.armor.as_ref()
     }
 
@@ -42,7 +42,7 @@ impl Game {
         let (ac, body, shield) = crate::srd::equipment::armor_class(self.worn_armor(EquipSlot::Body), self.worn_armor(EquipSlot::Offhand), dex);
         // Magic armor and shields: their +N (on what they give); items: a Ring of Protection.
         let me = super::turns::Who::Player;
-        let plus = |s: EquipSlot| self.world.equipment.item(s).filter(|_| self.worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(me, id));
+        let plus = |s: EquipSlot| self.world.hero.equipment.item(s).filter(|_| self.worn_armor(s).is_some()).map_or(0, |id| self.item_bonus(me, id));
         let (ac, shield) = (ac + if body { plus(EquipSlot::Body) } else { 0 }, if shield > 0 { shield + plus(EquipSlot::Offhand) } else { 0 });
         let items = self.bonus_of(me, crate::classes::BonusTo::Ac);
         // (And spells: Mage Armor, Shield of Faith, Haste.)
@@ -104,7 +104,7 @@ impl Game {
     /// `weapon=` for status: the hero's weapon by its SRD name, category and properties, and
     /// whether they are proficient (`longsword:martial:versatile:prof`; `-` bare-handed).
     pub(super) fn weapon_status(&self) -> String {
-        let Some(id) = self.world.equipment.item(EquipSlot::Weapon) else { return "-".into() };
+        let Some(id) = self.world.hero.equipment.item(EquipSlot::Weapon) else { return "-".into() };
         let Some(d) = self.project.db.item(id) else { return "-".into() };
         let Some(w) = &d.weapon else { return "-".into() };
         let cat = match w.category {
@@ -134,7 +134,7 @@ impl Game {
     /// (a character's own weapon when it holds none: `RtEntity::weapon`), or the `left` one's.
     pub(super) fn hand_light(&self, who: super::turns::Who, left: bool) -> bool {
         let (right, eq) = match who {
-            super::turns::Who::Player => (self.current_weapon(), &self.world.equipment),
+            super::turns::Who::Player => (self.current_weapon(), &self.world.hero.equipment),
             super::turns::Who::Npc(_) => {
                 let Some(i) = self.who_index(who) else { return false };
                 let e = &self.loaded.entities[i];
@@ -159,7 +159,7 @@ impl Game {
 
     /// Whether the hero wears no body armor and holds no shield (unarmored features).
     pub(super) fn unarmored(&self) -> bool {
-        [EquipSlot::Body, EquipSlot::Offhand].into_iter().all(|s| self.world.equipment.item(s).and_then(|id| self.project.db.item(id)?.armor.as_ref()).is_none())
+        [EquipSlot::Body, EquipSlot::Offhand].into_iter().all(|s| self.world.hero.equipment.item(s).and_then(|id| self.project.db.item(id)?.armor.as_ref()).is_none())
     }
 
     /// What the hero does with damage of a type: the race's resistances, the armor's, and every
@@ -190,7 +190,7 @@ impl Game {
 
     /// The player's inventory size: the project's, plus the slots of the backpack worn.
     pub(super) fn player_capacity(&self) -> usize {
-        let bag = self.world.equipment.item(EquipSlot::Back).and_then(|id| self.project.db.item(id)).map_or(0, |d| d.bag_slots);
+        let bag = self.world.hero.equipment.item(EquipSlot::Back).and_then(|id| self.project.db.item(id)).map_or(0, |d| d.bag_slots);
         (self.project.config.inventory_size.max(1) + bag) as usize
     }
 
@@ -198,9 +198,9 @@ impl Game {
     /// the stacks of the slots that go into free slots before them first. False (and nothing
     /// changed) when they don't fit.
     pub(super) fn fit_inventory(&mut self) -> bool {
-        match self.world.inventory.packed_to(self.player_capacity()) {
+        match self.world.hero.inventory.packed_to(self.player_capacity()) {
             Some(packed) => {
-                self.world.inventory = packed;
+                self.world.hero.inventory = packed;
                 true
             }
             None => false,
@@ -210,14 +210,14 @@ impl Game {
     /// Runs an equipment change; when it would take away inventory slots that hold items
     /// which don't fit elsewhere (a backpack taken off or swapped for a smaller one), undoes it.
     fn keeping_room(&mut self, change: impl FnOnce(&mut Self) -> bool) -> bool {
-        let before = (self.world.inventory.clone(), self.world.equipment.clone());
+        let before = (self.world.hero.inventory.clone(), self.world.hero.equipment.clone());
         if !change(self) {
             return false;
         }
         if self.fit_inventory() {
             return true;
         }
-        (self.world.inventory, self.world.equipment) = before;
+        (self.world.hero.inventory, self.world.hero.equipment) = before;
         self.ui.toast("Make room first: the backpack's slots aren't empty".into());
         false
     }
@@ -231,7 +231,7 @@ impl Game {
     /// Like [`Self::equip_from_slot`], into `target` when given (a ring into the second ring
     /// slot).
     pub(super) fn equip_from_slot_to(&mut self, i: usize, target: Option<EquipSlot>) -> bool {
-        let Some(item) = self.world.inventory.slots.get(i).cloned().flatten().map(|s| s.item) else { return false };
+        let Some(item) = self.world.hero.inventory.slots.get(i).cloned().flatten().map(|s| s.item) else { return false };
         let slot = self.project.db.slot_of(&item);
         if let Err(why) = slot.map_or(Ok(()), |s| self.fight_object_use(s, &item)) {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
@@ -269,7 +269,7 @@ impl Game {
     }
 
     fn equip_from_slot_now(&mut self, i: usize, target: Option<EquipSlot>) -> bool {
-        let Some(stack) = self.world.inventory.slots.get(i).cloned().flatten() else { return false };
+        let Some(stack) = self.world.hero.inventory.slots.get(i).cloned().flatten() else { return false };
         let Some(mut slot) = self.project.db.slot_of(&stack.item) else { return false };
         if slot == EquipSlot::Ammo {
             return self.equip_ammo_from(i);
@@ -289,7 +289,7 @@ impl Game {
             slot = match target {
                 Some(EquipSlot::Ring2) => EquipSlot::Ring2,
                 Some(_) => EquipSlot::Ring,
-                None if self.world.equipment.ring.is_some() && self.world.equipment.ring2.is_none() => EquipSlot::Ring2,
+                None if self.world.hero.equipment.ring.is_some() && self.world.hero.equipment.ring2.is_none() => EquipSlot::Ring2,
                 None => EquipSlot::Ring,
             };
         }
@@ -297,7 +297,7 @@ impl Game {
         // goes back into the inventory first.
         if let Some(other) = self.hand_conflict(&stack.item, slot) {
             let name = |g: &Self, id: &str| g.project.db.item(id).map_or(id.to_string(), |d| d.name.clone());
-            let (new, old) = (name(self, &stack.item), self.world.equipment.item(other).map(|id| name(self, id)).unwrap_or_default());
+            let (new, old) = (name(self, &stack.item), self.world.hero.equipment.item(other).map(|id| name(self, id)).unwrap_or_default());
             if !self.unequip_now(other, None) {
                 self.ui.toast(format!("No room to put the {old} away"));
                 return false;
@@ -306,19 +306,19 @@ impl Game {
             self.ui.toast(format!("{why}: {old} put away"));
         }
         // (A stack of none, as a save or a script may leave one, has nothing to take.)
-        let Some(one) = self.world.inventory.take_from_slot(i, Some(1)) else {
+        let Some(one) = self.world.hero.inventory.take_from_slot(i, Some(1)) else {
             eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
             return false;
         };
-        let old = self.world.equipment.slot_mut(slot).replace(one);
+        let old = self.world.hero.equipment.slot_mut(slot).replace(one);
         if let Some(old) = old {
-            let inv = &mut self.world.inventory;
+            let inv = &mut self.world.hero.inventory;
             if inv.slots[i].is_none() {
                 inv.slots[i] = Some(old);
             } else if inv.add_stack(old.clone()) > 0 {
                 // No room for the old item: undo.
-                let new = self.world.equipment.slot_mut(slot).replace(old).unwrap();
-                self.world.inventory.add_stack(new);
+                let new = self.world.hero.equipment.slot_mut(slot).replace(old).unwrap();
+                self.world.hero.inventory.add_stack(new);
                 self.ui.toast("Inventory full".into());
                 return false;
             }
@@ -332,9 +332,9 @@ impl Game {
     /// stack there when it is the same item (as much as fits), else in its place (the old stack
     /// goes into slot `i`).
     fn equip_ammo_from(&mut self, i: usize) -> bool {
-        let Some(stack) = self.world.inventory.slots.get(i).cloned().flatten() else { return false };
+        let Some(stack) = self.world.hero.inventory.slots.get(i).cloned().flatten() else { return false };
         let name = self.project.db.item(&stack.item).map_or(stack.item.clone(), |d| d.name.clone());
-        match self.world.equipment.ammo.as_mut() {
+        match self.world.hero.equipment.ammo.as_mut() {
             Some(q) if q.item == stack.item && q.spent == stack.spent => {
                 let max = self.project.db.item(&stack.item).map_or(1, |d| d.max_stack.max(1));
                 let n = stack.count.min(max.saturating_sub(q.count));
@@ -343,15 +343,15 @@ impl Game {
                     return false;
                 }
                 q.count += n;
-                self.world.inventory.take_from_slot(i, Some(n));
+                self.world.hero.inventory.take_from_slot(i, Some(n));
             }
             _ => {
-                let Some(new) = self.world.inventory.take_from_slot(i, None) else {
+                let Some(new) = self.world.hero.inventory.take_from_slot(i, None) else {
                     eprintln!("[game] inventory slot {} holds no {} to put on (a stack of {})", i + 1, stack.item, stack.count);
                     return false;
                 };
-                if let Some(old) = self.world.equipment.ammo.replace(new) {
-                    self.world.inventory.slots[i] = Some(old);
+                if let Some(old) = self.world.hero.equipment.ammo.replace(new) {
+                    self.world.hero.inventory.slots[i] = Some(old);
                 }
             }
         }
@@ -365,21 +365,21 @@ impl Game {
     /// first, then other of its kind, plain before magic. None = none left (or `weapon_ammo` "").
     pub(super) fn next_ammo(&self, weapon_ammo: &str) -> Option<(String, u32, bool)> {
         let db = &self.project.db;
-        if let Some(q) = self.world.equipment.ammo.as_ref().filter(|q| q.count > 0 && db.ammo_fits(&q.item, weapon_ammo)) {
+        if let Some(q) = self.world.hero.equipment.ammo.as_ref().filter(|q| q.count > 0 && db.ammo_fits(&q.item, weapon_ammo)) {
             return Some((q.item.clone(), q.count, true));
         }
-        let mut ids: Vec<String> = self.world.inventory.item_ids().into_iter().filter(|id| db.ammo_fits(id, weapon_ammo)).collect();
+        let mut ids: Vec<String> = self.world.hero.inventory.item_ids().into_iter().filter(|id| db.ammo_fits(id, weapon_ammo)).collect();
         ids.sort_by_key(|id| (id != weapon_ammo, db.item(id).is_some_and(|d| d.magic.is_some()), db.item(id).map_or(0, |d| d.magic_bonus())));
         let id = ids.into_iter().next()?;
-        let n = self.world.inventory.count(&id);
+        let n = self.world.hero.inventory.count(&id);
         Some((id, n, false))
     }
 
     /// `ammo=` for status: the ammunition slot's stack (item:count, `-` = empty), and what the
     /// equipped weapon's next shot takes: `>item:left(slot|bag)`, `>none` when it has none left.
     pub(super) fn ammo_status(&self) -> String {
-        let slot = self.world.equipment.ammo.as_ref().map_or("-".to_string(), |s| format!("{}:{}", s.item, s.count));
-        let weapon = self.world.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id));
+        let slot = self.world.hero.equipment.ammo.as_ref().map_or("-".to_string(), |s| format!("{}:{}", s.item, s.count));
+        let weapon = self.world.hero.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id));
         match weapon.and_then(|d| d.weapon.as_ref()?.ranged.as_ref()).map(|r| r.ammo.clone()).filter(|a| !a.is_empty()) {
             Some(a) => match self.next_ammo(&a) {
                 Some((id, n, from_slot)) => format!("{slot}>{id}:{n}({})", if from_slot { "slot" } else { "bag" }),
@@ -440,7 +440,7 @@ impl Game {
         // (Counted for the search after the fight.)
         self.count_shot(&id);
         if from_slot {
-            let q = &mut self.world.equipment.ammo;
+            let q = &mut self.world.hero.equipment.ammo;
             if let Some(s) = q.as_mut() {
                 s.count -= 1;
                 if s.count == 0 {
@@ -448,7 +448,7 @@ impl Game {
                 }
             }
         } else {
-            self.world.inventory.remove(&id, 1);
+            self.world.hero.inventory.remove(&id, 1);
         }
         true
     }
@@ -456,7 +456,7 @@ impl Game {
     /// The equipped slot that has to be emptied before `item` goes into `slot`
     /// ([`crate::hands::hand_conflict`]).
     fn hand_conflict(&self, item: &str, slot: EquipSlot) -> Option<EquipSlot> {
-        crate::hands::hand_conflict(&self.project.db, &self.world.equipment, item, slot)
+        crate::hands::hand_conflict(&self.project.db, &self.world.hero.equipment, item, slot)
     }
 
     /// Whether the equipped weapon needs both hands.
@@ -473,7 +473,7 @@ impl Game {
     /// the left hand, a ring into the second ring slot; [`crate::hands::slot_takes`]), else
     /// into its own slot.
     pub(super) fn equip_item_to(&mut self, item: &str, slot: Option<EquipSlot>) -> bool {
-        match self.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)) {
+        match self.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)) {
             Some(i) => self.equip_from_slot_to(i, slot),
             None => false,
         }
@@ -481,7 +481,7 @@ impl Game {
 
     /// Takes off an equipped item; `to` = preferred inventory slot.
     pub(super) fn unequip(&mut self, slot: EquipSlot, to: Option<usize>) -> bool {
-        let Some(item) = self.world.equipment.item(slot).map(str::to_string) else { return false };
+        let Some(item) = self.world.hero.equipment.item(slot).map(str::to_string) else { return false };
         if let Err(why) = self.fight_object_use(slot, &item) {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return false;
@@ -490,8 +490,8 @@ impl Game {
     }
 
     fn unequip_now(&mut self, slot: EquipSlot, to: Option<usize>) -> bool {
-        let Some(stack) = self.world.equipment.get(slot).cloned() else { return false };
-        let inv = &mut self.world.inventory;
+        let Some(stack) = self.world.hero.equipment.get(slot).cloned() else { return false };
+        let inv = &mut self.world.hero.inventory;
         let placed = match to {
             Some(j) if inv.slots.get(j).is_some_and(|s| s.is_none()) => {
                 inv.slots[j] = Some(stack.clone());
@@ -503,7 +503,7 @@ impl Game {
             self.ui.toast("Inventory full".into());
             return false;
         }
-        *self.world.equipment.slot_mut(slot) = None;
+        *self.world.hero.equipment.slot_mut(slot) = None;
         true
     }
 
@@ -511,16 +511,17 @@ impl Game {
     pub(super) fn cycle_weapon(&mut self) {
         let mut ids: Vec<String> = self
             .world
+            .hero
             .inventory
             .item_ids()
             .into_iter()
-            .chain(self.world.equipment.item(EquipSlot::Weapon).map(str::to_string))
+            .chain(self.world.hero.equipment.item(EquipSlot::Weapon).map(str::to_string))
             .filter(|id| self.project.db.item(id).is_some_and(|d| d.weapon.is_some()))
             .collect();
         ids.sort();
         ids.dedup();
         ids.insert(0, String::new());
-        let cur = self.world.equipment.item(EquipSlot::Weapon).unwrap_or("").to_string();
+        let cur = self.world.hero.equipment.item(EquipSlot::Weapon).unwrap_or("").to_string();
         let pos = ids.iter().position(|w| *w == cur).unwrap_or(0);
         let next = ids[(pos + 1) % ids.len()].clone();
         if next.is_empty() {

@@ -208,7 +208,7 @@ impl Game {
             return (held, worn, Some((map, vec2(c.x, c.y))));
         }
         // Carried: the hero's bag, a member's here (saved with it), anyone's saved items, a container.
-        let mut found = self.world.inventory.remove(&id, 1) > 0;
+        let mut found = self.world.hero.inventory.remove(&id, 1) > 0;
         if !found {
             if let Some(j) = self.loaded.entities.iter().position(|e| e.inventory.iter().any(|s| s.item == id)) {
                 self.loaded.entities[j].inventory.retain(|s| s.item != id);
@@ -348,7 +348,7 @@ impl Game {
         let down = self.loaded.entities.iter().enumerate().filter(|(_, e)| e.active && e.companion.as_ref().is_some_and(|l| l.down.is_some())).filter_map(|(i, e)| near(self, e.body.pos).map(|d| (i, d))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
         let carried = || -> Option<String> {
             let bag: Vec<&ItemStack> = match caster {
-                Who::Player => self.world.inventory.slots.iter().flatten().collect(),
+                Who::Player => self.world.hero.inventory.slots.iter().flatten().collect(),
                 Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or(Vec::new(), |e| e.inventory.iter().collect()),
             };
             bag.into_iter().find_map(|s| body_of(&s.item).map(str::to_string))
@@ -449,7 +449,7 @@ impl Game {
                     } else {
                         format!("lying>{m}")
                     }
-                } else if self.world.inventory.count(&id) > 0 {
+                } else if self.world.hero.inventory.count(&id) > 0 {
                     "carried>player".into()
                 } else if let Some(j) = self.loaded.entities.iter().position(|e| e.companion.is_some() && e.inventory.iter().any(|s| s.item == id)) {
                     let e = &self.loaded.entities[j];

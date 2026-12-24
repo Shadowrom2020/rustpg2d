@@ -625,7 +625,7 @@ impl Game {
         let mut first = needs::Needs::default();
         first.map(&project.db, &map);
         if let Some(d) = project.db.character(&project.config.player) {
-            let eq = save.as_ref().map_or(&d.equipment, |w| &w.equipment);
+            let eq = save.as_ref().map_or(&d.equipment, |w| &w.hero.equipment);
             first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
         }
         let first = first.into_list();

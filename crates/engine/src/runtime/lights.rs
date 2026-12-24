@@ -40,7 +40,7 @@ impl Game {
     pub(super) fn player_light(&self) -> Option<LightSpec> {
         EquipSlot::ALL
             .iter()
-            .filter_map(|s| self.world.equipment.item(*s))
+            .filter_map(|s| self.world.hero.equipment.item(*s))
             .filter_map(|id| self.project.db.item(id)?.light.clone())
             .chain(self.spell_light())
             .max_by(|a, b| a.radius.total_cmp(&b.radius))

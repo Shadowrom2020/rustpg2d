@@ -75,7 +75,7 @@ impl Game {
     /// definition's, a placed one's own) lying, or falling on from `fall` (the fall begun as it died).
     pub(super) fn put_corpse(&mut self, c: Corpse, stacks: &[ItemStack], look: Option<Appearance>, fall: Option<Fall>) {
         let map = self.loaded.map.name.clone();
-        let limits = self.world.inventory.limits();
+        let limits = self.world.hero.inventory.limits();
         let mut inv = Inventory::with_stacks(0, &[], limits.clone());
         let slots: usize = stacks.iter().map(|s| s.count.div_ceil(inv.max_stack(&s.item)) as usize).sum();
         inv = Inventory::with_stacks(slots.max(CORPSE_SLOTS), stacks, limits);

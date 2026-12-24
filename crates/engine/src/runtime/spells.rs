@@ -742,7 +742,7 @@ impl Game {
             return true;
         }
         match who {
-            Who::Player => self.world.inventory.slots.iter().flatten().any(|s| is_focus(&s.item)) || crate::defs::EquipSlot::ALL.iter().any(|s| self.world.equipment.item(*s).is_some_and(is_focus)),
+            Who::Player => self.world.hero.inventory.slots.iter().flatten().any(|s| is_focus(&s.item)) || crate::defs::EquipSlot::ALL.iter().any(|s| self.world.hero.equipment.item(*s).is_some_and(is_focus)),
             Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).is_some_and(|e| e.inventory.iter().any(|s| is_focus(&s.item)) || crate::defs::EquipSlot::ALL.iter().any(|s| e.equipment.item(*s).is_some_and(is_focus))),
         }
     }
@@ -1354,7 +1354,7 @@ impl Game {
             return true;
         }
         let n = match who {
-            Who::Player => self.world.inventory.count(&c.item),
+            Who::Player => self.world.hero.inventory.count(&c.item),
             w => self.who_index(w).map_or(0, |i| self.loaded.entities[i].inventory.iter().filter(|s| s.item == c.item).map(|s| s.count).sum()),
         };
         n >= c.count
@@ -1368,7 +1368,7 @@ impl Game {
         }
         match who {
             Who::Player => {
-                self.world.inventory.remove(&c.item, c.count);
+                self.world.hero.inventory.remove(&c.item, c.count);
             }
             w => {
                 if let Some(i) = self.who_index(w) {

@@ -46,8 +46,8 @@ fn held(game: &Game) -> Vec<String> {
 fn hold(game: &mut Game, weapon: &str, offhand: Option<&str>) {
     use rustpg_engine::defs::EquipSlot;
     use rustpg_engine::inventory::ItemStack;
-    *game.world.equipment.slot_mut(EquipSlot::Weapon) = Some(ItemStack::new(weapon, 1));
-    *game.world.equipment.slot_mut(EquipSlot::Offhand) = offhand.map(|o| ItemStack::new(o, 1));
+    *game.world.hero.equipment.slot_mut(EquipSlot::Weapon) = Some(ItemStack::new(weapon, 1));
+    *game.world.hero.equipment.slot_mut(EquipSlot::Offhand) = offhand.map(|o| ItemStack::new(o, 1));
     frames(game, 2);
     assert!(held(game).iter().any(|h| h == weapon), "{weapon} in hand: {:?}", held(game));
 }

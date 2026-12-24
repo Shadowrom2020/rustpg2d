@@ -1125,7 +1125,7 @@ impl Game {
             }
             // The weapon itself (out of the hand meanwhile) sweeps along the arc. Item icons
             // point up-right, so they are turned by the arc's angle + 45 degrees.
-            let icon = self.world.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
+            let icon = self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| self.project.db.item(id)).map(|d| d.icon.clone());
             let painted = self.player_appearance().is_some_and(|a| self.figure_animates(&a));
             if let Some(icon) = icon.filter(|_| !painted) {
                 let at = center + vec2(a1.cos(), a1.sin()) * (r * 0.5).max(ts * 0.45);
@@ -1323,7 +1323,7 @@ impl Game {
     /// Icon and count of the ammo the equipped ranged weapon uses (None = no such weapon).
     fn hud_ammo(&self) -> Option<(Option<String>, u32)> {
         let db = &self.project.db;
-        let d = self.world.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| db.item(id))?;
+        let d = self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).and_then(|id| db.item(id))?;
         let ammo = d.weapon.as_ref()?.ranged.as_ref()?.ammo.clone();
         if ammo.is_empty() {
             return None;

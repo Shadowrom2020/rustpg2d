@@ -291,7 +291,7 @@ impl Game {
     fn holds_rope(&self, who: Who) -> bool {
         let rope = |id: &str| self.project.db.item(id).is_some_and(|d| crate::srd::equipment::ROPES.contains(&d.srd.as_str()));
         match self.who_index(who) {
-            None => self.world.inventory.slots.iter().flatten().any(|s| rope(&s.item)),
+            None => self.world.hero.inventory.slots.iter().flatten().any(|s| rope(&s.item)),
             Some(i) => self.loaded.entities[i].inventory.iter().any(|s| rope(&s.item)),
         }
     }

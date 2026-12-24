@@ -71,7 +71,7 @@ impl Game {
     fn weapon_of(&self, who: Who) -> Option<String> {
         match self.who_index(who) {
             Some(i) => self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-            None => self.world.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
+            None => self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
         }
     }
 

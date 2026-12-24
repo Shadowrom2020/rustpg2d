@@ -22,7 +22,7 @@ impl Game {
     /// The items in `who`'s bag, a stack each (the hero's inventory, a member's own bag).
     pub(super) fn bag_ids(&self, who: Who) -> Vec<String> {
         match who {
-            Who::Player => self.world.inventory.slots.iter().flatten().map(|s| s.item.clone()).collect(),
+            Who::Player => self.world.hero.inventory.slots.iter().flatten().map(|s| s.item.clone()).collect(),
             Who::Npc(_) => self.who_index(who).map_or(Vec::new(), |i| self.loaded.entities[i].inventory.iter().map(|s| s.item.clone()).collect()),
         }
     }
@@ -30,7 +30,7 @@ impl Game {
     /// How many of `item` are in `who`'s bag (not what it wears).
     pub(super) fn bag_count(&self, who: Who, item: &str) -> u32 {
         match who {
-            Who::Player => self.world.inventory.count(item),
+            Who::Player => self.world.hero.inventory.count(item),
             Who::Npc(_) => self.who_index(who).map_or(0, |i| self.loaded.entities[i].inventory.iter().filter(|s| s.item == item).map(|s| s.count).sum()),
         }
     }
@@ -91,7 +91,7 @@ impl Game {
     /// Every item `who` carries, worn first, then its bag (a stack each).
     pub(super) fn carried_all(&self, who: Who) -> Vec<String> {
         match who {
-            Who::Player => self.world.equipment.stacks().map(|s| s.item.clone()).chain(self.world.inventory.item_ids()).collect(),
+            Who::Player => self.world.hero.equipment.stacks().map(|s| s.item.clone()).chain(self.world.hero.inventory.item_ids()).collect(),
             Who::Npc(_) => self.who_index(who).map_or(Vec::new(), |i| {
                 let e = &self.loaded.entities[i];
                 e.equipment.stacks().map(|s| s.item.clone()).chain(e.inventory.iter().filter(|s| s.count > 0).map(|s| s.item.clone())).collect()
@@ -232,8 +232,8 @@ impl Game {
     /// How many slots what party member `i` carries in its bag takes (its stacks as the bag holds them).
     pub(super) fn bag_slots_used(&self, i: usize) -> usize {
         let e = &self.loaded.entities[i];
-        let mut all = Inventory::new(Self::slots_for(&self.world.inventory, &e.inventory));
-        all.set_limits(self.world.inventory.limits());
+        let mut all = Inventory::new(Self::slots_for(&self.world.hero.inventory, &e.inventory));
+        all.set_limits(self.world.hero.inventory.limits());
         for s in &e.inventory {
             all.add_stack(s.clone());
         }

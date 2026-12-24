@@ -158,7 +158,7 @@ impl super::Game {
             needs.prop(db, p);
         }
         if let Some(a) = self.player_appearance() {
-            needs.look(db, &a, &self.world.equipment);
+            needs.look(db, &a, &self.world.hero.equipment);
         }
         needs.into_list()
     }

@@ -161,7 +161,7 @@ fn a_member_unpacks_wears_a_backpack_and_uses_its_potions() {
     assert!(until(&mut game, 60, |g| field(g, "compwin").contains("small_backpack")), "the pack is unpacked in his bag: {}", field(&game, "compwin"));
     let win = field(&game, "compwin");
     assert!(!win.contains("explorers-pack") && win.contains("bedroll") && win.contains("torchx"), "what the pack held: {win}");
-    assert_eq!(game.world.inventory.count("small_backpack") + game.world.inventory.count("bedroll"), 0, "the hero got nothing: {}", fen_bag(&game));
+    assert_eq!(game.world.hero.inventory.count("small_backpack") + game.world.hero.inventory.count("bedroll"), 0, "the hero got nothing: {}", fen_bag(&game));
 
     // Enter on the backpack: worn, the bag grows by its six slots.
     let k = win.split('[').nth(1).unwrap_or_default().split(',').position(|s| s.starts_with("small_backpack")).expect("the backpack in his bag");

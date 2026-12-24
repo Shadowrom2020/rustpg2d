@@ -109,10 +109,10 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     w.hero.level = 1;
     w.player_race = race.into();
     w.levelups.clear();
-    w.equipment = Default::default();
-    let limits = w.inventory.limits();
-    w.inventory = Default::default();
-    w.inventory.set_limits(limits);
+    w.hero.equipment = Default::default();
+    let limits = w.hero.inventory.limits();
+    w.hero.inventory = Default::default();
+    w.hero.inventory.set_limits(limits);
     w.spells = class.picks["cantrips"].iter().chain(&class.picks["spells"]).cloned().collect();
     w.hero.class = Some(class);
     for s in bag() {
@@ -190,7 +190,7 @@ fn sheet(game: &Game, who: &str) -> Vec<(&'static str, String)> {
     let level = game.world.levelups.iter().filter(|p| (p.who == "player") == hero).count();
     let w = &game.world;
     let c = w.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member");
-    let mut bag: Vec<String> = if hero { w.inventory.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect() } else { entry(game, "npcs", "fen:").rsplit('|').next().unwrap_or_default().split(',').map(str::to_string).collect() };
+    let mut bag: Vec<String> = if hero { w.hero.inventory.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect() } else { entry(game, "npcs", "fen:").rsplit('|').next().unwrap_or_default().split(',').map(str::to_string).collect() };
     bag.sort();
     let (lv, xp, rolls, attuned) = if hero { (w.hero.level, w.hero.xp, &w.hero.hp_rolls, &w.hero.attuned) } else { (c.sheet.level.max(1), c.sheet.xp, &c.sheet.hp_rolls, &c.sheet.attuned) };
     vec![
@@ -444,7 +444,7 @@ fn things(game: &Game, who: &str) -> Vec<(&'static str, String)> {
         entry(game, "npcs", "fen:").strip_prefix("fen:").and_then(|e| e.split('|').next()).unwrap_or_default().split(',').filter(|e| !e.is_empty()).map(str::to_string).collect()
     };
     let ammo = |a: &Option<ItemStack>| a.as_ref().map_or("-".to_string(), |s| format!("{}x{}", s.item, s.count));
-    let (gear, stacks): (&rustpg_engine::state::Equipment, Vec<&ItemStack>) = if hero { (&w.equipment, w.inventory.slots.iter().flatten().collect()) } else {
+    let (gear, stacks): (&rustpg_engine::state::Equipment, Vec<&ItemStack>) = if hero { (&w.hero.equipment, w.hero.inventory.slots.iter().flatten().collect()) } else {
         let n = w.npc_items.values().flat_map(|m| m.values()).next().expect("Fenwick's things");
         (&n.equipment, n.inventory.iter().collect())
     };
@@ -473,7 +473,7 @@ fn click(game: &mut Game, pos: rustpg_engine::gfx::prelude::Vec2, b: rustpg_engi
 /// Where `item` lies in the open window's pane `side` ("player", "bag").
 fn slot_of(game: &Game, side: &str, item: &str) -> usize {
     if side == "player" {
-        return game.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)).unwrap_or_else(|| panic!("no {item} in the hero's bag"));
+        return game.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)).unwrap_or_else(|| panic!("no {item} in the hero's bag"));
     }
     let win = field(game, "compwin");
     let list = win.split('[').nth(1).unwrap_or_default().split(']').next().unwrap_or_default().to_string();

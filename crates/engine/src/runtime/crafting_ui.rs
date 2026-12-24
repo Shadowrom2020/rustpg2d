@@ -113,7 +113,7 @@ impl Game {
         let i = self.crafter_index()?;
         let e = &self.loaded.entities[i];
         let proficiencies = self.who_block(super::turns::Who::Npc(e.uid)).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
-        let view = crate::state::WorldState { inventory: self.member_bag(i), equipment: e.equipment.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
+        let view = crate::state::WorldState { hero: crate::character::CharacterState { inventory: self.member_bag(i), equipment: e.equipment.clone(), ..Default::default() }, proficiencies, coins: self.world.coins.clone(), ..Default::default() };
         Some((i, view))
     }
 
@@ -142,8 +142,8 @@ impl Game {
         }
         view.give_item(&result, count);
         let e = &mut self.loaded.entities[i];
-        e.equipment = view.equipment.clone();
-        self.set_member_bag(i, &view.inventory);
+        e.equipment = view.hero.equipment.clone();
+        self.set_member_bag(i, &view.hero.inventory);
         super::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
         self.persist_npc_items(i);
         Some(result)

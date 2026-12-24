@@ -258,7 +258,6 @@ pub struct WorldState {
     pub version: u32,
     pub flags: BTreeSet<String>,
     pub vars: BTreeMap<String, i64>,
-    pub inventory: Inventory,
     /// map name -> entity uid -> state
     pub entities: BTreeMap<String, BTreeMap<u32, EntityState>>,
     /// Keys of `once` triggers that already fired.
@@ -269,8 +268,6 @@ pub struct WorldState {
     /// `None` until the game starts (then set to the player's max HP).
     #[serde(default)]
     pub player_hp: Option<i32>,
-    #[serde(default)]
-    pub equipment: Equipment,
     /// Seconds since the Unix epoch when this was saved.
     #[serde(default)]
     pub saved_at: u64,
@@ -1212,7 +1209,7 @@ impl WorldState {
 
     /// The hero's money in copper pieces: the purse (and coins in the bag not banked yet).
     pub fn money_cp(&self) -> u32 {
-        self.money + self.coins.iter().map(|(id, w)| self.inventory.count(id) * w).sum::<u32>()
+        self.money + self.coins.iter().map(|(id, w)| self.hero.inventory.count(id) * w).sum::<u32>()
     }
 
     /// Adds `cp` to the purse; returns what was lost (nothing: the purse has no limit).
@@ -1240,7 +1237,7 @@ impl WorldState {
     /// over, an old save's); returns the cp added.
     pub fn bank_coins(&mut self) -> u32 {
         let mut added = 0;
-        for slot in self.inventory.slots.iter_mut() {
+        for slot in self.hero.inventory.slots.iter_mut() {
             let Some(s) = slot.as_ref() else { continue };
             let Some(w) = self.coins.iter().find(|k| k.0 == s.item && k.1 > 0).map(|k| k.1) else { continue };
             added += s.count * w;
@@ -1657,7 +1654,7 @@ impl WorldState {
                 out.push_str(&self.leader_shown());
             } else if let Some(item) = inner.strip_prefix("item:") {
                 // {item:coin}: how many the player has.
-                out.push_str(&self.inventory.count(item.trim()).to_string());
+                out.push_str(&self.hero.inventory.count(item.trim()).to_string());
             } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::hints::key_text) {
                 // {key:confirm}: the key ("E") for it.
                 out.push_str(&key);
@@ -1834,19 +1831,19 @@ impl WorldState {
         if let Some(w) = self.coin_worth(item) {
             return self.money_cp() / w;
         }
-        self.inventory.count(item) + self.equipment.count(item)
+        self.hero.inventory.count(item) + self.hero.equipment.count(item)
     }
     /// The hero's first stack of `item`: worn first, then the bag.
     pub fn stack_of(&self, item: &str) -> Option<&ItemStack> {
-        self.equipment.stacks().find(|s| s.item == item).or_else(|| self.inventory.slots.iter().flatten().find(|s| s.item == item))
+        self.hero.equipment.stacks().find(|s| s.item == item).or_else(|| self.hero.inventory.slots.iter().flatten().find(|s| s.item == item))
     }
 
     /// [`WorldState::stack_of`], to change it.
     pub fn stack_of_mut(&mut self, item: &str) -> Option<&mut ItemStack> {
-        if self.equipment.stacks().any(|s| s.item == item) {
-            return self.equipment.stacks_mut().find(|s| s.item == item);
+        if self.hero.equipment.stacks().any(|s| s.item == item) {
+            return self.hero.equipment.stacks_mut().find(|s| s.item == item);
         }
-        self.inventory.slots.iter_mut().flatten().find(|s| s.item == item)
+        self.hero.inventory.slots.iter_mut().flatten().find(|s| s.item == item)
     }
 
     /// Adds items to the player's inventory (coins: to the purse); returns how many did not fit.
@@ -1855,7 +1852,7 @@ impl WorldState {
             self.give_cp(count * w);
             return 0;
         }
-        self.inventory.add(item, count)
+        self.hero.inventory.add(item, count)
     }
     /// Removes up to `count` items; returns how many were removed (coins: paid from the purse,
     /// as many as it holds).
@@ -1867,12 +1864,12 @@ impl WorldState {
             self.money -= n * w;
             return n;
         }
-        let mut taken = self.inventory.remove(item, count);
+        let mut taken = self.hero.inventory.remove(item, count);
         for slot in EquipSlot::ALL {
             if taken == count {
                 break;
             }
-            let s = self.equipment.slot_mut(slot);
+            let s = self.hero.equipment.slot_mut(slot);
             if let Some(st) = s.as_mut().filter(|st| st.item == item) {
                 let n = (count - taken).min(st.count);
                 st.count -= n;
@@ -2164,13 +2161,13 @@ mod tests {
     fn equipment_counts_and_takes() {
         let mut w = WorldState::default();
         w.give_item("sword", 1);
-        w.equipment.weapon = Some(ItemStack::new("sword", 1));
+        w.hero.equipment.weapon = Some(ItemStack::new("sword", 1));
         assert_eq!(w.item_count("sword"), 2);
         assert_eq!(w.take_item("sword", 2), 2);
-        assert!(w.equipment.weapon.is_none() && w.inventory.is_empty());
+        assert!(w.hero.equipment.weapon.is_none() && w.hero.inventory.is_empty());
         // A save without `equipment` loads with nothing equipped.
         let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
-        assert!(old.equipment.weapon.is_none() && old.inventory.count("bow") == 1);
+        assert!(old.hero.equipment.weapon.is_none() && old.hero.inventory.count("bow") == 1);
         // Saves without experience and levels start at level 1 without XP.
         assert_eq!((old.hero.xp, old.player_level()), (0, 1));
         assert!(old.hero.effects.is_empty() && old.bestiary.is_empty() && old.dialog_log.is_empty());
@@ -2237,7 +2234,7 @@ mod tests {
         w.give_item("coin", 1);
         w.give_item("sp", 12);
         w.give_item("cp", 5);
-        assert_eq!((w.money_cp(), w.money, w.inventory.used_slots()), (225, 225, 0));
+        assert_eq!((w.money_cp(), w.money, w.hero.inventory.used_slots()), (225, 225, 0));
         assert!(!w.pay_cp(300), "short: nothing taken");
         assert_eq!(w.money_cp(), 225);
         assert!(w.pay_cp(200));
@@ -2249,10 +2246,10 @@ mod tests {
         assert_eq!(w.money_cp(), 725);
         assert_eq!(w.take_item("pp", 1), 0, "the purse can't pay a platinum piece");
         // Coins that reached the bag another way (a pile picked up, an old save) are banked.
-        w.inventory.add("sp", 7);
-        w.inventory.add("rope", 1);
+        w.hero.inventory.add("sp", 7);
+        w.hero.inventory.add("rope", 1);
         assert_eq!(w.bank_coins(), 70);
-        assert_eq!((w.money, w.inventory.count("sp"), w.inventory.count("rope")), (795, 0, 1));
+        assert_eq!((w.money, w.hero.inventory.count("sp"), w.hero.inventory.count("rope")), (795, 0, 1));
     }
 
     #[test]
@@ -2261,7 +2258,7 @@ mod tests {
         w.give_item("coin", 3);
         assert_eq!(w.take_item("coin", 5), 3);
         assert_eq!(w.item_count("coin"), 0);
-        assert!(w.inventory.is_empty());
+        assert!(w.hero.inventory.is_empty());
         w.set_flag("a", true);
         w.set_var("x", -4);
         w.set_entity_state(

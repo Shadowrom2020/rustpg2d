@@ -180,7 +180,7 @@ impl Game {
             return false;
         }
         let right = match who {
-            Who::Player => self.world.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
+            Who::Player => self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
             Who::Npc(_) => self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string)),
         };
         right.into_iter().chain(self.offhand_item(who)).any(|id| self.mastery_for(who, &id) == Some(Mastery::Nick))

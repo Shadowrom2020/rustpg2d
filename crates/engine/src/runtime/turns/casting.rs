@@ -1139,7 +1139,7 @@ impl Game {
             Who::Player => self.world.abilities.modifier(Ability::Dex),
             w => self.who_block(w).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
         };
-        let unarmored = who != Who::Player || self.world.equipment.item(crate::defs::EquipSlot::Body).is_none();
+        let unarmored = who != Who::Player || self.world.hero.equipment.item(crate::defs::EquipSlot::Body).is_none();
         let mut out = ac;
         for b in conditions::buffs(self.who_conditions(who)) {
             match b {

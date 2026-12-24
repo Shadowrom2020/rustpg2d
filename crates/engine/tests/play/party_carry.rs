@@ -161,7 +161,7 @@ fn each_member_carries_for_themselves() {
     assert_eq!(compwin(&game), "kit[]>lin[anvilx2]", "the anvil went to Lin: {}", game.status());
     assert_eq!((load(&game, "kit"), load(&game, "lin")), ("0/150".to_string(), "200/150:dragging".to_string()), "{}", game.status());
     assert_eq!(field(&game, "load"), hero, "nothing went through the hero's bag");
-    assert!(game.world.inventory.slots.iter().all(|s| s.is_none()), "the hero's bag stays empty");
+    assert!(game.world.hero.inventory.slots.iter().all(|s| s.is_none()), "the hero's bag stays empty");
     // Back: one from Lin's bag (right-hand panel) to Kit by a right-click (one item), then Lin's again.
     let slot = game.slot_screen_pos("player", 0).expect("Lin's first slot on the right");
     let b = MouseButton::Right;

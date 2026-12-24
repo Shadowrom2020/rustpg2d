@@ -11,7 +11,7 @@ impl Game {
     pub(super) fn carried_weight(&self) -> f32 {
         let db = &self.project.db;
         let weigh = |s: &crate::inventory::ItemStack| db.item(&s.item).map_or(0.0, |d| d.weight * s.count as f32);
-        self.world.inventory.slots.iter().flatten().map(weigh).sum::<f32>() + self.world.equipment.stacks().map(weigh).sum::<f32>()
+        self.world.hero.inventory.slots.iter().flatten().map(weigh).sum::<f32>() + self.world.hero.equipment.stacks().map(weigh).sum::<f32>()
     }
 
     /// The hero's load now (worked out once a frame by [`Game::refresh_load`]).

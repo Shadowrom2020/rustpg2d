@@ -603,7 +603,7 @@ impl Game {
                         }
                         return;
                     }
-                    let left = self.world.inventory.add_stack(stack);
+                    let left = self.world.hero.inventory.add_stack(stack);
                     if left == count {
                         self.ui.toast("Inventory full".into());
                         return;

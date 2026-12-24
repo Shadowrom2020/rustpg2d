@@ -310,7 +310,7 @@ impl Game {
                 let member_bag = self.trader_index().map(|i| self.loaded.entities[i].inventory.clone()).unwrap_or_default();
                 let bag: Vec<&crate::inventory::ItemStack> = match self.trader_index() {
                     Some(_) => member_bag.iter().filter(|s| s.count > 0).collect(),
-                    None => self.world.inventory.slots.iter().flatten().collect(),
+                    None => self.world.hero.inventory.slots.iter().flatten().collect(),
                 };
                 for s in bag {
                     // (The money itself isn't for sale: the currency, any coin in a purse shop.)

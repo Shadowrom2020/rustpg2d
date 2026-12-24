@@ -123,7 +123,7 @@ fn hp(game: &Game, name: &str) -> Option<i32> {
 }
 
 fn diamonds(game: &Game) -> u32 {
-    game.world.inventory.count("diamond")
+    game.world.hero.inventory.count("diamond")
 }
 
 fn click(game: &mut Game, pos: Vec2, b: MouseButton) {
@@ -223,7 +223,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     frames(&mut game, 3);
     assert_eq!(field(&game, "corpses"), "-", "the body was taken: the corpse is gone");
     assert_eq!(field(&game, "dead"), "kit:carried>player");
-    let body = game.world.inventory.slots.iter().flatten().find(|s| s.item.starts_with("body:")).expect("the body in the hero's bag").item.clone();
+    let body = game.world.hero.inventory.slots.iter().flatten().find(|s| s.item.starts_with("body:")).expect("the body in the hero's bag").item.clone();
     // (Named as players read the member, not by its script name `kit`, with the engine's own icon.)
     let def = game.project.db.item(&body).expect("the body's item");
     assert_eq!((def.name.as_str(), def.icon.as_str()), ("Kit's body", rustpg_engine::icons::BODY_ICON), "the body's item");
@@ -234,7 +234,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     let lin_before = pounds(&load_of(&game, "lin"));
     game.console_command(r#"open_companion("lin")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("lin")), "Lin's window: {}", game.status());
-    let k = game.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
+    let k = game.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
     let slot = game.slot_screen_pos("player", k).expect("the body in the hero's panel");
     click(&mut game, slot, MouseButton::Left);
     inject(&[KeyCode::Escape], &[KeyCode::Escape]);
@@ -277,7 +277,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     frames(&mut game, 1);
     inject(&[], &[]);
     frames(&mut game, 3);
-    let k = game.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
+    let k = game.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
     let from = game.slot_screen_pos("player", k).expect("the body's slot in the hero's bag");
     let to = vec2(8.0, screen_height() / 2.0);
     let l = MouseButton::Left;
@@ -375,7 +375,7 @@ fn true_resurrection_needs_no_body() {
     press(&mut game, KeyCode::E);
     assert!(until(&mut game, 120, |g| g.world.companions.iter().any(|c| c.name == "lin")), "Lin is back: {}", game.status());
     assert_eq!((field(&game, "party"), field(&game, "dead")), ("2/4".to_string(), "kit:gone".to_string()), "{}", game.status());
-    assert_eq!(game.world.inventory.count("flawless-diamond"), 0, "the diamond used up");
+    assert_eq!(game.world.hero.inventory.count("flawless-diamond"), 0, "the diamond used up");
     let lin = hp(&game, "lin").expect("Lin is a member");
     assert_eq!(lin, 12, "with all its hit points");
 }

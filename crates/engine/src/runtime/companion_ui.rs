@@ -161,8 +161,8 @@ impl Game {
     pub(super) fn member_bag(&self, i: usize) -> Inventory {
         let e = &self.loaded.entities[i];
         // (Its size, or more when it carries more than that: nothing is lost.)
-        let mut bag = Inventory::new(self.bag_size(i).max(Self::slots_for(&self.world.inventory, &e.inventory)));
-        bag.set_limits(self.world.inventory.limits());
+        let mut bag = Inventory::new(self.bag_size(i).max(Self::slots_for(&self.world.hero.inventory, &e.inventory)));
+        bag.set_limits(self.world.hero.inventory.limits());
         for s in &e.inventory {
             bag.add(&s.item, s.count);
         }
@@ -179,7 +179,7 @@ impl Game {
     fn right_inv(&self) -> Option<&Inventory> {
         Some(match &self.comp_win.as_ref()?.other {
             Some(o) => &o.bag,
-            None => &self.world.inventory,
+            None => &self.world.hero.inventory,
         })
     }
 
@@ -303,7 +303,7 @@ impl Game {
         }
         let Some(w) = self.comp_win.as_mut() else { return };
         let right_full = if w.other.is_some() { "Their bag is full" } else { "Inventory full" };
-        let (bag, right) = sides(w, &mut self.world.inventory);
+        let (bag, right) = sides(w, &mut self.world.hero.inventory);
         let (src, dst) = if from == Pane::Bag { (bag, right) } else { (right, bag) };
         let had = src.slots.get(k).is_some_and(|s| s.is_some());
         let moved = Inventory::transfer(src, k, dst, count);
@@ -328,7 +328,7 @@ impl Game {
     /// as the hero's inventory does (`Game::keeping_room`).
     fn comp_keeping_room(&mut self, i: usize, change: impl FnOnce(&mut Self)) {
         let before_back = self.loaded.entities[i].equipment.item(EquipSlot::Back).map(str::to_string);
-        let snap = (self.comp_win.as_ref().map(|w| (w.bag.clone(), w.other.as_ref().map(|o| o.bag.clone()))), self.world.inventory.clone(), self.loaded.entities[i].equipment.clone());
+        let snap = (self.comp_win.as_ref().map(|w| (w.bag.clone(), w.other.as_ref().map(|o| o.bag.clone()))), self.world.hero.inventory.clone(), self.loaded.entities[i].equipment.clone());
         change(self);
         let Some(i) = self.comp_index() else { return };
         if self.loaded.entities[i].equipment.item(EquipSlot::Back).map(str::to_string) == before_back {
@@ -345,7 +345,7 @@ impl Game {
                         o.bag = ob;
                     }
                 }
-                self.world.inventory = snap.1;
+                self.world.hero.inventory = snap.1;
                 self.loaded.entities[i].equipment = snap.2;
                 self.ui.toast(crate::lang::tr_ui(super::member_use::MAKE_ROOM).into_owned());
             }
@@ -398,7 +398,7 @@ impl Game {
         }
         let taken = match pane {
             Pane::Bag => w.bag.take_from_slot(k, count),
-            Pane::Player => sides(w, &mut self.world.inventory).1.take_from_slot(k, count),
+            Pane::Player => sides(w, &mut self.world.hero.inventory).1.take_from_slot(k, count),
             Pane::Gear => None,
         };
         let Some(one) = taken else { return };
@@ -415,7 +415,7 @@ impl Game {
             let w = self.comp_win.as_mut().expect("open");
             let left = w.bag.add(&old.item, old.count);
             if left > 0 {
-                let back = self.world.inventory.add(&old.item, left);
+                let back = self.world.hero.inventory.add(&old.item, left);
                 if back > 0 {
                     // Nowhere to put it: on the ground at the player's feet.
                     let p = self.player.pos;
@@ -445,7 +445,7 @@ impl Game {
         }
         let w = self.comp_win.as_mut().expect("open");
         let right_full = if w.other.is_some() { "Their bag is full" } else { "Inventory full" };
-        let (bag, right) = sides(w, &mut self.world.inventory);
+        let (bag, right) = sides(w, &mut self.world.hero.inventory);
         let dst = if to == Pane::Player { right } else { bag };
         let fits = match at {
             Some(j) if dst.slots.get(j).is_some_and(|s| s.is_none()) => {
@@ -563,13 +563,13 @@ impl Game {
             (Pane::Gear, Pane::Bag | Pane::Player) => self.comp_unequip(from.1, to.0, Some(to.1)),
             (Pane::Gear, Pane::Gear) => {}
             (a, b) if a == b => {
-                let (bag, right) = sides(self.comp_win.as_mut().expect("open"), &mut self.world.inventory);
+                let (bag, right) = sides(self.comp_win.as_mut().expect("open"), &mut self.world.hero.inventory);
                 let inv = if a == Pane::Bag { bag } else { right };
                 inv.move_slot(from.1, to.1);
                 self.store_bag(i);
             }
             (a, _) => {
-                let (bag, right) = sides(self.comp_win.as_mut().expect("open"), &mut self.world.inventory);
+                let (bag, right) = sides(self.comp_win.as_mut().expect("open"), &mut self.world.hero.inventory);
                 let (src, dst) = if a == Pane::Bag { (bag, right) } else { (right, bag) };
                 Inventory::transfer_to_slot(src, from.1, dst, to.1);
                 self.store_bag(i);
@@ -579,7 +579,7 @@ impl Game {
 
     fn comp_layout(&self) -> Layout {
         let (sw, sh) = (screen_width(), screen_height());
-        let cap = self.right_inv().map_or(self.world.inventory.capacity(), |inv| inv.capacity());
+        let cap = self.right_inv().map_or(self.world.hero.inventory.capacity(), |inv| inv.capacity());
         let bag_n = self.comp_win.as_ref().map_or(self.project.config.inventory_size as usize, |w| w.bag.capacity());
         let (_, bag_size) = slot_grid(Vec2::ZERO, bag_n, bag_cols(bag_n));
         let (_, player_size) = slot_grid(Vec2::ZERO, cap, PLAYER_COLS);
@@ -819,10 +819,10 @@ impl Game {
             None => name.clone(),
         };
         let other = self.other_index();
-        let right = self.right_inv().unwrap_or(&self.world.inventory);
+        let right = self.right_inv().unwrap_or(&self.world.hero.inventory);
         let right_title = match other {
             Some(j) => crate::lang::tr_ui(&format!("{}'s bag", self.display_name(j))).into_owned(),
-            None => crate::lang::tr_ui(&format!("Inventory  {}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity())).into_owned(),
+            None => crate::lang::tr_ui(&format!("Inventory  {}/{}", self.world.hero.inventory.used_slots(), self.world.hero.inventory.capacity())).into_owned(),
         };
         let titles = [who, format!("{}  {}/{}", crate::lang::tr_ui(&format!("{name}'s bag")), w.bag.used_slots(), self.bag_size(i)), right_title];
         for (k, (p, t)) in l.panels.iter().zip(&titles).enumerate() {

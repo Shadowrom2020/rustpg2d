@@ -141,7 +141,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let (key, id) = (d.key(), crate::state::body_item(&d.key()));
         let lying = c.world.corpses.get(&c.world.current_map).is_some_and(|l| l.iter().any(|k| k.member == key));
         let members = c.world.companions.iter().any(|m| c.world.npc_items.get(&m.map).and_then(|l| l.get(&m.uid)).is_some_and(|n| n.inventory.iter().any(|s| s.item == id)));
-        lying || c.world.inventory.count(&id) > 0 || members
+        lying || c.world.hero.inventory.count(&id) > 0 || members
     }));
     // Orders: order("guard", "defend" | "attack" | "passive" | "stay" | "follow"), "all" = every companion.
     engine.register_fn("order", with!(ctx, |c, t: &str, o: &str| c.actions.push(Action::CompanionOrder { target: t.into(), order: o.into() })));

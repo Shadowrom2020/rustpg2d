@@ -77,7 +77,7 @@ impl Game {
             return self.offhand_item(who);
         }
         match who {
-            Who::Player => self.world.equipment.item(EquipSlot::Weapon).map(str::to_string),
+            Who::Player => self.world.hero.equipment.item(EquipSlot::Weapon).map(str::to_string),
             Who::Npc(_) => {
                 let held = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(EquipSlot::Weapon)).filter(|id| self.project.db.item(id).is_some_and(|d| item_for_attack(d, &spec.name) || spec.name.is_empty()));
                 held.map(str::to_string).or_else(|| self.project.db.items.iter().find(|d| item_for_attack(d, &spec.name)).map(|d| d.id.clone()))
@@ -101,7 +101,7 @@ impl Game {
             Who::Player => {
                 if let Some(id) = &item {
                     release(self, id);
-                    let slot = self.world.equipment.slot_mut(hand);
+                    let slot = self.world.hero.equipment.slot_mut(hand);
                     match slot {
                         Some(s) if s.count > 1 => s.count -= 1,
                         _ => *slot = None,
@@ -192,8 +192,8 @@ impl Game {
         let hand = if th.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         match who {
             Who::Player => {
-                if self.world.equipment.item(hand).is_none() {
-                    *self.world.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
+                if self.world.hero.equipment.item(hand).is_none() {
+                    *self.world.hero.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
                 } else {
                     self.world.give_item(&item, 1);
                 }
@@ -254,7 +254,7 @@ impl Game {
             let spent = self.world.dropped_spent(&self.loaded.map.name, self.loaded.entities[i].uid);
             let stack = crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&item, count) };
             let left = match who {
-                Who::Player => self.world.inventory.add_stack(stack),
+                Who::Player => self.world.hero.inventory.add_stack(stack),
                 Who::Npc(_) => match self.who_index(who) {
                     Some(j) => {
                         self.loaded.entities[j].inventory.push(stack);

@@ -63,7 +63,7 @@ impl Game {
 
     fn equipment_of(&self, who: Who) -> Option<&crate::state::Equipment> {
         match who {
-            Who::Player => Some(&self.world.equipment),
+            Who::Player => Some(&self.world.hero.equipment),
             Who::Npc(_) => self.who_index(who).map(|i| &self.loaded.entities[i].equipment),
         }
     }
@@ -141,7 +141,7 @@ impl Game {
         self.check_dawn();
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        for s in self.world.equipment.stacks() {
+        for s in self.world.hero.equipment.stacks() {
             s.item.hash(&mut h);
         }
         self.world.hero.attuned.hash(&mut h);
@@ -259,7 +259,7 @@ impl Game {
         }
         match who {
             Who::Player => {
-                for (k, s) in self.world.inventory.slots.iter().enumerate() {
+                for (k, s) in self.world.hero.inventory.slots.iter().enumerate() {
                     if let Some(s) = s.as_ref().filter(|s| s.item == item) {
                         out.push((StackAt::Bag(k), left(s)));
                     }
@@ -286,8 +286,8 @@ impl Game {
 
     fn stack_mut(&mut self, who: Who, at: StackAt) -> Option<&mut ItemStack> {
         match (who, at) {
-            (Who::Player, StackAt::Equip(s)) => self.world.equipment.slot_mut(s).as_mut(),
-            (Who::Player, StackAt::Bag(k)) => self.world.inventory.slots.get_mut(k)?.as_mut(),
+            (Who::Player, StackAt::Equip(s)) => self.world.hero.equipment.slot_mut(s).as_mut(),
+            (Who::Player, StackAt::Bag(k)) => self.world.hero.inventory.slots.get_mut(k)?.as_mut(),
             (Who::Npc(_), at) => {
                 let i = self.who_index(who)?;
                 let e = &mut self.loaded.entities[i];
@@ -326,9 +326,9 @@ impl Game {
 
     fn destroy_stack(&mut self, who: Who, at: StackAt) {
         match (who, at) {
-            (Who::Player, StackAt::Equip(s)) => *self.world.equipment.slot_mut(s) = None,
+            (Who::Player, StackAt::Equip(s)) => *self.world.hero.equipment.slot_mut(s) = None,
             (Who::Player, StackAt::Bag(k)) => {
-                self.world.inventory.take_from_slot(k, Some(1));
+                self.world.hero.inventory.take_from_slot(k, Some(1));
             }
             (Who::Npc(_), at) => {
                 let Some(i) = self.who_index(who) else { return };
@@ -368,10 +368,10 @@ impl Game {
                 s.spent = m.recharged(s.spent, |dice| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0) as u32).unwrap_or(0));
             }
         };
-        for s in self.world.equipment.stacks_mut() {
+        for s in self.world.hero.equipment.stacks_mut() {
             regain(s);
         }
-        for s in self.world.inventory.slots.iter_mut().flatten() {
+        for s in self.world.hero.inventory.slots.iter_mut().flatten() {
             regain(s);
         }
         let members: Vec<usize> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].companion.is_some()).collect();
@@ -454,7 +454,7 @@ impl Game {
             ids.extend(EquipSlot::ALL.iter().filter_map(|s| eq.item(*s).map(str::to_string)));
         }
         match who {
-            Who::Player => ids.extend(self.world.inventory.item_ids()),
+            Who::Player => ids.extend(self.world.hero.inventory.item_ids()),
             Who::Npc(_) => ids.extend(self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().map(|s| s.item.clone()).collect::<Vec<_>>()).unwrap_or_default()),
         }
         let mut seen = Vec::new();
@@ -671,7 +671,7 @@ impl Game {
 
     /// `charges=` for status: item:left/max of the hero's charged items.
     pub(super) fn charges_status(&self) -> String {
-        let mut ids: Vec<String> = self.world.equipment.stacks().map(|s| s.item.clone()).chain(self.world.inventory.item_ids()).collect();
+        let mut ids: Vec<String> = self.world.hero.equipment.stacks().map(|s| s.item.clone()).chain(self.world.hero.inventory.item_ids()).collect();
         ids.dedup();
         let mut seen = Vec::new();
         let v: Vec<String> = ids

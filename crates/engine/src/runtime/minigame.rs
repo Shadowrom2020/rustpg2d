@@ -258,7 +258,7 @@ impl Game {
                 // drawing shows them.)
                 let v = self.view();
                 let (feet, u) = (me.pos, v.upright_scale());
-                let hand = if f.by.is_none() && self.world.equipment.tool.is_some() {
+                let hand = if f.by.is_none() && self.world.hero.equipment.tool.is_some() {
                     self.seen_on_screen(feet) + (self.rod_tip() - feet) * u
                 } else {
                     self.above(feet, ts * 0.8) + crate::render::iso::lay(dir * ts * 0.3) * u
@@ -337,10 +337,10 @@ impl Game {
             self.start_fishing(zone, bobber);
             return;
         }
-        if !rod.is_empty() && self.world.equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
+        if !rod.is_empty() && self.world.hero.equipment.item(EquipSlot::Tool) != Some(rod.as_str()) {
             let name = self.item_name(&rod);
             // In the bag: it goes into the Tool slot (what was there goes into the bag).
-            if self.world.inventory.count(&rod) == 0 {
+            if self.world.hero.inventory.count(&rod) == 0 {
                 self.ui.toast(format!("You need a {name} to fish here."));
                 return;
             }
@@ -386,7 +386,7 @@ impl Game {
             return Some(s.item.clone());
         }
         let fishing = matches!(self.minigame.as_ref().map(|m| &m.game), Some(Kind::Fishing(_)));
-        fishing.then(|| self.world.equipment.tool.as_ref().map(|t| t.item.clone())).flatten()
+        fishing.then(|| self.world.hero.equipment.tool.as_ref().map(|t| t.item.clone())).flatten()
     }
 
     /// Where the fishing line leaves the rod (world pixels): about the tip of a rod held in the

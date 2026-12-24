@@ -297,14 +297,14 @@ impl Game {
     /// Size of the Character tab's contents: character sheet + inventory grid, and the details
     /// line below.
     pub(super) fn character_content_size(&self) -> Vec2 {
-        let g = grid_size(self.world.inventory.capacity(), 6);
+        let g = grid_size(self.world.hero.inventory.capacity(), 6);
         vec2(SHEET_W + 24.0 + g.x, g.y.max(SHEET_H) + 6.0 + self.char_detail_h())
     }
 
     /// The details panel's height in the character window: the usual one, with up to four more
     /// lines for an item's description when the screen has room for a taller window.
     fn char_detail_h(&self) -> f32 {
-        let g = grid_size(self.world.inventory.capacity(), 6);
+        let g = grid_size(self.world.hero.inventory.capacity(), 6);
         let usual = super::ui::detail_h();
         let window = g.y.max(SHEET_H) + 6.0 + usual + 2.0 * super::charwin::MARGIN;
         let free = screen_height() - super::charwin::AROUND - window;
@@ -326,7 +326,7 @@ impl Game {
     /// The contents of a container entity on the current map (created from its spec on first use).
     pub(super) fn container_inv(&mut self, uid: u32) -> Option<&mut Inventory> {
         let map = self.loaded.map.name.clone();
-        let limits = self.world.inventory.limits();
+        let limits = self.world.hero.inventory.limits();
         if self.world.containers.get(&map).is_none_or(|m| !m.contains_key(&uid)) {
             let e = self.loaded.map.entity(uid)?;
             let spec = self.project.db.container_of(e)?;
@@ -367,8 +367,8 @@ impl Game {
 
     fn layout(&self) -> Layout {
         let (sw, sh) = (screen_width(), screen_height());
-        let cap = self.world.inventory.capacity();
-        let player_title = format!("Inventory  {}/{}", self.world.inventory.used_slots(), cap);
+        let cap = self.world.hero.inventory.capacity();
+        let player_title = format!("Inventory  {}/{}", self.world.hero.inventory.used_slots(), cap);
         let cols = 6;
         let mut grids = Vec::new();
         let mut take_all = None;
@@ -470,7 +470,7 @@ impl Game {
 
     fn inv_of(&mut self, side: Side) -> Option<&mut Inventory> {
         match side {
-            Side::Player => Some(&mut self.world.inventory),
+            Side::Player => Some(&mut self.world.hero.inventory),
             Side::Container => {
                 let uid = self.inv.loot?;
                 self.container_inv(uid)
@@ -486,9 +486,9 @@ impl Game {
     /// The stack shown in a slot of any panel.
     fn slot_stack(&self, side: Side, i: usize) -> Option<ItemStack> {
         match side {
-            Side::Player => self.world.inventory.slots.get(i).cloned().flatten(),
+            Side::Player => self.world.hero.inventory.slots.get(i).cloned().flatten(),
             Side::Container => self.inv.loot.and_then(|u| self.world.containers.get(&self.loaded.map.name)?.get(&u)?.slots.get(i).cloned().flatten()),
-            Side::Equip => EQUIP_SLOTS.get(i).and_then(|s| self.world.equipment.get(*s).cloned()),
+            Side::Equip => EQUIP_SLOTS.get(i).and_then(|s| self.world.hero.equipment.get(*s).cloned()),
         }
     }
 
@@ -500,8 +500,8 @@ impl Game {
         let w = &mut self.world;
         let Some(chest) = w.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) else { return 0 };
         let (src, dst) = match from {
-            Side::Container => (chest, &mut w.inventory),
-            Side::Player => (&mut w.inventory, chest),
+            Side::Container => (chest, &mut w.hero.inventory),
+            Side::Player => (&mut w.hero.inventory, chest),
             Side::Equip => return 0,
         };
         let had = src.slots.get(i).cloned().flatten();
@@ -530,7 +530,7 @@ impl Game {
             if chest.slots[i].as_ref().is_none_or(|s| crate::state::body_of(&s.item).is_some()) {
                 continue;
             }
-            let m = Inventory::transfer(chest, i, &mut w.inventory, None);
+            let m = Inventory::transfer(chest, i, &mut w.hero.inventory, None);
             blocked |= chest.slots[i].is_some();
             moved += m;
         }
@@ -580,8 +580,8 @@ impl Game {
         let w = &mut self.world;
         let Some(chest) = w.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) else { return };
         match from.0 {
-            Side::Container => Inventory::transfer_to_slot(chest, from.1, &mut w.inventory, to.1),
-            Side::Player => Inventory::transfer_to_slot(&mut w.inventory, from.1, chest, to.1),
+            Side::Container => Inventory::transfer_to_slot(chest, from.1, &mut w.hero.inventory, to.1),
+            Side::Player => Inventory::transfer_to_slot(&mut w.hero.inventory, from.1, chest, to.1),
             Side::Equip => false,
         };
     }
@@ -711,7 +711,7 @@ impl Game {
                         // the inventory.
                         if right && col == last_worn {
                             let cols = cols_of(&layout, Side::Player);
-                            let cap = self.world.inventory.capacity().max(1);
+                            let cap = self.world.hero.inventory.capacity().max(1);
                             self.inv.sel = Some((Side::Player, (3 * cols).min(cap - 1)));
                             return (true, true);
                         } else if right {
@@ -725,7 +725,7 @@ impl Game {
                         }
                     } else if right && col == 1 {
                         let cols = cols_of(&layout, Side::Player);
-                        let cap = self.world.inventory.capacity().max(1);
+                        let cap = self.world.hero.inventory.capacity().max(1);
                         self.inv.sel = Some((Side::Player, (row * cols).min(cap - 1)));
                         return (true, true);
                     } else if right {
@@ -863,7 +863,7 @@ impl Game {
                 continue;
             }
             let inv = match g.side {
-                Side::Player => Some(&self.world.inventory),
+                Side::Player => Some(&self.world.hero.inventory),
                 Side::Container => self.inv.loot.and_then(|u| self.world.containers.get(&self.loaded.map.name)?.get(&u)),
                 Side::Equip => None,
             };
@@ -941,7 +941,7 @@ impl Game {
                 draw_rectangle_lines(r.x, r.y, r.w, r.h, if selected { 3.0 } else { 1.5 }, if selected { skin::highlight() } else { skin::line(0.6) });
             }
             let slot = EQUIP_SLOTS[k];
-            let item = self.world.equipment.get(slot).and_then(|s| self.project.db.item(&s.item));
+            let item = self.world.hero.equipment.get(slot).and_then(|s| self.project.db.item(&s.item));
             if let Some(d) = item {
                 let tint = if dragging == Some(key) { Color::new(1.0, 1.0, 1.0, 0.3) } else { WHITE };
                 let icon = Rect::new(r.x + (r.w - 32.0) / 2.0, r.y + (r.h - 32.0) / 2.0, 32.0, 32.0);
@@ -951,14 +951,14 @@ impl Game {
                     draw_circle(r.x + r.w - 6.0, r.y + 6.0, 3.5, skin::highlight());
                 }
                 // A stack (ammunition): its count.
-                if let Some(n) = self.world.equipment.get(slot).map(|s| s.count).filter(|n| *n > 1) {
+                if let Some(n) = self.world.hero.equipment.get(slot).map(|s| s.count).filter(|n| *n > 1) {
                     let t = n.to_string();
                     let w = measure_text(&t, None, 18, 1.0).width;
                     draw_text(&t, r.x + r.w - w - 3.0, r.y + r.h - 4.0, 18.0, skin::normal());
                 }
             } else if slot == EquipSlot::Offhand && self.two_handed_equipped() {
                 // A two-handed weapon fills the left hand too: shown faded there.
-                if let Some(d) = self.world.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id)) {
+                if let Some(d) = self.world.hero.equipment.item(EquipSlot::Weapon).and_then(|id| self.project.db.item(id)) {
                     self.assets.draw_icon_in(&d.icon, Rect::new(r.x + 8.0, r.y + 8.0, 32.0, 32.0), Color::new(1.0, 1.0, 1.0, 0.3));
                 }
             }
@@ -1103,15 +1103,15 @@ impl Game {
     /// Drops `count` items (None = the whole stack) of inventory slot `i` on the ground.
     /// They stay on this map (also in save games) until picked up again.
     pub(super) fn drop_slot(&mut self, i: usize, count: Option<u32>) -> bool {
-        let Some(stack) = self.world.inventory.slots.get(i).cloned().flatten() else { return false };
+        let Some(stack) = self.world.hero.inventory.slots.get(i).cloned().flatten() else { return false };
         let n = count.unwrap_or(stack.count).min(stack.count);
         if n == 0 {
             return false;
         }
-        if let Some(Some(s)) = self.world.inventory.slots.get_mut(i) {
+        if let Some(Some(s)) = self.world.hero.inventory.slots.get_mut(i) {
             s.count -= n;
             if s.count == 0 {
-                self.world.inventory.slots[i] = None;
+                self.world.hero.inventory.slots[i] = None;
             }
         }
         let pos = self.drop_position();

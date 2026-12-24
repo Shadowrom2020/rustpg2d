@@ -12,7 +12,8 @@ use rustpg_engine::decor::DecorLayer;
 use rustpg_engine::entity::EntityKind;
 use rustpg_engine::refactor::RefKind;
 
-use super::{doc_of, layer_label, Ask, MapView, Parts, Tool};
+use super::panels::layer_label;
+use super::{doc_of, Ask, MapView, Parts, Tool};
 
 /// "1 character, object or item", "3 characters, objects and items": what is placed on a map.
 fn things(n: usize) -> String {

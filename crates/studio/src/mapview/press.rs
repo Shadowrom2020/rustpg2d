@@ -10,7 +10,8 @@ use rustpg_engine::map::ZoneKind;
 use rustpg_engine::refactor::RefKind;
 
 use crate::buildtool::{BuildMode, RoofDraw};
-use super::{water_way_said, Drag, GroundMode, MapView, Parts};
+use super::panels::water_way_said;
+use super::{Drag, GroundMode, MapView, Parts};
 
 impl MapView {
     /// The Place tool's press: what is picked is put down.

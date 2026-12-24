@@ -366,7 +366,7 @@ impl Workspace {
     /// The export's options as a creator starts with them: this computer's platform, a zip, the
     /// app id made from the game's name.
     pub fn default_export_opts(&self) -> ExportOpts {
-        ExportOpts { zip: true, app_id: package::default_app_id(&release::slug(&self.project.config.name)), ..Default::default() }
+        ExportOpts { zip: true, app_id: package::default_app_id(&rustpg_engine::paths::slug(&self.project.config.name)), ..Default::default() }
     }
 
     /// What stands in the way of exporting the game as `name` into `out` with `opts`, what is
@@ -386,7 +386,7 @@ impl Workspace {
         if platforms.is_empty() {
             p.stops.push("Choose at least one platform (Linux, Windows, macOS).".into());
         }
-        let slug = release::slug(name);
+        let slug = rustpg_engine::paths::slug(name);
         let out = out.trim().trim_end_matches(['/', '\\']);
         let sep = std::path::MAIN_SEPARATOR;
         // Every ticked platform's runner: there, and of this editor's engine.

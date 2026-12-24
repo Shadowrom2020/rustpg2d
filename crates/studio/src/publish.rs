@@ -313,7 +313,7 @@ impl PublishPage {
             });
         }
         if !self.app_id_edited {
-            self.opts.app_id = package::default_app_id(&rustpg_engine::release::slug(&self.name));
+            self.opts.app_id = package::default_app_id(&rustpg_engine::paths::slug(&self.name));
         }
         self.icon_row(ui, ws);
 

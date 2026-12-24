@@ -11,7 +11,7 @@
 //!                        runner; the game itself is licensed as its creator decides
 //! ```
 //! Started without arguments, the game binary looks for `data/` next to itself (see
-//! [`bundled_root`]) and keeps save games in the user's data folder (see [`user_saves_dir`]).
+//! [`bundled_root`](crate::paths::bundled_root)) and keeps save games in the user's data folder (see [`user_saves_dir`](crate::paths::user_saves_dir)).
 
 use std::collections::BTreeSet;
 use std::io::Write;
@@ -21,10 +21,8 @@ use std::path::PathBuf;
 use anyhow::bail;
 use anyhow::{Context, Result};
 
+use crate::paths::{slug, DATA_DIR};
 use crate::project::Project;
-
-/// Folder next to the executable that holds the project in a bundle.
-pub const DATA_DIR: &str = "data";
 
 /// R(ust)PG's license (the repository's LICENSE file), shipped with every exported game for the
 /// engine inside it, followed by the licences of the fonts built into it (`fonts::BUILTIN`).
@@ -232,51 +230,6 @@ pub fn icns(png: &[u8]) -> Result<Vec<u8>> {
     out.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
     out.extend_from_slice(&body);
     Ok(out)
-}
-
-/// A file-name friendly version of a game name ("My Game!" → "my-game").
-pub fn slug(name: &str) -> String {
-    let mut s = String::new();
-    for c in name.trim().to_lowercase().chars() {
-        if c.is_ascii_alphanumeric() {
-            s.push(c);
-        } else if !s.ends_with('-') && !s.is_empty() {
-            s.push('-');
-        }
-    }
-    let s = s.trim_end_matches('-').to_string();
-    if s.is_empty() { "game".into() } else { s }
-}
-
-/// The project bundled with the running executable, if any: `data/` next to it, or in a macOS
-/// application bundle `Contents/Resources/data` (the executable is in `Contents/MacOS`); else
-/// `data.pack` in one of those places, mounted in `sys` as that `data` folder.
-pub fn bundled_root() -> Option<PathBuf> {
-    let exe = std::env::current_exe().ok()?;
-    let dir = exe.parent()?;
-    let places = [dir.to_path_buf(), dir.join("..").join("Resources")];
-    if let Some(d) = places.iter().map(|p| p.join(DATA_DIR)).find(|d| d.join("project.ron").exists()) {
-        return Some(d);
-    }
-    // A packed game: its files are served from data.pack as if they were in the data folder.
-    let place = places.iter().find(|p| p.join(crate::pack::PACK_FILE).is_file())?;
-    match crate::pack::Pack::open(&place.join(crate::pack::PACK_FILE)) {
-        Ok(pack) => {
-            let root = place.join(DATA_DIR);
-            crate::sys::mount_pack(root.clone(), pack);
-            Some(root)
-        }
-        Err(e) => {
-            eprintln!("[game] {e:#}");
-            None
-        }
-    }
-}
-
-/// Where a released game keeps its save games: `$XDG_DATA_HOME/<slug>/saves` (default
-/// `~/.local/share/<slug>/saves`), on Windows `%APPDATA%\<slug>\saves`.
-pub fn user_saves_dir(game_name: &str) -> Option<PathBuf> {
-    Some(crate::paths::saves_base()?.join(slug(game_name)).join("saves"))
 }
 
 /// Problems found before exporting.
@@ -666,13 +619,6 @@ mod tests {
         let other = check_runner(b"rustpg-engine-build:0000000000000000;", Path::new("x"), "r").unwrap_err().to_string();
         assert!(crate::ENGINE_BUILD == "0000000000000000" || other.contains("another engine"), "{other}");
         assert!(check_runner(&tagged(b"MZ"), Path::new("x"), "r").is_ok());
-    }
-
-    #[test]
-    fn slugs() {
-        assert_eq!(slug("My Game!"), "my-game");
-        assert_eq!(slug("  Ünïcode -- Quest 2 "), "n-code-quest-2");
-        assert_eq!(slug("!!!"), "game");
     }
 
     #[test]

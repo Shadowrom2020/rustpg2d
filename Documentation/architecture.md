@@ -3325,7 +3325,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A19 | Small leaks between the layers | S | low | |
 | A20 | Messages are printed, not kept | M | low | |
 | A21 | Three functions that are lists written as code | S to M | low | now |
-| A22 | The figure kit has no dry run | M | low | |
+| A22 | The figure kit has no dry run | M | low | now |
 | A23 | Old names inside the formats | S | low | |
 | A24 | The example and the starter library are the same files twice | M | medium | |
 | A25 | This document is history and description in one | M | none | |
@@ -3623,6 +3623,10 @@ changes is seen afterwards.
 *Change:* one command: build, show a table (new, changed, unchanged by the manifest's hashes, with sizes), apply to both on `--yes`. It
 stays Python beside the editor: creators do not have the kit, and the engine should not know it. *Risk:* low; `manifest.json` already
 holds the hashes.
+*Resolved (2026-12-24):* `scripts/art/kit/sync.py`: builds (or takes `--built DIR`), applies with `apply.py` to copies of the example
+and the library in `target/kit-sync/`, checks that the kit's assets came out equal, prints what differs from the real folders (files and
+definitions, with sizes and totals) and writes only with `--yes`. It compares what applying made, not the manifest's hashes alone, so
+the definitions and the items `apply.py` changes are in the table too.
 
 **A23. Old names inside the formats.**
 *What:* maps begin with `R2DMAP`, packed data with `R2DPAK1`; the starter pack's id is `rustpg2d.starter` (`packs::STARTER_ID`).

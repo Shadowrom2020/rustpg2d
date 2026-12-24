@@ -639,7 +639,8 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         (through an editor's agent server: files, model defs, items' wear, every item's model by items.py, race bodies, the
                         monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
                         build, apply to the example (repository mode) and to the starter library (opened as a project),
-                        then the starter_history example.
+                        then the starter_history example. sync.py does both at once: the build applied to copies of the two, the
+                        differences shown, written with `--yes`.
 scripts/art/kit/ (mesh bodies)  bodies.py (a table per supplied base mesh: height, ids, cuts, fist, clips by animation, the cast's
                         slighter figures (the elder) as bone scales, the strong and heavy builds: BUILDS, ARMS_OUT, BUILD_PLATE, BUILD_HEAD;
                         base/ = the meshes), reshape.py (a body reshaped into its strong or heavy build on the same skeleton), meshbody.py (read, scale, cut, close the hands, masks, the .glb writer),

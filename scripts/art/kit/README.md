@@ -891,6 +891,38 @@ what is not the kit's before applying and puts it back after):
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.
 
+## One command: what applying would change
+
+`sync.py` builds the kit, shows what putting it into the example and the starter library would change, and does it only when told:
+
+```sh
+python3 scripts/art/kit/sync.py                       # build everything, show the differences, write nothing
+python3 scripts/art/kit/sync.py --built DIR           # the same with a folder build.py --out made
+python3 scripts/art/kit/sync.py sword wares_travel    # build only these (as build.py takes them)
+python3 scripts/art/kit/sync.py --built DIR --yes     # put the differences into both
+```
+
+It needs the editor built (`cargo build -p rustpg-editor`) and takes several minutes (a full build first, about half an hour). It applies the build with `apply.py` to copies of the two projects in
+`target/kit-sync/` (an editor without a window for each, on port 7850 or `--port`; the example with `--used-creatures --used-items`),
+checks that the kit's model files, models and wares came out equal in both, and lists what differs from the real folders: files, and
+each definition as `kind:id` (`--all` lists the unchanged ones too). `-` = that project has no such asset. The size is the library's.
+
+```text
+what applying changes (nothing is written without --yes):
+WARNING: applying REMOVES 1 definition(s): characters:werewolf-hybrid
+asset                       example    library    size before -> after
+characters:werewolf-hybrid  -          removed    4.6 KB -> -
+models/human_m_clothes.glb  changed    changed    179.8 KB -> 179.8 KB
+no longer built, left where it is: nothing
+total: 0 new, 1 changed, 1 removed, 8498 unchanged; 538.9 MB -> 538.9 MB
+```
+
+`--yes` writes those files into both projects (`--example DIR`, `--library DIR` name others) and checks they then hold what was
+applied; on the repository's own two it also writes `manifest.json` (with others, `target/kit-sync/manifest.json`). `saves/` and
+`editor/` are never read or written. The exit code is 0 when the comparison was made, with or without differences. A `WARNING:` line above
+the table names the definitions applying would remove: **read it before `--yes`** (a retired name, `kit.RETIRED`; a piece the build no
+longer makes).
+
 ## Adding to the kit
 
 - **A hair style or beard:** a branch in `Figure.hair` / `Figure.beard`, its name in

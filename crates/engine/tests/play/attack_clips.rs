@@ -141,8 +141,6 @@ fn attacks_in_a_fight_play_the_attack_clip_and_poison_leaves_bystanders_alone() 
     project.db.items.push(vial);
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
-    // (The dice seeded above are the game's: held in place for `turn_command` too.)
-    let _in = game.put_in_place();
     assert!(until(&mut game, 200, |g| field(g, "map") == "strikes" && !g.fading()), "the test room: {}", game.status());
 
     // Poison on the bystander, outside a fight: nothing happens to it.

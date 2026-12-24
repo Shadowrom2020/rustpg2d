@@ -625,7 +625,9 @@ editor passes eframe's), by `gfx::init_headless(w, h)` with a device of its own 
 (`gpu::device_descriptor`: `Limits::downlevel_defaults` with the adapter's largest textures): four bind groups, 16 sampled textures and 16 KiB of
 uniforms a binding a stage, storage buffers, which every Vulkan and Metal driver offers.
 The editor asks eframe for the same device (`studio/src/main.rs` `window`: its `wgpu_options` call
-`device_descriptor`), so what the engine draws there needs nothing more. An adapter that lacks any of
+`device_descriptor`), so what the engine draws there needs nothing more. With `RUSTPG_OFFSCREEN=WxH` (scripted runs)
+there is no eframe and no window: `studio/src/offscreen.rs` runs the same `Studio` frame by frame on a device of
+`gpu::headless_parts` and draws it with egui's renderer into a `gfx::Screen`. An adapter that lacks any of
 it, or storage buffers in the vertex stage (the figures' bones, §4), is refused with a sentence that names
 what it lacks (`gpu::lacks`); a software adapter (llvmpipe, lavapipe, SwiftShader) too unless
 `RUSTPG_ALLOW_SOFTWARE=1` (tests, CI). `RUSTPG_GFX_INFO=1` prints the adapter, its backend, the
@@ -3462,7 +3464,7 @@ without a word (`let Ok(bytes) = … else { continue }`).
 `editor-core` do that by hand) and tells the file watcher; plain writes only for scratch files. *Risk:* small; the
 crate's tests cover the callers. A test could refuse new `fs::write` calls outside a list.
 *Resolved (2026-12-23):* `files::write_file` (over `sys::write_synced`: a hidden file beside it, on the disk before the rename) writes every project
-file of `editor-core` and `studio`, `sys::write` those of `content/src/library.rs` (the engine's until A9) and the engine's `plugins.rs`; the test `project_files_are_written_whole` refuses new plain writes.
+file of `editor-core` and `studio`, `sys::write` those of `content/src/library.rs` and `plugins.rs` (the engine's until A9); the test `project_files_are_written_whole` refuses new plain writes.
 
 **A3. Saving definitions writes all 27 lists, and says nothing to its caller when it fails.**
 *What:* `Project::save_defs` (`engine/src/project.rs`) is one hand-written `write_ron` per entry of `DEFS`, by index, with no look at
@@ -3652,12 +3654,12 @@ definitions take `RefKind` and `unique_id` from `refactor`; `plugins.rs` writes 
 stays in the engine, the three functions of `release` go to `paths.rs`, plugin packing goes with `packs`. *Risk:* imports only;
 the compiler finds them.
 *Resolved (2026-12-24):* the crate `crates/content` (`rustpg-content`, 5,056 lines): `library.rs`, `packs.rs`, `starter_pack.rs`, `starter_update.rs`,
-`unused.rs`, `release.rs`, `macsign.rs`, as they were and with their tests, and `plugins.rs` with a plugin's packing (`pack`, `from_file`). `editor-core`,
+`unused.rs`, `release.rs`, `macsign.rs`, as they were and with their tests, and `plugins.rs` with a plugin's packing (`pack`, `from_file`) and, since 2026-12-24, its installing and removing (`install`, `install_from`, `remove`, which only the editor calls). `editor-core`,
 `studio` and `xtask`'s `dist` depend on it, the engine does not (nor on `zip` any more), and `packaging` needs none of it. To the engine's `paths.rs` went `slug`,
 `bundled_root`, `user_saves_dir` and `DATA_DIR`; the build's fingerprint (`ENGINE_BUILD_TAG`) stayed, so a change to the library no longer makes a game binary old.
 Two of the nine stayed: `refactor.rs`, because the text above missed two threads: every definition names what it refers to with its walk (`Def::refs`, `refs_of_*`),
 and the game asks the same walk for the texture detail (`textures_named`, `render/texturedetail.rs`); and `structure.rs`, though no runtime code calls it yet: it is methods of the
-engine's `StructureDef`, which another crate can't add without a trait made for that, and *Dungeons generated from structures* (ROADMAP.md, *Backlog*) would call it in play.
+engine's `StructureDef`, which another crate can't add without a trait made for that, and *Dungeons generated from structures* (ROADMAP.md, *Backlog*) would call it in play (the maintainer's decision of 2026-12-24: it stays).
 `engine/src` went from 151,696 lines of Rust to 146,677. Measured with `cargo build --timings -j 6 -p rustpg-game` after `touch crates/engine/src/lib.rs`, the engine's unit, three
 builds each on a machine doing other work too: incremental 7.6, 6.9, 6.8 seconds before, 5.8, 5.0 after (its first had to build everything and is left out); without
 incremental compilation (`CARGO_INCREMENTAL=0`) 153, 165, 164 before, 128, 116, 144 after. 3 % fewer lines do not explain all of that: part of it is the machine's load.
@@ -3747,8 +3749,8 @@ letting go), `detail.rs` (`Remake`, `follow_plan`, `Levels`, close views), `buil
 *Risk:* medium: the order of letting go and arriving is delicate; its tests are in the file and move along.
 *Resolved (2026-12-23):* the folder `render/model/`, every line moved as it was: `mod.rs` (610 lines: `Models`, `Loaded`, `Core`, the pose cache, the
 frame's begin), `loading.rs` (913), `posed.rs` (813), `textures.rs`, `pictures.rs`, `detail.rs`, `gear.rs`, `items.rs`, `info.rs`, `buildings.rs`, `stills.rs`, `tests.rs`;
-the paths outside are the same. Not done: `loaded` and `items` stay fields the whole folder sees, since `detail.rs` and `buildings.rs` walk and change
-them; making them private to `loading.rs` needs new functions there, not a move.
+the paths outside are the same. *And (2026-12-24):* `loaded` and `items` are the private fields of `loading.rs`'s `Store`, so asking through `Models::get` / `item` is the only way;
+what `mod.rs`, `detail.rs` and `buildings.rs` need besides has a function of its own there that says why (`loaded_or_awaited`, `all_loaded_now`, `put_building`, `drop_buildings`).
 
 **A16. The other large files.** Each is a move without a change of behaviour; do one when its area is worked on.
 
@@ -3770,7 +3772,7 @@ them; making them private to `loading.rs` needs new functions there, not a move.
 - `runtime/turns/mod.rs` went from 3,529 to 648 (`Combat`, whose turn it is): `begin.rs` (359), `walking.rs` (512), `attack.rs` (1,037), `downed.rs` (184), `ending.rs`
   (190), `command.rs` (457) and `asked.rs` (200: the `who_*` functions; not `who.rs`, which `runtime/` has since A4).
 - `runtime/creator.rs` (2,931) is `runtime/creator/`: `mod.rs` (1,121: the state, what a key and a click do, the hero made), `pages.rs` (453), `rules.rs` (373), `draw.rs`
-  (1,006). The rules have no unit tests yet.
+  (1,006). The rules' unit tests: `tests.rs` (2026-12-24).
 - `render/water.rs` (2,492) is `render/water/`: `mod.rs` (350: the field on the card, the frame's numbers), `making.rs` (1,431), `tests.rs` (719).
 
 *`mapview.rs` done (2026-12-24).* Every line moved as it was, blocks of `impl MapView`: `studio/src/mapview.rs` (5,693 lines,

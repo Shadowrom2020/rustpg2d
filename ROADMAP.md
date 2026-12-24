@@ -400,7 +400,10 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   **So far (2026-12-24).** The complete test's findings are mended. Mended since (2026-12-24): nothing is left beside a file
   that couldn't be written (`sys::write`), the *Generate art* key's file is private from the start, *Keep* keeps every kind,
   typing a save's name replaces the one offered, a packed game's window title, the title screen's events after a *Wait*, the
-  manual on a member's temporary hit points. Open, found since (the grouping is a proposal):
+  manual on a member's temporary hit points, the ids on the character workshop's figure cards, the scroll hint of an item's
+  description that lay on the scroll bar. Left as it is (the maintainer, 2026-12-24): the editor's map view draws with
+  the device's default graphics options, so a map looks the same for every creator. Open, found since (the grouping is a
+  proposal):
 
   *Plainly faults (to be fixed):*
   - A fall outside a fight hurts only the hero (Reverse Gravity with party members).
@@ -412,14 +415,11 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
     renamed or opened on another computer (the working copy is found by the file's path) or replaced from outside. The ways:
     leave them out and carry `saves/` over inside this computer's working copies; keep them as they are and leave them out only
     of a copy made for others; keep it all.
-  - The figure cards of the character workshop show no ids.
-  - A scroll hint touches the scroll bar (seen; not checked again).
   - Warding Bond stays when its caster is at 0 hit points or more than 60 ft away (the damage is no longer shared at 0).
   - Polymorph uses the beast's hit points where the SRD 5.2.1 gives temporary hit points.
   - A scene's second line waits for the walk to end (seen; not checked again).
   - In a fight a move route's waits and jumps run on real time (its steps and a patrol's pauses on the rounds' time).
   - The rogue shows three features of level 3 as "not played out" (Steady Aim, Fast Hands, Second-Story Work).
-  - The editor's map view draws with the device's default graphics options.
 
 - [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
 
@@ -452,7 +452,12 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   the screens have one order and four rules (A11). Open: A25
   and A26. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
-  `project_files_are_written_whole` with any test module. Also noted (the grouping is a proposal):
+  `project_files_are_written_whole` with any test module, `Workspace::new_def` marks the project changed itself, `food_tests`
+  stands with what it tests, `Models`' maps are private to `loading.rs` (A15), `plugins::install`, `install_from` and `remove`
+  live in `crates/content`, the character creator's rules have unit tests (`runtime/creator/tests.rs`), the tests refuse a
+  save with fields nothing reads (`RUSTPG_STRICT_SAVES`), and `RUSTPG_OFFSCREEN` runs the editor without a window too. Left as
+  they are (the maintainer, 2026-12-24): the shaders repeat `VertexOutput`; `StructureDef::capture` and `place` stay in the
+  engine. Also noted (the grouping is a proposal):
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
@@ -460,16 +465,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   build and is named, two holes in the manifest closed; a full build takes about 28 minutes).
 
   *Choices for the maintainer:*
-  - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
-  - `food_tests` stands in `runtime/mod.rs`, away from what it tests.
-  - The shaders repeat `VertexOutput`.
-  - A15: `Models`' `loaded` and `items` maps are not private.
   - `execute`, `Game::new` and `Game::update` are very long functions.
   - The ground materials' pictures are decoded at every start.
   - `Blow::by_player` and `by_npc` are never set.
-  - `StructureDef::capture` and `place` (`structure.rs`) and `plugins::install`, `install_from` and `remove` have no caller
-    in the game (they could live in `crates/content`; A9 says why `structure.rs` stayed).
-  - The character creator's rules have no unit tests.
   - The twenty tests `Documentation/dev/test-coverage.md` proposes, first: a fight through its menu, every unused action
     from one test map, every uncalled script function.
 

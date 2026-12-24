@@ -14,7 +14,7 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         layer_target = a picture the screen's size whose alpha is coverage, set_screen_target = what is drawn for the
                         screen goes into one), material.rs
                         (WGSL materials, declarations generated), camera.rs, shapes.rs, text.rs (+ atlas; macroquad's
-                        code), input.rs (Input: fed by the window or an embedder), window.rs (winit),
+                        code), input.rs (Input: fed by the window or an embedder), window.rs (winit; off_screen_size = RUSTPG_OFFSCREEN),
                         audio.rs (kira), time.rs (shader_time = the materials'
                         `_Time.x`), rand.rs (random numbers for effects, a sequence a thread, exchanged with a game's), gpu.rs, scene.rs
                         (the 3D scene's pass, 0.39: meshes kept on the card, instances, a depth
@@ -40,7 +40,7 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
                         tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte)
 crates/studio/src/      the editor (package and binary rustpg-editor): main.rs (the eframe window, the RUSTPG_STUDIO_SCRIPT
-                        runner `run_script` / `word`; `--headless [PROJECT] --mcp PORT` = the agent server without a window), words.rs (the script's words: one table, a word a line in alphabetical order; `Run::Page` = a page's or workshop's, answered with a line, `Run::Window` = the window's own), windowwords.rs (what the window's own words do: a function each), shell.rs (the window: `Shell`, its `ui` and `run`, the dock's tabs, the windows torn off, `Ask` = what a tab wants from the window; `Pages` = the project's pages and workshops, borrowed whole by `Viewer`),
+                        runner `run_script` / `word`; `--headless [PROJECT] --mcp PORT` = the agent server without a window), words.rs (the script's words: one table, a word a line in alphabetical order; `Run::Page` = a page's or workshop's, answered with a line, `Run::Window` = the window's own), windowwords.rs (what the window's own words do: a function each), offscreen.rs (the editor without a window for scripted runs, `RUSTPG_OFFSCREEN=WxH`: the frame loop, the drawing, `shot`), shell.rs (the window: `Shell`, its `ui` and `run`, the dock's tabs, the windows torn off, `Ask` = what a tab wants from the window; `Pages` = the project's pages and workshops, borrowed whole by `Viewer`),
                         menus.rs (`impl Shell`: the menu bar from the command list, *More*, the *Window* menu; the breadcrumbs `crumbs`; `name_menu` = a small menu a tag or folder is taken from),
                         palette.rs (`impl Shell`: the command palette and *Go to anything*),
                         leaving.rs (`impl Shell`: a project opened, made, closed, the editor quit: unsaved changes asked about, the clean-up offered; `Leaving`),
@@ -80,7 +80,8 @@ crates/content/src/      what the editor and the toolkit's tasks do with a proje
                         0.35's files with the one message; SourceIndex / IndexEntry =
                         what a source offers (size and SHA-256 checked); starter_from_dir = the starter library's
                         folder as the pack `rustpg.starter` (`starter_file_name`: rustpg-starter-library-X.Y.Z.rpgpack)
-  plugins.rs            a plugin as a pack of its own (pack) and the plugins of a shared pack (from_file); the rest is the engine's plugins.rs
+  plugins.rs            a plugin as a pack of its own (pack) and the plugins of a shared pack (from_file); a plugin put into a project
+                        and taken out (install, install_from, remove); the rest is the engine's plugins.rs
   starter_update.rs     a pack's update asset by asset (StarterHistory, plan, apply, backup)
   starter_pack.rs       a folder's files and checksums for the starter pack
   unused.rs             unused assets: models / textures / sounds / materials / fonts nothing names (other defs, config,
@@ -157,7 +158,7 @@ crates/engine/src/      library: everything shared by game and editor
   gods.rs               GodDef (defs/gods.ron: a project's own gods, a pantheon = the name they share), `in_order`;
                         runtime/faith.rs (*Set alignment* / *Set god*, `must_have_god`, autoplay `alignment` / `god`,
                         the status fields `alignment=` and `god=`); the creator's Page::Beliefs in runtime/creator/ (0.45, A16, until then one file: mod.rs = Creator, Page, Row, update_creator, start_created;
-                        creator/pages.rs = what a page offers; creator/rules.rs = scores, increases, picks, kit; creator/draw.rs = layout and look),
+                        creator/pages.rs = what a page offers; creator/rules.rs = scores, increases, picks, kit; creator/draw.rs = layout and look; creator/tests.rs = the rules' unit tests),
                         the level-up's god row in runtime/levelup.rs; crates/engine/tests/play/faith.rs plays them
   achievements.rs       AchievementDef (defs/achievements.ron), Progress = the player's unlocks
                         (achievements.ron next to settings.ron, not in save games)
@@ -250,8 +251,8 @@ crates/engine/src/      library: everything shared by game and editor
                         plugin_keys_at=), the Controls page's rows in runtime/menu.rs (Row::PluginName / PluginBind,
                         Settings.plugin_keys);
                         apply (the game adds the enabled ones in Game::new: hooks, menus, missing defs; scripts via
-                        ScriptHost::set_extra_dirs, plugin_param), `pack` = a plugin shared as a pack of its own (`Pack::of_plugin`, id
-                        `plugin.<id>`), `from_file` reads such packs, install / remove; the editor's plugins.rs / pluginspage.rs (the
+                        ScriptHost::set_extra_dirs, plugin_param); shared as a pack (id `plugin.<id>`), read from one, installed and removed:
+                        plugins.rs of crates/content; the editor's plugins.rs / pluginspage.rs (the
                         Scripts & plugins page; `plugins …` script words); status plugins=
   dialog_codes.rs       message codes in dialog / choice texts ({c:gold}…{/c}, {i:item}, {w:0.5}, {s:2},
                         {name:…}, {at:top}): split / plain / unknown_codes; runtime/ui.rs types and
@@ -311,6 +312,8 @@ crates/engine/src/      library: everything shared by game and editor
   state.rs              WorldState = save game, its functions (checks, money, dropped things…), Sex, expand_text() placeholders;
   state/parts.rs        its parts: Place, Clock, HeroPerson, PartyState, Story, TravelState, MapsState, DiceLog, OnScreen (and
                         Asks, SpeakerName: not saved)
+  strict.rs             fields nobody reads in a RON text, by where they are (unknown_fields): `WorldState::from_ron` refuses such a save
+                        in unit tests and with RUSTPG_STRICT_SAVES=1 (the play tests); the game itself passes over them
   map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,
                         trigger, spawner, encounter, transition), io.rs = map file format (postcard ground /
                         decor + RON `Meta`; versions 1 / 2 (tile maps) are refused)

@@ -74,7 +74,7 @@ runs see, or nothing names.
 | Area | lines | files | otherwise seen by |
 |---|---:|---|---|
 | The fight by turns: its menu and HUD, the AI's turns, monsters' actions, questions, the end | 2,223 | `runtime/turns/{ui,menu,ai,monster_actions,asked,ending}.rs` | run by fights of play tests and stages, never named |
-| The character creator's pages and rules | 827 | `runtime/creator/{pages,rules}.rs` | stage 01 (one human fighter) |
+| The character creator's pages and rules | 827 | `runtime/creator/{pages,rules}.rs` | stage 01 (one human fighter); since 2026-12-24 the rules' unit tests (`runtime/creator/tests.rs`) |
 | The editor's script words of the window | 804 | `studio/src/windowwords.rs` | the walk (it is the walk's own hook) |
 | The AI outside turns: notice, chase, rush | 603 | `runtime/ai.rs` | nothing |
 | A kind's cards and table in the editor | 463 | `studio/src/kindpage.rs` | walk 02, 11, 12; the screen snapshot |

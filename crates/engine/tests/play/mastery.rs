@@ -120,7 +120,7 @@ fn room(tmp: &Scratch, level: u32, ac: i32, rats: bool) -> Game {
         frames(&mut game, 3);
     }
     assert_eq!(field(&game, "levelup"), "-");
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     // (The fighter's gear: these weapons in the bag, equipped turn by turn.)
     let weapons = ["maul", "warhammer", "sword", "mace", "club", "greataxe", "dagger", "sickle", "greatsword", "iron_sword"];

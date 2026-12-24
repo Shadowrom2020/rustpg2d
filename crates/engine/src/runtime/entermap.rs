@@ -111,7 +111,7 @@ impl Game {
         let triggers = self.loaded.map.triggers.clone();
         for (i, t) in triggers.iter().enumerate() {
             if t.once && matches!(t.on, crate::events::TriggerOn::MapEnter) && conditions_met(self, &t.conditions, &ActionCtx::default()) {
-                self.world.fired.insert(format!("{name}/map/{i}"));
+                self.world.story.fired.insert(format!("{name}/map/{i}"));
             }
         }
     }
@@ -270,7 +270,7 @@ impl Game {
         let entities = Entities::new(self.loaded.entities.take_hero(), entities);
         let mut old = std::mem::replace(&mut self.loaded, Loaded { map, solid, ladder, climb_dc, shot, entities, tile_lights, window_glows, dark_windows, occupancy, materials, chasms, walls, decor_index, decor_looks, hours, placed: Default::default(), decks: scenery_decks.clone(), scenery_decks, bridged: Default::default(), deck_defs, rooms, window_spots, ring_windows });
         // (What is said from here on is said on this map.)
-        self.said_list().now(self.world.play_time, &self.loaded.map.name);
+        self.said_list().now(self.world.clock.play_time, &self.loaded.map.name);
         self.loaded.index_placed();
         old.hours.restore(&mut old.map);
         self.note_inside_ways();
@@ -294,17 +294,17 @@ impl Game {
         // Never inside something solid (a gate post at a map edge, a prop placed on a spawn); at
         // the bottom of a chasm (a loaded game) where it lies, anywhere else up on the ground.
         let ts_now = self.ts();
-        if self.world.in_chasm.is_some() && self.chasm_below(crate::grid::feet_tile(pos, ts_now)).is_some() {
+        if self.world.place.in_chasm.is_some() && self.chasm_below(crate::grid::feet_tile(pos, ts_now)).is_some() {
             self.player_mut().pos = pos;
         } else {
-            self.world.in_chasm = None;
+            self.world.place.in_chasm = None;
             self.player_mut().pos = self.free_spot(self.player(), pos, Mover::HERO);
         }
         // (A map change ends walking alone: the whole party arrives, `walking.rs`.)
         self.party.walking = walking::Walking::Party;
         self.place_companions();
         self.player_mut().move_target = None;
-        self.world.current_map = self.loaded.map.name.clone();
+        self.world.place.map = self.loaded.map.name.clone();
         // Zones we arrive in don't fire Enter (avoids bouncing back through portals).
         self.events.zones_inside = self.zones_at(self.player().pos);
         self.effects.entering_map();

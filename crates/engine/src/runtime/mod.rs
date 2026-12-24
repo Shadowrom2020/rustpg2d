@@ -234,7 +234,7 @@ fn frame_steps(real: f32, cutscene: bool) -> (u32, f32) {
 /// What the last frame saw of the world: the systems notice by it what changed since.
 #[derive(Default)]
 struct Seen {
-    /// Rolls already shown on screen (`WorldState::roll_count`).
+    /// Rolls already shown on screen (`WorldState.dice.roll_count`).
     rolls: u64,
     /// The worn magic items and attunements last seen (their training is refreshed on a change).
     magic: u64,
@@ -391,14 +391,14 @@ impl Game {
             None => None,
         };
         // (Read before the pictures and models: what it shows is loaded first.)
-        let map_name = save.as_ref().map(|w| w.current_map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
+        let map_name = save.as_ref().map(|w| w.place.map.clone()).or(start.map.clone()).or(title_map.clone()).unwrap_or_else(|| project.config.start_map.clone());
         let map = project.load_map(&map_name)?;
         watch.step("load", "map_read", &format!("map={map_name} size={}x{} entities={} decor={}", map.width, map.height, map.entities.len(), map.decor.len()));
         let mut first = needs::Needs::default();
         first.map(&project.db, &map);
         if let Some(d) = project.db.character(&project.config.player) {
             let eq = save.as_ref().map_or(&d.equipment, |w| &w.hero.equipment);
-            first.look(&project.db, save.as_ref().and_then(|w| w.player_appearance.as_ref()).unwrap_or(&d.appearance), eq);
+            first.look(&project.db, save.as_ref().and_then(|w| w.person.appearance.as_ref()).unwrap_or(&d.appearance), eq);
         }
         let first = first.into_list();
         // The sounds are decoded beside the pictures and models.
@@ -536,7 +536,7 @@ impl Game {
             painters: drawing::Painters::new(),
         };
         let arrival = match (start.pos, start.spawn) {
-            _ if save.is_some() => Arrival::Pos(save.as_ref().map_or(Vec2::ZERO, |w| vec2(w.player_pos.0, w.player_pos.1))),
+            _ if save.is_some() => Arrival::Pos(save.as_ref().map_or(Vec2::ZERO, |w| vec2(w.place.pos.0, w.place.pos.1))),
             _ if title_map.is_some() => Arrival::Spawn(String::new()),
             (Some(p), _) => Arrival::Pos(p),
             (None, Some(s)) => Arrival::Spawn(s),
@@ -566,7 +566,7 @@ impl Game {
         game.set_language(&code);
         game.apply_settings();
         game.world.hero.hp = Some(if game.combat.enabled() { game.player_max_hp() } else { 0 });
-        game.world.hour = game.project.config.start_hour;
+        game.world.clock.hour = game.project.config.start_hour;
         game.prepare_world();
         if let Some(world) = save {
             // (As a loaded game: no Map enter triggers.)
@@ -799,7 +799,7 @@ impl Game {
         self.after_thumbnail();
         // Esc opens the pause menu (unless a window or dialog uses Esc); it pauses everything.
         // (While a bolt spell is being aimed, Esc cancels the spell instead.)
-        let can_open = !self.screen_says(Rule::KeepsKeys) && self.game_over.is_none() && matches!(self.map_change.fade, Fade::None) && !self.aiming() && self.world.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
+        let can_open = !self.screen_says(Rule::KeepsKeys) && self.game_over.is_none() && matches!(self.map_change.fade, Fade::None) && !self.aiming() && self.world.travel.journey.as_ref().is_none_or(|j| j.fight.is_some()) && !self.fight_menu_open() && !self.fight_aiming();
         if self.on_title() {
             // The start fade-in still plays behind the title screen.
             if let Fade::In { t } = &mut self.map_change.fade {
@@ -813,7 +813,7 @@ impl Game {
         if self.update_screens(&screens::Frame { dt, can_pause: can_open }) {
             return;
         }
-        self.world.play_time += dt as f64;
+        self.world.clock.play_time += dt as f64;
         // Who is in the air when a window of play opens lands (as a walker ends the step it is on).
         if stands {
             self.land_jumps(dt, scene_talks);
@@ -821,7 +821,7 @@ impl Game {
         // (The play-time minute of Revivify: real seconds of play outside fights, none of them in a window; a fight's rounds
         // count six each, `round_passed`.)
         if self.fight.is_none() && !stands {
-            self.world.play_clock += dt as f64;
+            self.world.clock.play_clock += dt as f64;
         }
         // (What is seen of a fight's attacks comes at their blows, a killing one under the game-over screen too.)
         self.update_shown(dt);
@@ -960,8 +960,8 @@ impl Game {
         self.say_unpacked();
         // (The event is over: `{speaker}` is the hero's again.)
         if !self.events.runner.busy() {
-            self.world.speaker.clear();
-            self.world.speaker_sex = None;
+            self.world.speaking.name.clear();
+            self.world.speaking.sex = None;
             self.scene_routes_over();
         }
         // (What runs alongside a scene goes on with it, its dialogs too; once the scene is over its waits stand under a

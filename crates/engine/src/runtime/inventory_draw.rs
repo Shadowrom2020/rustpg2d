@@ -461,7 +461,7 @@ impl Game {
         let (carried, cap, load) = match self.who_index(who) {
             Some(i) => self.member_load(i),
             None => {
-                let (carried, str_score) = (self.carried_weight(), self.world.abilities.score(crate::srd::Ability::Str));
+                let (carried, str_score) = (self.carried_weight(), self.world.person.abilities.score(crate::srd::Ability::Str));
                 (carried, crate::srd::survival::capacity(str_score), crate::srd::survival::Load::of(carried, str_score))
             }
         };
@@ -556,7 +556,7 @@ impl Game {
             }
         }
         // The purse: every coin by its worth.
-        if me.is_none() && !self.world.coins.is_empty() {
+        if me.is_none() && !self.world.party.coins.is_empty() {
             let money = Self::format_cp(self.money_cp());
             lines.push((format!("Money       {money}"), money));
         }

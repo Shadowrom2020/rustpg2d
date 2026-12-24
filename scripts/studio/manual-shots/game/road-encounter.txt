@@ -1,8 +1,8 @@
 # A road encounter on The Wayside: the coast road after the storm (09-gameplay.md, Travel)
 #args --no-title
 #save fighter.ron
-#set player_pos (80.0, 976.0)
-#set hour 10.25
+#set place.pos (80.0, 976.0)
+#set clock.hour 10.25
 wait 1
 press f9
 wait 4

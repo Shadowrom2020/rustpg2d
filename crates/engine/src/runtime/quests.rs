@@ -211,7 +211,7 @@ impl Game {
             for o in q.objects.iter().filter(|o| o.map.trim() == map && !o.name.trim().is_empty()) {
                 let name = o.name.trim();
                 let key = format!("quest_object/{}/{map}/{name}", q.id);
-                if self.world.fired.contains(&key) {
+                if self.world.story.fired.contains(&key) {
                     continue;
                 }
                 let show = self.world.quest(&q.id).is_some_and(|p| p.status == QuestStatus::Active);
@@ -227,7 +227,7 @@ impl Game {
                     changed = true;
                 }
                 if show {
-                    self.world.fired.insert(key);
+                    self.world.story.fired.insert(key);
                 }
             }
         }

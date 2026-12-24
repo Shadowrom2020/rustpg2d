@@ -68,14 +68,14 @@ impl Game {
 
     /// Is the spawner zone `zone` of map `map` switched off (`SetSpawners`)?
     fn spawner_off(&self, map: &str, zone: &str) -> bool {
-        self.world.spawners_off.get(map).is_some_and(|s| s.contains("") || s.contains(zone))
+        self.world.maps.spawners_off.get(map).is_some_and(|s| s.contains("") || s.contains(zone))
     }
 
     /// `SetSpawners`: switches spawners off (or on again). On the current map the characters of
     /// switched-off spawners vanish (with a puff), switched-on ones start spawning.
     pub(super) fn set_spawners(&mut self, map: &str, zone: &str, active: bool) {
         let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.to_string() };
-        let set = self.world.spawners_off.entry(map.clone()).or_default();
+        let set = self.world.maps.spawners_off.entry(map.clone()).or_default();
         if active {
             // All on again, or one zone switched off by name (after "all off" use all on).
             if zone.is_empty() {
@@ -87,7 +87,7 @@ impl Game {
             set.insert(zone.to_string());
         }
         if set.is_empty() {
-            self.world.spawners_off.remove(&map);
+            self.world.maps.spawners_off.remove(&map);
         }
         if map != self.loaded.map.name {
             return;
@@ -109,14 +109,14 @@ impl Game {
         }
     }
 
-    /// What a save keeps of this map's spawners (`WorldState::spawners_here`): who still stands and
+    /// What a save keeps of this map's spawners (`WorldState.maps.spawners_here`): who still stands and
     /// the countdowns running.
     pub(super) fn sync_spawners(&mut self) {
         let left = |sp: &SpawnerRt| {
             let alive = self.loaded.entities.iter().filter(|e| e.spawned_by == Some(sp.zone) && e.active && !e.lying.knocked_out).map(|e| e.def.clone()).collect();
             (sp.zone, crate::state::SpawnerLeft { alive, timers: sp.timers.clone() })
         };
-        self.world.spawners_here = self.spawning.spawners.iter().map(left).collect();
+        self.world.maps.spawners_here = self.spawning.spawners.iter().map(left).collect();
     }
 
     /// Called on map enter: creates the spawners' characters (not of switched-off spawners). A
@@ -125,7 +125,7 @@ impl Game {
         self.spawning.spawners.clear();
         self.spawning.clock = self.world.total_hours();
         let map = self.loaded.map.name.clone();
-        let mut saved = std::mem::take(&mut self.world.spawners_here);
+        let mut saved = std::mem::take(&mut self.world.maps.spawners_here);
         if !self.saving.resuming {
             saved.clear();
         }
@@ -146,7 +146,7 @@ impl Game {
             .collect();
         for (zone, group, difficulty, respawn, rect) in zones {
             let killed = match respawn {
-                Respawn::Never => self.world.spawner_kills.get(&map).and_then(|m| m.get(&zone)).copied().unwrap_or(0),
+                Respawn::Never => self.world.maps.spawner_kills.get(&map).and_then(|m| m.get(&zone)).copied().unwrap_or(0),
                 _ => 0,
             };
             let count = group.len() as u32;
@@ -258,7 +258,7 @@ impl Game {
         let Some(sp) = self.spawning.spawners.iter_mut().find(|s| s.zone == zone) else { return };
         match sp.respawn {
             Respawn::Never => {
-                *self.world.spawner_kills.entry(map).or_default().entry(zone).or_insert(0) += 1;
+                *self.world.maps.spawner_kills.entry(map).or_default().entry(zone).or_insert(0) += 1;
             }
             Respawn::After { minutes } => sp.timers.push(minutes.max(0.1)),
             Respawn::OnEnter => {}
@@ -372,7 +372,7 @@ impl Game {
             .map(|sp| {
                 let name = self.loaded.map.zones.iter().find(|z| z.uid == sp.zone).map_or("?", |z| z.name.as_str());
                 let alive = self.loaded.entities.iter().filter(|e| e.spawned_by == Some(sp.zone) && e.active).count();
-                let killed = self.world.spawner_kills.get(&self.loaded.map.name).and_then(|m| m.get(&sp.zone)).copied().unwrap_or(0);
+                let killed = self.world.maps.spawner_kills.get(&self.loaded.map.name).and_then(|m| m.get(&sp.zone)).copied().unwrap_or(0);
                 format!("{name} {alive}/{} ({} pending, {killed} killed for good)", sp.group.len(), sp.timers.len())
             })
             .collect::<Vec<_>>()
@@ -415,7 +415,7 @@ mod tests {
 
     #[test]
     fn a_respawn_counts_the_clocks_minutes() {
-        let mut world = WorldState { hour: 8.0, ..Default::default() };
+        let mut world = WorldState { clock: crate::state::Clock { hour: 8.0, ..Default::default() }, ..Default::default() };
         let mut timers = vec![60.0];
         // Half an hour on the clock: half the wait.
         let m = moved(&mut world, |w| w.advance_hours(0.5));
@@ -440,7 +440,7 @@ mod tests {
 
     #[test]
     fn a_sleep_brings_everyone_due_back_and_a_pause_nobody() {
-        let mut world = WorldState { hour: 22.0, ..Default::default() };
+        let mut world = WorldState { clock: crate::state::Clock { hour: 22.0, ..Default::default() }, ..Default::default() };
         let mut timers = vec![60.0, 60.0, 600.0];
         // Paused (the menu open, the game in the background): the clock stands, nothing counts.
         let m = moved(&mut world, |_| {});
@@ -450,7 +450,7 @@ mod tests {
         assert!((m - 480.0).abs() < 1e-2, "{m}");
         assert_eq!(count_down(&mut timers, m, false), 2);
         // The hour set back (the console's settime): no minutes, none taken back.
-        world.hour = 1.0;
+        world.clock.hour = 1.0;
         assert_eq!(minutes_passed(30.0, world.total_hours()), 0.0);
     }
 

@@ -454,7 +454,7 @@ impl Game {
     /// (conditions, spells) are counted by the turns themselves.
     pub(in crate::runtime) fn round_passed(&mut self) {
         let hours = self.turns.clock.round_over(&mut self.world);
-        self.world.play_clock += crate::srd::conditions::ROUND as f64;
+        self.world.clock.play_clock += crate::srd::conditions::ROUND as f64;
         self.water_crops(hours);
     }
 

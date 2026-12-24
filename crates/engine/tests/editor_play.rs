@@ -73,7 +73,7 @@ fn run(game: &mut Game) {
 }
 
 fn flags(game: &Game) -> Vec<&str> {
-    let mut f: Vec<&str> = game.world.flags.iter().map(String::as_str).filter(|f| f.starts_with("own_") || f.starts_with("def_")).collect();
+    let mut f: Vec<&str> = game.world.story.flags.iter().map(String::as_str).filter(|f| f.starts_with("own_") || f.starts_with("def_")).collect();
     f.sort();
     f
 }

@@ -113,7 +113,7 @@ impl Game {
         let i = self.crafter_index()?;
         let who = self.loaded.entities[i].who();
         let proficiencies = self.who_block(who).map(|b| b.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect()).unwrap_or_default();
-        let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), proficiencies, coins: self.world.coins.clone(), ..Default::default() };
+        let view = crate::state::WorldState { hero: self.sheet(who)?.clone(), person: crate::state::HeroPerson { proficiencies, ..Default::default() }, party: crate::state::PartyState { coins: self.world.party.coins.clone(), ..Default::default() }, ..Default::default() };
         Some((i, view))
     }
 

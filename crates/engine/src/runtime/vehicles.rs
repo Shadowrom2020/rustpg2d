@@ -77,7 +77,7 @@ fn kind_words(kind: &str) -> String {
 impl Game {
     /// What a vehicle can't carry: too many in the party, too heavy a load.
     fn vehicle_refusal(&self, v: &VehicleDef) -> Option<String> {
-        let party = 1 + self.world.companions.len() as u32;
+        let party = 1 + self.world.party.members.len() as u32;
         if v.seats > 0 && party > v.seats {
             return Some(crate::lang::tr_ui("Too many for {}.").replacen("{}", &v.name, 1));
         }
@@ -194,10 +194,10 @@ impl Game {
         }
         let owned = matches!(w.way, Way::Owned(_));
         if owned {
-            if let Some(o) = self.world.vehicles.iter_mut().find(|o| o.vehicle == vehicle && o.world == world && o.place == at) {
+            if let Some(o) = self.world.travel.vehicles.iter_mut().find(|o| o.vehicle == vehicle && o.world == world && o.place == at) {
                 o.owed = 0;
             }
-            self.world.upkeep_paid = self.world.upkeep_paid.saturating_add(w.cost);
+            self.world.travel.upkeep_paid = self.world.travel.upkeep_paid.saturating_add(w.cost);
         }
         if w.cost > 0 || !w.items.is_empty() {
             self.ui.toast(crate::lang::tr_ui("Paid {}").replacen("{}", &self.cost_text(w.cost, &w.items), 1));
@@ -207,7 +207,7 @@ impl Game {
 
     /// The vehicle definition the journey under way is made with.
     pub(super) fn journey_vehicle_def(&self) -> Option<&VehicleDef> {
-        let id = &self.world.journey.as_ref()?.vehicle.as_ref()?.vehicle;
+        let id = &self.world.travel.journey.as_ref()?.vehicle.as_ref()?.vehicle;
         self.project.db.vehicle(id)
     }
 
@@ -215,9 +215,9 @@ impl Game {
     /// at its end now.
     pub(super) fn vehicle_arrived(&mut self, j: &crate::worldmaps::Journey) {
         let Some(v) = j.vehicle.as_ref().filter(|v| v.owned) else { return };
-        let o = self.world.vehicles.iter().position(|o| o.vehicle == v.vehicle && o.world == j.world && o.place == j.from).or_else(|| self.world.vehicles.iter().position(|o| o.vehicle == v.vehicle));
+        let o = self.world.travel.vehicles.iter().position(|o| o.vehicle == v.vehicle && o.world == j.world && o.place == j.from).or_else(|| self.world.travel.vehicles.iter().position(|o| o.vehicle == v.vehicle));
         if let Some(k) = o {
-            let o = &mut self.world.vehicles[k];
+            let o = &mut self.world.travel.vehicles[k];
             (o.world, o.place) = (j.world.clone(), j.to.clone());
         }
     }
@@ -225,7 +225,7 @@ impl Game {
     /// Where the party is on a world map: its place, else the place of the first world map whose
     /// map this is (("", "") for none).
     fn party_place(&self) -> (String, String) {
-        if let Some(WorldPlace { world, place }) = &self.world.world_place {
+        if let Some(WorldPlace { world, place }) = &self.world.travel.place {
             return (world.clone(), place.clone());
         }
         let map = &self.loaded.map.name;
@@ -270,34 +270,34 @@ impl Game {
     /// Vehicles given "where the party is" while it was on no world map lie at the first place it
     /// reaches on one.
     pub(super) fn place_unplaced_vehicles(&mut self) {
-        let Some(WorldPlace { world, place }) = self.world.world_place.clone() else { return };
-        for o in self.world.vehicles.iter_mut().filter(|o| o.world.is_empty()) {
+        let Some(WorldPlace { world, place }) = self.world.travel.place.clone() else { return };
+        for o in self.world.travel.vehicles.iter_mut().filter(|o| o.world.is_empty()) {
             (o.world, o.place) = (world.clone(), place.clone());
         }
     }
 
     /// Whether `o` is the vehicle the journey under way is made with (its upkeep is paid for it).
     fn travelling(&self, o: &OwnedVehicle) -> bool {
-        self.world.journey.as_ref().is_some_and(|j| j.vehicle.as_ref().is_some_and(|v| v.owned && v.vehicle == o.vehicle) && j.world == o.world && j.from == o.place)
+        self.world.travel.journey.as_ref().is_some_and(|j| j.vehicle.as_ref().is_some_and(|v| v.owned && v.vehicle == o.vehicle) && j.world == o.world && j.from == o.place)
     }
 
     /// Once a frame (and on the road): at the end of each day that passed, the vehicles that wait
     /// cost their upkeep (those whose definition says so, while the rules count upkeep); a day the
     /// party can't pay is owed.
     pub(super) fn update_upkeep(&mut self) {
-        let today = self.world.day;
+        let today = self.world.clock.day;
         if !self.project.config.rules.upkeep || self.on_title() {
-            self.world.upkeep_day = Some(today);
+            self.world.travel.upkeep_day = Some(today);
             return;
         }
-        let Some(mut day) = self.world.upkeep_day else {
-            self.world.upkeep_day = Some(today);
+        let Some(mut day) = self.world.travel.upkeep_day else {
+            self.world.travel.upkeep_day = Some(today);
             return;
         };
         while day < today {
             day += 1;
-            for k in 0..self.world.vehicles.len() {
-                let o = self.world.vehicles[k].clone();
+            for k in 0..self.world.travel.vehicles.len() {
+                let o = self.world.travel.vehicles[k].clone();
                 let Some(v) = self.project.db.vehicle(&o.vehicle).filter(|v| v.upkeep.waiting).cloned() else { continue };
                 if self.travelling(&o) {
                     continue;
@@ -307,30 +307,30 @@ impl Game {
                     continue;
                 }
                 if self.pay(cp, &items) {
-                    self.world.upkeep_paid = self.world.upkeep_paid.saturating_add(cp);
+                    self.world.travel.upkeep_paid = self.world.travel.upkeep_paid.saturating_add(cp);
                 } else {
-                    self.world.vehicles[k].owed += 1;
+                    self.world.travel.vehicles[k].owed += 1;
                     let place = self.project.db.world_map(&o.world).and_then(|w| w.place(&o.place)).map_or(o.place.clone(), |p| p.name.clone());
                     self.ui.toast(crate::lang::tr_ui("Upkeep unpaid: {} at {} (owed)").replacen("{}", &v.name, 1).replacen("{}", &place, 1));
                 }
             }
         }
-        self.world.upkeep_day = Some(today);
+        self.world.travel.upkeep_day = Some(today);
     }
 
     /// `vehicles=`: `-`, or the vehicles owned and where they lie: `boat@region/harbour,ship@region/isle:owed=2`.
     pub(super) fn vehicles_status(&self) -> String {
-        if self.world.vehicles.is_empty() {
+        if self.world.travel.vehicles.is_empty() {
             return "-".into();
         }
-        let list: Vec<String> = self.world.vehicles.iter().map(|o| format!("{}@{}/{}{}", o.vehicle, if o.world.is_empty() { "-" } else { &o.world }, if o.place.is_empty() { "-" } else { &o.place }, if o.owed > 0 { format!(":owed={}", o.owed) } else { String::new() })).collect();
+        let list: Vec<String> = self.world.travel.vehicles.iter().map(|o| format!("{}@{}/{}{}", o.vehicle, if o.world.is_empty() { "-" } else { &o.world }, if o.place.is_empty() { "-" } else { &o.place }, if o.owed > 0 { format!(":owed={}", o.owed) } else { String::new() })).collect();
         list.join(",")
     }
 
     /// `upkeep=`: `off`, or `on,paid=CP` (what the party paid for its vehicles' upkeep so far).
     pub(super) fn upkeep_status(&self) -> String {
         if self.project.config.rules.upkeep {
-            format!("on,paid={}", self.world.upkeep_paid)
+            format!("on,paid={}", self.world.travel.upkeep_paid)
         } else {
             "off".into()
         }

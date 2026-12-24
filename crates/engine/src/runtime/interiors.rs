@@ -73,7 +73,7 @@ impl Game {
     /// hour and the rain, and the fill of the hero's room.
     pub(super) fn indoor_light(&self) -> IndoorLight {
         let windows = self.windows();
-        let (hour, rain) = (self.world.hour, self.rain());
+        let (hour, rain) = (self.world.clock.hour, self.rain());
         let rooms = &self.loaded.rooms;
         IndoorLight {
             fills: interior::fills(&windows, rooms, hour, rain),

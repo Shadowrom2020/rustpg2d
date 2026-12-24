@@ -89,7 +89,7 @@ impl Game {
             Who::HERO if self.world.hero.shape.is_none() => {
                 let traits = self.hero_traits().map_or(0, |t| t.senses.iter().filter(|(s, _)| *s == sense).map(|(_, f)| wide(*f)).max().unwrap_or(0));
                 // (And the game's creator's own for the hero, written as a stat block writes them.)
-                let own = &self.world.hero_own.senses;
+                let own = &self.world.person.own.senses;
                 traits.max(if sense == Sense::SeeInvisible { sense_ft(own, "see invisib") } else { sense_ft(own, sense.id()) })
             }
             w if sense == Sense::SeeInvisible => self.who_block(w).map_or(0, |b| sense_ft(&b.senses, "see invisib")),

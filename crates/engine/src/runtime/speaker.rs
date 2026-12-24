@@ -83,8 +83,8 @@ impl Game {
     /// its subject.
     pub(super) fn enter_subject(&mut self, ctx: &ActionCtx) {
         let s = ctx.member().and_then(|uid| self.speaker_of(uid));
-        self.world.speaker = s.as_ref().map_or(String::new(), |s| s.shown.clone());
-        self.world.speaker_sex = s.as_ref().map(|s| s.sex);
+        self.world.speaking.name = s.as_ref().map_or(String::new(), |s| s.shown.clone());
+        self.world.speaking.sex = s.as_ref().map(|s| s.sex);
         self.scripts.set_speaker(s);
     }
 

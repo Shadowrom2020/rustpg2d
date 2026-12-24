@@ -143,9 +143,9 @@ fn swap(g: &mut Game, k: &mut Kept, screen: &str) {
         "level-up" => {
             swap(&mut g.windows.levelup, &mut k.levelup);
             // (A pending level-up opens the window by itself: it goes with it.)
-            g.world.levelups.clear();
+            g.world.party.levelups.clear();
             if g.windows.levelup.is_some() {
-                g.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: 3, ..Default::default() });
+                g.world.party.levelups.push(crate::state::PendingLevel { who: "player".into(), level: 3, ..Default::default() });
             }
         }
         "scroll text" => swap(&mut g.windows.scroll, &mut k.scroll),
@@ -203,13 +203,13 @@ fn open(g: &mut Game, screen: &str) {
         }
         "script window" => {
             let rows = vec![WindowRow::Text("A script's words".into()), WindowRow::Button { label: "A script's button".into(), call: String::new() }];
-            g.world.window_request = Some(WindowRequest::Open(ScriptWindow { id: "test".into(), title: "A script's window".into(), rows }));
+            g.world.asks.window = Some(WindowRequest::Open(ScriptWindow { id: "test".into(), title: "A script's window".into(), rows }));
             g.take_window_request();
         }
         "input box" => g.open_input(input_box::Ask::Number { min: 0, max: 9, digits: 1 }, "Tell a number", "n"),
         "rest" => g.open_short_rest(),
         "level-up" => {
-            g.world.levelups.push(crate::state::PendingLevel { who: "player".into(), level: 3, ..Default::default() });
+            g.world.party.levelups.push(crate::state::PendingLevel { who: "player".into(), level: 3, ..Default::default() });
             tick(g, &[]);
         }
         "scroll text" => g.open_scroll_text(&"A line that rolls up the screen\n".repeat(30), 400.0, [0, 0, 0, 255]),
@@ -358,11 +358,11 @@ fn room() -> Game {
     let kit = g.loaded.entities.iter().position(|e| e.def == "guard_f").expect("Kit");
     g.recruit(kit);
     // (Who joins comes to the hero's level: its choices are not this test's.)
-    g.world.levelups.clear();
+    g.world.party.levelups.clear();
     for _ in 0..20 {
         tick(&mut g, &[]);
     }
-    assert!(!g.events.runner.busy() && !g.modal() && g.windows.levelup.is_none() && g.world.companions.len() == 1, "nothing goes on in the room: {}", g.status());
+    assert!(!g.events.runner.busy() && !g.modal() && g.windows.levelup.is_none() && g.world.party.members.len() == 1, "nothing goes on in the room: {}", g.status());
     g
 }
 
@@ -490,26 +490,26 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             marks.get(s).is_some_and(|m| m.iter().any(|w| words.contains(w)))
         };
         // A frame beneath it.
-        g.world.timers.insert("t".into(), crate::timers::Timer { left: 100.0, total: 100.0, shown: false, function: String::new(), event: String::new() });
+        g.world.story.timers.insert("t".into(), crate::timers::Timer { left: 100.0, total: 100.0, shown: false, function: String::new(), event: String::new() });
         g.loaded.entities.hero.fighter.combat_t = 5.0;
         g.turns.clock.owed = 6.0;
-        g.world.screen.tint_to([1.0, 0.0, 0.0, 0.5], 9.0);
+        g.world.on_screen.screen.tint_to([1.0, 0.0, 0.0, 0.5], 9.0);
         let kit = g.loaded.entities.iter().position(|e| e.def == "guard_f").map(|i| g.loaded.entities[i].who()).expect("Kit");
         g.start_route_for(kit, &[RouteStep::Wait { seconds: 0.01 }, RouteStep::Wait { seconds: 100.0 }], false, true, false);
         input::set_plugin_place(99);
-        let was = (g.world.play_time, g.world.total_hours(), g.gathering.regrow_timer, g.world.play_clock, g.routes_status(), format!("{:?}", g.world.screen));
+        let was = (g.world.clock.play_time, g.world.total_hours(), g.gathering.regrow_timer, g.world.clock.play_clock, g.routes_status(), format!("{:?}", g.world.on_screen.screen));
         tick(g, &[]);
         let keys = keys_place();
         let went = [
             ('c', g.world.total_hours() != was.1),
-            ('l', g.world.play_clock != was.3),
-            ('t', g.world.timers["t"].left != 100.0),
+            ('l', g.world.clock.play_clock != was.3),
+            ('t', g.world.story.timers["t"].left != 100.0),
             ('r', g.routes_status() != was.4),
             ('o', g.turns.clock.owed != 6.0),
             ('w', g.gathering.regrow_timer != was.2),
-            ('p', g.world.play_time != was.0),
+            ('p', g.world.clock.play_time != was.0),
             ('b', g.loaded.entities.hero.fighter.combat_t != 5.0),
-            ('s', format!("{:?}", g.world.screen) != was.5),
+            ('s', format!("{:?}", g.world.on_screen.screen) != was.5),
         ];
         // (After the frame above: the clock goes on under a window while an event plays.)
         let of_scene = {
@@ -526,10 +526,10 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
         let mut went = went.to_vec();
         went.insert(5, ('e', of_scene));
         let went: String = went.iter().map(|(c, yes)| if *yes { *c } else { '-' }).collect();
-        g.world.timers.clear();
+        g.world.story.timers.clear();
         g.clear_routes();
         g.turns.clock.owed = 0.0;
-        g.world.screen = Default::default();
+        g.world.on_screen.screen = Default::default();
         g.loaded.entities.hero.fighter.combat_t = 0.0;
         on(g, &mut k);
         // What a key opens over it (asked on a copy opened anew: the key may close it).
@@ -546,7 +546,7 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             for o in every.iter().filter(|o| is_open(g, o)).copied().collect::<Vec<_>>() {
                 swap(g, &mut away, o);
             }
-            g.world.levelups.clear();
+            g.world.party.levelups.clear();
             g.bar = Default::default();
             opened
         };

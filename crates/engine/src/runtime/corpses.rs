@@ -4,10 +4,10 @@
 //! corpse goes when the hero leaves its map or after the project's `corpse_minutes` of game time;
 //! what it still holds then lies on the ground as left-behind loot, which goes a further
 //! `ground_loot_hours` later, quest items excepted (`WorldState::decay_ground_loot`). Saved in
-//! `WorldState::corpses`, their contents in `containers` under the corpse's own uid
+//! `WorldState.maps.corpses`, their contents in `containers` under the corpse's own uid
 //! ([`crate::state::CORPSE_UID_BASE`]).
 //!
-//! The corpse is an entity of its own (inactive, [`RtEntity::corpse`] naming the character it
+//! The corpse is an entity of its own (inactive, `RtEntity.lying.corpse` naming the character it
 //! was): a spawned character's entity is taken out once defeated, and a placed one's stays as
 //! the map's (saved as defeated). Knocked-out characters, downed companions and vanished summons
 //! leave none. A party member who died leaves its body as a corpse that holds the body itself too (`dead_members.rs`).
@@ -78,14 +78,14 @@ impl Game {
         let mut inv = Inventory::with_stacks(0, &[], limits.clone());
         let slots: usize = stacks.iter().map(|s| s.count.div_ceil(inv.max_stack(&s.item)) as usize).sum();
         inv = Inventory::with_stacks(slots.max(CORPSE_SLOTS), stacks, limits);
-        self.world.containers.entry(map.clone()).or_default().insert(c.uid, inv);
+        self.world.maps.containers.entry(map.clone()).or_default().insert(c.uid, inv);
         let placed = self.member_placed(&c);
         let mut rt = self.corpse_entity(&c, placed.as_ref());
         if let Some(look) = look {
             rt.person.appearance = look;
         }
         rt.lying.fall = Some(Fall { stays: true, ..fall.unwrap_or_else(Fall::lying) });
-        self.world.corpses.entry(map).or_default().push(c);
+        self.world.maps.corpses.entry(map).or_default().push(c);
         self.loaded.entities.push(rt);
     }
 
@@ -111,7 +111,7 @@ impl Game {
 
     /// The corpses lying on map `map` as it is entered (or a save loaded): lying already.
     pub(super) fn build_corpses(&self, map: &crate::map::Map) -> Vec<RtEntity> {
-        let list = self.world.corpses.get(&map.name).into_iter().flatten();
+        let list = self.world.maps.corpses.get(&map.name).into_iter().flatten();
         list.map(|c| match self.member_placed(c) {
             Some(p) => self.corpse_entity(c, Some(&p)),
             None if !c.member.is_empty() => self.corpse_entity(c, None),
@@ -143,7 +143,7 @@ impl Game {
             return Err("refused: a fight, a window, a dialog or an event is on".into());
         }
         let (map, me) = (self.loaded.map.name.clone(), self.walked_body().pos);
-        let holds = |uid: u32| item.is_empty() || self.world.containers.get(&map).and_then(|m| m.get(&uid)).is_some_and(|c| c.count(item) > 0);
+        let holds = |uid: u32| item.is_empty() || self.world.maps.containers.get(&map).and_then(|m| m.get(&uid)).is_some_and(|c| c.count(item) > 0);
         let near = (0..self.loaded.entities.len()).filter(|&i| self.openable_corpse(i) && holds(self.loaded.entities[i].uid));
         let mut bodies: Vec<usize> = near.collect();
         bodies.sort_by(|&a, &b| self.loaded.entities[a].body.pos.distance(me).total_cmp(&self.loaded.entities[b].body.pos.distance(me)));
@@ -160,8 +160,8 @@ impl Game {
     /// The corpse's name for its loot window: the character's (None: `uid` is no corpse here).
     pub(super) fn corpse_name(&self, uid: u32) -> Option<String> {
         // (A party member's body: the name it had in the party.)
-        let member = self.world.corpses.get(&self.loaded.map.name).into_iter().flatten().find(|c| c.uid == uid && !c.member.is_empty());
-        if let Some(d) = member.and_then(|c| self.world.dead.iter().find(|d| d.key() == c.member)) {
+        let member = self.world.maps.corpses.get(&self.loaded.map.name).into_iter().flatten().find(|c| c.uid == uid && !c.member.is_empty());
+        if let Some(d) = member.and_then(|c| self.world.party.dead.iter().find(|d| d.key() == c.member)) {
             return Some(self.dead_name(d));
         }
         self.loaded.entities.iter().any(|e| e.uid == uid && e.lying.corpse.is_some()).then(|| self.entity_display_name(uid)).flatten()
@@ -189,7 +189,7 @@ impl Game {
     /// What it wore that the corpse still holds (drawn on its body; what was taken is gone).
     pub(super) fn corpse_worn(&self, e: &RtEntity) -> Equipment {
         let mut worn = e.person.things.equipment.clone();
-        let inv = self.world.containers.get(&self.loaded.map.name).and_then(|m| m.get(&e.uid));
+        let inv = self.world.maps.containers.get(&self.loaded.map.name).and_then(|m| m.get(&e.uid));
         for s in EquipSlot::ALL {
             if worn.item(s).is_some_and(|item| inv.is_none_or(|inv| inv.count(item) == 0)) {
                 *worn.slot_mut(s) = None;
@@ -214,7 +214,7 @@ impl Game {
         // (A dead member's body taken out of its corpse: carried now, `dead_members.rs`.)
         self.bodies_taken();
         let (map, now, hours) = (self.loaded.map.name.clone(), self.world.total_hours(), self.corpse_hours());
-        let due: Vec<(u32, f64)> = self.world.corpses.get(&map).into_iter().flatten().filter(|c| c.at + hours <= now).map(|c| (c.uid, c.at + hours)).collect();
+        let due: Vec<(u32, f64)> = self.world.maps.corpses.get(&map).into_iter().flatten().filter(|c| c.at + hours <= now).map(|c| (c.uid, c.at + hours)).collect();
         for (uid, at) in due {
             self.corpse_goes(&map, uid, at);
         }
@@ -228,7 +228,7 @@ impl Game {
     /// The hero leaves map `map` (for another): its corpses go now, what they hold to the ground.
     pub(super) fn corpses_left_behind(&mut self, map: &str) {
         let now = self.world.total_hours();
-        let all: Vec<u32> = self.world.corpses.get(map).into_iter().flatten().map(|c| c.uid).collect();
+        let all: Vec<u32> = self.world.maps.corpses.get(map).into_iter().flatten().map(|c| c.uid).collect();
         for uid in all {
             self.corpse_goes(map, uid, now);
         }
@@ -265,7 +265,7 @@ impl Game {
         let (ts, map, now, hours) = (self.ts(), &self.loaded.map.name, self.world.total_hours(), self.corpse_hours());
         let list: Vec<String> = self
             .world
-            .corpses
+            .maps.corpses
             .get(map)
             .into_iter()
             .flatten()
@@ -290,7 +290,7 @@ impl Game {
         let (ts, now, hours) = (self.ts(), self.world.total_hours(), self.project.config.ground_loot_hours as f64);
         let list: Vec<String> = self
             .world
-            .dropped
+            .maps.dropped
             .get(&self.loaded.map.name)
             .into_iter()
             .flatten()

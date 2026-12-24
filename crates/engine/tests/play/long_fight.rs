@@ -62,7 +62,7 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
     let text = format!(
-        "(version: 4, flags: [], vars: {{}}, entities: {{\"longfight\": {{{plot}: (active: true, frame: 0, x: {px:.1}, y: {py:.1}, facing: Down, planted: Some((seed: \"wheat_seeds\", at: 40.04, bonus: 0.0)))}}}}, fired: [], current_map: \"longfight\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 23.96)"
+        "(version: 4, place: (map: \"longfight\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 23.96), maps: (entities: {{\"longfight\": {{{plot}: (active: true, frame: 0, x: {px:.1}, y: {py:.1}, facing: Down, planted: Some((seed: \"wheat_seeds\", at: 40.04, bonus: 0.0)))}}}}))"
     );
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
@@ -76,7 +76,7 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     game.world.hero.survival.unfed = 50.0;
     game.world.hero.survival.water = 1.0;
     // (Fifty rounds of a giant rat's bites: 2 to 10 hit points each that hits.)
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     game.console_command("set_weather(\"rain\", 0.8)");
     assert!(until(&mut game, 100, |g| field(g, "weather").starts_with("rain")), "rain: {}", field(&game, "weather"));
@@ -91,8 +91,8 @@ fn a_long_fight_moves_the_clock_by_its_rounds_waters_crops_in_rain_and_counts_hu
     play_to(&mut game, first + 40);
     assert_eq!(round(&game).0, first + 40, "the fight went on for 40 rounds: {}", field(&game, "combat"));
     // The clock: by the rounds alone, six seconds each, over midnight.
-    assert_eq!(game.world.day, 2, "midnight passed in the fight");
-    let hour = game.world.hour;
+    assert_eq!(game.world.clock.day, 2, "midnight passed in the fight");
+    let hour = game.world.clock.hour;
     assert!((hour - (23.96 + 40.0 * 6.0 / 3600.0 - 24.0)).abs() < 0.002, "40 rounds are 4 minutes: the hour is {hour}");
     // The rain watered the wheat by the rounds: its second stage (without the rain the first).
     assert_eq!(field(&game, "crops"), "[\"wheat_seeds:2/3@2,3\"]");

@@ -216,18 +216,18 @@ impl Game {
     /// A merchant's saved stock, if it has traded yet.
     fn saved_stock(&self, uid: u32) -> Option<&Vec<ShopEntry>> {
         let (map, home_uid, _) = self.merchant_home(uid)?;
-        self.world.shops.get(map)?.get(&home_uid)
+        self.world.maps.shops.get(map)?.get(&home_uid)
     }
 
     /// Current stock of a merchant (created from its spec the first time).
     pub(super) fn shop_stock(&mut self, uid: u32) -> Option<&mut Vec<ShopEntry>> {
         let (map, home_uid) = self.merchant_home(uid).map(|(m, u, _)| (m.to_string(), u))?;
-        if self.world.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
+        if self.world.maps.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
             let spec = self.shop_spec(uid)?;
             let stock = spec.items.into_iter().filter(|e| !e.item.is_empty() || !e.vehicle.is_empty()).collect();
-            self.world.shops.entry(map.clone()).or_default().insert(home_uid, stock);
+            self.world.maps.shops.entry(map.clone()).or_default().insert(home_uid, stock);
         }
-        self.world.shops.get_mut(&map)?.get_mut(&home_uid)
+        self.world.maps.shops.get_mut(&map)?.get_mut(&home_uid)
     }
 
     /// Queues the trade window of a merchant (opens once the current events have finished).

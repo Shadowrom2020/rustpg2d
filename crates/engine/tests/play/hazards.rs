@@ -80,7 +80,7 @@ fn room(tmp: &Scratch, rat: bool, zones: Vec<(&str, u32, u32, TrapSpec)>) -> Gam
         game.levelup_command("");
         frames(&mut game, 3);
     }
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     game
 }
@@ -92,9 +92,9 @@ fn whose(game: &Game) -> String {
 
 /// The hero's Constitution score (the saves against contagions: 1 fails them mostly, 30 never).
 fn con(game: &mut Game, score: i32) {
-    let mut a = game.world.abilities;
+    let mut a = game.world.person.abilities;
     a.0[2] = score;
-    game.world.abilities = a;
+    game.world.person.abilities = a;
     frames(game, 2);
 }
 

@@ -91,7 +91,7 @@ impl Game {
         if self.loaded.chasms.is_empty() {
             return 0.0;
         }
-        if self.world.in_chasm.is_some() && self.player().pos == feet {
+        if self.world.place.in_chasm.is_some() && self.player().pos == feet {
             return self.chasm_sink(super::who::Who::HERO);
         }
         self.loaded.entities.iter().find(|e| e.lying.in_chasm.is_some() && e.active && e.body.pos == feet).map_or(0.0, |e| self.chasm_sink(e.who()))

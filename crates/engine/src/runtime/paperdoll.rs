@@ -149,7 +149,7 @@ impl Game {
         }
         // (Sneaking keeps its own clip.)
         let weapon = self.world.hero.equipment.item(crate::defs::EquipSlot::Weapon);
-        let held = || self.player_appearance().and_then(|a| self.held_anim(&a, &self.world.player_carrying, weapon, || self.player_in_combat(), self.player().moving));
+        let held = || self.player_appearance().and_then(|a| self.held_anim(&a, &self.world.person.carrying, weapon, || self.player_in_combat(), self.player().moving));
         if let Some(a) = (!(self.player().moving && self.sneaking())).then(held).flatten() {
             return a;
         }
@@ -321,7 +321,7 @@ impl Game {
             return Gear::default();
         }
         // (A weapon thrown is seen in the hand until it leaves it: `shown.rs`.)
-        self.thrown_back(super::who::Who::HERO, Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.hero.equipment, &self.world.player_carrying, self.player_tool_in_use().as_deref()) })
+        self.thrown_back(super::who::Who::HERO, Gear { ready: self.player_in_combat(), ..self.character_gear(&self.world.hero.equipment, &self.world.person.carrying, self.player_tool_in_use().as_deref()) })
     }
 
     /// World size of a character's frame (32 x 48 without any model).
@@ -336,7 +336,7 @@ impl Game {
             return Some(d.appearance.clone());
         }
         let def = self.project.db.character(&self.project.config.player);
-        if let Some(a) = &self.world.player_appearance {
+        if let Some(a) = &self.world.person.appearance {
             // (The creator chooses model and colours; the size is the player character's.)
             return Some(Appearance { size: def.map_or(0, |d| d.appearance.size), ..a.clone() });
         }

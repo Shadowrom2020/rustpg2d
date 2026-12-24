@@ -43,10 +43,10 @@ impl Game {
     /// capacity: what one carries never counts for another).
     pub(super) fn refresh_load(&mut self) {
         let weight = self.carried_weight();
-        let load = Load::of(weight, self.world.abilities.score(Ability::Str));
+        let load = Load::of(weight, self.world.person.abilities.score(Ability::Str));
         self.moves.carried = weight;
         self.moves.load = load;
-        self.world.training.pace = self.hero_pace();
+        self.world.person.training.pace = self.hero_pace();
         for i in 0..self.loaded.entities.len() {
             if !self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()) {
                 continue;
@@ -178,7 +178,7 @@ impl Game {
     /// Once a frame: the end of each day that passed for the hero and each party member here, by its own food and water
     /// (when they count), its own CON save and exhaustion. Nobody hungers at 0 hit points.
     pub(super) fn update_survival(&mut self) {
-        let today = self.world.day;
+        let today = self.world.clock.day;
         let on = self.project.config.rules.food_water && !self.on_title();
         for who in self.party_here() {
             let Some(sheet) = self.sheet_mut(who) else { continue };
@@ -242,7 +242,7 @@ impl Game {
         let said: Vec<String> = self
             .members_here()
             .into_iter()
-            .map(|(i, k)| (&self.loaded.entities[i], self.survival_said(&self.world.companions[k].sheet.survival)))
+            .map(|(i, k)| (&self.loaded.entities[i], self.survival_said(&self.world.party.members[k].sheet.survival)))
             .filter(|(_, said)| !said.is_empty())
             .map(|(e, said)| format!("{}:{said}", if e.name.is_empty() { &e.def } else { &e.name }))
             .collect();
@@ -269,7 +269,7 @@ impl Game {
     /// `load=` for status: pounds carried / capacity and the load's word (`42/240`,
     /// `300/240:dragging`).
     pub(super) fn load_status(&self) -> String {
-        let cap = capacity(self.world.abilities.score(Ability::Str));
+        let cap = capacity(self.world.person.abilities.score(Ability::Str));
         load_said(self.moves.carried, cap, self.moves.load)
     }
 

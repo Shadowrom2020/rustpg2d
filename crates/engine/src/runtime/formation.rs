@@ -11,7 +11,7 @@
 //! walk through one another and through the hero (`Walker::through_hero`), so nobody blocks the leader's way back
 //! through a one-tile passage.
 //!
-//! A member who leads (`WorldState::leader`) is the one the keys and clicks move while the whole party walks
+//! A member who leads (`WorldState.party.leader`) is the one the keys and clicks move while the whole party walks
 //! ([`Game::walked`]: its zones, traps and map exits count, the camera is on it) and the hero follows in its slot by
 //! [`Game::follow`], as a member does. Fights start where everyone stands; nothing is moved into the formation then or after.
 
@@ -123,7 +123,7 @@ impl Game {
     /// The member who leads while the whole party walks outside fights (its entity index): it walks in front, by the
     /// keys and the clicks. None while the hero leads, one of the party walks alone, or the leader can't walk.
     pub(super) fn leading_member(&self) -> Option<usize> {
-        if self.party.walking != Walking::Party || self.fight.is_some() || self.world.leader.is_empty() {
+        if self.party.walking != Walking::Party || self.fight.is_some() || self.world.party.leader.is_empty() {
             return None;
         }
         let uid = self.leader_uid()?;
@@ -150,7 +150,7 @@ impl Game {
             out.push(Who::HERO);
         }
         let find = |c: &crate::state::Companion| self.loaded.entities.iter().find(|e| e.active && e.companion.as_ref().is_some_and(|l| l.map == c.map && l.uid == c.uid));
-        out.extend(self.world.companions.iter().filter_map(find).filter(|e| e.who() != lead && follows(&self.world, e)).map(|e| e.who()));
+        out.extend(self.world.party.members.iter().filter_map(find).filter(|e| e.who() != lead && follows(&self.world, e)).map(|e| e.who()));
         out
     }
 
@@ -172,7 +172,7 @@ impl Game {
     fn slot_tile(&self, k: usize) -> TilePos {
         let lead = self.tile_of(self.walked_body().pos);
         let n = self.party.formation.order.len().max(k + 1);
-        let place = self.world.formation.places(n).get(k).copied().unwrap_or([0, k as i32]);
+        let place = self.world.party.formation.places(n).get(k).copied().unwrap_or([0, k as i32]);
         let (dx, dy) = form::turned(place, self.party_heading());
         (lead.0 + dx, lead.1 + dy)
     }
@@ -405,7 +405,7 @@ impl Game {
 
     /// The hero follows the member who leads, to its slot or along the trail (as members do: `companion_step`).
     fn hero_follow(&mut self, dt: f32) {
-        if self.furniture.seat.is_some() || self.hero_jumping() || self.player().move_target.is_some() || self.world.in_chasm.is_some() || self.player_stunned() {
+        if self.furniture.seat.is_some() || self.hero_jumping() || self.player().move_target.is_some() || self.world.place.in_chasm.is_some() || self.player_stunned() {
             return;
         }
         let ts = self.ts();
@@ -481,9 +481,9 @@ impl Game {
         if !allowed || self.fight.is_some() || !input::act_pressed(Act::NextFormation) {
             return false;
         }
-        let now = form::IDS.iter().position(|i| *i == self.world.formation.id()).unwrap_or(0);
+        let now = form::IDS.iter().position(|i| *i == self.world.party.formation.id()).unwrap_or(0);
         let next = form::IDS[(now + 1) % form::IDS.len()];
-        self.world.formation.chosen = next.to_string();
+        self.world.party.formation.chosen = next.to_string();
         self.ui.toast(tr_ui("Formation: {}").replacen("{}", &tr_ui(form::label(next)), 1));
         true
     }
@@ -492,7 +492,7 @@ impl Game {
     /// `NAME#K@X,Y=lead|in|going|trail|blocked|wait` (its place in the order, its slot's tile, where it is; `wait`
     /// while one of the party walks alone).
     pub(super) fn formation_status(&self) -> String {
-        let mut out = format!("{}:{}", self.world.formation.id(), form::heading_name(self.party_heading()));
+        let mut out = format!("{}:{}", self.world.party.formation.id(), form::heading_name(self.party_heading()));
         let alone = self.walking_alone();
         for (k, who) in self.party.formation.order.iter().enumerate() {
             let Some(e) = self.loaded.entities.who(*who) else { continue };

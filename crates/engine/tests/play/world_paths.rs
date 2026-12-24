@@ -102,7 +102,7 @@ fn start_at(tmp: &Scratch, map: &str, spawn: &str, change: impl FnOnce(&mut Proj
     change(&mut project);
     let mut game = Game::new(project, StartOptions { title: false, map: Some(map.into()), spawn: Some(spawn.into()), cutscene: Some("paths_quiet".into()), ..Default::default() }).expect("the game starts");
     settled(&mut game);
-    game.world.hour = 9.0;
+    game.world.clock.hour = 9.0;
     game
 }
 
@@ -161,7 +161,7 @@ fn an_encounter_comes_up_by_plain_chance_with_seeded_dice() {
         if roll.ends_with("/-") {
             if !quiet_seen {
                 quiet_seen = true;
-                assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+                assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
                 settled(&mut game);
                 assert_eq!(said(&game, "map"), "harbour", "no encounter on seed {seed}: {roll}");
             }
@@ -177,9 +177,9 @@ fn an_encounter_comes_up_by_plain_chance_with_seeded_dice() {
     assert!(until(&mut game, 1800, |g| said(g, "map") == "wayside" && !g.fading()), "the encounter rolled on seed {seed} ({roll}) takes the party to the battle map: {}", said(&game, "journey"));
     let j = said(&game, "journey");
     assert!(j.contains("stop=encounter fight=wayside:low:"), "{j}");
-    let walked = game.world.journey.as_ref().map(|j| j.done).unwrap();
+    let walked = game.world.travel.journey.as_ref().map(|j| j.done).unwrap();
     assert!((walked - at).abs() < 0.05, "stopped where the dice said: {walked} h, rolled {at}");
-    let fight = game.world.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");
+    let fight = game.world.travel.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");
     assert!(!fight.group.is_empty() && fight.group.iter().all(|m| table.monsters.iter().any(|t| t.character == *m)), "the coast road's monsters: {:?}", fight.group);
 }
 
@@ -211,9 +211,9 @@ fn an_event_by_chance_runs_a_common_event_and_turns_the_boat_back() {
     let j = said(&game, "journey");
     assert!(j.contains("ran=eddy") && j.contains("to=village"), "{j}");
     assert_eq!(game.world.var("paths_common"), 1, "the common event ran once");
-    assert!(game.world.flags.contains("paths_by_boat"), "journey_vehicle() named the boat");
-    let turned = game.world.journey.as_ref().map(|j| j.done).unwrap();
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the way back ends: {}", said(&game, "journey"));
+    assert!(game.world.story.flags.contains("paths_by_boat"), "journey_vehicle() named the boat");
+    let turned = game.world.travel.journey.as_ref().map(|j| j.done).unwrap();
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the way back ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "village");
     assert_eq!(said(&game, "world_place"), format!("{WORLD}/village"));
@@ -270,10 +270,10 @@ fn an_event_by_plain_chance_runs_its_common_event_where_the_seeded_dice_say() {
             assert!(until(&mut game, 800, |g| g.world.var("paths_common") == 1), "the event comes up (seed {seed}, {roll}): {}", said(&game, "journey"));
             let j = said(&game, "journey");
             assert!(j.contains("ran=gulls") && !j.contains("gulls@"), "run once, not rolled again: {j}");
-            let walked = game.world.journey.as_ref().map(|j| j.done).unwrap();
+            let walked = game.world.travel.journey.as_ref().map(|j| j.done).unwrap();
             assert!((walked - at).abs() < 0.1, "where the dice said: {walked} h, rolled {at}");
         }
-        assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+        assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
         settled(&mut game);
         assert_eq!(said(&game, "map"), "harbour", "seed {seed}: {roll}");
         assert_eq!(game.world.var("paths_common"), comes as i64, "the common event ran {} (seed {seed}: {roll})", if comes { "once" } else { "not at all" });
@@ -309,7 +309,7 @@ fn the_boat_refuses_too_many_and_too_heavy_a_load() {
     click(&mut game, button);
     assert_eq!(said(&game, "journey"), "-", "no journey for four in the boat");
     // Two companions: the seats do.
-    game.world.companions.pop();
+    game.world.party.members.pop();
     frames(&mut game, 2);
     assert!(!said(&game, "travel").contains("closed="), "three in the boat: {}", said(&game, "travel"));
     // Thirteen chests (325 lb): too heavy a load.
@@ -336,7 +336,7 @@ fn quests_give_and_take_vehicles_and_scripts_ask_after_them() {
         p.db.quests.push(quest("paths_gift", Action::GiveVehicle { vehicle: "rowing_boat".into(), world: String::new(), place: String::new() }));
         p.db.quests.push(quest("paths_loss", Action::TakeVehicle { vehicle: "horse".into() }));
     });
-    let flag = |g: &Game, f: &str| g.world.flags.contains(f);
+    let flag = |g: &Game, f: &str| g.world.story.flags.contains(f);
     // Nothing owned: the script's answers.
     game.run_script("paths_ask");
     frames(&mut game, 2);
@@ -416,7 +416,7 @@ fn ask_captain(game: &mut Game, at: (f32, f32), down: usize, reply: &str) {
 fn mast_state(game: &mut Game, uid: u32) -> Option<String> {
     game.save_game("mast").expect("saved");
     game.finish_writes();
-    game.world.entities.get("harbour").and_then(|m| m.get(&uid)).and_then(|e| e.state.clone())
+    game.world.maps.entities.get("harbour").and_then(|m| m.get(&uid)).and_then(|e| e.state.clone())
 }
 
 #[test]
@@ -454,10 +454,10 @@ fn the_example_captain_sells_the_passage_to_gull_isle_by_her_talk() {
     // sea lane's six hours to the isle.
     let set_out = game.world.total_hours();
     ask_captain(&mut game, at, 0, "Set the sail!");
-    assert!(until(&mut game, 60, |g| g.world.journey.is_some()), "the voyage starts: {}", game.status());
+    assert!(until(&mut game, 60, |g| g.world.travel.journey.is_some()), "the voyage starts: {}", game.status());
     assert!(said(&game, "journey").contains("route=sea_lane from=harbour to=isle") && said(&game, "journey").contains(&format!("vehicle=ship(passage) paid={fare}")), "{}", said(&game, "journey"));
     assert_eq!(game.money_cp(), 1000 - fare, "the fare paid");
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the voyage ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the voyage ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "gull_isle");
     assert!((game.world.total_hours() - set_out - 6.0).abs() < 0.1, "six hours at sea");
@@ -465,8 +465,8 @@ fn the_example_captain_sells_the_passage_to_gull_isle_by_her_talk() {
 
     // Back in port (the passage sold on the isle too), the sail is furled again.
     game.run_script("paths_sail_back");
-    assert!(until(&mut game, 60, |g| g.world.journey.is_some()), "the voyage back starts: {}", game.status());
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the voyage back ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 60, |g| g.world.travel.journey.is_some()), "the voyage back starts: {}", game.status());
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the voyage back ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     assert_eq!(game.money_cp(), 1000 - 2 * fare);
@@ -525,14 +525,14 @@ fn travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare() 
     assert_eq!(said(&game, "journey"), "-", "no journey for four in the boat");
     assert!(game.status().contains("Too many for Rowing boat."), "the reason is said: {}", game.status());
     // Three: the action rows them down the brook, with nothing to pay, fading out as it casts off.
-    game.world.companions.pop();
+    game.world.party.members.pop();
     let set_out = game.world.total_hours();
     game.run_script("paths_row_again");
-    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the journey starts: {}", game.status());
+    assert!(until(&mut game, 20, |g| g.world.travel.journey.is_some()), "the journey starts: {}", game.status());
     let j = said(&game, "journey");
     assert!(j.contains("route=brook from=village to=harbour") && j.contains("vehicle=rowing_boat(own)") && !j.contains("paid="), "{j}");
     assert!(said(&game, "travel").contains("fade=cast_off"), "{}", said(&game, "travel"));
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     assert!((game.world.total_hours() - set_out - brook as f64).abs() < 0.1, "down the brook in its hours");
@@ -544,9 +544,9 @@ fn travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare() 
     frames(&mut game, 3);
     assert_eq!(said(&game, "journey"), "-", "no horse at the harbour");
     game.run_script("paths_row_home");
-    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the boat back: {}", game.status());
+    assert!(until(&mut game, 20, |g| g.world.travel.journey.is_some()), "the boat back: {}", game.status());
     assert!(said(&game, "journey").contains("route=brook from=harbour to=village"), "{}", said(&game, "journey"));
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "village");
 
@@ -555,11 +555,11 @@ fn travel_by_and_an_event_take_the_partys_boat_and_a_hired_horse_for_its_fare() 
     game.give_cp(1);
     let set_out = game.world.total_hours();
     game.run_script("paths_ride");
-    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the ride starts: {}", game.status());
+    assert!(until(&mut game, 20, |g| g.world.travel.journey.is_some()), "the ride starts: {}", game.status());
     let j = said(&game, "journey");
     assert!(j.contains(&format!("route={} from=village to=harbour", road.id)) && j.contains(&format!("vehicle=horse(passage) paid={fare}")), "{j}");
     assert_eq!(game.money_cp(), 0, "the fare paid");
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the ride ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the ride ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     assert!((game.world.total_hours() - set_out - (road.hours() / speed) as f64).abs() < 0.1, "the road on horseback");

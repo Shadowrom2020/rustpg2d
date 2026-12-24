@@ -1,5 +1,5 @@
 //! What characters who aren't in the party wear, hold and carry (a member's are in its sheet: `things.rs`): changes by
-//! actions / scripts (saved per NPC in `WorldState::npc_items`), and dropping it all when defeated.
+//! actions / scripts (saved per NPC in `WorldState.maps.npc_items`), and dropping it all when defeated.
 
 use gfx::prelude::*;
 
@@ -35,7 +35,7 @@ impl Game {
             return;
         }
         let (uid, things) = (e.uid, e.person.things.clone());
-        self.world.npc_items.entry(self.loaded.map.name.clone()).or_default().insert(uid, things);
+        self.world.maps.npc_items.entry(self.loaded.map.name.clone()).or_default().insert(uid, things);
     }
 
     /// Puts `item` on character `i` (events, scripts): into `slot` when given and it may be held there, else its own.

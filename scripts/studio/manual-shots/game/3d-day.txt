@@ -2,8 +2,8 @@
 # (game-3d-day.webp: day.py puts a part of each in a grid)
 #args --no-title
 #save fighter.ron
-#set player_pos (1209.0, 600.0)
-#set hour 7.0
+#set place.pos (1209.0, 600.0)
+#set clock.hour 7.0
 wait 1
 press f9
 wait 4

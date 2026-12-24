@@ -441,7 +441,7 @@ impl Game {
         // Its name in `combat=` first; else the name shown (a definition's, "Goblin Archer") or its definition's id.
         nearest(&|w| self.who_key(w).eq_ignore_ascii_case(key)).or_else(|| {
             nearest(&|w| match w.npc() {
-                None => !key.is_empty() && self.world.player_name.eq_ignore_ascii_case(key),
+                None => !key.is_empty() && self.world.person.name.eq_ignore_ascii_case(key),
                 Some(uid) => self.who_name(w).eq_ignore_ascii_case(key) || self.loaded.entities.iter().any(|e| e.uid == uid && e.def == key),
             })
         })

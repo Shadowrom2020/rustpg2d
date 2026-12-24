@@ -264,7 +264,7 @@ impl Game {
             "settime" => match arg(1).parse::<f32>() {
                 Ok(h) => {
                     self.set_hour(h);
-                    self.dev.print(format!("time {:.1}", self.world.hour));
+                    self.dev.print(format!("time {:.1}", self.world.clock.hour));
                 }
                 Err(_) => self.dev.print("settime H, e.g. settime 21.5"),
             },

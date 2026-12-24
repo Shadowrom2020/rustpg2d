@@ -365,7 +365,7 @@ mod tests {
     /// over frames of any length, never more.
     #[test]
     fn three_rounds_are_eighteen_seconds() {
-        let mut world = crate::state::WorldState { hour: 8.0, ..Default::default() };
+        let mut world = crate::state::WorldState { clock: crate::state::Clock { hour: 8.0, ..Default::default() }, ..Default::default() };
         let start = world.total_hours();
         let mut clock = RoundClock::default();
         let mut played = 0.0;

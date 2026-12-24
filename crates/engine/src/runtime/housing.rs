@@ -1,5 +1,5 @@
-//! Homes and furniture: maps the player owns (`WorldState::homes`, `set_home`), furniture items
-//! (`ItemDef::furniture`) placed there as props (`WorldState::furniture`, uids from
+//! Homes and furniture: maps the player owns (`WorldState.maps.homes`, `set_home`), furniture items
+//! (`ItemDef::furniture`) placed there as props (`WorldState.maps.furniture`, uids from
 //! [`FURNITURE_UID_BASE`]) and picked up again. E on placed furniture asks first: use it (a
 //! bed, a chair, a chest) or pick it up.
 
@@ -37,7 +37,7 @@ impl Game {
     /// The furniture placed on `map` as placed props: entering the map adds them to its entities,
     /// so they work like props placed in the editor (a chest's contents, states, triggers).
     pub(super) fn furniture_instances(&self, map: &str) -> Vec<EntityInstance> {
-        self.world.furniture.get(map).into_iter().flatten().map(|f| EntityInstance::new(f.uid, EntityKind::Prop, &f.prop, f.x, f.y)).collect()
+        self.world.maps.furniture.get(map).into_iter().flatten().map(|f| EntityInstance::new(f.uid, EntityKind::Prop, &f.prop, f.x, f.y)).collect()
     }
 
     /// Using furniture item `item`: placed on the free tile in front in a home of the player's.
@@ -45,7 +45,7 @@ impl Game {
     pub(super) fn place_furniture(&mut self, who: super::who::Who, item: &str) -> Option<bool> {
         let prop = self.project.db.item(item).map(|d| d.furniture.clone()).filter(|p| !p.is_empty())?;
         let map = self.loaded.map.name.clone();
-        if !self.world.homes.contains(&map) {
+        if !self.world.maps.homes.contains(&map) {
             self.ui.toast("Furniture goes in your home.".into());
             return Some(false);
         }
@@ -153,7 +153,7 @@ impl Game {
         }
         self.furniture.ask = None;
         let answer = self.world.var(FURNITURE_ANSWER);
-        self.world.vars.remove(FURNITURE_ANSWER);
+        self.world.story.vars.remove(FURNITURE_ANSWER);
         let Some(i) = self.loaded.entities.iter().position(|e| e.active && e.uid == ask.uid) else { return };
         match (ask.usable, answer) {
             (true, 0) => {
@@ -170,7 +170,7 @@ impl Game {
     fn pick_up_furniture(&mut self, i: usize) {
         let map = self.loaded.map.name.clone();
         let uid = self.loaded.entities[i].uid;
-        if self.world.containers.get(&map).and_then(|m| m.get(&uid)).is_some_and(|inv| !inv.is_empty()) {
+        if self.world.maps.containers.get(&map).and_then(|m| m.get(&uid)).is_some_and(|inv| !inv.is_empty()) {
             self.ui.toast("Empty it first.".into());
             return;
         }
@@ -178,7 +178,7 @@ impl Game {
             self.ui.toast("Someone is using it.".into());
             return;
         }
-        let Some(item) = self.world.furniture.get(&map).and_then(|l| l.iter().find(|f| f.uid == uid)).map(|f| f.item.clone()) else { return };
+        let Some(item) = self.world.maps.furniture.get(&map).and_then(|l| l.iter().find(|f| f.uid == uid)).map(|f| f.item.clone()) else { return };
         if self.bag_slots(self.actor()).is_some_and(|b| b.space_for(&item) == 0) {
             self.ui.toast("Inventory full".into());
             return;
@@ -192,14 +192,14 @@ impl Game {
 
     /// For `status()`: the player's homes.
     pub(super) fn homes_status(&self) -> Vec<String> {
-        self.world.homes.iter().cloned().collect()
+        self.world.maps.homes.iter().cloned().collect()
     }
 
     /// For `status()`: placed furniture as map:prop@x,y (tiles).
     pub(super) fn furniture_status(&self) -> Vec<String> {
         let ts = self.ts();
         let mut out = Vec::new();
-        for (map, list) in &self.world.furniture {
+        for (map, list) in &self.world.maps.furniture {
             for f in list {
                 let (x, y) = crate::grid::feet_tile(vec2(f.x, f.y), ts);
                 out.push(format!("{map}:{}@{x},{y}", f.prop));

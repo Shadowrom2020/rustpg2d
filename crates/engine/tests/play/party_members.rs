@@ -65,7 +65,7 @@ fn room(tmp: &Scratch, def: &str, who: &str, class: &str, level: u32, edit: impl
     rustpg_engine::map::io::save(&m, &root.join("maps/memberroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"memberroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"memberroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -85,12 +85,12 @@ fn room(tmp: &Scratch, def: &str, who: &str, class: &str, level: u32, edit: impl
     game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
     game.world.hero.more_classes.clear();
     game.world.hero.level = 3;
-    game.world.hero_own.max_hp = 200;
+    game.world.person.own.max_hp = 200;
     game.world.hero.hp = Some(200);
     game.console_command(&format!(r#"follow("{who}")"#));
     frames(&mut game, 3);
     assert!(companions(&game).contains(&format!("{who}:")), "{who} follows: {}", companions(&game));
-    for c in game.world.companions.iter_mut() {
+    for c in game.world.party.members.iter_mut() {
         c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
         c.sheet.level = level;
     }
@@ -125,7 +125,7 @@ fn a_members_reaction_asks_the_player() {
     }
     let tmp = Scratch::new("party_members_react");
     let mut game = room(&tmp, "guard_f", "lin", "wizard", 3, |_| {});
-    for c in game.world.companions.iter_mut() {
+    for c in game.world.party.members.iter_mut() {
         c.sheet.spells = ["shield".to_string()].into();
         c.sheet.prepared = vec!["shield".into()];
         c.sheet.slots_spent = [0; 9];
@@ -141,7 +141,7 @@ fn a_members_reaction_asks_the_player() {
         }
     }
     fight(&mut game);
-    let slots = |g: &Game| g.world.companions.iter().find(|c| c.name == "lin").expect("Lin").sheet.slots_spent[0];
+    let slots = |g: &Game| g.world.party.members.iter().find(|c| c.name == "lin").expect("Lin").sheet.slots_spent[0];
     let mut answers = vec![("pass", 1usize), ("shield", 0usize)];
     for _ in 0..200 {
         // A reaction asked, or a turn the player plays.
@@ -177,7 +177,7 @@ fn a_members_reaction_asks_the_player() {
 
 /// Arrows a member carries (its ammunition slot and bag).
 fn arrows(game: &Game) -> u32 {
-    game.world.companions.iter().map(|c| c.sheet.equipment.ammo.iter().chain(c.sheet.inventory.slots.iter().flatten()).filter(|s| s.item == "arrows").map(|s| s.count).sum::<u32>()).sum()
+    game.world.party.members.iter().map(|c| c.sheet.equipment.ammo.iter().chain(c.sheet.inventory.slots.iter().flatten()).filter(|s| s.item == "arrows").map(|s| s.count).sum::<u32>()).sum()
 }
 
 #[test]
@@ -238,7 +238,7 @@ fn a_dragonborn_member_breathes() {
         (d.id, d.race) = ("drake_f".into(), "dragonborn".into());
         p.db.characters.push(d);
     });
-    for c in game.world.companions.iter_mut() {
+    for c in game.world.party.members.iter_mut() {
         c.sheet.class.as_mut().unwrap().picks.insert("draconic-ancestry".into(), vec!["draconic-ancestry-red".into()]);
     }
     frames(&mut game, 2);
@@ -269,7 +269,7 @@ fn a_druid_member_takes_a_beasts_shape() {
     }
     let tmp = Scratch::new("party_members_shape");
     let mut game = room(&tmp, "guard_f", "dru", "druid", 2, |_| {});
-    game.world.bestiary.insert("wolf".into(), 1);
+    game.world.story.bestiary.insert("wolf".into(), 1);
     let own_max = member_hp(&game, "dru");
     fight(&mut game);
     // Its turn: Wild Shape (a bonus action) opens the beasts the party knows; the wolf.
@@ -323,11 +323,11 @@ fn a_druid_member_takes_a_beasts_shape() {
     game.console_command(r#"leave_party("dru")"#);
     assert!(until(&mut game, 100, |g| !companions(g).contains("dru:")), "Dru left: {}", companions(&game));
     assert!(!shapes(&game).contains("dru>") && !shapes(&game).contains(">wolf"), "no wolf left behind: {}", shapes(&game));
-    assert!(game.world.companions.is_empty(), "no member's shape kept");
+    assert!(game.world.party.members.is_empty(), "no member's shape kept");
     // Joined again and a wolf for a little longer: its time runs outside fights; once it is over, itself again.
     game.console_command(r#"follow("dru")"#);
     assert!(until(&mut game, 100, |g| companions(g).contains("dru:")), "Dru follows again: {}", companions(&game));
-    for c in game.world.companions.iter_mut() {
+    for c in game.world.party.members.iter_mut() {
         c.sheet.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, own_hp: true, ..Default::default() });
     }
     frames(&mut game, 2);
@@ -357,7 +357,7 @@ fn a_member_far_away_told_to_stay_joins_the_fight() {
     rustpg_engine::map::io::save(&m, &root.join("maps/farroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"farroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"farroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -371,7 +371,7 @@ fn a_member_far_away_told_to_stay_joins_the_fight() {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "farroom" && !g.fading()), "the field: {}", game.status());
-    game.world.hero_own.max_hp = 200;
+    game.world.person.own.max_hp = 200;
     game.world.hero.hp = Some(200);
     // Lin joins and is told to stay where she is, far from the hero.
     game.console_command(r#"follow("lin"); order("lin", "stay")"#);

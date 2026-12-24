@@ -245,7 +245,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Silvered** `silvered` | Rules | true or false | A silvered weapon or ammunition: gets through resistances "from nonmagical attacks that aren't silvered" (a werewolf's). |
 | **Poison** `poison` | Rules | a PoisonDef or null | A poison (the SRD's): injury and contact ones coat the weapon in hand when used, ingested and inhaled ones are given by *Expose to poison*. |
 | **Crop** `crop` | Farming and homes | a Crop or null | A seed: what grows from it on a farm plot (PropDef::plot). |
-| **Furniture** `furniture` | Farming and homes | the id of a prop | Furniture: using the item in a home of the player's (WorldState::homes) places this prop on the free tile in front; picking the prop up gives the item back. "" = not furniture. |
+| **Furniture** `furniture` | Farming and homes | the id of a prop | Furniture: using the item in a home of the player's (WorldState.maps.homes) places this prop on the free tile in front; picking the prop up gives the item back. "" = not furniture. |
 
 ### Materials
 

@@ -77,17 +77,17 @@ impl Game {
     /// Once per frame: a line on screen for each check rolled since the last frame (by the
     /// game, the action runner or a script), when the project shows them.
     pub(super) fn show_new_rolls(&mut self) {
-        let count = self.world.roll_count;
+        let count = self.world.dice.roll_count;
         if count == self.seen.rolls {
             return;
         }
-        let new = (count.saturating_sub(self.seen.rolls) as usize).min(self.world.rolls.len());
+        let new = (count.saturating_sub(self.seen.rolls) as usize).min(self.world.dice.rolls.len());
         self.seen.rolls = count;
         // (In a fight the fight's log shows every roll.)
         if !self.project.config.rules.show_checks || self.fight.is_some() {
             return;
         }
-        let lines: Vec<String> = self.world.rolls[self.world.rolls.len() - new..].iter().filter(|r| r.success.is_some()).map(roll_toast).collect();
+        let lines: Vec<String> = self.world.dice.rolls[self.world.dice.rolls.len() - new..].iter().filter(|r| r.success.is_some()).map(roll_toast).collect();
         for l in lines {
             self.ui.toast(l);
         }
@@ -95,14 +95,14 @@ impl Game {
 
     /// For `status()`: the last six rolls, oldest first (`persuasion:16/12:ok`, `2d6:7`).
     pub(super) fn rolls_status(&self) -> String {
-        let r = &self.world.rolls;
+        let r = &self.world.dice.rolls;
         r[r.len().saturating_sub(6)..].iter().map(|r| r.status()).collect::<Vec<_>>().join(",")
     }
 
     /// The journal's *Rolls* page on its parchment (`r`: the sheet): the roll log as ruled lines,
     /// newest at the bottom, scrolled with the journal's log scroll; failures in red ink.
     pub(super) fn draw_roll_log(&self, r: Rect, scroll: usize, inks: Inks) -> usize {
-        let log = &self.world.rolls;
+        let log = &self.world.dice.rolls;
         let ink = |a: f32| Color::new(inks.ink.r, inks.ink.g, inks.ink.b, inks.ink.a * a);
         let x = r.x + 38.0;
         let right = r.right() - 34.0;

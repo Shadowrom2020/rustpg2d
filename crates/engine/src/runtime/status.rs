@@ -79,7 +79,7 @@ impl Game {
         out.part(self.effects_status());
         out.debug("ai", self.ai_status());
         out.debug("bestiary", self.bestiary_status());
-        out.put("dialog_log", self.world.dialog_log.len());
+        out.put("dialog_log", self.world.story.dialog_log.len());
         out.put("shake", self.juice_status());
         out.put("time", self.clock_text());
         out.debug("light", self.loaded.map.lighting.mode);
@@ -87,7 +87,7 @@ impl Game {
         out.put("room", self.room_status());
         out.put("indoor", self.indoor_status());
         out.put("lit_windows", self.lit_windows_status());
-        out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness)));
+        out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.clock.hour, self.project.config.shadow_softness)));
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());
         out.put("water", render::scene3d::water_said());
@@ -112,7 +112,7 @@ impl Game {
             here.map(|e| format!("{}x{}@{},{}", e.def, e.count, (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())).collect::<Vec<_>>()
         });
         out.put("ground_loot", self.ground_loot_status());
-        out.debug("player", format!("{}|{:?}|{}", self.world.player_name, self.world.player_sex, self.player_appearance().map_or("-".to_string(), |a| a.model)));
+        out.debug("player", format!("{}|{:?}|{}", self.world.person.name, self.world.person.sex, self.player_appearance().map_or("-".to_string(), |a| a.model)));
         out.put("race", self.race_status());
         out.put("factions", self.factions_status());
         out.put("hooks", self.hooks_status());
@@ -121,7 +121,7 @@ impl Game {
         out.put("plugin_keys_at", self.plugin_keys_status().1);
         // (The step *Your party* after it, when its page is open: `party_builder.rs`.)
         out.debug("creator", self.creator_status().or_else(|| self.party_builder_status()));
-        out.debug("quests", self.world.quests.iter().map(|(k, q)| format!("{k}:{}:{:?}", q.stage, q.status)).collect::<Vec<_>>());
+        out.debug("quests", self.world.story.quests.iter().map(|(k, q)| format!("{k}:{}:{:?}", q.stage, q.status)).collect::<Vec<_>>());
         out.debug("achievements", self.achievements_status());
         out.put("minigame", self.minigame_status());
         out.put("image", self.image_status());
@@ -136,7 +136,7 @@ impl Game {
         out.debug("furniture", self.furniture_status());
         out.debug("activities", self.activities_status());
         out.debug("work", self.work_status());
-        out.put("day", self.world.day);
+        out.put("day", self.world.clock.day);
         out.put("parallax", {
             let (a, m) = (&self.assets, &self.loaded.map.parallax);
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
@@ -157,7 +157,7 @@ impl Game {
         out.put("loading_sign", self.loading_sign_status());
         out.debug("timers", self.timers_status());
         out.put("input", self.input_status());
-        out.debug("texts", &self.world.texts);
+        out.debug("texts", &self.world.story.texts);
         out.debug("routes", self.routes_status());
         out.debug("common", self.common_status());
         out.put("camera", self.camera_status());
@@ -179,7 +179,7 @@ impl Game {
         out.put("tile", format_args!("({},{})", p.x.floor(), p.y.floor()));
         out.debug("hp", self.world.hero.hp);
         out.put("temp_hp", self.world.hero.temp_hp);
-        out.debug("vars", &self.world.vars);
+        out.debug("vars", &self.world.story.vars);
         out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.hero.equipment.item(s).unwrap_or("-").to_string()));
         out.put("enemies", self.enemies_alive());
         out.put("busy", self.events.runner.busy());
@@ -189,7 +189,7 @@ impl Game {
         out.put("dialog_by", if self.ui.dialog_answerer().is_empty() { "-" } else { self.ui.dialog_answerer() });
         out.debug("inv", self.world.hero.inventory.summary());
         out.put("bag", format_args!("{}/{}", self.world.hero.inventory.used_slots(), self.world.hero.inventory.capacity()));
-        out.debug("flags", &self.world.flags);
+        out.debug("flags", &self.world.story.flags);
         out.debug("music", self.audio.current_music());
         out.put("music_loop", self.audio.music_loop_status());
         out.debug("sounds", self.audio.recent());
@@ -218,9 +218,9 @@ impl Game {
         out.debug("parts", self.parts_status());
         out.put("models", self.assets.models.status());
         out.put("rolls", self.rolls_status());
-        out.put("abilities", self.world.abilities.text());
+        out.put("abilities", self.world.person.abilities.text());
         out.put("prof", crate::srd::abilities::signed(crate::srd::abilities::proficiency_bonus(self.world.player_level()) as i64));
-        out.put("profs", self.world.proficiencies.iter().cloned().collect::<Vec<_>>().join(","));
+        out.put("profs", self.world.person.proficiencies.iter().cloned().collect::<Vec<_>>().join(","));
         out.put("sheet", self.sheet_status());
         out.debug("statblocks", self.statblocks_status());
         out.debug("encounters", self.encounter_status());
@@ -242,7 +242,7 @@ impl Game {
         out.put("attuned", self.attuned_status());
         out.put("charges", self.charges_status());
         out.put("ammo", self.ammo_status());
-        out.put("knocked_out", if self.world.knocked_out.is_empty() { "-".to_string() } else { self.world.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
+        out.put("knocked_out", if self.world.maps.knocked_out.is_empty() { "-".to_string() } else { self.world.maps.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
         out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
         out.put("fall", self.fall_status());

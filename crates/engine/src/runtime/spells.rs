@@ -161,7 +161,7 @@ impl Game {
     /// `who`'s own ability scores (the hero's; a party member's as its levels raised them), also in a beast's shape.
     pub(super) fn caster_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who.npc() {
-            None => self.world.abilities,
+            None => self.world.person.abilities,
             Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
         }
     }
@@ -327,7 +327,7 @@ impl Game {
     /// The saved entry of party member `uid`.
     pub(super) fn member_save_index(&self, uid: u32) -> Option<usize> {
         let l = self.loaded.entities.iter().find(|e| e.uid == uid)?.companion.as_ref()?;
-        self.world.companions.iter().position(|c| c.uid == l.uid && c.map == l.map)
+        self.world.party.members.iter().position(|c| c.uid == l.uid && c.map == l.map)
     }
 
     // ----------------------------------------------------------------------- spells
@@ -624,7 +624,7 @@ impl Game {
         if ids.is_empty() {
             return;
         }
-        let name = self.world.companions[k].name.clone();
+        let name = self.world.party.members[k].name.clone();
         let max = self.max_spell_level(who);
         let cap = self.prepare_max(who);
         let mut known: Vec<String> = Vec::new();
@@ -657,7 +657,7 @@ impl Game {
             }
         }
         self.add_known(who, &known);
-        self.world.companions[k].sheet.prepared = prepared;
+        self.world.party.members[k].sheet.prepared = prepared;
     }
 
     /// What a caster can cast now, with the slot levels it can use: cantrips (slot 0), its
@@ -794,7 +794,7 @@ impl Game {
     /// Everyone who concentrates on a spell, the hero first.
     pub(super) fn concentrating(&self) -> Vec<Who> {
         let hero = self.world.hero.concentration.as_ref().map(|_| Who::HERO);
-        let members = self.world.companions.iter().filter(|c| c.sheet.concentration.is_some()).map(super::companions::member_uid);
+        let members = self.world.party.members.iter().filter(|c| c.sheet.concentration.is_some()).map(super::companions::member_uid);
         hero.into_iter().chain(members.chain(self.skills.npc_concentration.keys().copied()).map(Who::of)).collect()
     }
 

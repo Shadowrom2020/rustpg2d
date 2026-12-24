@@ -81,7 +81,7 @@ pub struct Survival {
     pub water: f32,
     /// Days in a row without any food so far.
     pub unfed: f32,
-    /// The last day whose end was checked (`WorldState::day`); `None` = not started yet.
+    /// The last day whose end was checked (`WorldState.clock.day`); `None` = not started yet.
     pub day: Option<u32>,
     /// Hours walked since the last long rest (the forced march).
     pub march: f32,

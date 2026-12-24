@@ -31,7 +31,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/potionroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"potionroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"potionroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -51,12 +51,12 @@ fn room(tmp: &Scratch) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "potionroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.hero_own.max_hp = 500;
+    game.world.person.own.max_hp = 500;
     game.world.hero.hp = Some(500);
     game.console_command(r#"give_item("potion", 1)"#);
     for name in ["kit", "lin"] {
         game.console_command(&format!(r#"join_party("{name}")"#));
-        assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+        assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
     }
     frames(&mut game, 4);
     game
@@ -100,7 +100,7 @@ fn a_potion_raises_a_member_lying_stable() {
     // Kit stable at 0 HP where it fell, to come to in eight hours, as a fight leaves it; saved and loaded so.
     let wake = game.world.game_hours() + 8.0;
     let (x, y) = (4.0 * 32.0 + 16.0, 7.0 * 32.0 + 31.0);
-    let kit = game.world.companions.iter_mut().find(|c| c.name == "kit").expect("Kit is a member");
+    let kit = game.world.party.members.iter_mut().find(|c| c.name == "kit").expect("Kit is a member");
     (kit.sheet.hp, kit.down, kit.wake_at) = (Some(0), Some([x, y]), Some(wake));
     game.save_game("stable").expect("saved");
     game.load_game("stable").expect("the save loads");
@@ -121,7 +121,7 @@ fn a_potion_raises_a_member_lying_stable() {
     let kit_hp = hp(&game, "kit");
     assert!(!member(&game, "kit").contains(":down"), "Kit got up with {kit_hp} HP: {}", companions(&game));
     assert!(!field(&game, "bodies").split(',').any(|b| b.starts_with("kit:") && !b.starts_with("kit:rising")), "Kit lies no more: bodies={}", field(&game, "bodies"));
-    let saved = game.world.companions.iter().find(|c| c.name == "kit").expect("still a member");
+    let saved = game.world.party.members.iter().find(|c| c.name == "kit").expect("still a member");
     assert_eq!((saved.down, saved.wake_at, saved.sheet.hp.unwrap_or(12) > 0), (None, None, true), "the world state knows it: {saved:?}");
 
     // Saved and loaded: still standing, with its hit points.

@@ -1,4 +1,4 @@
-//! Drawing what scripts put on the screen (`crate::script_ui`): HUD elements (`WorldState::hud`,
+//! Drawing what scripts put on the screen (`crate::script_ui`): HUD elements (`WorldState.on_screen.hud`,
 //! drawn every frame with the HUD) and the script window (`window_open`: a modal panel of text,
 //! pictures and buttons that run functions). Both use the skin (`runtime/skin.rs`).
 
@@ -34,7 +34,7 @@ pub(super) const MINIMAP_SIZE: f32 = 160.0;
 impl Game {
     /// Takes what scripts asked of the window (after they ran).
     pub(super) fn take_window_request(&mut self) {
-        match self.world.window_request.take() {
+        match self.world.asks.window.take() {
             Some(WindowRequest::Open(win)) => {
                 // The same window opened again (a refresh) keeps its selection.
                 let sel = self.windows.script.as_ref().filter(|w| w.win.id == win.id).map_or(0, |w| w.sel);
@@ -137,12 +137,12 @@ impl Game {
 
     /// The HUD elements scripts set and the enabled plugins bring (with the HUD: hidden with it).
     pub(super) fn draw_script_hud(&self) {
-        if self.world.hud.is_empty() && self.plugins.hud.is_empty() {
+        if self.world.on_screen.hud.is_empty() && self.plugins.hud.is_empty() {
             return;
         }
         let _font = role(Role::Hud);
         let (sw, sh) = (screen_width(), screen_height());
-        for e in self.plugins.hud.values().chain(self.world.hud.values()).filter(|e| !self.hud_hidden(e)) {
+        for e in self.plugins.hud.values().chain(self.world.on_screen.hud.values()).filter(|e| !self.hud_hidden(e)) {
             match &e.kind {
                 HudKind::Text { text } => {
                     let size = if e.size > 0.0 { e.size } else { HUD_TEXT };
@@ -239,7 +239,7 @@ impl Game {
         let hud = self
             .plugins.hud
             .iter()
-            .chain(self.world.hud.iter())
+            .chain(self.world.on_screen.hud.iter())
             .map(|(id, e)| {
                 let extra = match &e.kind {
                     HudKind::Bar { value, max, .. } => format!(":{}/{}", self.source_value(value), self.source_value(max)),

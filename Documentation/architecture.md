@@ -237,11 +237,24 @@ unknown ones since 0.45 (`editor-core/src/unknownfields.rs`): the project check 
 `project.ron`, the definitions and the maps' objects as warnings, and the agent server's tools name
 those in what they are given.
 
-**Save games** (`state.rs`): `WorldState` as RON in `saves/<slot>.ron` (plus `autosave`): flags,
-variables, inventory, equipment, quests, shops, containers, per-map entity states, dropped items,
-the player's homes and placed furniture, fired once-triggers, companions, explored fog, the clock,
-the player's look. Everything the player
-can change lives here; nothing else is persisted.
+**Save games** (`state.rs`, `state/parts.rs`): `WorldState` as RON in `saves/<slot>.ron` (plus `autosave`), a part for each
+side of the adventure. Everything the player can change lives here; nothing else is persisted.
+
+| Part | Struct | Holds |
+|---|---|---|
+| `place` | `Place` | the map, the feet, the way they look, the chasm the hero lies in |
+| `clock` | `Clock` | hour, day, the last dawn; the play time and the seconds short limits count |
+| `hero` | `CharacterState` | what every member of the party has (below) |
+| `person` | `HeroPerson` | what only the hero has: name, race, background, look, scores, proficiencies, feats, choices |
+| `party` | `PartyState` | the members, who leads, the formation, the dead and the waiting, level-ups, the purse |
+| `story` | `Story` | flags, variables, texts, timers, fired once-triggers, quests, standing, bestiary, the dialog log |
+| `travel` | `TravelState` | world maps: known places, the journey, vehicles and their upkeep |
+| `maps` | `MapsState` | by map name: entity states, containers, shops, dropped things, corpses, spawners, traps, furniture, fog, weather… |
+| `dice` | `DiceLog` | the roll log |
+| `on_screen` | `OnScreen` | tint, pictures and HUD elements events and scripts put there |
+
+`version` and `saved_at` stand beside them. Not saved are `asks` (what a script asked of the game, taken after it) and `speaking`
+(`{speaker}`). A field goes into the part it belongs to, with its default; only `place` has none.
 What the hero and a party member have alike is one struct (`character.rs`, 0.45): `CharacterState` (class and
 levels, experience, hit dice spent, temporary hit points, resources, prepared spells and slots, concentration,
 shape, attuned items, conditions, coating, contagions, food and water, the bag and the gear), as `WorldState::hero` and as
@@ -354,7 +367,7 @@ the SRD's tools by their SRD index ids, `check.rs` resolves what a check rolls (
 ability, `ability:tool`, a saving throw) and the `RollRecord` of the roll log. The hero's
 `abilities`, `proficiencies` and `rolls` live in `WorldState`, which rolls with them
 (`WorldState::check` / `roll_dice`), so the runner, scripts and the game share one path; the
-game shows new rolls by `WorldState::roll_count` (`runtime/rolls.rs`). Locks (`LockSpec::pick_dc`)
+game shows new rolls by `WorldState.dice.roll_count` (`runtime/rolls.rs`). Locks (`LockSpec::pick_dc`)
 and recipe quality steps (`QualityStep::dc`) read the old skill levels through `serde(from)`
 reprs. Races carry their SRD data (`races.rs`: a subrace's `parent`, `RaceDef::merged` /
 `Database::race_full`, `build_hero` turns the creator's picks into scores, proficiencies, languages
@@ -407,12 +420,12 @@ advantage). The hero's `HeroClass` is `CharacterState::class` and their hit die 
 (`progression::max_hp_die`). Party members carry theirs on `CharacterDef::class` / `level` and,
 once they joined, on the saved `Companion::sheet` (xp, level, hp rolls); `member_block` builds their
 stat block from class, level and gear, which fights use instead of the definition's. Level-ups with
-choices wait in `WorldState::levelups` (`player` or a member's home `map:uid`, since a companion's
+choices wait in `WorldState.party.levelups` (`player` or a member's home `map:uid`, since a companion's
 runtime uid changes from map to map) for `runtime/levelup.rs`'s window, which opens only when no
 fight, event or dialog runs.
 
 A party member's state lives in its saved `Companion` (0.44, `runtime/hitpoints.rs`, `survival.rs`; its `CharacterState`, 0.45): its
-conditions and weapon's poison (`effects`, `coating`; everyone else's conditions are `RtEntity::own_effects`: ask
+conditions and weapon's poison (`effects`, `coating`; everyone else's conditions are `RtEntity.person.own_effects`: ask
 `Game::effects_of`), hit points (`hp`), `temp_hp`, `hit_dice_spent` and its own `survival` day. Everyone else's hit points are
 `RtEntity::own_hp`, a member's in a beast's shape with hit points of its own (Polymorph) too: `runtime/hitpoints.rs` asks and
 changes them by `Who` (`who_hp`, `set_hp`, `gain_hp`), and nothing is copied when a map is left or entered. (The fight's
@@ -448,7 +461,7 @@ Feats (`feats.rs`, part 2 of the move) are definitions of their own (`defs/feats
 other picks in `HeroClass::picks` as `feat:<id>` followed by what the feat asked (`ability:str` a point, skill or tool
 ids), so the hero, a party member and a classed character take and keep them the same way; `feats::raise` adds the
 points to the scores (to the feat's maximum) where the old ability score improvement did. A feat given outright
-(`give_feat`, later a background) goes into `WorldState::feats`. `feats::add_traits` puts a taken feat's effects into
+(`give_feat`, later a background) goes into `WorldState.person.feats`. `feats::add_traits` puts a taken feat's effects into
 `ClassTraits` (`hero_traits`, `who_traits`), so a feat acts through the features' vocabulary; the six effects added for
 feats are read where the rule acts: `InitiativeProficiency` in `roll_initiative`, `SavageAttacker` and `HitOnMiss` in
 `land_attack` / `make_attack` (once a turn: `Combat::once`), `GrappleAdvantage` in the attack's odds, `IgnoreResistance`
@@ -523,7 +536,7 @@ disadvantage. `srd/equipment.rs` holds the pure rules (`armor_class`, `armor_pro
 `weapon_proficient`, `change`, `format_cp`, the `FOCUS` list); `runtime/equipment.rs` applies them to
 the hero (AC, training, the STR minimum through `hero_speed_ft`, `Training::armor_untrained` and
 `stealth_disadvantage` that `WorldState::check` reads) and `turns/attack.rs` `weapon_spec` builds the
-attack (finesse, versatile, reach, thrown, heavy, loading). Money is coins: `WorldState::coins` (the
+attack (finesse, versatile, reach, thrown, heavy, loading). Money is coins: `WorldState.party.coins` (the
 project's coin ids by worth, filled when the world is prepared, not saved) lets `money_cp`, `pay_cp`
 (smallest coins first, change back, refused when the change wouldn't fit) and `give_cp` work in
 copper pieces; a shop whose currency has a `coin_cp` prices in cp (`ShopSpec::price`), others keep
@@ -536,18 +549,18 @@ them into the `ClassTraits` with `add_effects`, so everything that reads traits 
 resistances, speed, evasion, riders) sees them; a hero without a class gets traits only when an item
 has effects. Flat bonuses (`BonusTo`) are read at the sites that add up a number (`armor_class`,
 `weapon_spec`, `member_block`, `spell_dc`, `Training::save_bonus` in `Spec::modifier`). Ability scores
-of items and potions raise `WorldState::abilities` in place once a frame (`refresh_item_abilities`);
+of items and potions raise `WorldState.person.abilities` in place once a frame (`refresh_item_abilities`);
 `ability_base` holds the hero's own while they are raised, so code that changes scores goes through
 `WorldState::base_abilities_mut`. Charges are per stack: `ItemStack::spent` (never merged; kept by
 `Inventory::add_stack`, `take_from_slot`, transfers and `DroppedItem::spent`); `check_dawn` compares
-the dawns passed with `WorldState::last_dawn`. Using an item builds a throw-away `SpellDef` from its
+the dawns passed with `WorldState.clock.last_dawn`. Using an item builds a throw-away `SpellDef` from its
 `use_parts` and resolves it like a spell; a spell cast from an item sets `Game.resolving.item`
 (`spell_dc` reads its DC) and is cast like a scroll (the action, no slot), the charges spent after it.
 
 Conditions (`srd/conditions.rs`) replaced the status effects of 0.27: `ConditionSpec` (what weapons,
 touches, actions and scripts apply: a condition, seconds, exhaustion levels, a saving throw,
 damage or healing per round of 6 s) and `ActiveCondition` (the hero's and a member's in `CharacterState::effects`,
-anyone else's in `RtEntity::own_effects`); both read 0.27's `{kind, strength, seconds}` through `serde(from)`
+anyone else's in `RtEntity.person.own_effects`); both read 0.27's `{kind, strength, seconds}` through `serde(from)`
 reprs, and `Condition`'s `#[serde(other)] Any` catches old effect names that have no condition.
 `rules(list)` sums up what a list does (disadvantage, failing saves, speed, acting, lying down…);
 `WorldState::check` applies the hero's, `runtime/effects.rs` ticks them and the runtime reads
@@ -758,20 +771,25 @@ macOS); git history before that date has the web code.
 
 `Game` (`mod.rs`; its jobs beside it, a file each) owns the project (with the translated `Database` and the original), `Assets`,
 `Audio`, `world: WorldState` (what gets saved), `loaded: Loaded` (the current map's runtime state:
-map, per-tile `solid` and `ladder` flags, the `entities`, tile lights), a cache of the last four
-maps, the player's `Body`, the `ActionRunner` and the UI windows' states. A `Game` has no window of
+map, per-tile `solid` and `ladder` flags, the `entities`, tile lights) and, a field each, what every system keeps between
+frames: a struct in the system's file (`events: firing::Events` with the `ActionRunner`, `map_change: entermap::MapChange` with
+the last four maps, `saving`, `party`, `resolving`, `windows`, `view`, `painters`, `hud`…; the struct `Game` lists them by
+subject). A new timer or cache goes into its system's struct, not into `Game`. A `Game` has no window of
 its own: it draws on whatever is the screen and reads whatever is the input (§3), so the runner,
 the editor's Play tab and the headless test all run the same `Game`.
 
-`RtEntity` is a flat struct per character, prop or dropped item on the current map: kind,
-definition id, uid, `Body` (feet position, facing, hitbox, speed, animation timer), combat, patrol,
-schedule, companion, visitor, AI and status-effect state. **Indices are valid within a frame only;
+`RtEntity` is a struct per character, prop or dropped item on the current map: kind,
+definition id, uid, `Body` (feet position, facing, hitbox, speed, animation timer), state, hit points, and the parts only some
+have, each a `Rare<T>` on the heap: `fighter` (weapon, blow, health bar), `routine` (schedule, patrol, work, seat, visitor),
+`person` (look, things, faction, conditions), `prop` (what grows, lock, damage), `lying` (falls, corpses), `ai`, `follow`. A part
+that isn't there reads as its defaults and is made by the first write (`e.lying.fall = …`); a loop that writes to everybody
+every frame asks `Rare::get_mut` first. **Indices are valid within a frame only;
 anything that lives longer stores a uid.** Uid ranges: placed entities are small numbers, spawned
 characters start at `1 << 30`, companions at `0x5000_0000`, visitors (scheduled characters from
 other maps) at `0x5800_0000`, furniture the player placed at `0x5C00_0000`, corpses at
 `0x5E00_0000` (`state::CORPSE_UID_BASE`), dropped items at `0x6000_0000`. `persist(i)` writes an entity's
 state back into `world.entities[map]`. A corpse (0.38, `runtime/corpses.rs`) is an entity of its
-own, saved in `WorldState.corpses` with its contents as a container under its uid, not the
+own, saved in `WorldState.maps.corpses` with its contents as a container under its uid, not the
 defeated character kept: a spawned character is taken out once defeated and spawned uids repeat
 after loading.
 
@@ -863,7 +881,7 @@ Damage outside a fight never ends the game by itself (0.42, the SRD 5.2.1's dyin
 start* / *Combat end* triggers): the fight's machinery then rolls the death saves (`Turn::save_due`, one a
 `SAVE_PAUSE` apart so each is seen), takes healing and first aid, and `check_over` ends it when nobody is dying
 (`wind_down` makes the stable come to after 1d4 hours; a dead hero is game over). Foes that notice the party join it as
-any fight. A knocked-out foe (`RtEntity::wakes`, the world's hour it comes to and whether it was hostile) is woken by
+any fight. A knocked-out foe (`RtEntity.lying.wakes`, the world's hour it comes to and whether it was hostile) is woken by
 `knocked_out_wake` each frame (`combat.rs`). The real-time fights' leftovers (projectiles that hit, knockback, a flat
 *Defense* outside fights, the sneak attack's double damage) are gone: projectiles are only looks.
 
@@ -905,11 +923,11 @@ A target is a `Who` (`Ai::target`; `in_party` says whether it is one of the part
 (`factions.rs`, `ProjectConfig::factions`) become a `factions::Table` (faction index per
 `RtEntity::faction`, hostility as a bit matrix) when the game starts, so `npc_foes` / `foes` are
 lookups. `RtEntity::hostile` stays the one flag "hostile to the player" every system reads; it is
-computed by `hostile_to_player` (the *Hostile* box and the player's standing, `WorldState::standing`)
+computed by `hostile_to_player` (the *Hostile* box and the player's standing, `WorldState.story.standing`)
 and recomputed by `refresh_hostility` when a standing or the player's race changes. A character's
-faction id (`Game::faction_id`) is what *Set faction* gave it (`RtEntity::faction_set`, saved as
+faction id (`Game::faction_id`) is what *Set faction* gave it (`RtEntity.person.faction_set`, saved as
 `EntityState::faction`), else the placed character's own (`EntityInstance::faction`), else its
-definition's or race's (`Database::faction_of`); the player's is `WorldState::player_faction`, else
+definition's or race's (`Database::faction_of`); the player's is `WorldState.person.faction`, else
 their race's. `set_faction` recomputes the one character (`apply_faction`), or all of them for
 the player. Projectiles
 remember whether their shooter was hostile to the player and its faction, so they hit only foes.
@@ -1099,7 +1117,7 @@ A new game with the character creator off makes the hero from the player charact
 with the form's race or its look's body's): the class (subclass and picks) and level as `recruit`
 does for a classed party member (the levels whose choices the definition doesn't make wait for the
 level-up window), the stat block's scores (final), proficiencies and languages into the world, and
-what the hero's rules don't derive into `WorldState.hero_own` (`HeroOwn`: the maximum hit points
+what the hero's rules don't derive into `WorldState.person.own` (`HeroOwn`: the maximum hit points
 as an offset to `player_max_hp`'s rule, so levels add to the set value; the walking speed,
 darkvision and senses text, resistances / immunities / vulnerabilities and condition immunities,
 read by `hero_speed_ft`, `darkvision_ft`, `sense_of`, `player_defenses`, `apply_player_effect`).
@@ -1115,7 +1133,7 @@ point) and `Route`s (two places, the points between them, a time in hours or day
 before `update_world_map`, the world paused, quick save and load inside it); it opens from a
 `ZoneKind::WorldExit` (appended) on entering it, from `Action::OpenWorldMap` (appended; its
 `travel_to` starts the journey at once, the needs ignored) and from the scripts' functions, which
-queue that action. What the party knows and where it is are `WorldState.known_places` (places
+queue that action. What the party knows and where it is are `WorldState.travel.known_places` (places
 beyond those `known` from the start), `world_place` and `journey` (all serde defaults: older saves
 load). `discover_places_here` runs at the end of entering a map. A journey is a `Journey { hours,
 done }` advanced by `journey_step` in steps cut at midnights and, on a route in days, at each
@@ -1154,7 +1172,7 @@ the fight (`turns::next_turn` sets `roadside.got_away`) or a step onto it during
 (`update_walk`): `Journey::turn_back` reverses the walked part of the line, `back` stops all
 further rolls and events. Leaving the battle map any other way ends the journey. Events
 (`RouteEvent`: `When::Share` / `After` / `Chance`, a common event and / or a script function,
-conditions, `once` keyed `world:WORLD/ROUTE/ID` in `WorldState.fired`) are pushed to the action
+conditions, `once` keyed `world:WORLD/ROUTE/ID` in `WorldState.story.fired`) are pushed to the action
 runner; `roadside.event` holds the journey (and refuses saves: it isn't saved) until the runner,
 dialogs and windows are done. Their functions change the journey through `Journey::delay_by` (a
 `delay` waited before walking on), `turn_back` and `detour` (the walked line plus a straight leg to
@@ -1167,7 +1185,7 @@ maps: a `VehicleDef` (`defs/vehicles.ron`, a library asset whose picture is a fi
 library carries) has a `kind` (`land`, `river`, `sea` or the creator's own word) and a
 `Route` lists the kinds that travel it (`vehicles`, empty = `foot` and `land`: a road), so two
 places may be joined by several routes and the way's kind picks one (`WorldMapDef::route_for`; the
-story's `travel_to` takes the foot route first). The party's vehicles are `WorldState.vehicles`
+story's `travel_to` takes the foot route first). The party's vehicles are `WorldState.travel.vehicles`
 (`OwnedVehicle`: definition, world, place, upkeep days `owed`), each waiting at a place; a journey
 made with one carries `Journey.vehicle` (`JourneyVehicle`: owned or passage, what was paid) and
 `vehicle_arrived` moves the owned one to the journey's end (also when turned back, to its start).
@@ -1182,7 +1200,7 @@ under the roll `""`, the vehicle's under `@vehicle` (`VEHICLE_ROLL`), beside or 
 (`TableUse`); both are rolled as before and fought on the terrain's battle map. Upkeep
 (`RulesSettings.upkeep`, off by default) is paid up front for each day begun on a journey (plus
 the days owed), and with `Upkeep.waiting` at each midnight for each vehicle that waits
-(`update_upkeep`, `WorldState.upkeep_day`); a day that can't be paid is owed, and the vehicle's
+(`update_upkeep`, `WorldState.travel.upkeep_day`); a day that can't be paid is owed, and the vehicle's
 next journey is refused until all of it can be. New fields and the `GiveVehicle` / `TakeVehicle`
 actions (appended) have serde defaults: saves of parts 1 and 2 load without vehicles.
 
@@ -1226,7 +1244,7 @@ or a script inserts. Conditions about a character go through `ActionHost::member
 `events::speaker::Speaker` (a snapshot of the member: bag, block, spells, classes, alignment) and leaves the party's
 (flags, money, quests) to `Cond::eval` on the `WorldState`; actions that give, take, heal, teach or cast act on the
 member. Scripts get the same snapshot (`ScriptHost::set_speaker`): the "player" functions read it and `give_item` /
-`take_item` queue the actions that change the member's bag. `WorldState.speaker` (not saved) is the name `{speaker}`
+`take_item` queue the actions that change the member's bag. `WorldState.speaking.name` (not saved) is the name `{speaker}`
 expands to. The hero's own things a member lacks (sex, god, contagions) stay the hero's.
 Script hooks (`hooks.rs`, `ProjectConfig::hooks`) turn this around: the engine calls them.
 `Game::hook(name, map)` (`runtime/hooks.rs`) runs the functions of a hook in priority order (an
@@ -1361,7 +1379,7 @@ one, a body with a wide part and fewer than two stretches at the map's edge runs
 place (a brook into its pond), else toward its south-east edge stretch (a river crossing the map).
 Runs = 1 in a stream's width, 0 beyond `STREAM.1` (wide water never runs). The ways are hashed into the
 field's key, so setting one makes the field again. **The wind** (0.42, `map::Wind`, a map setting with
-the weather's override in `WorldState::wind`, *Set wind*, `set_wind`; heavy rain raises it,
+the weather's override in `WorldState.maps.wind`, *Set wind*, `set_wind`; heavy rain raises it,
 `Wind::with_weather`; none indoors or in the dark, `Wind::blowing`): the scene's water row 1 holds its
 way, row 5 its strength (and whether the map has a sea with surf); it drifts the ripples (faster and
 choppier with white caps as it rises), sways the trees (`scene3d`'s `swayed`: faster, farther and a
@@ -1495,7 +1513,7 @@ when at least half its cells are and the collision layer leaves it *Auto*; a bri
 through `force_move` (spells, waves, cages) or `push_away` (shove, Push mastery), which stop at the edge and hand the
 creature to `pushed_to_chasm` with an `Edge` (no save, a DC of the push's, the chasm's own); the fall is
 `fall_into_chasm` (falling dice of `movement::fall_dice`, the *Fell* trigger, then either `lost_in_chasm` =
-`combat::defeat_gone`, a defeat without corpse, or a creature at the bottom: `WorldState.in_chasm` /
+`combat::defeat_gone`, a defeat without corpse, or a creature at the bottom: `WorldState.place.in_chasm` /
 `EntityState.in_chasm` = the rim it fell from, saved). At the bottom it is sunk in the drawing (`decks.rs` lift minus
 the depth), frozen outside fights, and in fights reachable stays its own square and `chasm_apart` takes melee,
 opportunity and readied attacks away. In fights a chasm tile is one more gap of `reachable`'s long jump (so the AI
@@ -1761,7 +1779,7 @@ take the same place as 1x ones; code that needs a frame's size in the world uses
 or `texture_size()`, never `frame_w` (the editor's thumbnails take a frame's part of the texture in
 image pixels, `SheetTex::region`).
 What a character does is an `Anim` (`render/character.rs`: walk, idle, attack, hurt, an extra clip);
-`paperdoll.rs` picks it (`player_anim`, `npc_anim`: attack phase, `RtEntity::hurt`, moving,
+`paperdoll.rs` picks it (`player_anim`, `npc_anim`: attack phase, `RtEntity.fighter.hurt`, moving,
 breathing) and `Game::look` / `Models::look_of` say which model draws it: the look's model, else the
 mannequin (built into the engine,
 `models/mannequin*.glb`, unless the project has its own). Held items (`hands.rs`): `in_hands` says
@@ -2719,7 +2737,7 @@ per format:
   reader refuses packs of a newer format instead of half-reading them, and of an older one (below
   3, before 0.45.0) with the one message; 0.35's asset packages, plugin files and starter library
   files are refused with it too (`packs::check_is_pack`).
-- **Saves**: `WorldState` fields all default; unknown fields are ignored, so a newer save loads in
+- **Saves**: `WorldState`'s fields all default but its `place`; unknown fields are ignored, so a newer save loads in
   an older game minus what it does not know. `SAVE_VERSION` (4 since 0.45) is written into every
   save; a save without it or below it is refused with the one message (`WorldState::from_ron`).
   `state::tests::minimal_save_loads_with_defaults` loads the smallest save
@@ -2837,16 +2855,16 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   and waiting ones stay queued). The title's map is loaded behind it at start and on *Quit to main
   menu* (`title_map`, `Game::title_scene`: camera tile, held hour, music); a picture background and
   the logo are sheets drawn in `draw_menu`.
-- Picture layers (`pictures.rs`): `WorldState.pictures` by layer, each with its look and a move
+- Picture layers (`pictures.rs`): `WorldState.on_screen.pictures` by layer, each with its look and a move
   in progress (`PictureMove`: from, to, elapsed, easing), advanced in `update` and drawn in
   `runtime/pictures.rs` after the world, its lighting and weather (screen pictures by
   `script_ui::Anchor`, map pictures through the camera), before the fades and the HUD; additive
   blending uses a material made once.
-- Script UI (`script_ui.rs`): HUD elements live in `WorldState.hud` (by id, saved), set by the
+- Script UI (`script_ui.rs`): HUD elements live in `WorldState.on_screen.hud` (by id, saved), set by the
   script functions directly on the world the script holds; `runtime/script_hud.rs` draws them every
   frame with the HUD (texts through `expand_text`, bars reading `script_ui::Source`: a variable, a
   number, `hp:NAME` / `max_hp:NAME` of a character on the map). `window_open` / `window_close`
-  write `WorldState.window_request` (`#[serde(skip)]`); the game takes it after scripts ran (once
+  write `WorldState.asks.window` (`#[serde(skip)]`); the game takes it after scripts ran (once
   per frame, and right after a window button's function) into `Game.windows.script`, a modal panel
   whose update runs before the menus. A button pushes `Action::RunScript` and steps the action
   runner once, so a function that reopens the window refreshes it at once.
@@ -3407,7 +3425,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
 | A16 | The other large files | M | low | |
-| A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
+| A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | now |
 | A18 | The look, language and keys are globals of a thread | M to L | medium | now |
 | A19 | Small leaks between the layers | S | low | now |
 | A20 | Messages are printed, not kept | M | low | now |
@@ -4153,10 +4171,10 @@ What 0.39's three dimensions (`feature/three-dimensions`, 2026-12-06) opened:
   rectangle cut by its footprint's near edges (`mouse::upright_holds`) and, with its model loaded, by its box's
   hull on the screen (`Assets::prop_pick_holds`; a door by its model's triangles), not by its picture's pixels: what a
   wide crown leaves empty inside its box still marks it. A house's windows outside follow its lights inside as the
-  hero last saw them (`WorldState::lit_inside`, noted every frame on a map lit *Indoors*), on every floor of it the
-  hero has been on (since 2026-12-13: the insides its door's map leads to and theirs in turn, `WorldState::inside_ways`
+  hero last saw them (`WorldState.maps.lit_inside`, noted every frame on a map lit *Indoors*), on every floor of it the
+  hero has been on (since 2026-12-13: the insides its door's map leads to and theirs in turn, `WorldState.maps.inside_ways`
   noted on entering, `Game::floors_of`), and lamps whose state follows the clock by their hours
-  (`WorldState::lit_hours`, followed outside once an in-game minute, `Game::windows_follow_the_hour`). Still not
+  (`WorldState.maps.lit_hours`, followed outside once an in-game minute, `Game::windows_follow_the_hour`). Still not
   covered: a floor the hero has never been on counts for nothing (its lamps aren't known without loading its map),
   scenery with a light (a wall torch placed as scenery) can't be put out and keeps a house lit, and the lights of
   characters and items inside don't count. No event or script changes a prop on a map that isn't loaded (`set_state`

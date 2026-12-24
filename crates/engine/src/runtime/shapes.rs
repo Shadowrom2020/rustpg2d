@@ -101,7 +101,7 @@ impl Game {
     /// challenge rating up to `max_cr`, flying (`fly`) and swimming (`swim`) ones only when
     /// allowed: strongest first.
     pub(super) fn known_beasts(&self, max_cr: f32, fly: bool, swim: bool) -> Vec<String> {
-        let mut ids: Vec<String> = self.world.bestiary.keys().cloned().collect();
+        let mut ids: Vec<String> = self.world.story.bestiary.keys().cloned().collect();
         ids.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Character && e.summon.is_none()).map(|e| e.def.clone()));
         ids.sort();
         ids.dedup();
@@ -146,7 +146,7 @@ impl Game {
     pub(super) fn hero_form_block(&self) -> Option<StatBlock> {
         let s = self.world.hero.shape.as_ref()?;
         let mut b = self.project.db.character(&s.form).and_then(|c| c.stats.clone())?;
-        b.abilities = self.world.abilities;
+        b.abilities = self.world.person.abilities;
         Some(b)
     }
 
@@ -157,7 +157,7 @@ impl Game {
         if self.world.hero.shape.is_some() {
             self.revert_hero();
         }
-        let own = self.world.abilities;
+        let own = self.world.person.abilities;
         let mut scores = b.abilities;
         if keep_mind {
             for k in 3..6 {
@@ -165,7 +165,7 @@ impl Game {
             }
         }
         let hero_hp = self.hp();
-        self.world.abilities = scores;
+        self.world.person.abilities = scores;
         let own_hp = temp_hp.is_some();
         self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
         match temp_hp {
@@ -183,7 +183,7 @@ impl Game {
     /// The hero's own shape is back (its hit points and scores). Returns its hit points.
     pub(super) fn revert_hero(&mut self) -> i32 {
         let Some(s) = self.world.hero.shape.take() else { return self.hp() };
-        self.world.abilities = s.abilities;
+        self.world.person.abilities = s.abilities;
         // (Wild Shape kept the hero's own hit points: they stay as they are.)
         let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
         self.world.hero.hp = Some(hp);
@@ -227,7 +227,7 @@ impl Game {
     pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
         let uid = who.npc()?;
         let k = self.member_save_index(uid)?;
-        self.world.companions[k].sheet.shape.as_ref()
+        self.world.party.members[k].sheet.shape.as_ref()
     }
 
     /// Whether `who` is in a beast's shape it took itself or was given: the hero's, a party member's Wild Shape.
@@ -270,7 +270,7 @@ impl Game {
         }
         let (Some(k), Some(i)) = (self.member_save_index(uid), self.who_index(who)) else { return };
         let hp = self.hp_of(&self.loaded.entities[i]);
-        self.world.companions[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
+        self.world.party.members[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
         if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
             put_on_look(&mut self.loaded.entities[i], look);
         }
@@ -286,7 +286,7 @@ impl Game {
     pub(super) fn revert_member(&mut self, uid: u32) {
         let who = Who::of(uid);
         let Some(k) = self.member_save_index(uid) else { return };
-        if self.world.companions[k].sheet.shape.take().is_none() {
+        if self.world.party.members[k].sheet.shape.take().is_none() {
             return;
         }
         let Some(i) = self.who_index(who) else { return };
@@ -678,7 +678,7 @@ impl Game {
             }
             // (A party member's Wild Shape: its time is kept with it, `CharacterState::shape`.)
             if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save_index(self.loaded.entities[i].uid)).flatten() {
-                let over = self.world.companions[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
+                let over = self.world.party.members[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
                     s.seconds -= dt;
                     s.seconds <= 0.0
                 });

@@ -62,7 +62,7 @@ impl Game {
     /// character's name, `{uid:N}` (a dialog speaker), or the display name of a character here.
     pub(super) fn emote_target(&self, target: &str, owner: Option<u32>) -> Option<Who> {
         let t = target.trim();
-        if t.eq_ignore_ascii_case("player") || (!self.world.player_name.is_empty() && t == self.world.player_name) {
+        if t.eq_ignore_ascii_case("player") || (!self.world.person.name.is_empty() && t == self.world.person.name) {
             return Some(Who::HERO);
         }
         if let Some(uid) = t.strip_prefix("{uid:").and_then(|s| s.strip_suffix('}')).and_then(|s| s.parse::<u32>().ok()) {
@@ -140,7 +140,7 @@ impl Game {
             }
         }
         // Sleepers (lying on furniture at night; a sick child resting by day doesn't snore) snore by themselves.
-        let night = self.world.hour >= 21.0 || self.world.hour < 6.0;
+        let night = self.world.clock.hour >= 21.0 || self.world.clock.hour < 6.0;
         let sleepy = if self.project.config.auto_emotions && night { self.find_emotion("sleepy") } else { None };
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             // (The figure's height only where something is drawn: asking it of every one loaded the

@@ -36,7 +36,7 @@ impl Game {
             if self.combat.sneak {
                 // (The one who acts hides: a member walked alone or leading rolls its own Stealth.)
                 self.combat.sneak_roll = self.who_check(self.actor(), "stealth", 0, false).map_or(0, |r| r.total as i32);
-                if let Some(r) = self.world.rolls.last_mut() {
+                if let Some(r) = self.world.dice.rolls.last_mut() {
                     (r.success, r.dc) = (None, 0);
                 }
             }
@@ -90,7 +90,7 @@ impl Game {
     /// How lit one standing with its feet at `feet` is (once a frame for the same place: every enemy with it in sight
     /// asks, and the answer adds up every light source on the map).
     fn light_at_feet(&self, feet: Vec2) -> f32 {
-        let key = (feet, self.world.hour);
+        let key = (feet, self.world.clock.hour);
         if let Some((_, light)) = self.view.light_here.get().filter(|(k, _)| *k == key) {
             return light;
         }
@@ -102,7 +102,7 @@ impl Game {
     /// How lit a spot is: 0 (dark) to 1 (daylight): the map's ambient light by the clock plus
     /// every light source in reach.
     pub(super) fn light_level(&self, at: Vec2) -> f32 {
-        let ambient = crate::render::lighting::ambient(self.loaded.map.lighting, self.world.hour).map_or(1.0, |c| 0.299 * c.r + 0.587 * c.g + 0.114 * c.b);
+        let ambient = crate::render::lighting::ambient(self.loaded.map.lighting, self.world.clock.hour).map_or(1.0, |c| 0.299 * c.r + 0.587 * c.g + 0.114 * c.b);
         let ts = self.ts();
         let lit: f32 = self
             .lights()

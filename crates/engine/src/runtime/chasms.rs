@@ -187,7 +187,7 @@ impl Game {
     pub(super) fn chasm_rim(&self, who: Who) -> Option<TilePos> {
         match who {
             // (The hero's is saved with the world, anyone else's with its map.)
-            Who::HERO => self.world.in_chasm,
+            Who::HERO => self.world.place.in_chasm,
             _ => self.who_index(who).and_then(|i| self.loaded.entities[i].lying.in_chasm),
         }
     }
@@ -200,7 +200,7 @@ impl Game {
     fn set_chasm_rim(&mut self, who: Who, rim: Option<TilePos>) {
         match who {
             // (The hero's with the world: `chasm_rim`.)
-            Who::HERO => self.world.in_chasm = rim,
+            Who::HERO => self.world.place.in_chasm = rim,
             _ => {
                 if let Some(i) = self.who_index(who) {
                     self.loaded.entities[i].lying.in_chasm = rim;
@@ -964,7 +964,7 @@ impl Game {
             let t = self.who_tile(w);
             format!("{}@{},{}<{},{}", self.who_key(w), t.0, t.1, rim.0, rim.1)
         };
-        if let Some(rim) = self.world.in_chasm {
+        if let Some(rim) = self.world.place.in_chasm {
             down.push(at(Who::HERO, rim) + if self.chasms.climbing.is_some() { ":climbing" } else { "" });
         }
         for e in self.loaded.entities.iter().filter(|e| e.active) {

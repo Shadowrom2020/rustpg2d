@@ -33,7 +33,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/carryroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"carryroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"carryroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -52,11 +52,11 @@ fn room(tmp: &Scratch) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "carryroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.abilities = Abilities([10, 10, 10, 10, 10, 10]);
-    game.world.ability_base = None;
+    game.world.person.abilities = Abilities([10, 10, 10, 10, 10, 10]);
+    game.world.person.ability_base = None;
     for name in ["kit", "lin", "max"] {
         game.console_command(&format!(r#"join_party("{name}")"#));
-        assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+        assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
     }
     frames(&mut game, 4);
     game
@@ -74,7 +74,7 @@ fn compwin(game: &Game) -> String {
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(-99)
+    game.world.story.vars.get(name).copied().unwrap_or(-99)
 }
 
 /// What scripts read about a member: (anvils carried, pounds, capacity).
@@ -194,7 +194,7 @@ fn each_member_carries_for_themselves() {
     frames(&mut game, 2);
     assert!(until(&mut game, 300, |g| field(g, "map") == "carryroom" && !g.fading()), "loaded: {}", game.status());
     frames(&mut game, 4);
-    game.world.abilities = Abilities([10, 10, 10, 10, 10, 10]);
+    game.world.person.abilities = Abilities([10, 10, 10, 10, 10, 10]);
     frames(&mut game, 2);
     assert_eq!(field(&game, "loads"), "kit:0/150,lin:200/150:dragging,max:0/150", "loaded: {}", game.status());
     assert_eq!(field(&game, "load"), hero, "the hero's load after the load");
@@ -233,7 +233,7 @@ fn a_members_things_stay_its_own() {
     let worn = Equipment { back: Some(stack("small_backpack", 1, 0)), ammo: Some(stack("arrows", 7, 0)), ..Default::default() };
     let carried = vec![stack("anvil", 12, 0), stack("wand-of-magic-missiles", 1, 2)];
     let packed = NpcItems { equipment: worn.clone(), inventory: carried.clone() }.packed(&game.project);
-    let c = game.world.companions.iter_mut().find(|c| c.name == "kit").unwrap();
+    let c = game.world.party.members.iter_mut().find(|c| c.name == "kit").unwrap();
     (c.sheet.equipment, c.sheet.inventory) = packed;
     let kit = (c.map.clone(), c.uid);
     game.save_game("own").expect("saved");
@@ -244,23 +244,23 @@ fn a_members_things_stay_its_own() {
         frames(game, 4);
     };
     let has = |game: &Game| {
-        let c = game.world.companions.iter().find(|c| c.name == "kit").expect("Kit is of the party");
+        let c = game.world.party.members.iter().find(|c| c.name == "kit").expect("Kit is of the party");
         assert_eq!(c.sheet.equipment, worn, "what she wears");
         let mut bag: Vec<(String, u32, u32)> = c.sheet.inventory.slots.iter().flatten().map(|s| (s.item.clone(), s.count, s.spent)).collect();
         bag.sort();
         assert_eq!(bag, [("anvil".into(), 2, 0), ("anvil".into(), 5, 0), ("anvil".into(), 5, 0), ("wand-of-magic-missiles".into(), 1, 2)], "what she carries, in stacks");
-        assert!(!game.world.npc_items.get(&kit.0).is_some_and(|m| m.contains_key(&kit.1)), "nowhere twice");
+        assert!(!game.world.maps.npc_items.get(&kit.0).is_some_and(|m| m.contains_key(&kit.1)), "nowhere twice");
     };
     again(&mut game, "own");
     has(&game);
     assert_eq!(field(&game, "memberbags"), "kit:4/30+small_backpack,lin:0/24,max:0/24", "{}", game.status());
     // She leaves with her things, and is back with them.
     game.console_command(r#"leave_party("kit")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 2), "she left: {}", game.status());
-    let kept = &game.world.npc_items[&kit.0][&kit.1];
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 2), "she left: {}", game.status());
+    let kept = &game.world.maps.npc_items[&kit.0][&kit.1];
     assert_eq!((&kept.equipment, &kept.inventory), (&worn, &carried), "her own things again");
     game.console_command(r#"join_party("kit")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 3), "she is back: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 3), "she is back: {}", game.status());
     has(&game);
 }
 
@@ -275,7 +275,7 @@ fn a_members_window_does_what_the_heros_does() {
     let mut game = room(&tmp);
     let g = &mut game;
     let gear = |g: &Game| {
-        let e = &g.world.companions.iter().find(|c| c.name == "kit").unwrap().sheet.equipment;
+        let e = &g.world.party.members.iter().find(|c| c.name == "kit").unwrap().sheet.equipment;
         e.stacks().map(|s| s.item.clone()).collect::<Vec<_>>().join(",")
     };
     let index = |slot: rustpg_engine::defs::EquipSlot| rustpg_engine::defs::EquipSlot::ALL.iter().position(|s| *s == slot).unwrap();
@@ -316,8 +316,8 @@ fn a_members_window_does_what_the_heros_does() {
     click(g, left);
     assert_eq!((gear(g).as_str(), compwin(g).as_str()), ("", "kit[daggerx1,anvilx3]"), "a double-click takes it off");
     // Dragged onto the figure from the hero's bag, with every slot of Kit's full: worn, then swapped.
-    let clubs = g.world.companions.iter().find(|c| c.name == "kit").unwrap().sheet.inventory.slots.iter().filter(|s| s.is_none()).count();
-    for c in g.world.companions.iter_mut().filter(|c| c.name == "kit") {
+    let clubs = g.world.party.members.iter().find(|c| c.name == "kit").unwrap().sheet.inventory.slots.iter().filter(|s| s.is_none()).count();
+    for c in g.world.party.members.iter_mut().filter(|c| c.name == "kit") {
         c.sheet.inventory.slots.iter_mut().filter(|s| s.is_none()).for_each(|s| *s = Some(rustpg_engine::inventory::ItemStack::new("club", 1)));
     }
     let (from, hand) = (at(g, "player", 0), at(g, "equip", index(Weapon)));
@@ -339,7 +339,7 @@ fn a_members_window_does_what_the_heros_does() {
     // Shift+G drops one anvil, G the rest, a drag out of the window a club.
     let anvils = at(g, "bag", 1);
     click(g, anvils);
-    let on_ground = |g: &Game, item: &str| g.world.dropped.get("carryroom").map_or(0, |d| d.iter().filter(|d| d.item == item).map(|d| d.count).sum::<u32>());
+    let on_ground = |g: &Game, item: &str| g.world.maps.dropped.get("carryroom").map_or(0, |d| d.iter().filter(|d| d.item == item).map(|d| d.count).sum::<u32>());
     key(g, &[KeyCode::LeftShift], KeyCode::G);
     assert_eq!((on_ground(g, "anvil"), load(g, "kit").starts_with("200") || compwin(g).contains("anvilx2")), (1, true), "one dropped: {}", g.status());
     key(g, &[], KeyCode::G);

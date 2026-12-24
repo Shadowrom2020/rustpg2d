@@ -106,7 +106,7 @@ impl Game {
         if raw.trim() == "{leader}" {
             return Some(self.leader_uid().filter(|u| is_char(*u)).map_or(Speaker::Player, Speaker::Entity));
         }
-        if raw.trim() == "{player}" || name.eq_ignore_ascii_case(self.world.player_name.trim()) {
+        if raw.trim() == "{player}" || name.eq_ignore_ascii_case(self.world.person.name.trim()) {
             return Some(Speaker::Player);
         }
         let db = &self.project.db;

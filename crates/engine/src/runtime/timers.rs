@@ -12,16 +12,16 @@ use crate::events::Action;
 impl Game {
     /// *Start timer*.
     pub(super) fn start_timer(&mut self, name: &str, seconds: f32, shown: bool, function: &str, event: &str) {
-        self.world.timers.insert(name.to_string(), crate::timers::Timer::new(seconds, shown, function, event));
+        self.world.story.timers.insert(name.to_string(), crate::timers::Timer::new(seconds, shown, function, event));
     }
 
     /// Counts the timers down (not asked while the world's time stands: `Game::time_stands`) and queues what the ones
     /// that ran out run.
     pub(super) fn update_timers(&mut self, dt: f32) {
-        if self.world.timers.is_empty() {
+        if self.world.story.timers.is_empty() {
             return;
         }
-        for (name, t) in crate::timers::tick(&mut self.world.timers, dt) {
+        for (name, t) in crate::timers::tick(&mut self.world.story.timers, dt) {
             let mut run = Vec::new();
             if !t.function.is_empty() {
                 run.push(Action::RunScript { function: t.function.clone() });
@@ -38,7 +38,7 @@ impl Game {
 
     /// The shown timers, at the top middle of the screen (with the HUD).
     pub(super) fn draw_timers(&self) {
-        let shown: Vec<&crate::timers::Timer> = self.world.timers.values().filter(|t| t.shown).collect();
+        let shown: Vec<&crate::timers::Timer> = self.world.story.timers.values().filter(|t| t.shown).collect();
         if shown.is_empty() {
             return;
         }
@@ -61,7 +61,7 @@ impl Game {
     /// Where the shown timers end at the top of the screen (0 without any, or with the HUD
     /// hidden): toasts go below them.
     pub(super) fn timers_bottom(&self) -> f32 {
-        let n = self.world.timers.values().filter(|t| t.shown).count();
+        let n = self.world.story.timers.values().filter(|t| t.shown).count();
         if n == 0 || self.on_title() || self.hud.hidden {
             0.0
         } else {
@@ -71,6 +71,6 @@ impl Game {
 
     /// For `status()`: `name:seconds` (`+shown`).
     pub(super) fn timers_status(&self) -> Vec<String> {
-        self.world.timers.iter().map(|(n, t)| format!("{n}:{:.1}{}", t.left, if t.shown { "+shown" } else { "" })).collect()
+        self.world.story.timers.iter().map(|(n, t)| format!("{n}:{:.1}{}", t.left, if t.shown { "+shown" } else { "" })).collect()
     }
 }

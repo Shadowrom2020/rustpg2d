@@ -44,7 +44,7 @@ impl Game {
         let m = &self.loaded.map;
         let ts = self.ts();
         let mut out = Vec::new();
-        let mut quests: Vec<(&String, &crate::quest::QuestProgress)> = self.world.quests.iter().filter(|(_, p)| p.status == QuestStatus::Active).collect();
+        let mut quests: Vec<(&String, &crate::quest::QuestProgress)> = self.world.story.quests.iter().filter(|(_, p)| p.status == QuestStatus::Active).collect();
         quests.sort_by_key(|q| std::cmp::Reverse(q.1.order));
         for (id, p) in quests {
             let Some(def) = self.project.db.quests.iter().find(|q| q.id == *id) else { continue };

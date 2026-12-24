@@ -2,9 +2,9 @@
 # (09-gameplay.md, Quests, journal, bestiary; saved as Documentation/images/journal-bestiary.webp, whole)
 #args --no-title
 #save fighter.ron
-#set player_pos (1104.0, 816.0)
-#set hour 12.15
-#set bestiary {"giant-rat": 3, "ogre": 1, "wolf": 4}
+#set place.pos (1104.0, 816.0)
+#set clock.hour 12.15
+#set story.bestiary {"giant-rat": 3, "ogre": 1, "wolf": 4}
 wait 1
 press f9
 wait 3

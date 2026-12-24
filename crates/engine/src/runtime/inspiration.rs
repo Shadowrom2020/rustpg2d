@@ -20,12 +20,12 @@ impl Game {
             self.world.hero.inspiration_armed = false;
         }
         self.seen.inspiration_kept = keep;
-        for name in std::mem::take(&mut self.world.inspiration_given) {
+        for name in std::mem::take(&mut self.world.asks.inspiration_given) {
             if let Some(who) = self.who_named(&name, None) {
                 self.say_inspired(who);
             }
         }
-        if std::mem::take(&mut self.world.inspiration_spent) {
+        if std::mem::take(&mut self.world.asks.inspiration_spent) {
             self.ui.toast(crate::lang::tr_ui("Heroic Inspiration: the roll is made again.").into_owned());
         }
     }

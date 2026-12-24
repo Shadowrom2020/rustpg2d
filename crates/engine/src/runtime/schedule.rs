@@ -161,7 +161,7 @@ impl Game {
     /// Puts character `i` at its current stop right away (entering a map), or out of sight
     /// when that stop is on another map.
     pub(super) fn place_on_schedule(&mut self, i: usize) {
-        let (hour, here) = (self.world.hour, self.loaded.map.name.clone());
+        let (hour, here) = (self.world.clock.hour, self.loaded.map.name.clone());
         let e = &mut self.loaded.entities[i];
         let Some(r) = e.routine.get_mut() else { return };
         let Some(s) = r.schedule.as_mut().filter(|s| s.on) else { return };
@@ -219,7 +219,7 @@ impl Game {
     /// behaviours apply; Some(true): walking (or inside, elsewhere, on furniture), nothing else
     /// to do; Some(false): at its stop, where its definition's behaviour applies.
     pub(super) fn schedule_step(&mut self, i: usize, dt: f32) -> Option<bool> {
-        let (hour, here) = (self.world.hour, self.loaded.map.name.clone());
+        let (hour, here) = (self.world.clock.hour, self.loaded.map.name.clone());
         let e = &self.loaded.entities[i];
         let s = e.routine.schedule.as_ref().filter(|s| s.on)?;
         let now = current_stop(&s.stops, hour)?;

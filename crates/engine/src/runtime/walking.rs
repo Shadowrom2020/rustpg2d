@@ -159,10 +159,10 @@ impl Game {
 
     /// The hero's name as the HUD shows it ("Hero" without one).
     fn hero_name(&self) -> String {
-        if self.world.player_name.trim().is_empty() {
+        if self.world.person.name.trim().is_empty() {
             tr_ui("Hero").into_owned()
         } else {
-            self.world.player_name.trim().to_string()
+            self.world.person.name.trim().to_string()
         }
     }
 
@@ -206,7 +206,7 @@ impl Game {
     /// The keys outside fights: *Walk as a party* brings the whole party back, *Walk alone: next* walks the next of the
     /// party alone (from the whole party: the first member). True = a key was used.
     pub(super) fn update_walking_keys(&mut self, allowed: bool) -> bool {
-        if !allowed || self.fight.is_some() || self.world.companions.is_empty() {
+        if !allowed || self.fight.is_some() || self.world.party.members.is_empty() {
             return false;
         }
         if input::act_pressed(Act::WholeParty) {
@@ -255,7 +255,7 @@ impl Game {
     /// Once a frame: a script's request (`walk_alone`, `walk_together`) is taken; a member walked alone that went down,
     /// died, left the party or isn't here any more gives the walk back to the whole party (in a fight too).
     pub(super) fn check_walked(&mut self) {
-        if let Some(r) = self.world.walk_request.take() {
+        if let Some(r) = self.world.asks.walk.take() {
             if let Err(e) = self.walk_alone(&r) {
                 crate::say!(Script, "walk_alone: {e}");
             }
@@ -309,7 +309,7 @@ impl Game {
             if left == count {
                 continue;
             }
-            if let Some(chest) = self.world.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
+            if let Some(chest) = self.world.maps.containers.get_mut(&map).and_then(|m| m.get_mut(&uid)) {
                 chest.take_from_slot(k, Some(count - left));
             }
             match taken.iter_mut().find(|t| t.0 == item) {

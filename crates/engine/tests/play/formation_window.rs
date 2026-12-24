@@ -39,7 +39,7 @@ fn room(tmp: &Scratch, goblin: bool) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/fwroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (4.0 * 32.0 + 16.0, 10.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"fwroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"fwroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -55,7 +55,7 @@ fn room(tmp: &Scratch, goblin: bool) -> Game {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "fwroom" && !g.fading()), "the test room: {}", game.status());
     game.console_command(r#"join_party("kit"); join_party("pip"); join_party("tess")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 3), "all three join: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 3), "all three join: {}", game.status());
     frames(&mut game, 4);
     game
 }
@@ -203,7 +203,7 @@ fn the_formation_window_chooses_and_edits_formations() {
     assert_eq!(field(&game, "formwin"), "own1:edit;player@0,0;kit@1,0;pip@0,1;tess@1,1");
     drag(&mut game, "tess", -2, 1);
     assert_eq!(field(&game, "formwin"), "own1:edit;player@0,0;kit@1,0;pip@0,1;tess@-2,1", "Tess's slot moved");
-    assert_eq!(game.world.formation.own[0].len(), 8, "the stored slots past the party are kept: {:?}", game.world.formation.own[0]);
+    assert_eq!(game.world.party.formation.own[0].len(), 8, "the stored slots past the party are kept: {:?}", game.world.party.formation.own[0]);
     // Onto Pip: the two swap.
     drag(&mut game, "kit", 0, 1);
     assert_eq!(field(&game, "formwin"), "own1:edit;player@0,0;kit@0,1;pip@1,0;tess@-2,1", "Kit and Pip swapped");
@@ -231,18 +231,18 @@ fn the_formation_window_chooses_and_edits_formations() {
 
     // Saved and loaded: the edit is kept.
     game.save_game("formed").expect("saved");
-    let edited = game.world.formation.own[0].clone();
+    let edited = game.world.party.formation.own[0].clone();
     press(&mut game, KeyCode::G);
     let at = game.formwin_control_pos("reset").expect("Reset for an own formation");
     click(&mut game, at);
     assert_eq!(field(&game, "formwin"), "own1:edit;player@0,0;kit@1,0;pip@0,1;tess@1,1", "Reset: two columns again");
-    assert_eq!(game.world.formation.own[0], rustpg_engine::formation::own_default(0));
+    assert_eq!(game.world.party.formation.own[0], rustpg_engine::formation::own_default(0));
     let at = game.formwin_control_pos("close").unwrap();
     click(&mut game, at);
     assert_eq!(field(&game, "formwin"), "closed", "the close button");
     game.load_game("formed").expect("the save loads");
     assert!(until(&mut game, 300, |g| field(g, "map") == "fwroom" && !g.fading()), "loaded: {}", game.status());
-    assert_eq!(game.world.formation.own[0], edited, "the edit is loaded");
+    assert_eq!(game.world.party.formation.own[0], edited, "the edit is loaded");
     assert!(field(&game, "formation").starts_with("own1:"), "{}", field(&game, "formation"));
 }
 

@@ -288,7 +288,7 @@ pub(super) struct Loaded {
     /// pane on a wall the view shows ([`crate::building::glows`], found when the map is entered).
     pub(super) window_glows: Vec<crate::building::Glow>,
     /// The buildings whose windows stay dark at night: their door leads inside a building left
-    /// with every light out (`WorldState::lit_inside`; found when the map is entered).
+    /// with every light out (`WorldState.maps.lit_inside`; found when the map is entered).
     pub(super) dark_windows: Vec<lights::WindowsOf>,
     /// The tiles solid entities stand on, rebuilt every frame ([`Game::rebuild_occupancy`]).
     pub(super) occupancy: occupancy::Occupancy,
@@ -446,7 +446,7 @@ impl Game {
         out.extend(self.build_corpses(map));
         part(&mut watch, "entities_corpses");
         // Items the player dropped here earlier (and loot left behind).
-        for p in self.world.dropped.get(&map.name).into_iter().flatten() {
+        for p in self.world.maps.dropped.get(&map.name).into_iter().flatten() {
             let mut rt = self.new_rt_entity(EntityKind::Item, &p.item, p.uid, "", vec2(p.x, p.y), Facing::Down, true);
             rt.count = p.count;
             out.push(rt);
@@ -565,7 +565,7 @@ impl Game {
     /// What character `e` placed on `map` wears and carries: what changed in this game, else its own, else its
     /// definition's.
     pub(super) fn placed_things(&self, map: &str, e: &crate::entity::EntityInstance) -> crate::state::NpcItems {
-        if let Some(saved) = self.world.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
+        if let Some(saved) = self.world.maps.npc_items.get(map).and_then(|m| m.get(&e.uid)) {
             return saved.clone();
         }
         crate::state::NpcItems::placed(&self.project, e)

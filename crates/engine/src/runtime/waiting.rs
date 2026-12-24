@@ -1,13 +1,13 @@
 //! Characters waiting for the party, joining from afar and the members the player made (0.44).
 //!
-//! - **Waiting** (`WorldState::waiting`): a script's `wait_at(target, map, spawn)` (in a character's *Left the party*,
+//! - **Waiting** (`WorldState.party.waiting`): a script's `wait_at(target, map, spawn)` (in a character's *Left the party*,
 //!   or anywhere) sends a character who isn't in the party to wait at a map's spawn point: from then on it stands there
 //!   (built on that map as a visitor is, from its placement, its schedule off) and its placement stays away, until it
 //!   joins again. A member the player made who leaves waits where it left, at its spot.
 //! - **Joining from afar**: `join_party(name)` (`Action::Companion`) asks a character on this map first; else a waiting
 //!   character, a member the player made, or a character placed on any map, by name or definition id: it comes to the
 //!   hero and joins ([`Game::join_placed`]).
-//! - **The members the player made** (`WorldState::own_members`): a definition each, the game's own (registered in the
+//! - **The members the player made** (`WorldState.party.own_members`): a definition each, the game's own (registered in the
 //!   database as the dead members' bodies are), placed nowhere: their key is `@own:N` ([`OWN_MAP`]), and every party
 //!   system finds them through [`Game::placed_instance`] as it finds a placed member.
 //! - **Talking to one who waits**: a waiting character without talk of its own is asked whether it rejoins (the engine's
@@ -71,7 +71,7 @@ impl Game {
 
     /// The placed instance of the member the player made as `uid` (placed nowhere: made from its definition).
     pub(super) fn own_instance(&self, uid: u32) -> Option<EntityInstance> {
-        let m = self.world.own_members.iter().find(|m| m.uid == uid)?;
+        let m = self.world.party.own_members.iter().find(|m| m.uid == uid)?;
         let mut e = EntityInstance::new(uid, EntityKind::Character, &own_def_id(uid), 0.0, 0.0);
         e.name = m.def.name.clone();
         Some(e)
@@ -82,15 +82,15 @@ impl Game {
         let prefix = own_def_id(0);
         let prefix = prefix.trim_end_matches('0');
         self.project.db.characters.retain(|d| !d.id.starts_with(prefix));
-        let made: Vec<crate::defs::CharacterDef> = self.world.own_members.iter().map(|m| crate::defs::CharacterDef { id: own_def_id(m.uid), ..m.def.clone() }).collect();
+        let made: Vec<crate::defs::CharacterDef> = self.world.party.own_members.iter().map(|m| crate::defs::CharacterDef { id: own_def_id(m.uid), ..m.def.clone() }).collect();
         self.project.db.characters.extend(made);
         self.project.db.reindex();
     }
 
     /// A member the player made on *Your party* (0.44) becomes one of the game's: its uid, its definition. Returns its uid.
     pub(super) fn new_own_member(&mut self, made: OwnMember) -> u32 {
-        let uid = self.world.own_members.iter().map(|m| m.uid).max().unwrap_or(0) + 1;
-        self.world.own_members.push(OwnMember { uid, def: crate::defs::CharacterDef { id: own_def_id(uid), ..made.def }, ..made });
+        let uid = self.world.party.own_members.iter().map(|m| m.uid).max().unwrap_or(0) + 1;
+        self.world.party.own_members.push(OwnMember { uid, def: crate::defs::CharacterDef { id: own_def_id(uid), ..made.def }, ..made });
         self.sync_own_defs();
         uid
     }
@@ -99,7 +99,7 @@ impl Game {
     pub(super) fn build_waiting(&self, map: &Map) -> Vec<RtEntity> {
         let mut out = Vec::new();
         let mut at_spawn: Vec<String> = Vec::new();
-        for (k, w) in self.world.waiting.iter().enumerate().filter(|(_, w)| w.at_map == map.name) {
+        for (k, w) in self.world.party.waiting.iter().enumerate().filter(|(_, w)| w.at_map == map.name) {
             let n = at_spawn.iter().filter(|s| **s == w.spawn).count();
             at_spawn.push(w.spawn.clone());
             let pos = self.waiting_pos(w, map, n);
@@ -203,7 +203,7 @@ impl Game {
         if self.world.is_companion(map, uid) {
             return true;
         }
-        if self.world.dead.iter().any(|d| d.member.map == map && d.member.uid == uid) {
+        if self.world.party.dead.iter().any(|d| d.member.map == map && d.member.uid == uid) {
             crate::say!(Game, "Companion: {map}#{uid} is dead and can't join");
             return false;
         }
@@ -255,8 +255,8 @@ impl Game {
         let (pos, facing) = (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.facing);
         let name = self.display_name(i);
         let w = Waiting { map: OWN_MAP.into(), uid, name: name.clone(), at_map: self.loaded.map.name.clone(), spawn: String::new(), pos: Some([pos.x, pos.y]) };
-        self.world.waiting.retain(|x| !(x.map == OWN_MAP && x.uid == uid));
-        self.world.waiting.push(w.clone());
+        self.world.party.waiting.retain(|x| !(x.map == OWN_MAP && x.uid == uid));
+        self.world.party.waiting.push(w.clone());
         let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), pos) else { return };
         rt.body.facing = facing;
         self.loaded.entities[i] = rt;
@@ -278,14 +278,14 @@ impl Game {
 
     /// Every frame: the characters scripts sent to wait (`wait_at`), and a waiting character's answer whether it joins.
     pub(super) fn update_waiting(&mut self) {
-        for ask in std::mem::take(&mut self.world.wait_asks) {
+        for ask in std::mem::take(&mut self.world.asks.waits) {
             self.apply_wait(ask);
         }
         if self.party.rejoin_ask.is_none() || self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
         let Some((map, uid)) = self.party.rejoin_ask.take() else { return };
-        if self.world.vars.remove(REJOIN_ANSWER) == Some(0) {
+        if self.world.story.vars.remove(REJOIN_ANSWER) == Some(0) {
             self.join_placed(&map, uid);
         }
     }
@@ -313,7 +313,7 @@ impl Game {
         if let Some(m) = self.world.own_named(t) {
             return Some((OWN_MAP.into(), m.uid, m.def.name.clone()));
         }
-        if let Some(c) = self.world.companions.iter().find(|c| c.name.eq_ignore_ascii_case(t)) {
+        if let Some(c) = self.world.party.members.iter().find(|c| c.name.eq_ignore_ascii_case(t)) {
             return Some((c.map.clone(), c.uid, c.name.clone()));
         }
         let p = self.placed_chars().iter().find(|p| p.name.eq_ignore_ascii_case(t) || p.def == t).cloned()?;
@@ -331,7 +331,7 @@ impl Game {
             crate::say!(Script, "wait_at: '{name}' is in the party: leave_party(\"{name}\") first");
             return;
         }
-        if self.world.dead.iter().any(|d| d.member.map == map && d.member.uid == uid) {
+        if self.world.party.dead.iter().any(|d| d.member.map == map && d.member.uid == uid) {
             crate::say!(Script, "wait_at: '{name}' is dead");
             return;
         }
@@ -341,8 +341,8 @@ impl Game {
             return;
         }
         let w = Waiting { map: map.clone(), uid, name, at_map: to.clone(), spawn: ask.spawn.trim().to_string(), pos: None };
-        self.world.waiting.retain(|x| !(x.map == map && x.uid == uid));
-        self.world.waiting.push(w.clone());
+        self.world.party.waiting.retain(|x| !(x.map == map && x.uid == uid));
+        self.world.party.waiting.push(w.clone());
         // Who stands here now goes (its placement, a visitor, one waiting here before)…
         for j in 0..self.loaded.entities.len() {
             if self.is_placed_one(j, &map, uid) {
@@ -354,7 +354,7 @@ impl Game {
         }
         // … and stands at the spawn point when that is on this map.
         if to == self.loaded.map.name {
-            let n = self.world.waiting.iter().filter(|x| x.at_map == to && x.spawn == w.spawn).count() - 1;
+            let n = self.world.party.waiting.iter().filter(|x| x.at_map == to && x.spawn == w.spawn).count() - 1;
             let pos = self.waiting_pos(&w, &self.loaded.map, n);
             if let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), pos) {
                 let spot = self.free_spot(&rt.body, pos, Mover::itself(rt.who()));
@@ -366,7 +366,7 @@ impl Game {
         }
     }
 
-    /// Character `i` waits for the party on this map (`WorldState::waiting`).
+    /// Character `i` waits for the party on this map (`WorldState.party.waiting`).
     pub(super) fn waits_here(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
         e.companion.is_none() && e.routine.visitor.as_ref().is_some_and(|v| self.world.waits_away(&v.map, v.uid))
@@ -386,7 +386,7 @@ impl Game {
                 return true;
             }
         }
-        self.world.vars.remove(REJOIN_ANSWER);
+        self.world.story.vars.remove(REJOIN_ANSWER);
         let ask = crate::events::Action::Choice {
             speaker: name.clone(),
             text: tr_ui("Shall I join you again?").into_owned(),
@@ -405,7 +405,7 @@ impl Game {
         let ts = self.ts();
         let list: Vec<String> = self
             .world
-            .waiting
+            .party.waiting
             .iter()
             .map(|w| {
                 let at = match w.pos {
@@ -427,7 +427,7 @@ impl Game {
     pub(super) fn own_members_status(&self) -> String {
         let list: Vec<String> = self
             .world
-            .own_members
+            .party.own_members
             .iter()
             .map(|m| {
                 let or = |s: &str| if s.is_empty() { "-".to_string() } else { s.to_string() };

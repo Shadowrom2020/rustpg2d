@@ -6,7 +6,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // The SRD rules: dice, abilities, checks (they roll at once, into the roll log).
     engine.register_fn("roll", with!(ctx, |c, dice: &str| c.world.roll_dice(dice).map_or(0, |r| r.total)));
     // Checks outside fights: passive values, group checks, contests.
-    engine.register_fn("search_roll", with!(ctx, |c| c.world.last_search.unwrap_or(-1)));
+    engine.register_fn("search_roll", with!(ctx, |c| c.world.person.last_search.unwrap_or(-1)));
     engine.register_fn("passive", with!(ctx, |c, what: &str| match &c.speaker {
         Some(s) => c.world.passive_as(&s.lead(&c.world), what),
         None => c.world.lead_passive(what),
@@ -57,7 +57,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             0
         })
     }));
-    engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.speaker.as_ref().map_or(&c.world.abilities, |s| &s.block.abilities).score(a) as i64)));
+    engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.speaker.as_ref().map_or(&c.world.person.abilities, |s| &s.block.abilities).score(a) as i64)));
     engine.register_fn("set_ability", with!(ctx, |c, name: &str, score: i64| match crate::srd::Ability::parse(name) {
         Some(a) => c.world.base_abilities_mut().set(a, score.clamp(1, 30) as i32),
         None => crate::say!(Script, "set_ability: '{name}' is no ability (str, dex, con, int, wis, cha)"),
@@ -108,7 +108,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let given = c.sheet_mut().is_some_and(|s| !std::mem::replace(&mut s.inspiration, true));
         if given {
             let who = c.subject();
-            c.world.inspiration_given.push(who);
+            c.world.asks.inspiration_given.push(who);
         }
         given
     }));

@@ -5,7 +5,7 @@
 //! that formation (as `set_formation`) and shows it; the own ones are edited on the grid: a portrait dragged to a free
 //! tile moves its slot, onto another portrait the two swap ([`crate::formation::moved`]); a move that would put one of
 //! the shown in front of the leader is refused with a toast. *Reset* puts an own formation back. Changes count at once
-//! and are saved with the game (`WorldState::formation`).
+//! and are saved with the game (`WorldState.party.formation`).
 //!
 //! Opened by its key (*Formation window*, G) or *Formation...* in the orders menu, outside fights; it pauses the game as
 //! the member window does (`inventory_open`). Esc, its key, the close button or a click outside close it.
@@ -147,8 +147,8 @@ impl Game {
     fn formwin_name(&self, who: Who) -> String {
         match self.who_index(who) {
             Some(i) => self.display_name(i),
-            None if self.world.player_name.trim().is_empty() => tr_ui("Hero").into_owned(),
-            None => self.world.player_name.trim().to_string(),
+            None if self.world.person.name.trim().is_empty() => tr_ui("Hero").into_owned(),
+            None => self.world.person.name.trim().to_string(),
         }
     }
 
@@ -156,15 +156,15 @@ impl Game {
     /// (filled up to `n`: [`form::filled`]).
     fn formwin_slots(&self, id: &str, n: usize) -> Vec<Slot> {
         match own_index(id) {
-            Some(j) => form::filled(&self.world.formation.own[j], n),
+            Some(j) => form::filled(&self.world.party.formation.own[j], n),
             None => form::predefined(id, n).unwrap_or_default(),
         }
     }
 
     /// The chosen formation (the one shown).
     fn formwin_choose(&mut self, id: &str) {
-        if self.world.formation.id() != id {
-            self.world.formation.chosen = id.to_string();
+        if self.world.party.formation.id() != id {
+            self.world.party.formation.chosen = id.to_string();
             // (A portrait being dragged stays with the formation it came from.)
             if let Some(w) = self.windows.formation.as_mut() {
                 w.press = None;
@@ -175,13 +175,13 @@ impl Game {
 
     /// The `k`-th of the order dropped on tile `to` of the shown own formation: moved, swapped or refused.
     fn formwin_drop(&mut self, k: usize, to: Slot) {
-        let id = self.world.formation.id().to_string();
+        let id = self.world.party.formation.id().to_string();
         let Some(j) = own_index(&id) else { return };
         let n = self.formwin_members().len();
         let slots = self.formwin_slots(&id, n);
         match form::moved(&slots, n, k, to) {
             Ok(new) if new != slots => {
-                self.world.formation.own[j] = new;
+                self.world.party.formation.own[j] = new;
                 self.audio.play(&self.project.config.sfx.pickup);
             }
             Ok(_) => {}
@@ -191,8 +191,8 @@ impl Game {
 
     /// *Reset*: the shown own formation as it was at first.
     fn formwin_reset(&mut self) {
-        if let Some(j) = own_index(self.world.formation.id()) {
-            self.world.formation.own[j] = form::own_default(j);
+        if let Some(j) = own_index(self.world.party.formation.id()) {
+            self.world.party.formation.own[j] = form::own_default(j);
             self.audio.play(&self.project.config.sfx.pickup);
         }
     }
@@ -209,14 +209,14 @@ impl Game {
         }
         let l = layout(screen_width(), screen_height());
         let m = input::mouse_pos();
-        let now = form::IDS.iter().position(|i| *i == self.world.formation.id()).unwrap_or(0);
+        let now = form::IDS.iter().position(|i| *i == self.world.party.formation.id()).unwrap_or(0);
         let n = form::IDS.len();
         if input::act_pressed(Act::NextTab) || input::act_pressed(Act::Right) {
             self.formwin_choose(form::IDS[(now + 1) % n]);
         } else if input::act_pressed(Act::PrevTab) || input::act_pressed(Act::Left) {
             self.formwin_choose(form::IDS[(now + n - 1) % n]);
         }
-        let id = self.world.formation.id().to_string();
+        let id = self.world.party.formation.id().to_string();
         let members = self.formwin_members();
         let slots = self.formwin_slots(&id, members.len());
         if input::mouse_pressed(MouseButton::Left) {
@@ -279,7 +279,7 @@ impl Game {
             None => hero,
             Some(i) => !hero && (self.loaded.entities[i].name.eq_ignore_ascii_case(name) || self.display_name(i).eq_ignore_ascii_case(name)),
         })?;
-        let s = *self.formwin_slots(self.world.formation.id(), members.len()).get(k)?;
+        let s = *self.formwin_slots(self.world.party.formation.id(), members.len()).get(k)?;
         Some((s[0], s[1]))
     }
 
@@ -289,7 +289,7 @@ impl Game {
         self.windows.formation.as_ref()?;
         let l = layout(screen_width(), screen_height());
         match which {
-            "reset" => own_index(self.world.formation.id()).map(|_| l.reset.center()),
+            "reset" => own_index(self.world.party.formation.id()).map(|_| l.reset.center()),
             "close" => Some(l.close.center()),
             _ => None,
         }
@@ -301,7 +301,7 @@ impl Game {
         if self.windows.formation.is_none() {
             return "closed".into();
         }
-        let id = self.world.formation.id();
+        let id = self.world.party.formation.id();
         let members = self.formwin_members();
         let slots = self.formwin_slots(id, members.len());
         let mut out = format!("{id}{}", if own_index(id).is_some() { ":edit" } else { "" });
@@ -353,7 +353,7 @@ impl Game {
         draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.0, 0.0, 0.0, 0.35));
         let p = l.window;
         skin::panel(p.x, p.y, p.w, p.h);
-        let id = self.world.formation.id();
+        let id = self.world.party.formation.id();
         let own = own_index(id);
         let members = self.formwin_members();
         let n = members.len();

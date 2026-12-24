@@ -742,7 +742,7 @@ impl Game {
         }
         self.mouse.idle = 0.0;
         // (At the bottom of a chasm a click offers climbing out: nothing else can be done there.)
-        if self.world.in_chasm.is_some() {
+        if self.world.place.in_chasm.is_some() {
             self.offer_climb();
             return;
         }

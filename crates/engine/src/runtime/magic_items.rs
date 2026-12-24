@@ -102,10 +102,10 @@ impl Game {
     pub(super) fn refresh_item_abilities(&mut self) {
         let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::HERO).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
         floors.extend(crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
-        let base = self.world.ability_base.unwrap_or(self.world.abilities);
+        let base = self.world.person.ability_base.unwrap_or(self.world.person.abilities);
         if floors.is_empty() {
-            if let Some(b) = self.world.ability_base.take() {
-                self.world.abilities = b;
+            if let Some(b) = self.world.person.ability_base.take() {
+                self.world.person.abilities = b;
             }
             return;
         }
@@ -115,8 +115,8 @@ impl Game {
                 raised.set(a, s);
             }
         }
-        self.world.ability_base = Some(base);
-        self.world.abilities = raised;
+        self.world.person.ability_base = Some(base);
+        self.world.person.abilities = raised;
     }
 
     /// Once a frame: ability scores raised by items, dawn, and the training (save advantages,
@@ -236,7 +236,7 @@ impl Game {
     /// Dawn: every charged item the hero and the party members carry regains its charges.
     pub(super) fn recharge_items(&mut self) {
         let db = &self.project.db;
-        let members = self.world.companions.iter_mut().map(|c| &mut c.sheet);
+        let members = self.world.party.members.iter_mut().map(|c| &mut c.sheet);
         for sheet in std::iter::once(&mut self.world.hero).chain(members) {
             for s in sheet.equipment.stacks_mut().chain(sheet.inventory.slots.iter_mut().flatten()).filter(|s| s.spent > 0) {
                 if let Some(m) = db.item(&s.item).and_then(|d| d.magic.as_ref()) {
@@ -249,15 +249,15 @@ impl Game {
     /// Recharges the items when the clock passed dawn (6:00) since the last check. Once a frame.
     pub(super) fn check_dawn(&mut self) {
         let dawn = ((self.world.total_hours() - 6.0) / 24.0).floor() as i64;
-        match self.world.last_dawn {
+        match self.world.clock.last_dawn {
             Some(d) if dawn > d => {
-                self.world.last_dawn = Some(dawn);
+                self.world.clock.last_dawn = Some(dawn);
                 self.recharge_items();
                 // (Monsters' slots and innate spells come back too.)
                 self.skills.monster_spent.clear();
             }
             Some(_) => {}
-            None => self.world.last_dawn = Some(dawn),
+            None => self.world.clock.last_dawn = Some(dawn),
         }
     }
 

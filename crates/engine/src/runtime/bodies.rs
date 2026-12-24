@@ -35,7 +35,7 @@ pub(super) struct Lying {
     /// not saved).
     pub(super) rise: Option<(f32, f32)>,
     /// A corpse (`corpses.rs`): the uid of the character it was (its body lies here, inactive,
-    /// holding the loot in `WorldState::containers` under this entity's own uid).
+    /// holding the loot in `WorldState.maps.containers` under this entity's own uid).
     pub(super) corpse: Option<u32>,
 }
 

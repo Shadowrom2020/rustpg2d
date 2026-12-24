@@ -103,7 +103,7 @@ impl Game {
                 j.screen_flash = None;
             }
         }
-        self.world.screen.update(dt);
+        self.world.on_screen.screen.update(dt);
         for n in &mut j.numbers {
             n.t += dt;
         }
@@ -275,7 +275,7 @@ impl Game {
 
     /// The tint (over the world and the pictures).
     pub(super) fn draw_screen_tint(&self) {
-        if let Some(t) = &self.world.screen.tint {
+        if let Some(t) = &self.world.on_screen.screen.tint {
             let [r, g, b, a] = t.now();
             if a > 0.0 {
                 draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(r, g, b, a));
@@ -288,7 +288,7 @@ impl Game {
         if let Some(([r, g, b, a], left, total)) = self.juice.screen_flash {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(r, g, b, a * (left / total).clamp(0.0, 1.0)));
         }
-        if let Some(c) = &self.world.screen.cover {
+        if let Some(c) = &self.world.on_screen.screen.cover {
             let [r, g, b, a] = c.now();
             if a > 0.0 {
                 draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(r, g, b, a));
@@ -300,13 +300,13 @@ impl Game {
     pub(super) fn screen_status(&self) -> String {
         let f = |c: [f32; 4]| format!("{:.0},{:.0},{:.0},{:.2}", c[0] * 255.0, c[1] * 255.0, c[2] * 255.0, c[3]);
         let mut parts = Vec::new();
-        if let Some(t) = &self.world.screen.tint {
+        if let Some(t) = &self.world.on_screen.screen.tint {
             parts.push(format!("tint:{}", f(t.now())));
         }
         if let Some((c, left, total)) = self.juice.screen_flash {
             parts.push(format!("flash:{:.2}", c[3] * left / total));
         }
-        if let Some(c) = &self.world.screen.cover {
+        if let Some(c) = &self.world.on_screen.screen.cover {
             parts.push(format!("cover:{:.2}", c.now()[3]));
         }
         if parts.is_empty() {

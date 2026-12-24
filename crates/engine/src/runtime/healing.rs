@@ -399,7 +399,7 @@ impl Game {
             let (w, h) = (fw * scale, fh * scale);
             self.draw_character_in(&a, &self.player_gear(), Rect::new(head.x + (head.w - w) / 2.0, head.bottom() - 1.0 - h, w, h));
         }
-        let name = if self.world.player_name.trim().is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.player_name.trim().to_string() };
+        let name = if self.world.person.name.trim().is_empty() { crate::lang::tr_ui("Hero").into_owned() } else { self.world.person.name.trim().to_string() };
         let (hp, max) = (self.shown_hp(super::who::Who::HERO).0.max(0), self.player_max_hp().max(1));
         let hp_text = format!("{hp}/{max}");
         let tx = head.right() + 6.0;
@@ -418,7 +418,7 @@ impl Game {
     /// bottom of the screen (toasts use the top).
     fn heal_bar(&self, pick: &HealPick) -> BarLayout {
         let label = |c: &Option<u32>| match c {
-            None => format!("{} {}/{}", self.world.player_name.trim(), self.hp(), self.player_max_hp()),
+            None => format!("{} {}/{}", self.world.person.name.trim(), self.hp(), self.player_max_hp()),
             Some(uid) => self.loaded.entities.iter().find(|e| e.uid == *uid).map_or("?".into(), |e| format!("{} {}/{}", self.entity_display_name(e.uid).unwrap_or_else(|| e.name.clone()), self.hp_of(e), e.max_hp)),
         };
         let what = match &pick.source {

@@ -80,7 +80,7 @@ fn a_corpse_holds_the_loot_until_its_time_is_up_and_the_quest_item_stays() {
     rustpg_engine::map::io::save(&m, &root.join("maps/corpsetest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = feet(4, 6);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"corpsetest\", player_pos: ({hx:.1}, {:.1}), player_facing: Right, hour: 12.0)", hy - 15.0);
+    let text = format!("(version: 4, place: (map: \"corpsetest\", pos: ({hx:.1}, {:.1}), facing: Right), clock: (hour: 12.0))", hy - 15.0);
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
 
     let mut project = Project::load(&root).expect("the example loads");

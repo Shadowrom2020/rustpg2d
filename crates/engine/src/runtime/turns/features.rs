@@ -144,7 +144,7 @@ impl Game {
     pub(in crate::runtime) fn who_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who {
             // (The hero has scores of their own and no stat block.)
-            Who::HERO => self.world.abilities,
+            Who::HERO => self.world.person.abilities,
             w => self.who_block(w).map(|b| b.abilities).unwrap_or_default(),
         }
     }
@@ -1292,7 +1292,7 @@ impl Game {
             r.modifier += d;
             r.success = Some(r.total >= r.dc as i64);
             self.fight_log(format!("{}: {} +{d}", self.who_name(who), crate::lang::tr_ui("inspiration")));
-            if let Some(last) = self.world.rolls.last_mut() {
+            if let Some(last) = self.world.dice.rolls.last_mut() {
                 *last = r.clone();
             }
             return Some(r);

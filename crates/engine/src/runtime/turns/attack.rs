@@ -235,7 +235,7 @@ impl Game {
         let t = self.hero_traits().unwrap_or_default();
         let ranged = w.ranged.is_some() || thrown;
         let unarmed = self.current_weapon().is_none() && !offhand;
-        let (str_m, dex_m) = (self.world.abilities.modifier(Ability::Str), self.world.abilities.modifier(Ability::Dex));
+        let (str_m, dex_m) = (self.world.person.abilities.modifier(Ability::Str), self.world.person.abilities.modifier(Ability::Dex));
         let ability = if w.has(P::Finesse) {
             if dex_m > str_m { Ability::Dex } else { Ability::Str }
         } else if w.ranged.is_some() {
@@ -243,7 +243,7 @@ impl Game {
         } else {
             Ability::Str
         };
-        let mut m = self.world.abilities.modifier(ability);
+        let mut m = self.world.person.abilities.modifier(ability);
         // Shillelagh: a melee weapon's new die, the spellcasting ability, magical hits.
         // (The right hand's weapon: the spell names one weapon.)
         let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.hero.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
@@ -295,7 +295,7 @@ impl Game {
             (None, _) => (0, 0),
         };
         // (Heavy, SRD 5.2.1: disadvantage without Strength 13 for a melee weapon, Dexterity 13 for a ranged one.)
-        let heavy = w.has(P::Heavy) && self.world.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
+        let heavy = w.has(P::Heavy) && self.world.person.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
         // (Its mastery, when the hero's Weapon Mastery covers it; bare hands have none.)
         let mastery = if unarmed { None } else { self.world.hero.equipment.item(slot).and_then(|id| self.mastery_for(Who::HERO, id)) };
         let item_icon = self.world.hero.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));

@@ -816,7 +816,7 @@ impl Game {
     /// For `status`: `shown`, `hidden` (by its flag: the minimap plugin's key, N) or `none` (the
     /// HUD has no minimap).
     pub(super) fn minimap_status(&self) -> &'static str {
-        let any = self.plugins.hud.values().chain(self.world.hud.values()).any(|e| matches!(e.kind, crate::script_ui::HudKind::Minimap { .. }));
+        let any = self.plugins.hud.values().chain(self.world.on_screen.hud.values()).any(|e| matches!(e.kind, crate::script_ui::HudKind::Minimap { .. }));
         match (any, self.minimap_element()) {
             (false, _) => "none",
             (true, None) => "hidden",
@@ -834,7 +834,7 @@ impl Game {
 
     /// The first minimap the HUD shows: its side in pixels and the tiles it shows across.
     pub(super) fn minimap_element(&self) -> Option<(f32, f32)> {
-        self.plugins.hud.values().chain(self.world.hud.values()).filter(|e| !self.hud_hidden(e)).find_map(|e| match e.kind {
+        self.plugins.hud.values().chain(self.world.on_screen.hud.values()).filter(|e| !self.hud_hidden(e)).find_map(|e| match e.kind {
             crate::script_ui::HudKind::Minimap { tiles } => Some((if e.size > 0.0 { e.size } else { super::script_hud::MINIMAP_SIZE }, tiles)),
             _ => None,
         })
@@ -1081,7 +1081,7 @@ impl Game {
     pub(super) fn map_key(&self) -> Vec<KeyRow> {
         let things = self.worldmap.ink_screen.as_ref().filter(|p| p.map == self.loaded.map.name).map(|p| p.things.as_slice()).unwrap_or(&[]);
         let ts = self.ts();
-        let explored = self.world.explored.get(&self.loaded.map.name);
+        let explored = self.world.maps.explored.get(&self.loaded.map.name);
         let seen = |t: &Thing| {
             let [x, y, w, h] = t.rect;
             let (tx, ty) = (((x + w / 2.0) / ts).floor() as i32, ((y + h / 2.0) / ts).floor() as i32);

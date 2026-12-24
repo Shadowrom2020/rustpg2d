@@ -28,7 +28,7 @@ fn a_monster_rolls_initiative_with_its_stat_blocks_bonus() {
     }
     rustpg_engine::map::io::save(&m, &root.join("maps/initiative.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = "(version: 4, flags: [], vars: {}, entities: {}, fired: [], current_map: \"initiative\", player_pos: (112.0, 208.0), player_facing: Right, day: 1, hour: 12.0)";
+    let text = "(version: 4, place: (map: \"initiative\", pos: (112.0, 208.0), facing: Right), clock: (day: 1, hour: 12.0))";
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     let rat = project.db.character("giant-rat").expect("the example's giant rat").clone();

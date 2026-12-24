@@ -74,18 +74,18 @@ impl TestSetup {
         for st in w.hero.inventory.slots.iter().flatten() {
             *items.entry(st.item.clone()).or_default() += st.count;
         }
-        let mut quests: Vec<(&String, &QuestProgress)> = w.quests.iter().collect();
+        let mut quests: Vec<(&String, &QuestProgress)> = w.story.quests.iter().collect();
         quests.sort_by_key(|(_, q)| q.order);
         TestSetup {
             level: w.hero.level,
             class: w.hero.class.as_ref().map(|c| c.class.clone()).unwrap_or_default(),
             items: items.into_iter().collect(),
-            flags: w.flags.iter().cloned().collect(),
-            vars: w.vars.iter().map(|(k, v)| (k.clone(), *v)).collect(),
+            flags: w.story.flags.iter().cloned().collect(),
+            vars: w.story.vars.iter().map(|(k, v)| (k.clone(), *v)).collect(),
             quests: quests.into_iter().map(|(id, q)| (id.clone(), q.stage, q.status == QuestStatus::Completed)).collect(),
-            hour: Some(w.hour),
-            day: w.day,
-            party: w.companions.iter().filter(|c| !c.name.is_empty()).map(|c| c.name.clone()).collect(),
+            hour: Some(w.clock.hour),
+            day: w.clock.day,
+            party: w.party.members.iter().filter(|c| !c.name.is_empty()).map(|c| c.name.clone()).collect(),
         }
     }
 }
@@ -97,12 +97,9 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
     let cfg = &project.config;
     let ts = TILE_SIZE as f32;
     let mut w = WorldState {
-        current_map: map.to_string(),
-        player_pos: (tile.0 as f32 * ts + ts / 2.0, tile.1 as f32 * ts + ts / 2.0),
-        hour: setup.hour.unwrap_or(cfg.start_hour),
-        day: setup.day,
-        abilities: cfg.rules.abilities,
-        proficiencies: cfg.rules.proficiencies.iter().map(|p| rustpg_engine::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect(),
+        place: rustpg_engine::state::Place { map: map.to_string(), pos: (tile.0 as f32 * ts + ts / 2.0, tile.1 as f32 * ts + ts / 2.0), ..Default::default() },
+        clock: rustpg_engine::state::Clock { hour: setup.hour.unwrap_or(cfg.start_hour), day: setup.day, ..Default::default() },
+        person: rustpg_engine::state::HeroPerson { abilities: cfg.rules.abilities, proficiencies: cfg.rules.proficiencies.iter().map(|p| rustpg_engine::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect(), ..Default::default() },
         // (Written as the current version: not converted as a save from before the SRD rules.)
         version: rustpg_engine::state::SAVE_VERSION,
         ..Default::default()
@@ -134,14 +131,14 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
         }
     }
     w.hero.inventory = inv;
-    w.flags = setup.flags.iter().filter(|f| !f.trim().is_empty()).map(|f| f.trim().to_string()).collect();
-    w.vars = setup.vars.iter().filter(|(v, _)| !v.trim().is_empty()).map(|(v, n)| (v.trim().to_string(), *n)).collect();
+    w.story.flags = setup.flags.iter().filter(|f| !f.trim().is_empty()).map(|f| f.trim().to_string()).collect();
+    w.story.vars = setup.vars.iter().filter(|(v, _)| !v.trim().is_empty()).map(|(v, n)| (v.trim().to_string(), *n)).collect();
     for (k, (q, stage, done)) in setup.quests.iter().enumerate() {
         if project.db.quests.iter().all(|d| d.id != *q) {
             problems.push(format!("no quest '{q}'"));
             continue;
         }
-        w.quests.insert(q.clone(), QuestProgress { stage: *stage, status: if *done { QuestStatus::Completed } else { QuestStatus::Active }, order: k as u64 + 1 });
+        w.story.quests.insert(q.clone(), QuestProgress { stage: *stage, status: if *done { QuestStatus::Completed } else { QuestStatus::Active }, order: k as u64 + 1 });
     }
     // The party: placed characters by name.
     if !setup.party.is_empty() {
@@ -226,7 +223,7 @@ mod tests {
         s.set_calendar_day(0);
         assert_eq!((s.day, s.calendar_day()), (0, 1));
         // A running game on its third day (two days passed) gives the setup of day 3.
-        let w = WorldState { day: 2, ..Default::default() };
+        let w = WorldState { clock: rustpg_engine::state::Clock { day: 2, ..Default::default() }, ..Default::default() };
         assert_eq!(TestSetup::of(&w).calendar_day(), 3);
     }
 
@@ -246,14 +243,14 @@ mod tests {
             party: vec!["guard".into()],
         };
         let (w, problems) = crafted_save(&project, &setup, "village", (10, 12));
-        assert_eq!((w.current_map.as_str(), w.player_pos), ("village", (336.0, 400.0)));
-        assert_eq!((w.hero.level, w.hero.xp > 0, w.hour, w.day), (3, true, 21.5, 3));
+        assert_eq!((w.place.map.as_str(), w.place.pos), ("village", (336.0, 400.0)));
+        assert_eq!((w.hero.level, w.hero.xp > 0, w.clock.hour, w.clock.day), (3, true, 21.5, 3));
         assert_eq!(w.hero.inventory.count("bread"), 3);
-        assert!(w.flags.contains("gate_open") && w.vars["gold_found"] == 7);
-        assert_eq!(w.quests[&project.db.quests[0].id].stage, 2);
-        assert_eq!(w.companions.len(), 1, "{problems:?}");
-        assert_eq!(w.companions[0].map, "village");
-        assert!(w.companions[0].sheet.equipment.stacks().next().is_some(), "with what it wears");
+        assert!(w.story.flags.contains("gate_open") && w.story.vars["gold_found"] == 7);
+        assert_eq!(w.story.quests[&project.db.quests[0].id].stage, 2);
+        assert_eq!(w.party.members.len(), 1, "{problems:?}");
+        assert_eq!(w.party.members[0].map, "village");
+        assert!(w.party.members[0].sheet.equipment.stacks().next().is_some(), "with what it wears");
         assert_eq!(problems, vec!["no item 'nonsense'".to_string()]);
         // It reads back as a save, and a running game's state gives the setup back.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();

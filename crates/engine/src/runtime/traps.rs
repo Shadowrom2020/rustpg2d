@@ -4,7 +4,7 @@
 //! own Thieves' Tools; failing
 //! by 5 or more springs it); walking into an armed zone or using an armed prop springs it: an
 //! attack roll or a saving throw, damage, a condition, a fall. Its state is saved
-//! (`WorldState::traps`); *Trap sprung* / *Trap disarmed* triggers follow.
+//! (`WorldState.maps.traps`); *Trap sprung* / *Trap disarmed* triggers follow.
 
 use gfx::prelude::*;
 
@@ -39,12 +39,12 @@ impl Game {
     }
 
     pub(super) fn trap_state(&self, uid: u32) -> TrapState {
-        self.world.traps.get(&self.trap_key(uid)).cloned().unwrap_or_default()
+        self.world.maps.traps.get(&self.trap_key(uid)).cloned().unwrap_or_default()
     }
 
     fn set_trap_state(&mut self, uid: u32, st: TrapState) {
         let key = self.trap_key(uid);
-        self.world.traps.insert(key, st);
+        self.world.maps.traps.insert(key, st);
     }
 
     /// The traps on this map: where, the spec, its tiles (a zone's, by its shape; a prop's tile).

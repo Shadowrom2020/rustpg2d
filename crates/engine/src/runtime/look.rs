@@ -122,7 +122,7 @@ impl Game {
     pub fn put_in_place(&self) -> InPlace {
         let placed = Own::place(&self.own);
         if placed.0.is_some() {
-            self.said_list().now(self.world.play_time, &self.loaded.map.name);
+            self.said_list().now(self.world.clock.play_time, &self.loaded.map.name);
         }
         placed
     }

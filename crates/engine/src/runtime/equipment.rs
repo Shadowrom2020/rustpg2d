@@ -39,7 +39,7 @@ impl Game {
         if let Some(b) = self.hero_form_block() {
             return self.buff_ac(super::who::Who::HERO, b.ac);
         }
-        let dex = self.world.abilities.modifier(crate::srd::Ability::Dex);
+        let dex = self.world.person.abilities.modifier(crate::srd::Ability::Dex);
         let (ac, body, shield) = crate::srd::equipment::armor_class(self.worn_armor(EquipSlot::Body), self.worn_armor(EquipSlot::Offhand), dex);
         // Magic armor and shields: their +N (on what they give); items: a Ring of Protection.
         let me = super::who::Who::HERO;
@@ -62,7 +62,7 @@ impl Game {
     /// Body armor too heavy for the hero's STR: 10 ft slower (SRD 5.2.1: for every species; the
     /// 5.1 dwarf's exemption is gone).
     pub(super) fn armor_too_heavy(&self) -> bool {
-        self.worn_armor(EquipSlot::Body).is_some_and(|a| a.str_min > 0 && self.world.abilities.score(crate::srd::Ability::Str) < a.str_min)
+        self.worn_armor(EquipSlot::Body).is_some_and(|a| a.str_min > 0 && self.world.person.abilities.score(crate::srd::Ability::Str) < a.str_min)
     }
 
     /// The hero's walking speed in feet: the race's, the class's (Fast Movement, Unarmored
@@ -73,7 +73,7 @@ impl Game {
             return b.speed_ft.max(b.speeds.fly);
         }
         // (The game's creator's own walking speed for the hero, else the race's.)
-        let walk = match self.world.hero_own.walk_ft {
+        let walk = match self.world.person.own.walk_ft {
             0 => self.player_race().map_or(30, |r| r.walk_feet()),
             own => own,
         };
@@ -131,7 +131,7 @@ impl Game {
     }
 
     /// Whether the weapon in a hand of `who` is light (two-weapon fighting): the right hand's
-    /// (a character's own weapon when it holds none: `RtEntity::weapon`), or the `left` one's.
+    /// (a character's own weapon when it holds none: `RtEntity.fighter.weapon`), or the `left` one's.
     pub(super) fn hand_light(&self, who: super::who::Who, left: bool) -> bool {
         let right = match self.who_index(who) {
             Some(i) => self.loaded.entities[i].fighter.weapon.clone(),
@@ -149,8 +149,8 @@ impl Game {
     pub(super) fn refresh_armor_training(&mut self) {
         let untrained = !self.armor_trained();
         let stealth = [EquipSlot::Body, EquipSlot::Offhand].into_iter().any(|s| self.worn_armor(s).is_some_and(|a| a.stealth_disadvantage));
-        self.world.training.armor_untrained = untrained;
-        self.world.training.stealth_disadvantage = stealth;
+        self.world.person.training.armor_untrained = untrained;
+        self.world.person.training.stealth_disadvantage = stealth;
     }
 
     /// Whether the hero wears no body armor and holds no shield (unarmored features).
@@ -161,7 +161,7 @@ impl Game {
     /// What the hero does with damage of a type: the race's resistances, the armor's, and every
     /// type while petrified.
     pub(super) fn player_defenses(&self) -> crate::srd::Defenses {
-        let mut resistances: Vec<String> = self.world.resistances.iter().cloned().collect();
+        let mut resistances: Vec<String> = self.world.person.resistances.iter().cloned().collect();
         resistances.extend(self.armor_pieces().flat_map(|a| a.resistances.iter().cloned()));
         if crate::srd::conditions::rules(&self.world.hero.effects).resist_all {
             resistances.push("all".into());
@@ -171,7 +171,7 @@ impl Game {
         resistances.extend(t.iter().flat_map(|t| t.resistances.iter().cloned()));
         let mut immunities = t.map(|t| t.immunities).unwrap_or_default();
         // The game's creator's own for the hero (the player character's stat block).
-        let own = &self.world.hero_own;
+        let own = &self.world.person.own;
         resistances.extend(own.resistances.iter().cloned());
         immunities.extend(own.immunities.iter().cloned());
         crate::srd::Defenses { resistances, immunities, vulnerabilities: own.vulnerabilities.clone() }

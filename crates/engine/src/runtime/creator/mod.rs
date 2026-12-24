@@ -739,12 +739,12 @@ impl Game {
         let god = self.creator_god(&c).map(|g| g.id.clone()).unwrap_or_default();
         let name = c.name.trim().to_string();
         self.new_game();
-        self.world.player_name = if name.is_empty() { self.default_player_name() } else { name };
-        self.world.player_sex = c.sex;
-        self.world.player_appearance = Some(appearance);
+        self.world.person.name = if name.is_empty() { self.default_player_name() } else { name };
+        self.world.person.sex = c.sex;
+        self.world.person.appearance = Some(appearance);
         self.begin_as_hero(super::races::HeroChoices { race, base, choices, background, class, class_skills, level_picks, store, background_gold, feats });
-        self.world.alignment = alignment;
-        self.world.god = god;
+        self.world.person.alignment = alignment;
+        self.world.person.god = god;
         self.close_title();
     }
 

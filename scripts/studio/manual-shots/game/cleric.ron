@@ -1,5 +1,17 @@
 (
     version: 4,
+    saved_at: 1797444522,
+    place: (
+        map: "village",
+        pos: (176.0, 991.0),
+        facing: Right,
+    ),
+    clock: (
+        hour: 8.073494,
+        day: 0,
+        last_dawn: Some(0),
+        play_time: 32.93339762091637,
+    ),
     hero: (
         hp: Some(43),
         spells: [
@@ -116,146 +128,148 @@
             fed_before: false,
         ),
     ),
-    flags: [
-        "calendar_on",
-    ],
-    vars: {},
-    entities: {
-        "village": {
-            121: (
-                active: true,
-                x: 379.99985,
-                y: 991.0,
-                facing: Left,
-                count: None,
-                unlocked: false,
-                state: None,
-                patrol: Some((
-                    index: 1,
-                    back: false,
-                    stopped: false,
-                    route: None,
-                )),
-                carrying: Some(""),
-            ),
-        },
-    },
-    fired: [
-        "village/map/0",
-        "village/map/1",
-    ],
-    current_map: "village",
-    player_pos: (176.0, 991.0),
-    player_facing: Right,
-    saved_at: 1797444522,
-    play_time: 32.93339762091637,
-    hour: 8.073494,
-    day: 0,
-    spawner_kills: {},
-    containers: {},
-    shops: {},
-    quests: {},
-    player_name: "Alex",
-    player_sex: Male,
-    player_race: "dwarf",
-    player_background: "acolyte",
-    languages: [
-        "common",
-        "common-sign-language",
-        "draconic",
-    ],
-    resistances: [
-        "poison",
-    ],
-    choices: {
-        "background-abilities": [
-            "wis",
-            "wis",
-            "int",
-        ],
-        "languages": [
+    person: (
+        name: "Alex",
+        sex: Male,
+        race: "dwarf",
+        background: "acolyte",
+        appearance: Some((
+            model: "dwarf",
+        )),
+        languages: [
+            "common",
             "common-sign-language",
             "draconic",
         ],
-    },
-    dropped: {},
-    next_drop: 0,
-    known_places: {
-        "emberbrook_region": [
-            "village",
+        resistances: [
+            "poison",
         ],
-    },
-    world_place: Some((
-        world: "emberbrook_region",
-        place: "village",
-    )),
-    upkeep_day: Some(0),
-    next_furniture: 0,
-    abilities: (13, 10, 15, 9, 18, 12),
-    proficiencies: [
-        "athletics",
-        "calligraphers-supplies",
-        "heavy-armor",
-        "history",
-        "insight",
-        "light-armor",
-        "martial-weapons",
-        "medium-armor",
-        "perception",
-        "persuasion",
-        "religion",
-        "save:cha",
-        "save:wis",
-        "shields",
-        "simple-weapons",
-        "thieves-tools",
-    ],
-    player_appearance: Some((
-        model: "dwarf",
-    )),
-    dressed: true,
-    feats: [
-        (
-            id: "magic-initiate",
-            picks: [
-                "list:cleric",
-                "casting:int",
-                "spell:light",
-                "spell:sacred-flame",
-                "spell:cure-wounds",
+        choices: {
+            "background-abilities": [
+                "wis",
+                "wis",
+                "int",
             ],
-        ),
-    ],
-    last_dawn: Some(0),
-    money: 6000,
-    dialog_log: [
-        (
-            speaker: "Guard",
-            text: "Halt, traveller! ... Alex? Thank the stars, you came!",
-        ),
-        (
-            speaker: "Alex",
-            text: "I came as fast as I could. What is going on?",
-        ),
-        (
-            speaker: "Guard",
-            text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
-        ),
-        (
-            speaker: "Guard",
-            text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
-        ),
-        (
-            text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
-        ),
-    ],
-    weather: {
-        "village": (
-            kind: Fog,
-            intensity: 0.35,
-        ),
-    },
-    texts: {
-        "calendar_text": "Moonday, Spring 1",
-    },
+            "languages": [
+                "common-sign-language",
+                "draconic",
+            ],
+        },
+        abilities: (13, 10, 15, 9, 18, 12),
+        proficiencies: [
+            "athletics",
+            "calligraphers-supplies",
+            "heavy-armor",
+            "history",
+            "insight",
+            "light-armor",
+            "martial-weapons",
+            "medium-armor",
+            "perception",
+            "persuasion",
+            "religion",
+            "save:cha",
+            "save:wis",
+            "shields",
+            "simple-weapons",
+            "thieves-tools",
+        ],
+        feats: [
+            (
+                id: "magic-initiate",
+                picks: [
+                    "list:cleric",
+                    "casting:int",
+                    "spell:light",
+                    "spell:sacred-flame",
+                    "spell:cure-wounds",
+                ],
+            ),
+        ],
+        dressed: true,
+    ),
+    party: (
+        money: 6000,
+    ),
+    story: (
+        flags: [
+            "calendar_on",
+        ],
+        vars: {},
+        texts: {
+            "calendar_text": "Moonday, Spring 1",
+        },
+        fired: [
+            "village/map/0",
+            "village/map/1",
+        ],
+        quests: {},
+        dialog_log: [
+            (
+                speaker: "Guard",
+                text: "Halt, traveller! ... Alex? Thank the stars, you came!",
+            ),
+            (
+                speaker: "Alex",
+                text: "I came as fast as I could. What is going on?",
+            ),
+            (
+                speaker: "Guard",
+                text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
+            ),
+            (
+                speaker: "Guard",
+                text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
+            ),
+            (
+                text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
+            ),
+        ],
+    ),
+    travel: (
+        known_places: {
+            "emberbrook_region": [
+                "village",
+            ],
+        },
+        place: Some((
+            world: "emberbrook_region",
+            place: "village",
+        )),
+        upkeep_day: Some(0),
+    ),
+    maps: (
+        entities: {
+            "village": {
+                121: (
+                    active: true,
+                    x: 379.99985,
+                    y: 991.0,
+                    facing: Left,
+                    count: None,
+                    unlocked: false,
+                    state: None,
+                    patrol: Some((
+                        index: 1,
+                        back: false,
+                        stopped: false,
+                        route: None,
+                    )),
+                    carrying: Some(""),
+                ),
+            },
+        },
+        containers: {},
+        shops: {},
+        dropped: {},
+        next_drop: 0,
+        spawner_kills: {},
+        next_furniture: 0,
+        weather: {
+            "village": (
+                kind: Fog,
+                intensity: 0.35,
+            ),
+        },
+    ),
 )

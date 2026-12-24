@@ -11,12 +11,12 @@ use crate::render;
 impl Game {
     /// The weather on the current map now.
     pub(super) fn weather(&self) -> Weather {
-        self.world.weather.get(&self.loaded.map.name).copied().unwrap_or(self.loaded.map.weather)
+        self.world.maps.weather.get(&self.loaded.map.name).copied().unwrap_or(self.loaded.map.weather)
     }
 
     /// The map's own wind, or the save game's override (*Set wind*, `set_wind`; 0.42).
     pub(super) fn set_wind(&self) -> crate::map::Wind {
-        self.world.wind.get(&self.loaded.map.name).copied().unwrap_or(self.loaded.map.wind)
+        self.world.maps.wind.get(&self.loaded.map.name).copied().unwrap_or(self.loaded.map.wind)
     }
 
     /// The wind blowing now: the map's (or the override), made stronger by heavy rain; calm inside a
@@ -27,7 +27,7 @@ impl Game {
 
     /// `status()`: `wind=125deg:0.25(map)` (`(set)` for an override).
     pub(super) fn wind_status(&self) -> String {
-        let from = if self.world.wind.contains_key(&self.loaded.map.name) { "set" } else { "map" };
+        let from = if self.world.maps.wind.contains_key(&self.loaded.map.name) { "set" } else { "map" };
         format!("{}({from})", self.wind().said())
     }
 
@@ -72,7 +72,7 @@ impl Game {
         if !w.active() {
             return "none".into();
         }
-        let from = if self.world.weather.contains_key(&self.loaded.map.name) { "set" } else { "map" };
+        let from = if self.world.maps.weather.contains_key(&self.loaded.map.name) { "set" } else { "map" };
         format!("{}:{:.2}({from}) particles={} rain_sound={:.2}", w.kind.id(), w.intensity, self.painters.weather.count(), self.audio.rain_volume())
     }
 }

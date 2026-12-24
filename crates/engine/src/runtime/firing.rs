@@ -155,7 +155,7 @@ impl Game {
         let mut out = Vec::new();
         let subject = self.event_subject(ev);
         for (key, trigger, owner) in candidates {
-            if trigger.once && self.world.fired.contains(&key) {
+            if trigger.once && self.world.story.fired.contains(&key) {
                 continue;
             }
             let item = match ev {
@@ -167,7 +167,7 @@ impl Game {
                 continue;
             }
             if trigger.once {
-                self.world.fired.insert(key);
+                self.world.story.fired.insert(key);
             }
             out.extend(trigger.actions.into_iter().map(|a| (a, ctx.clone())));
         }
@@ -177,14 +177,14 @@ impl Game {
     /// Fires the map's *Time reached* triggers whose hour the clock passed since the last
     /// frame (by running, sleeping or Set time); a jump back in time fires nothing.
     pub(super) fn check_clock(&mut self) {
-        let now = self.world.day as f64 * 24.0 + self.world.hour as f64;
+        let now = self.world.clock.day as f64 * 24.0 + self.world.clock.hour as f64;
         let Some(prev) = self.seen.clock.replace(now) else { return };
         let hour = |t: &crate::events::TriggerOn| matches!(t, crate::events::TriggerOn::Hour { .. });
         let characters: Vec<u32> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].active && self.listens(i, hour)).map(|i| self.loaded.entities[i].uid).collect();
         if now <= prev || now - prev >= 24.0 || (characters.is_empty() && !self.loaded.map.triggers.iter().any(|t| hour(&t.on))) {
             return;
         }
-        let ev = GameEvent::Hour { from: prev.rem_euclid(24.0) as f32, to: self.world.hour };
+        let ev = GameEvent::Hour { from: prev.rem_euclid(24.0) as f32, to: self.world.clock.hour };
         self.fire(ev.clone(), Source::Map);
         // (And the characters' own: a lycanthrope at dusk.)
         for uid in characters {

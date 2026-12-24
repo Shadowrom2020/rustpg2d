@@ -11,8 +11,8 @@ impl ActionHost for Game {
         // (A message of the action says whose event it is.)
         let _about = crate::say::about(ctx.owner.map(|uid| self.loaded.entities.iter().find(|e| e.uid == uid).map_or((uid, String::new()), RtEntity::said_as)));
         let ts = self.ts();
-        self.world.speaker = self.answerer(ctx);
-        self.world.speaker_sex = ctx.member().and_then(|uid| self.member_sex(uid));
+        self.world.speaking.name = self.answerer(ctx);
+        self.world.speaking.sex = ctx.member().and_then(|uid| self.member_sex(uid));
         match action {
             Action::Dialog { speaker: raw, text } => {
                 self.audio.play(&self.project.config.sfx.dialog);
@@ -128,11 +128,11 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::StopTimer { name } => {
-                self.world.timers.remove(name);
+                self.world.story.timers.remove(name);
                 Step::Continue
             }
             Action::TintScreen { color, seconds, wait } => {
-                self.world.screen.tint_to(color.map(|v| v as f32 / 255.0), *seconds);
+                self.world.on_screen.screen.tint_to(color.map(|v| v as f32 / 255.0), *seconds);
                 if *wait && *seconds > 0.0 {
                     Step::Insert(vec![(Action::Wait { seconds: *seconds }, ctx.clone())])
                 } else {
@@ -144,7 +144,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::FadeOut { seconds, color, wait } => {
-                self.world.screen.fade_out(color.map(|v| v as f32 / 255.0), *seconds);
+                self.world.on_screen.screen.fade_out(color.map(|v| v as f32 / 255.0), *seconds);
                 if *wait && *seconds > 0.0 {
                     Step::Insert(vec![(Action::Wait { seconds: *seconds }, ctx.clone())])
                 } else {
@@ -152,8 +152,8 @@ impl ActionHost for Game {
                 }
             }
             Action::FadeIn { seconds, wait } => {
-                let covered = self.world.screen.cover.is_some();
-                self.world.screen.fade_in(*seconds);
+                let covered = self.world.on_screen.screen.cover.is_some();
+                self.world.on_screen.screen.fade_in(*seconds);
                 if covered && *wait && *seconds > 0.0 {
                     Step::Insert(vec![(Action::Wait { seconds: *seconds }, ctx.clone())])
                 } else {
@@ -207,7 +207,7 @@ impl ActionHost for Game {
             }
             Action::Carry { target, prop } => {
                 if target.eq_ignore_ascii_case("player") {
-                    self.world.player_carrying = prop.clone();
+                    self.world.person.carrying = prop.clone();
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.loaded.entities[i].person.carrying = prop.clone();
                     // (Kept with the game: a loaded save shows it without the trigger running again.)
@@ -327,7 +327,7 @@ impl ActionHost for Game {
                 Step::Continue
             }
             Action::SetTime { hour } => {
-                self.world.hour = hour.rem_euclid(24.0);
+                self.world.clock.hour = hour.rem_euclid(24.0);
                 Step::Continue
             }
             Action::SetSkill { skill, level } => {
@@ -525,16 +525,16 @@ impl ActionHost for Game {
             Action::SetWeather { map, weather } => {
                 let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
                 match weather {
-                    Some(w) => self.world.weather.insert(map, crate::map::Weather::new(w.kind, w.intensity)),
-                    None => self.world.weather.remove(&map),
+                    Some(w) => self.world.maps.weather.insert(map, crate::map::Weather::new(w.kind, w.intensity)),
+                    None => self.world.maps.weather.remove(&map),
                 };
                 Step::Continue
             }
             Action::SetWind { map, wind } => {
                 let map = if map.is_empty() { self.loaded.map.name.clone() } else { map.clone() };
                 match wind {
-                    Some(w) => self.world.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
-                    None => self.world.wind.remove(&map),
+                    Some(w) => self.world.maps.wind.insert(map, crate::map::Wind { toward: w.toward.rem_euclid(360.0), strength: w.strength.clamp(0.0, 1.0) }),
+                    None => self.world.maps.wind.remove(&map),
                 };
                 Step::Continue
             }

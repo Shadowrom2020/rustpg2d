@@ -298,7 +298,7 @@ impl Game {
                 }
             };
             let (map, saved, play) = match &world {
-                Some(w) => (w.current_map.clone(), if w.saved_at > 0 { w.saved_at } else { file_time }, w.play_time),
+                Some(w) => (w.place.map.clone(), if w.saved_at > 0 { w.saved_at } else { file_time }, w.clock.play_time),
                 None => ("(unreadable)".into(), file_time, 0.0),
             };
             // A damaged picture just isn't shown (Texture2D::from_file_with_format would panic).
@@ -1184,7 +1184,7 @@ impl Game {
                 self.player_mut().pos = vec2((x + 0.5) * ts, (y + 0.5) * ts);
             }
             if let Some(h) = hour {
-                self.world.hour = *h;
+                self.world.clock.hour = *h;
             }
         }
         if !t.music.is_empty() {

@@ -207,7 +207,7 @@ impl Game {
     /// For `status()`: `closed`, or `short:LEFT/LEVEL` while the window is open (the hero's hit dice), then `>NAME` the row
     /// chosen (`player`, a member's name, `done`).
     pub(super) fn rest_status(&self) -> String {
-        let long = self.world.last_long_rest.map_or(String::new(), |t| format!(":long:{:.1}", self.world.total_hours() - t));
+        let long = self.world.person.last_long_rest.map_or(String::new(), |t| format!(":long:{:.1}", self.world.total_hours() - t));
         match &self.windows.rest {
             None => format!("closed{long}"),
             Some(r) => {
@@ -231,11 +231,11 @@ impl Game {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
         let now = self.world.total_hours();
-        if self.world.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
+        if self.world.person.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
             self.ui.toast(crate::lang::tr_ui("You rested less than a day ago.").into_owned());
             return false;
         }
-        self.world.last_long_rest = Some(now);
+        self.world.person.last_long_rest = Some(now);
         self.rest_resources(true);
         let party = self.who_rests(true);
         for &who in &party {

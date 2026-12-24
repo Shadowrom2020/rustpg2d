@@ -149,7 +149,7 @@ pub fn own_default(j: usize) -> Vec<Slot> {
     predefined(if j == 0 { "columns" } else { "wedge" }, MOST).unwrap_or_default()
 }
 
-/// The party's formations as the save keeps them (`WorldState::formation`).
+/// The party's formations as the save keeps them (`WorldState.party.formation`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct PartyFormation {

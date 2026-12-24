@@ -1,8 +1,8 @@
 //! What somebody wears, holds and carries (0.45, *A firm base*): asked and changed by who, the same for the hero and a
 //! party member, whose bag and gear stand in their sheet (`CharacterState::inventory`, `equipment`: slots, as many as the
 //! project says and those of the backpack worn). Everyone else on the map (villagers, enemies, summoned creatures,
-//! corpses) has its own on its entity (`RtEntity::things`: a list without slots, saved by map in
-//! `WorldState::npc_items`, `npc_items.rs`).
+//! corpses) has its own on its entity (`RtEntity.person.things`: a list without slots, saved by map in
+//! `WorldState.maps.npc_items`, `npc_items.rs`).
 
 use super::npc_items::{add_to, take_from};
 use super::who::Who;
@@ -54,23 +54,23 @@ impl Game {
 
     /// What entity `e` wears and holds: a party member's from its sheet, anyone else's own.
     pub(super) fn gear_of<'a>(&'a self, e: &'a RtEntity) -> &'a Equipment {
-        self.member_of_uid(e.uid).map_or(&e.person.things.equipment, |k| &self.world.companions[k].sheet.equipment)
+        self.member_of_uid(e.uid).map_or(&e.person.things.equipment, |k| &self.world.party.members[k].sheet.equipment)
     }
 
     /// Entity `e`'s conditions: a party member's stand in its record (`CharacterState::effects`), anyone else's on it.
     pub(super) fn effects_of<'a>(&'a self, e: &'a RtEntity) -> &'a [crate::srd::ActiveCondition] {
-        self.member_of_uid(e.uid).map_or(&e.person.own_effects, |k| &self.world.companions[k].sheet.effects)
+        self.member_of_uid(e.uid).map_or(&e.person.own_effects, |k| &self.world.party.members[k].sheet.effects)
     }
 
     /// The conditions of everybody on the map but the hero, to change them.
     pub(super) fn all_effects_mut(&mut self) -> impl Iterator<Item = &mut Vec<crate::srd::ActiveCondition>> {
-        self.loaded.entities.iter_mut().filter_map(|e| Some(&mut e.person.get_mut()?.own_effects)).chain(self.world.companions.iter_mut().map(|c| &mut c.sheet.effects))
+        self.loaded.entities.iter_mut().filter_map(|e| Some(&mut e.person.get_mut()?.own_effects)).chain(self.world.party.members.iter_mut().map(|c| &mut c.sheet.effects))
     }
 
     /// The stacks entity `e` carries in its bag, in their order.
     pub(super) fn bag_of<'a>(&'a self, e: &'a RtEntity) -> Vec<&'a ItemStack> {
         match self.member_of_uid(e.uid) {
-            Some(k) => self.world.companions[k].sheet.inventory.slots.iter().flatten().filter(|s| s.count > 0).collect(),
+            Some(k) => self.world.party.members[k].sheet.inventory.slots.iter().flatten().filter(|s| s.count > 0).collect(),
             None => e.person.things.inventory.iter().filter(|s| s.count > 0).collect(),
         }
     }
@@ -151,7 +151,7 @@ impl Game {
         // (Field by field, as both are lent at once: `sheet_mut` lends the whole sheet.)
         let Some(uid) = who.npc() else { return Some((&mut self.world.hero.equipment, BagMut::Slots(&mut self.world.hero.inventory))) };
         if let Some(k) = self.member_of_uid(uid) {
-            let s = &mut self.world.companions[k].sheet;
+            let s = &mut self.world.party.members[k].sheet;
             return Some((&mut s.equipment, BagMut::Slots(&mut s.inventory)));
         }
         let i = self.who_index(who)?;
@@ -276,11 +276,11 @@ impl Game {
         let w = &mut self.world;
         match (a, b) {
             (Some(a), Some(b)) => {
-                let [a, b] = w.companions.get_disjoint_mut([a, b]).ok()?;
+                let [a, b] = w.party.members.get_disjoint_mut([a, b]).ok()?;
                 Some((&mut a.sheet.inventory, &mut b.sheet.inventory))
             }
-            (Some(a), None) => Some((&mut w.companions[a].sheet.inventory, &mut w.hero.inventory)),
-            (None, Some(b)) => Some((&mut w.hero.inventory, &mut w.companions[b].sheet.inventory)),
+            (Some(a), None) => Some((&mut w.party.members[a].sheet.inventory, &mut w.hero.inventory)),
+            (None, Some(b)) => Some((&mut w.hero.inventory, &mut w.party.members[b].sheet.inventory)),
             (None, None) => None,
         }
     }

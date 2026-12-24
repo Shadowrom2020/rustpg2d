@@ -860,7 +860,7 @@ impl Game {
     pub(super) fn hero_initiative_bonus(&self) -> i32 {
         let who = super::who::Who::HERO;
         let prof = if self.who_traits(who).is_some_and(|t| t.initiative_prof) { self.who_prof(who) } else { 0 };
-        abilities::modifier(self.world.abilities.score(Ability::Dex)) + prof
+        abilities::modifier(self.world.person.abilities.score(Ability::Dex)) + prof
     }
 
     /// The sheet's columns: (left x, middle x, right x, top y).
@@ -892,11 +892,11 @@ impl Game {
         let (lx, mx, rx, top) = self.sheet_columns();
         // Who.
         let race = self.race_of(actor).map(|(r, _)| r);
-        let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.player_name.clone() }];
+        let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.person.name.clone() }];
         if let Some(r) = &race {
             who.push(r.name.clone());
         }
-        if let Some(b) = self.project.db.background(&w.player_background).filter(|_| member.is_none()) {
+        if let Some(b) = self.project.db.background(&w.person.background).filter(|_| member.is_none()) {
             who.push(b.name.clone());
         }
         // (Several classes: each with its level, "Fighter 3 / Wizard 2".)
@@ -914,7 +914,7 @@ impl Game {
         }
         // (0.42: the alignment, when the hero has one; a member's, its stat block's.)
         match member {
-            None if !w.alignment.is_unaligned() => who.push(w.alignment.shown()),
+            None if !w.person.alignment.is_unaligned() => who.push(w.person.alignment.shown()),
             Some(i) => who.extend(self.companion_alignment(i).map(|a| a.shown())),
             None => {}
         }
@@ -943,7 +943,7 @@ impl Game {
         // (Smaller when a translation would reach the skills column: "Jet de sauvegarde".)
         let save_head = crate::lang::tr_ui("Saving throw");
         super::text::draw_plain(&save_head, lx + 170.0, y, super::text::fit_size(&save_head, 15.0, mx - lx - 180.0, 11.0), skin::disabled());
-        let scores = if member.is_some() { self.who_abilities(actor) } else { w.abilities };
+        let scores = if member.is_some() { self.who_abilities(actor) } else { w.person.abilities };
         for a in Ability::ALL {
             y += 28.0;
             let score = scores.score(a);
@@ -960,7 +960,7 @@ impl Game {
         let hp_max = self.player_max_hp();
         let cond = crate::srd::conditions::rules(self.who_conditions(actor));
         // (The purse, when the project has coins: money isn't carried in the bag.)
-        let money = if w.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
+        let money = if w.party.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
         let facts = if let Some(i) = member {
             // (A party member's: its stat block's numbers, its own load; the purse is the party's.)
             let (hp, max) = self.who_hp(actor);
@@ -991,9 +991,9 @@ impl Game {
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
-        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32))));
+        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.person.abilities.score(Ability::Str)) as i64 as f32))));
         // (A party member's own, 0.44.)
-        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.companions[k].sheet.survival);
+        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.party.members[k].sheet.survival);
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));
         let loaded = match member {
             Some(i) => self.member_load(i).2 != crate::srd::survival::Load::Light,
@@ -1036,7 +1036,7 @@ impl Game {
         let block = member.and(self.who_block(actor));
         let langs: Vec<String> = match &block {
             Some(b) => b.languages.split(',').map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(),
-            None => w.languages.iter().map(|id| crate::backgrounds::language_label(id)).collect(),
+            None => w.person.languages.iter().map(|id| crate::backgrounds::language_label(id)).collect(),
         };
         draw_text("Languages", rx, top, 15.0, skin::disabled());
         let mut yy = top + 20.0;
@@ -1046,7 +1046,7 @@ impl Game {
         }
         let own: Vec<String> = match &block {
             Some(b) => b.proficiencies.iter().map(|p| abilities::proficiency_id(p)).collect(),
-            None => w.proficiencies.iter().cloned().collect(),
+            None => w.person.proficiencies.iter().cloned().collect(),
         };
         let profs: Vec<String> = own.iter().filter(|p| abilities::skill(p).is_none() && !p.starts_with("save:")).map(|p| crate::lang::tr_ui(&abilities::proficiency_name(p)).into_owned()).collect();
         draw_text("Proficiencies", rx, top + 84.0, 15.0, skin::disabled());

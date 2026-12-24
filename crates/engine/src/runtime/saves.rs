@@ -34,29 +34,29 @@ impl Game {
         self.sync_body_defs();
         // (The members the player made: their definitions are the game's, in no project's files.)
         self.sync_own_defs();
-        self.world.coins = self.coin_kinds();
+        self.world.party.coins = self.coin_kinds();
         // (Coins in the bag go into the purse.)
         self.world.bank_coins();
         // (The race's parent may have changed since the save: a race became a subrace.)
-        self.world.player_race_parent = self.project.db.race(&self.world.player_race).map(|r| r.parent.clone()).unwrap_or_default();
-        self.init_skills(self.world.play_time == 0.0 && self.world.current_map.is_empty());
+        self.world.person.race_parent = self.project.db.race(&self.world.person.race).map(|r| r.parent.clone()).unwrap_or_default();
+        self.init_skills(self.world.clock.play_time == 0.0 && self.world.place.map.is_empty());
         // Games started without the creator (or saved before it existed) get the default name.
-        if self.world.player_name.trim().is_empty() {
-            self.world.player_name = self.default_player_name();
+        if self.world.person.name.trim().is_empty() {
+            self.world.person.name = self.default_player_name();
         }
         // A game that fixes the player's sex always has it (new games, play-tests, saves).
         if let Some(sex) = self.project.config.creation.sex.fixed() {
-            self.world.player_sex = sex;
+            self.world.person.sex = sex;
         }
         let limits = self.project.db.stack_limits();
         // (A save whose backpack's slots hold items keeps them: the size never drops items.)
         let cap = self.bag_size(who::Who::HERO);
         self.world.hero.inventory.resize(cap);
         self.world.hero.inventory.set_limits(limits.clone());
-        for c in &mut self.world.companions {
+        for c in &mut self.world.party.members {
             c.sheet.inventory.set_limits(limits.clone());
         }
-        for inv in self.world.containers.values_mut().flat_map(|m| m.values_mut()) {
+        for inv in self.world.maps.containers.values_mut().flat_map(|m| m.values_mut()) {
             inv.set_limits(limits.clone());
         }
         self.dress_player();
@@ -64,14 +64,14 @@ impl Game {
         let cap = self.bag_size(who::Who::HERO);
         self.world.hero.inventory.resize(cap);
         // A new game is the player character's race (the creator may choose another).
-        let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();
+        let fresh = self.world.clock.play_time == 0.0 && self.world.place.map.is_empty();
         let player = self.project.db.character(&self.project.config.player);
         let mut race = player.map(|d| d.race.clone()).unwrap_or_default();
         // (Without the creator a race its look's body belongs to, when its form names none.)
         if race.is_empty() && !self.project.config.creation.enabled {
             race = player.and_then(|d| self.project.db.race_of_body(&d.appearance.model)).map(|r| r.id.clone()).unwrap_or_default();
         }
-        if fresh && self.world.player_race.is_empty() && !race.is_empty() {
+        if fresh && self.world.person.race.is_empty() && !race.is_empty() {
             self.begin_as_race(&race);
         }
         // Without the creator, the player character's class, level and stat block make the hero
@@ -85,13 +85,13 @@ impl Game {
     /// The player definition's equipment and carried items: a new game starts with them; a save
     /// from before clothing existed gets the clothing once (instead of showing the underwear).
     fn dress_player(&mut self) {
-        if self.world.dressed {
+        if self.world.person.dressed {
             return;
         }
-        self.world.dressed = true;
+        self.world.person.dressed = true;
         let Some(d) = self.project.db.character(&self.project.config.player) else { return };
         let (eq, inv) = (d.equipment.clone(), d.inventory.clone());
-        let fresh = self.world.play_time == 0.0 && self.world.current_map.is_empty();
+        let fresh = self.world.clock.play_time == 0.0 && self.world.place.map.is_empty();
         for slot in crate::defs::EquipSlot::ALL {
             let mine = self.world.hero.equipment.slot_mut(slot);
             if mine.is_none() && (fresh || slot == crate::defs::EquipSlot::Clothing) {
@@ -107,11 +107,11 @@ impl Game {
 
     fn sync_world(&mut self) {
         self.persist_patrols();
-        self.world.current_map = self.loaded.map.name.clone();
+        self.world.place.map = self.loaded.map.name.clone();
         // On furniture, the spot it was used from (the furniture itself is solid).
         let pos = self.furniture.seat.as_ref().map_or(self.player().pos, |s| s.back);
-        self.world.player_pos = (pos.x, pos.y);
-        self.world.player_facing = self.player().facing;
+        self.world.place.pos = (pos.x, pos.y);
+        self.world.place.facing = self.player().facing;
         self.sync_spawners();
         self.road_sync();
     }
@@ -255,7 +255,7 @@ impl Game {
     /// Takes a loaded save's world over (a save, or `--load` at the start): the hero's derived
     /// state follows.
     pub(super) fn adopt_world(&mut self, world: WorldState) {
-        self.player_mut().facing = world.player_facing;
+        self.player_mut().facing = world.place.facing;
         self.world = world;
         self.prepare_world();
         // (What the class adds to checks isn't saved: it follows from the class.)
@@ -271,12 +271,12 @@ impl Game {
         let s = crate::sys::read_to_string(&self.project.saves_dir().join(format!("{slot}.ron")))?;
         let world = WorldState::from_ron(&s)?;
         // The save's map first: if it can't be read, the running game stays as it is.
-        let fresh = self.project.load_map(&world.current_map).with_context(|| format!("loading the save's map '{}'", world.current_map))?;
+        let fresh = self.project.load_map(&world.place.map).with_context(|| format!("loading the save's map '{}'", world.place.map))?;
         self.saving.slot = Some(slot.to_string());
         self.hud.hidden = false;
         self.reset_cutscene();
-        let map = world.current_map.clone();
-        let pos = vec2(world.player_pos.0, world.player_pos.1);
+        let map = world.place.map.clone();
+        let pos = vec2(world.place.pos.0, world.place.pos.1);
         self.adopt_world(world);
         self.events.runner.clear();
         // Events queued for the game left (a new game's map enter, its intro) don't run on the

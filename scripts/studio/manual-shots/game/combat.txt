@@ -2,9 +2,9 @@
 # the cursor on a wolf beside the hero with the chance to hit, the fight log with the wolves' bites, the action bar
 #args --no-title
 #save fighter.ron
-#set current_map "wilds"
-#set player_pos (13776.0, 5264.0)
-#set hour 10.25
+#set place.map "wilds"
+#set place.pos (13776.0, 5264.0)
+#set clock.hour 10.25
 seed 3
 wait 1
 press f9

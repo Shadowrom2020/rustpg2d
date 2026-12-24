@@ -8,8 +8,8 @@ impl Game {
     /// The player's faction: the one they joined (*Set faction*), else their race's (a race
     /// without one: none), else the player character's ("" = none).
     pub(super) fn player_faction(&self) -> String {
-        if !self.world.player_faction.is_empty() {
-            return self.world.player_faction.clone();
+        if !self.world.person.faction.is_empty() {
+            return self.world.person.faction.clone();
         }
         match self.player_race() {
             Some(r) => r.faction.clone(),
@@ -50,7 +50,7 @@ impl Game {
             crate::say!(Events, "Set faction: no faction '{faction}' among the project's factions (the World page)");
         }
         if target == "player" {
-            self.world.player_faction = faction.to_string();
+            self.world.person.faction = faction.to_string();
             self.refresh_hostility();
             return;
         }
@@ -75,7 +75,7 @@ impl Game {
 
     /// The player's standing with a faction.
     pub(super) fn standing(&self, faction: &str) -> i32 {
-        self.world.standing.get(faction).copied().unwrap_or_else(|| self.project.config.factions.base_standing(&self.player_faction(), faction))
+        self.world.story.standing.get(faction).copied().unwrap_or_else(|| self.project.config.factions.base_standing(&self.player_faction(), faction))
     }
 
     /// Characters of this definition attack the player: their faction's standing is at
@@ -113,7 +113,7 @@ impl Game {
             return;
         }
         let now = (self.standing(faction) + by).clamp(-100, 100);
-        self.world.standing.insert(faction.to_string(), now);
+        self.world.story.standing.insert(faction.to_string(), now);
         self.refresh_hostility();
     }
 

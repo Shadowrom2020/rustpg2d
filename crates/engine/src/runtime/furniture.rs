@@ -159,11 +159,11 @@ impl Game {
             // "Sleep until {}?"; the content translation the dialog applies only knows whole texts.)
             let ui = |s: &str| crate::lang::tr_ui(s).into_owned();
             let (question, sleep) = if spot.long_rest {
-                let until = crate::entity::hour_text(self.world.hour + LONG_REST_HOURS);
+                let until = crate::entity::hour_text(self.world.clock.hour + LONG_REST_HOURS);
                 self.furniture.bed_wake = Some(wake_in(self, LONG_REST_HOURS));
                 (ui(&format!("Sleep for 8 hours, until {until}?")), Action::LongRest { hours: LONG_REST_HOURS })
             } else {
-                let hours = (spot.sleep_until - self.world.hour).rem_euclid(24.0);
+                let hours = (spot.sleep_until - self.world.clock.hour).rem_euclid(24.0);
                 let hours = if hours < 0.5 { hours + 24.0 } else { hours };
                 let until = crate::entity::hour_text(spot.sleep_until);
                 self.furniture.bed_wake = Some(wake_in(self, hours));

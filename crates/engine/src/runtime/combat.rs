@@ -226,7 +226,7 @@ pub(super) struct PlayerCombat {
     /// Perception has to reach it).
     pub sneak: bool,
     pub sneak_roll: i32,
-    /// The attack animation (`RtEntity::strike` of the hero's entity) is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
+    /// The attack animation (`RtEntity.fighter.strike` of the hero's entity) is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
     pub strike_whole: bool,
     /// Whether the timers ran this frame (the world wasn't held by a menu): the hero blinks after a
     /// hit only while they do, so a menu opened at once (a fall's climb) never holds it unseen.
@@ -286,11 +286,11 @@ impl Game {
     /// The defeat menu's *Start over*: a new game from the start, as the same hero (name, sex
     /// and look stay).
     pub(super) fn start_over(&mut self) {
-        let (name, sex, look) = (self.world.player_name.clone(), self.world.player_sex, self.world.player_appearance.clone());
+        let (name, sex, look) = (self.world.person.name.clone(), self.world.person.sex, self.world.person.appearance.clone());
         self.new_game();
-        self.world.player_name = name;
-        self.world.player_sex = sex;
-        self.world.player_appearance = look;
+        self.world.person.name = name;
+        self.world.person.sex = sex;
+        self.world.person.appearance = look;
     }
 
     /// Starts over with a fresh world at the project's start map / spawn.
@@ -307,11 +307,11 @@ impl Game {
 
     /// A fresh world (the start map is entered by the caller).
     pub(super) fn reset_world(&mut self) {
-        self.world = WorldState { hero: crate::character::CharacterState { hp: Some(0), ..Default::default() }, hour: self.project.config.start_hour, ..Default::default() };
+        self.world = WorldState { hero: crate::character::CharacterState { hp: Some(0), ..Default::default() }, clock: crate::state::Clock { hour: self.project.config.start_hour, ..Default::default() }, ..Default::default() };
         // The hero's SRD ability scores and proficiencies (the creator / race may change them).
         let rules = &self.project.config.rules;
-        self.world.abilities = rules.abilities;
-        self.world.proficiencies = rules.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect();
+        self.world.person.abilities = rules.abilities;
+        self.world.person.proficiencies = rules.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).filter(|p| !p.is_empty()).collect();
         // (Full SRD hit points with those scores.)
         if self.combat.enabled() {
             self.world.hero.hp = Some(self.player_max_hp());
@@ -411,7 +411,7 @@ impl Game {
             return;
         }
         // Both hands full.
-        if !self.world.player_carrying.is_empty() {
+        if !self.world.person.carrying.is_empty() {
             self.ui.toast("Put down what you carry first.".into());
             self.combat.cooldown = 0.5;
             return;
@@ -805,12 +805,12 @@ impl Game {
 
     /// A character knocked out in a fight (the player's choice): defeated (experience, loot,
     /// *Defeat* triggers, saved as defeated) but it lies unconscious where it fell until the hero
-    /// leaves the map, and `WorldState::knocked_out` remembers it.
+    /// leaves the map, and `WorldState.maps.knocked_out` remembers it.
     pub(super) fn knock_out_entity(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
         let k = crate::state::KnockedOut { map: self.loaded.map.name.clone(), uid: e.uid, name: e.name.clone(), def: e.def.clone() };
-        if !self.world.knocked_out.contains(&k) {
-            self.world.knocked_out.push(k);
+        if !self.world.maps.knocked_out.contains(&k) {
+            self.world.maps.knocked_out.push(k);
         }
         self.defeat_how(i, true, true, true, false);
     }
@@ -836,7 +836,7 @@ impl Game {
         // The bestiary counts every character kind the player's side defeated.
         if bestiary && self.loaded.entities[i].kind == crate::entity::EntityKind::Character {
             let def = self.loaded.entities[i].def.clone();
-            *self.world.bestiary.entry(def).or_insert(0) += 1;
+            *self.world.story.bestiary.entry(def).or_insert(0) += 1;
         }
         let e = &mut self.loaded.entities[i];
         if knocked {
@@ -1228,7 +1228,7 @@ impl Game {
         // (Temporary hit points after them: "34 / 44 +8".)
         let temp = self.world.hero.temp_hp;
         let hp_text = if temp > 0 { format!("{} / {max_hp} +{temp}", hp.max(0)) } else { format!("{} / {max_hp}", hp.max(0)) };
-        let name = self.world.player_name.trim().to_string();
+        let name = self.world.person.name.trim().to_string();
         let magic = self.magic_on();
         let levels = self.progression_on();
         let level_text = format!("Lv {}", self.world.player_level());

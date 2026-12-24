@@ -508,7 +508,7 @@ pub struct ItemDef {
     /// to clips. Empty ones are estimated from the weapon ([`ItemAnims::estimate`]).
     #[serde(default, skip_serializing_if = "ItemAnims::is_empty")]
     pub anims: ItemAnims,
-    /// Furniture: using the item in a home of the player's (`WorldState::homes`) places this prop
+    /// Furniture: using the item in a home of the player's (`WorldState.maps.homes`) places this prop
     /// on the free tile in front; picking the prop up gives the item back. "" = not furniture.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub furniture: String,

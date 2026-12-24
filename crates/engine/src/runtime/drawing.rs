@@ -811,7 +811,7 @@ impl Game {
         }
 
         // Darkness (map, time of day, cut-scene dimming), then the weather's tint on top.
-        let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.hour));
+        let mut dark = self.scene_ambient(render::lighting::ambient(self.loaded.map.lighting, self.world.clock.hour));
         // A hero with darkvision sees dark places as dim ones (not during a cut-scene's dimming); a member walked alone
         // with its own (`walking.rs`).
         if self.actor_darkvision() > 0 && !self.scene_dimmed() {
@@ -834,10 +834,10 @@ impl Game {
                 render::scene3d::lamps(base, &lights, ts, get_time());
             }
             if let Some(i) = &inside {
-                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player().pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.hour) } else { Vec::new() };
+                let casters = if render::scene3d::casts() && !self.on_title() { render::interior::casters(self.player().pos, &self.standing_lamps(), &self.windows(), &i.patches, self.world.clock.hour) } else { Vec::new() };
                 render::scene3d::indoor(i.patches.clone(), casters);
             }
-            let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness);
+            let mut sky = render::scene3d::Sky::of(self.loaded.map.lighting, self.world.clock.hour, self.project.config.shadow_softness);
             // (Rings on the water where it rains.)
             let w = self.weather();
             if w.active() && w.kind == crate::map::WeatherKind::Rain && sky.outdoor {

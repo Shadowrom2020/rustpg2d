@@ -59,7 +59,7 @@ impl Game {
     pub(in crate::runtime) fn who_name(&self, who: Who) -> String {
         // (The hero's name is the player's, no definition's.)
         match who.npc() {
-            None => self.world.player_name.clone(),
+            None => self.world.person.name.clone(),
             Some(uid) => self.entity_display_name(uid).unwrap_or_else(|| "?".into()),
         }
     }
@@ -167,7 +167,7 @@ impl Game {
     /// Strength score of a fighter: the hero's (or its beast shape's), a stat block's.
     pub(in crate::runtime) fn who_strength(&self, who: Who) -> i32 {
         match (who, self.who_block(who)) {
-            (Who::HERO, None) => self.world.abilities.score(crate::srd::Ability::Str),
+            (Who::HERO, None) => self.world.person.abilities.score(crate::srd::Ability::Str),
             (_, Some(b)) => b.abilities.score(crate::srd::Ability::Str),
             _ => 10,
         }

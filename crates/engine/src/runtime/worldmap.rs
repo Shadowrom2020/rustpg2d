@@ -2,7 +2,7 @@
 //! (`parchment.rs`) with the player and the ways to other maps. It pauses the game while open.
 //! Scroll with the arrow keys or WASD, by dragging the map or the scrollbars, or with the mouse
 //! (the wheel zooms at the pointer); the + and - keys zoom, Space centers on the player, M or Esc close.
-//! On maps with fog of war only the explored tiles (`WorldState::explored`) are shown. The HUD's
+//! On maps with fog of war only the explored tiles (`WorldState.maps.explored`) are shown. The HUD's
 //! minimaps are drawn the same way (the minimap plugin's key, N, hides and shows them).
 
 use gfx::prelude::*;
@@ -178,7 +178,7 @@ impl Game {
         let (w, h) = (m.width, m.height);
         // (What the one walked sees: a member walked alone explores too, `walking.rs`.)
         let p = self.walked_body().pos / self.ts();
-        let e = self.world.explored.entry(m.name.clone()).or_insert_with(|| crate::fog::Explored::new(w, h));
+        let e = self.world.maps.explored.entry(m.name.clone()).or_insert_with(|| crate::fog::Explored::new(w, h));
         if e.size() != (w, h) {
             *e = e.resized(w, h);
         }
@@ -191,7 +191,7 @@ impl Game {
         if !self.loaded.map.fog {
             return Some(r.center());
         }
-        let e = self.world.explored.get(&self.loaded.map.name)?;
+        let e = self.world.maps.explored.get(&self.loaded.map.name)?;
         let (x0, y0) = (r.x.floor() as i32, r.y.floor() as i32);
         let (x1, y1) = ((r.x + r.w).ceil() as i32, (r.y + r.h).ceil() as i32);
         let (mut sum, mut n) = (Vec2::ZERO, 0.0);
@@ -215,7 +215,7 @@ impl Game {
             (self.worldmap.fog, self.worldmap.fog_of) = (None, None);
             return;
         }
-        let explored = self.world.explored.get(&m.name);
+        let explored = self.world.maps.explored.get(&m.name);
         let same = self.worldmap.fog.is_some() && self.worldmap.fog_of.as_ref().is_some_and(|(name, w, h, e)| *name == m.name && (*w, *h) == (m.width, m.height) && e.as_ref() == explored);
         if same {
             return;
@@ -560,7 +560,7 @@ impl Game {
         if !wm.open {
             return "closed".into();
         }
-        let explored = self.world.explored.get(&self.loaded.map.name).map_or(0, |e| e.count());
+        let explored = self.world.maps.explored.get(&self.loaded.map.name).map_or(0, |e| e.count());
         let key = wm.key_drawn.borrow();
         format!("open zoom={} center={:.1},{:.1} fog={} explored={explored} key={}", wm.zoom, wm.center.x, wm.center.y, self.loaded.map.fog, if key.is_empty() { "-".to_string() } else { key.join(",") })
     }

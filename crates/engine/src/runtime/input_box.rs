@@ -101,7 +101,7 @@ impl Game {
                 // (E types an "e" here: only Enter confirms.)
                 if input::pressed(KeyCode::Enter) || input::pressed(KeyCode::KpEnter) {
                     let (var, v) = (b.var.clone(), b.value.trim().to_string());
-                    self.world.texts.insert(var, v);
+                    self.world.story.texts.insert(var, v);
                     self.windows.input = None;
                 }
             }

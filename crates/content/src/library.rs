@@ -435,7 +435,7 @@ impl Bundle {
                 Some(f) => f,
                 // (A file that can't be read is left alone: nothing typed in it is lost.)
                 None if path.exists() => {
-                    eprintln!("[library] {} can't be read: the translations into {code} are left out", path.display());
+                    rustpg_engine::say!(Library, "{} can't be read: the translations into {code} are left out", path.display());
                     continue;
                 }
                 None => rustpg_engine::lang::LangFile::default(),

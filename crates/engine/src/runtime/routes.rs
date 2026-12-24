@@ -61,7 +61,7 @@ impl Game {
     /// event should wait for it.
     pub(super) fn start_route(&mut self, target: &str, owner: Option<u32>, steps: &[RouteStep], repeat: bool, skip_blocked: bool, wait: bool) -> bool {
         let Some(who) = self.who_named(target, owner) else {
-            eprintln!("[routes] Move route: no character '{target}' here");
+            crate::say!(Routes, "Move route: no character '{target}' here");
             return false;
         };
         self.start_route_for(who, steps, repeat, skip_blocked, wait)

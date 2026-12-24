@@ -596,7 +596,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         if mirrored && !gfx::unseen() {
             let _t = crate::perf::span("water_mirror");
             if st.mirror.is_none() {
-                st.mirror = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the water's reflections: {e}")).ok();
+                st.mirror = Scene::new(SHADER).map_err(|e| crate::say!(Scene, "the water's reflections: {e}")).ok();
             }
             let (mw, mh) = ((w / 2).max(1), (h / 2).max(1));
             let mut mg = globals.clone();

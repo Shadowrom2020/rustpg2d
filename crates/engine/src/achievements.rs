@@ -57,7 +57,7 @@ impl Progress {
     fn load_from(path: &std::path::Path) -> Progress {
         match crate::sys::read_to_string(path) {
             Ok(s) => ron::from_str(&s).unwrap_or_else(|e| {
-                eprintln!("[achievements] {}: {e}; starting empty", path.display());
+                crate::say!(Achievements, "{}: {e}; starting empty", path.display());
                 Progress::default()
             }),
             Err(_) => Progress::default(),

@@ -109,7 +109,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     let mut set = FontSet::default();
     for (def, bytes) in fonts {
         let Some(cover) = Coverage::of(&bytes) else {
-            eprintln!("[game] font '{}' ({}) is no TTF / OTF font; the built-in fonts are used instead", def.id, def.file);
+            crate::say!(Game, "font '{}' ({}) is no TTF / OTF font; the built-in fonts are used instead", def.id, def.file);
             continue;
         };
         match gfx::text::load_ttf_font_from_bytes(&bytes) {
@@ -119,7 +119,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
                 }
                 set.faces.push(Face { font: Some(font), def, cover, cjk: None });
             }
-            Err(e) => eprintln!("[game] font '{}' ({}) can't be loaded: {e:?}", def.id, def.file),
+            Err(e) => crate::say!(Game, "font '{}' ({}) can't be loaded: {e:?}", def.id, def.file),
         }
     }
     let own = set.faces.len();
@@ -127,7 +127,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
         let Some(cover) = Coverage::of(b.bytes) else { continue };
         match gfx::text::load_ttf_font_from_bytes(b.bytes) {
             Ok(font) => set.faces.push(Face { font: Some(font), def: FontDef { id: b.id.into(), name: b.name.into(), scale: b.scale, ..Default::default() }, cover, cjk: b.cjk }),
-            Err(e) => eprintln!("[game] the built-in font {} can't be loaded: {e:?}", b.name),
+            Err(e) => crate::say!(Game, "the built-in font {} can't be loaded: {e:?}", b.name),
         }
     }
     let ids: Vec<String> = set.faces.iter().map(|f| f.def.id.clone()).collect();
@@ -154,12 +154,12 @@ pub fn install_project(project: &crate::project::Project) {
     let mut fonts = Vec::new();
     for id in roles.ids().collect::<BTreeSet<_>>() {
         let Some(def) = project.db.font(id) else {
-            eprintln!("[game] the project uses the font '{id}', which isn't defined; the built-in fonts are used instead");
+            crate::say!(Game, "the project uses the font '{id}', which isn't defined; the built-in fonts are used instead");
             continue;
         };
         match crate::sys::read(&project.root.join(&def.file)) {
             Ok(bytes) => fonts.push((def.clone(), bytes)),
-            Err(e) => eprintln!("[game] font '{id}': can't read {}: {e}", def.file),
+            Err(e) => crate::say!(Game, "font '{id}': can't read {}: {e}", def.file),
         }
     }
     install(fonts, roles);

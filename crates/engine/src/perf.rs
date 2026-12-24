@@ -57,7 +57,7 @@ pub fn say(line: &str) {
     if !on() {
         return;
     }
-    eprintln!("[perf] {line}");
+    eprintln!("[perf] {line}"); // (Printed: an answer of RUSTPG_PERF, no message.)
 }
 
 /// `[perf] SCOPE step=NAME ms=MS[ EXTRA]`.

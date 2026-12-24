@@ -157,7 +157,7 @@ impl Models {
             return;
         }
         let told = stop.clone();
-        match std::thread::Builder::new().name("rustpg-detail".into()).spawn(move || remade(jobs, rework, &told)) {
+        match std::thread::Builder::new().name("rustpg-detail".into()).spawn(crate::say::carried(move || remade(jobs, rework, &told))) {
             Ok(h) => *self.remake.borrow_mut() = Some((target, h, stop)),
             Err(_) => self.take_plan(target),
         }
@@ -220,7 +220,7 @@ impl Models {
                 let rework = self.rework.clone();
                 let stop = std::sync::atomic::AtomicBool::new(false);
                 if !super::super::detail::fixed_clock() {
-                    if let Ok(h) = std::thread::Builder::new().name("rustpg-close".into()).spawn(move || remade(jobs, rework, &stop)) {
+                    if let Ok(h) = std::thread::Builder::new().name("rustpg-close".into()).spawn(crate::say::carried(move || remade(jobs, rework, &stop))) {
                         *self.close_remake.borrow_mut() = Some(h);
                     }
                     return;

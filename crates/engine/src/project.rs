@@ -579,7 +579,7 @@ pub fn field_hint(raw: &str, field: &str) -> String {
 /// and for folders embedded in a program (the editor's starter library). Entries that can't be
 /// read are left out and logged (`[defs]`); [`parse_defs_with`] hands them to the caller.
 pub fn parse_defs(read: impl Fn(&str) -> Result<Option<String>>) -> Result<Database> {
-    parse_defs_with(read, &mut |w| eprintln!("[defs] {w}"))
+    parse_defs_with(read, &mut |w| crate::say!(Defs, "{w}"))
 }
 
 /// [`parse_defs`], reporting every entry that was left out through `warn`.
@@ -653,7 +653,7 @@ impl Project {
     pub fn load(root: &Path) -> Result<Project> {
         let (p, warnings) = Project::load_with_warnings(root)?;
         for w in warnings {
-            eprintln!("[defs] {w}");
+            crate::say!(Defs, "{w}");
         }
         Ok(p)
     }

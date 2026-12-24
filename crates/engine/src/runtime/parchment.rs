@@ -392,7 +392,7 @@ fn ink_shader() -> Option<Material> {
                         },
                     },
                 )
-                .map_err(|e| eprintln!("[map] ink shader: {e}"))
+                .map_err(|e| crate::say!(Map, "ink shader: {e}"))
                 .ok()
             })
             .clone()
@@ -427,7 +427,7 @@ fn fog_shader() -> Option<Material> {
                         },
                     },
                 )
-                .map_err(|e| eprintln!("[map] fog shader: {e}"))
+                .map_err(|e| crate::say!(Map, "fog shader: {e}"))
                 .ok()
             })
             .clone()
@@ -1434,7 +1434,7 @@ fn dump(pic: &InkPicture, what: &str) {
         let path = format!("{dir}/{}_{what}.png", pic.map);
         // (Render targets come back upside down.)
         pic.rt.texture.get_texture_data().export_png(&path);
-        eprintln!("[map] picture of {} ({what}, {:.1} px a tile) written to {path}", pic.map, pic.ppt);
+        crate::say!(Map, "picture of {} ({what}, {:.1} px a tile) written to {path}", pic.map, pic.ppt);
     }
 }
 

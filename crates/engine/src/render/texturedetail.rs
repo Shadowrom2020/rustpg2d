@@ -126,7 +126,7 @@ pub(super) fn made_now(p: &SheetPicture) -> Texture2D {
     let skip = p.follows.map_or(0, |f| f.skip(detail::plan()));
     let t = match &p.image {
         Some(image) => texture_at(image, p.scale, skip),
-        None => match super::decode_file(&p.path).map_err(|e| eprintln!("[assets] {e}")) {
+        None => match super::decode_file(&p.path).map_err(|e| crate::say!(Assets, "{e}")) {
             Ok(image) if (image.width, image.height) == (p.width, p.height) => texture_at(&image, p.scale, skip),
             _ => super::texture(&super::placeholder(p.width.max(1), p.height.max(1))),
         },
@@ -224,7 +224,7 @@ fn remade(jobs: Vec<Job>, stop: &AtomicBool) -> Vec<Remade> {
         let image = match &j.image {
             Some(i) => i,
             None => {
-                read = super::decode_file(&j.path).map_err(|e| eprintln!("[assets] {e}")).ok().filter(|i| (i.width, i.height) == j.size)?;
+                read = super::decode_file(&j.path).map_err(|e| crate::say!(Assets, "{e}")).ok().filter(|i| (i.width, i.height) == j.size)?;
                 &read
             }
         };
@@ -292,7 +292,7 @@ impl Assets {
             return;
         }
         let told = stop.clone();
-        match std::thread::Builder::new().name("rustpg-sheets".into()).spawn(move || remade(jobs, &told)) {
+        match std::thread::Builder::new().name("rustpg-sheets".into()).spawn(crate::say::carried(move || remade(jobs, &told))) {
             Ok(h) => self.sheet_detail.remake = Some((target, h, stop)),
             Err(_) => self.sheet_detail.applied = target,
         }

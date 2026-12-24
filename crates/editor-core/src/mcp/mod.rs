@@ -282,7 +282,7 @@ impl Workspace {
             let result = match rustpg_engine::desktop::catch_panic(|| self.mcp_exec(req.call)) {
                 Ok(r) => r,
                 Err(msg) => {
-                    eprintln!("[mcp] {tool} panicked: {msg}");
+                    rustpg_engine::say!(Mcp, "{tool} panicked: {msg}");
                     self.mcp.last_error = Some(format!("{tool} panicked: {msg}"));
                     if let Some(d) = &mut self.doc {
                         d.end_stroke();

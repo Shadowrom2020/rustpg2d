@@ -163,7 +163,7 @@ pub fn run(listener: std::net::TcpListener, stop: tokio::sync::oneshot::Receiver
     let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(rt) => rt,
         Err(e) => {
-            eprintln!("[mcp] cannot start the server runtime: {e}");
+            rustpg_engine::say!(Mcp, "cannot start the server runtime: {e}");
             return;
         }
     };
@@ -171,7 +171,7 @@ pub fn run(listener: std::net::TcpListener, stop: tokio::sync::oneshot::Receiver
         let listener = match tokio::net::TcpListener::from_std(listener) {
             Ok(l) => l,
             Err(e) => {
-                eprintln!("[mcp] listener: {e}");
+                rustpg_engine::say!(Mcp, "listener: {e}");
                 return;
             }
         };
@@ -185,7 +185,7 @@ pub fn run(listener: std::net::TcpListener, stop: tokio::sync::oneshot::Receiver
         tokio::select! {
             r = serve => {
                 if let Err(e) = r {
-                    eprintln!("[mcp] server stopped: {e}");
+                    rustpg_engine::say!(Mcp, "server stopped: {e}");
                 }
             }
             _ = stop => {}

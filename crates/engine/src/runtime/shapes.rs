@@ -387,7 +387,7 @@ impl Game {
             return;
         }
         if self.project.db.character(form).is_none() {
-            eprintln!("[events] Change shape: no character '{form}'");
+            crate::say!(Events, "Change shape: no character '{form}'");
             return;
         }
         if e.shape.is_some() {
@@ -534,7 +534,7 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn summon(&mut self, caster: Who, at: TilePos, creature: &str, count: u32, source: &str, seconds: f32, block: Option<StatBlock>) {
         if self.project.db.character(creature).is_none() {
-            eprintln!("[game] Summon: no character '{creature}'");
+            crate::say!(Game, "Summon: no character '{creature}'");
             return;
         }
         let ts = self.ts();

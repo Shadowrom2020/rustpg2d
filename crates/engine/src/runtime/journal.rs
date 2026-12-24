@@ -725,7 +725,7 @@ impl Game {
                 SketchTex { tex, size: vec2(s.ink.w as f32, s.ink.h as f32) }
             });
             if made.is_none() {
-                eprintln!("[game] the bestiary has no sketch of {id}: its model isn't loaded");
+                crate::say!(Game, "the bestiary has no sketch of {id}: its model isn't loaded");
             }
             self.journal.sketches.borrow_mut().insert(key.clone(), made);
         }

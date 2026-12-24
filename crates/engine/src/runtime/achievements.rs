@@ -68,14 +68,14 @@ impl Game {
     /// Unlocks an achievement (no-op if it already is): saved at once, toast and sound.
     pub(super) fn unlock_achievement(&mut self, id: &str) {
         if self.project.db.achievement(id).is_none() {
-            eprintln!("[game] Unlock achievement: there is no achievement '{id}'");
+            crate::say!(Game, "Unlock achievement: there is no achievement '{id}'");
             return;
         }
         if !self.ach.progress.unlock(id, super::menu::now_secs()) {
             return;
         }
         if let Err(e) = self.ach.progress.save(&self.project.config.name) {
-            eprintln!("[game] saving achievements: {e:#}");
+            crate::say!(Game, "saving achievements: {e:#}");
         }
         self.sync_script_achievements();
         self.audio.play(&self.project.config.sfx.pickup);

@@ -218,7 +218,7 @@ impl Game {
             EntityKind::Item => db.item(def).is_some(),
         };
         if !known {
-            eprintln!("[game] stand-in: no {} '{def}'", kind.label());
+            crate::say!(Game, "stand-in: no {} '{def}'", kind.label());
             return None;
         }
         let ts = self.ts();

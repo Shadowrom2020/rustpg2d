@@ -115,7 +115,7 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_LOG=0|PATH` (the game's log, by default `log.txt` beside its saves: `<project>/saves/`, so the real `example_project` gets one there); `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
   `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
 
 ## Working with the user
@@ -195,7 +195,9 @@ its autoplay), `crates/packaging`, `crates/checkout` (the example's files that a
 - Match the surrounding style: long lines (~160 chars) are normal here, `///` doc comments on
   items, short comments that explain *why*. Rust 2021; clippy must pass with `-D warnings`.
 - Errors: `anyhow::Result` with `.context(...)` in IO code; the game never panics on bad
-  data — log with `eprintln!` (prefix like `[game]`, `[events]`) and carry on.
+  data — say it with `say!(Kind, "…")` (`engine/src/say.rs`; prints `[game] …`, `[events] …` and keeps the line for the Play tab,
+  the autoplay's `said` and the game's log; `rustpg_engine::say!` in the other crates, `logging::warn!` in `gfx`) and carry on. Never
+  `eprintln!` outside tests (test `every_message_is_said`); work handed to a thread that may say something: `spawn(say::carried(…))`.
 - Don't add dependencies without a good reason. The stack: wgpu 30 (the version egui-wgpu uses:
   the editor hands its device to `gfx`), egui / eframe 0.38 (the editor), egui_dock 0.23, egui_kittest 0.38, winit 0.30, kira 0.12 (without its default
   features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views

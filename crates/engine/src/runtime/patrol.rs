@@ -175,9 +175,10 @@ impl Game {
                 p.advance();
             }
             Walk::Unreachable => {
+                let name = if e.name.is_empty() { &e.def } else { &e.name };
                 if p.warned != Some(p.index) {
-                    eprintln!("[game] {} can't reach patrol point {goal:?}; skipping it", e.def);
                     p.warned = Some(p.index);
+                    crate::say!(Game, at (e.uid, name), "{} can't reach patrol point {goal:?}; skipping it", e.def);
                 }
                 p.wait = 1.0;
                 p.advance();
@@ -322,7 +323,7 @@ impl Game {
             match (&mut e.patrol, own) {
                 (Some(p), _) => p.on = true,
                 (None, Some(r)) => e.patrol = Some(Patrol::new(r)),
-                (None, None) => eprintln!("[game] {} has no patrol route", e.def),
+                (None, None) => crate::say!(Game, at e.said_as(), "{} has no patrol route", e.def),
             }
         }
         self.persist(i);

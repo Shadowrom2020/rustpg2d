@@ -224,13 +224,13 @@ impl Game {
         let Some(route) = w.route(&j.route) else { return false };
         let Some(table) = w.encounter_table(route, self.journey_vehicle_def(), what).cloned() else { return false };
         let Some(terrain) = w.terrain(&route.terrain).filter(|t| !t.battle_map.is_empty()).cloned() else {
-            eprintln!("[travel] an encounter on route '{}' of world map '{}', but no battle map for its terrain '{}': none happens", route.id, w.id, route.terrain);
+            crate::say!(Travel, "an encounter on route '{}' of world map '{}', but no battle map for its terrain '{}': none happens", route.id, w.id, route.terrain);
             return false;
         };
         let seed = (crate::srd::dice::below(u32::MAX) as u64) << 32 | crate::srd::dice::below(u32::MAX) as u64;
         let (group, budget) = self.encounter_group_seeded(&table.monsters, table.difficulty, seed);
         if group.is_empty() {
-            eprintln!("[travel] an encounter on route '{}', but none of its monsters exists: none happens", route.id);
+            crate::say!(Travel, "an encounter on route '{}', but none of its monsters exists: none happens", route.id);
             return false;
         }
         let fight = RoadFight { map: terrain.battle_map.clone(), spawn: terrain.spawn.clone(), foes: terrain.foes_zone().to_string(), group, difficulty: table.difficulty, budget, clear: false };
@@ -258,7 +258,7 @@ impl Game {
             if f.clear {
                 return;
             }
-            eprintln!("[travel] the party left the battle map {} by another way: the journey ends", f.map);
+            crate::say!(Travel, "the party left the battle map {} by another way: the journey ends", f.map);
             self.world.journey = None;
             return;
         }
@@ -274,7 +274,7 @@ impl Game {
         let mut tiles: Vec<(i32, i32)> = match self.loaded.map.zones.iter().find(|z| z.name == zone) {
             Some(z) => (z.y..z.y + z.h).flat_map(|y| (z.x..z.x + z.w).map(move |x| (x as i32, y as i32))).filter(|&(x, y)| z.has_tile(x, y)).collect(),
             None => {
-                eprintln!("[travel] battle map {} has no zone '{zone}' for the monsters: they stand around the party", self.loaded.map.name);
+                crate::say!(Travel, "battle map {} has no zone '{zone}' for the monsters: they stand around the party", self.loaded.map.name);
                 (-5..=5).flat_map(|dy| (-5..=5).map(move |dx| (dx, dy))).filter(|&(dx, dy): &(i32, i32)| dx.abs().max(dy.abs()) >= 4).map(|(dx, dy)| (hero.0 + dx, hero.1 + dy)).collect()
             }
         };
@@ -289,7 +289,7 @@ impl Game {
             tiles.swap(k, crate::srd::dice::below(k as u32 + 1) as usize);
         }
         if tiles.len() < group.len() {
-            eprintln!("[travel] battle map {}: room for {} of the {} monsters", self.loaded.map.name, tiles.len(), group.len());
+            crate::say!(Travel, "battle map {}: room for {} of the {} monsters", self.loaded.map.name, tiles.len(), group.len());
         }
         for (def, t) in group.iter().zip(tiles) {
             let pos = self.tile_spot(t);

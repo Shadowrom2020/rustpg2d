@@ -8,6 +8,8 @@ impl ActionHost for Game {
     }
 
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
+        // (A message of the action says whose event it is.)
+        let _about = crate::say::about(ctx.owner.map(|uid| self.loaded.entities.iter().find(|e| e.uid == uid).map_or((uid, String::new()), RtEntity::said_as)));
         let ts = self.ts();
         self.world.speaker = self.answerer(ctx);
         self.world.speaker_sex = ctx.member().and_then(|uid| self.member_sex(uid));
@@ -179,8 +181,8 @@ impl ActionHost for Game {
                             self.rush_to(i, dest);
                         }
                     }
-                    (Some(_), Some(_)) => eprintln!("[events] Rush to: the player can't be sent ('{target}')"),
-                    _ => eprintln!("[events] Rush to: no character '{target}' or '{to}'"),
+                    (Some(_), Some(_)) => crate::say!(Events, "Rush to: the player can't be sent ('{target}')"),
+                    _ => crate::say!(Events, "Rush to: no character '{target}' or '{to}'"),
                 }
                 Step::Continue
             }
@@ -192,7 +194,7 @@ impl ActionHost for Game {
                     }
                     Some(_) => Step::Continue,
                     None => {
-                        eprintln!("[events] Show emotion: no character '{target}'");
+                        crate::say!(Events, "Show emotion: no character '{target}'");
                         Step::Continue
                     }
                 }
@@ -244,7 +246,7 @@ impl ActionHost for Game {
             Action::OpenCompanion { target } => {
                 match self.entity_index(target, ctx.owner).filter(|&i| self.loaded.entities[i].companion.is_some()) {
                     Some(i) => self.pending_companion = Some(self.loaded.entities[i].uid),
-                    None => eprintln!("[events] Open companion window: '{target}' is no companion here"),
+                    None => crate::say!(Events, "Open companion window: '{target}' is no companion here"),
                 }
                 Step::Continue
             }
@@ -294,7 +296,7 @@ impl ActionHost for Game {
             Action::Patrol { target, active, points } => {
                 match self.entity_index(target, ctx.owner) {
                     Some(i) if self.loaded.entities[i].kind == EntityKind::Character => self.set_patrol(i, *active, points),
-                    _ => eprintln!("[events] Patrol: '{target}' is not a character on this map"),
+                    _ => crate::say!(Events, "Patrol: '{target}' is not a character on this map"),
                 }
                 Step::Continue
             }
@@ -313,14 +315,14 @@ impl ActionHost for Game {
                     Some(i) => self.dismiss(i, false),
                     // (0.44: one who waits elsewhere, a member the player made, or one placed on another map comes.)
                     None if *join && self.join_anywhere(target) => {}
-                    None => eprintln!("[events] Companion: '{target}' is not a character on this map"),
+                    None => crate::say!(Events, "Companion: '{target}' is not a character on this map"),
                 }
                 Step::Continue
             }
             Action::Schedule { target, active } => {
                 match self.entity_index(target, ctx.owner) {
                     Some(i) if self.loaded.entities[i].schedule.is_some() => self.set_schedule(i, *active),
-                    _ => eprintln!("[events] Schedule: '{target}' is not a character with a schedule on this map"),
+                    _ => crate::say!(Events, "Schedule: '{target}' is not a character with a schedule on this map"),
                 }
                 Step::Continue
             }
@@ -380,7 +382,7 @@ impl ActionHost for Game {
             }
             Action::Equip { target, item, slot } => {
                 if let Some(why) = slot.and_then(|s| crate::hands::slot_refusal(&self.project.db, s, item)) {
-                    eprintln!("[events] Equip: {why}");
+                    crate::say!(Events, "Equip: {why}");
                 } else if target == "player" {
                     if self.world.item_count(item) == 0 {
                         self.world.give_item(item, 1);
@@ -389,7 +391,7 @@ impl ActionHost for Game {
                 } else if let Some(i) = self.entity_index(target, ctx.owner) {
                     self.npc_equip_to(i, item, *slot);
                 } else {
-                    eprintln!("[events] Equip: no character '{target}' on this map");
+                    crate::say!(Events, "Equip: no character '{target}' on this map");
                 }
                 Step::Continue
             }
@@ -426,7 +428,7 @@ impl ActionHost for Game {
                         self.bag_add(who, crate::inventory::ItemStack::new(item, *count));
                     }
                 } else {
-                    eprintln!("[events] {}: no character '{target}' on this map", action.label());
+                    crate::say!(Events, "{}: no character '{target}' on this map", action.label());
                 }
                 Step::Continue
             }
@@ -613,10 +615,10 @@ impl ActionHost for Game {
                 match who {
                     Some(w) => {
                         if let Err(why) = self.climb_out(w) {
-                            eprintln!("[events] Climb out: {target}: {why}");
+                            crate::say!(Events, "Climb out: {target}: {why}");
                         }
                     }
-                    None => eprintln!("[events] Climb out: no character '{target}' on this map"),
+                    None => crate::say!(Events, "Climb out: no character '{target}' on this map"),
                 }
                 Step::Continue
             }
@@ -639,7 +641,7 @@ impl ActionHost for Game {
             Action::ChangeShape { who, form, keep_hp } => {
                 match self.entity_index(who, ctx.owner).filter(|&i| self.loaded.entities[i].kind == EntityKind::Character) {
                     Some(i) => self.change_shape(i, form, *keep_hp),
-                    None => eprintln!("[events] Change shape: no character '{who}' here"),
+                    None => crate::say!(Events, "Change shape: no character '{who}' here"),
                 }
                 Step::Continue
             }
@@ -660,7 +662,7 @@ impl ActionHost for Game {
                         let n = self.object_of(i).map_or(0, |o| o.damage_taken(*amount, *damage_type));
                         self.damage_object(i, n);
                     }
-                    None => eprintln!("[events] Damage prop: no prop '{target}' with object statistics here"),
+                    None => crate::say!(Events, "Damage prop: no prop '{target}' with object statistics here"),
                 }
                 Step::Continue
             }
@@ -690,7 +692,7 @@ impl ActionHost for Game {
             Action::OpenShop { target } => {
                 match self.entity_index(target, ctx.owner) {
                     Some(i) if self.try_open_shop(i, false) => {}
-                    _ => eprintln!("[events] Open shop: '{target}' is not a merchant on this map"),
+                    _ => crate::say!(Events, "Open shop: '{target}' is not a merchant on this map"),
                 }
                 Step::Continue
             }

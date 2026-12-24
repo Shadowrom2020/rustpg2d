@@ -651,7 +651,7 @@ fn picture(cache: &mut HashMap<String, Option<Texture2D>>, file: &str, assets: &
         match super::decode_file(path) {
             Ok(img) => Some(picture_texture(&img)),
             Err(e) => {
-                eprintln!("[assets] {e}");
+                crate::say!(Assets, "{e}");
                 None
             }
         }

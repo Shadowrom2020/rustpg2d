@@ -78,7 +78,7 @@ impl<'de> Deserialize<'de> for Condition {
 fn say_unknown(name: &str) {
     static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
     if SAID.lock().is_ok_and(|mut s| s.insert(name.to_string())) {
-        eprintln!("[events] condition {name:?} is none of the SRD's (Poisoned, Prone, …): read as Any");
+        crate::say!(Events, "condition {name:?} is none of the SRD's (Poisoned, Prone, …): read as Any");
     }
 }
 

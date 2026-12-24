@@ -34,7 +34,7 @@ pub(super) fn additive() -> Option<Material> {
                         ..Default::default()
                     },
                 )
-                .map_err(|e| eprintln!("[pictures] additive shader: {e}"))
+                .map_err(|e| crate::say!(Pictures, "additive shader: {e}"))
                 .ok()
             })
             .clone()
@@ -46,11 +46,11 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn show_picture(&mut self, layer: u32, sheet: &str, frame: u32, anchor: crate::script_ui::Anchor, on_map: bool, blend: Blend, look: PictureLook) {
         if layer == 0 || layer > MAX_LAYER {
-            eprintln!("[pictures] Show picture: layer {layer} is not 1 to {MAX_LAYER}");
+            crate::say!(Pictures, "Show picture: layer {layer} is not 1 to {MAX_LAYER}");
             return;
         }
         if !self.assets.sheets.contains_key(sheet) {
-            eprintln!("[pictures] Show picture: there is no texture '{sheet}'");
+            crate::say!(Pictures, "Show picture: there is no texture '{sheet}'");
         }
         self.world.pictures.insert(layer, Picture { texture: sheet.to_string(), frame, anchor, on_map, blend, look, moving: None });
     }
@@ -58,7 +58,7 @@ impl Game {
     /// *Move picture*; false when the layer is empty.
     pub(super) fn move_picture(&mut self, layer: u32, to: &PictureTargets, seconds: f32, easing: crate::pictures::Easing) -> bool {
         let Some(p) = self.world.pictures.get_mut(&layer) else {
-            eprintln!("[pictures] Move picture: layer {layer} shows no picture");
+            crate::say!(Pictures, "Move picture: layer {layer} shows no picture");
             return false;
         };
         let target = to.applied(&p.look);

@@ -209,7 +209,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
         for _ in 0..more {
             let inner = self.inner.clone();
             WORKING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let spawned = std::thread::Builder::new().name("rustpg-loading".into()).spawn(move || {
+            let spawned = std::thread::Builder::new().name("rustpg-loading".into()).spawn(crate::say::carried(move || {
                 loop {
                     let mut s = inner.lock();
                     let next = if s.stop { None } else { s.todo.pop_front() };
@@ -230,7 +230,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static, V: Send + 'static> Loader<K, 
                     drop(s);
                     inner.changed.notify_all();
                 }
-            });
+            }));
             if spawned.is_err() {
                 // (No thread: what waits is made when asked for.)
                 self.inner.lock().workers -= 1;

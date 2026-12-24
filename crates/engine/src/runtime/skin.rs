@@ -138,7 +138,7 @@ pub fn install(def: Option<&SkinDef>, pic: &dyn Fn(&NineSlice) -> Option<(Textur
         def,
     };
     for m in &a.missing {
-        eprintln!("[skin] {}: picture {m} not found", a.def.id);
+        crate::say!(Skin, "{}: picture {m} not found", a.def.id);
     }
     crate::dialog_codes::set_skin_colors(a.def.colors.iter().map(|(n, c)| (n.clone(), c.rgb3())).collect());
     ACTIVE.with(|s| *s.borrow_mut() = Rc::new(a));

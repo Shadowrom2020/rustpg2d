@@ -220,10 +220,10 @@ pub fn save_settings(s: &EditorSettings) {
     match rustpg_engine::project::ron_text(s) {
         Ok(text) => {
             if let Err(e) = rustpg_engine::sys::write(&dir.join("editor.ron"), text.as_bytes()) {
-                eprintln!("[editor] cannot save the editor settings: {e}");
+                rustpg_engine::say!(Editor, "cannot save the editor settings: {e}");
             }
         }
-        Err(e) => eprintln!("[editor] cannot serialize the editor settings: {e}"),
+        Err(e) => rustpg_engine::say!(Editor, "cannot serialize the editor settings: {e}"),
     }
 }
 
@@ -240,7 +240,7 @@ pub fn back_up_once(path: &Path) -> Option<PathBuf> {
     match std::fs::read(path).and_then(|b| write_file(&bak, b)) {
         Ok(_) => Some(bak),
         Err(e) => {
-            eprintln!("[editor] cannot back up {}: {e}", path.display());
+            rustpg_engine::say!(Editor, "cannot back up {}: {e}", path.display());
             None
         }
     }
@@ -277,7 +277,7 @@ pub fn remember_recent(root: &Path) {
     list.truncate(RECENT_MAX);
     if let Ok(s) = rustpg_engine::project::ron_text(&list) {
         if let Err(e) = rustpg_engine::sys::write(&dir.join("recent.ron"), s.as_bytes()) {
-            eprintln!("[editor] cannot save the recent projects list: {e}");
+            rustpg_engine::say!(Editor, "cannot save the recent projects list: {e}");
         }
     }
 }

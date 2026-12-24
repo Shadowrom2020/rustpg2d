@@ -252,7 +252,7 @@ const MAX_RAW: u32 = 256 << 20;
 /// Reads a map file's bytes. Objects that can't be read are left out and logged (`[map]`);
 /// [`decode_with`] hands them to the caller.
 pub fn decode(bytes: &[u8]) -> Result<Map> {
-    decode_with(bytes, &mut |w| eprintln!("[map] {w}"))
+    decode_with(bytes, &mut |w| crate::say!(Map, "{w}"))
 }
 
 /// [`decode`], reporting every object that was left out through `warn`.

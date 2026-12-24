@@ -242,7 +242,7 @@ impl Game {
     /// is; a place alone: on the world map the party is on).
     pub(super) fn give_vehicle_action(&mut self, vehicle: &str, world: &str, place: &str) {
         let Some(name) = self.project.db.vehicle(vehicle).map(|v| v.name.clone()) else {
-            eprintln!("[events] Give vehicle: there is no vehicle '{vehicle}'");
+            crate::say!(Events, "Give vehicle: there is no vehicle '{vehicle}'");
             return;
         };
         let (here_world, here_place) = self.party_place();
@@ -252,7 +252,7 @@ impl Game {
             _ => (world.to_string(), if place.is_empty() { here_place } else { place.to_string() }),
         };
         if !w.is_empty() && self.project.db.world_map(&w).is_none_or(|m| m.place(&p).is_none()) {
-            eprintln!("[events] Give vehicle: world map '{w}' has no place '{p}': {vehicle} lies nowhere until the party is on a world map");
+            crate::say!(Events, "Give vehicle: world map '{w}' has no place '{p}': {vehicle} lies nowhere until the party is on a world map");
         }
         self.world.give_vehicle(vehicle, &w, &p);
         self.audio.play(&self.project.config.sfx.pickup);
@@ -263,7 +263,7 @@ impl Game {
     pub(super) fn take_vehicle_action(&mut self, vehicle: &str) {
         let (world, place) = self.party_place();
         if !self.world.take_vehicle(vehicle, &world, &place) {
-            eprintln!("[events] Take vehicle: the party has no '{vehicle}'");
+            crate::say!(Events, "Take vehicle: the party has no '{vehicle}'");
         }
     }
 

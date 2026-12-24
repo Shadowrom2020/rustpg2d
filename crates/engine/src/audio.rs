@@ -255,7 +255,7 @@ impl Audio {
             }
         }
         for e in a.errors.get_mut().iter() {
-            eprintln!("[audio] {e}");
+            crate::say!(Audio, "{e}");
         }
         a.regions = project.db.sounds.iter().map(|d| (d.id.clone(), d.loop_region())).collect();
         if a.enabled && !long.is_empty() {
@@ -303,7 +303,7 @@ impl Audio {
             }
             Err(e) => {
                 let line = format!("{}: {e}", f.path.display());
-                eprintln!("[audio] {line}");
+                crate::say!(Audio, "{line}");
                 self.errors.borrow_mut().push(line);
                 self.made.borrow_mut().insert(id.to_string(), Made::Broken);
                 None
@@ -356,7 +356,7 @@ impl Audio {
                     Loop::Stretched(stretched)
                 }),
                 Err(e) => {
-                    eprintln!("[audio] {id}: no gapless loop ({e}); it loops as it is");
+                    crate::say!(Audio, "{id}: no gapless loop ({e}); it loops as it is");
                     Loop::Plain
                 }
             };

@@ -55,7 +55,7 @@ impl Game {
     /// the members catch contagions).
     pub(super) fn expose_disease(&mut self, who: Who, id: &str, save: bool) {
         let Some(def) = self.disease_def(id) else {
-            eprintln!("[events] Expose to contagion: no contagion '{id}'");
+            crate::say!(Events, "Expose to contagion: no contagion '{id}'");
             return;
         };
         if self.sheet(who).is_none() || self.diseases_of(who).iter().any(|d| d.id == id) || self.immune_to(who, id) {

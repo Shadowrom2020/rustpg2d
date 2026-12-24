@@ -41,7 +41,7 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         let who = self.entity_display_name(uid).unwrap_or_else(|| self.loaded.entities[i].name.clone());
         let Some(def) = self.project.db.spell(spell).cloned() else {
-            eprintln!("[game] Teach spell: there is no spell '{spell}'");
+            crate::say!(Game, "Teach spell: there is no spell '{spell}'");
             return false;
         };
         let name = crate::lang::tr(&def.name);

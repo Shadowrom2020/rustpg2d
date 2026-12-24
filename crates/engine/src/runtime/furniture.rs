@@ -392,12 +392,12 @@ impl Game {
     /// prop's spot and takes its pose. False if there is no such free furniture.
     pub(super) fn npc_use_furniture(&mut self, i: usize, prop: &str) -> bool {
         let Some(p) = self.loaded.entities.iter().position(|e| e.active && e.kind == crate::entity::EntityKind::Prop && e.name == prop) else {
-            eprintln!("[game] schedule: no prop named '{prop}' on {}", self.loaded.map.name);
+            crate::say!(Game, "schedule: no prop named '{prop}' on {}", self.loaded.map.name);
             return false;
         };
         let (puid, feet) = (self.loaded.entities[p].uid, self.loaded.entities[p].body.pos);
         let Some(spot) = self.project.db.prop(&self.loaded.entities[p].def).and_then(|d| d.use_spot.clone()) else {
-            eprintln!("[game] schedule: '{prop}' is no furniture (no use spot)");
+            crate::say!(Game, "schedule: '{prop}' is no furniture (no use spot)");
             return false;
         };
         if self.furniture_taken(puid) {

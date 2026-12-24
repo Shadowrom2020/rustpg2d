@@ -292,7 +292,7 @@ impl LibraryPage {
             let started = std::time::Instant::now();
             let list = ws.library_assets();
             if std::env::var_os("RUSTPG_PERF").is_some() {
-                eprintln!("[perf] library: {} assets read with their filters' values in {} ms", list.len(), started.elapsed().as_millis());
+                eprintln!("[perf] library: {} assets read with their filters' values in {} ms", list.len(), started.elapsed().as_millis()); // (Printed: an answer of RUSTPG_PERF, no message.)
             }
             self.choices = Choices::of(&list);
             self.list = Some(Arc::new(list));

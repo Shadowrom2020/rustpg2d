@@ -22,7 +22,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             n => c.stat_blocks.iter().find(|s| s.1 == n),
         };
         let Some((_, n, block)) = who.cloned() else {
-            eprintln!("[script] contest: no character '{name}' with a stat block on this map");
+            crate::say!(Script, "contest: no character '{name}' with a stat block on this map");
             return false;
         };
         c.world.contest(what, &n, &block, against)
@@ -51,14 +51,14 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
             (None, None) => c.world.lead_bonus(w, false),
         }
         .unwrap_or_else(|| {
-            eprintln!("[script] modifier: '{what}' is no ability, skill or tool");
+            crate::say!(Script, "modifier: '{what}' is no ability, skill or tool");
             0
         })
     }));
     engine.register_fn("ability", with!(ctx, |c, name: &str| crate::srd::Ability::parse(name).map_or(0, |a| c.speaker.as_ref().map_or(&c.world.abilities, |s| &s.abilities).score(a) as i64)));
     engine.register_fn("set_ability", with!(ctx, |c, name: &str, score: i64| match crate::srd::Ability::parse(name) {
         Some(a) => c.world.base_abilities_mut().set(a, score.clamp(1, 30) as i32),
-        None => eprintln!("[script] set_ability: '{name}' is no ability (str, dex, con, int, wis, cha)"),
+        None => crate::say!(Script, "set_ability: '{name}' is no ability (str, dex, con, int, wis, cha)"),
     }));
     engine.register_fn("proficiency", with!(ctx, |c| crate::srd::abilities::proficiency_bonus(c.world.player_level()) as i64));
     engine.register_fn("is_proficient", with!(ctx, |c, what: &str| match &c.speaker {

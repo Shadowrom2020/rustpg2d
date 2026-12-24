@@ -263,7 +263,7 @@ impl Game {
             (Walk::Arrived, true) => self.leave_map(i),
             (Walk::Arrived, false) => self.arrive(i),
             (Walk::Unreachable, _) => {
-                eprintln!("[game] {} can't reach its schedule stop {goal:?}; staying here", self.loaded.entities[i].def);
+                crate::say!(Game, at self.loaded.entities[i].said_as(), "{} can't reach its schedule stop {goal:?}; staying here", self.loaded.entities[i].def);
                 if leaving {
                     self.leave_map(i);
                 } else {
@@ -293,7 +293,7 @@ impl Game {
         self.leave_work(i);
         let e = &mut self.loaded.entities[i];
         let Some(s) = &mut e.schedule else {
-            eprintln!("[game] {} has no schedule", e.def);
+            crate::say!(Game, at e.said_as(), "{} has no schedule", e.def);
             return;
         };
         s.on = on;

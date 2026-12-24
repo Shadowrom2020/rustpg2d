@@ -59,7 +59,7 @@ impl Game {
         if let Some(feet) = feet {
             let at = self.anim_point(feet);
             if !self.play_animation(id, at, Some(target)) {
-                eprintln!("[fx] no animation '{id}'");
+                crate::say!(Fx, "no animation '{id}'");
             }
         }
     }

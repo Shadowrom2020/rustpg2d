@@ -74,6 +74,7 @@ pub const WORDS: &[(&str, Run)] = &[
     ("rclickpx", Autoplay::rclickpx_word),
     ("reflections", Autoplay::reflections_word),
     ("rhold", Autoplay::rhold_word),
+    ("said", Autoplay::said_word),
     ("seed", Autoplay::skill_words),
     ("select", Autoplay::select_word),
     ("settime", Autoplay::settime_word),
@@ -681,6 +682,25 @@ impl Autoplay {
         Next::Command
     }
 
+    /// said [KIND]: prints the messages the game kept, the newest last (`[said] 12.3 s  village, Mira  [events] …`; KIND, e.g.
+    /// `events`: only those); said clear: forgets them
+    fn said_word(&mut self, game: &Game, cmd: &[String]) -> Next {
+        let arg = args(cmd);
+        let kind = rustpg_engine::say::Kind::named(arg(1));
+        match arg(1) {
+            "clear" => game.clear_said(),
+            word if !word.is_empty() && kind.is_none() => say!("[autoplay] said: no kind '{word}'"),
+            word => {
+                let lines: Vec<_> = game.said().into_iter().filter(|l| kind.is_none_or(|k| l.kind == k)).collect();
+                lines.iter().for_each(|l| say!("[said] {}", l.whole()));
+                if lines.is_empty() {
+                    say!("[said] nothing{}{word}", if word.is_empty() { "" } else { " of " });
+                }
+            }
+        }
+        Next::Command
+    }
+
     /// turn …: plays the current turn of a fight (`turn move X Y`, `turn attack NAME`,
     /// `turn action dash`, `turn end`, `turn fast`, …; see Game::turn_command)
     fn turn_word(&mut self, _game: &Game, cmd: &[String]) -> Next {
@@ -749,7 +769,7 @@ impl Autoplay {
         let arg = args(cmd);
         match rustpg_engine::settings::TextureDetail::parse(arg(1)) {
             Some(o) => self.detail = Some(o),
-            None => eprintln!("[autoplay] detail auto|full|half|quarter, not {}", arg(1)),
+            None => eprintln!("[autoplay] detail auto|full|half|quarter, not {}", arg(1)), // (Printed: an answer of the autoplay, no message.)
         }
         Next::Command
     }

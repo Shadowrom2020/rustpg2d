@@ -66,6 +66,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   sleep covers an open window. A journey begun from the inventory closes it.
 - **A plugin's keys for exploring don't count while the menu of a chasm is open** (*Jump across*, *Climb out*), as under a lock's
   menu, the orders and *Heal whom?*; a key that counts *Always* still does.
+- **The formation window keeps the HUD while the map changes under it**, as the other windows do; and a key pressed in it or
+  in a party member's window no longer reaches a workbench's window open under it.
 - **What a fight's rounds give the world is no longer lost under a window:** the six seconds a round gives timers and the
   people outside the fight were used up while a window was open.
 - **What a playthrough of the whole example found:**

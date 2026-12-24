@@ -77,7 +77,7 @@ world map     | window    | full                              |     | -------bs 
 travel        | window    |                                   |     | -------bs | -
 action bar    | window    | modal road                        |     | -------bs | -
 dialog        | none      | modal holds road                  |     | ------pbs | title
-formation     | window    | modal window full road            |     | ------pbs | -
+formation     | window    | modal window full road hud        |     | ------pbs | -
 shop          | window    | modal window full road hud        |     | ------pbs | -
 crafting      | window    | modal window full road hud        |     | ------pbs | -
 journal       | window    | modal window full road hud        |     | ------pbs | -
@@ -432,6 +432,17 @@ fn the_screens_keep_their_order_and_what_goes_on_beneath_them() {
             g.ui.drop_toasts_after(0);
             k = opened(g, &every);
         }
+    }
+
+    // Two of the game's own windows: the one drawn is asked, the other keeps. (The journal and the skills never open with a
+    // character's bag open, nor a bag over them.)
+    for (top, under) in [("formation", "shop"), ("formation", "crafting"), ("formation", "companion"), ("shop", "crafting"), ("shop", "companion"), ("crafting", "companion")] {
+        swap(g, &mut k, under);
+        swap(g, &mut k, top);
+        tick(g, &[KeyCode::Escape]);
+        assert!(!is_open(g, top) && is_open(g, under), "Esc closes {top} alone, not {under} under it");
+        swap(g, &mut k, under);
+        k = opened(g, &every);
     }
 
     // ---- each alone: what counts it as open, what goes on beneath

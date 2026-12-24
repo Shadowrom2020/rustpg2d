@@ -1224,12 +1224,13 @@ impl Game {
         let allow_windows = allow_inventory && !self.ui.dialog_open() && self.game_over.is_none();
         // The formation window takes all input while open.
         let comp = allow_windows && self.update_formation_window();
-        // So does the companion window.
-        let comp = comp || (allow_windows && self.update_companion_window());
+        // So does the companion window (it waits while a window that lies over it is open).
+        let over = self.shop_open() || self.journal_open() || self.skills_open();
+        let comp = comp || (allow_windows && !over && self.update_companion_window());
         let (shop_key, shop_mouse) = self.update_shop_ui(allow_windows && !comp);
         let (shop_key, shop_mouse) = (shop_key || comp, shop_mouse || comp);
-        // The crafting window works like the trade window (they never are open together).
-        let (craft_key, craft_mouse) = self.update_crafting_ui(allow_windows && !self.shop.is_open());
+        // The crafting window works like the trade window; it lies under those before it, and is told when one took the input.
+        let (craft_key, craft_mouse) = self.update_crafting_ui(allow_windows && !shop_key && !self.shop.is_open());
         let (shop_key, shop_mouse) = (shop_key || craft_key, shop_mouse || craft_mouse);
         // The character window's tabs (C / I, K, L, Tab, tab clicks) before the tabs' contents.
         let (win_key, win_mouse) = self.update_window_tabs(allow_windows && !input.consumed, input.consumed || shop_key);

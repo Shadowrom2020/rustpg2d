@@ -3606,6 +3606,11 @@ unchanged after. One thing it showed was mended: the timers counted on under the
 timers count on under every other screen but a dialog; move routes and a fight's rounds' time go on
 beneath them too; the formation window doesn't keep the HUD over a map change's black as the other windows do; plugins' exploring keys count
 under the chasm's menu, as no other choice lets them.
+*Mended (2026-12-26):* by four rules the maintainer agreed to. The world's time stands under all 27 (`Game::time_stands`; the
+clock did not under the seven windows of play either, and an event that would wait for it for ever goes on). One order: the list
+goes from the topmost down, asked so and drawn backwards, and `update_screens` ends at an open window of play. The chasm's menu
+shuts out the exploring keys. The formation window keeps the HUD, and `update_crafting_ui` is told when it or a member's window
+took the input.
 
 **A12. The play tests each load the whole example.**
 *What:* the 193 tests stand in processes of their own, at most four at once (`tests/play/common.rs`), because the look, language

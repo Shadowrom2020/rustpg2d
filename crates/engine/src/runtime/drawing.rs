@@ -58,7 +58,7 @@ impl Game {
     /// Whether the HUD is drawn under the fade's black this frame: while a map change fades out
     /// and in (the black where the loading sign shows), so the HUD and its minimap fade with the
     /// map they belong to. Not on the title screen, nor while a window of its own is open (the
-    /// inventory, the skills, a shop: they are drawn as before).
+    /// inventory, the skills, a shop, the formation: they are drawn as before).
     pub(super) fn hud_under_fade(&self) -> bool {
         self.fade_cover() > 0.0 && !self.on_title() && !self.screen_says(Rule::HudStays)
     }

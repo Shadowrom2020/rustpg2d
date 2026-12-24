@@ -202,7 +202,7 @@ screens! {
     /// The map (M).
     WorldMap: Entry { open: Game::world_map_open, asked: Stopping(|g, f| g.update_world_map(f.dt)), layer: Layer::Map, draw: |g| g.draw_world_map(), keys: Keys::Window, rules: &[ToastsWait, KeepsKeys] },
     /// The party's formation.
-    Formation: Entry { open: Game::formation_win_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_formation_window(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, KeepsKeys] },
+    Formation: Entry { open: Game::formation_win_open, asked: InPlay, layer: Layer::Window, draw: |g| g.draw_formation_window(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
     /// Buying and selling.
     Shop: Entry { open: |g| g.shop.is_open(), asked: InPlay, layer: Layer::Window, draw: |g| g.draw_shop_ui(), keys: Keys::Window, rules: &[StopsPlay, ToastsWait, HudStays, KeepsKeys] },
     /// A workbench's recipes.

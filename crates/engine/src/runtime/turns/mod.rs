@@ -50,6 +50,16 @@ pub(super) enum Who {
     Npc(u32),
 }
 
+impl Who {
+    /// The runtime uid of anyone but the hero.
+    pub(super) fn uid(self) -> Option<u32> {
+        match self {
+            Who::Player => None,
+            Who::Npc(uid) => Some(uid),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Side {
     Party,
@@ -943,7 +953,7 @@ impl Game {
         }
         // (What holds until someone's next turn, Shield's armour, has no turn left to end on; a spell still concentrated on
         // keeps its time.)
-        let held: Vec<String> = std::iter::once(Who::Player).chain(self.npcs_concentrating().into_iter().map(Who::Npc)).filter_map(|w| self.concentration_of(w)).collect();
+        let held: Vec<String> = self.concentrating().into_iter().filter_map(|w| self.concentration_of(w)).collect();
         for f in &c.order {
             if let Some(list) = self.who_conditions_mut(f.who) {
                 list.retain(|a| a.remaining.is_none_or(|t| t > conditions::ROUND) || held.contains(&a.source));

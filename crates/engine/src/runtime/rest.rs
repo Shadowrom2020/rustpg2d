@@ -157,7 +157,9 @@ impl Game {
             self.ui.toast(format!("{name}{} +{n}", crate::lang::tr_ui("Song of Rest")));
         }
         // (Arcane / Natural Recovery: before the resources come back.)
-        self.slot_recovery();
+        for who in self.who_rests(false) {
+            self.slot_recovery(who);
+        }
         self.rest = None;
         self.rest_resources(false);
         self.rest_slots(false);

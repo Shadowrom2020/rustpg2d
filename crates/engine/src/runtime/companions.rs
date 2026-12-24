@@ -9,7 +9,9 @@
 use gfx::prelude::*;
 
 use super::patrol::{Walk, Walker};
+use super::turns::Who;
 use super::{Game, RtEntity};
+use crate::character::CharacterState;
 use crate::entity::{EntityKind, Facing};
 use crate::events::Trigger;
 use crate::lang::tr_ui;
@@ -735,6 +737,31 @@ impl Game {
     pub(super) fn member_of_uid(&self, uid: u32) -> Option<usize> {
         let n = uid.checked_sub(COMPANION_UID_BASE)?;
         self.world.companions.iter().position(|c| c.number == Some(n))
+    }
+
+    /// The state the hero or party member `who` is played with (its class, slots, contagions…); `None` for anyone who isn't in
+    /// the party. A member's conditions and coating are its entity's while it is on this map (`who_conditions`), not the
+    /// `effects` and `coating` here.
+    pub(super) fn sheet(&self, who: Who) -> Option<&CharacterState> {
+        match who {
+            Who::Player => Some(&self.world.hero),
+            Who::Npc(uid) => self.member_of_uid(uid).map(|k| &self.world.companions[k].sheet),
+        }
+    }
+
+    /// [`Game::sheet`], to change it.
+    pub(super) fn sheet_mut(&mut self, who: Who) -> Option<&mut CharacterState> {
+        match who {
+            Who::Player => Some(&mut self.world.hero),
+            Who::Npc(uid) => self.member_of_uid(uid).map(|k| &mut self.world.companions[k].sheet),
+        }
+    }
+
+    /// Whom a rest counts for: the hero, the party members on this map, after a long one those elsewhere too.
+    pub(super) fn who_rests(&self, long: bool) -> Vec<Who> {
+        let here = |uid: u32| self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some());
+        let members = self.world.companions.iter().map(member_uid).filter(|uid| long || here(*uid));
+        std::iter::once(Who::Player).chain(members.map(Who::Npc)).collect()
     }
 }
 

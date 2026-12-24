@@ -322,8 +322,8 @@ fn the_hero_and_a_member_do_the_same_things() {
     }
     press(g, KeyCode::Escape);
     assert!(until(g, 20, |g| field(g, "rest").starts_with("closed")), "the rest ends: {}", field(g, "rest"));
-    // differs: Arcane Recovery gives spent slots back to the hero alone, a wizard of the party gets none.
-    compare(g, "a short rest", Default::default(), &[("slots", "1:1/2", "1:0/2"), ("resources", "arcane-recovery:0/1", "arcane-recovery:1/1")]);
+    // (Both get a slot back by Arcane Recovery; until 0.45 a wizard of the party got none.)
+    compare(g, "a short rest", Default::default(), &[]);
     each(g, 11, |g, who| {
         g.console_command(&format!("apply_condition(\"{who}\", \"exhaustion\", 0, #{{ level: 2 }})"));
         frames(g, 3);

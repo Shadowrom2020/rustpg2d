@@ -922,7 +922,6 @@ impl Game {
         }
     }
 
-    /// Draws entity `i` (its index of this frame).
     /// The see-through cover: props and decorations in front of the hero, a companion or a
     /// hostile character near the hero, covering them as drawn, fade to [`COVER_ALPHA`] while they
     /// do and back afterwards; so do those hiding most of someone to talk to near the hero (a
@@ -1072,6 +1071,7 @@ impl Game {
         format!("cover={}{named} on_top={}", faded.len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
     }
 
+    /// Draws entity `i` (its index of this frame).
     fn draw_entity(&self, i: usize, t: f32) {
         let ts = self.ts();
         let db = &self.project.db;

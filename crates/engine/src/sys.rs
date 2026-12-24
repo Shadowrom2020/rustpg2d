@@ -43,42 +43,32 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
     String::from_utf8(read(path)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
-/// Writes a file, creating its folder if needed.
+/// Writes a file, creating its folder if needed. Whole file or nothing: written beside the file, then renamed over it, so a
+/// crash (or a full disk) never leaves a truncated save, map or defs file. The file beside it is a hidden one
+/// (`.<name>.writing`): it is taken away when the writing fails, and one a crash left is in no listing and no pack of the
+/// project, and is written over by the next write.
 pub fn write(path: &Path, data: &[u8]) -> io::Result<()> {
-    if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
-        std::fs::create_dir_all(dir)?;
-    }
-    // Whole file or nothing: written beside the file, then renamed over it, so a crash (or a
-    // full disk) leaves at most a `<name>.tmp`, never a truncated save, map or defs file.
-    let tmp = tmp_path(path);
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&tmp);
-    })
+    write_beside(path, data, false)
 }
 
 /// [`write`] for files somebody made by hand (the editor's: project files, scripts, pictures, models): what was written is
-/// on the disk before it takes the old file's place, so a power cut leaves the old file or the new one too. The file beside
-/// it is a hidden one (`.<name>.writing`), which no listing and no pack of the project picks up. Slower than [`write`].
+/// on the disk before it takes the old file's place, so a power cut leaves the old file or the new one too. Slower than
+/// [`write`].
 pub fn write_synced(path: &Path, data: &[u8]) -> io::Result<()> {
+    write_beside(path, data, true)
+}
+
+fn write_beside(path: &Path, data: &[u8], sync: bool) -> io::Result<()> {
     use std::io::Write;
     let name = path.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
     let tmp = path.with_file_name(format!(".{}.writing", name.to_string_lossy()));
-    let written = std::fs::File::create(&tmp).and_then(|mut f| f.write_all(data).and_then(|_| f.sync_all()));
+    let written = std::fs::File::create(&tmp).and_then(|mut f| f.write_all(data).and_then(|_| if sync { f.sync_all() } else { Ok(()) }));
     written.and_then(|_| std::fs::rename(&tmp, path)).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
-}
-
-/// `<file>.tmp` next to the file: the real extension stays inside the name, so listings of
-/// `*.ron` / `*.map` (the editor's file watcher, exports) never pick it up.
-fn tmp_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".tmp");
-    path.with_file_name(name)
 }
 
 /// How often this process said each file changed ([`file_changed`]), by the hash of its path.
@@ -210,6 +200,17 @@ mod tests {
         assert_eq!(read_to_string(&f).unwrap(), "(x: 1)");
         assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()]);
         assert!(files_in(&dir).unwrap().is_empty(), "files only, not folders");
+        // What a crash left beside it is written over; a writing that fails leaves nothing.
+        std::fs::write(dir.join("saves/.quick.ron.writing"), b"(x: 1, half of a longer sa").unwrap();
+        write(&f, b"(x: 2)").unwrap();
+        assert_eq!(read_to_string(&f).unwrap(), "(x: 2)");
+        assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()]);
+        let folder = dir.join("saves/a_folder.ron");
+        std::fs::create_dir_all(folder.join("full")).unwrap();
+        for w in [write, write_synced] {
+            assert!(w(&folder, b"()").is_err(), "a folder stands in the file's place");
+            assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()], "nothing is left beside it");
+        }
         // The editor's way: its folder made, nothing left beside it, a failure leaves what was there.
         let g = dir.join("textures/a.png");
         write_synced(&g, b"one").unwrap();

@@ -8,7 +8,7 @@ use rustpg_engine::gfx::prelude::{KeyCode, MouseButton, Vec2};
 use rustpg_engine::map::Map;
 use rustpg_engine::menus::MenuEntry;
 use rustpg_engine::project::Project;
-use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
+use rustpg_engine::runtime::input::{inject, inject_mouse, inject_text, MouseInject};
 use rustpg_engine::runtime::{Game, StartOptions};
 use rustpg_engine::srd::{Abilities, StatBlock};
 
@@ -75,6 +75,15 @@ fn t_title() {
     say("Kit", "Welcome.");
     choice("Which one?", ["This", "That"], "t_pick");
     say("Kit", "So be it.");
+}
+fn t_title_waits() {
+    set_var("t_step", 1);
+    wait(1.0);
+    queue_set_var("t_step", 2);
+    say("Kit", "Still here?");
+    wait(0.5);
+    show_image("tilda_full");
+    queue_set_var("t_step", 3);
 }
 fn t_window() {
     window_open("t", "A window", [#{ button: "A number", run: "t_number" }, #{ button: "The credits", run: "t_credits" }, #{ button: "A picture", run: "t_picture" }]);
@@ -351,4 +360,107 @@ fn a_dialog_lies_over_the_window_or_the_title_that_opened_it() {
     press(&mut game, KeyCode::Down);
     press(&mut game, KeyCode::Enter);
     assert_ne!(field(&game, "creator"), "None", "which takes the keys again (New game opens the creator)");
+}
+
+/// An event of a title screen's entry goes on after a *Wait* and after what lay over the title, its dialogs read there; a new
+/// game begun while one waits is without it.
+#[test]
+fn an_event_on_the_title_goes_on_after_a_wait() {
+    if !crate::common::start("screens::an_event_on_the_title_goes_on_after_a_wait", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-title-wait");
+    drop(room(&tmp, false));
+    let mut project = Project::load(&tmp.join("proj")).expect("the example loads");
+    project.config.creation.enabled = false;
+    project.config.party_building.enabled = false;
+    project.config.title.entries = vec![MenuEntry::Custom { label: "Wait".into(), function: "t_title_waits".into(), detail: String::new() }, MenuEntry::NewGame];
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    frames(&mut game, 30);
+    let menu = field(&game, "menu");
+    let step = |g: &Game| g.world.var("t_step");
+    let first = |g: &mut Game| {
+        for _ in 0..3 {
+            if !field(g, "menu_rows").contains(">Wait") {
+                press(g, KeyCode::Up);
+            }
+        }
+        press(g, KeyCode::Enter);
+    };
+    first(&mut game);
+    assert!(step(&game) == 1, "it waits: {}", game.status());
+    frames(&mut game, 45);
+    assert_eq!(step(&game), 1, "for its whole second");
+    frames(&mut game, 20);
+    let talks = |g: &Game| field(g, "dialog") != "false";
+    assert!(step(&game) == 2 && talks(&game), "then it goes on, with a line over the title: {}", game.status());
+    press(&mut game, KeyCode::Enter); // (the whole line)
+    press(&mut game, KeyCode::Enter);
+    assert!(!talks(&game) && step(&game) == 2);
+    frames(&mut game, 40);
+    assert!(step(&game) == 2 && field(&game, "image") != "-", "a picture over the title: {}", game.status());
+    press(&mut game, KeyCode::Enter);
+    assert!(until(&mut game, 60, |g| step(g) == 3), "closed, the event goes on: {}", game.status());
+    assert_eq!(field(&game, "menu"), menu, "the title's menu is there all the while");
+    // Another one waits when the new game begins: nothing of it comes along.
+    first(&mut game);
+    press(&mut game, KeyCode::Down);
+    press(&mut game, KeyCode::Enter);
+    assert!(until(&mut game, 200, |g| field(g, "menu") == "-" && !g.fading()), "a new game: {}", game.status());
+    frames(&mut game, 90);
+    assert_eq!(step(&game), 0, "{}", game.status());
+}
+
+/// The name a new save is offered is marked: what is typed takes its place, Backspace takes it away whole, Right keeps it.
+#[test]
+fn typing_a_saves_name_replaces_the_one_offered() {
+    if !crate::common::start("screens::typing_a_saves_name_replaces_the_one_offered", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-save-name");
+    let mut game = room(&tmp, false);
+    let saves = tmp.join("proj/saves");
+    // (Opens the name page: the pause menu, Save game, New save.)
+    let ask = |g: &mut Game| {
+        press(g, KeyCode::Escape);
+        for (row, page) in [("Save game", "save"), ("+ New save", "name")] {
+            for _ in 0..12 {
+                if !g.status().contains(&format!("\">{row}")) {
+                    press(g, KeyCode::Down);
+                }
+            }
+            press(g, KeyCode::Enter);
+            assert_eq!(field(g, "menu"), page, "{row}: {}", g.status());
+        }
+    };
+    let typed = |g: &mut Game, text: &str| {
+        inject_text(text);
+        frames(g, 1);
+    };
+    let saved = |g: &mut Game, name: &str| {
+        press(g, KeyCode::Enter);
+        g.finish_writes();
+        assert!(saves.join(format!("{name}.ron")).is_file(), "saved as {name:?}: {}", g.status());
+        frames(g, 10);
+    };
+    // As offered.
+    ask(&mut game);
+    saved(&mut game, "Save 1");
+    // Typed over, the letters after the first added; Backspace takes one.
+    ask(&mut game);
+    typed(&mut game, "Bridgex");
+    press(&mut game, KeyCode::Backspace);
+    saved(&mut game, "Bridge");
+    // Kept with Right and typed on.
+    ask(&mut game);
+    press(&mut game, KeyCode::Right);
+    typed(&mut game, " b");
+    saved(&mut game, "Save 2 b");
+    // Backspace on the marked name empties it: no name, no save.
+    ask(&mut game);
+    press(&mut game, KeyCode::Backspace);
+    press(&mut game, KeyCode::Enter);
+    assert_eq!(field(&game, "menu"), "name", "it asks for a name: {}", game.status());
+    typed(&mut game, "x");
+    saved(&mut game, "x");
 }

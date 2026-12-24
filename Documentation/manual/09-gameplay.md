@@ -2104,7 +2104,7 @@ other maps. `shape=` lists it as `NAME>wolf:HP/MAX:SECONDSs`.
 ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up
 (gaining more keeps the higher number), healing doesn't give them back, and a long rest ends them. The
 hero keeps theirs between fights (saved with the game); the HUD shows them after the hit points
-(`20 / 31 +4`). A party member's or a foe's last only the fight.
+(`20 / 31 +4`). A party member keeps its own the same way, from map to map too; a foe's last only the fight.
 
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
 or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a

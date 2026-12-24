@@ -191,7 +191,11 @@ screens! {
     /// Its step *Your party*.
     PartyBuilder: Entry { open: |g| g.party_builder.is_some(), asked: Stopping(|g, f| g.update_party_builder(f.dt)), layer: Layer::Front, draw: |g| g.draw_party_builder(), keys: Keys::None, rules: &[] },
     /// The pause menu, the title screen, the defeat menu.
-    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| g.update_menu(f.can_pause)), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
+    Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| {
+            let open = g.update_menu(f.can_pause);
+            g.update_title_event(f.dt);
+            open
+        }), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
     /// A level-up's choices (it opens by itself, between fights and dialogs).
     LevelUp: Entry { open: |g| g.levelup.is_some(), asked: Stopping(|g, _| g.update_levelup()), layer: Layer::LevelUp, draw: |g| g.draw_levelup(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// *Heal whom?*

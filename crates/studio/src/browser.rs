@@ -297,7 +297,6 @@ impl Viewer<'_> {
         }
     }
 
-    /// A definition (or map) in the browser: its picture and name, opened by a click.
     /// The project's script files, in the Story group.
     fn browser_scripts(&mut self, ui: &mut egui::Ui, filter: &str) {
         let files: Vec<String> = self.ws.script_names().into_iter().map(|(n, _)| n).filter(|n| filter.is_empty() || n.to_lowercase().contains(filter)).collect();
@@ -335,6 +334,7 @@ impl Viewer<'_> {
         });
     }
 
+    /// A definition (or map) in the browser: its picture and name, opened by a click.
     fn browser_row(&mut self, ui: &mut egui::Ui, kind: RefKind, id: &str, name: &str) {
         let label = if name == id { id.to_string() } else { format!("{name}  ({id})") };
         let is = |key: &str| ui.ctx().data(|d| d.get_temp::<Option<(RefKind, String)>>(egui::Id::unique(key))).flatten().is_some_and(|(k, i)| k == kind && i == id);

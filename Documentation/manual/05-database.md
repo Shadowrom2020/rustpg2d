@@ -634,8 +634,9 @@ running in the Play tab too: each has its own look, fonts and language.
   line under it, and the script function it runs. In the pause menu, the menu closes and the
   function runs as from an event (dialogs included). On the title screen, the title stays: what the
   function does at once (variables, sounds, a toast) happens, and a dialog, a question, a number asked,
-  a picture or *Scroll text* it opens lies over the title and is read and answered there (after a dialog the function's next
-  action follows; after the others nothing more does). What takes time (a *Wait*, a cut-scene) isn't played on the title screen. The example's title screen has a custom *Credits* entry that runs
+  a picture or *Scroll text* it opens lies over the title and is read and answered there. When it is closed, and after a
+  *Wait*, the function's next action follows. Nobody walks on the title screen and no other map is entered: a move route that
+  is waited for, a cut-scene that needs one or a *Teleport* isn't played there, and nothing after it is. The example's title screen has a custom *Credits* entry that runs
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling
   with Up / Down or the wheel). It is translated like dialogs.

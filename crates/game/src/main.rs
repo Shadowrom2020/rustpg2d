@@ -128,6 +128,17 @@ fn preloaded(root: &std::path::Path) -> Option<Project> {
     PRELOADED.lock().unwrap_or_else(|e| e.into_inner()).take().filter(|(r, _)| r == root).map(|(_, p)| p)
 }
 
+/// What the window of the game in `root` is titled: the project's name. (Read through `sys`: an exported game's
+/// `project.ron` is in its `data.pack`.)
+fn window_title(root: &std::path::Path) -> String {
+    rustpg_engine::sys::read_to_string(&root.join("project.ron"))
+        .ok()
+        .and_then(|s| ron::from_str::<ProjectConfig>(&s).ok())
+        .map(|c| c.name)
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "R(ust)PG".to_owned())
+}
+
 fn window_conf() -> gfx::conf::Conf {
     // (`RUSTPG_PERF`: the loading report counts from here.)
     rustpg_engine::perf::start();
@@ -147,12 +158,7 @@ fn window_conf() -> gfx::conf::Conf {
     let root = root_arg().unwrap_or_else(|| default_root().0);
     // (A checkout's example_project has most of its files in the starter library; every other project is left alone.)
     rustpg_checkout::fill_opened(&root, "game");
-    let title = std::fs::read_to_string(root.join("project.ron"))
-        .ok()
-        .and_then(|s| ron::from_str::<ProjectConfig>(&s).ok())
-        .map(|c| c.name)
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| "R(ust)PG".to_owned());
+    let title = window_title(&root);
     // The window icon: the player character, else R(ust)PG's emblem. The project read here
     // is handed to `main` (it used to be loaded twice).
     // (A project of a version before 0.45.0 is refused in `game_main`, not read here.)
@@ -163,7 +169,7 @@ fn window_conf() -> gfx::conf::Conf {
     }
     begin_log(&root, project.as_ref().map_or(&title, |p| &p.config.name));
     let icon = project.as_ref().and_then(rustpg_engine::icon::hero_icon).unwrap_or_else(rustpg_engine::icon::emblem);
-    watch.step("load", "window_icon", "");
+    watch.step("load", "window_icon", &format!("title={title:?}"));
     if let Some(p) = project {
         *PRELOADED.lock().unwrap_or_else(|e| e.into_inner()) = Some((root.clone(), p));
     }
@@ -537,6 +543,26 @@ fn save_shot(path: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The window is titled with the game's name, also when its files are in a `data.pack` (an exported game: no `data` folder).
+    #[test]
+    fn a_packed_games_window_has_its_title() {
+        let dir = std::env::temp_dir().join(format!("rustpg-window-title-{}", std::process::id()));
+        let folder = dir.join("folder");
+        std::fs::create_dir_all(&folder).unwrap();
+        let config = ron::to_string(&ProjectConfig::new("Lantern Glen")).unwrap();
+        std::fs::write(folder.join("project.ron"), &config).unwrap();
+        assert_eq!(window_title(&folder), "Lantern Glen");
+        assert_eq!(window_title(&dir.join("nothing")), "R(ust)PG");
+        std::fs::write(folder.join("project.ron"), config.replace("Lantern Glen", " ")).unwrap();
+        assert_eq!(window_title(&folder), "R(ust)PG", "a game without a name");
+        let file = dir.join(rustpg_engine::pack::PACK_FILE);
+        std::fs::write(&file, rustpg_engine::pack::write(&[("project.ron".to_string(), config.into_bytes())]).unwrap()).unwrap();
+        let root = dir.join("data");
+        rustpg_engine::sys::mount_pack(root.clone(), rustpg_engine::pack::Pack::open(&file).unwrap());
+        assert!(!root.exists() && window_title(&root) == "Lantern Glen");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn a_press_waits_for_the_fade() {

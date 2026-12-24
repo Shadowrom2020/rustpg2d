@@ -35,9 +35,6 @@ impl Shell {
         }
     }
 
-    /// The timeline of the cut-scene tab in front: `time SECS`, `cue TRACK CUE` (picks one),
-    /// `add TRACK ACTION…` (a cue at the playhead, the action by its name), `play`. Returns
-    /// its `status` line ("" when no cut-scene's tab is in front).
     /// `graph …` with an events graph's tab in front (`GraphView::word`); prints its lines.
     pub fn graph_word(&mut self, args: &[String]) -> Vec<String> {
         let Some(Tab::Graph(map)) = self.in_front() else { return vec!["failed: no events graph is in front (map.graph)".into()] };
@@ -61,6 +58,9 @@ impl Shell {
         lines
     }
 
+    /// The timeline of the cut-scene tab in front: `time SECS`, `cue TRACK CUE` (picks one),
+    /// `add TRACK ACTION…` (a cue at the playhead, the action by its name), `play`. Returns
+    /// its `status` line ("" when no cut-scene's tab is in front).
     pub fn timeline_word(&mut self, args: &[String]) -> String {
         let Some(Tab::Def(RefKind::Cutscene, id)) = self.in_front() else { return String::new() };
         let Some(pos) = self.ws.project.db.cutscenes.iter().position(|d| d.id == id) else { return String::new() };

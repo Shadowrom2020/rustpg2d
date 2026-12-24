@@ -236,7 +236,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("slot.ron")).unwrap(), "save 19");
         let png = std::fs::read(dir.join("slot.png")).unwrap();
         assert_eq!(&png[1..4], b"PNG");
-        assert!(!dir.join("slot.ron.tmp").exists(), "nothing is left beside the file");
+        assert!(!dir.join(".slot.ron.writing").exists(), "nothing is left beside the file");
         assert!(w.finished().is_empty(), "nothing to say when all went well");
         let _ = std::fs::remove_dir_all(&dir);
     }

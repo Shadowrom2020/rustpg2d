@@ -13,6 +13,7 @@ Reference read when it is needed (the rules below stay here):
 | `Documentation/dev/editor-script.md` | Every word of the editor's script (`RUSTPG_STUDIO_SCRIPT`) and what its `status` prints (test `every_script_word_is_in_the_reference`) |
 | `Documentation/dev/workspace-map.md` | The crates and their modules: what lives where (test `the_workspace_map_names_real_files`) |
 | `Documentation/dev/game-autoplay.md` | The game's autoplay commands and `status` fields as sessions use them (the manual's `17-testing.md` is complete: test `autoplay_docs_are_complete`) |
+| `Documentation/dev/test-coverage.md` | The coverage map of the tests by names: which files each kind of test reaches and what nothing names (`scripts/coverage/map.py` makes its tables again) |
 | `Documentation/architecture.md` | How the pieces work together, decisions, known gaps |
 | `Documentation/manual/` | What creators and players see |
 

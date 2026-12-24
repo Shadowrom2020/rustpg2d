@@ -663,6 +663,8 @@ assets/starter_library/ the editor's starter asset library: a library folder (pr
 example_project/        the example game, plain project files (edit them through the editor / its
                         AI agent server, see *Example content*); its files that are the starter library's are not in
                         git here but on the list .gitignore, and are filled in (crates/checkout, `cargo xtask fill-example`)
+scripts/coverage/map.py the coverage map of the tests by names (which tests plausibly reach which file, what nothing names):
+                        `--write Documentation/dev/test-coverage.md` makes that document's tables again
 scripts/fill-example.sh  the filling for scripts that copy or read example_project: call it first
 scripts/fonts/build.py  the built-in fonts (engine/fonts/) and the starter's Noto Serif CJK (JP, SC, TC, KR)
                         from the official downloads: static instances, cut to the scripts and characters needed

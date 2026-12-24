@@ -496,7 +496,7 @@ impl Studio {
     /// The palettes: `palette TEXT…` (commands) and `goto TEXT…`; `pick N` = Enter on entry N.
     pub(crate) fn palette_words(&mut self, _ctx: &egui::Context, cmd: &[String]) {
         let arg = args(cmd);
-        let kind = if arg(0) == "palette" { shell::PaletteKind::Commands } else { shell::PaletteKind::Search };
+        let kind = if arg(0) == "palette" { crate::palette::PaletteKind::Commands } else { crate::palette::PaletteKind::Search };
         self.shell.open_palette(kind, &cmd[1..].join(" "));
         for (k, (label, detail, _)) in self.shell.palette_entries().iter().enumerate().take(8) {
             println!("[palette] {k} {label} | {detail}");

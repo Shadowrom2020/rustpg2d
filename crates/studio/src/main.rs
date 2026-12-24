@@ -22,12 +22,14 @@ mod agentspage;
 mod animshop;
 mod artpage;
 mod artshop;
+mod browser;
 mod buildtool;
 mod bulkbar;
 mod charshop;
 mod classfeatures;
 mod classlevels;
 mod cleanupwin;
+mod definitionpage;
 mod defwin;
 mod dialogpreview;
 mod dragref;
@@ -38,31 +40,42 @@ mod gallery;
 mod gamepages;
 mod graphview;
 mod helpview;
+mod historypage;
+mod homepage;
 mod iconblock;
 mod itemshop;
 mod keys;
+mod kindpage;
 mod labels;
 mod langpage;
 mod layout;
+mod layouts;
+mod leaving;
 mod librarypage;
 mod logpage;
 mod mapview;
+mod menus;
 mod modelshop;
 mod namespage;
 mod nav;
 mod nodesview;
+mod overview;
 mod packspage;
+mod pagewords;
+mod palette;
 mod pick;
 mod pictures;
 mod pixeledit;
 mod play;
 mod pluginspage;
 mod prefs;
+mod problemspage;
 mod propshop;
 mod publish;
 mod questshop;
 mod scene;
 mod scriptedit;
+mod settingspage;
 mod setupwin;
 mod sheet;
 mod shell;
@@ -331,7 +344,7 @@ impl eframe::App for Studio {
         // about first (the window stays until they are answered).
         if ctx.input(|i| i.viewport().close_requested()) && !self.shell.quit_now {
             if !self.shell.leaving_asks() {
-                self.shell.leave(shell::Leaving::Quit);
+                self.shell.leave(leaving::Leaving::Quit);
             }
             if !self.shell.quit_now {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);

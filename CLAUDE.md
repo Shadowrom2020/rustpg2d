@@ -42,8 +42,9 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `tests/every_command.rs` (`UNDONE`, `UNCHANGED` or `NOT_RUN`), or those tests fail. Started in the repository's root without `RUSTPG_REPO=0` it is in repository mode:
   `--headless example_project` edits the real example and `library_send` the real starter
   library (see *Example content*).
-- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: dock,
-  Project browser, command palette, Go to anything, Problems, History, Overview) and the game in
+- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: the window, its dock
+  and tabs; `menus.rs`, `palette.rs`, `leaving.rs`, `layouts.rs` are more of `impl Shell`; `browser.rs`, `overview.rs`, `homepage.rs`,
+  `problemspage.rs`, `historypage.rs`, `kindpage.rs`, `settingspage.rs`, `definitionpage.rs` are pages as `impl Viewer`) and the game in
   a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
   (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
@@ -272,8 +273,8 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
 3. **Wiring** in `crates/studio/src/shell.rs`: a field of `Pages` in its alphabetical place
    (`Viewer` borrows `Pages` whole: nothing else to add for it; `Shell` and `Viewer` keep only
    what belongs to the window and the editor), and the call where it is shown, as
-   `self.pages.<name>` (`Viewer::definition` for a definition's tab, `Viewer::settings` for a
-   settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
+   `self.pages.<name>` (`Viewer::definition` in `definitionpage.rs` for a definition's tab, `Viewer::settings` in
+   `settingspage.rs` for a settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
    the window goes through the `Ask` enum (handled in `Shell::ui`).
 4. **Script word**: `mod <name>;` in its alphabetical place in `crates/studio/src/main.rs`; in
    the page's own file `pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) ->

@@ -1,5 +1,7 @@
-//! The window: a menu bar made from the command list, panels and documents as tabs that can be
-//! arranged (egui_dock), the status bar, the command palette and *Go to anything*.
+//! The window: panels and documents as tabs that can be arranged (egui_dock), the status bar, commands run, the game started.
+//! `Shell` is its state, `Viewer` what its tabs draw with, `Ask` what they want from it. The rest of both is in files of its
+//! own: `menus.rs`, `palette.rs`, `leaving.rs`, `layouts.rs`, `pagewords.rs` (`impl Shell`); `browser.rs`, `overview.rs`, `homepage.rs`,
+//! `problemspage.rs`, `historypage.rs`, `kindpage.rs`, `settingspage.rs`, `definitionpage.rs` (`impl Viewer`).
 
 use std::path::PathBuf;
 

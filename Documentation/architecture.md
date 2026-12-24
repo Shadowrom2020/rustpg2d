@@ -2395,7 +2395,11 @@ process. File dialogs (`pick.rs`, rfd) run beside the window, which keeps drawin
 taken by a key in a later frame. The pages' and workshops' state is one struct, `Pages`
 (`Shell::pages`), which `Viewer` borrows whole; their script words are a table of their own
 (`words.rs`). Both are shaped so that two branches adding a page each don't meet (§8, *Where
-branches meet*).
+branches meet*). `shell.rs` keeps the window itself (`Shell`, `ui`, `run`, the tabs, `Ask`); the menu bar, the palette, leaving a
+project, the layouts and the older pages' words are `impl Shell` blocks in files of their own (`menus.rs`, `palette.rs`, `leaving.rs`,
+`layouts.rs`, `pagewords.rs`), and the Project browser, the Overview, the home screen, Problems, History, a kind's page, the settings' pages and a
+definition's tab are `impl Viewer` blocks in theirs (`browser.rs`, `overview.rs`, `homepage.rs`, `problemspage.rs`, `historypage.rs`,
+`kindpage.rs`, `settingspage.rs`, `definitionpage.rs`): they draw with nearly everything `Viewer` lends.
 
 **Maps in the editor.** A map's tab is a `MapView` (`mapview.rs`: its camera, tool and selection;
 two tabs of two maps each have their own); the map pressed on becomes the workspace's `doc`, the one
@@ -3316,7 +3320,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A10 | CI runs no test of the party | S | low | now |
 | A11 | Nineteen modal screens are a chain of early returns | M | medium | |
 | A12 | The play tests each load the whole example | M | medium | now |
-| A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | |
+| A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | now |
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
 | A16 | The other large files | M | low | |
@@ -3528,6 +3532,14 @@ sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are
 (`menus`, `menu_body`, `crumbs`), `palette.rs`, `leaving.rs` and `layouts.rs` as further `impl Shell` files; the tests with
 their pages. Left: the struct, `ui`, `run`, tabs and `Ask`, about 2,500 lines. *Risk:* low; the kept pictures `screen_*.png` and the UI
 tests cover these very pages.
+*Resolved (2026-12-24):* moves only, every line as it was: `shell.rs` went from 7,217 lines (6,144 without tests) to 3,421 (2,937).
+As `impl Viewer` blocks: `browser.rs` (422 lines), `overview.rs` (263), `homepage.rs` (302, with `Home`), `problemspage.rs` (259), `historypage.rs` (28),
+`kindpage.rs` (463), `settingspage.rs` (97) and `definitionpage.rs` (494: the definition's tab and those built on it, a cut-scene, a structure, a
+visual script, a world map). Not page structs: the larger ones draw with seven to ten of the things `Viewer` borrows and they call each other, so a
+struct would only take them all as arguments; none has state for `Pages`. As `impl Shell` blocks: `menus.rs` (445), `palette.rs` (145),
+`leaving.rs` (406), `layouts.rs` (226) and `pagewords.rs` (447: what the script's words of the older pages do). Eight files took their tests
+along. Left in `shell.rs` beside the struct, `ui`, `run`, tabs and `Ask`: the windows torn off, starting the game, the *New…* gallery's
+window, the Play, script and map tabs.
 
 **A14. About 1,900 lines of shader code are Rust strings.**
 *What:* WGSL in raw strings: `render/scene3d.rs` 845 lines, `render/water.rs` 511, `render/ground.rs` 389,

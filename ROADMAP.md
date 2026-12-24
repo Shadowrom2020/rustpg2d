@@ -424,7 +424,7 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   - The rogue shows three features of level 3 as "not played out" (Steady Aim, Fast Hands, Second-Story Work).
   - The editor's map view draws with the device's default graphics options.
 
-- [ ] Technical debt — `feature/tech-debt` (several branches: one per decided part)
+- [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
 
   **Goal.** Pay what the reviews found: the code easier to change, the same behaviour.
 

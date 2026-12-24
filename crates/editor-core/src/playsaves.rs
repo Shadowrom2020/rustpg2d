@@ -3,8 +3,8 @@
 //!
 //! The id is `ProjectConfig::id`: made when a project file is created or first opened, it lies in the file, so a file that
 //! was moved or renamed finds its saves. `belongs-to.ron` in the folder names the file it was last opened as: another file
-//! with the same id while that one is still there is a copy of it, which gets an id of its own and starts with a copy of
-//! the saves. (A project kept as a folder saves in its own `saves/` and has no id.)
+//! with the same id while that one is still there is a copy of it, which gets an id of its own and starts without
+//! saves (the original keeps its own). (A project kept as a folder saves in its own `saves/` and has no id.)
 //!
 //! What an editor of before 2026-12-24 left in the file or its working copy (`saves/`) is taken over when the project is opened.
 
@@ -107,10 +107,9 @@ pub(crate) fn settle(work: &Path, file: &Path, known: &str) -> Settled {
     let dir = base().join(&id);
     let saves = dir.join(SAVES);
     if let (Some(original), Some(had)) = (&original, &had) {
-        match take_over(&base().join(had).join(SAVES), &saves) {
-            Ok(t) if t.saves > 0 => said.push(format!("This is a copy of {}: its play-tests save in a folder of its own, {}, with a copy of {}", said_path(original), said_path(&saves), count_of(t.saves, "saved game"))),
-            Ok(_) => {}
-            Err(e) => said.push(format!("The saved games of {} could not be copied: {e:#}", said_path(original))),
+        // (Said when there are saves the creator may look for.)
+        if base().join(had).join(SAVES).is_dir() {
+            said.push(format!("This is a copy of {}, which keeps its saved games: play-tests of the copy save in a folder of its own, {}, empty so far", said_path(original), said_path(&saves)));
         }
     }
     if owner(&id).as_deref() != Some(file) {
@@ -287,10 +286,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// A copy beside its original is a project of its own: another id, the saves it had so far, and from then on each
-    /// its own.
+    /// A copy beside its original is a project of its own: another id and no saves; the original
+    /// keeps its own.
     #[test]
-    fn a_copy_gets_saves_of_its_own() {
+    fn a_copy_starts_without_saves_and_the_original_keeps_its_own() {
         let base = scratch("copy");
         let a = crate::files::create_project_file(&base.join("Glen")).unwrap();
         let ws = open(&a);
@@ -299,8 +298,8 @@ mod tests {
         let b = base.join("Glen 2.rpgproject");
         std::fs::copy(&a, &b).unwrap();
         let mut copy = open(&b);
-        assert!(copy.status.0.contains("a copy of") && copy.status.0.contains("1 saved game"), "{}", copy.status.0);
-        assert_eq!(saved(&copy, "quick").as_deref(), Some("before"));
+        assert!(copy.status.0.contains("a copy of") && copy.status.0.contains("empty so far"), "{}", copy.status.0);
+        assert!(!copy.play_saves().unwrap().exists(), "it starts empty");
         save(&copy, "quick", "the copy's");
         let (dir, id) = (copy.play_saves(), copy.project.config.id.clone());
         copy.finish_project_file();
@@ -310,7 +309,8 @@ mod tests {
         assert_ne!((ws.play_saves(), &ws.project.config.id), (dir.clone(), &id));
         assert_eq!((id_in(&a), id_in(&b)), (Some(ws.project.config.id.clone()), Some(id)));
         // Opened again it is no copy any more.
-        assert_eq!(open(&b).play_saves(), dir);
+        let again = open(&b);
+        assert_eq!((again.play_saves(), saved(&again, "quick").as_deref()), (dir, Some("the copy's")));
         let _ = std::fs::remove_dir_all(&base);
     }
 

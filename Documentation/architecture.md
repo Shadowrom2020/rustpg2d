@@ -2629,7 +2629,7 @@ by `project::set_saves_dir(root, …)` (a folder a project root, so several proj
 one process) and the runner by `--saves DIR`. The id is `ProjectConfig::id`, written into
 `project.ron` when the file is made or first opened, so a moved or renamed file finds its saves;
 the folder's `belongs-to.ron` names the file it was opened as, and a second file with the id while
-that one is still there is a copy: it gets a new id and a copy of the saves. A `saves/` found in the working copy
+that one is still there is a copy: it gets a new id and starts without saves. A `saves/` found in the working copy
 (files of before 2026-12-24) is copied there, nothing overwritten (`quick (2)`), and then removed.
 Closing a project and quitting write it at once
 (`Workspace::finish_project_file`, also from eframe's `on_exit`). Project folders are converted on

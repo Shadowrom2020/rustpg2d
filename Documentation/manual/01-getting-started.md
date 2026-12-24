@@ -108,7 +108,8 @@ project opens.
 The games you save while playing the project in the editor are not in the file: they lie in a folder of the project's own
 (since 0.45; [Play-testing](02-the-editor.md#play-testing) says where), so a project you hand on holds none of them. The project
 finds them again after its file was moved or renamed. A copy of the file opened while the first one is still
-there is a project of its own: it starts with a copy of the saves, and from then on each has its own. On another computer
+there is a project of its own: it starts without saves, and the first one keeps its own (so too with a file
+*(changed 1)*, below). On another computer
 a project starts without saves. Saves an earlier 0.45 kept in the file are moved into that folder when it is opened, and
 the status bar says so.
 

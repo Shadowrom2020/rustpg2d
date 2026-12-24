@@ -115,10 +115,12 @@ fn read_manifest(path: &Path) -> Result<PackManifest> {
 }
 
 fn is_starter(m: &PackManifest) -> Result<()> {
+    // (An older one first: it says so, whatever its id was.)
+    m.fits()?;
     if m.id != packs::STARTER_ID {
         bail!("{} is no starter library (it is the pack {})", m.title, m.id);
     }
-    m.fits()
+    Ok(())
 }
 
 /// A development build's version of its source folder.

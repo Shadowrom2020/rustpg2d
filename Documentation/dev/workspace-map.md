@@ -147,7 +147,8 @@ crates/engine/src/      library: everything shared by game and editor
                         StatBlock.alignment
   gods.rs               GodDef (defs/gods.ron: a project's own gods, a pantheon = the name they share), `in_order`;
                         runtime/faith.rs (*Set alignment* / *Set god*, `must_have_god`, autoplay `alignment` / `god`,
-                        the status fields `alignment=` and `god=`); the creator's Page::Beliefs in runtime/creator.rs,
+                        the status fields `alignment=` and `god=`); the creator's Page::Beliefs in runtime/creator/ (0.45, A16, until then one file: mod.rs = Creator, Page, Row, update_creator, start_created;
+                        creator/pages.rs = what a page offers; creator/rules.rs = scores, increases, picks, kit; creator/draw.rs = layout and look),
                         the level-up's god row in runtime/levelup.rs; crates/engine/tests/play/faith.rs plays them
   achievements.rs       AchievementDef (defs/achievements.ron), Progress = the player's unlocks
                         (achievements.ron next to settings.ron, not in save games)

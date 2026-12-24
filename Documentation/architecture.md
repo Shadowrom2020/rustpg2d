@@ -365,7 +365,7 @@ increase the creator places as `choices["background-abilities"]`, an Origin feat
 picks, gold instead of the equipment); a feat's `spells` (`feats::spell_effects`) become class actions with a
 long-rest resource each, cast through `ActEffect::Spell` with the feat's ability (`Game::cast_ability`); both
 are written from the SRD 5.2.1 document since 0.42 (the import that read the SRD 5.1's data from
-5e-database was removed then); the creator (`runtime/creator.rs`) has one page for the background and the scores
+5e-database was removed then); the creator (`runtime/creator/`) has one page for the background and the scores
 (since 0.42: the increase shows beside each score as it is placed, `Page::Background`, its left column
 `origin_left`; a placement or a point that would pass 20 is refused, `passes_20`), with the race's choices and
 expertise on it; darkvision lifts the ambient light (`render::lighting::darkvision`). `RefKind::Skill` is no definition: it names a proficiency. A project of 0.27 (a skill tree) is refused with every other file before 0.41.0.

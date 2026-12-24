@@ -33,7 +33,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/carryroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"carryroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"carryroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -217,28 +217,26 @@ fn each_member_carries_for_themselves() {
     assert_eq!(load(&game, "lin"), "0/150");
 }
 
-/// A save written before a member's things stood in its own record (0.45: until then in `npc_items`, by the map and uid it
-/// is placed at; never changed, nowhere) loads with every item where it was, and the next save has the new place alone. Who
-/// leaves keeps what it carries, and brings it along again.
+/// A member's things are saved in its own record alone, stack by stack. Who leaves keeps what it carries, and brings it
+/// along again.
 #[test]
-fn an_older_saves_members_keep_their_things() {
-    if !crate::common::start("party_carry::an_older_saves_members_keep_their_things", 640, 360, 1.0 / 20.0) {
+fn a_members_things_stay_its_own() {
+    if !crate::common::start("party_carry::a_members_things_stay_its_own", 640, 360, 1.0 / 20.0) {
         return;
     }
-    use rustpg_engine::inventory::{Inventory, ItemStack};
+    use rustpg_engine::inventory::ItemStack;
     use rustpg_engine::state::{Equipment, NpcItems};
-    let tmp = Scratch::new("party_carry_old");
+    let tmp = Scratch::new("party_carry_own");
     let mut game = room(&tmp);
-    // Kit: a backpack and arrows worn, a wand with two charges used, more anvils than one stack holds; Lin: nothing saved.
+    // Kit: a backpack and arrows worn, a wand with two charges used, more anvils than one stack holds.
     let stack = |item: &str, count: u32, spent: u32| ItemStack { spent, ..ItemStack::new(item, count) };
     let worn = Equipment { back: Some(stack("small_backpack", 1, 0)), ammo: Some(stack("arrows", 7, 0)), ..Default::default() };
     let carried = vec![stack("anvil", 12, 0), stack("wand-of-magic-missiles", 1, 2)];
-    for c in game.world.companions.iter_mut() {
-        (c.sheet.inventory, c.sheet.equipment) = (Inventory::new(0), Equipment::default());
-    }
-    let kit = game.world.companions.iter().find(|c| c.name == "kit").map(|c| (c.map.clone(), c.uid)).unwrap();
-    game.world.npc_items.entry(kit.0.clone()).or_default().insert(kit.1, NpcItems { equipment: worn.clone(), inventory: carried.clone() });
-    game.save_game("older").expect("saved");
+    let packed = NpcItems { equipment: worn.clone(), inventory: carried.clone() }.packed(&game.project);
+    let c = game.world.companions.iter_mut().find(|c| c.name == "kit").unwrap();
+    (c.sheet.equipment, c.sheet.inventory) = packed;
+    let kit = (c.map.clone(), c.uid);
+    game.save_game("own").expect("saved");
     let again = |game: &mut Game, name: &str| {
         game.load_game(name).expect("the save loads");
         frames(game, 2);
@@ -253,12 +251,9 @@ fn an_older_saves_members_keep_their_things() {
         assert_eq!(bag, [("anvil".into(), 2, 0), ("anvil".into(), 5, 0), ("anvil".into(), 5, 0), ("wand-of-magic-missiles".into(), 1, 2)], "what she carries, in stacks");
         assert!(!game.world.npc_items.get(&kit.0).is_some_and(|m| m.contains_key(&kit.1)), "nowhere twice");
     };
-    again(&mut game, "older");
+    again(&mut game, "own");
     has(&game);
     assert_eq!(field(&game, "memberbags"), "kit:4/30+small_backpack,lin:0/24,max:0/24", "{}", game.status());
-    game.save_game("newer").expect("saved");
-    again(&mut game, "newer");
-    has(&game);
     // She leaves with her things, and is back with them.
     game.console_command(r#"leave_party("kit")"#);
     assert!(until(&mut game, 30, |g| g.world.companions.len() == 2), "she left: {}", game.status());

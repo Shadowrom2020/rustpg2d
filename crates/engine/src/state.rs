@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-use crate::character::{read_flat, write_flat, CharacterState};
+use crate::character::CharacterState;
 use crate::entity::Facing;
 use crate::defs::EquipSlot;
 use crate::inventory::{Inventory, ItemStack};
@@ -196,10 +196,10 @@ pub struct PatrolState {
     pub route: Option<crate::entity::PatrolRoute>,
 }
 
-/// The save game layout this version writes (`WorldState::version`): 3 since 0.41.0. A save of
+/// The save game layout this version writes (`WorldState::version`): 4 since 0.45.0. A save of
 /// an older layout (or none) is refused with `project::MADE_BEFORE_045`; every field a save of
 /// this layout lacks has a default.
-pub const SAVE_VERSION: u32 = 3;
+pub const SAVE_VERSION: u32 = 4;
 
 /// What a roll rolled again by Heroic Inspiration says beside its label in the roll log ("Athletics (heroic inspiration)").
 pub const HEROIC_REROLL: &str = "heroic inspiration";
@@ -246,16 +246,13 @@ pub struct HeroShape {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(remote = "Self")]
 pub struct WorldState {
-    /// What the hero has as every member of the party does: class, level, experience, slots, conditions… (0.45). In the
-    /// save its fields stand among these ([`crate::character`]).
-    #[serde(skip)]
-    pub hero: CharacterState,
-    /// [`SAVE_VERSION`] of the program that wrote the save (0: none written, a save of before
-    /// 0.12); written as the current one.
+    /// [`SAVE_VERSION`] of the program that wrote the save (0: none written); written as the current one.
     #[serde(default, serialize_with = "save_version")]
     pub version: u32,
+    /// What the hero has as every member of the party does: class, level, experience, slots, conditions… (0.45).
+    #[serde(default)]
+    pub hero: CharacterState,
     pub flags: BTreeSet<String>,
     pub vars: BTreeMap<String, i64>,
     /// map name -> entity uid -> state
@@ -595,19 +592,6 @@ pub struct WorldState {
     pub npc_spells: BTreeMap<String, Vec<String>>,
 }
 
-impl Serialize for WorldState {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        WorldState::serialize(self, write_flat(s, &self.hero))
-    }
-}
-
-impl<'de> Deserialize<'de> for WorldState {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (w, hero) = read_flat(d, |r| WorldState::deserialize(r))?;
-        Ok(WorldState { hero, ..w })
-    }
-}
-
 /// The party member who leads, as the checks made for the party need it (`WorldState::leading`).
 #[derive(Clone, Debug, Default)]
 pub struct Leading {
@@ -623,11 +607,9 @@ pub struct Leading {
 /// come from where it is placed (`map`, `uid`); dismissed, it goes back there.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(remote = "Self")]
 pub struct Companion {
-    /// What it has as the hero does: class, level, experience, slots, conditions… (0.45). In the save its fields stand
-    /// among these ([`crate::character`]).
-    #[serde(skip)]
+    /// What it has as the hero does: class, level, experience, slots, conditions, its things… (0.45).
+    #[serde(default)]
     pub sheet: CharacterState,
     pub map: String,
     pub uid: u32,
@@ -657,22 +639,8 @@ pub struct Companion {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub inspiration: bool,
     /// Its own number (0.45), given as it joins and to nobody else after it: the game knows it by it on every map, in the
-    /// party and brought back from the dead. None: not given yet (a save from before; [`WorldState::number_members`]).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub number: Option<u32>,
-}
-
-impl Serialize for Companion {
-    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        Companion::serialize(self, write_flat(s, &self.sheet))
-    }
-}
-
-impl<'de> Deserialize<'de> for Companion {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let (c, sheet) = read_flat(d, |r| Companion::deserialize(r))?;
-        Ok(Companion { sheet, ..c })
-    }
+    /// party and brought back from the dead ([`WorldState::add_member`]).
+    pub number: u32,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -1404,21 +1372,10 @@ impl WorldState {
         format!("{map}:{uid}")
     }
 
-    /// Gives the members (the dead ones too) who have none yet a number of their own, one no member had before
-    /// ([`Companion::number`]).
-    pub fn number_members(&mut self) {
-        let all = self.companions.iter_mut().chain(self.dead.iter_mut().map(|d| &mut d.member));
-        let mut without = Vec::new();
-        for c in all {
-            match c.number {
-                Some(n) => self.next_member = self.next_member.max(n + 1),
-                None => without.push(c),
-            }
-        }
-        for c in without {
-            c.number = Some(self.next_member);
-            self.next_member += 1;
-        }
+    /// Takes `member` into the party, with a number of its own that no member had before ([`Companion::number`]).
+    pub fn add_member(&mut self, member: Companion) {
+        self.companions.push(Companion { number: self.next_member, ..member });
+        self.next_member += 1;
     }
 
     /// The name of the one who leads, as scripts address it: "player" for the hero, else the member's.
@@ -1877,7 +1834,7 @@ impl WorldState {
     pub fn to_ron(&self) -> anyhow::Result<String> {
         crate::project::ron_text(self)
     }
-    /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.41.0) is
+    /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.45.0) is
     /// refused with `project::MADE_BEFORE_045`.
     pub fn from_ron(s: &str) -> anyhow::Result<Self> {
         /// The one field that says which layout it is (the rest is not read: an old save may not fit).
@@ -1933,8 +1890,8 @@ mod tests {
         let text = w.to_ron().unwrap();
         assert!(text.contains(&format!("version: {SAVE_VERSION}")));
         assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
-        // Without the layout's number, or with an older one: a save of before 0.41.0, refused.
-        for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,")] {
+        // Without the layout's number, or with an older one: a save of before 0.45.0, refused.
+        for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,"), s.replace(&format!("version: {SAVE_VERSION},"), "version: 3,")] {
             assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         }
     }
@@ -2097,7 +2054,7 @@ mod tests {
         // Saved and loaded with its time; a pile of an older save has none (it stays).
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
         assert_eq!(back.dropped["forest"].last().unwrap().loot_at, Some(0.0));
-        let old: WorldState = ron::from_str("(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"forest\", player_pos: (0.0, 0.0), player_facing: Down, dropped: {\"forest\": [(uid: 1610612736, item: \"coin\", count: 1, x: 0.0, y: 0.0)]})").unwrap();
+        let old: WorldState = ron::from_str("(flags: [], vars: {}, entities: {}, fired: [], current_map: \"forest\", player_pos: (0.0, 0.0), player_facing: Down, dropped: {\"forest\": [(uid: 1610612736, item: \"coin\", count: 1, x: 0.0, y: 0.0)]})").unwrap();
         assert_eq!(old.dropped["forest"][0].loot_at, None);
         assert!(old.corpses.is_empty());
     }
@@ -2151,7 +2108,7 @@ mod tests {
         assert_eq!(w.take_item("sword", 2), 2);
         assert!(w.hero.equipment.weapon.is_none() && w.hero.inventory.is_empty());
         // A save without `equipment` loads with nothing equipped.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, hero: (inventory: (slots: [Some((item: "bow", count: 1))])), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
         assert!(old.hero.equipment.weapon.is_none() && old.hero.inventory.count("bow") == 1);
         // Saves without experience and levels start at level 1 without XP.
         assert_eq!((old.hero.xp, old.player_level()), (0, 1));
@@ -2169,7 +2126,7 @@ mod tests {
     #[test]
     fn classes_have_their_levels() {
         // A save with one class: every level is the class's.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, level: 4, class: Some((class: "fighter")), levelups: [(who: "player", level: 4)])"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, hero: (level: 4, class: Some((class: "fighter"))), levelups: [(who: "player", level: 4)])"#).unwrap();
         assert_eq!(old.class_levels().iter().map(|(c, l)| (c.class.as_str(), *l)).collect::<Vec<_>>(), vec![("fighter", 4)]);
         assert!(old.hero.more_classes.is_empty() && old.levelups[0].class.is_empty());
         // Classes taken later have their own levels; the first has the rest.
@@ -2184,7 +2141,7 @@ mod tests {
     #[test]
     fn weather_overrides_are_saved() {
         use crate::map::{Weather, WeatherKind};
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
         assert!(old.weather.is_empty(), "saves from before weather load");
         let mut w = WorldState::default();
         w.weather.insert("forest".into(), Weather::new(WeatherKind::Rain, 0.8));
@@ -2274,21 +2231,19 @@ mod tests {
         assert!(!ron::to_string(&old).unwrap().contains("schedule_off"), "only written when stopped");
     }
 
-    /// Members get numbers nobody had before: those of a save without them in their order, the dead ones too, one who
-    /// joins after another left a new one.
+    /// Members get numbers nobody had before: in the order they join, one who joins after another left or died a new one.
     #[test]
     fn members_are_numbered_once() {
         let member = |uid: u32| Companion { map: "village".into(), uid, ..Default::default() };
-        let mut w = WorldState { companions: vec![member(1), member(2)], ..Default::default() };
-        w.dead.push(DeadMember { member: member(3), ..Default::default() });
-        w.number_members();
-        assert_eq!(w.companions.iter().map(|c| c.number).collect::<Vec<_>>(), [Some(0), Some(1)]);
-        assert_eq!((w.dead[0].member.number, w.next_member), (Some(2), 3));
+        let mut w = WorldState::default();
+        (1..=3).for_each(|uid| w.add_member(member(uid)));
+        assert_eq!((w.companions.iter().map(|c| c.number).collect::<Vec<_>>(), w.next_member), (vec![0, 1, 2], 3));
+        let dead = w.companions.remove(2);
+        w.dead.push(DeadMember { member: dead, ..Default::default() });
         w.companions.remove(1);
-        w.companions.push(member(2));
+        w.add_member(member(2));
         w.companions[1].sheet.concentration = Some(("bless@1342177283".into(), 30.0));
-        w.number_members();
-        assert_eq!((w.companions[0].number, w.companions[1].number, w.next_member), (Some(0), Some(3), 4));
+        assert_eq!((w.companions[0].number, w.companions[1].number, w.next_member), (0, 3, 4));
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.companions, back.next_member), (w.companions, 4));
     }
@@ -2305,7 +2260,7 @@ mod tests {
         assert_eq!(back.companions, w.companions);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));
         // Companions saved before they could be knocked down are on their feet.
-        let c: Companion = ron::from_str(r#"(map: "village", uid: 22, name: "guard", hp: Some(5))"#).unwrap();
+        let c: Companion = ron::from_str(r#"(map: "village", uid: 22, name: "guard", hp: Some(5), number: 0)"#).unwrap();
         assert_eq!(c.down, None);
         let mut down = c.clone();
         down.down = Some([272.0, 590.0]);

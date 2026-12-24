@@ -52,7 +52,7 @@ fn standing_up_a_goblin_s_blade_and_names_in_fights() {
     m.entities.push(EntityInstance::new(uid, EntityKind::Character, "goblin_test", 30.0 * 32.0 + 16.0, 24.0 * 32.0 + 31.0));
     rustpg_engine::map::io::save(&m, &root.join("maps/loose.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let save_at = |x: f32, y: f32| format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"loose\", player_pos: ({:.1}, {:.1}), player_facing: Right, day: 1, hour: 12.0)", x * 32.0 + 16.0, y * 32.0 + 16.0);
+    let save_at = |x: f32, y: f32| format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"loose\", player_pos: ({:.1}, {:.1}), player_facing: Right, day: 1, hour: 12.0)", x * 32.0 + 16.0, y * 32.0 + 16.0);
     std::fs::write(root.join("saves/wolf.ron"), save_at(3.0, 6.0)).unwrap();
     std::fs::write(root.join("saves/goblin.ron"), save_at(29.0, 24.0)).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
@@ -187,7 +187,7 @@ fn a_bystander_saved_in_a_chasm_stands_on_its_rim() {
     // A save from before the mend: the bystander at the bottom of the chasm (8,3), fallen from the rim (7,3).
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = format!(
-        "(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{\"rimroom\": {{{uid}: (active: true, x: {:.1}, y: {:.1}, facing: Down, in_chasm: Some((7, 3)))}}}}, fired: [], current_map: \"rimroom\", player_pos: (80.0, 112.0), player_facing: Right, day: 1, hour: 12.0)",
+        "(version: 4, flags: [], vars: {{}}, entities: {{\"rimroom\": {{{uid}: (active: true, x: {:.1}, y: {:.1}, facing: Down, in_chasm: Some((7, 3)))}}}}, fired: [], current_map: \"rimroom\", player_pos: (80.0, 112.0), player_facing: Right, day: 1, hour: 12.0)",
         8.0 * 32.0 + 16.0,
         3.0 * 32.0 + 31.0
     );

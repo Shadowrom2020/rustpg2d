@@ -1,85 +1,131 @@
 (
-    version: 3,
+    version: 4,
+    hero: (
+        inventory: (
+            slots: [
+                Some((
+                    item: "spear",
+                    count: 1,
+                )),
+                Some((
+                    item: "bow",
+                    count: 1,
+                )),
+                Some((
+                    item: "arrows",
+                    count: 20,
+                )),
+                Some((
+                    item: "dice-set",
+                    count: 1,
+                )),
+                Some((
+                    item: "healers-kit",
+                    count: 1,
+                )),
+                Some((
+                    item: "quiver",
+                    count: 1,
+                )),
+                Some((
+                    item: "clothes-travelers",
+                    count: 1,
+                )),
+                Some((
+                    item: "lantern",
+                    count: 1,
+                )),
+                Some((
+                    item: "dungeoneers-pack",
+                    count: 1,
+                )),
+                Some((
+                    item: "potion",
+                    count: 3,
+                )),
+                Some((
+                    item: "apple",
+                    count: 4,
+                )),
+                Some((
+                    item: "bread",
+                    count: 2,
+                )),
+                Some((
+                    item: "torch",
+                    count: 1,
+                )),
+                Some((
+                    item: "antidote",
+                    count: 2,
+                )),
+                Some((
+                    item: "fishing_rod",
+                    count: 1,
+                )),
+                Some((
+                    item: "bandage",
+                    count: 3,
+                )),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        ),
+        equipment: (
+            clothing: Some((
+                item: "tunic_blue",
+                count: 1,
+            )),
+            head: None,
+            body: Some((
+                item: "chainmail",
+                count: 1,
+            )),
+            weapon: Some((
+                item: "iron_sword",
+                count: 1,
+            )),
+            offhand: Some((
+                item: "wooden_shield",
+                count: 1,
+            )),
+        ),
+        class: Some((
+            class: "fighter",
+            subclass: "champion",
+            picks: {
+                "fighter-fighting-style": [
+                    "feat:archery",
+                ],
+            },
+        )),
+        levelled_class: "fighter",
+        xp: 900,
+        level: 3,
+        hp_rolls: [
+            6,
+            6,
+        ],
+        survival: (
+            food: 0.0,
+            water: 0.0,
+            unfed: 0.0,
+            day: Some(0),
+            march: 0.0,
+            march_saves: 0,
+            fed_before: false,
+        ),
+    ),
     flags: [
         "calendar_on",
     ],
     vars: {},
-    inventory: (
-        slots: [
-            Some((
-                item: "spear",
-                count: 1,
-            )),
-            Some((
-                item: "bow",
-                count: 1,
-            )),
-            Some((
-                item: "arrows",
-                count: 20,
-            )),
-            Some((
-                item: "dice-set",
-                count: 1,
-            )),
-            Some((
-                item: "healers-kit",
-                count: 1,
-            )),
-            Some((
-                item: "quiver",
-                count: 1,
-            )),
-            Some((
-                item: "clothes-travelers",
-                count: 1,
-            )),
-            Some((
-                item: "lantern",
-                count: 1,
-            )),
-            Some((
-                item: "dungeoneers-pack",
-                count: 1,
-            )),
-            Some((
-                item: "potion",
-                count: 3,
-            )),
-            Some((
-                item: "apple",
-                count: 4,
-            )),
-            Some((
-                item: "bread",
-                count: 2,
-            )),
-            Some((
-                item: "torch",
-                count: 1,
-            )),
-            Some((
-                item: "antidote",
-                count: 2,
-            )),
-            Some((
-                item: "fishing_rod",
-                count: 1,
-            )),
-            Some((
-                item: "bandage",
-                count: 3,
-            )),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ],
-    ),
     entities: {
         "village": {
             121: (
@@ -108,25 +154,6 @@
     player_pos: (176.0, 991.0),
     player_facing: Right,
     player_hp: Some(28),
-    equipment: (
-        clothing: Some((
-            item: "tunic_blue",
-            count: 1,
-        )),
-        head: None,
-        body: Some((
-            item: "chainmail",
-            count: 1,
-        )),
-        weapon: Some((
-            item: "iron_sword",
-            count: 1,
-        )),
-        offhand: Some((
-            item: "wooden_shield",
-            count: 1,
-        )),
-    ),
     saved_at: 1797444770,
     play_time: 34.11673326417804,
     hour: 8.076135,
@@ -199,22 +226,6 @@
         model: "hero",
     )),
     dressed: true,
-    xp: 900,
-    level: 3,
-    hp_rolls: [
-        6,
-        6,
-    ],
-    class: Some((
-        class: "fighter",
-        subclass: "champion",
-        picks: {
-            "fighter-fighting-style": [
-                "feat:archery",
-            ],
-        },
-    )),
-    levelled_class: "fighter",
     feats: [
         (
             id: "savage-attacker",
@@ -225,15 +236,6 @@
     ],
     prepare_swaps: 99,
     last_dawn: Some(0),
-    survival: (
-        food: 0.0,
-        water: 0.0,
-        unfed: 0.0,
-        day: Some(0),
-        march: 0.0,
-        march_saves: 0,
-        fed_before: false,
-    ),
     money: 3050,
     dialog_log: [
         (

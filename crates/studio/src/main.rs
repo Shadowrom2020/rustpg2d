@@ -56,6 +56,7 @@ mod nav;
 mod nodesview;
 mod overview;
 mod packspage;
+mod palette;
 mod pick;
 mod pictures;
 mod pixeledit;

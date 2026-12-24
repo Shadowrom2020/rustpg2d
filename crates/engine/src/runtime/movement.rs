@@ -229,8 +229,8 @@ impl Game {
     fn land_at(&mut self, pos: Vec2) {
         self.player_mut().pos = self.free_spot(self.player(), pos, super::Mover::HERO);
         self.player_mut().move_target = None;
-        self.order = None;
-        self.zones_inside = self.zones_at(self.player().pos);
+        self.mouse.order = None;
+        self.events.zones_inside = self.zones_at(self.player().pos);
         self.place_companions();
     }
 

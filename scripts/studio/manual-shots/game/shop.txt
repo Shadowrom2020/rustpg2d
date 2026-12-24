@@ -1,9 +1,9 @@
 # Tilda's shop window with her wares and the player's items (her greeting and quest first)
 #args --no-title
 #save fighter.ron
-#set current_map "shop"
-#set player_pos (208.0, 272.0)
-#set hour 10.25
+#set place.map "shop"
+#set place.pos (208.0, 272.0)
+#set clock.hour 10.25
 wait 1
 press f9
 wait 3

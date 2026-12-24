@@ -3,7 +3,7 @@
 //! Each faction has an id and a name; an attitude table says how two factions treat each other
 //! (hostile, neutral — the default — or friendly; a faction is friendly to itself). Characters
 //! belong to their own *Faction* or else their race's. Characters of hostile factions fight each
-//! other. The player has a standing with every faction (`WorldState::standing`), starting from the
+//! other. The player has a standing with every faction (`WorldState.story.standing`), starting from the
 //! attitude between the player's faction (their race's, else the player character's) and that
 //! faction; a faction whose standing is at [`HOSTILE_AT`] or below is hostile to the player.
 //! *Hostile* on a character makes it attack the player unless the player is a friend of its faction

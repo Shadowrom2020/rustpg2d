@@ -169,7 +169,7 @@ impl Game {
         let Some((d, _)) = self.npc_doors_for(i).into_iter().find(|(_, tiles)| tiles.contains(&tile)) else { return };
         let relock = self.active_lock(d).is_some();
         if relock {
-            self.loaded.entities[d].unlocked = true;
+            self.loaded.entities[d].prop.unlocked = true;
         }
         self.set_prop_state(d, OPEN);
         let (uid, at) = (self.loaded.entities[d].uid, self.loaded.entities[d].body.pos);

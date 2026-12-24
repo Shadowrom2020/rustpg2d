@@ -10,6 +10,34 @@ use super::Game;
 use crate::classes::{CasterKind, ClassDef, Spellcasting};
 use crate::skills::SpellDef;
 
+/// What holds while one spell, attack or saving throw is being resolved: set just before, taken back just after.
+#[derive(Default)]
+pub(super) struct Resolving {
+    /// A spell being cast from an item (its DC; charges spent when cast).
+    pub(super) item: Option<super::magic_items::ItemCast>,
+    /// The spellcasting ability of the spell being cast by a race's trait or a feat (Magic
+    /// Initiate): it counts instead of the class's while the spell resolves.
+    pub(super) ability: std::cell::Cell<Option<crate::srd::Ability>>,
+    /// The mode chosen for the next spell cast (`SpellPart::Mode`: the Cast window's or the action bar's
+    /// choice, autoplay's `mode`); back to the first once it is cast.
+    pub(super) mode: usize,
+    /// A smite spell's rest after its hit (`smite_spell_rest`): its damage came with the hit, its parts don't
+    /// deal it again (a `Repeat`'s burning still reads it).
+    pub(super) smite_rest: bool,
+    /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
+    pub(super) action_dc: Option<i32>,
+    /// The condition a saving throw being rolled is against (Brave, Fey Ancestry) and whether it
+    /// is against magic (Gnome Cunning).
+    pub(super) save_against: Option<crate::srd::Condition>,
+    pub(super) magic_save: bool,
+    /// A saving throw against poison is being rolled (`poisons.rs`: its advantages count).
+    pub(super) poison_save: bool,
+    /// An opportunity attack is being made (Escape the Horde).
+    pub(super) opportunity: bool,
+    /// A disease's fit is hurting the hero (`diseases.rs`: no fit of the fit).
+    pub(super) disease_fit: bool,
+}
+
 /// The SRD's component pouch and spellcasting foci (arcane, holy symbols, druidic): one in the
 /// bag lets a caster cast spells with material components.
 use crate::srd::equipment::FOCUS;
@@ -133,7 +161,7 @@ impl Game {
     /// `who`'s own ability scores (the hero's; a party member's as its levels raised them), also in a beast's shape.
     pub(super) fn caster_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who.npc() {
-            None => self.world.abilities,
+            None => self.world.person.abilities,
             Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
         }
     }
@@ -141,7 +169,7 @@ impl Game {
     /// The spellcasting ability's modifier (0 without spellcasting).
     pub(super) fn spell_mod(&self, who: Who) -> i32 {
         // (A spell of a race's trait or a feat, cast with its own ability.)
-        if let Some(a) = self.cast_ability.get() {
+        if let Some(a) = self.resolving.ability.get() {
             return self.caster_abilities(who).modifier(a);
         }
         if let Some(sc) = self.monster_casting(who) {
@@ -158,7 +186,7 @@ impl Game {
     /// (A spell cast from an item with its own DC: that one.)
     pub(super) fn spell_dc(&self, who: Who) -> i32 {
         // (A monster's save action: its own DC.)
-        if let Some(dc) = self.action_dc {
+        if let Some(dc) = self.resolving.action_dc {
             return dc;
         }
         if let Some(dc) = self.item_dc() {
@@ -299,7 +327,7 @@ impl Game {
     /// The saved entry of party member `uid`.
     pub(super) fn member_save_index(&self, uid: u32) -> Option<usize> {
         let l = self.loaded.entities.iter().find(|e| e.uid == uid)?.companion.as_ref()?;
-        self.world.companions.iter().position(|c| c.uid == l.uid && c.map == l.map)
+        self.world.party.members.iter().position(|c| c.uid == l.uid && c.map == l.map)
     }
 
     // ----------------------------------------------------------------------- spells
@@ -596,7 +624,7 @@ impl Game {
         if ids.is_empty() {
             return;
         }
-        let name = self.world.companions[k].name.clone();
+        let name = self.world.party.members[k].name.clone();
         let max = self.max_spell_level(who);
         let cap = self.prepare_max(who);
         let mut known: Vec<String> = Vec::new();
@@ -629,7 +657,7 @@ impl Game {
             }
         }
         self.add_known(who, &known);
-        self.world.companions[k].sheet.prepared = prepared;
+        self.world.party.members[k].sheet.prepared = prepared;
     }
 
     /// What a caster can cast now, with the slot levels it can use: cantrips (slot 0), its
@@ -766,7 +794,7 @@ impl Game {
     /// Everyone who concentrates on a spell, the hero first.
     pub(super) fn concentrating(&self) -> Vec<Who> {
         let hero = self.world.hero.concentration.as_ref().map(|_| Who::HERO);
-        let members = self.world.companions.iter().filter(|c| c.sheet.concentration.is_some()).map(super::companions::member_uid);
+        let members = self.world.party.members.iter().filter(|c| c.sheet.concentration.is_some()).map(super::companions::member_uid);
         hero.into_iter().chain(members.chain(self.skills.npc_concentration.keys().copied()).map(Who::of)).collect()
     }
 
@@ -881,7 +909,7 @@ impl Game {
     /// instead and its spellcasting ability used.
     pub(super) fn cast_outside(&mut self, who: Who, id: &str, slot: Option<u32>, free: bool, act: Option<&crate::classes::ClassAct>, target: Who) -> Result<(), &'static str> {
         // (In the mode chosen for it, `SpellPart::Mode`.)
-        let d = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)).ok_or("No such spell")?;
+        let d = self.project.db.spell(id).map(|d| d.in_mode(self.resolving.mode)).ok_or("No such spell")?;
         if self.fight.is_some() {
             return Err("In a fight: use the action bar");
         }
@@ -912,11 +940,11 @@ impl Game {
             }
             let target = self.opening_target(None, reach).or_else(|| self.opening_target(None, super::combat::ATTACK_SIGHT));
             let aim = act.map_or_else(|| super::turns::Aim::Cast(id.to_string(), slot.unwrap_or(d.level)), |a| super::turns::Aim::Feature(a.id.clone()));
-            self.opening = Some((aim, target, who));
+            self.turns.opening = Some((aim, target, who));
             if self.start_combat(true, true) {
                 return Ok(());
             }
-            self.opening = None;
+            self.turns.opening = None;
             return Err("Only in a fight");
         }
         if d.story_only && !free {
@@ -958,18 +986,18 @@ impl Game {
         }
         if let Some(a) = act {
             if let crate::classes::ActEffect::Spell { ability, .. } = &a.effect {
-                self.cast_ability.set(*ability);
+                self.resolving.ability.set(*ability);
             }
         }
         self.resolve_spell(who, &d, slot, &[target], None);
         if let Some(a) = act {
-            self.cast_ability.set(None);
+            self.resolving.ability.set(None);
             if !a.resource.is_empty() {
                 self.pay_class_resource(who, &a.resource);
             }
         }
-        let mode = self.project.db.spell(id).and_then(|s| s.modes().get(self.cast_mode).map(|m| format!(" ({})", crate::lang::tr(m)))).unwrap_or_default();
-        self.cast_mode = 0;
+        let mode = self.project.db.spell(id).and_then(|s| s.modes().get(self.resolving.mode).map(|m| format!(" ({})", crate::lang::tr(m)))).unwrap_or_default();
+        self.resolving.mode = 0;
         self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));
         Ok(())
     }

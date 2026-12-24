@@ -89,7 +89,7 @@ fn hero_tile(game: &Game) -> (i32, i32) {
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(0)
+    game.world.story.vars.get(name).copied().unwrap_or(0)
 }
 
 /// The picture of the screen into `RUSTPG_PARTY_SHOT`, when it is set.
@@ -183,8 +183,8 @@ fn new_game(game: &mut Game) {
 
 /// Takes the level-up windows a join opened (each member's open choices, the first offered).
 fn settle(game: &mut Game) {
-    while !game.world.levelups.is_empty() {
-        let who = game.world.levelups[0].who.clone();
+    while !game.world.party.levelups.is_empty() {
+        let who = game.world.party.levelups[0].who.clone();
         assert!(game.levelup_command("").starts_with(&who));
     }
     frames(game, 2);
@@ -247,11 +247,11 @@ fn three_ready_made_members_join_from_where_they_are_placed() {
     settle(&mut game);
     assert!(until(&mut game, 400, |g| !g.fading()), "the fade ends");
     frames(&mut game, 10);
-    let names: Vec<String> = game.world.companions.iter().map(|c| c.name.clone()).collect();
+    let names: Vec<String> = game.world.party.members.iter().map(|c| c.name.clone()).collect();
     assert_eq!(names, ["Brannoc", "Ilse", "Tam"], "in the order picked");
     // Each at the hero's level, its *Joined the party* once.
     let level = game.world.player_level();
-    for c in &game.world.companions {
+    for c in &game.world.party.members {
         assert_eq!(c.sheet.level, level, "{} at the hero's level", c.name);
     }
     assert_eq!(var(&game, "joined"), 3, "*Joined the party* fired for each");
@@ -263,7 +263,7 @@ fn three_ready_made_members_join_from_where_they_are_placed() {
     }
     // Their placements are away while they are members (the annex's two, and Tam's in the hall).
     for (map, name) in [("annex", "Brannoc"), ("annex", "Ilse"), ("partyhall", "Tam")] {
-        let c = game.world.companions.iter().find(|c| c.name == name).unwrap();
+        let c = game.world.party.members.iter().find(|c| c.name == name).unwrap();
         assert_eq!(c.map, map, "{name} is placed on {map}");
         assert!(game.world.with_party(map, c.uid));
     }
@@ -330,11 +330,11 @@ fn an_own_member_is_made_saved_fights_waits_and_joins_again() {
     builder(&mut game, "begin", "");
     assert!(until(&mut game, 400, |g| field(g, "map") == "partyhall" && !g.fading() && field(g, "party") == "2/4"), "the game begins with Sela: {}", game.status());
     frames(&mut game, 10);
-    let sela = game.world.companions.iter().find(|c| c.name == "Sela").expect("Sela is a member").clone();
+    let sela = game.world.party.members.iter().find(|c| c.name == "Sela").expect("Sela is a member").clone();
     assert_eq!(sela.map, rustpg_engine::state::OWN_MAP, "placed nowhere");
     assert_eq!(var(&game, "own_joined"), 1, "the hook party_join for her");
     // Her class's gear: the fighter's armor and weapon worn.
-    let own = game.world.own_members.first().expect("her definition").def.clone();
+    let own = game.world.party.own_members.first().expect("her definition").def.clone();
     assert_eq!(own.class.as_ref().map(|c| c.class.as_str()), Some("fighter"));
     assert!(own.equipment.body.is_some() && own.equipment.weapon.is_some(), "the fighter's armor and weapon: {:?}", own.equipment);
     let def = game.project.db.character(&rustpg_engine::state::own_def_id(sela.uid)).expect("her definition is the game's").clone();
@@ -470,7 +470,7 @@ fn the_step_off_own_members_off_alone_and_a_full_party() {
     assert!(until(&mut game, 400, |g| field(g, "map") == "partyhall" && !g.fading()), "alone: {}", game.status());
     frames(&mut game, 10);
     assert_eq!(field(&game, "party"), "1/2", "the hero alone");
-    assert!(game.world.companions.is_empty());
+    assert!(game.world.party.members.is_empty());
 }
 
 #[test]
@@ -528,7 +528,7 @@ fn twelve_cards_scroll_in_a_four_by_three_window() {
 
 /// A member's record by its name (the name it is placed under, in any case).
 fn member(game: &Game, name: &str) -> rustpg_engine::state::Companion {
-    game.world.companions.iter().find(|c| c.name.eq_ignore_ascii_case(name)).unwrap_or_else(|| panic!("{name} is no member: {}", companions(game))).clone()
+    game.world.party.members.iter().find(|c| c.name.eq_ignore_ascii_case(name)).unwrap_or_else(|| panic!("{name} is no member: {}", companions(game))).clone()
 }
 
 fn sorted(v: &[String]) -> Vec<String> {
@@ -565,7 +565,7 @@ fn a_ready_made_casters_spells_come_from_its_definition() {
     builder(&mut game, "begin", "");
     assert!(until(&mut game, 400, |g| field(g, "map") == "partyhall" && !g.fading() && field(g, "party") == "4/4"), "the three join: {}", game.status());
     // (Their definitions name their spells: no level-up window asks for any.)
-    assert!(game.world.levelups.is_empty(), "nothing to choose: {:?}", game.world.levelups);
+    assert!(game.world.party.levelups.is_empty(), "nothing to choose: {:?}", game.world.party.levelups);
     frames(&mut game, 5);
     // The wizard knows its cantrips and its spellbook's six; the cleric's spell and the level 3 one are left out.
     let fenwick = member(&game, "fenwick");
@@ -699,7 +699,7 @@ fn an_own_member_gets_the_heros_pages_beliefs_store_and_spells() {
     frames(&mut game, 5);
     keep("loose-own-joined.png");
     // Kept: the background, the god (`own=`), the alignment on its stat block.
-    let own = game.world.own_members[0].clone();
+    let own = game.world.party.own_members[0].clone();
     let short = own.def.stats.as_ref().map(|b| b.alignment).expect("a stat block");
     assert_eq!(short.id().replace(' ', "-"), align, "the alignment chosen");
     assert_eq!((own.background.as_str(), own.god.as_str()), (bg.trim_end_matches("(gold)"), god.as_str()));
@@ -713,7 +713,7 @@ fn an_own_member_gets_the_heros_pages_beliefs_store_and_spells() {
         let (item, n) = entry.rsplit_once(':').unwrap();
         assert!(has.get(item).copied().unwrap_or(0) >= n.parse::<u32>().unwrap(), "{entry} of the store in her bag: {has:?}");
     }
-    assert!(game.world.money >= left, "what her store left ({left} cp) in the hero's purse: {}", game.world.money);
+    assert!(game.world.party.money >= left, "what her store left ({left} cp) in the hero's purse: {}", game.world.party.money);
     // Her spells: what she picked, known (a wizard's cantrips and spellbook).
     let ysolde = member(&game, "Ysolde");
     assert_eq!(sorted(&ysolde.sheet.spells.iter().cloned().collect::<Vec<_>>()), sorted(&chosen.split(',').map(str::to_string).collect::<Vec<_>>()), "her spells");
@@ -723,7 +723,7 @@ fn an_own_member_gets_the_heros_pages_beliefs_store_and_spells() {
     game.save_game("ysolde").expect("saved");
     game.load_game("ysolde").expect("loaded");
     assert!(until(&mut game, 300, |g| field(g, "map") == "partyhall" && !g.fading()), "loaded: {}", game.status());
-    assert_eq!(game.world.own_members[0], own, "her record after loading");
+    assert_eq!(game.world.party.own_members[0], own, "her record after loading");
     assert_eq!(sorted(&member(&game, "Ysolde").sheet.spells.iter().cloned().collect::<Vec<_>>()), sorted(&ysolde.sheet.spells.iter().cloned().collect::<Vec<_>>()));
 }
 
@@ -748,7 +748,7 @@ fn the_picked_members_join_quietly_at_a_new_games_start() {
     assert!(until(&mut game, 600, |g| field(g, "map") == start && !g.fading() && field(g, "party").starts_with("3/")), "the two join: {}", game.status());
     frames(&mut game, 3);
     keep("loose-begin-quiet.png");
-    let said = |g: &Game, text: &str| g.world.dialog_log.iter().any(|l| l.text.contains(text));
+    let said = |g: &Game, text: &str| g.world.story.dialog_log.iter().any(|l| l.text.contains(text));
     // No toasts of joining or learning, no line said; the hook ran for both (and saw `start`).
     let status = game.status();
     assert!(!status.contains("joins you") && !status.contains("learned"), "quiet: {status}");
@@ -763,7 +763,7 @@ fn the_picked_members_join_quietly_at_a_new_games_start() {
     }
     assert!(field(&game, "cutscene") == "-" && field(&game, "dialog") == "false", "the intro is over: {}", game.status());
     frames(&mut game, 60);
-    assert!(!said(&game, "Mind the verses") && !said(&game, "Brookwen guide us"), "no join line: {:?}", game.world.dialog_log);
+    assert!(!said(&game, "Mind the verses") && !said(&game, "Brookwen guide us"), "no join line: {:?}", game.world.story.dialog_log);
     assert_eq!(member(&game, "corwin").sheet.prepared.len(), 4, "Corwin's spells, quietly");
 
     // Later in play a join shows everything: Corwin sent away (his lines), asked back from afar (by the name he is
@@ -787,5 +787,5 @@ fn the_picked_members_join_quietly_at_a_new_games_start() {
     frames(&mut game, 5);
     press(&mut game, "e");
     frames(&mut game, 5);
-    assert!(said(&game, "Mind the verses"), "Corwin's join line: {:?}", game.world.dialog_log);
+    assert!(said(&game, "Mind the verses"), "Corwin's join line: {:?}", game.world.story.dialog_log);
 }

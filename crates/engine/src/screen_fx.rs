@@ -1,5 +1,5 @@
 //! Screen tint and fades (*Tint screen*, *Fade out*, *Fade in*): colours over the whole screen
-//! that change over seconds and stay until changed, saved in `WorldState::screen` (a fade-out
+//! that change over seconds and stay until changed, saved in `WorldState.on_screen.screen` (a fade-out
 //! lasts across map changes until *Fade in*). Flashes are short and not saved (the runtime's).
 
 use serde::{Deserialize, Serialize};

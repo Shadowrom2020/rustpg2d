@@ -71,7 +71,7 @@ impl Game {
         if !first {
             self.windows_follow_the_hour();
         }
-        let hour = self.world.hour;
+        let hour = self.world.clock.hour;
         let db = &self.project.db;
         // Scenery: the state byte keeps its turn; what the editor chose wins over the clock.
         let mut changed = first;

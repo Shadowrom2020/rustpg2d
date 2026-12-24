@@ -7,11 +7,27 @@ use super::{Game, Source};
 use crate::defs::{LockSpec, OnUnlock};
 use crate::events::GameEvent;
 
+/// Locks in play: what a pick failed on, the lock menu and popup, and the use that waits for one.
+#[derive(Default)]
+pub(super) struct Locks {
+    /// Locks a pick failed on: (map, uid) -> the game hour (`WorldState::total_hours`) from which
+    /// it can be tried again.
+    pub(super) jams: std::collections::HashMap<(String, u32), f64>,
+    /// The open lock menu: what can be tried on a locked door or chest (`lockmenu.rs`).
+    pub(super) menu: Option<super::lockmenu::LockMenu>,
+    /// The popup over a locked thing a use just met (`lockmenu.rs`).
+    pub(super) note: Option<super::lockmenu::LockNote>,
+    /// The thing whose lock the lock menu just opened: its use goes on without locking it again.
+    pub(super) just_unlocked: Option<u32>,
+    /// What Knock cast from the lock menu opens (else the nearest lock).
+    pub(super) knock_target: Option<u32>,
+}
+
 impl Game {
     /// The lock of entity `i` if it is still locked.
     pub(super) fn active_lock(&self, i: usize) -> Option<LockSpec> {
         let e = &self.loaded.entities[i];
-        if e.unlocked {
+        if e.prop.unlocked {
             return None;
         }
         let inst = self.loaded.map.entity(e.uid)?;
@@ -21,7 +37,7 @@ impl Game {
     /// The lock of entity `i` if it is open and can be locked again.
     pub(super) fn relockable(&self, i: usize) -> Option<LockSpec> {
         let e = &self.loaded.entities[i];
-        if !e.unlocked || !e.active {
+        if !e.prop.unlocked || !e.active {
             return None;
         }
         let inst = self.loaded.map.entity(e.uid)?;
@@ -93,7 +109,7 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         let on = self.loaded.map.entity(uid).and_then(|e| self.project.db.lock_of(e)).map(|l| l.on_unlock.clone());
         let start = self.initial_state(i);
-        self.loaded.entities[i].unlocked = false;
+        self.loaded.entities[i].prop.unlocked = false;
         if let Some(OnUnlock::ToState { .. }) = on {
             self.set_prop_state(i, &start);
         }
@@ -106,7 +122,7 @@ impl Game {
             .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Prop)
             .filter_map(|i| {
                 let e = &self.loaded.entities[i];
-                self.loaded.map.entity(e.uid).and_then(|inst| self.project.db.lock_of(inst)).map(|_| (e.uid, e.name.clone(), !e.unlocked))
+                self.loaded.map.entity(e.uid).and_then(|inst| self.project.db.lock_of(inst)).map(|_| (e.uid, e.name.clone(), !e.prop.unlocked))
             })
             .collect()
     }
@@ -133,7 +149,7 @@ impl Game {
     /// a while: [`PICK_RETRY_HOURS`], `objects.rs` FORCE_RETRY_HOURS).
     pub(super) fn lock_jammed(&self, i: usize) -> bool {
         let at = (self.loaded.map.name.clone(), self.loaded.entities[i].uid);
-        self.lock_jams.get(&at).is_some_and(|until| self.world.total_hours() < *until)
+        self.locks.jams.get(&at).is_some_and(|until| self.world.total_hours() < *until)
     }
 
     /// Picking the lock of entity `i`: a DEX (Thieves' Tools) check against its DC (the roll goes
@@ -147,11 +163,11 @@ impl Game {
         }
         let picked = self.pick_check(lock.pick_dc).is_some_and(|r| r.success == Some(true));
         if !picked {
-            self.lock_jams.insert(at, self.world.total_hours() + PICK_RETRY_HOURS);
+            self.locks.jams.insert(at, self.world.total_hours() + PICK_RETRY_HOURS);
             self.lock_note(i, "The lock holds.".into());
             return false;
         }
-        self.lock_jams.remove(&at);
+        self.locks.jams.remove(&at);
         self.ui.toast(self.actor_said("You pick the lock.", "{} picks the lock."));
         self.audio.play(&self.project.config.sfx.unlock);
         self.apply_unlock(i, &lock.on_unlock);
@@ -204,7 +220,7 @@ impl Game {
     /// Marks entity `i` unlocked and applies the lock's effect (saved).
     pub(super) fn apply_unlock(&mut self, i: usize, on: &OnUnlock) {
         let e = &mut self.loaded.entities[i];
-        e.unlocked = true;
+        e.prop.unlocked = true;
         match on {
             OnUnlock::Nothing => {}
             OnUnlock::Disappear => e.active = false,

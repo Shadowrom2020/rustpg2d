@@ -32,7 +32,7 @@ fn room(tmp: &Scratch, food: bool) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/stateroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"stateroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"stateroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -50,10 +50,10 @@ fn room(tmp: &Scratch, food: bool) -> Game {
     game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
     game.world.hero.more_classes.clear();
     game.world.hero.level = 1;
-    game.world.hero_own.max_hp = 30;
+    game.world.person.own.max_hp = 30;
     game.world.hero.hp = Some(30);
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
     for _ in 0..6 {
         if field(&game, "dialog") != "true" {
@@ -75,7 +75,7 @@ fn press(game: &mut Game, key: KeyCode) {
 
 /// Fenwick's saved record.
 fn fen(game: &Game) -> &rustpg_engine::state::Companion {
-    game.world.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
+    game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick is a member")
 }
 
 /// Fenwick's entry of `companions=` (`fen:HP/MAX…@X,Y`).
@@ -131,7 +131,7 @@ fn a_member_heals_by_its_hit_dice_and_rests_only() {
     press(&mut game, KeyCode::Enter);
     assert!(fen_said(&game).contains(":hd=0/1"), "his die is spent: {}", fen_said(&game));
     assert!(fen_hp(&game) >= (hurt + 3).min(8), "it healed him by 1d6+2: {} from {hurt}", fen_said(&game));
-    assert!(game.world.rolls.last().is_some_and(|r| r.label.starts_with("Fen")), "his roll is in the log: {:?}", game.world.rolls.last().map(|r| r.label.clone()));
+    assert!(game.world.dice.rolls.last().is_some_and(|r| r.label.starts_with("Fen")), "his roll is in the log: {:?}", game.world.dice.rolls.last().map(|r| r.label.clone()));
     assert_eq!(field(&game, "hit_dice"), hero_dice, "the hero's dice stay");
     // (None left: another Enter spends nothing.)
     let now = fen_hp(&game);
@@ -162,8 +162,8 @@ fn a_members_conditions_and_temporary_hit_points_are_kept() {
     game.console_command(r#"apply_condition("fen", "poisoned", 30)"#);
     game.console_command(r#"apply_condition("fen", "exhaustion", 0, #{ level: 2 })"#);
     frames(&mut game, 3);
-    let k = game.world.companions.iter().position(|c| c.name == "fen").expect("Fenwick");
-    game.world.companions[k].sheet.temp_hp = 5;
+    let k = game.world.party.members.iter().position(|c| c.name == "fen").expect("Fenwick");
+    game.world.party.members[k].sheet.temp_hp = 5;
     // (A dagger of his own bag in his hand, coated with his own vial, walked alone.)
     game.walk_alone("fen").expect("Fenwick walks alone");
     frames(&mut game, 3);
@@ -222,11 +222,11 @@ fn a_hurt_member_is_not_healed_by_a_map_change() {
     game.console_command(r#"give_xp(900, "fen")"#);
     frames(&mut game, 5);
     // (His choices wait for another day.)
-    game.world.levelups.clear();
+    game.world.party.levelups.clear();
     press(&mut game, KeyCode::Escape);
     let max = |g: &Game| fen_said(g).split(['/', ':', '@']).nth(2).and_then(|n| n.parse::<i32>().ok()).unwrap_or(-1);
     assert!(max(&game) > 14, "three levels' hit points: {first}, then {}", fen_said(&game));
-    game.world.companions[0].sheet.hp = Some(5);
+    game.world.party.members[0].sheet.hp = Some(5);
     frames(&mut game, 2);
     let full = max(&game);
     game.console_command("teleport village start");
@@ -234,9 +234,9 @@ fn a_hurt_member_is_not_healed_by_a_map_change() {
     frames(&mut game, 5);
     assert_eq!((fen_hp(&game), max(&game)), (5, full), "after the map change: {}", fen_said(&game));
     for (hp, down) in [(5, false), (0, true)] {
-        game.world.companions[0].sheet.hp = Some(hp);
+        game.world.party.members[0].sheet.hp = Some(hp);
         if down {
-            game.world.companions[0].down = Some([176.0, 223.0]);
+            game.world.party.members[0].down = Some([176.0, 223.0]);
         }
         frames(&mut game, 2);
         game.save_game("hurt").expect("saved");
@@ -260,12 +260,12 @@ fn conditions_come_along_with_who_joins() {
     game.console_command(r#"apply_condition("fen", "poisoned", 600)"#);
     assert!(until(&mut game, 60, |g| fen_effects(g).contains("poisoned")), "poisoned as a member: {}", game.status());
     game.console_command(r#"leave_party("fen")"#);
-    assert!(until(&mut game, 60, |g| g.world.companions.is_empty()), "he left: {}", game.status());
+    assert!(until(&mut game, 60, |g| g.world.party.members.is_empty()), "he left: {}", game.status());
     assert_eq!(fen_effects(&game), "", "made anew: {}", game.status());
     game.console_command(r#"apply_condition("fen", "poisoned", 600)"#);
     assert!(until(&mut game, 60, |g| fen_effects(g).contains("poisoned")), "poisoned as no member: {}", game.status());
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 60, |g| !g.world.companions.is_empty()), "he is back: {}", game.status());
+    assert!(until(&mut game, 60, |g| !g.world.party.members.is_empty()), "he is back: {}", game.status());
     assert!(fen_effects(&game).contains("poisoned"), "still poisoned after joining: {}", field(&game, "effects"));
     assert_eq!(fen(&game).sheet.effects.len(), 1, "once, in his record: {:?}", fen(&game).sheet.effects);
 }

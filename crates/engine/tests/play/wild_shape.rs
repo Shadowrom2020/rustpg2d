@@ -58,7 +58,7 @@ fn wild_shape_keeps_the_druids_hit_points_and_gives_temporary_ones() {
         game.levelup_command("");
         frames(&mut game, 3);
     }
-    game.world.bestiary.insert("wolf".into(), 1);
+    game.world.story.bestiary.insert("wolf".into(), 1);
     // (Hurt a little first: the shape must not heal the druid either.)
     game.console_command("hp 20");
     frames(&mut game, 2);

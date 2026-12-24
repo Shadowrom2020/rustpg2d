@@ -16,6 +16,42 @@ use std::ops::RangeInclusive;
 
 use super::Game;
 
+/// The windows and choices that are open or not (each drawn and updated by its own file, their order in the list below).
+/// The large ones (menu, inventory, shop, crafting, journal, world map, creator) are fields of the game themselves.
+#[derive(Default)]
+pub(super) struct Windows {
+    /// The level-up window (`levelup.rs`).
+    pub(super) levelup: Option<super::levelup::LevelUpWin>,
+    /// Lockpicking / fishing in progress (pauses the world).
+    pub(super) minigame: Option<super::minigame::Minigame>,
+    /// A picture of *Show image* (not saved).
+    pub(super) image: Option<super::image::ImageView>,
+    /// The open "Heal whom?" choice.
+    pub(super) heal_pick: Option<super::healing::HealPick>,
+    /// The open companion orders menu (B).
+    pub(super) orders: Option<super::orders::OrderMenu>,
+    /// The open formation window (`formwin.rs`).
+    pub(super) formation: Option<super::formwin::FormWin>,
+    /// A shape waiting for the hero's choice of beast.
+    pub(super) shape_pick: Option<super::shapes::ShapePick>,
+    /// A travel spell's places waiting for the hero's choice (`SpellPart::Travel`: `travel.rs`).
+    pub(super) spell_places: Option<Vec<super::travel::SpellTrip>>,
+    /// The travel screen of a world map, while it is open (`travel.rs`).
+    pub(super) travel: Option<super::travel::Travel>,
+    /// The window a script opened (`window_open`), not saved.
+    pub(super) script: Option<super::script_hud::WindowUi>,
+    /// The window of *Input number* / *Input text* (the event waits for it).
+    pub(super) input: Option<super::input_box::InputBox>,
+    /// The short rest's window (spending hit dice).
+    pub(super) rest: Option<super::rest::ShortRest>,
+    /// *Scroll text* rolling (the event waits).
+    pub(super) scroll: Option<super::scroll_text::ScrollText>,
+    /// A companion window to open once the running event is over (`Action::OpenCompanion`).
+    pub(super) pending_companion: Option<u32>,
+    /// The windows' long texts that scroll in their boxes (`ui::Scrolls`).
+    pub(super) scrolls: super::ui::Scrolls,
+}
+
 /// What a frame gives the screens.
 pub(super) struct Frame {
     /// The frame's seconds.
@@ -189,7 +225,7 @@ screens! {
     /// The character creator.
     Creator: Entry { open: |g| g.creator.is_some(), asked: Stopping(|g, f| g.update_creator(f.dt)), layer: Layer::Front, draw: |g| g.draw_creator(), keys: Keys::None, rules: &[KeepsKeys] },
     /// Its step *Your party*.
-    PartyBuilder: Entry { open: |g| g.party_builder.is_some(), asked: Stopping(|g, f| g.update_party_builder(f.dt)), layer: Layer::Front, draw: |g| g.draw_party_builder(), keys: Keys::None, rules: &[] },
+    PartyBuilder: Entry { open: |g| g.your_party.builder.is_some(), asked: Stopping(|g, f| g.update_party_builder(f.dt)), layer: Layer::Front, draw: |g| g.draw_party_builder(), keys: Keys::None, rules: &[] },
     /// The pause menu, the title screen, the defeat menu.
     Menu: Entry { open: Game::menu_open, asked: Stopping(|g, f| {
             let open = g.update_menu(f.can_pause);
@@ -197,7 +233,7 @@ screens! {
             open
         }), layer: Layer::Front, draw: |g| g.draw_menu(), keys: Keys::None, rules: &[ToastsWait] },
     /// A level-up's choices (it opens by itself, between fights and dialogs).
-    LevelUp: Entry { open: |g| g.levelup.is_some(), asked: Stopping(|g, _| g.update_levelup()), layer: Layer::LevelUp, draw: |g| g.draw_levelup(), keys: Keys::Window, rules: &[KeepsKeys] },
+    LevelUp: Entry { open: |g| g.windows.levelup.is_some(), asked: Stopping(|g, _| g.update_levelup()), layer: Layer::LevelUp, draw: |g| g.draw_levelup(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// *Heal whom?*
     HealPick: Entry { open: Game::heal_picking, asked: Stopping(|g, _| g.update_heal_pick()), layer: Layer::Choice, draw: |g| g.draw_heal_pick(), keys: Keys::Window, rules: &[HudStays, ClearsView, KeepsKeys] },
     /// The companions' orders (B).
@@ -325,7 +361,7 @@ impl Game {
         SCREENS.iter().any(|(_, e)| {
             let event_plays = match e.layer {
                 Layer::Journey => self.road_event_running(),
-                Layer::Window => self.runner.busy(),
+                Layer::Window => self.events.runner.busy(),
                 _ => false,
             };
             (e.open)(self) && !event_plays
@@ -335,7 +371,7 @@ impl Game {
     /// Whether the world's time stands only because a line of the running scene is read: the move routes the scene itself
     /// started go on (someone walks off while another speaks), every other one stands ([`Game::update_routes`]).
     pub(super) fn scene_talks(&self) -> bool {
-        self.runner.busy() && self.ui.dialog_open() && SCREENS.iter().all(|(_, e)| e.layer == Layer::Dialog || !(e.open)(self))
+        self.events.runner.busy() && self.ui.dialog_open() && SCREENS.iter().all(|(_, e)| e.layer == Layer::Dialog || !(e.open)(self))
     }
 
     /// Whether a window that covers the screen's middle is open: what the game has to say there (toasts, an

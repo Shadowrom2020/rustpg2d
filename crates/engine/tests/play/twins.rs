@@ -71,7 +71,7 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     rustpg_engine::map::io::save(&m, &root.join("maps/twinroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"twinroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"twinroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     project.config.creation.enabled = false;
     project.config.party_size = 4;
@@ -122,11 +122,11 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     assert!(until(&mut game, 200, |g| field(g, "map") == "twinroom" && !g.fading()), "the test room: {}", game.status());
     // The hero: what Fenwick's definition says.
     let w = &mut game.world;
-    w.abilities = stats.abilities;
-    w.proficiencies = proficiencies;
+    w.person.abilities = stats.abilities;
+    w.person.proficiencies = proficiencies;
     w.hero.level = 1;
-    w.player_race = race.into();
-    w.levelups.clear();
+    w.person.race = race.into();
+    w.party.levelups.clear();
     w.hero.equipment = Default::default();
     let limits = w.hero.inventory.limits();
     w.hero.inventory = Default::default();
@@ -137,7 +137,7 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
         w.give_item(&s.item, s.count);
     }
     game.console_command(r#"join_party("fen")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "fen")), "Fenwick joins: {}", game.status());
     frames(&mut game, 4);
     for _ in 0..6 {
         if field(&game, "dialog") != "true" {
@@ -152,12 +152,12 @@ fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mu
     let w = &mut game.world;
     for s in ["expeditious-retreat", "false-life"] {
         w.hero.spells.insert(s.into());
-        w.companions[0].sheet.spells.insert(s.into());
+        w.party.members[0].sheet.spells.insert(s.into());
     }
-    w.companions[0].sheet.prepared = vec!["expeditious-retreat".into(), "false-life".into()];
-    w.hero.prepared = w.companions[0].sheet.prepared.clone();
+    w.party.members[0].sheet.prepared = vec!["expeditious-retreat".into(), "false-life".into()];
+    w.hero.prepared = w.party.members[0].sheet.prepared.clone();
     // (A new hero and one who joins may still choose them all; this hero comes out of a save written by hand.)
-    w.hero.prepare_swaps = w.companions[0].sheet.prepare_swaps;
+    w.hero.prepare_swaps = w.party.members[0].sheet.prepare_swaps;
     Room { game, sick, well, bless, bind }
 }
 
@@ -208,9 +208,9 @@ fn sheet(game: &Game, who: &str) -> Vec<(&'static str, String)> {
     let hd = if hero { field(game, "hit_dice").split(':').next().unwrap_or_default().to_string() } else { after(":hd=").unwrap_or_default() };
     let temp = if hero { field(game, "temp_hp") } else { after(":temp=").unwrap_or("0".into()) };
     let resources: Vec<String> = field(game, "resources").split(',').filter_map(|r| r.strip_prefix(&format!("{who}:")).map(str::to_string)).collect();
-    let level = game.world.levelups.iter().filter(|p| (p.who == "player") == hero).count();
+    let level = game.world.party.levelups.iter().filter(|p| (p.who == "player") == hero).count();
     let w = &game.world;
-    let c = w.companions.iter().find(|c| c.name == "fen").expect("Fenwick is a member");
+    let c = w.party.members.iter().find(|c| c.name == "fen").expect("Fenwick is a member");
     let mut bag: Vec<String> = if hero { w.hero.inventory.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect() } else { entry(game, "npcs", "fen:").rsplit('|').next().unwrap_or_default().split(',').map(str::to_string).collect() };
     bag.sort();
     let of = if hero { &w.hero } else { &c.sheet };
@@ -488,7 +488,7 @@ fn the_hero_and_a_member_keep_the_same_rules() {
     frames(g, 5);
     let both = |g: &mut Game, change: &dyn Fn(&mut rustpg_engine::character::CharacterState)| {
         change(&mut g.world.hero);
-        change(&mut g.world.companions[0].sheet);
+        change(&mut g.world.party.members[0].sheet);
         frames(g, 3);
     };
     let script = |g: &mut Game, line: &str| {
@@ -516,7 +516,7 @@ fn the_hero_and_a_member_keep_the_same_rules() {
         g.console_command(&format!("set_class(\"player\", \"{id}\", {level}); set_class(\"fen\", \"{id}\", {level})"));
         frames(g, 3);
         // (Their choices are left open.)
-        g.world.levelups.clear();
+        g.world.party.levelups.clear();
         press(g, KeyCode::Escape);
         frames(g, 3);
     };
@@ -605,7 +605,7 @@ fn the_hero_and_a_member_keep_the_same_rules() {
     assert!(said.is_some(), "a check failed: {:?}", g.world.hero.inventory);
 
     // ---- furniture in a home, a chest's key
-    g.world.homes.insert("twinroom".into());
+    g.world.maps.homes.insert("twinroom".into());
     script(g, "give_item_to(\"player\", \"furn_chair\", 1); give_item_to(\"fen\", \"furn_chair\", 1)");
     let stand = |g: &mut Game, who: &str, x: i32, y: i32, to: &str| {
         g.console_command(&format!("place(\"{who}\", {x}, {y})"));
@@ -619,7 +619,7 @@ fn the_hero_and_a_member_keep_the_same_rules() {
     });
     assert_eq!(said[0], "used");
     compare(g, "a chair placed", said, &[]);
-    assert_eq!(g.world.furniture["twinroom"].len(), 2, "{}", field(g, "furniture"));
+    assert_eq!(g.world.maps.furniture["twinroom"].len(), 2, "{}", field(g, "furniture"));
     let said = each(g, 7, |g, _| {
         press(g, KeyCode::E);
         frames(g, 60);
@@ -627,14 +627,14 @@ fn the_hero_and_a_member_keep_the_same_rules() {
         press(g, KeyCode::Down);
         press(g, KeyCode::E);
         frames(g, 20);
-        g.world.furniture.get("twinroom").map_or(0, Vec::len).to_string()
+        g.world.maps.furniture.get("twinroom").map_or(0, Vec::len).to_string()
     });
     assert_eq!(said, ["1", "0"], "each picks its chair up: {}", field(g, "talk"));
     compare(g, "a chair picked up", Default::default(), &[]);
     assert_eq!(g.world.hero.inventory.count("furn_chair"), 1);
     script(g, "give_item_to(\"player\", \"bronze_key\", 1); give_item_to(\"fen\", \"bronze_key\", 1)");
     // (The room's lock is the chest's alone.)
-    let chest = |g: &Game| g.world.entities["twinroom"].values().any(|e| e.unlocked);
+    let chest = |g: &Game| g.world.maps.entities["twinroom"].values().any(|e| e.unlocked);
     let mut seen = Vec::new();
     let said = each(g, 8, |g, who| {
         stand(g, "player", 3, 10, "down");
@@ -671,7 +671,7 @@ fn things(game: &Game, who: &str) -> Vec<(&'static str, String)> {
         entry(game, "npcs", "fen:").strip_prefix("fen:").and_then(|e| e.split('|').next()).unwrap_or_default().split(',').filter(|e| !e.is_empty()).map(str::to_string).collect()
     };
     let ammo = |a: &Option<ItemStack>| a.as_ref().map_or("-".to_string(), |s| format!("{}x{}", s.item, s.count));
-    let of = if hero { &w.hero } else { &w.companions[0].sheet };
+    let of = if hero { &w.hero } else { &w.party.members[0].sheet };
     let (gear, stacks): (_, Vec<&ItemStack>) = (&of.equipment, of.inventory.slots.iter().flatten().collect());
     // (A stack a line or all of an item in one: counted together.)
     let mut bag = std::collections::BTreeMap::new();

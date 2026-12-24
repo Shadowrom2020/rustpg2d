@@ -143,7 +143,7 @@ impl Game {
 
     /// Moves a patrolling character. Returns false if it doesn't patrol (other behaviours apply).
     pub(super) fn patrol_step(&mut self, i: usize, dt: f32) -> bool {
-        let Some(p) = self.loaded.entities[i].patrol.as_ref() else { return false };
+        let Some(p) = self.loaded.entities[i].routine.patrol.as_ref() else { return false };
         if p.route.points.is_empty() {
             return false;
         }
@@ -154,17 +154,17 @@ impl Game {
         if p.wait > 0.0 {
             let e = &mut self.loaded.entities[i];
             e.body.moving = false;
-            if let Some(p) = &mut e.patrol {
+            if let Some(p) = &mut e.routine.patrol {
                 p.wait -= dt;
             }
             return true;
         }
         let goal = p.route.points[p.index.min(p.route.points.len() - 1)];
         let speed = p.route.speed;
-        let mut walker = std::mem::take(&mut self.loaded.entities[i].patrol.as_mut().unwrap().walker);
+        let mut walker = std::mem::take(&mut self.loaded.entities[i].routine.patrol.as_mut().unwrap().walker);
         let walked = self.walk_to_tile(self.loaded.entities[i].who(), goal, &mut walker, (speed > 0.0).then_some(speed), dt);
         let e = &mut self.loaded.entities[i];
-        let p = e.patrol.as_mut().unwrap();
+        let p = e.routine.patrol.as_mut().unwrap();
         p.walker = walker;
         match walked {
             Walk::Walking => {}
@@ -291,7 +291,7 @@ impl Game {
             return;
         }
         for i in 0..self.loaded.entities.len() {
-            if self.loaded.entities[i].patrol.is_some() && self.loaded.entities[i].spawned_by.is_none() {
+            if self.loaded.entities[i].routine.patrol.is_some() && self.loaded.entities[i].spawned_by.is_none() {
                 self.persist(i);
             }
         }
@@ -302,23 +302,23 @@ impl Game {
         let own = self.loaded.map.entity(self.loaded.entities[i].uid).and_then(|e| e.patrol.clone());
         let e = &mut self.loaded.entities[i];
         if !active {
-            if let Some(p) = &mut e.patrol {
+            if let Some(p) = &mut e.routine.patrol {
                 p.on = false;
                 p.walker = Walker::default();
             }
             e.body.moving = false;
         } else if !points.is_empty() {
             // A route from the action / script; mode, pause and speed as the own route.
-            let base = own.or_else(|| e.patrol.as_ref().map(|p| p.route.clone())).unwrap_or_default();
+            let base = own.or_else(|| e.routine.patrol.as_ref().map(|p| p.route.clone())).unwrap_or_default();
             let route = PatrolRoute { points: points.to_vec(), ..base };
-            match &mut e.patrol {
+            match &mut e.routine.patrol {
                 Some(p) => p.set_route(route, true),
-                None => e.patrol = Some(Patrol { custom: true, ..Patrol::new(route) }),
+                None => e.routine.patrol = Some(Patrol { custom: true, ..Patrol::new(route) }),
             }
         } else {
-            match (&mut e.patrol, own) {
+            match (&mut e.routine.patrol, own) {
                 (Some(p), _) => p.on = true,
-                (None, Some(r)) => e.patrol = Some(Patrol::new(r)),
+                (None, Some(r)) => e.routine.patrol = Some(Patrol::new(r)),
                 (None, None) => crate::say!(Game, at e.said_as(), "{} has no patrol route", e.def),
             }
         }
@@ -331,7 +331,7 @@ impl Game {
             .entities
             .iter()
             .filter_map(|e| {
-                let p = e.patrol.as_ref()?;
+                let p = e.routine.patrol.as_ref()?;
                 let t = self.tile_of(e.body.pos);
                 let name = if e.name.is_empty() { e.def.as_str() } else { e.name.as_str() };
                 Some(format!("{name}:{}{}@{},{}", p.index, if p.on { "" } else { "(stopped)" }, t.0, t.1))

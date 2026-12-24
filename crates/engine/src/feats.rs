@@ -10,7 +10,7 @@
 //! character qualifies for; the pick is kept with the feature's choices (`HeroClass::picks`,
 //! `feat:<id>` followed by what was chosen with it: `ability:str`, skill or tool ids). A feat may
 //! also be given outright (`give_feat`, later a background's origin feat): the hero's
-//! `WorldState::feats`. The runtime adds a taken feat's effects to the character's traits
+//! `WorldState.person.feats`. The runtime adds a taken feat's effects to the character's traits
 //! (`runtime/classes.rs`).
 
 use std::collections::BTreeMap;

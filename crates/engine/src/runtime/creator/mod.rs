@@ -739,12 +739,12 @@ impl Game {
         let god = self.creator_god(&c).map(|g| g.id.clone()).unwrap_or_default();
         let name = c.name.trim().to_string();
         self.new_game();
-        self.world.player_name = if name.is_empty() { self.default_player_name() } else { name };
-        self.world.player_sex = c.sex;
-        self.world.player_appearance = Some(appearance);
+        self.world.person.name = if name.is_empty() { self.default_player_name() } else { name };
+        self.world.person.sex = c.sex;
+        self.world.person.appearance = Some(appearance);
         self.begin_as_hero(super::races::HeroChoices { race, base, choices, background, class, class_skills, level_picks, store, background_gold, feats });
-        self.world.alignment = alignment;
-        self.world.god = god;
+        self.world.person.alignment = alignment;
+        self.world.person.god = god;
         self.close_title();
     }
 
@@ -949,7 +949,7 @@ impl Game {
             let lists = rows.iter().filter(|r| matches!(r, Row::Spell(_) | Row::Item(_))).count();
             let shown = Self::creator_list_shown(c.page);
             // (Over a description that scrolls, the wheel scrolls that.)
-            if wheel != 0.0 && lists > 0 && !self.scrolls.over(input::mouse_pos()) {
+            if wheel != 0.0 && lists > 0 && !self.windows.scrolls.over(input::mouse_pos()) {
                 match rows.get(c.row) {
                     Some(Row::Spell(k) | Row::Item(k)) => {
                         let mut sel = *k;

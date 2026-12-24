@@ -108,7 +108,7 @@ impl Game {
             }
         }
         let (me, ts) = (self.player().pos, self.ts());
-        let cycles: Vec<f32> = self.loaded.entities.iter().map(|e| if e.body.moving && e.active && e.kind == crate::entity::EntityKind::Character { self.walk_cycle(&e.appearance) } else { DEFAULT_CYCLE }).collect();
+        let cycles: Vec<f32> = self.loaded.entities.iter().map(|e| if e.body.moving && e.active && e.kind == crate::entity::EntityKind::Character { self.walk_cycle(&e.person.appearance) } else { DEFAULT_CYCLE }).collect();
         let mut steps = Vec::new();
         for (e, cycle) in self.loaded.entities.iter_mut().zip(cycles) {
             if !landed(&mut e.body, cycle) || !e.active || e.kind != crate::entity::EntityKind::Character {

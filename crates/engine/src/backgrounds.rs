@@ -71,7 +71,7 @@ impl BackgroundDef {
     }
 }
 
-/// The key of the background's ability score points in the choices (`WorldState::choices`):
+/// The key of the background's ability score points in the choices (`WorldState.person.choices`):
 /// one ability id a point (`["str", "str", "con"]`).
 pub const ABILITY_POINTS: &str = "background-abilities";
 

@@ -90,12 +90,12 @@ struct Layout {
 
 impl Game {
     pub(super) fn lock_menu_open(&self) -> bool {
-        self.lock_menu.is_some()
+        self.locks.menu.is_some()
     }
 
     /// The thing whose lock menu is open (it stays outlined as locked while the menu asks).
     pub(super) fn lock_menu_thing(&self) -> Option<usize> {
-        self.uid_index(self.lock_menu.as_ref()?.uid)
+        self.uid_index(self.locks.menu.as_ref()?.uid)
     }
 
     /// The hero uses locked entity `i` by hand (E, a click). True when it is open now (it wasn't
@@ -116,8 +116,8 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         let mut choices = choices;
         choices.push(LockChoice::Leave);
-        self.lock_menu = Some(LockMenu { uid, choices, sel: 0, mouse: input::mouse_pos() });
-        self.lock_note = None;
+        self.locks.menu = Some(LockMenu { uid, choices, sel: 0, mouse: input::mouse_pos() });
+        self.locks.note = None;
         false
     }
 
@@ -187,7 +187,7 @@ impl Game {
     /// for a moment.
     pub(super) fn lock_note(&mut self, i: usize, text: String) {
         let text = crate::lang::tr_ui(&text).into_owned();
-        self.lock_note = Some(LockNote { uid: self.loaded.entities[i].uid, text, more: String::new(), at: get_time() });
+        self.locks.note = Some(LockNote { uid: self.loaded.entities[i].uid, text, more: String::new(), at: get_time() });
     }
 
     /// [`Game::lock_note`] with the reason `text` first and the lock's own words (its *Locked
@@ -196,20 +196,20 @@ impl Game {
     pub(super) fn locked_note(&mut self, i: usize, text: String, lock: &LockSpec) {
         self.lock_note(i, text);
         let own = crate::lang::tr(&lock.locked_text);
-        if let Some(n) = self.lock_note.as_mut().filter(|n| !own.trim().is_empty() && n.text != own) {
+        if let Some(n) = self.locks.note.as_mut().filter(|n| !own.trim().is_empty() && n.text != own) {
             n.more = own;
         }
     }
 
     /// The menu's input (it pauses the world). Returns true while it is open.
     pub(super) fn update_lock_menu(&mut self) -> bool {
-        let Some(mut m) = self.lock_menu.clone() else { return false };
+        let Some(mut m) = self.locks.menu.clone() else { return false };
         let Some(i) = self.uid_index(m.uid).filter(|&i| self.loaded.entities[i].active && self.active_lock(i).is_some()) else {
-            self.lock_menu = None;
+            self.locks.menu = None;
             return false;
         };
         if input::act_pressed(Act::Cancel) || input::mouse_pressed(MouseButton::Right) {
-            self.lock_menu = None;
+            self.locks.menu = None;
             return true;
         }
         let n = m.choices.len();
@@ -231,7 +231,7 @@ impl Game {
         }
         m.mouse = p;
         let choice = m.choices[m.sel].clone();
-        self.lock_menu = Some(m);
+        self.locks.menu = Some(m);
         if choose {
             self.choose_lock(i, choice);
         }
@@ -241,7 +241,7 @@ impl Game {
     /// The player chose `choice` for locked entity `i`: the menu closes and it is tried; when the
     /// lock opened, the use goes on (a door opens, a chest shows its loot).
     fn choose_lock(&mut self, i: usize, choice: LockChoice) {
-        self.lock_menu = None;
+        self.locks.menu = None;
         let Some(lock) = self.active_lock(i) else { return };
         let uid = self.loaded.entities[i].uid;
         let opened = match choice {
@@ -250,9 +250,9 @@ impl Game {
             LockChoice::Pick(_) => self.pick_lock(i, &lock),
             LockChoice::Force(_) => self.try_force(i, &lock).unwrap_or(false),
             LockChoice::Knock(spell, slot) => {
-                self.knock_target = Some(uid);
+                self.locks.knock_target = Some(uid);
                 let cast = self.cast_out_of_fight(&spell, (slot > 0).then_some(slot), false);
-                self.knock_target = None;
+                self.locks.knock_target = None;
                 if let Err(why) = cast {
                     self.ui.toast(crate::lang::tr_ui(why).into_owned());
                 }
@@ -270,9 +270,9 @@ impl Game {
             }
         } else {
             // The rest of the use (its events, the loot), without locking it again at once.
-            self.just_unlocked = Some(uid);
+            self.locks.just_unlocked = Some(uid);
             self.interact_entity(i);
-            self.just_unlocked = None;
+            self.locks.just_unlocked = None;
         }
     }
 
@@ -342,7 +342,7 @@ impl Game {
 
     /// The menu beside the locked thing (after the HUD and windows).
     pub(super) fn draw_lock_menu(&self) {
-        let Some(m) = &self.lock_menu else { return };
+        let Some(m) = &self.locks.menu else { return };
         let Some(i) = self.uid_index(m.uid) else { return };
         let _font = text::role(Role::Ui);
         let lay = self.lock_layout(m, i);
@@ -371,10 +371,10 @@ impl Game {
     /// over what the pointer is on (not while a window or the menu is open). In the interface's
     /// pixels, after the world.
     pub(super) fn draw_lock_popup(&self) {
-        if self.lock_menu.is_some() || self.on_title() || self.modal() {
+        if self.locks.menu.is_some() || self.on_title() || self.modal() {
             return;
         }
-        let note = self.lock_note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).and_then(|n| Some((self.uid_index(n.uid)?, n.text.clone(), n.more.clone())));
+        let note = self.locks.note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).and_then(|n| Some((self.uid_index(n.uid)?, n.text.clone(), n.more.clone())));
         let (i, msg, more) = match note {
             Some(n) => n,
             None => match self.outline_target() {
@@ -406,7 +406,7 @@ impl Game {
     /// `lock_menu=`: the open menu, `NAME#UID:choice,choice>chosen` (`key`, `pick:DC`, `knock`,
     /// `force:DC`, `leave`; after `>` the row chosen now), else `-`.
     pub(super) fn lock_menu_status(&self) -> String {
-        let Some(m) = &self.lock_menu else { return "-".into() };
+        let Some(m) = &self.locks.menu else { return "-".into() };
         let name = self.uid_index(m.uid).map_or(String::new(), |i| {
             let e = &self.loaded.entities[i];
             if e.name.is_empty() { e.def.clone() } else { e.name.clone() }
@@ -418,14 +418,14 @@ impl Game {
     /// `lock_note=`: the popup over a locked thing while it shows (its text; the lock's own words
     /// under it after ` / `), else empty.
     pub(super) fn lock_note_status(&self) -> String {
-        self.lock_note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).map_or(String::new(), |n| if n.more.is_empty() { n.text.clone() } else { format!("{} / {}", n.text, n.more) })
+        self.locks.note.as_ref().filter(|n| get_time() - n.at < NOTE_TIME).map_or(String::new(), |n| if n.more.is_empty() { n.text.clone() } else { format!("{} / {}", n.text, n.more) })
     }
 
     /// The open lock menu's note above its rows (the reason a failed try still holds the lock, the
     /// lock's own words), as wrapped lines; empty without a menu or a note.
     pub fn lock_menu_note(&self) -> Vec<String> {
         let _in = self.put_in_place();
-        let Some(m) = self.lock_menu.as_ref() else { return Vec::new() };
+        let Some(m) = self.locks.menu.as_ref() else { return Vec::new() };
         self.uid_index(m.uid).map_or_else(Vec::new, |i| self.lock_layout(m, i).note)
     }
 
@@ -433,7 +433,7 @@ impl Game {
     /// number from 0), for autoplay's `lock`: the middle of its row on the screen.
     pub fn lock_choice_pos(&self, which: &str) -> Option<Vec2> {
         let _in = self.put_in_place();
-        let m = self.lock_menu.as_ref()?;
+        let m = self.locks.menu.as_ref()?;
         let i = self.uid_index(m.uid)?;
         let k = which.parse::<usize>().ok().filter(|k| *k < m.choices.len()).or_else(|| m.choices.iter().position(|c| c.word().split(':').next() == Some(which)))?;
         let r = self.lock_layout(m, i).rows[k];

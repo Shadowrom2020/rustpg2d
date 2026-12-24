@@ -79,14 +79,14 @@ impl Game {
         let base_speed = self.body_mut(who).map_or(70.0, |b| b.speed);
         // (A repeating route never ends: the event doesn't wait for it.)
         let waiting = wait && !repeat;
-        self.routes.push(RouteRun { who, steps: steps.to_vec(), idx: 0, repeat, skip_blocked, waiting, scene: self.scene_acts, through: false, base_speed, tiles_left: None, timer: 0.0, jump: None, anim: None });
+        self.events.routes.push(RouteRun { who, steps: steps.to_vec(), idx: 0, repeat, skip_blocked, waiting, scene: self.events.scene_acts, through: false, base_speed, tiles_left: None, timer: 0.0, jump: None, anim: None });
         waiting
     }
 
     /// Ends a walker's route (its speed back to usual).
     fn end_route(&mut self, who: Who) {
-        if let Some(k) = self.routes.iter().position(|r| r.who == who) {
-            let r = self.routes.remove(k);
+        if let Some(k) = self.events.routes.iter().position(|r| r.who == who) {
+            let r = self.events.routes.remove(k);
             if let Some(b) = self.body_mut(who) {
                 b.speed = r.base_speed;
             }
@@ -95,12 +95,12 @@ impl Game {
 
     /// Whether an event waits for a route.
     pub(super) fn route_waiting(&self) -> bool {
-        self.routes.iter().any(|r| r.waiting)
+        self.events.routes.iter().any(|r| r.waiting)
     }
 
     /// Routes end with the map.
     pub(super) fn clear_routes(&mut self) {
-        let who: Vec<Who> = self.routes.iter().map(|r| r.who).collect();
+        let who: Vec<Who> = self.events.routes.iter().map(|r| r.who).collect();
         for w in who {
             self.end_route(w);
         }
@@ -114,11 +114,11 @@ impl Game {
     /// Advances every route (`of_scene`: only those the running scene started, while one of its lines is read).
     pub(super) fn update_routes(&mut self, dt: f32, of_scene: bool) {
         let mut k = 0;
-        while k < self.routes.len() {
-            if (of_scene && !self.routes[k].scene) || self.advance_route(k, dt) {
+        while k < self.events.routes.len() {
+            if (of_scene && !self.events.routes[k].scene) || self.advance_route(k, dt) {
                 k += 1;
             } else {
-                let who = self.routes[k].who;
+                let who = self.events.routes[k].who;
                 self.end_route(who);
             }
         }
@@ -127,8 +127,8 @@ impl Game {
     /// The routes while the world's time stands under a window of play (`Game::time_stands`): who is in the air lands, no
     /// route begins another step. (`but_scene`: the running scene's go on by themselves.)
     pub(super) fn land_jumps(&mut self, dt: f32, but_scene: bool) {
-        for k in 0..self.routes.len() {
-            if !(but_scene && self.routes[k].scene) {
+        for k in 0..self.events.routes.len() {
+            if !(but_scene && self.events.routes[k].scene) {
                 self.fly_jump(k, dt);
             }
         }
@@ -136,15 +136,15 @@ impl Game {
 
     /// The scene is over: what it set walking is a route like any other.
     pub(super) fn scene_routes_over(&mut self) {
-        for r in &mut self.routes {
+        for r in &mut self.events.routes {
             r.scene = false;
         }
     }
 
     /// Route `k`'s jump in the air, a frame on; false when there is none.
     fn fly_jump(&mut self, k: usize, dt: f32) -> bool {
-        let who = self.routes[k].who;
-        let Some((from, to, t)) = self.routes[k].jump else { return false };
+        let who = self.events.routes[k].who;
+        let Some((from, to, t)) = self.events.routes[k].jump else { return false };
         let t = t + dt;
         let done = t >= JUMP_TIME;
         let p = if done { to } else { from.lerp(to, t / JUMP_TIME) };
@@ -152,13 +152,13 @@ impl Game {
             b.pos = p;
         }
         if done {
-            self.routes[k].jump = None;
+            self.events.routes[k].jump = None;
             if let Some(i) = self.who_index(who) {
                 self.occupy(i);
             }
             self.next_step(k);
         } else {
-            self.routes[k].jump = Some((from, to, t));
+            self.events.routes[k].jump = Some((from, to, t));
         }
         true
     }
@@ -166,13 +166,13 @@ impl Game {
     /// One frame of route `k`; false when it is over (or its walker is gone).
     fn advance_route(&mut self, k: usize, dt: f32) -> bool {
         let ts = self.ts();
-        let who = self.routes[k].who;
+        let who = self.events.routes[k].who;
         let Some(pos) = self.body_mut(who).map(|b| b.pos) else { return false };
         // A clip plays on while the route goes on.
-        if let Some((_, left)) = &mut self.routes[k].anim {
+        if let Some((_, left)) = &mut self.events.routes[k].anim {
             *left -= dt;
             if *left <= 0.0 {
-                self.routes[k].anim = None;
+                self.events.routes[k].anim = None;
             }
         }
         if self.fly_jump(k, dt) {
@@ -184,10 +184,10 @@ impl Game {
         if self.route_walking(who) {
             return true;
         }
-        let r = &self.routes[k];
+        let r = &self.events.routes[k];
         if r.idx >= r.steps.len() {
             if r.repeat {
-                self.routes[k].idx = 0;
+                self.events.routes[k].idx = 0;
                 return true;
             }
             return false;
@@ -200,7 +200,7 @@ impl Game {
                     RouteStep::Move { tiles, .. } | RouteStep::Toward { tiles } | RouteStep::Away { tiles } => tiles,
                     _ => 0,
                 };
-                let left = *self.routes[k].tiles_left.get_or_insert(total);
+                let left = *self.events.routes[k].tiles_left.get_or_insert(total);
                 if left == 0 {
                     self.next_step(k);
                     return true;
@@ -236,8 +236,8 @@ impl Game {
                     b.facing = dir;
                 }
                 // (Or a thin wall on the way: the edge between the two tiles, `Occupancy::step_cut`.)
-                if !self.routes[k].through && (self.route_blocked(next) || self.loaded.occupancy.step_cut(here, next)) {
-                    if self.routes[k].skip_blocked {
+                if !self.events.routes[k].through && (self.route_blocked(next) || self.loaded.occupancy.step_cut(here, next)) {
+                    if self.events.routes[k].skip_blocked {
                         self.next_step(k);
                     }
                     return true;
@@ -245,7 +245,7 @@ impl Game {
                 if let Some(b) = self.body_mut(who) {
                     b.move_target = Some(feet_spot(next, ts));
                 }
-                self.routes[k].tiles_left = Some(left - 1);
+                self.events.routes[k].tiles_left = Some(left - 1);
             }
             RouteStep::Turn { dir } => {
                 if let Some(b) = self.body_mut(who) {
@@ -268,16 +268,16 @@ impl Game {
                 self.next_step(k);
             }
             RouteStep::Wait { seconds } => {
-                self.routes[k].timer += dt;
-                if self.routes[k].timer >= seconds {
+                self.events.routes[k].timer += dt;
+                if self.events.routes[k].timer >= seconds {
                     self.next_step(k);
                 }
             }
             RouteStep::Jump { dx, dy } => {
                 let here = feet_tile(pos, ts);
                 let land = (here.0 + dx, here.1 + dy);
-                if (dx, dy) != (0, 0) && !self.routes[k].through && self.route_blocked(land) {
-                    if self.routes[k].skip_blocked {
+                if (dx, dy) != (0, 0) && !self.events.routes[k].through && self.route_blocked(land) {
+                    if self.events.routes[k].skip_blocked {
                         self.next_step(k);
                     }
                     return true;
@@ -285,20 +285,20 @@ impl Game {
                 if let (Some(f), Some(b)) = (Facing::from_vec(dx as f32, dy as f32), self.body_mut(who)) {
                     b.facing = f;
                 }
-                self.routes[k].jump = Some((pos, feet_spot(land, ts), 0.0));
+                self.events.routes[k].jump = Some((pos, feet_spot(land, ts), 0.0));
             }
             RouteStep::Speed { speed } => {
-                let s = self.routes[k].base_speed * speed.max(0.05);
+                let s = self.events.routes[k].base_speed * speed.max(0.05);
                 if let Some(b) = self.body_mut(who) {
                     b.speed = s;
                 }
                 self.next_step(k);
             }
             RouteStep::Anim { clip, seconds } => {
-                self.routes[k].anim = Some((interned(&clip), seconds.max(0.05)));
-                self.routes[k].timer += dt;
-                if self.routes[k].timer >= seconds {
-                    self.routes[k].anim = None;
+                self.events.routes[k].anim = Some((interned(&clip), seconds.max(0.05)));
+                self.events.routes[k].timer += dt;
+                if self.events.routes[k].timer >= seconds {
+                    self.events.routes[k].anim = None;
                     self.next_step(k);
                 }
             }
@@ -307,11 +307,11 @@ impl Game {
                 self.next_step(k);
             }
             RouteStep::Through { on } => {
-                self.routes[k].through = on;
+                self.events.routes[k].through = on;
                 self.next_step(k);
             }
             RouteStep::Script { function } => {
-                self.runner.push(&[Action::RunScript { function }], &ActionCtx { owner: who.npc(), ..Default::default() });
+                self.events.runner.push(&[Action::RunScript { function }], &ActionCtx { owner: who.npc(), ..Default::default() });
                 self.next_step(k);
             }
         }
@@ -319,7 +319,7 @@ impl Game {
     }
 
     fn next_step(&mut self, k: usize) {
-        let r = &mut self.routes[k];
+        let r = &mut self.events.routes[k];
         r.idx += 1;
         r.tiles_left = None;
         r.timer = 0.0;
@@ -327,22 +327,22 @@ impl Game {
 
     /// The clip a route plays on a walker (overrides its animation).
     pub(super) fn route_anim(&self, who: Who) -> Option<Anim> {
-        self.routes.iter().find(|r| r.who == who).and_then(|r| r.anim).map(|(clip, _)| Anim::Extra(clip, 0))
+        self.events.routes.iter().find(|r| r.who == who).and_then(|r| r.anim).map(|(clip, _)| Anim::Extra(clip, 0))
     }
 
     /// Whether a walker has a route running (on its way, in the air or about to jump).
     pub(super) fn route_running(&self, who: Who) -> bool {
-        self.routes.iter().any(|r| r.who == who)
+        self.events.routes.iter().any(|r| r.who == who)
     }
 
     /// Whether a walker is in the air (a route's jump).
     pub(super) fn route_jumping(&self, who: Who) -> bool {
-        self.routes.iter().any(|r| r.who == who && r.jump.is_some())
+        self.events.routes.iter().any(|r| r.who == who && r.jump.is_some())
     }
 
     /// How high a jumping walker is drawn above its feet (pixels; 0 = on the ground).
     pub(super) fn route_hop(&self, who: Who) -> f32 {
-        let Some((from, to, t)) = self.routes.iter().find(|r| r.who == who).and_then(|r| r.jump) else { return 0.0 };
+        let Some((from, to, t)) = self.events.routes.iter().find(|r| r.who == who).and_then(|r| r.jump) else { return 0.0 };
         let k = (t / JUMP_TIME).clamp(0.0, 1.0);
         let height = 0.4 * self.ts() + from.distance(to) * 0.25;
         (std::f32::consts::PI * k).sin() * height
@@ -350,7 +350,7 @@ impl Game {
 
     /// For `status()`: `who:step/steps[:summary]` (`player` or the character's name / uid).
     pub(super) fn routes_status(&self) -> Vec<String> {
-        self.routes
+        self.events.routes
             .iter()
             .map(|r| {
                 let uid = r.who.uid();

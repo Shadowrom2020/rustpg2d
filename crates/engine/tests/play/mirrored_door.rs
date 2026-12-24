@@ -55,7 +55,7 @@ fn a_mirrored_buildings_door_is_where_it_is_drawn() {
 
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = root.join("saves/mirror.ron");
-    std::fs::write(&save, "(version: 4, flags: [\"intro_seen\"], vars: {}, entities: {}, fired: [], current_map: \"village\", player_pos: (944.0, 560.0), player_facing: Up, hour: 10.0)").unwrap();
+    std::fs::write(&save, "(version: 4, place: (map: \"village\", pos: (944.0, 560.0), facing: Up), clock: (hour: 10.0), story: (flags: [\"intro_seen\"]))").unwrap();
     let mut game = Game::new(Project::load(&root).expect("the example loads"), StartOptions { load: Some(save), title: false, ..Default::default() }).expect("the game starts");
     frames(&mut game, 90);
     let at = on_screen(&game, &mirrored, 0.5);

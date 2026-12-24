@@ -101,7 +101,7 @@ impl Game {
     /// challenge rating up to `max_cr`, flying (`fly`) and swimming (`swim`) ones only when
     /// allowed: strongest first.
     pub(super) fn known_beasts(&self, max_cr: f32, fly: bool, swim: bool) -> Vec<String> {
-        let mut ids: Vec<String> = self.world.bestiary.keys().cloned().collect();
+        let mut ids: Vec<String> = self.world.story.bestiary.keys().cloned().collect();
         ids.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Character && e.summon.is_none()).map(|e| e.def.clone()));
         ids.sort();
         ids.dedup();
@@ -146,7 +146,7 @@ impl Game {
     pub(super) fn hero_form_block(&self) -> Option<StatBlock> {
         let s = self.world.hero.shape.as_ref()?;
         let mut b = self.project.db.character(&s.form).and_then(|c| c.stats.clone())?;
-        b.abilities = self.world.abilities;
+        b.abilities = self.world.person.abilities;
         Some(b)
     }
 
@@ -157,7 +157,7 @@ impl Game {
         if self.world.hero.shape.is_some() {
             self.revert_hero();
         }
-        let own = self.world.abilities;
+        let own = self.world.person.abilities;
         let mut scores = b.abilities;
         if keep_mind {
             for k in 3..6 {
@@ -165,7 +165,7 @@ impl Game {
             }
         }
         let hero_hp = self.hp();
-        self.world.abilities = scores;
+        self.world.person.abilities = scores;
         let own_hp = temp_hp.is_some();
         self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
         match temp_hp {
@@ -183,7 +183,7 @@ impl Game {
     /// The hero's own shape is back (its hit points and scores). Returns its hit points.
     pub(super) fn revert_hero(&mut self) -> i32 {
         let Some(s) = self.world.hero.shape.take() else { return self.hp() };
-        self.world.abilities = s.abilities;
+        self.world.person.abilities = s.abilities;
         // (Wild Shape kept the hero's own hit points: they stay as they are.)
         let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
         self.world.hero.hp = Some(hp);
@@ -227,7 +227,7 @@ impl Game {
     pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
         let uid = who.npc()?;
         let k = self.member_save_index(uid)?;
-        self.world.companions[k].sheet.shape.as_ref()
+        self.world.party.members[k].sheet.shape.as_ref()
     }
 
     /// Whether `who` is in a beast's shape it took itself or was given: the hero's, a party member's Wild Shape.
@@ -270,7 +270,7 @@ impl Game {
         }
         let (Some(k), Some(i)) = (self.member_save_index(uid), self.who_index(who)) else { return };
         let hp = self.hp_of(&self.loaded.entities[i]);
-        self.world.companions[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
+        self.world.party.members[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
         if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
             put_on_look(&mut self.loaded.entities[i], look);
         }
@@ -286,13 +286,13 @@ impl Game {
     pub(super) fn revert_member(&mut self, uid: u32) {
         let who = Who::of(uid);
         let Some(k) = self.member_save_index(uid) else { return };
-        if self.world.companions[k].sheet.shape.take().is_none() {
+        if self.world.party.members[k].sheet.shape.take().is_none() {
             return;
         }
         let Some(i) = self.who_index(who) else { return };
         let e = &mut self.loaded.entities[i];
         if let Some(own) = e.companion.as_mut().and_then(|l| l.own_look.take()) {
-            e.appearance = *own;
+            e.person.appearance = *own;
         }
         let pos = e.body.pos;
         let name = self.who_name(who);
@@ -316,10 +316,10 @@ impl Game {
         // (It stays who it is: its side, its party link, its conditions.)
         new.hostile = old.hostile;
         new.faction = old.faction;
-        new.faction_placed = old.faction_placed.clone();
-        new.faction_set = old.faction_set.clone();
+        new.person.faction_placed = old.person.faction_placed.clone();
+        new.person.faction_set = old.person.faction_set.clone();
         new.companion = old.companion.take();
-        new.own_effects = std::mem::take(&mut old.own_effects);
+        new.person.own_effects = std::mem::take(&mut old.person.own_effects);
         new.home = old.home;
         new.name = old.name.clone();
         new.spawned_by = old.spawned_by;
@@ -342,9 +342,9 @@ impl Game {
         orig.body.facing = cur.body.facing;
         orig.hostile = cur.hostile;
         orig.faction = cur.faction;
-        orig.faction_set = cur.faction_set.clone();
+        orig.person.faction_set = cur.person.faction_set.clone();
         orig.companion = cur.companion.take();
-        orig.own_effects = std::mem::take(&mut cur.own_effects);
+        orig.person.own_effects = std::mem::take(&mut cur.person.own_effects);
         let (now, pos) = (cur.own_hp, orig.body.pos);
         self.loaded.entities[i] = orig;
         // (The hit points it kept, or its own of before: a party member's are its sheet's, others' stand on the entity.)
@@ -429,14 +429,14 @@ impl Game {
                 (name, detail, id.clone())
             })
             .collect();
-        self.shape_pick = Some(pick);
+        self.windows.shape_pick = Some(pick);
         if self.fight.is_some() {
             use super::turns::menu::{MenuKind, MenuPick, MenuRow};
             let rows = rows.into_iter().map(|(label, detail, id)| MenuRow { label, detail, why: None, pick: MenuPick::Shape(id) }).collect();
             self.open_fight_menu(MenuKind::Shape, rows);
         } else {
             let rows = rows.into_iter().map(|(label, detail, id)| super::actionbar::BarRow { label, detail, why: None, pick: super::actionbar::BarPick::Shape(id) }).collect();
-            let title = self.shape_pick.as_ref().map_or(String::new(), |p| p.title.clone());
+            let title = self.windows.shape_pick.as_ref().map_or(String::new(), |p| p.title.clone());
             self.open_bar_list(crate::menus::BarEntry::Custom { label: title, function: String::new(), detail: String::new() }, rows);
         }
         Ok(())
@@ -444,7 +444,7 @@ impl Game {
 
     /// The beast chosen in the window: the shape starts (Wild Shape's use and action are spent).
     pub(super) fn pick_shape(&mut self, form: &str) {
-        let Some(p) = self.shape_pick.take() else { return };
+        let Some(p) = self.windows.shape_pick.take() else { return };
         if !p.forms.iter().any(|f| f == form) {
             return;
         }
@@ -556,11 +556,11 @@ impl Game {
         for _ in 0..count.max(1) {
             let Some(t) = self.free_tile_near(at, &taken) else { break };
             taken.push(t);
-            let uid = self.next_spawn_uid;
-            self.next_spawn_uid += 1;
+            let uid = self.spawning.next_uid;
+            self.spawning.next_uid += 1;
             let pos = feet_spot(t, ts);
             let mut e = self.new_rt_entity(EntityKind::Character, creature, uid, "", pos, crate::entity::Facing::Down, true);
-            e.summon = Some(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) });
+            e.summon = Some(Box::new(Summoned { source: source.to_string(), left: seconds, block: block.clone().map(Box::new) }));
             if let Some(b) = &block {
                 (e.own_hp, e.max_hp) = (b.hp.max(1), b.hp.max(1));
             }
@@ -616,7 +616,7 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         (e.gone, e.active, e.own_hp) = (true, false, 0);
         (e.summon, e.companion) = (None, None);
-        e.own_effects.clear();
+        e.person.own_effects.clear();
         self.shape_note(format!("{name} {}", tr_ui("vanishes")));
         self.shape_puff(pos);
     }
@@ -678,7 +678,7 @@ impl Game {
             }
             // (A party member's Wild Shape: its time is kept with it, `CharacterState::shape`.)
             if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save_index(self.loaded.entities[i].uid)).flatten() {
-                let over = self.world.companions[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
+                let over = self.world.party.members[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
                     s.seconds -= dt;
                     s.seconds <= 0.0
                 });
@@ -711,7 +711,7 @@ impl Game {
 
     fn shape_puff(&mut self, pos: Vec2) {
         let ts = self.ts();
-        self.effects.push((pos - vec2(0.0, ts * 0.4), 0.0));
+        self.effects.puffs.push((pos - vec2(0.0, ts * 0.4), 0.0));
     }
 
     /// `shape=` for `status`: the hero's (`wolf:11/11:3600s`, `-`) and characters' shapes
@@ -740,7 +740,7 @@ impl Game {
 /// A party member's entity is drawn with `look` (a beast's), its own model kept in its link for the shape's end.
 fn put_on_look(rt: &mut RtEntity, look: crate::defs::Appearance) {
     let Some(l) = rt.companion.as_mut() else { return };
-    let old = std::mem::replace(&mut rt.appearance, look);
+    let old = std::mem::replace(&mut rt.person.appearance, look);
     if l.own_look.is_none() {
         l.own_look = Some(Box::new(old));
     }

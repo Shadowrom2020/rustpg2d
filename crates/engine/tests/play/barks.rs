@@ -30,7 +30,7 @@ fn speech_bubbles_go_with_the_interface_the_player_hides() {
     // The market square of the village at ten, the intro seen (no cut-scene).
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = root.join("saves").join("quick.ron");
-    std::fs::write(&save, "(version: 4, flags: [\"intro_seen\"], vars: {}, entities: {}, fired: [], current_map: \"village\", player_pos: (1104.0, 816.0), player_facing: Up, hour: 10.0)").unwrap();
+    std::fs::write(&save, "(version: 4, place: (map: \"village\", pos: (1104.0, 816.0), facing: Up), clock: (hour: 10.0), story: (flags: [\"intro_seen\"]))").unwrap();
     let mut game = Game::new(Project::load(&root).expect("the example loads"), StartOptions { load: Some(save), title: false, ..Default::default() }).expect("the game starts");
     frames(&mut game, 90);
     assert_eq!(field(&game, "cutscene"), "-", "{}", game.status());

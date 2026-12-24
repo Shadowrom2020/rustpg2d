@@ -28,7 +28,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/leadroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"leadroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"leadroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -48,22 +48,22 @@ fn room(tmp: &Scratch) -> Game {
 }
 
 fn weak_hero(game: &mut Game) {
-    game.world.abilities = Abilities([1, 10, 10, 10, 10, 10]);
-    game.world.ability_base = None;
-    game.world.proficiencies.clear();
+    game.world.person.abilities = Abilities([1, 10, 10, 10, 10, 10]);
+    game.world.person.ability_base = None;
+    game.world.person.proficiencies.clear();
     game.world.hero.inspiration = false;
     frames(game, 2);
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(-1)
+    game.world.story.vars.get(name).copied().unwrap_or(-1)
 }
 
 /// A script's Athletics check against DC 16 (1 = passed) and the roll's line.
 fn athletics(game: &mut Game) -> (i64, String) {
     game.console_command(r#"set_var("passed", if check("athletics", 16) { 1 } else { 0 })"#);
     frames(game, 2);
-    (var(game, "passed"), game.world.rolls.last().map(|r| r.label.clone()).unwrap_or_default())
+    (var(game, "passed"), game.world.dice.rolls.last().map(|r| r.label.clone()).unwrap_or_default())
 }
 
 /// A click of the left button at screen point `pos`.
@@ -86,7 +86,7 @@ fn the_leader_makes_the_partys_checks() {
     let mut game = room(&tmp);
     assert_eq!(field(&game, "leader"), "player", "the hero leads alone: {}", game.status());
     game.console_command(r#"join_party("kit")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "kit")), "Kit joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "kit")), "Kit joins: {}", game.status());
     frames(&mut game, 4);
     assert_eq!(field(&game, "leader"), "player", "joining doesn't change the lead");
     // The hero's check: at most 15 against 16 (Kit helps: advantage, still too weak).
@@ -98,15 +98,15 @@ fn the_leader_makes_the_partys_checks() {
     game.console_command(r#"set_leader("kit"); set_var("kit_leads", if leader() == "kit" { 1 } else { 0 }); set_var("passed", if check("athletics", 16) { 1 } else { 0 }); set_var("bonus", modifier("athletics"))"#);
     frames(&mut game, 2);
     assert_eq!(var(&game, "kit_leads"), 1, "leader() says kit");
-    assert_eq!(var(&game, "passed"), 1, "Kit's check passes: {:?}", game.world.rolls.last());
+    assert_eq!(var(&game, "passed"), 1, "Kit's check passes: {:?}", game.world.dice.rolls.last());
     assert_eq!(var(&game, "bonus"), 16, "Kit's Athletics: +10 STR, +6 proficiency");
-    let kit_name = game.world.leading.as_ref().map(|l| l.name.clone()).expect("Kit's block leads");
-    assert!(game.world.rolls.last().is_some_and(|r| r.label == format!("{kit_name}: Athletics")), "the roll names Kit: {:?}", game.world.rolls.last());
+    let kit_name = game.world.party.leading.as_ref().map(|l| l.name.clone()).expect("Kit's block leads");
+    assert!(game.world.dice.rolls.last().is_some_and(|r| r.label == format!("{kit_name}: Athletics")), "the roll names Kit: {:?}", game.world.dice.rolls.last());
     assert_eq!(field(&game, "leader"), "kit");
     // Saving throws stay the hero's.
     game.console_command(r#"set_var("saved", if save("str", 16) { 1 } else { 0 })"#);
     frames(&mut game, 2);
-    assert_eq!(var(&game, "saved"), 0, "the hero's STR save: {:?}", game.world.rolls.last());
+    assert_eq!(var(&game, "saved"), 0, "the hero's STR save: {:?}", game.world.dice.rolls.last());
     // Every check of the party is Kit's now, each line naming Kit.
     for _ in 0..5 {
         let (passed, line) = athletics(&mut game);
@@ -142,7 +142,7 @@ fn the_leader_makes_the_partys_checks() {
 
     // Kit leaves: the hero leads again, and the checks are theirs.
     game.console_command(r#"leave_party("kit")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.is_empty()), "Kit leaves: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.is_empty()), "Kit leaves: {}", game.status());
     frames(&mut game, 2);
     assert_eq!(field(&game, "leader"), "player", "the lead back to the hero: {}", game.status());
     let (passed, line) = athletics(&mut game);

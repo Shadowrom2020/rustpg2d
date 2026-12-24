@@ -102,7 +102,7 @@ fn room_made(tmp: &Scratch, extra: &[(&str, &str, i32, i32)], start: (i32, i32),
     let mut game = Game::new(project, StartOptions { map: Some("chasmroom".into()), pos: Some(vec2(start.0 as f32 * 32.0 + 16.0, start.1 as f32 * 32.0 + 16.0)), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "chasmroom"), "the test room: {}", game.status());
     frames(&mut game, 30);
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     assert_eq!(game.chasm_command("at 8 3"), "64/Dark/false/12 chasm=- last=-");
     assert_eq!(game.chasm_command("at 7 3"), "- chasm=- last=-");

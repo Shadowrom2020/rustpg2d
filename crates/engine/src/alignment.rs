@@ -1,7 +1,7 @@
 //! Alignment (0.42): a creature's moral and ethical stance on the SRD 5.2.1's two axes, law
 //! (lawful / neutral / chaotic) and morality (good / neutral / evil), or none ("unaligned": beasts,
 //! and a hero whose creator had no alignment step). The hero's is chosen in the character creator
-//! (`WorldState::alignment`); a stat block's (`StatBlock::alignment`) is a monster's, a
+//! (`WorldState.person.alignment`); a stat block's (`StatBlock::alignment`) is a monster's, a
 //! companion's or a character's, and a god's (`gods::GodDef::alignment`) its god's. No rule
 //! follows from it: what an alignment means is the creator's content (the condition *Alignment
 //! is…*, `alignment()` and its fellows in scripts).

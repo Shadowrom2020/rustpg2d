@@ -60,7 +60,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/playedroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"playedroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"playedroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -80,7 +80,7 @@ fn room(tmp: &Scratch) -> Game {
     game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
     game.world.hero.more_classes.clear();
     game.world.hero.level = 3;
-    game.world.hero_own.max_hp = 200;
+    game.world.person.own.max_hp = 200;
     game.world.hero.hp = Some(200);
     for who in ["kit", "lin", "max"] {
         game.console_command(&format!(r#"follow("{who}")"#));
@@ -89,7 +89,7 @@ fn room(tmp: &Scratch) -> Game {
     let party = companions(&game);
     assert!(party.contains("kit:") && party.contains("lin:") && party.contains("max:"), "all three follow: {party}");
     // Their classes: Kit a fighter (1), Lin a wizard (3) with Magic Missile, Max a fighter (2: Action Surge).
-    for c in game.world.companions.iter_mut() {
+    for c in game.world.party.members.iter_mut() {
         let (class, level) = match c.name.as_str() {
             "lin" => ("wizard", 3),
             "max" => ("fighter", 2),
@@ -173,7 +173,7 @@ fn every_member_is_played_by_the_player_and_the_camera_follows() {
                 assert!(until(&mut game, 400, |g| g.party_turn()), "her spell lands: {}", combat(&game));
                 let after = combat(&game).split("-Gob:").nth(1).and_then(|s| s.split('/').next()).and_then(|n| n.parse::<i32>().ok()).expect("the goblin's hit points");
                 assert!(after < gob, "Magic Missile hurt the goblin: {gob} -> {after} | {}", game.turn_command("log 6"));
-                let lin = game.world.companions.iter().find(|c| c.name == "lin").expect("Lin");
+                let lin = game.world.party.members.iter().find(|c| c.name == "lin").expect("Lin");
                 assert_eq!(lin.sheet.slots_spent[0], 1, "a level 1 slot of hers spent");
             }
             "max" if !done.contains(&who) => {

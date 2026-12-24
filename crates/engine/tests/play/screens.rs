@@ -38,7 +38,7 @@ fn room(tmp: &Scratch, goblin: bool) -> Game {
     }
     rustpg_engine::map::io::save(&m, &root.join("maps/scroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = "(version: 4, flags: [], vars: {}, entities: {}, fired: [], current_map: \"scroom\", player_pos: (144.0, 272.0), player_facing: Right, day: 1, hour: 12.0)";
+    let text = "(version: 4, place: (map: \"scroom\", pos: (144.0, 272.0), facing: Right), clock: (day: 1, hour: 12.0))";
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     std::fs::write(root.join("scripts/screens_test.rhai"), SCRIPT).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
@@ -132,10 +132,10 @@ fn a_timer_and_the_clock_wait_while_a_window_is_open() {
     for (key, open) in [(KeyCode::C, "window"), (KeyCode::J, "journal"), (KeyCode::M, "worldmap")] {
         press(&mut game, key);
         assert!(!closed(&game, open), "{open} opens: {}", game.status());
-        let was = (field(&game, "timers"), field(&game, "clock"), game.world.play_clock);
+        let was = (field(&game, "timers"), field(&game, "clock"), game.world.clock.play_clock);
         assert!(was.0.contains("fuse:0."), "the timer runs: {}", was.0);
         frames(&mut game, 120);
-        assert_eq!((field(&game, "timers"), field(&game, "clock"), game.world.play_clock), was, "nothing runs out under {open}");
+        assert_eq!((field(&game, "timers"), field(&game, "clock"), game.world.clock.play_clock), was, "nothing runs out under {open}");
         press(&mut game, KeyCode::Escape);
         assert!(closed(&game, open), "{open} closes: {}", game.status());
     }

@@ -98,8 +98,7 @@ def run(work, path):
         if st["at"]:
             m, x, y = st["at"]
             text = open(quick, encoding="utf-8").read()
-            text = re.sub(r'current_map: "[^"]*"', f'current_map: "{m}"', text, count=1)
-            text = re.sub(r'player_pos: \([^)]*\)', f'player_pos: ({int(x) * 32 + 16}.0, {int(y) * 32 + 16}.0)', text, count=1)
+            text = re.sub(r'(\n    place: \(\s*map: )"[^"]*"(,\s*pos: )\([^)]*\)', rf'\g<1>"{m}"\g<2>({int(x) * 32 + 16}.0, {int(y) * 32 + 16}.0)', text, count=1)
             open(quick, "w", encoding="utf-8").write(text)
     before = os.stat(quick).st_mtime_ns if os.path.exists(quick) else None
     script = "; ".join(st["cmds"]).replace("{shots}", shots).replace("{work}", work)

@@ -4,29 +4,35 @@
 
 use super::Game;
 
+/// The project's script hooks and how often each ran (`status` `hooks=`).
+pub(super) struct Hooks {
+    pub(super) table: crate::hooks::HookTable,
+    pub(super) calls: std::collections::BTreeMap<String, u64>,
+}
+
 impl Game {
     /// Whether `name` has functions: call sites that would build a costly map check first.
     pub(super) fn hooked(&self, name: &str) -> bool {
-        self.hooks.has(name)
+        self.hooks.table.has(name)
     }
 
     /// Runs the functions of hook `name` on `map` (each gets what the one before returned) and
     /// returns the result; the actions they queue run after the current ones. Without functions
     /// the map comes back as it was, at no cost.
     pub(super) fn hook(&mut self, name: &str, mut map: rhai::Map) -> rhai::Map {
-        if !self.hooks.has(name) {
+        if !self.hooks.table.has(name) {
             return map;
         }
-        let functions = self.hooks.get(name).to_vec();
+        let functions = self.hooks.table.get(name).to_vec();
         self.sync_script_player();
         for f in functions {
-            *self.hook_calls.entry(name.to_string()).or_insert(0) += 1;
+            *self.hooks.calls.entry(name.to_string()).or_insert(0) += 1;
             let (changed, actions) = self.scripts.call_hook(&mut self.world, &f, map.clone());
             if let Some(m) = changed {
                 map = m;
             }
             if !actions.is_empty() {
-                self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
             }
         }
         map
@@ -34,7 +40,7 @@ impl Game {
 
     /// The `menu_open` script hook: whether `menu` ("pause", "character", "journal"…) may open.
     pub(super) fn menu_allowed(&mut self, menu: &str) -> bool {
-        if !self.hooks.has("menu_open") {
+        if !self.hooks.table.has("menu_open") {
             return true;
         }
         let m = self.hook("menu_open", crate::hooks::map([("menu", menu.into()), ("cancel", false.into())]));
@@ -46,7 +52,7 @@ impl Game {
         if self.project.config.hooks.is_empty() {
             return "-".into();
         }
-        let list: Vec<String> = self.hook_calls.iter().map(|(k, n)| format!("{k}:{n}")).collect();
+        let list: Vec<String> = self.hooks.calls.iter().map(|(k, n)| format!("{k}:{n}")).collect();
         format!("[{}]", list.join(" "))
     }
 }

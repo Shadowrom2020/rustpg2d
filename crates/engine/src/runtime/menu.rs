@@ -298,7 +298,7 @@ impl Game {
                 }
             };
             let (map, saved, play) = match &world {
-                Some(w) => (w.current_map.clone(), if w.saved_at > 0 { w.saved_at } else { file_time }, w.play_time),
+                Some(w) => (w.place.map.clone(), if w.saved_at > 0 { w.saved_at } else { file_time }, w.clock.play_time),
                 None => ("(unreadable)".into(), file_time, 0.0),
             };
             // A damaged picture just isn't shown (Texture2D::from_file_with_format would panic).
@@ -412,7 +412,7 @@ impl Game {
                 (
                     Row::SaveExit,
                     "Save and exit".into(),
-                    if self.runner.busy() {
+                    if self.events.runner.busy() {
                         "Not possible during an event: Cancel, finish it, then close again".into()
                     } else {
                         format!("Saves to \"{}\", then closes the game", display_name(&self.save_quit_slot()))
@@ -649,7 +649,7 @@ impl Game {
     /// Slot "Save and quit" writes to: the one this game was last saved to / loaded from,
     /// otherwise a new "Save N".
     fn save_quit_slot(&self) -> String {
-        if let Some(s) = &self.slot {
+        if let Some(s) = &self.saving.slot {
             return s.clone();
         }
         (1..).map(|n| format!("Save {n}")).find(|name| !self.menu.saves.iter().any(|s| &s.slot == name)).unwrap()
@@ -664,8 +664,8 @@ impl Game {
         };
         self.finish_transition(map, arrival);
         // The fresh game behind the title screen isn't worth an autosave.
-        self.autosave_pending = false;
-        self.fade = Fade::In { t: FADE_TIME };
+        self.saving.autosave_pending = false;
+        self.map_change.fade = Fade::In { t: FADE_TIME };
         self.open_title();
         self.title_scene();
     }
@@ -708,7 +708,7 @@ impl Game {
                 self.start_photo();
             }
             (_, Row::SaveMenu) => {
-                if self.runner.busy() {
+                if self.events.runner.busy() {
                     self.menu.message = Some("You can't save in the middle of an event.".into());
                 } else {
                     self.go(Page::Save);
@@ -729,11 +729,11 @@ impl Game {
                 if self.menu.title {
                     // The title screen stays: instant actions (variables, sounds, toasts) run now, and what
                     // opens over it (a dialog, rolling text); after a wait it goes on (`update_title_event`).
-                    self.runner.push(&run, &Default::default());
+                    self.events.runner.push(&run, &Default::default());
                     self.run_event_now();
                 } else {
                     self.menu.open = false;
-                    self.runner.push(&run, &Default::default());
+                    self.events.runner.push(&run, &Default::default());
                 }
             }
             (_, Row::Achievement(_)) => {}
@@ -758,8 +758,8 @@ impl Game {
                 let slot = self.save_quit_slot();
                 match self.save_beside(&slot) {
                     // The title screen comes once the thumbnail shows this game's world.
-                    Ok(()) => self.after_thumb = Some(super::thumbs::AfterThumb::ToTitle(slot)),
-                    Err(_) if self.runner.busy() => self.menu.message = Some("You can't save in the middle of an event.".into()),
+                    Ok(()) => self.saving.after_thumb = Some(super::thumbs::AfterThumb::ToTitle(slot)),
+                    Err(_) if self.events.runner.busy() => self.menu.message = Some("You can't save in the middle of an event.".into()),
                     Err(e) => self.menu.message = Some(format!("Save failed: {e}")),
                 }
             }
@@ -768,7 +768,7 @@ impl Game {
                 let slot = self.save_quit_slot();
                 match self.save_beside(&slot) {
                     Ok(()) => self.menu.quit = true,
-                    Err(_) if self.runner.busy() => {
+                    Err(_) if self.events.runner.busy() => {
                         self.menu.message = Some("You can't save in the middle of an event. Cancel, finish it, then exit.".into())
                     }
                     Err(e) => self.menu.message = Some(format!("Save failed: {e}")),
@@ -871,7 +871,7 @@ impl Game {
             Opt::Effects => pct(s.effects_volume),
             Opt::Ambience => pct(s.ambience_volume),
             Opt::TextSpeed => TEXT_SPEEDS.iter().find(|t| t.0 == s.text_speed).map_or("Normal", |t| t.1).to_string(),
-            Opt::Language => self.languages.iter().find(|(c, _)| *c == self.lang_code).map_or_else(|| self.lang_code.clone(), |(_, n)| n.clone()),
+            Opt::Language => self.lang.offered.iter().find(|(c, _)| *c == self.lang.code).map_or_else(|| self.lang.code.clone(), |(_, n)| n.clone()),
             Opt::TextSize => TEXT_SIZES.get(s.text_size as usize).map_or("Normal", |t| t.1).to_string(),
             Opt::Captions => on(s.captions),
             Opt::HighContrast => on(s.high_contrast),
@@ -929,10 +929,10 @@ impl Game {
                 s.text_speed = step(&speeds, s.text_speed);
             }
             Opt::Language => {
-                let n = self.languages.len().max(1) as i32;
-                let i = self.languages.iter().position(|(c, _)| *c == self.lang_code).unwrap_or(0) as i32;
+                let n = self.lang.offered.len().max(1) as i32;
+                let i = self.lang.offered.iter().position(|(c, _)| *c == self.lang.code).unwrap_or(0) as i32;
                 let j = if wrap { (i + dir).rem_euclid(n) } else { (i + dir).clamp(0, n - 1) };
-                s.language = self.languages.get(j as usize).map(|(c, _)| c.clone());
+                s.language = self.lang.offered.get(j as usize).map(|(c, _)| c.clone());
             }
             // Only the open tab's options; the keys and the language have their own ways back.
             Opt::Reset => {
@@ -1037,7 +1037,7 @@ impl Game {
         input::set_bindings(&self.settings.keys);
         input::set_plugin_bindings(&self.settings.plugin_keys);
         if let Some(code) = self.settings.language.clone() {
-            if code != self.lang_code {
+            if code != self.lang.code {
                 self.set_language(&code);
                 if !self.on_title() && self.hooked("language") {
                     self.hook("language", crate::hooks::map([("code", code.into())]));
@@ -1135,7 +1135,7 @@ impl Game {
             let x = screen_width() - w - 14.0;
             let mut y = 58.0;
             // (The parts of the HUD drawn before it this frame.)
-            let mut parts = self.hud_parts.borrow().clone();
+            let mut parts = self.hud.parts.borrow().clone();
             parts.sort_by(|a, b| a.y.total_cmp(&b.y));
             for r in parts {
                 if r.overlaps(&Rect::new(x, y - 14.0, w, 18.0)) {
@@ -1184,7 +1184,7 @@ impl Game {
                 self.player_mut().pos = vec2((x + 0.5) * ts, (y + 0.5) * ts);
             }
             if let Some(h) = hour {
-                self.world.hour = *h;
+                self.world.clock.hour = *h;
             }
         }
         if !t.music.is_empty() {
@@ -1217,7 +1217,7 @@ impl Game {
         self.menu.title = false;
         // The start map's "map enter" from startup must not fire after loading another game;
         // a new game queues its own when the map is (re)entered.
-        self.pending_events.clear();
+        self.events.pending.clear();
     }
 
     pub(super) fn on_title(&self) -> bool {
@@ -1267,10 +1267,10 @@ impl Game {
     }
 
     fn run_event(&mut self, dt: f32) {
-        let mut runner = std::mem::take(&mut self.runner);
+        let mut runner = std::mem::take(&mut self.events.runner);
         runner.update(self, dt);
-        let queued = std::mem::replace(&mut self.runner, runner);
-        self.runner.append(queued);
+        let queued = std::mem::replace(&mut self.events.runner, runner);
+        self.events.runner.append(queued);
     }
 
     /// A dialog over the title screen, said by an entry of its own: it is read and answered there, and its event goes on
@@ -1285,7 +1285,7 @@ impl Game {
     /// An entry's event that waits (a *Wait*, a picture or rolling text over the title that has gone) goes on with its next
     /// action while the title screen stands.
     pub(super) fn update_title_event(&mut self, dt: f32) {
-        if self.on_title() && self.runner.busy() {
+        if self.on_title() && self.events.runner.busy() {
             self.run_event(dt);
         }
     }

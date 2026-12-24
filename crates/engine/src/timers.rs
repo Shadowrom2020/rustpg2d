@@ -1,6 +1,6 @@
 //! Timers (*Start timer* / *Stop timer*, `timer_start`): named countdowns, shown on screen or not,
 //! that run a script function or fire a custom event when they run out. They pause while any
-//! window, menu or dialog is open and are saved in `WorldState::timers`.
+//! window, menu or dialog is open and are saved in `WorldState.story.timers`.
 
 use serde::{Deserialize, Serialize};
 

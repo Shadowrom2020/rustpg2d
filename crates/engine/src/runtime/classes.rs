@@ -21,7 +21,7 @@ fn with_casting(e: &crate::classes::FeatureEffect, casting: Option<Ability>) -> 
     }
 }
 
-/// The choices a race asks for (choice id -> the options picked), as `WorldState::choices` holds the hero's.
+/// The choices a race asks for (choice id -> the options picked), as `WorldState.person.choices` holds the hero's.
 pub(in crate::runtime) type RaceChoices = std::collections::BTreeMap<String, Vec<String>>;
 
 impl Game {
@@ -43,7 +43,7 @@ impl Game {
     /// have) and those it took later.
     pub(super) fn member_classes(&self, uid: u32) -> Vec<(HeroClass, u32)> {
         let Some((hc, level)) = self.member_class(uid) else { return Vec::new() };
-        let more = self.member_save_index(uid).map(|k| self.world.companions[k].sheet.more_classes.clone()).unwrap_or_default();
+        let more = self.member_save_index(uid).map(|k| self.world.party.members[k].sheet.more_classes.clone()).unwrap_or_default();
         let later: u32 = more.iter().map(|c| c.level).sum();
         let mut v = vec![(hc, level.saturating_sub(later).max(1))];
         v.extend(more.into_iter().map(|c| {
@@ -82,10 +82,10 @@ impl Game {
         let race: Vec<(String, Vec<crate::classes::FeatureEffect>)> = self
             .project
             .db
-            .race_full(&self.world.player_race)
+            .race_full(&self.world.person.race)
             .map(|r| {
-                let casting = r.casting_ability(&self.world.choices);
-                r.active_traits(&self.world.choices, level).filter(|x| !x.effects.is_empty()).map(|x| (x.id.clone(), x.effects.iter().map(|e| with_casting(e, casting)).collect())).collect()
+                let casting = r.casting_ability(&self.world.person.choices);
+                r.active_traits(&self.world.person.choices, level).filter(|x| !x.effects.is_empty()).map(|x| (x.id.clone(), x.effects.iter().map(|e| with_casting(e, casting)).collect())).collect()
             })
             .unwrap_or_default();
         if race.is_empty() {
@@ -186,7 +186,7 @@ impl Game {
         let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
         e.companion.as_ref()?;
         let race = self.project.db.character(&e.def).map(|d| d.race.as_str()).filter(|r| !r.is_empty())?;
-        let r = self.member_races.borrow_mut().entry(race.to_string()).or_insert_with(|| self.project.db.race_full(race).map(std::rc::Rc::new)).clone()?;
+        let r = self.races.members.borrow_mut().entry(race.to_string()).or_insert_with(|| self.project.db.race_full(race).map(std::rc::Rc::new)).clone()?;
         let mut choices = std::collections::BTreeMap::new();
         for (hc, _) in self.member_classes(uid) {
             for (k, v) in hc.picks {
@@ -199,7 +199,7 @@ impl Game {
     /// `who`'s race with what was chosen of it: the hero's, chosen in the creator, or a party member's, its definition's.
     pub(in crate::runtime) fn race_of(&self, who: Who) -> Option<(std::rc::Rc<crate::races::RaceDef>, RaceChoices)> {
         match who.npc() {
-            None => self.player_race().map(|r| (r, self.world.choices.clone())),
+            None => self.player_race().map(|r| (r, self.world.person.choices.clone())),
             Some(uid) => self.member_race(uid),
         }
     }
@@ -222,7 +222,7 @@ impl Game {
     pub(super) fn member_class(&self, uid: u32) -> Option<(HeroClass, u32)> {
         let e = self.loaded.entities.iter().find(|e| e.uid == uid)?;
         let link = e.companion.as_ref()?;
-        let saved = self.world.companions.iter().find(|c| c.uid == link.uid && c.map == link.map);
+        let saved = self.world.party.members.iter().find(|c| c.uid == link.uid && c.map == link.map);
         let def = self.project.db.character(&e.def);
         let hc = saved.and_then(|c| c.sheet.class.clone()).or_else(|| def.and_then(|d| d.class.clone()))?;
         let level = saved.map(|c| c.sheet.level).filter(|l| *l > 0).or_else(|| def.map(|d| d.level.max(1))).unwrap_or(1);
@@ -265,7 +265,7 @@ impl Game {
         let Some(key) = self.levels_key(who) else { return };
         for level in 1..=self.who_class_level(who) {
             if self.level_has_choices(&c, level) {
-                self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level, ..Default::default() });
+                self.world.party.levelups.push(crate::state::PendingLevel { who: key.clone(), level, ..Default::default() });
             }
         }
         self.max_hp_changed(who, max);
@@ -297,7 +297,7 @@ impl Game {
     /// after loading).
     pub(super) fn refresh_training(&mut self) {
         let Some(t) = self.hero_traits() else {
-            self.world.training = Default::default();
+            self.world.person.training = Default::default();
             return;
         };
         // The class's saving throws and proficiencies (also for a save that was given its class
@@ -316,7 +316,7 @@ impl Game {
         for p in &t.proficiencies {
             self.world.set_proficient(p, true);
         }
-        self.world.training = crate::srd::check::Training {
+        self.world.person.training = crate::srd::check::Training {
             expertise: t.expertise.iter().map(|e| crate::srd::abilities::proficiency_id(e)).collect(),
             half: t.half_prof.clone(),
             half_all: t.all_half,
@@ -334,7 +334,7 @@ impl Game {
     /// (the best of them), the Defense style's +1 in armor.
     pub(super) fn class_armor_class(&self, worn: i32, body_armor: bool, shield: i32) -> i32 {
         let Some(t) = self.hero_traits() else { return worn };
-        let a = &self.world.abilities;
+        let a = &self.world.person.abilities;
         let mut ac = worn;
         if !body_armor {
             for (base, abilities, shield_ok) in &t.armor {
@@ -439,7 +439,7 @@ impl Game {
         profs.sort();
         profs.dedup();
         b.proficiencies = profs;
-        let rolls = self.world.companions.iter().find(|x| e.companion.as_ref().is_some_and(|l| l.uid == x.uid && l.map == x.map)).map(|x| x.sheet.hp_rolls.clone()).unwrap_or_default();
+        let rolls = self.world.party.members.iter().find(|x| e.companion.as_ref().is_some_and(|l| l.uid == x.uid && l.map == x.map)).map(|x| x.sheet.hp_rolls.clone()).unwrap_or_default();
         b.hp = crate::progression::max_hp_die(c.hit_die as i32, level, m(Ability::Con), &rolls, t.hp_per_level) + t.hp_extra;
         b.hit_dice = classes.iter().map(|(hc, l)| format!("{l}d{}", self.project.db.class(&hc.class).map_or(c.hit_die, |x| x.hit_die))).collect::<Vec<_>>().join(" + ");
         // Armor class: its body armor and shield (the SRD's table), else the best unarmored formula.
@@ -465,7 +465,7 @@ impl Game {
         // (Its proficiency bonus follows its level: `proficiency_level` reads `cr`.)
         b.cr = level.to_string();
         let prof = crate::srd::abilities::proficiency_bonus(level);
-        let w = e.weapon.clone();
+        let w = e.fighter.weapon.clone();
         let ranged = w.as_ref().is_some_and(|w| w.ranged.is_some());
         let unarmed = w.is_none();
         let has = |p: crate::defs::WeaponProperty| w.as_ref().is_some_and(|w| w.has(p));

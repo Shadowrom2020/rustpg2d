@@ -241,7 +241,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   one message (*This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.*) and leave
   the file as it is. There is no converter; such a project stays with the version that made it. The formats change once for all of
   0.45.0: a map is format 5 (the angle of a freely turned decoration has its place in it, and there is room for later properties), a
-  save game version 4 (the hero's own things together in `hero: (…)`, a party member's in `sheet: (…)`, its hit points among them), a pack format 3, and
+  save game version 4 (the hero's own things together in `hero: (…)`, a party member's in `sheet: (…)`, its hit points among them;
+  the rest in parts: `place`, `clock`, `person`, `party`, `story`, `travel`, `maps`, `dice`, `on_screen`), a pack format 3, and
   `project.ron` carries a number (`format: 2`). The names inside the files are the project's of today (`RPGMAP`, `RPGPAK2`, the pack
   `rustpg.starter`), and words older versions wrote in definitions are gone (`max_hp` of a character, `reach` of a weapon, the
   encounter levels Easy to Deadly, an alignment as `"lawful good"`). An asset library is still read: its starter library gets updates as before.

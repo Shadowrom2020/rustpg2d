@@ -159,9 +159,9 @@ impl Game {
         let name = self.who_name(target);
         // (Basic Poison: no save, its damage only.)
         let rec = if p.has_save() {
-            self.poison_save = true;
+            self.resolving.poison_save = true;
             let rec = self.who_check(target, "con", p.dc, true);
-            self.poison_save = false;
+            self.resolving.poison_save = false;
             rec
         } else {
             None

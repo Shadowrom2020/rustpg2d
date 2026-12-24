@@ -26,14 +26,14 @@ impl Game {
         let level = if self.progression_on() { self.world.player_level() } else { 1 };
         // (Wild Shape keeps the druid's own hit points, maximum included: their own Constitution,
         // not the beast's.)
-        let scores = self.world.hero.shape.as_ref().map_or(&self.world.abilities, |s| &s.abilities);
+        let scores = self.world.hero.shape.as_ref().map_or(&self.world.person.abilities, |s| &s.abilities);
         let con = scores.modifier(crate::srd::Ability::Con);
         let traits = self.hero_traits();
         let per_level = race.as_ref().map_or(0, |r| r.hp_per_level) + traits.as_ref().map_or(0, |t| t.hp_per_level);
         // (Several classes: their features' hit points by their own levels, `hp_extra`.)
         let extra = if self.progression_on() { traits.as_ref().map_or(0, |t| t.hp_extra) } else { 0 };
         // (Plus what the game's creator set above the rules at the start: `HeroOwn::max_hp`.)
-        let hp = crate::progression::max_hp_die(self.first_hit_die(Who::HERO), level, con, &self.world.hero.hp_rolls, per_level) + extra + self.world.hero_own.max_hp;
+        let hp = crate::progression::max_hp_die(self.first_hit_die(Who::HERO), level, con, &self.world.hero.hp_rolls, per_level) + extra + self.world.person.own.max_hp;
         // (A disease can lower it: a diseased rat's bite; at 0 the hero dies.)
         // (SRD 5.2.1: exhaustion no longer lowers it.)
         (hp - self.disease_hp_lost(super::who::Who::HERO)).max(1)
@@ -201,7 +201,7 @@ impl Game {
         let Some(c) = class else { return };
         let class_level = self.who_classes(who).iter().find(|x| x.0.class == to).map_or(level, |x| x.1);
         if self.level_has_choices(&c, class_level) || !c.levels.get(class_level as usize - 1).is_none_or(|l| l.features.is_empty()) || self.class_options(&key).len() > 1 {
-            self.world.levelups.push(crate::state::PendingLevel { who: key, level, class: to, ..Default::default() });
+            self.world.party.levelups.push(crate::state::PendingLevel { who: key, level, class: to, ..Default::default() });
         }
         if who.is_hero() {
             // Features that raise scores (Primal Champion: STR and CON +4, to 24) do it now: the hero's scores are its own,
@@ -240,7 +240,7 @@ impl Game {
     pub(super) fn member_record(&mut self, k: usize, hc: &crate::classes::HeroClass, level: u32) {
         let p = self.project.config.progression.clone();
         let die = self.project.db.class(&hc.class).map_or(10, |c| c.hit_die as i32);
-        let comp = &mut self.world.companions[k];
+        let comp = &mut self.world.party.members[k];
         if comp.sheet.class.is_none() {
             comp.sheet.class = Some(hc.clone());
         }

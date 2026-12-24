@@ -12,7 +12,6 @@ use super::input::{self, Act};
 use super::who::Who;
 use super::{skin, Game};
 use crate::defs::LightSpec;
-use crate::render::wrap_text;
 use crate::srd::abilities::{self, Ability, SKILLS};
 use super::text::{draw_text};
 
@@ -133,6 +132,7 @@ impl Game {
     /// has it (the strict SRD); a known caster or a wizard adds it to what it knows. Returns
     /// false if it can't be learned.
     pub fn learn_spell(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         let Some(d) = self.project.db.spell(id).cloned() else {
             eprintln!("[game] unknown spell '{id}'");
             return false;
@@ -155,6 +155,7 @@ impl Game {
     /// Casts a spell outside a fight (the Spells tab, the action bar's Cast, `cast_spell`); a heal with
     /// companions around asks whom first. Returns true when it was cast (or the choice opened).
     pub fn cast_spell(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         self.cast_spell_at(id, None)
     }
 
@@ -676,7 +677,7 @@ impl Game {
             info.push(crate::lang::tr(&d.duration));
         }
         // (Both lines wrap: a long duration or a spell of many parts is wider than the page.)
-        for line in wrap_text(&info.join("  -  "), 17, w) {
+        for line in super::text::wrap(&info.join("  -  "), 17.0, w) {
             super::text::draw_plain(&line, x, y, 17.0, skin::dim());
             y += 22.0;
         }
@@ -688,7 +689,7 @@ impl Game {
         let summary = self.spell_summary(who, d, if act.is_some() { d.level } else { self.skills.slot.max(d.level) });
         self.cast_ability.set(None);
         if !summary.is_empty() {
-            let lines = wrap_text(&summary, 17, w);
+            let lines = super::text::wrap(&summary, 17.0, w);
             let n = lines.len();
             for (i, line) in lines.into_iter().enumerate() {
                 super::text::draw_plain(&line, x, y, 17.0, skin::text(skin::Text::Dim, Color::new(0.85, 0.8, 0.6, 1.0)));
@@ -744,6 +745,7 @@ impl Game {
     /// a curse's ("Cursed: NAME"), else the boon's short badge. The one who acts: the hero, or a member walked alone
     /// (0.44: its own conditions, kept across maps and saves).
     pub fn sheet_conditions(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         // (The magical contagions whose effects show, by their names: the HUD has only their badge.)
         let sick = self.diseases_of(self.actor()).iter().filter(|d| d.sick).filter_map(|d| self.project.db.disease(&d.id));
         let sick: Vec<String> = sick.map(|d| crate::lang::tr_ui("Contagion: {}").replacen("{}", &crate::lang::tr(&d.name), 1)).collect();
@@ -764,6 +766,7 @@ impl Game {
     /// What the Spells tab offers for spell `id` beside *Cast*: *Prepare (P)* / *Unprepare (P)*,
     /// `None` for a spell always prepared (a subclass's, a feat's, a species') or one nothing prepares.
     pub fn spell_prepare_button(&self, id: &str) -> Option<&'static str> {
+        let _in = self.put_in_place();
         let who = self.actor();
         let level = self.project.db.spell(id)?.level;
         if self.prepare_max(who) == 0 || level == 0 || self.always_prepared(who).iter().any(|s| s == id) {
@@ -1023,7 +1026,7 @@ impl Game {
         draw_text("Conditions", lx, y, 15.0, skin::disabled());
         let names = self.sheet_conditions();
         let text = if names.is_empty() { crate::lang::tr_ui_in("None (conditions)", "None") } else { names.join(", ") };
-        for l in wrap_text(&text, 16, mx - lx - 24.0).into_iter().take(2) {
+        for l in super::text::wrap(&text, 16.0, mx - lx - 24.0).into_iter().take(2) {
             y += 19.0;
             super::text::draw_plain(&l, lx, y, 16.0, if names.is_empty() { skin::dim() } else { skin::highlight() });
         }
@@ -1052,7 +1055,7 @@ impl Game {
         };
         draw_text("Languages", rx, top, 15.0, skin::disabled());
         let mut yy = top + 20.0;
-        for l in wrap_text(&if langs.is_empty() { "-".to_string() } else { langs.join(", ") }, 16, cw).into_iter().take(3) {
+        for l in super::text::wrap(&if langs.is_empty() { "-".to_string() } else { langs.join(", ") }, 16.0, cw).into_iter().take(3) {
             super::text::draw_plain(&l, rx, yy, 16.0, skin::normal());
             yy += 18.0;
         }
@@ -1063,7 +1066,7 @@ impl Game {
         let profs: Vec<String> = own.iter().filter(|p| abilities::skill(p).is_none() && !p.starts_with("save:")).map(|p| crate::lang::tr_ui(&abilities::proficiency_name(p)).into_owned()).collect();
         draw_text("Proficiencies", rx, top + 84.0, 15.0, skin::disabled());
         let mut yy = top + 104.0;
-        for l in wrap_text(&if profs.is_empty() { "-".to_string() } else { profs.join(", ") }, 15, cw).into_iter().take(6) {
+        for l in super::text::wrap(&if profs.is_empty() { "-".to_string() } else { profs.join(", ") }, 15.0, cw).into_iter().take(6) {
             super::text::draw_plain(&l, rx, yy, 15.0, skin::normal());
             yy += 17.0;
         }
@@ -1106,11 +1109,13 @@ impl Game {
 
     /// The names of the character sheet's features and traits (for tests).
     pub fn sheet_feature_names(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.sheet_features().into_iter().map(|(name, _)| name).collect()
     }
 
     /// What the character sheet says of its feature, trait or feat of that name (for tests).
     pub fn sheet_feature_text(&self, name: &str) -> Option<String> {
+        let _in = self.put_in_place();
         self.sheet_features().into_iter().find_map(|(n, text)| (n == name).then_some(text))
     }
 
@@ -1125,6 +1130,7 @@ impl Game {
 
     /// For automated play-throughs.
     pub fn skills_status(&self) -> String {
+        let _in = self.put_in_place();
         // (The character window's Sheet / Spells selections: `listsel=feature:K/ROWS,spell:K/ROWS`.)
         format!(
             "spells={:?} {} spellbook={} light={} aiming={:?} listsel=feature:{}/{},spell:{}/{}",

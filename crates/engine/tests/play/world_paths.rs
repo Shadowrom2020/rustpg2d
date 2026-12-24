@@ -138,6 +138,8 @@ fn an_encounter_comes_up_by_plain_chance_with_seeded_dice() {
     let tmp = Scratch::new("world_paths_chance");
     // (The coast road as the example has it, without its storm: its table 25 % a day, rolled.)
     let mut game = start(&tmp, |p| route(p, "coast_road").events.clear());
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     let table = game.project.db.world_map(WORLD).and_then(|w| w.route("coast_road")).map(|r| r.encounters.clone()).unwrap();
     assert!(table.chance > 0.0 && table.chance < 100.0 && table.every == 24.0, "the coast road's chance: {table:?}");
     assert_eq!(said(&game, "road_encounters"), "rolled", "encounters are rolled unless a test says otherwise");
@@ -241,6 +243,8 @@ fn an_event_by_plain_chance_runs_its_common_event_where_the_seeded_dice_say() {
         p.db.common_events.push(CommonEventDef { id: "paths_common".into(), name: "Paths".into(), actions: vec![Action::SetVar { name: "paths_common".into(), op: VarOp::Add, value: 1 }], ..Default::default() });
         route(p, "coast_road").events = vec![RouteEvent { id: "gulls".into(), when: When::Chance { chance: 50.0, every: 24.0 }, common: "paths_common".into(), ..Default::default() }];
     });
+    // (What the test asks the engine for itself, the dice above all, is this game's.)
+    let _in = game.put_in_place();
     game.set_road_encounters(RoadEncounters::Never);
     game.save_game("before").expect("saved");
     game.finish_writes();

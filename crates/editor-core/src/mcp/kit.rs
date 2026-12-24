@@ -121,7 +121,7 @@ impl Workspace {
         let mut files = 0;
         for f in std::fs::read_dir(out.join("models")).map_err(|e| format!("the kit's build wrote no models: {e}"))?.flatten() {
             std::fs::read(f.path()).and_then(|b| crate::files::write_file(dir.join(f.file_name()), b)).map_err(|e| format!("copying {}: {e}", f.path().display()))?;
-            rustpg_engine::render::shared::forget(&dir.join(f.file_name()));
+            rustpg_engine::sys::file_changed(&dir.join(f.file_name()));
             files += 1;
         }
         let names: Vec<String> = defs.iter().map(|d| d.id.clone()).collect();

@@ -1612,7 +1612,7 @@ impl WorldState {
             } else if let Some(item) = inner.strip_prefix("item:") {
                 // {item:coin}: how many the player has.
                 out.push_str(&self.hero.inventory.count(item.trim()).to_string());
-            } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::hints::key_text) {
+            } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::keys::key_text) {
                 // {key:confirm}: the key ("E") for it.
                 out.push_str(&key);
             } else if let Some(pair) = inner.strip_prefix("speaker:").filter(|p| p.contains('|') && !p.contains('{')) {

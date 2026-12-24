@@ -348,7 +348,7 @@ doesn't know whether a game is packed. Plugin files use the same format, read wh
 (`pack::read_all`).
 
 **The SRD 5.2.1 rules** (`srd/`; the SRD 5.1 until 0.41): `dice.rs` parses and rolls dice expressions (`2d6+STR`) with a
-seedable thread-local xorshift generator (`seed`, `RUSTPG_SEED`; automated runs start at 1),
+seedable xorshift generator, each game's its own (*A game's own*, §4; `seed`, `RUSTPG_SEED`; automated runs start at 1),
 `abilities.rs` has the six abilities, modifiers, the proficiency bonus by level, the 18 skills and
 the SRD's tools by their SRD index ids, `check.rs` resolves what a check rolls (`Spec`: a skill, an
 ability, `ability:tool`, a saving throw) and the `RollRecord` of the roll log. The hero's
@@ -639,7 +639,7 @@ instance is Vulkan's all the same.
 window's surface, then the context (`gfx::close`: the pipelines' threads joined, the GPU waited on);
 the game first lets go of what the engine keeps in thread-locals between frames
 (`rustpg_engine::runtime::release_graphics`: the 3D scene, the water's and the parchment's pictures,
-the blends, the fonts, the skin's pictures), the editor does both when its window has closed and
+the blends; its fonts and its skin's pictures go with it), the editor does both when its window has closed and
 at the end of `--headless`. A thread that drew and ends gives its context up the same way
 (`free_ended`). Left to `exit`, the NVIDIA driver was sometimes still compiling a pipeline on a
 worker of its own (a cold shader cache: a fresh `HOME`) while its library's exit handler tore its
@@ -721,7 +721,7 @@ makes a matrix, and depth is the 3D scene's, `gfx::scene`). The engine's shaders
 `DEFAULT_SHADER`.
 
 **Text** (`text.rs`, `text/atlas.rs`) is macroquad's code over fontdue: glyphs are rasterised per
-size into an atlas texture, laid out as macroquad laid them out. The built-in font is ProggyClean
+size into an atlas texture, laid out as macroquad laid them out, and packed anew in the same order when it grows. The built-in font is ProggyClean
 (`crates/gfx/src/ProggyClean.ttf`, Latin-1 only); `load_ttf_font_from_bytes` loads a project's
 fonts. The engine's text layer (`runtime/text.rs`, `fonts.rs`) sits on top of it (§8).
 
@@ -743,7 +743,7 @@ functions; positions are fed in pixels and read in points, and `end_frame` forge
 up this frame. The window feeds the context's own; an application that embeds the engine feeds one
 of its own and makes it current with `with_screen`. The game is played with mouse and keyboard only
 (0.40.0 removed gamepads and gilrs: the user's decision of 2026-12-01).
-Autoplay's injected keys and mouse are also the engine's (`runtime/input.rs`: `inject`,
+Autoplay's injected keys and mouse are also the engine's (`keys.rs`, `runtime/input.rs`: `inject`,
 `inject_mouse`, `inject_text`), above gfx.
 
 **Time** (`time.rs`): the clock moves at `begin_frame`; `get_time`, `get_frame_time`, `get_fps`.
@@ -776,6 +776,23 @@ state back into `world.entities[map]`. A corpse (0.38, `runtime/corpses.rs`) is 
 own, saved in `WorldState.corpses` with its contents as a container under its uid, not the
 defeated character kept: a spawned character is taken out once defeated and spawned uids repeat
 after loading.
+
+### A game's own
+
+The drawing functions, `lang::tr`, `keys::act_pressed` and `dice::die` take no game: they use what is in place on the thread. What
+belongs to a game is kept in it (`runtime/look.rs`, `Own`) and put in place while it runs: its `Look` (the skin with its colour names,
+the fonts, the language and units, high contrast, the text's size), its `keys::Keys` (the player's bindings, the plugins' keys), its
+dice (`srd::dice::Dice`) and `gfx::rand`'s numbers, the swing of its figures' cloth (`render::sway::Cloth`) and its 3D scene
+(`render::scene3d::Own`: the player's *Shadows*, *Smoothing* and *Water reflections*, the meshes of its assets, what the last frame
+drew; the pipelines are the context's, shared). `Game::new` sets
+them up in place; `Game::frame`, `update`, `draw`, `status` and every other public function of `Game` that may ask for them begin
+with `let _in = self.put_in_place();`, whose guard takes them out at the end (also through a panic; nested calls do nothing). It is the
+way `gfx::with_screen` lends a view. So several games run in one process, each with its own (the Play tab, the title's and the
+dialog's preview; `tests/play/two_games.rs`), and outside a game's turn the thread's own holds: English, the built-in look without
+fonts, the default keys, the scene of the editor's map view. Code outside `Game` that wants a game's (the autoplay's words, a test that seeds the dice after the game is
+made) holds `Game::put_in_place()` itself; `Game::seed(n)` seeds both kinds of random numbers. A game starts from the dice its thread
+has then, so `RUSTPG_SEED` and a `dice::seed` before `Game::new` hold for it, and the thread goes on with others. Not a game's: the keys,
+mouse and text an autoplay injects.
 
 ### Frame
 
@@ -880,7 +897,7 @@ A fight's shots are only their look (the roll decided): each flies a straight li
 target's chest, as the live pose of the moment has them (`model::Cell::hands` / `chest`, world
 pixels from the feet: the hand bones' grips, the spine's upper bone; a figure without hands its front
 at the chest's height), on a deck over its top (`Game::body_points`); it is drawn at the ground point
-under it (its depth) lifted by its height (`render::iso::HEIGHT`), turned along its way on the screen.
+under it (its depth) lifted by its height (`grid::HEIGHT`), turned along its way on the screen.
 Walking characters share `walk_to_tile` (`patrol.rs`): an A* path (`path.rs`, budget per
 waypoint), one tile at a time through `try_move`, with re-planning when blocked and giving up
 after a few seconds. The player moves through `try_move` too: solid tiles, solid entities and the
@@ -1210,7 +1227,7 @@ folders are compiled after the project's (`ScriptHost::set_extra_dirs`, also on 
 starter's plugins in `open_library` (`plugins::sync_from_files`, by version).
 
 A plugin's **keys** (`PluginDef::keys`, 0.38) are the game's bindings beside the engine's actions
-(`runtime/input.rs`'s `Act`), kept apart because they are content: `plugins::game_keys` gives the
+(`keys.rs`'s `Act`), kept apart because they are content: `plugins::game_keys` gives the
 enabled plugins' keys with the project's defaults (`PluginRef::keys`: another key, or `off`),
 `Game::new` hands them to `input::set_plugin_keys`, and the player's choices are `Settings::plugin_keys`
 (`plugin/name` -> a key with its modifiers, an `input::Chord`). Each frame `runtime/plugin_keys.rs`
@@ -1646,7 +1663,7 @@ per owner). Sounds and building models are not shared: each `Game` makes its own
 time a play-test in the editor needs to make its game on the example from 2.0 s to 0.16 s (measured
 before every item had a 3D model; 0.78 s since, 0.22 to 0.31 s with 0.36.2's loading, most of it
 the sounds). Code that writes a file the game loads calls
-`shared::forget(path)` after the write (the stamp then counts it, so a rewrite of the same length
+`sys::file_changed(path)` after the write (the stamp counts it by `sys::changes_of`, so a rewrite of the same length
 with the old modified time is still read again). The game's own binary never enables it: it loads as before.
 
 **Loading and threads** (0.36.2). The simulation (`Game::update`) runs on one thread in one order;
@@ -1655,7 +1672,7 @@ textures**: gfx's context is a thread-local of the thread that opened the window
 panics anywhere else, a test in `gfx/src/texture.rs` keeps it so), so workers make CPU data only
 (`Image`s, a model's `Core`, an item's `ItemCore`, decoded sounds) and the main thread makes the
 textures from it (`texture_for`, `SheetTex`, an item's texture when first drawn). The pieces:
-`render/loading.rs` (`run_side_by_side` = scoped threads of the standard library over a list,
+`threads.rs` and `render/loading.rs` (`run_side_by_side` = scoped threads of the standard library over a list,
 `threads_now` = the cores less one, at most 8; `Loader` = a queue of things to make, worked off by
 background threads (`THREADS_BESIDE` = 2); a thing asked for is made once: still queued, the asker makes it; being
 made, the asker waits for that worker; a failure is handed over like a result and said once).
@@ -2485,9 +2502,9 @@ or torn off plays on. A test setup is made by playing (play to where the test st
 state); its form only changes one. *Try it* on a definition placed nowhere plays its event for a
 stand-in beside the hero on the start map (`Game::add_stand_in`), which only that running game
 has: no map file, save or step. The title screen's preview (`titlepreview.rs`) and the line of talk
-being written (`dialogpreview.rs`) are drawn by silent games of their own (`StartOptions.silent`);
-they wait while the Play tab runs a game, because skin, fonts and language are globals of the
-engine. A rebuild of the title preview, half a second after the last change, took 1.5 to 2.7 s on
+being written (`dialogpreview.rs`) are drawn by silent games of their own (`StartOptions.silent`),
+beside the Play tab's game if one runs: each game's skin, fonts, language, keys and dice are its own
+(*A game's own*, §4; until 0.45 the previews waited for the Play tab's game to end). A rebuild of the title preview, half a second after the last change, took 1.5 to 2.7 s on
 the example.
 
 **Workshops** are the top of an asset's tab, above its form, so a number typed below moves the
@@ -2782,7 +2799,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
   calls go straight to gfx. Wrapping is `text::wrap` / `wrap_counted` (lines and
   the characters each uses, for text that types out): pieces split at spaces and, in Chinese and
   Japanese, between characters except before closing / after opening punctuation (`breaks_anywhere`,
-  kinsoku sets), measured with `measure_plain`; `render::wrap_text` calls it.
+  kinsoku sets), measured with `measure_plain`.
 - Dialog message codes (`dialog_codes.rs`) are kept in the text through translation and
   `expand_text` (which leaves `{x:…}` alone). The dialog box (`runtime/ui.rs`, `Dialog::new`)
   replaces each colour / icon / pause / speed code with a private-use character (U+F0000 + its
@@ -3370,8 +3387,8 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A15 | `render/model.rs` is a cache, a loader and a poser | M | medium | now |
 | A16 | The other large files | M | low | |
 | A17 | `Game` has 182 fields, `WorldState` 125, `RtEntity` 74 | M | medium | |
-| A18 | The look, language and keys are globals of a thread | M to L | medium | |
-| A19 | Small leaks between the layers | S | low | |
+| A18 | The look, language and keys are globals of a thread | M to L | medium | now |
+| A19 | Small leaks between the layers | S | low | now |
 | A20 | Messages are printed, not kept | M | low | |
 | A21 | Three functions that are lists written as code | S to M | low | now |
 | A22 | The figure kit has no dry run | M | low | now |
@@ -3712,6 +3729,20 @@ runs (§5); each play test needs its own process (A12).
 `frame` and taken out at its end, as `gfx::with_screen` does with a view. The drawing functions keep their signatures. The dice
 become a field. *Risk:* a path that draws outside `frame` (the editor's previews) misses its look; `screen_*.png` and
 `dialogpreview::tests` catch those.
+*Resolved (2026-12-25):* `runtime/look.rs` (§4, *A game's own*): `Look` (skin with its colour names, fonts, language, units, contrast,
+the text's size), `keys::Keys` (the player's bindings, the plugins' keys and the player's choice of them), the dice, and with
+them gfx's random numbers (one generator for the process until then) and the swing of the figures' cloth (kept by who wears it: two
+games' heroes shared it). Every public function of `Game` that may ask for them puts them in place and takes them out; `Game::put_in_place` does
+it for code outside. No drawing path outside a game asked for a look: the previews are games, the map view and the pictures of
+assets write no text with the runtime's. `tests/play/two_games.rs` runs two games in one process, their frames in turn, and compares
+each with itself alone. The title's and the dialog's preview no longer wait for the Play tab.
+The 3D scene is a game's too (`scene3d::Own`: `STATE`, `LAMPS_NOW` and the rest of a frame, the models' shapes, the choices of
+*Shadows*, *Smoothing* and *Water reflections*, a value of the process until then): each keeps its own meshes, which two games
+threw away for one another every frame, and its `status` (`water=`) and the pointer (`drawn_figure`) ask its own last frame. The
+pipelines are shared (the context's). The map view draws with the thread's scene, at the device's defaults. `turn_command` puts the
+game in place itself. On purpose the process's: the keys, mouse and text an autoplay injects.
+*Found with it:* a font's glyph atlas was packed anew in a `HashMap`'s order when it grew, so its size and the letters' edges changed from
+run to run, and a glyph missing a row's end by one pixel doubled it (`gfx/src/text/atlas.rs`, test `the_same_glyphs_make_the_same_atlas`).
 
 **A19. Small leaks between the layers.**
 *What:* `render/mod.rs` `wrap_text` calls `runtime::text`; `state.rs` asks `runtime::hints` for a key's name, `script.rs` and
@@ -3721,6 +3752,21 @@ constants and lights from `render`; `library.rs` (five times) and `unused.rs` ca
 *Change:* key names and bindings into a module `keys.rs` below both; `render::loading`'s thread helpers into `threads.rs`; the view's
 constants (`iso::HEIGHT` and its like) into `grid.rs`; `forget` into `sys.rs` as "this file changed", to which the shared pictures
 listen. *Risk:* low, the compiler finds them.
+*Resolved (2026-12-25):* as proposed, and three more of the kind: `Light`, `daylight` and `is_night` (buildings, decks, scripts) are
+`light.rs`, the mannequin's id (the unused assets) is `model.rs`'s, `render::wrap_text`, which only passed on to `runtime::text`, is gone.
+The whole keyboard is `keys.rs` (scripts ask whether a plugin's key is held); `runtime/input.rs` has the mouse and typed text and hands
+the keys on to the runtime. `forget` is `sys::file_changed`, heard by `sys::changes_of`.
+What holds now (nothing outside comments names an upper layer; `grep -rnE 'crate::(render|runtime)' crates/engine/src` outside the two folders
+finds only doc links):
+
+| Layer | Modules | May ask |
+|---|---|---|
+| ground | `sys`, `threads`, `paths`, `perf`, `hash`, `pack`, `imageio`, `grid`, `keys`, `lang`, `light` | `gfx`; one another; the definitions' types (`keys`: a plugin's `KeyDef`, `light`: a `LightSpec`, `lang`: what has texts) |
+| the game's data and rules | `defs`, `map`, `project`, `state`, `events`, `script`, `srd`, `refactor`, `building`, `decks`, `audio`, `model` and the other files beside them | the ground, one another |
+| `render` | the drawing of figures, ground, light, water | the two below |
+| `runtime` | the game: `Game`, its windows | all three |
+| `crates/content` | libraries, packs, export | the data and the ground; neither `render` nor `runtime` |
+
 
 **A20. Messages are printed, not kept.**
 *What:* outside tests the engine has 227 `eprintln!`, `editor-core` 28, under about 50 prefixes. The engine's `Result`s are `anyhow`'s;

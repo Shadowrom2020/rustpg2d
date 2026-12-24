@@ -87,6 +87,7 @@ pub struct Pointed {
 impl Game {
     /// Debug description of the current order.
     pub fn order_debug(&self) -> String {
+        let _in = self.put_in_place();
         match &self.order {
             Some(o) => format!("{:?} path={} cd={:.2}", o.goal, o.path.len(), self.combat.cooldown),
             None => "none".into(),
@@ -380,6 +381,7 @@ impl Game {
     /// What stands under the pointer on the map being played: for an editor showing the game,
     /// where a click on a character or a prop opens what it is.
     pub fn thing_under_pointer(&self) -> Option<Pointed> {
+        let _in = self.put_in_place();
         let e = &self.loaded.entities[self.entity_under(self.mouse_world())?];
         Some(Pointed { map: self.loaded.map.name.clone(), kind: e.kind, def: e.def.clone(), name: e.name.clone(), uid: e.uid })
     }

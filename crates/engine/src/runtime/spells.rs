@@ -529,6 +529,7 @@ impl Game {
     /// Autoplay `prepare SPELL` / `unprepare SPELL`: the hero prepares or takes off a spell as the
     /// Spells tab's P does; `ok` or why not.
     pub fn prepare_command(&mut self, cmd: &str, id: &str) -> String {
+        let _in = self.put_in_place();
         match self.set_prepared(Who::HERO, id.trim(), cmd == "prepare") {
             Ok(()) => "ok".into(),
             Err(e) => e.to_string(),
@@ -872,6 +873,7 @@ impl Game {
     /// without a slot (10 minutes pass); attacks and saves wait for a fight. `slot`: the slot
     /// level (None = the lowest left); `free`: no slot spent (a scroll, an event).
     pub fn cast_out_of_fight(&mut self, id: &str, slot: Option<u32>, free: bool) -> Result<(), &'static str> {
+        let _in = self.put_in_place();
         self.cast_out_of_fight_by(self.actor(), id, slot, free)
     }
 

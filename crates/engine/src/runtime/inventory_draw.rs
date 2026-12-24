@@ -184,18 +184,21 @@ impl Game {
     /// play-throughs: the wheel there): `name` as `desc_scroll=` names it (`item`, `spell`…), `""`
     /// the first with a bar, else the first.
     pub fn desc_panel_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.scrolls.panel_center(name)
     }
 
     /// From where to where a drag moves the scroll bar's thumb of that text to `frac` of its
     /// track (0 = the top, 1 = the end); `None` without a bar (for automated play-throughs).
     pub fn desc_thumb_drag(&self, name: &str, frac: f32) -> Option<(Vec2, Vec2)> {
+        let _in = self.put_in_place();
         self.scrolls.thumb_drag(name, frac)
     }
 
     /// The equipment slots' captions as the open inventory window (the hero's or a party member's) draws them, for
     /// tests: the whole label, and what is drawn of it and where.
     pub fn slot_captions(&self) -> Vec<(String, Caption)> {
+        let _in = self.put_in_place();
         let layout = self.layout();
         let Some(g) = layout.grid(Side::Gear) else { return Vec::new() };
         let of = |(k, r): (usize, &Rect)| {

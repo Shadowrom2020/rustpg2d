@@ -437,6 +437,7 @@ impl Game {
     /// Scrolls the cards of *Your party* so card `arg` (as [`Game::party_builder_pos`] names it) is in view, as the wheel
     /// would (automated play-throughs click it next). False when there is no such card.
     pub fn party_builder_show(&mut self, arg: &str) -> bool {
+        let _in = self.put_in_place();
         let Some(b) = &mut self.party_builder else { return false };
         let Some(k) = Self::builder_card(b, arg) else { return false };
         let r = k / COLS;
@@ -453,6 +454,7 @@ impl Game {
     /// `create`, `begin`, `back`. None when there is no such control, or the card is scrolled out of view (the wheel
     /// over the cards scrolls them).
     pub fn party_builder_pos(&self, what: &str, arg: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let l = self.builder_layout();
         let b = self.party_builder.as_ref()?;
         let num = arg.parse::<usize>().ok().and_then(|k| k.checked_sub(1));

@@ -41,6 +41,7 @@ impl Game {
     /// text all typed out, over a plain background. The editor's preview of a line being
     /// written; whatever dialog the game had open is kept.
     pub fn draw_dialog_preview(&mut self, speaker: &str, text: &str, options: Option<&[String]>) {
+        let _in = self.put_in_place();
         clear_background(Color::from_rgba(40, 44, 52, 255));
         set_default_camera();
         let (kept, kept_portrait) = (self.ui.take_dialog(), self.portrait.take());

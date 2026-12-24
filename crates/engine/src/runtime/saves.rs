@@ -99,6 +99,7 @@ impl Game {
     /// with the next frame drawn). Right after a load, before its map is entered (the fade), the
     /// save waits and is written as the map is entered ([`Game::save_waiting`]).
     pub fn save_game(&mut self, slot: &str) -> Result<()> {
+        let _in = self.put_in_place();
         self.save_beside(slot)?;
         self.writer.wait();
         let mut failed = None;
@@ -192,6 +193,7 @@ impl Game {
     /// photos): before the saves are read, and when the game ends (closing waits for a save in
     /// flight; dropping the game does too).
     pub fn finish_writes(&mut self) {
+        let _in = self.put_in_place();
         self.writer.wait();
         self.writer_news();
     }
@@ -243,6 +245,7 @@ impl Game {
     }
 
     pub fn load_game(&mut self, slot: &str) -> Result<()> {
+        let _in = self.put_in_place();
         self.finish_writes();
         let s = crate::sys::read_to_string(&self.project.saves_dir().join(format!("{slot}.ron")))?;
         let world = WorldState::from_ron(&s)?;

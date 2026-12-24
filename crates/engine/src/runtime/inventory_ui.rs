@@ -159,6 +159,7 @@ impl Game {
 
     /// Screen center of a name above the second bag (automated play-throughs): "player" (or "hero"), else a member's name.
     pub fn bag_tab_pos(&self, name: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.comp_index()?;
         let want = if name.eq_ignore_ascii_case("player") || name.eq_ignore_ascii_case("hero") {
             Who::HERO
@@ -170,6 +171,7 @@ impl Game {
 
     /// Screen center of the leader button of a member's window (automated play-throughs).
     pub fn lead_button_pos(&self) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.comp_index()?;
         self.layout().lead.map(|r| r.center())
     }
@@ -259,6 +261,7 @@ impl Game {
     /// The slot of the open loot window (a chest's, a body's) that holds `item` (its id, or its name as written or as
     /// shown): its number and screen center (autoplay `lootslot`). Else why not.
     pub fn loot_slot_named(&self, item: &str) -> Result<(usize, Vec2), String> {
+        let _in = self.put_in_place();
         let uid = self.inv.looting_uid().ok_or("no loot window open")?;
         let slots = self.container_slots(uid).map(|c| c.slots.as_slice()).unwrap_or_default();
         let is = |id: &str| {
@@ -275,6 +278,7 @@ impl Game {
     /// Screen center of a slot (for automated play-throughs). `side`: "equip" (or "gear"); in a member's window "bag" (or
     /// "chest") for its own bag and "player" for the one beside it; else "chest" for the container and "player".
     pub fn slot_screen_pos(&self, side: &str, i: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let side = match (side, self.companion_win_open()) {
             ("equip" | "gear", _) => Side::Gear,
             ("chest", false) => Side::Second,

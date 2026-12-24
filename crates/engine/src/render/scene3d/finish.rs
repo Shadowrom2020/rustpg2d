@@ -754,7 +754,7 @@ const DIP: f32 = 2.0;
 
 /// A figure drawn last frame (the anchor it was drawn at, its box's corners, lying: drawn on its
 /// back): [`drawn_figure`].
-type DrawnFigure = (Vec2, [Vec3; 8], bool);
+pub(super) type DrawnFigure = (Vec2, [Vec3; 8], bool);
 
 thread_local! {
     pub(super) static DRAWN: RefCell<Vec<DrawnFigure>> = const { RefCell::new(Vec::new()) };

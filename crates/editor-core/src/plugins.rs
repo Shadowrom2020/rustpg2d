@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use rustpg_engine::plugins::{self, ParamValue, PluginDef};
-use rustpg_engine::runtime::input;
+use rustpg_engine::keys;
 
 use crate::workspace::Workspace;
 
@@ -36,7 +36,7 @@ pub struct PluginKeyRow {
 impl PluginKeyRow {
     /// The key in this game (`off`, "" = none, else a key with its modifiers).
     pub fn now(&self) -> String {
-        self.set.clone().unwrap_or_else(|| input::Chord::parse(&self.def.key).map_or(self.def.key.trim().to_ascii_lowercase(), |c| c.name()))
+        self.set.clone().unwrap_or_else(|| keys::Chord::parse(&self.def.key).map_or(self.def.key.trim().to_ascii_lowercase(), |c| c.name()))
     }
 
     pub fn off(&self) -> bool {
@@ -237,7 +237,7 @@ impl Workspace {
         let Some(r) = self.project.config.plugins.iter().find(|r| r.id == id) else { return Vec::new() };
         let Ok(def) = plugins::read_def(&self.project.root, id) else { return Vec::new() };
         let game = plugins::game_keys(&self.project);
-        let (clashes, _) = input::default_clashes(&game);
+        let (clashes, _) = keys::default_clashes(&game);
         def.keys
             .iter()
             .map(|k| {
@@ -246,8 +246,8 @@ impl Workspace {
                     found
                         .iter()
                         .map(|c| match c {
-                            input::Clash::Act(a) => a.label().to_string(),
-                            input::Clash::Plugin(other) => game.iter().find(|g| g.id() == *other).map_or(other.clone(), |g| format!("{}: {}", g.plugin_name, g.def.shown_label())),
+                            keys::Clash::Act(a) => a.label().to_string(),
+                            keys::Clash::Plugin(other) => game.iter().find(|g| g.id() == *other).map_or(other.clone(), |g| format!("{}: {}", g.plugin_name, g.def.shown_label())),
                         })
                         .collect()
                 });
@@ -264,7 +264,7 @@ impl Workspace {
         let key = def.keys.iter().find(|k| k.name == name).cloned().ok_or_else(|| format!("{} has no key \"{name}\" (it has: {})", def.name, def.keys.iter().map(|k| k.name.as_str()).collect::<Vec<_>>().join(", ")))?;
         let value = value.map(|v| v.trim().to_ascii_lowercase());
         let value = match value {
-            Some(v) if !v.is_empty() && v != plugins::KEY_OFF => match input::Chord::parse(&v) {
+            Some(v) if !v.is_empty() && v != plugins::KEY_OFF => match keys::Chord::parse(&v) {
                 // (Written as the game reads it back.)
                 Some(c) => Some(c.name()),
                 None => return Err(format!("\"{v}\" is no key: a key's name with ctrl, shift or alt before it (n, f6, alt+q, ctrl+shift+m)")),
@@ -272,7 +272,7 @@ impl Workspace {
             other => other,
         };
         // (The plugin's own key isn't kept as the project's: the plugin's next version may change it.)
-        let own = input::Chord::parse(&key.key).map_or(key.key.trim().to_ascii_lowercase(), |c| c.name());
+        let own = keys::Chord::parse(&key.key).map_or(key.key.trim().to_ascii_lowercase(), |c| c.name());
         let value = value.filter(|v| *v != own);
         if self.plugin_ref(id)?.keys.get(&key.name) == value.as_ref() {
             return Ok(String::new());

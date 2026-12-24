@@ -50,6 +50,7 @@ impl Game {
     /// The autoplay commands: `alignment WORDS` (`lawful good`, `chaotic`, `evil`: one axis,
     /// `none`; alone: the field), `god ID|none` (alone: the field).
     pub fn faith_command(&mut self, cmd: &str, arg: &str) -> String {
+        let _in = self.put_in_place();
         let arg = arg.trim();
         match cmd {
             "alignment" if arg.is_empty() => format!("ok {}", self.alignment_status()),

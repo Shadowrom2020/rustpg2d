@@ -212,6 +212,7 @@ impl Game {
     /// Screen position of the background's increase of ability `id` (`str` …) on the creator's
     /// background page (for automated play-throughs): None when it can't take one.
     pub fn creator_increase_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let c = self.creator.as_ref().filter(|c| c.page == Page::Background)?;
         let a = Ability::parse(id)?;
         self.creator_background(c).filter(|b| b.ability_scores.iter().take(3).any(|x| *x == a))?;

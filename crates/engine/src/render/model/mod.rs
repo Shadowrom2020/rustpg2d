@@ -19,7 +19,7 @@ use gfx::texture::Wrap;
 use crate::defs::{Appearance, ClipMap, Database, HoldStyle, ModelDef, DEFAULT_HIT};
 use crate::entity::Facing;
 use crate::hands::{Hand, InHand};
-use crate::model::{hold_rotation, Model};
+use crate::model::{hold_rotation, Model, MANNEQUIN};
 
 mod buildings;
 mod detail;

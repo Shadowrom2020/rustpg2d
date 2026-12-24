@@ -35,7 +35,7 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
     if !dest.exists() {
         crate::files::write_file(&dest, &data)?;
         // (By the path the project reads it at.)
-        rustpg_engine::render::shared::forget(&root.join(&rel));
+        rustpg_engine::sys::file_changed(&root.join(&rel));
     }
     Ok(rel)
 }
@@ -44,7 +44,7 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
 /// a crash leaves the old file as it was (its folder is made). Everything the editor writes into a project goes through
 /// this or through the engine's own writers of definitions and maps ([`rustpg_engine::sys::write`]); a plain
 /// `std::fs::write` says why in a comment beginning `(Plain:` (test `project_files_are_written_whole`). A file the game
-/// loads needs [`rustpg_engine::render::shared::forget`] after it.
+/// loads needs [`rustpg_engine::sys::file_changed`] after it.
 pub fn write_file(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> std::io::Result<()> {
     rustpg_engine::sys::write_synced(path.as_ref(), data.as_ref())
 }

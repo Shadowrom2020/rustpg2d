@@ -324,7 +324,7 @@ pub(super) struct Loaded {
     /// The hero and everybody and everything else (`who.rs`).
     pub(super) entities: Entities,
     /// Lights of light-giving tiles (computed when the map is entered).
-    pub(super) tile_lights: Vec<render::lighting::Light>,
+    pub(super) tile_lights: Vec<crate::light::Light>,
     /// The scenery buildings' windows lit from inside at full strength: each one's light and its
     /// pane on a wall the view shows ([`crate::building::glows`], found when the map is entered).
     pub(super) window_glows: Vec<crate::building::Glow>,
@@ -385,7 +385,7 @@ impl Loaded {
         use std::mem::size_of;
         self.solid.len() + self.ladder.len() + self.shot.len() + self.walls.len()
             + self.entities.len() * size_of::<RtEntity>()
-            + self.tile_lights.len() * size_of::<render::lighting::Light>()
+            + self.tile_lights.len() * size_of::<crate::light::Light>()
             + self.window_glows.len() * size_of::<crate::building::Glow>()
             + self.decor_index.bytes()
             + self.decor_looks.len() * size_of::<crate::decor::DecorLook>()

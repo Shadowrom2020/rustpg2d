@@ -8,7 +8,7 @@ use gfx::prelude::*;
 use super::Game;
 use crate::defs::LightSpec;
 use crate::events::FxSprite;
-use crate::render::lighting::Light;
+use crate::light::Light;
 
 pub(super) struct Fx {
     sprite: FxSprite,
@@ -174,6 +174,7 @@ impl Game {
 
     /// Runs a script function and queues its actions (automated play-throughs).
     pub fn run_script(&mut self, function: &str) {
+        let _in = self.put_in_place();
         self.sync_script_player();
         let actions = self.scripts.call(&mut self.world, function, None);
         self.runner.push(&actions, &crate::events::runner::ActionCtx::default());

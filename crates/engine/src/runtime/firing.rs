@@ -184,6 +184,7 @@ impl Game {
     /// *Try it*): every trigger of the owner that waits for it runs, when its conditions hold.
     /// False when none ran.
     pub fn raise(&mut self, on: &crate::events::TriggerOn, owner: EventOwner) -> bool {
+        let _in = self.put_in_place();
         let source = match (owner, on) {
             // (A raised event reaches the map, its zones and everything on it.)
             (_, crate::events::TriggerOn::Custom { .. }) => Source::Broadcast,
@@ -198,6 +199,7 @@ impl Game {
     /// when it didn't run (its conditions don't hold, it played once already, it is no event of
     /// the owner waiting for `on`).
     pub fn raise_one(&mut self, on: &crate::events::TriggerOn, owner: EventOwner, at: EventAt) -> bool {
+        let _in = self.put_in_place();
         self.fire_only(Self::event_of(on), Self::source_of(owner), Some(at))
     }
 
@@ -208,6 +210,7 @@ impl Game {
     /// when that tile is free, else the nearest free one within 3 tiles; it faces the hero. None
     /// when there is no such definition or no free tile.
     pub fn add_stand_in(&mut self, kind: EntityKind, def: &str) -> Option<u32> {
+        let _in = self.put_in_place();
         let db = &self.project.db;
         let known = match kind {
             EntityKind::Character => db.character(def).is_some(),

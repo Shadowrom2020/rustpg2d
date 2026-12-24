@@ -54,6 +54,8 @@ mod races;
 pub mod needs;
 mod arrival;
 mod loadsign;
+mod look;
+pub use look::InPlace;
 mod lockmenu;
 mod paperdoll;
 mod npc_items;
@@ -155,16 +157,14 @@ mod timing;
 use timing::Perf;
 
 /// Lets go of everything the game and the renderer keep on the graphics device between frames on
-/// this thread (the 3D scene and its layers, the water's and the parchment's pictures, the blends,
-/// the fonts, the skin's pictures), so that `gfx::close` after it destroys the device while the
-/// process is still whole. The game calls it when it ends, the editor when its window has closed;
-/// what draws afterwards makes them again (fonts and skin by installing them).
+/// this thread (the 3D scene of what no game drew, the water's and the parchment's pictures, the blends),
+/// so that `gfx::close` after it destroys the device while the process is still whole. A game's own
+/// pictures, fonts, skin and 3D scene go with the game. The game calls it when it ends, the editor when its
+/// window has closed; what draws afterwards makes them again.
 pub fn release_graphics() {
     render::release();
     parchment::release();
     pictures::release();
-    text::release();
-    skin::release();
 }
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -233,6 +233,8 @@ fn frame_steps(real: f32, cutscene: bool) -> (u32, f32) {
 }
 
 pub struct Game {
+    /// Its look, keys, dice and cloth, in place on the thread while it runs (`look.rs`).
+    own: std::rc::Rc<std::cell::RefCell<look::Own>>,
     pub project: Project,
     /// The database as written (`project.db` is it translated into the current language).
     db_original: crate::defs::Database,
@@ -594,6 +596,9 @@ impl Game {
                 crate::project::TILE_SIZE
             );
         }
+        // (Its look, keys and dice are set up in place.)
+        let own = look::Own::new();
+        let _in = look::Own::place(&own);
         // (`RUSTPG_PERF`: each step of making the game said.)
         let mut watch = crate::perf::Watch::start();
         // The textures' detail as the window and the player's options ask (`render::detail`): what
@@ -693,6 +698,7 @@ impl Game {
         let hero = RtEntity { name: "player".into(), def: project.config.player.clone(), ..RtEntity::bare(who::HERO_UID, EntityKind::Character, Body::at(Vec2::ZERO, Facing::Down, hitbox, speed)) };
         let languages = crate::lang::offered(&project.root, &project.config);
         let mut game = Game {
+            own: own.clone(),
             db_original: project.db.clone(),
             factions: crate::factions::Table::new(&project.config.factions),
             hooks: crate::hooks::HookTable::new(&project.config.hooks),
@@ -978,6 +984,7 @@ impl Game {
     /// has them (a game written in German has German menus) or the project's file for it has a
     /// `ui` part.
     pub fn set_language(&mut self, code: &str) {
+        let _in = self.put_in_place();
         let file = crate::lang::load_file(&self.project.root, code);
         crate::lang::set_units(crate::lang::metric_for(code, file.as_ref()));
         if code == self.project.config.language && file.is_none() && !crate::lang::is_builtin(code) {
@@ -1000,6 +1007,7 @@ impl Game {
     /// `status()`: the units runtime texts show and the hero's speed as the sheet writes it
     /// (`metric:"9 m"`, `imperial:"30 ft"`).
     pub fn units_status(&self) -> String {
+        let _in = self.put_in_place();
         format!("{}:{:?}", if crate::lang::metric() { "metric" } else { "imperial" }, crate::lang::feet(self.hero_speed_ft() as f32))
     }
 
@@ -1007,6 +1015,7 @@ impl Game {
 
     /// Runs one frame: update and draw.
     pub fn frame(&mut self) {
+        let _in = self.put_in_place();
         let real = get_frame_time();
         self.follow_detail();
         let systems = if crate::perf::on() { crate::perf::systems_now() } else { Vec::new() };
@@ -1032,6 +1041,7 @@ impl Game {
     /// A cut-scene keeps real time in a slow frame: it takes up to [`SLOW_FRAME_STEPS`] steps of at
     /// most a twentieth of a second ([`frame_steps`]).
     pub fn step(&mut self, real: f32) {
+        let _in = self.put_in_place();
         let fast = self.cutscene_fast_forward();
         self.ui.fast_forward = fast;
         let (steps, dt) = frame_steps(real, self.cutscene_active());
@@ -1051,6 +1061,7 @@ impl Game {
     }
 
     pub fn update(&mut self, dt: f32) {
+        let _in = self.put_in_place();
         // (Until the timers run: a menu holding the world stops the hero's blink, `combat.rs`.)
         self.combat.ran = false;
         // The map entered in the update before lets go of what the maps left behind need no more

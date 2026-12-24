@@ -246,7 +246,7 @@ impl Thumbs {
         let models = &ws.assets.models;
         let needs = rustpg_engine::runtime::needs::look_needs(&ws.project.db, look, &Gear::default());
         if !models.all_loaded(&needs) {
-            models.need_beside(&needs, rustpg_engine::render::loading::THREADS_BESIDE);
+            models.need_beside(&needs, rustpg_engine::threads::THREADS_BESIDE);
             // (Drawn again soon: what arrived is taken in the next frame's `begin_frame`.)
             if let Some(ctx) = WINDOW.get() {
                 ctx.request_repaint_after(std::time::Duration::from_millis(30));

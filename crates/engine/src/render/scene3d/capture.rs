@@ -415,9 +415,12 @@ pub(super) struct Lamp {
     pub(super) strength: f32,
 }
 
+/// A frame's light map: its ambient colour and lamps.
+pub(super) type LampsNow = Option<(Color, Vec<Lamp>)>;
+
 thread_local! {
-    /// The coming frame's light map: its ambient colour and lamps ([`lamps`]).
-    pub(super) static LAMPS_NOW: RefCell<Option<(Color, Vec<Lamp>)>> = const { RefCell::new(None) };
+    /// The coming frame's light map ([`lamps`]).
+    pub(super) static LAMPS_NOW: RefCell<LampsNow> = const { RefCell::new(None) };
 }
 
 /// The light map the coming scene is darkened by ([`super::lighting::LightPass`]): its ambient
@@ -425,7 +428,7 @@ thread_local! {
 /// the scene a surface near a lamp is lit from the lamp's side: what faces it as the circle
 /// lights it or brighter, what faces away less, toward the ambient (a ratio to the light map's
 /// circles, which still light the ground and everything else). Not called: no lamps.
-pub fn lamps(ambient: Color, lights: &[super::lighting::Light], ts: f32, t: f64) {
+pub fn lamps(ambient: Color, lights: &[crate::light::Light], ts: f32, t: f64) {
     let list = lights
         .iter()
         .map(|l| {
@@ -441,9 +444,12 @@ pub fn lamps(ambient: Color, lights: &[super::lighting::Light], ts: f32, t: f64)
 /// those nearest the view's middle; the others light as the light map's alone.
 pub const PATCHES: usize = 4;
 
+/// A frame's light inside a building: the windows' patches, the lights that cast shadows.
+pub(super) type IndoorNow = Option<(Vec<super::interior::Patch>, Vec<super::interior::Caster>)>;
+
 thread_local! {
     /// The coming frame's light inside a building ([`indoor`]).
-    pub(super) static INDOOR_NOW: RefCell<Option<(Vec<super::interior::Patch>, Vec<super::interior::Caster>)>> = const { RefCell::new(None) };
+    pub(super) static INDOOR_NOW: RefCell<IndoorNow> = const { RefCell::new(None) };
 }
 
 /// The light inside a building the coming scene is darkened by (`render::interior`): the windows'

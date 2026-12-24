@@ -92,7 +92,7 @@ impl Game {
             let Some(p) = self.project.db.prop(&e.def).filter(|p| p.window <= 0.0) else { continue };
             let Some(spec) = e.light.clone().or_else(|| p.state_light(e.state).cloned()) else { continue };
             let lift = self.assets.prop_lift(&self.project.db, p, e.state, ts);
-            let l = render::lighting::Light::of(e.body.pos, lift, &spec);
+            let l = crate::light::Light::of(e.body.pos, lift, &spec);
             out.push((l.under, l.height, spec.radius * ts));
         }
         out

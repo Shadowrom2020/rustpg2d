@@ -78,7 +78,7 @@ impl Workspace {
         let root = self.project.root.clone();
         let read = |rel: &str| rustpg_engine::sys::read(&root.join(rel));
         let stamp = |rel: &str| rustpg_engine::render::shared::stamp(&root.join(rel));
-        let failed = rustpg_engine::render::model::Models::check_all(&self.project.db, &read, &stamp, rustpg_engine::render::loading::threads_now());
+        let failed = rustpg_engine::render::model::Models::check_all(&self.project.db, &read, &stamp, rustpg_engine::threads::threads_now());
         // (What was read and let go of goes back to the system.)
         rustpg_engine::sys::give_back_memory();
         // (The Problems page names the props drawn by a model found broken here.)

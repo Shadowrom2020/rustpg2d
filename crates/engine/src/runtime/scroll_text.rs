@@ -47,7 +47,7 @@ impl Game {
                 lines.push((String::new(), false));
                 continue;
             }
-            for l in crate::render::wrap_text(body, if heading { HEAD_SIZE } else { SIZE } as u16, width) {
+            for l in super::text::wrap(body, if heading { HEAD_SIZE } else { SIZE }, width) {
                 lines.push((l, heading));
             }
         }

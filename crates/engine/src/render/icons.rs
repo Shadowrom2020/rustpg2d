@@ -1,7 +1,7 @@
 //! The icons of a project packed into one texture (or a few, 2048 pixels each way at most): items',
 //! spells', achievements' icons, characters' portraits, vehicles' pictures and weapons' shots, each
 //! a picture file of its own ([`crate::icons`]). Made when the project's art is loaded: the files
-//! are read and decoded side by side on threads ([`super::loading::run_side_by_side`]) and laid on
+//! are read and decoded side by side on threads ([`crate::threads::run_side_by_side`]) and laid on
 //! rows of a page, then the main thread makes the page's texture. An inventory full of icons is then
 //! drawn from one texture. The texture detail leaves the icons whole (no levels left out).
 
@@ -151,7 +151,7 @@ impl Icons {
             more.sort();
             files.extend(more);
         }
-        let decoded = super::loading::run_side_by_side(&files, threads, &|rel| {
+        let decoded = crate::threads::run_side_by_side(&files, threads, &|rel| {
             crate::sys::read(&project.path(rel)).map_err(|e| e.to_string()).and_then(|b| Image::from_file_with_format(&b, None).map_err(|e| e.to_string())).map_err(|e| format!("{}: {e}", project.path(rel).display()))
         });
         let mut pictures: Vec<(String, Image)> = vec![(STAND_IN.to_string(), stand_in()), (crate::icons::BODY_ICON.to_string(), body_picture())];

@@ -979,7 +979,7 @@ fn read_again(want: &[&String], held: &HashMap<String, std::sync::Arc<Image>>, f
     let mut todo: Vec<(&String, &std::path::PathBuf)> = want.iter().filter(|k| !held.contains_key(**k)).filter_map(|k| Some((*k, files.get(*k)?))).collect();
     todo.sort();
     todo.dedup();
-    let read = super::loading::run_side_by_side(&todo, super::loading::threads_now(), &|(_, path)| {
+    let read = crate::threads::run_side_by_side(&todo, crate::threads::threads_now(), &|(_, path)| {
         super::decode_file(path).unwrap_or_else(|e| {
             eprintln!("[assets] {e}");
             super::placeholder(64, 64)

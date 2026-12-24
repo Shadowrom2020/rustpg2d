@@ -627,6 +627,7 @@ impl Game {
     /// Autoplay `waitturn`: a fight is on and it is the hero's turn, nothing moving on screen,
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
+        let _in = self.put_in_place();
         self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::HERO) && self.loaded.entities.hero.rise.is_none()
     }
 
@@ -643,6 +644,7 @@ impl Game {
     /// Autoplay `waitparty`: as [`Self::heros_turn`] for any turn the player plays, the hero's or a party member's
     /// (`combat=` says whose).
     pub fn party_turn(&self) -> bool {
+        let _in = self.put_in_place();
         self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0
     }
 }

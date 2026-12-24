@@ -265,6 +265,10 @@ crates/engine/src/      library: everything shared by game and editor
   camera.rs             CameraAim (Player | Tile | Follow) of Action::Camera; runtime/camera.rs pans / zooms
                         (Game.cam, camera_focus feeds Game::camera; back to the player when the event is
                         over); runtime/scroll_text.rs = Action::ScrollText (modal overlay, also on the title)
+  runtime/screens.rs    every screen and window over the world (enum Screen, the list `screens!`): is it open, who is asked
+                        first (update_screens), what lies over what (Layer, draw_screens), what each holds back
+                        (Rule: screen_says; plugins' keys: screen_keys); a new screen is one entry; screens_tests.rs
+                        pins the orders on a real game
   runtime/input_box.rs  Input number / Input text: the window, its input, status input=; WorldState.texts = text
                         variables ({name} placeholders, Cond::TextVar, get_text / set_text)
   timers.rs             timers: Timer (left, shown, function / event at the end), tick, clock

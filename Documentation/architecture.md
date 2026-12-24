@@ -785,8 +785,9 @@ and `draw` on its own. `update` runs, in order:
 1. summoned creatures that vanished last frame leave the entity list (`RtEntity::gone`: nothing
    holds an entity's index at this point, as it may deep inside a fight's damage), the occupancy
    grid, screen shake, thumbnail capture, the script-side player mirror;
-2. modal screens that pause the world and return early: console, character creator, minigame,
-   sleeping, "heal whom?", orders menu, pause menu, world map;
+2. the screens that pause the world (`update_screens`, below): the first one open takes the keys and the frame's update
+   ends there. What came before goes on beneath it: sounds and music, screen shake, pictures and move routes, the
+   camera, rolls and captions said, the timers (these not under the pause menu); all that follows stands;
 3. play time, the bodies' falls (`bodies.rs`: a figure lying down starts its `die` clip, one
    up again stands, a defeated one's body goes after its clip), achievements, the clock (`advance_hours`, crops regrow), *Time reached* triggers,
    corpses and left-behind loot that go by the clock (`corpses.rs`; a corpse's *Looted* triggers when its window closed with things taken);
@@ -797,10 +798,11 @@ and `draw` on its own. `update` runs, in order:
 4. debug toggle, quick save / quick load;
 5. the fade state machine (`finish_transition` switches the map at full black);
 6. pending events, autosave, game over;
-7. UI windows take input first, then the mouse (`mouse.rs`: click-to-move with A*, right-click
+7. the windows of play (dialog, companion, formation, shop, crafting, journal, skills, inventory) take input first, each telling the
+   next what it took, then the mouse (`mouse.rs`: click-to-move with A*, right-click
    interact, clickable UI);
 8. the action runner (taken out with `mem::take`; actions queued meanwhile are appended);
-9. `frozen` = runner busy, fading or modal;
+9. `frozen` = runner busy, fading or `modal()` (an open screen that says `Rule::StopsPlay`);
 10. `update_turns` while a fight is on, `update_player`, fog reveal, `update_entities`,
     `update_combat` (timers; outside fights the Attack key), projectiles, spawners, effects and
     weather, gathering.
@@ -936,7 +938,18 @@ what stands in its upright camera, and `Scene::entities_at` picks entities on th
 border's fade, fish shadows, flat props, figures' blob shadows, the contact shadows of 3D props and blocks (`Assets::draw_prop_contact`: `iso::contact_shadow` on the model's footprint, `Models::ground_rect`; none when `PropDef::shadow` is off), then entities, the player, sorted decorations and what
 flies in depth order (collected by the scene, `scene3d::begin` to `finish`: the shadows of what stands are the sun's), combat / the fight's tiles / gathering /
 activity / FX / mouse overlays, decorations above everyone, parallax above, the light pass when it is dark or the weather tints, weather, the save
-thumbnail, the debug overlay, the fade, HUD, windows, dialog, menus, console.
+thumbnail, the debug overlay, the fade, HUD, then the screens by their `Layer`: travel, fishing and sleep, the game's own
+window, the map, the choices, an event's picture, (captions, toasts,) the level-up, the dialog, (the red of a defeat,) the
+creator or the menu, rolling text, a script's window with the input box and the rest, (achievements' cards,) the console.
+
+**The screens are one list** (`runtime/screens.rs`, 0.45): `Screen` names the 27 in the order they are asked for the keys, and each
+one's entry says whether it is open, how it is asked, its layer and drawing, whether plugins' keys count under it, and what it
+holds back (`Rule`: the world, the running event, a journey's event, toasts, the HUD over a map change's black, Esc / M / P, the
+timers). `update_screens`, `draw_screens`, `modal`, `inventory_open`, `full_window_open`, `hud_under_fade`, `plugin_key_place`,
+`ActionHost::blocked`, `road_event_busy`, `can_photo` and the map's and the menu's opening read it. A new one is an entry there;
+only a window of play also has its call in `update`, among the others that hand the keys on (7). The order asked and the order drawn
+are not the same (the travel screen is asked near the end and lies lowest; the level-up is asked before the rolling text and lies
+under it): `runtime/screens_tests.rs` pins both, and what goes on beneath each, on a real game.
 
 The windows share their building blocks in `runtime/ui.rs`: `ScrollList` (selection, scrolling,
 double-click; the trade, crafting and menu lists), `slot_grid` with `DragState` (the item slots of
@@ -3334,7 +3347,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A8 | `runtime/mod.rs` holds nine jobs | M | low | now |
 | A9 | The editor's tools live in the engine crate | M | low | now |
 | A10 | CI runs no test of the party | S | low | now |
-| A11 | Nineteen modal screens are a chain of early returns | M | medium | |
+| A11 | Nineteen modal screens are a chain of early returns | M | medium | now |
 | A12 | The play tests each load the whole example | M | medium | now |
 | A13 | `studio/src/shell.rs` is the window and many of its pages | M | low | now |
 | A14 | About 1,900 lines of shader code are Rust strings | S to M | low | now |
@@ -3556,6 +3569,12 @@ returning when it is open. What is drawn over what is a second list in `draw`, a
 place in the chain.
 *Change:* an enum `Screen` with the order, and for each: is it open, update, draw, what goes on beneath. The three lists become
 loops over it. *Risk:* the order is behaviour; a unit test that pins today's order before the change, and the play tests of the windows.
+*Resolved (2026-12-25):* `runtime/screens.rs`, one entry a screen (§4: twenty that stop the world, the console among them, and seven
+windows of play); not three lists but twelve were kept by hand, and read it now. `screens_tests.rs` was written first, on the code as it was, and passed
+unchanged after. One thing it showed was mended: the timers counted on under the pause menu, against the manual. Left as they were:
+timers count on under every other screen but a dialog; move routes and a fight's rounds' time go on
+beneath them too; the formation window doesn't keep the HUD over a map change's black as the other windows do; plugins' exploring keys count
+under the chasm's menu, as no other choice lets them.
 
 **A12. The play tests each load the whole example.**
 *What:* the 193 tests stand in processes of their own, at most four at once (`tests/play/common.rs`), because the look, language
@@ -3733,7 +3752,7 @@ To be mended with *Documents kept true and short*; nothing below was changed now
 | §2, gods | a dialog's choice has no per-option conditions | `Action::Choice` has `shown_if` (0.42) |
 | §2, *Conditions* | both read 0.27's effects | the readers are there, the files that hold them are refused (A6) |
 | §4, scripts and speakers | sex and contagions stay the hero's | `Speaker` has the member's sex, race and contagions; only the god is the hero's |
-| §4, the frame's order | a handful of modal screens | `update` asks nineteen (A11) |
+| §4, the frame's order | a handful of modal screens | put right with A11 |
 | §4, *Loading and threads* | "Each `Models` question…" | the sentence stands there twice |
 | §5 and §7 | CLAUDE.md lists the editor's script words | `Documentation/dev/editor-script.md` does |
 | §8, *Caveats*, models | the editor reads all models when it opens a project | each when first shown, since 0.42 (§4 says so) |

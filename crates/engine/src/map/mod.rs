@@ -2,8 +2,6 @@
 //! 32 px tiles (collision, route planning, zones); up to 1024 x 1024 tiles.
 
 pub mod io;
-#[doc(hidden)]
-pub mod v4;
 /// The non-tile part of a map (objects and settings), the editor's undo snapshot: see `io::Meta`.
 pub use io::Meta as MapObjects;
 pub mod transition;

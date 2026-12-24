@@ -4,7 +4,7 @@
 //! round) or a monster's Parry (+AC against a melee hit) when that turns the hit into a miss,
 //! Uncanny Dodge (half damage), Deflect Missiles. After the hero was hurt: *Hellish Rebuke* at the
 //! attacker. An asked reaction holds the attack (`PendingReact`) until the window's answer
-//! resumes it; opportunity attacks are reactions too, made by rule (`turns/mod.rs`).
+//! resumes it; opportunity attacks are reactions too, made by rule (`turns/walking.rs`).
 
 use super::menu::{MenuKind, MenuPick, MenuRow};
 use super::{AttackSpec, Game, Who};

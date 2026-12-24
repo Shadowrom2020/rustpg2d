@@ -23,7 +23,7 @@ crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / 
                         batch.rs hands over as triangles in screen pixels; skinned meshes (SkinnedVertex) with their bones in a storage buffer (`vs_skin`);
                         Kind::Terrain = the ground's chunks with the textures of group 3 (EXTRAS); Kind::Outline / OutlineCard =
                         what is outlined drawn again into the outline mask (a side picture, 0.42); only the engine's
-                        render/scene3d.rs uses it)
+                        render/scene3d/ uses it)
 crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: project, open maps, selection, view,
                         status), doc.rs (MapDoc + undo), history.rs (definitions' undo: history_frame), timeline.rs (the one history over definitions and maps: `Workspace::begin` names a step), meta.rs (the
                         creator's folders, tags, notes, favourites, and the pack an asset came from with what the project keeps of that pack: editor/meta.ron, `Workspace::meta_edit`, `packs_used`, `add_pack_credits`; a map's things hidden and locked in the Outliner, by `mark_of` (`e12`, `z3`, `s:oak`), no step of the history: `view_marks` / `set_view_marks` / `clear_view_marks`), schema.rs (the
@@ -69,7 +69,7 @@ crates/content/src/      what the editor and the toolkit's tasks do with a proje
                         0.45: until then in the engine; the engine must not depend on it):
   library.rs            asset library + .rpgpack bundles (open_library only opens or makes an empty one: nothing comes
                         in by itself; a model's files, its clips and its
-                        colour masks with it, are `ModelDef::files` / `files_mut` in defs.rs)
+                        colour masks with it, are `ModelDef::files` / `files_mut` in defs/models.rs)
   packs.rs              packs (0.36): the one file format (`.rpgpack`, a zip: pack.ron = PackManifest, assets/ = a
                         Bundle, plugins/, previews/, history.ron; FORMAT, 3 since 0.45); check_is_pack refuses older packs and
                         0.35's files with the one message; SourceIndex / IndexEntry =
@@ -88,8 +88,13 @@ crates/content/src/      what the editor and the toolkit's tasks do with a proje
                         packed = data.pack, else a loose data folder), check, runner_build (the engine build in a runner's bytes)
   macsign.rs            ad-hoc signing of exported macOS apps (CodeResources + code directories, no Mac needed)
 crates/engine/src/      library: everything shared by game and editor
-  defs.rs               Database: textures (TextureDef, TextureRef), items, props (+states, container, lock, anim),
-                        characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron
+  defs/                 the definitions and their serde formats (defs/*.ron), one path for all: `crate::defs::X` (0.45, A16: until then one file):
+                        mod.rs (LightSpec, SoundDef with loop_from / loop_to: SoundDef::loop_region, the test defaults_match_the_file_format),
+                        defs/database.rs (Database: a list a kind, its lookups by id; StructureDef; Def, with_def_kind!),
+                        defs/textures.rs (TextureDef, TextureRef), defs/models.rs (ModelDef with ClipMap, ModelPart, Sway, RigFit; ItemModel; Appearance),
+                        defs/items.rs (ItemDef, Weapon, Armor, EquipSlot, ItemAnims, Crop), defs/props.rs (PropDef: states, ContainerSpec, LockSpec,
+                        WalkOn, MapSymbol, Gather, UseSpot), defs/buildings.rs (BuildingShape: roof, openings, chimneys),
+                        defs/characters.rs (CharacterDef, Behavior), defs/shops.rs (LootEntry, roll_loot, ShopSpec)
   skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.2.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
                         components, concentration, classes, parts: Vec<SpellPart>, story_only, SpellVisual);
                         runtime/spells.rs (slots by class level, known / prepared / spellbook, concentration, scrolls,
@@ -146,7 +151,8 @@ crates/engine/src/      library: everything shared by game and editor
                         StatBlock.alignment
   gods.rs               GodDef (defs/gods.ron: a project's own gods, a pantheon = the name they share), `in_order`;
                         runtime/faith.rs (*Set alignment* / *Set god*, `must_have_god`, autoplay `alignment` / `god`,
-                        the status fields `alignment=` and `god=`); the creator's Page::Beliefs in runtime/creator.rs,
+                        the status fields `alignment=` and `god=`); the creator's Page::Beliefs in runtime/creator/ (0.45, A16, until then one file: mod.rs = Creator, Page, Row, update_creator, start_created;
+                        creator/pages.rs = what a page offers; creator/rules.rs = scores, increases, picks, kit; creator/draw.rs = layout and look),
                         the level-up's god row in runtime/levelup.rs; crates/engine/tests/play/faith.rs plays them
   achievements.rs       AchievementDef (defs/achievements.ron), Progress = the player's unlocks
                         (achievements.ron next to settings.ron, not in save games)
@@ -187,7 +193,7 @@ crates/engine/src/      library: everything shared by game and editor
                         removed), skin (CPU), facing_of (clip alignment); render/model/posed.rs puts poses
                         together (held items at the hand bones, pieces, a carried prop, busts; Models in Assets;
                         PoseReq / Cell / Gear): live in the game (Models::set_live, Cell::live: the meshes and
-                        their bones for render/scene3d.rs, LIVE_PER_FRAME / LIVE_KEEP), else a picture drawn
+                        their bones for render/scene3d/, LIVE_PER_FRAME / LIVE_KEEP), else a picture drawn
                         by the scene's pass (Models::picture, PX = 2 or the density asked; PICTURES_MB,
                         RENDERS_PER_FRAME), render_item_icon (scene3d::parts_picture); status / made /
                         poses_report; ModelDef in defs/models.ron, Appearance.model
@@ -365,7 +371,12 @@ crates/engine/src/      library: everything shared by game and editor
   render/sway.rs        cloth that swings (ModelDef::sway): rig_of (the Sway… bone chains of a piece), settle (a
                         pose's chains at rest, for pictures), live_bones (a figure's own chains stepped at a fixed
                         step in the world's pixels, by owner: sway::owner round the hero and each entity), Sim::step
-  render/scene3d.rs     the world as a 3D scene, the one way the game and the editor's map view draw:
+  render/scene3d/       the world as a 3D scene, the one way the game and the editor's map view draw; one path for all, `scene3d::X`
+                        (0.45, A16: until then one file): mod.rs (options, the camera, State = what lives from frame to frame, Globals, glow
+                        and outline over the screen), scene3d/capture.rs (what is asked: begin, set_anchor, prop, block, card, pane, figure,
+                        outline, ground, flats, lamps, indoor), scene3d/finish.rs (finish, figures, card_bias, caster_view), scene3d/cover.rs
+                        (drawn_rect, pick_box, mesh_hit, model_cover, card_cover), scene3d/sky.rs (Sky, sun, contact_share),
+                        scene3d/pictures.rs (live_draw and the pictures made with it), scene3d/tests.rs (those that draw);
                         live_picture / parts_picture / live_stills draw live poses into pictures (thumbnails, workshops,
                         Models::sheet, bust_image, item icons) and Models::still (sketches);
                         what stands is collected while Game::draw (and the editor's map view, studio's scene.rs) walks
@@ -406,7 +417,8 @@ crates/engine/src/      library: everything shared by game and editor
                         the_sun_follows_the_clock; mirror (water seen and Options › Graphics › Water reflections:
                         what stands drawn again mirrored, half size, pass 2, into extras[5]), glow / draw_glow (the
                         lamps' streaks on water, a gfx::scene Glow side pass added after the light map), water_said
-  render/water.rs       water drawn by depth (0.41, MaterialDef.water = ground.rs WaterLook): build makes the map's
+  render/water/         water drawn by depth (0.41, MaterialDef.water = ground.rs WaterLook; 0.45, A16, until then one file: water/making.rs =
+                        the field's making and mending on the CPU, mod.rs = the field on the card and what the frame asks): build makes the map's
                         water field on the CPU (bank distance and distance to what stands in the water by exact
                         distance transforms, a stream's share and direction along its course from a structure tensor,
                         the bed's material from the nearest bank; decks count as water), Field (its texture, blocks
@@ -416,8 +428,8 @@ crates/engine/src/      library: everything shared by game and editor
                         on entering and at most four times a second while the ground or decorations change); tests
                         a_stream_runs_along_its_course, decks_over_water_and_what_stands_in_it
   render/shaders/       the engine's shaders, a .wgsl file each, read with include_str!: scene (+ ground + water = the 3D scene's,
-                        joined in render/scene3d.rs), ground_chunk_vertex + ground + ground_chunk_fragment (the 2D ground's, in
-                        render/ground.rs), grade, outline (scene3d.rs), white (runtime/juice.rs), map_ink and map_fog
+                        joined in render/scene3d/mod.rs), ground_chunk_vertex + ground + ground_chunk_fragment (the 2D ground's, in
+                        render/ground.rs), grade, outline (render/scene3d/mod.rs), white (runtime/juice.rs), map_ink and map_fog
                         (runtime/parchment.rs); render/shader_tests.rs validates each as it is put together (a new file is added
                         there); gfx's own two (default, present) are in crates/gfx/src/shaders/
   render/chasm.rs       chasms (0.43, MaterialDef.depth > 0): Specs (the chasm materials by cell value: depth, floor,
@@ -425,15 +437,15 @@ crates/engine/src/      library: everything shared by game and editor
                         rows from the rim down, rough at depth and none at the rim, smooth normals over a ring of one
                         square, a skirt only where a chasm meets the map's edge, the floor's rectangles), rock_picture
                         (the built-in wall rock), Chasms (the map's cache: rebuilt per chunk when the 3x3 chunks'
-                        Ground::chunk_edit changed) -> Drawn (walls, floors, deepest); drawn by render/scene3d.rs
-                        (fs_solid chasm_wall, fs_terrain chasm_floor, lava's glow in render/water.rs fs_glow); tests
+                        Ground::chunk_edit changed) -> Drawn (walls, floors, deepest); drawn by render/scene3d/
+                        (fs_solid chasm_wall, fs_terrain chasm_floor, lava's glow in render/shaders/water.wgsl fs_glow); tests
                         a_pit_has_walls_from_its_rim_to_its_depth, a_skirt_only_where_the_chasm_meets_the_edge
   render/interior.rs    the light inside a building (0.41, LightMode::Indoors): Window (window_of: a prop with
                         PropDef.window, its opening from Models::span, its inward side and room from rooms.rs),
                         patches (the sky's band and the sun's patch through each window by the hour, rain; Patch =
                         a quad on the floor), fills / fill_of (a room's daylight), casters (the nearest CASTERS = 2
                         lamps or sunlit windows that cast shadows: Caster::Lamp / Window), patch_picture; drawn into
-                        the light map by lighting.rs LightPass::draw_indoors and in the scene's shader (scene3d.rs
+                        the light map by lighting.rs LightPass::draw_indoors and in the scene's shader (scene3d/capture.rs
                         `indoor`: Globals.patches / casters, the casters' shadow views in halves of the sun's
                         shadow map, gfx::scene::ShadowView); runtime/interiors.rs gathers it for a frame
   events/               GameEvent, TriggerOn, Cond, Action (mod.rs; Action::Off = an action switched off, skipped); ActionRunner (runner.rs); ActionCtx.subject = who set the event off
@@ -477,8 +489,11 @@ crates/engine/src/      library: everything shared by game and editor
                         (wait_at, a member the player made who left: own_member_waits), WorldState.own_members = members made in
                         play (the map `@own`, their definitions synced into the db), join_anywhere / join_placed for `join_party`
                         from any map, ask_rejoin, the hooks party_join / party_leave / waiting_talk; status waiting=), turns/ (SRD
-                        turn-based fights: Game.fight = Combat (not saved), start / join / end, initiative, the walk with
-                        opportunity attacks, attacks, combat_damage, death saves; actions.rs = TurnAct + the SRD's actions;
+                        turn-based fights: turns/mod.rs = Game.fight = Combat (not saved), whose turn (begin_turn, next_turn, update_turns);
+                        turns/begin.rs = start / join, initiative; turns/ending.rs = the end; turns/walking.rs = the walk with
+                        opportunity attacks, reachable; turns/attack.rs = weapon_spec, attacks, combat_damage; turns/downed.rs = falls,
+                        death saves, combat_heal; turns/command.rs = the autoplay's words and status; turns/asked.rs = the who_* functions
+                        a fight asks of a Who (0.45, A16: until then in mod.rs; who is who is runtime/who.rs); actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
                         (the bar's Class entry, uses in WorldState.spent / Companion.spent, rests), riders, reactions,
                         ClassFx (rage…), ai_class_step; casting.rs = spells (Aim::Cast(spell, slot)); status combat= / death_saves= / resources= / class_fx=,

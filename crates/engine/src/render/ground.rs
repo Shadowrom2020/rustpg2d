@@ -42,7 +42,7 @@ const MAX_CHUNKS: usize = 256;
 /// The ground shader (WGSL; the declarations of uniforms and textures are written in front by
 /// `load_material`): `shaders/ground.wgsl`'s `ground_at` on a chunk's quad, each material's `surface` its
 /// texture with its shore fade (water too: only the scene's shader draws it as water,
-/// `render/water.rs`).
+/// `render/water/`).
 pub(super) const SHADER: &str = concat!(include_str!("shaders/ground_chunk_vertex.wgsl"), include_str!("shaders/ground.wgsl"), include_str!("shaders/ground_chunk_fragment.wgsl"));
 
 /// The ground in view for the 3D scene ([`GroundRenderer::scene_ground`]): the materials' atlas
@@ -1188,7 +1188,7 @@ pub fn build_atlas(map_materials: &[String], inputs: &AtlasInputs) -> AtlasMade 
             put(v, 8, [s.color[0], s.color[1], s.color[2], (s.width.clamp(0.0625, crate::ground::SHORE_MAX_TILES) * 16.0).round() as u8]);
             put(v, 9, [(s.strength.clamp(0.0, 1.0) * 255.0).round() as u8, 0, 0, 0]);
         }
-        // The water look (`render/water.rs`): (water, the sea: 0 not, 128 without surf, 255
+        // The water look (`render/water/`): (water, the sea: 0 not, 128 without surf, 255
         // with it, foam, reflect), (the shallows' colour, how far the bed shows in pixels), (the
         // deep colour, the flow in quarter pixels a second).
         if let Some(w) = &def.water {

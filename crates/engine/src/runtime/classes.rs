@@ -595,7 +595,7 @@ impl Game {
     /// choice): the max from its stat block (less what its contagions took), healed by as much as the max grew.
     pub(super) fn refresh_member(&mut self, uid: u32) {
         let Some(b) = self.member_block(uid) else { return };
-        let max = (b.hp - self.member_disease_hp_lost(uid)).max(1);
+        let max = (b.hp - self.disease_hp_lost(Who::Npc(uid))).max(1);
         if let Some(e) = self.loaded.entities.iter_mut().find(|e| e.uid == uid) {
             let grew = (max - e.max_hp).max(0);
             e.max_hp = max;

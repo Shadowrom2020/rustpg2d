@@ -42,6 +42,7 @@ mod helpview;
 mod iconblock;
 mod itemshop;
 mod keys;
+mod kindpage;
 mod labels;
 mod langpage;
 mod layout;

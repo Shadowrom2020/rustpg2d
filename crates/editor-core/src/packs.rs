@@ -261,6 +261,29 @@ pub fn forget_starter(root: &Path) -> Result<bool, String> {
     Ok(true)
 }
 
+/// The starter pack recorded by an editor of 0.41.0 to 0.44.0 under its old id (`packs::OLD_STARTER_ID`), taken over under the
+/// present one with its history: its update is offered as any other's (`crate::starter::open_library`). Returns whether there
+/// was one.
+pub fn take_over_starter(root: &Path) -> Result<bool, String> {
+    let mut list = read_record(root);
+    let mut had = false;
+    for p in &mut list {
+        let starter = p.manifest.id == packs::OLD_STARTER_ID;
+        had |= starter;
+        for id in p.manifest.needs.iter_mut().map(|n| &mut n.id).chain(starter.then_some(&mut p.manifest.id)) {
+            if id == packs::OLD_STARTER_ID {
+                *id = packs::STARTER_ID.to_string();
+            }
+        }
+    }
+    let (old, new) = (root.join("packs").join(packs::OLD_STARTER_ID), root.join("packs").join(packs::STARTER_ID));
+    if old.is_dir() && !new.exists() {
+        std::fs::rename(&old, &new).map_err(|e| format!("renaming {}: {e}", old.display()))?;
+    }
+    write_record(root, &list)?;
+    Ok(had)
+}
+
 /// The line said once (a toast and the status bar, not a window) when the editor has a newer
 /// starter library (`version`) than the one installed in the library at `root`: the update is
 /// offered on the Library tab. Remembered in the library's record, so it is said once for each
@@ -886,14 +909,14 @@ mod tests {
         assert!(said.starts_with("Updated Starter asset library from 1.0 to 1.1"), "{said}");
         assert!(Project::load(&lib_dir).unwrap().db.item("candle").is_some());
         assert_eq!(read_record(&lib_dir)[0].told, "1.1", "what was told stays told");
-        // A library of a version before 0.41.0 (no engine version in its project.ron): its
+        // A library of a version before 0.41.0 (neither engine version nor format in its project.ron): its
         // starter record goes, nothing else changes, and it is said once.
         let old = dir.join("old");
         copy(&lib_dir, &old);
         let config = std::fs::read_to_string(old.join("project.ron")).unwrap();
-        let unstamped: String = config.lines().filter(|l| !l.contains("engine_version")).map(|l| format!("{l}\n")).collect();
+        let unstamped: String = config.lines().filter(|l| !l.contains("engine_version") && !l.trim_start().starts_with("format:")).map(|l| format!("{l}\n")).collect();
         std::fs::write(old.join("project.ron"), &unstamped).unwrap();
-        assert!(rustpg_engine::project::made_before_045(&old));
+        assert!(rustpg_engine::project::library_before_041(&old));
         let items = std::fs::read(old.join("defs/items.ron")).unwrap();
         ws.make_def(RefKind::Item, "Torch", None).unwrap();
         ws.save_defs().unwrap();
@@ -911,6 +934,27 @@ mod tests {
         assert!(preview.installed.is_none() && preview.update.is_none() && preview.new.contains(&(RefKind::Item, "torch".to_string())));
         install_into(&mut lib, &pack, SameId::Keep, CAME_WITH_EDITOR, &|_| Ok(())).unwrap();
         assert_eq!(read_record(&old)[0].manifest.version, "1.2");
+        // A library of 0.41.0 to 0.44.0 (a version, no format number): the starter's record goes on under its present id,
+        // and the update is offered with what the creator changed told apart.
+        let last = dir.join("last");
+        copy(&lib_dir, &last);
+        let without: String = config.lines().filter(|l| !l.trim_start().starts_with("format:")).map(|l| format!("{l}\n")).collect();
+        std::fs::write(last.join("project.ron"), without).unwrap();
+        let record = std::fs::read_to_string(last.join(RECORD)).unwrap();
+        std::fs::write(last.join(RECORD), record.replace(packs::STARTER_ID, packs::OLD_STARTER_ID).replace(&format!("format: {}", packs::FORMAT), "format: 2")).unwrap();
+        std::fs::rename(last.join("packs").join(packs::STARTER_ID), last.join("packs").join(packs::OLD_STARTER_ID)).unwrap();
+        assert!(rustpg_engine::project::made_before_045(&last) && !rustpg_engine::project::library_before_041(&last));
+        let lib = crate::starter::open_library_with(&last, &three).unwrap();
+        assert!(!rustpg_engine::project::made_before_045(&last), "stamped now");
+        assert_eq!(crate::starter::older_news(&last, "1.2"), None, "nothing is offered whole");
+        assert!(history_path(&last, packs::STARTER_ID).is_file() && !last.join("packs").join(packs::OLD_STARTER_ID).exists());
+        assert!(starter_news(&last, "1.2").is_some_and(|n| n.contains("1.2") && n.contains("1.1")));
+        let preview = preview_of(&lib, &pack);
+        assert_eq!((preview.installed.as_deref(), preview.update.as_ref().map(|u| u.added.clone())), (Some("1.1"), Some(vec![(RefKind::Item, "torch".to_string())])));
+        let mut lib = lib;
+        install_into(&mut lib, &pack, SameId::Keep, CAME_WITH_EDITOR, &|_| Ok(())).unwrap();
+        let rec = read_record(&last);
+        assert_eq!((rec.len(), rec[0].manifest.id.as_str(), rec[0].manifest.version.as_str(), rec[0].manifest.format), (1, packs::STARTER_ID, "1.2", packs::FORMAT));
         // A library the starter never filled: no record, and nothing comes into it.
         let other = dir.join("other");
         library::open_library(&other).unwrap();

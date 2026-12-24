@@ -7,8 +7,7 @@
 //! is…*, `alignment()` and its fellows in scripts).
 //!
 //! Stored as one word of nine (`LawfulGood`, `Neutral`, `ChaoticEvil`), `Unaligned` left out
-//! where it is the default; until 0.42 a stat block said it as the SRD's text (`"lawful good"`),
-//! which still reads.
+//! where it is the default.
 
 use serde::{Deserialize, Serialize};
 
@@ -67,7 +66,7 @@ impl Morality {
 /// An alignment: one of the SRD's nine, or none (Unaligned: a beast, an object, a hero who wasn't
 /// asked). Neutral is neutral on both axes. (No doc comments on the variants: the schema would list
 /// them apart, out of their order.)
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Alignment {
     #[default]
@@ -205,29 +204,6 @@ impl Alignment {
     }
 }
 
-/// Reads the variant's name (`LawfulGood`) or, as stat blocks wrote it until 0.42, the SRD's
-/// words (`"lawful good"`, `"unaligned"`, `""`).
-impl<'de> Deserialize<'de> for Alignment {
-    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        // (Untagged: RON hands serde's buffered content a bare variant's name as a text, so the
-        // variant and the SRD's words read alike.)
-        #[derive(Deserialize)]
-        #[serde(untagged)]
-        enum Word {
-            Text(String),
-        }
-        let Word::Text(w) = Word::deserialize(d)?;
-        Ok(Alignment::parse(&w).unwrap_or_else(|| {
-            // (Free text until 0.42: the SRD's "any alignment" of a stat block made from an NPC's,
-            // or a creator's own words, reads as none rather than losing the whole stat block.)
-            if !w.trim().to_ascii_lowercase().starts_with("any") {
-                eprintln!("[defs] alignment {w:?} is none of the nine (LawfulGood, Neutral, …): read as Unaligned");
-            }
-            Alignment::Unaligned
-        }))
-    }
-}
-
 /// Whether `a` passes a test of its axes: its law one of `law` (empty: any), its morality one of
 /// `morality` (empty: any). Both empty: it has an alignment at all. An unaligned one passes no
 /// test (the condition *Alignment is…*; negated, "not evil" passes it).
@@ -314,19 +290,14 @@ mod tests {
             assert_eq!(Alignment::parse(text), Some(want), "{text}");
         }
         assert_eq!(Alignment::parse("any alignment"), None);
-        // In files: the variant, and the SRD's words of stat blocks before 0.42.
+        // In files: the variant.
         #[derive(Deserialize, Serialize, PartialEq, Debug)]
         struct S {
             #[serde(default)]
             a: Alignment,
         }
         assert_eq!(ron::from_str::<S>("(a: ChaoticGood)").unwrap().a, Alignment::ChaoticGood);
-        assert_eq!(ron::from_str::<S>("(a: \"neutral evil\")").unwrap().a, Alignment::NeutralEvil);
-        assert_eq!(ron::from_str::<S>("(a: \"unaligned\")").unwrap().a, Alignment::Unaligned);
-        // Free text of old stat blocks that is none of the nine ("any alignment", a placed
-        // blacksmith's in the example's village) reads as none: the stat block still loads.
-        assert_eq!(ron::from_str::<S>("(a: \"any alignment\")").unwrap().a, Alignment::Unaligned);
-        assert_eq!(ron::from_str::<S>("(a: \"mostly grumpy\")").unwrap().a, Alignment::Unaligned);
+        assert!(ron::from_str::<S>("(a: \"neutral evil\")").is_err(), "the SRD's words are what scripts and the editor say");
         assert_eq!(ron::from_str::<S>("()").unwrap().a, Alignment::Unaligned);
         let text = ron::to_string(&S { a: Alignment::LawfulNeutral }).unwrap();
         assert_eq!(text, "(a:LawfulNeutral)");

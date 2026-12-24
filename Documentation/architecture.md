@@ -156,8 +156,7 @@ drawn by `Assets::draw_prop`, which game and editor share, a model standing on i
 props turn by their `facing`, and `PropDef::hitbox_facing` / `DecorLook::rect_at` turn their hitboxes;
 **props placed freely** (0.42) add degrees beyond the quarter: `EntityInstance.angle` and `Decor.angle` (−44 to 45,
 `decor::split_degrees`; the facing or the turn bits stay the nearest quarter, so old data means what it meant and use
-spots keep their side). A decoration's angle is written into the map's RON part (`Meta.decor_angles`: index and degrees)
-because the binary decor record is frozen (`map/io.rs` `FileDecor`); no format version changed. Only a prop that
+spots keep their side). A decoration's angle is a field of its record in the map file (`map/io.rs` `FileDecor`, since map format 5). Only a prop that
 `PropDef::turns_freely` honours it (a model and not `keeps_grid`: no building, block, door, window, snap grid, use or
 work spot, deck, counter, ladder or plot). The model's yaw is `render::turned_yaw` (facing yaw − angle); the hitbox
 turns about its middle (`grid::Turned`): movement tests the true box (separating axes, `Body::overlaps`), everything
@@ -209,22 +208,29 @@ clicked place along it (a building with walls that isn't round; placed things th
 Sorted ones in the depth-sorted list with characters, and marks the solid ones once per map in the
 occupancy grid's base (`Occupancy::keep_as_base`, `OCC_DECOR` for the collision's broad phase;
 tiles painted *walkable* are taken out again). The file (`map/io.rs`) is `MAGIC` + version + lz4 of
-a postcard `Core3` (name, size, collision, a RON string `Meta` with everything else, the materials,
-the ground and the decorations).
+a postcard `Core` (name, size, collision, a RON string `Meta` with everything else, the materials,
+the ground and the decorations). A decoration's record and a ground chunk have a length-prefixed block of spare bytes each
+(empty today): a property that comes later is written there without a new format. An object of `Meta` that can't be read is cut
+out of its text and said, and the rest is read (`parse_meta`).
 
-**Older files.** Everything a version before 0.41.0 wrote is unsupported (the maintainer's decision of
-2026-12-15, before the SRD 5.2 work): every file says which version wrote it, and an older one is
-refused with one message, `project::MADE_BEFORE_041`. `project.ron` carries `engine_version` (the
-engine's `CARGO_PKG_VERSION`, written by `ProjectConfig`'s serializer whatever the field holds);
-a project or library without it is older (`project::made_before_041`, `refuse_older`: the game, the
-editor's `Workspace::new` and its folder conversion). Save games have `SAVE_VERSION` 3, maps
-`map::io::FORMAT_VERSION` 4 (the stored layout of version 3, `Core3`, is unchanged: only the number was
-raised), packs `packs::FORMAT` 2; a lower number is refused (`WorldState::from_ron`, `io::decode`,
-`PackManifest::fits`), and so are 0.35's shared files (`packs::check_is_pack`). There is no
-converter and no bridge any more (0.35 was one until 0.41): the readers of 0.35 to 0.40 files went
-with it (16 px and tile packages, frame offsets of props, 0.35's race speeds, serde aliases of old
-names, 0.27's effect names in scripts). An asset library of an older editor is the one exception:
-it is read, its starter record taken out, and the starter library offered whole (below).
+**Older files.** Everything a version before 0.45.0 wrote is unsupported (the maintainer's decision of
+2026-12-24: one break for the findings A4, A5, A6 and A23 of §9; the one before it, of 2026-12-15, was
+0.41.0): every file carries the number of its format, and an older one is refused with one message,
+`project::MADE_BEFORE_045`:
+
+| File | Number | Begins with |
+|---|---|---|
+| `project.ron` (a project, a library) | `format`: `project::PROJECT_FORMAT` 2 (0.41 to 0.44 wrote none) | |
+| a map | `map::io::FORMAT_VERSION` 5 | `RPGMAP` (`R2DMAP` before) |
+| a save | `state::SAVE_VERSION` 4 | |
+| a pack (`.rpgpack`) | `packs::FORMAT` 3 | a zip with `pack.ron` |
+| `data.pack`, `.rpgproject` | part of the magic | `RPGPAK2\0` (`R2DPAK1\0` before) |
+
+A project goes by `format` alone (`project::made_before_045`, `refuse_older`: the game, the editor's `Workspace::new` and its
+folder conversion), not by `engine_version`, which says which version wrote it and is there to be read. The other numbers are
+looked at by `io::decode`, `WorldState::from_ron`, `PackManifest::fits`, `engine/src/pack.rs` (the old beginnings are known only
+to refuse them) and `packs::check_is_pack` (0.35's shared files). There is no converter, and no reader of an older layout or
+name is left. An asset library of an older editor is the one exception: it is read (below).
 Unknown fields are still ignored when a file is read (no `deny_unknown_fields`), and fields this
 version's writer leaves out when they hold their default keep `serde(default)`. The editor says the
 unknown ones since 0.45 (`editor-core/src/unknownfields.rs`): the project check lists those of
@@ -239,12 +245,11 @@ can change lives here; nothing else is persisted.
 What the hero and a party member have alike is one struct (`character.rs`, 0.45): `CharacterState` (class and
 levels, experience, hit dice spent, temporary hit points, resources, prepared spells and slots, concentration,
 shape, attuned items, conditions, coating, contagions, food and water, the bag and the gear), as `WorldState::hero` and as
-`Companion::sheet`. In the file its fields still stand among those of the world and of the member's record
-(`xp: 300` beside `current_map: …`, no `hero: (…)`): `character::write_flat` / `read_flat`, which both structs'
-serde impls call, because serde's `flatten` writes and reads such a struct as a RON map and so reads no save
-(test `serdes_flatten_reads_no_save`). A field both have goes into `CharacterState`; one only the hero or only a
-member has stays with `WorldState` or `Companion`. The bag and the gear are in it too: a member's record without them
-(saves until 0.45) takes its things from `npc_items`, where they stood by the map and uid it is placed at (`Game::pack_members`).
+`Companion::sheet`; in the file too it is one value each, `hero: (…)` and `sheet: (…)`. A field both have goes into
+`CharacterState`; one only the hero or only a member has stays with `WorldState` or `Companion`. The bag and the gear are in it
+too: a member's things stand nowhere else while it is of the party (`npc_items` has those of everybody else by the map and uid
+they are placed at; `NpcItems::packed` makes a member's of them as it joins). A member gets its number as it joins
+(`WorldState::add_member`).
 
 **Settings** (`settings.rs`): per user and game, `~/.config/rustpg/<game>/settings.ron`
 (`RUSTPG_SETTINGS_DIR` overrides). Achievements unlocked go next to it. `<game>` is the name's
@@ -254,7 +259,7 @@ players' settings folders are named by it.
 **Asset library** (`content/src/library.rs`; this and the next blocks, down to the exported games, are the crate `rustpg-content`): a project folder without maps at
 `~/.local/share/rustpg/library` (`RUSTPG_LIBRARY` overrides). The editor's starter set is the
 committed folder `assets/starter_library/`. Releases publish it as a pack,
-`rustpg-starter-library-X.Y.Z.rpgpack` (`packs::starter_from_dir`: id `rustpg2d.starter`, its
+`rustpg-starter-library-X.Y.Z.rpgpack` (`packs::starter_from_dir`: id `rustpg.starter`, its
 plugins and `history.ron`; written by `xtask dist` with the `index.ron` that offers it).
 `crates/editor-core/src/starter.rs` finds
 it (`RUSTPG_STARTER_PACK`, the checkout's folder, an installed file beside the library, a
@@ -265,7 +270,9 @@ an editor carries never changes a library behind the creator's back. A library
 an editor before 0.41.0 filled (no `engine_version` in its `project.ron`) has the starter taken out of
 its `packs.ron` (`packs::forget_starter`, its assets stay) and is stamped: the Library tab then offers
 the starter whole, as a pack not installed (an install asks what to do with assets of the same id), and
-the editor says so once (`starter::news`, which also says once when it has a newer starter).
+the editor says so once (`starter::news`, which also says once when it has a newer starter). One of 0.41.0 to 0.44.0 (an
+`engine_version`, no `format`) recorded the starter as `rustpg2d.starter`: `packs::take_over_starter` puts the record and its history
+under the present id as the library is opened, so the starter's update is offered asset by asset.
 New and changed starter assets arrive as the pack's update (`starter_update.rs`): it compares the library with the starter set using
 `assets/starter_history.ron` (fingerprints of every definition, file and script
 function a starter set shipped since 0.41.0: `cargo run -p rustpg-editor-core --example
@@ -279,14 +286,14 @@ so the next update brings it back.
 of `pack.ron` (`PackManifest`: id, title, author, version, licence, what it needs), `assets/` (a
 `Bundle`: definitions, their files and script functions), `plugins/<id>/`, `previews/` and an
 optional `history.ron`; a plugin shared alone (`Pack::of_plugin`) and the starter library are packs
-too. Packs of format 1 (before 0.41.0) and 0.35's asset packages, plugin files (`.r2dplugin`) and
+too. Packs of a format below 3 (before 0.45.0) and 0.35's asset packages, plugin files (`.r2dplugin`) and
 starter library files (`.r2dlib`) are refused with the one message.
 The Library tab reads, compares and installs a pack on a thread (`editor-core/src/packjob.rs`, as
 `exportjob.rs` exports: a copy of the library, the changed one handed back). A source (a web
 address or a folder) offers packs through a `SourceIndex` with each pack's size and SHA-256. The
 editor's side is editor-core's `packs.rs`: installing into the library (record `packs.ron`, same
 ids kept, replaced or copied), updating a pack asset by asset over `starter_update::plan` /
-`apply` (the starter library is the pack `rustpg2d.starter`), sharing a selection, reading sources.
+`apply` (the starter library is the pack `rustpg.starter`), sharing a selection, reading sources.
 One format for everything shared means one way to look at, install, update and credit it; the
 file itself says whether it is a pack (`packs::check_is_pack`), not its name. Sources need no accounts and no server of ours: an `index.ron`
 on any static web space (a GitHub release, pages) or in a folder. An editor's official source
@@ -2149,7 +2156,7 @@ the technical name is `rustpg`, the display names R(ust)PG and R(ust)PG Studio; 
 read), log prefixes, test homes, packages and application ids are renamed; what lies under the old name is taken over as a copy
 (`paths::own_folder`: `<config|data|cache>/rustpg2d` into `rustpg` once, the old folder untouched, a failed copy leaving an empty folder;
 the folders of `rust2d` are never read), project files are written `.rpgproject` and packs `.rpgpack` (the `.r2dproject` and `.r2dpack` of
-before opened as they did until 0.42 refused everything before 0.41.0), the starter library's pack id stays `rustpg2d.starter` (stored in libraries). The web game left on 2026-12-10 by the
+before opened as they did until 0.42 refused everything before 0.41.0), the starter library's pack id stayed `rustpg2d.starter` until 0.45. The web game left on 2026-12-10 by the
 user's word, every Rust change it needed approved ("do them all" for what it had held back, *Known gaps*); the desktop downloads go to itch.io.
 
 *The world's people.* The user, 2026-12-08: "the smith brom isn't hitting the ambos correctly. We should look at the animations and behavior
@@ -2268,8 +2275,8 @@ map worked on, the asset library's state, the problems, search and usages, Gener
 the agent server, the file watcher, and what the window tells agents (`looking_at`, `asking`).
 `Workspace::open_path(path, Gpu)` opens a project file or folder (below). `Gpu::Yes` loads the
 textures and models (`Assets`), which needs gfx set up on the thread; `Gpu::No` (tests, the
-headless agent server without a graphics device) loads no pictures and draws nothing. Projects without the engine's version stamp
-(before 0.41.0) are refused with one message naming 0.41.0.
+headless agent server without a graphics device) loads no pictures and draws nothing. Projects of an older format
+(`format`, before 0.45.0) are refused with one message naming 0.45.0.
 
 **Commands** (`commands.rs`). Every operation that can be done by name is one `Command` of the
 list `COMMANDS`: an id (`group.name`: `file.save_all`, `edit.rename`, `defs.make`, `map.new`,
@@ -2632,8 +2639,8 @@ Until 1.0.0 compatibility is not kept (the maintainer's decision of 2026-12-01: 
 *Compatibility until 1.0.0*): a feature is built the simplest way, and what stops loading is a
 **Breaking:** line in the CHANGELOG; what costs nothing (the rules below) is still done, and from
 1.0.0 on every format change comes with a migration. The break in force: everything a version
-before 0.41.0 wrote (projects, maps, saves, packs, libraries' starter records) is refused with one
-message, `project::MADE_BEFORE_041` (§2, *Older files*; decided on 2026-12-15). What the rules mean
+before 0.45.0 wrote (projects, maps, saves, packs) is refused with one
+message, `project::MADE_BEFORE_045` (§2, *Older files*; decided on 2026-12-24). What the rules mean
 per format:
 
 - **RON structs** (definitions, map `Meta`, saves, settings, project): new fields get
@@ -2641,20 +2648,20 @@ per format:
   enums stored by name (`Action`, `Cond`, `TriggerOn`, `ZoneKind`, `OnUnlock` in v2 maps and in
   definitions) may be added anywhere by format, but are **appended** by convention. A new serde type also derives `schemars::JsonSchema` under the
   feature `schema`, or the editor's forms can't show it.
-- **postcard** (map `Core3`, `Ground`, `GroundChunk`): positional and without defaults. **These
-  structs are frozen**: a new layer or chunk property goes into the RON `Meta`, or the format
-  version is bumped with a reader for the old one.
-- **Game packs** (`data.pack`, and project files `.rpgproject`): the 8-byte magic `R2DPAK1\0` carries the version; a game refuses
+- **postcard** (map `Core`, `FileDecor`, `Ground`, `GroundChunk`): positional and without defaults. **These
+  structs are frozen**: a new property of a map goes into the RON `Meta`, one of a decoration or a ground chunk into its spare
+  block, or the format version is raised.
+- **Game packs** (`data.pack`, and project files `.rpgproject`): the 8-byte magic `RPGPAK2\0` carries the version; a game refuses
   a pack with another magic, which is fine because a pack is only ever read by the runner it was
   exported with (the export checks `ENGINE_BUILD_TAG`). Project files are read by later editors:
   the format (and the keystream, pinned by a test) must not change without a new magic and a
   reader for the old one.
 - **Packs** (`.rpgpack`, `packs.rs`): `packs::FORMAT` is the version of the pack format itself; a
   reader refuses packs of a newer format instead of half-reading them, and of an older one (below
-  2, before 0.41.0) with the one message; 0.35's asset packages, plugin files and starter library
+  3, before 0.45.0) with the one message; 0.35's asset packages, plugin files and starter library
   files are refused with it too (`packs::check_is_pack`).
 - **Saves**: `WorldState` fields all default; unknown fields are ignored, so a newer save loads in
-  an older game minus what it does not know. `SAVE_VERSION` (3 since 0.42) is written into every
+  an older game minus what it does not know. `SAVE_VERSION` (4 since 0.45) is written into every
   save; a save without it or below it is refused with the one message (`WorldState::from_ron`).
   `state::tests::minimal_save_loads_with_defaults` loads the smallest save
   (`tests/fixtures/saves/minimal.ron`) with every other field defaulted; `tests/play/
@@ -2664,7 +2671,8 @@ per format:
   files broken or missing) and plays every map without a panic (0.36.2).
 - **Libraries**: a library takes nothing by itself; a changed starter set reaches it only as the
   starter pack's update, asset by asset, which the creator looks at first (§2, *Asset library*); a
-  library of an editor before 0.41.0 is offered the starter whole instead.
+  library of an editor before 0.41.0 is offered the starter whole instead, one of 0.41.0 to 0.44.0 keeps its record under the
+  pack's present id.
   Regenerate `starter_history.ron` whenever the starter set changes (the test says so); it keeps
   the fingerprints of versions this code can no longer read.
 - **Script API**: functions are never removed or change meaning within a major version; a new one
@@ -3328,8 +3336,8 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A2 | The editor writes many project files in place, not whole or not at all | S | low | now |
 | A3 | Saving definitions writes all 27 lists, and says nothing to its caller when it fails | S | low | now |
 | A4 | The hero and a party member are two kinds of thing | L | high | |
-| A5 | The map file's frozen part lacks a field and is patched around | S | medium | |
-| A6 | Readers for formats that are refused anyway | S | low | |
+| A5 | The map file's frozen part lacks a field and is patched around | S | medium | now |
+| A6 | Readers for formats that are refused anyway | S | low | now |
 | A7 | A mistyped or unknown field is ignored silently | S to M | low | now |
 | A8 | `runtime/mod.rs` holds nine jobs | M | low | now |
 | A9 | The editor's tools live in the engine crate | M | low | now |
@@ -3346,7 +3354,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A20 | Messages are printed, not kept | M | low | |
 | A21 | Three functions that are lists written as code | S to M | low | now |
 | A22 | The figure kit has no dry run | M | low | now |
-| A23 | Old names inside the formats | S | low | |
+| A23 | Old names inside the formats | S | low | now |
 | A24 | The example and the starter library are the same files twice | M | medium | now |
 | A25 | This document is history and description in one | M | none | |
 | A26 | The engine is one crate | L | medium | |
@@ -3459,6 +3467,10 @@ borrows the world while conditions are asked. Real differences that stay after 6
 name (`who_hp`, `who_name`), a chasm's rim (the hero's is saved with the world), the pose and gear by what the player does (the keys, a tool,
 a seat), the hero's place in the drawing order (`Drawn::Player`), the hero's shape, death saves and the end of the game.
 
+*The save's layout resolved (2026-12-24):* `SAVE_VERSION` 4: `CharacterState` is one value in the file, the hero's `hero: (…)` and a member's
+`sheet: (…)`; `write_flat` and `read_flat` are gone, and with them the reading of a member's things from `npc_items` and of members without a
+number. Left of the finding: the hit points' copying and `Speaker` (*Left of 7* above).
+
 **A5. The map file's frozen part lacks a field and is patched around.**
 *What:* a map (`map/io.rs`, `FORMAT_VERSION` 4) is a postcard record, `Core3`, read by position, with everything else in `Meta` as
 RON. Free turning of scenery (0.42) did not fit `FileDecor`, so angles are a list of (index, angle) in `Meta::decor_angles`.
@@ -3468,6 +3480,11 @@ RON. Free turning of scenery (0.42) did not fit `FileDecor`, so angles are a lis
 `MetaLenient` made from `Meta` by a macro or read through `RawValue` as the definitions are. `FORMAT_VERSION` 5, the shipped maps written again.
 *Risk:* every map file changes; the fixtures and `house.png`, `map_house.png` catch a wrong reader. Decide *World units in tiles or
 feet* (ROADMAP.md, *Backlog*) before it: it would change the same numbers.
+*Resolved (2026-12-24):* map format 5 (`RPGMAP`): the angle is a field of a decoration's record, each decoration and each ground chunk has a
+length-prefixed spare block, and `MetaLenient` and `Meta::decor_angles` are gone (an object that can't be read is cut out of the RON text by its
+place, `parse_meta`, so a new field is written once). The 33 maps of the example were written again by a program that read each file with the
+old reader and the new one and compared every field of `Map` (33 equal, 0 differ); it went in the next commit with the reader of format 4. The
+starter library has no maps (its structures are RON). Distances are in pixels as before: *World units in tiles or feet* was not decided first.
 
 **A6. Readers for formats that are refused anyway.**
 *What:* everything before 0.41.0 is refused, yet these read it: `SpecRepr` and `ActiveRepr` (`srd/conditions.rs`, 0.27's effects),
@@ -3476,6 +3493,10 @@ and characters no longer use the two of `defs.rs`.
 *Costs today:* a reader's guess about old words hides a mistake in new ones, and the forms' schema needs hand-written parts for them.
 *Change:* remove them with their tests; check first by loading the example, the starter library and the fixtures. *Risk:* a file somewhere
 still uses one: `content.rs` tests catch it for what ships. `Condition`'s `#[serde(other)] Any` is better kept, but said (A7).
+*Resolved (2026-12-24):* those are gone with their tests, and the others of the kind: the SRD's words in `Alignment`'s reader (stat blocks until 0.42;
+a word that is none of the nine is an error now), a companion's number given later (`number_members`), and what read a member's things from their old
+place (A4). Nothing that ships used one. A condition's unknown name still reads as `Any`, and is said: once a run by the game (`[events] condition
+"Posioned" is none of the SRD's`), with the name that is meant by the project check and the agent tools (`unknownfields.rs`).
 
 **A7. A mistyped or unknown field is ignored silently.**
 *What:* no type denies unknown fields, by decision (*Unknown fields are still ignored*, §2). Entries that cannot be read are
@@ -3488,10 +3509,10 @@ types; a test that the example gives none.
 *Resolved (2026-12-24):* `editor-core/src/unknownfields.rs` walks a file's data beside the field schema and gives a warning a field, with the
 nearest known name ("items.ron, potion: unknown field `max_stak` (did you mean `max_stack`?)"): `project.ron`, every list of `defs/`, and
 the objects and settings in the maps' files (`map::io::load_with_meta`, read once with the map). RON is read by a small reader of its own,
-since `ron::Value` drops the names of enum variants. The two older names still read (`max_hp`, `reach`) are known, and a test finds a new
-`serde` alias or a flattened field. `upsert_def`, `edit_world_map` and the tools that patch or set objects, zones, triggers, map settings and
+since `ron::Value` drops the names of enum variants. `upsert_def`, `edit_world_map` and the tools that patch or set objects, zones, triggers, map settings and
 project settings name what nobody reads in their reply. The example and the starter library have none (`the_example_and_the_starter_have_no_unknown_fields`),
-nor has the game `mcp_build` makes. The engine's loading is as it was. An unknown *value* read as another (`Condition`'s `Any`, A6) is not said yet.
+nor has the game `mcp_build` makes. The engine's loading is as it was. (With A6: the older names are gone, a test finds a second name of a
+field or a flattened one, and a condition that is none of the SRD's is said with the one that is meant.)
 
 **A8. `runtime/mod.rs` holds nine jobs.**
 *What:* 6,736 lines, almost no tests. The longest functions: `execute` 727 lines, `draw` 581, `new` 391, `update` 380,
@@ -3691,6 +3712,9 @@ the definitions and the items `apply.py` changes are in the table too.
 *Costs today:* nothing. After 1.0.0 they stay for ever.
 *Change:* with A5, in the same break. *Risk:* the library's record of the installed starter goes by its id: it needs the take-over or
 stays as it is.
+*Resolved (2026-12-24):* maps begin with `RPGMAP`, `data.pack` and `.rpgproject` with `RPGPAK2`, the starter pack is `rustpg.starter` (`packs::FORMAT` 3). A
+library of 0.41.0 to 0.44.0 takes its record of the starter over (`packs::take_over_starter`). The old names are known only to refuse a file or
+to take the record over; the user's old folders (`paths::own_folder`) are taken over as before.
 
 **A24. The example and the starter library are the same files twice.**
 *What:* of the example's 494 MB in git, 486 MB (3,048 different files) are byte for byte in the starter library (558 MB) too; git

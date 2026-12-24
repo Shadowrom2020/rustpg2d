@@ -20,7 +20,7 @@
 //! ([`starter_from_dir`], id [`STARTER_ID`], tagged [`STARTER_TAG`]; the release's
 //! `rustpg-starter-library-X.Y.Z.rpgpack`, [`starter_file_name`]).
 //!
-//! Packs of an older format (before 0.41.0) and the shared files of 0.35 are not read: they
+//! Packs of an older format (before 0.45.0) and the shared files of 0.35 are not read: they
 //! are refused with `project::MADE_BEFORE_045`.
 
 use std::collections::BTreeMap;
@@ -34,13 +34,15 @@ use crate::library::Bundle;
 /// The file extension of packs.
 pub const EXT: &str = "rpgpack";
 
-/// The version of the pack format itself (what the zip holds and how): 2 since 0.41.0. A reader
+/// The version of the pack format itself (what the zip holds and how): 3 since 0.45.0. A reader
 /// refuses packs of a newer format instead of half-reading them, and those of an older one
 /// (`project::MADE_BEFORE_045`).
-pub const FORMAT: u32 = 2;
+pub const FORMAT: u32 = 3;
 
 /// The id of the starter library as a pack.
-pub const STARTER_ID: &str = "rustpg2d.starter";
+pub const STARTER_ID: &str = "rustpg.starter";
+/// Its id before 0.45.0: a library filled then has it in its record (`editor_core::packs::take_over_starter`).
+pub const OLD_STARTER_ID: &str = "rustpg2d.starter";
 
 /// The name of a source's index file.
 pub const INDEX_FILE: &str = "index.ron";
@@ -242,7 +244,7 @@ pub struct Pack {
 pub fn check_is_pack(bytes: &[u8]) -> Result<()> {
     let Ok(mut za) = zip::ZipArchive::new(Cursor::new(bytes)) else {
         // (0.35's plugin files: the `data.pack` format.)
-        if rustpg_engine::pack::read_all(bytes).is_ok() {
+        if rustpg_engine::pack::read_all(bytes).is_err_and(|e| e.to_string() == rustpg_engine::project::MADE_BEFORE_045) {
             bail!(rustpg_engine::project::MADE_BEFORE_045);
         }
         bail!("this is no pack")
@@ -611,7 +613,7 @@ mod tests {
         assert!(check_is_pack(b"hello").is_err() && Pack::from_bytes(&[]).is_err());
     }
 
-    /// A pack of the format before 0.41.0, and a zip as 0.35 shared assets in (`manifest.ron`
+    /// A pack of the format before 0.45.0, and a zip as 0.35 shared assets in (`manifest.ron`
     /// at its top, no `pack.ron`), are refused with the one message.
     #[test]
     fn packs_of_before_0_45_are_refused() {

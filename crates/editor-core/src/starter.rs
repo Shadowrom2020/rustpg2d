@@ -1,5 +1,5 @@
 //! The starter asset library: not built into the editor, but a pack of its own
-//! (`rustpg2d.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`).
+//! (`rustpg.starter`, the release's `rustpg-starter-library-X.Y.Z.rpgpack`).
 //!
 //! Where it comes from, in this order:
 //! 1. `RUSTPG_STARTER_PACK=<file>` (tests; `installed` = only the installed pack, to test
@@ -9,7 +9,8 @@
 //! 4. a development build: the folder in the source tree it was built from, when it is there.
 //!
 //! A new asset library is filled with it once, as an install of the pack ([`open_library`]);
-//! a library an editor before 0.41.0 filled is offered it whole, as a pack not installed. From then on
+//! a library an editor before 0.41.0 filled is offered it whole, as a pack not installed; one of 0.41.0 to
+//! 0.44.0 keeps its record, under the pack's present id. From then on
 //! its new and changed assets come only as the pack's update, which the creator sees first:
 //! the Library tab's packs (`crates/studio/src/packspage.rs`) offer it, and the editor says
 //! once when it has a newer one ([`news`]). Without one installed the Library tab offers *Take
@@ -207,7 +208,9 @@ pub fn status() -> String {
 /// installed into it, as any pack is (listed, *came with the editor*, updated like the others).
 /// A library an editor before 0.41.0 filled (no engine version in its `project.ron`) is offered
 /// the starter library whole: its record of the starter is taken out (its assets stay), so the
-/// Library tab offers the pack as not installed, and that is said once ([`news`]). Nothing else
+/// Library tab offers the pack as not installed, and that is said once ([`news`]). One of 0.41.0
+/// to 0.44.0 recorded the starter under its old id: it is taken over under the present one
+/// (`packs::take_over_starter`), so its update is offered. Nothing else
 /// comes into a library by itself. (The starter's own source folder, opened as the library in
 /// repository mode, is left alone.)
 pub fn open_library(dir: &Path) -> Result<Project> {
@@ -219,6 +222,7 @@ pub fn open_library(dir: &Path) -> Result<Project> {
 pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Starter>>) -> Result<Project> {
     let new = !dir.join("project.ron").exists();
     let older = !new && rustpg_engine::project::made_before_045(dir);
+    let whole = older && rustpg_engine::project::library_before_041(dir);
     let mut lib = library::open_library(dir)?;
     if new {
         if let Some(s) = starter() {
@@ -227,13 +231,19 @@ pub(crate) fn open_library_with(dir: &Path, starter: &dyn Fn() -> Option<Arc<Sta
                 Err(e) => eprintln!("[starter] filling the new asset library with the starter library: {e}"),
             }
         }
-    } else if older {
+    } else if whole {
         match crate::packs::forget_starter(dir) {
             Ok(had) => eprintln!("[starter] the asset library {} was filled by a version before 0.41.0{}: the starter library is offered whole", dir.display(), if had { " (its starter record taken out)" } else { "" }),
             Err(e) => eprintln!("[starter] {e}"),
         }
         lib.save_config()?;
         OLDER.lock().unwrap_or_else(|e| e.into_inner()).insert(dir.to_path_buf());
+    } else if older {
+        match crate::packs::take_over_starter(dir) {
+            Ok(had) => eprintln!("[starter] the asset library {} was written by a version before 0.45.0{}", dir.display(), if had { ": its starter library is known under its present id" } else { "" }),
+            Err(e) => eprintln!("[starter] {e}"),
+        }
+        lib.save_config()?;
     }
     Ok(lib)
 }

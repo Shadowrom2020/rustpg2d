@@ -80,7 +80,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Faction** `faction` | Basics | a faction name | Its faction (ProjectConfig::factions; "" = its race's). |
 | **Walking speed outside fights** `speed` | Basics | a number in px/s | How fast it walks about outside fights, in world pixels per second (a tile is 32; fights move it by its stat block's speed in feet). Default: 120.0. |
 | **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |
-| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (villagers, animals). The player's character: off = the game has no fights (no hit points, no attacks). (Files before 0.42 said max_hp: a number above 0 reads as on.) Default: false. |
+| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (villagers, animals). The player's character: off = the game has no fights (no hit points, no attacks). Default: false. |
 | **Hostile** `hostile` | Basics | true or false | Hostile to the player (with factions: also by its faction's attitude): it attacks the hero on sight. Default: false. |
 | **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
@@ -590,7 +590,8 @@ The pages of the *Game* group of the Project browser, each a section here.
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **The game's name** `name` | Game | a text |  |
-| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.44.0-beta.1". |
+| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). Default: "0.44.0-beta.1". |
+| **Format** `format` | Game *(advanced)* | a whole number | The number of the project's format (written by the editor whenever it saves the settings). A project with a lower one, or without it, was made before 0.45.0 and is refused. Default: 2. |
 | **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Default: 32. |
 | **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
 | **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |

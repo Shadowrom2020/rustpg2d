@@ -217,7 +217,7 @@ impl Workspace {
     }
 
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy
-    /// of). Projects of versions before 0.41.0 are refused (`project::refuse_older`).
+    /// of). Projects of versions before 0.45.0 are refused (`project::refuse_older`).
     pub fn new(root: PathBuf, gpu: Gpu) -> Result<Workspace> {
         rustpg_engine::project::refuse_older(&root)?;
         // (A checkout's example_project has most of its files in the starter library; every other project is left alone.)

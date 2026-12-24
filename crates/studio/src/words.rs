@@ -92,7 +92,7 @@ pub const WORDS: &[(&str, Run)] = &[
     ("leave", Page(|s, _, a| s.leave_word(a))),
     ("library", Window(Studio::library_word)),
     // The Log tab (opened): `log filter TEXT|-`, `log copy`.
-    ("log", Page(|s, ctx, a| crate::logpage::script_word(s, ctx, a))),
+    ("log", Page(crate::logpage::script_word)),
     ("mapact", Window(Studio::map_words)),
     ("mapalong", Window(Studio::map_words)),
     ("mapbuild", Window(Studio::map_words)),

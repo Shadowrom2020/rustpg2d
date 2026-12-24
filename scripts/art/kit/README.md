@@ -909,21 +909,19 @@ each definition as `kind:id` (`--all` lists the unchanged ones too). `-` = that 
 
 ```text
 what applying changes (nothing is written without --yes):
+WARNING: applying REMOVES 1 definition(s): characters:werewolf-hybrid
 asset                       example    library    size before -> after
-characters:werebear         -          removed    3.7 KB -> -
-characters:wereboar         -          removed    3.8 KB -> -
-characters:wererat          -          removed    4.3 KB -> -
-characters:weretiger        -          removed    4.1 KB -> -
-characters:werewolf         -          removed    4.6 KB -> -
+characters:werewolf-hybrid  -          removed    4.6 KB -> -
 models/human_m_clothes.glb  changed    changed    179.8 KB -> 179.8 KB
 no longer built, left where it is: nothing
-total: 0 new, 1 changed, 5 removed, 8493 unchanged; 538.9 MB -> 538.9 MB
+total: 0 new, 1 changed, 1 removed, 8498 unchanged; 538.9 MB -> 538.9 MB
 ```
 
 `--yes` writes those files into both projects (`--example DIR`, `--library DIR` name others) and checks they then hold what was
 applied; on the repository's own two it also writes `manifest.json` (with others, `target/kit-sync/manifest.json`). `saves/` and
-`editor/` are never read or written. The exit code is 0 when the comparison was made, with or without differences. **Read the
-`removed` rows before `--yes`**: they are what `apply.py` takes out (a retired name, a piece the build no longer makes).
+`editor/` are never read or written. The exit code is 0 when the comparison was made, with or without differences. A `WARNING:` line above
+the table names the definitions applying would remove: **read it before `--yes`** (a retired name, `kit.RETIRED`; a piece the build no
+longer makes).
 
 ## Adding to the kit
 

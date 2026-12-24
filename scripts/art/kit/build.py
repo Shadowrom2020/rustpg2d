@@ -445,6 +445,18 @@ def kit_models():
     return [m for m in models if f"models/{m[2].get('_file', m[0])}.glb" not in MESHY_ANIMALS], fig
 
 
+def unknown_ids(only, more=()):
+    """The ids of `only` that name nothing the kit builds. One that starts like a mesh body's piece is left to the build, which knows
+    those (`more`: what it made)."""
+    known = {m[0] for m in kit_models()[0]} | set(gear.GEAR) | set(wares.WARES) | set(more)
+    return [o for o in only if o not in known and (more or not o.startswith(MESH_PREFIXES))]
+
+
+def no_such(ids):
+    if ids:
+        raise SystemExit(f"build.py: the kit has no model named {', '.join(ids)}")
+
+
 def build(out, only=None, voxel=False, previous=None, full=False):
     os.makedirs(f"{out}/models", exist_ok=True)
     models, fig = kit_models()
@@ -564,6 +576,8 @@ def build(out, only=None, voxel=False, previous=None, full=False):
         feats = [kit.feature(name, shades, colours[rel], colors, default) for name, shades, colors, default in d.pop("_features")]
         defs[at] = dict(d, features=[f for f in feats if f])
     defs = [d for d in defs if d is not None]
+    if only:
+        no_such(unknown_ids(only, [d["id"] for d in defs] + [os.path.basename(f).split(".")[0] for f in files]))
     if not voxel:
         smooth(out, files, models, previous, full)
     if not only:
@@ -712,6 +726,7 @@ def main():
         gone = mesh_only(out)
         json.dump(gone, open(f"{out}/gone.json", "w"), indent=1)
         return
+    no_such(unknown_ids(only))
     previous = None if "--full" in args or not os.path.exists(manifest) else json.load(open(manifest))["files"]
     defs, files = build(out, only, voxel, previous, "--full" in args)
     if not only and not voxel:

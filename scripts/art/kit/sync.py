@@ -307,6 +307,9 @@ def main():
                          f"nothing was changed, the copies are in {work}/stage")
     found = {n: assets(targets[n], f"{work}/stage/{n}") for n in TARGETS}
     print("\nwhat applying changes" + (":" if a.yes else " (nothing is written without --yes):"))
+    gone = sorted({k for t in TARGETS for k, v in found[t].items() if v[0] == "removed" and ":" in k})
+    if gone:
+        print(f"WARNING: applying REMOVES {len(gone)} definition(s): {', '.join(gone)}")
     counts, before, after = table(found, a.all)
     if full:
         left = [f"{n}: {rel}" for n in TARGETS for rel in sorted(files_of(f"{work}/stage/{n}"))

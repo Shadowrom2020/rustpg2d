@@ -37,7 +37,11 @@ pub fn startup(app: &'static str) {
 /// driver) and exits: on the terminal, and on Windows in a message box too (the GUI program has no
 /// console a player sees).
 pub fn fatal(app: &str, msg: &str) -> ! {
-    eprintln!("[{}] error: {msg}", app.to_lowercase().split_whitespace().last().unwrap_or("game"));
+    if app.to_lowercase().ends_with("editor") {
+        crate::say!(Editor, "error: {msg}");
+    } else {
+        crate::say!(Game, "error: {msg}");
+    }
     #[cfg(windows)]
     windows::message_box(&if graphics_failure(msg) { windows::graphics_text(app, msg) } else { format!("{app} can't start:\n\n{msg}") });
     std::process::exit(1)

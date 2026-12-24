@@ -489,7 +489,7 @@ pub fn npc_templates() -> &'static [StatBlock] {
     use std::sync::OnceLock;
     static T: OnceLock<Vec<StatBlock>> = OnceLock::new();
     T.get_or_init(|| ron::from_str(NPCS).unwrap_or_else(|e| {
-        eprintln!("[rules] npcs.ron: {e}");
+        crate::say!(Rules, "npcs.ron: {e}");
         Vec::new()
     }))
 }

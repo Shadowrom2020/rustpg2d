@@ -4,7 +4,7 @@
 # named in scripts/ci/play-tests.txt.
 #
 # Why not `cargo test -p rustpg-engine`: the 77 play tests of 2026-12-14 took 75 minutes on CI's software
-# renderer (there are 224 on 2026-12-25); the list keeps the ones that show what only that machine does. All of them run in the
+# renderer (there are 230 on 2026-12-25); the list keeps the ones that show what only that machine does. All of them run in the
 # checks before merging, on a machine with a graphics card (AGENTS.md).
 #
 #   scripts/ci/engine-tests.sh            what CI runs

@@ -428,14 +428,7 @@ impl Game {
         if self.bystander(who) {
             return;
         }
-        match who {
-            Who::HERO => self.hurt_player_by(n, Some(t)),
-            _ => {
-                if let Some(i) = self.who_index(who) {
-                    self.strike_entity(i, n, super::combat::Blow { damage_type: Some(t), ..Default::default() });
-                }
-            }
-        }
+        self.hurt_who(who, n, Some(t));
     }
 
     /// Rolls `dice` for `who` (the hero's into the roll log).

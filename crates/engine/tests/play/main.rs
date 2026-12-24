@@ -36,6 +36,7 @@ mod creator;
 mod curtains;
 mod cutscene_pointer;
 mod cutscene_wait;
+mod damage;
 mod death;
 mod decks;
 mod desc_scroll;

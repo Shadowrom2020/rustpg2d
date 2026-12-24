@@ -363,14 +363,7 @@ impl Game {
             });
             if !w.damage.is_empty() {
                 let n = crate::srd::Expr::parse(&w.damage).map(|e| e.roll(&crate::srd::dice::NoMods).total as i32).unwrap_or(0).max(1);
-                match who.npc() {
-                    None => self.hurt_player_by(n, w.damage_type),
-                    Some(uid) => {
-                        if let Some(i) = self.uid_index(uid) {
-                            self.strike_entity(i, n, super::combat::Blow { damage_type: w.damage_type, ..Default::default() });
-                        }
-                    }
-                }
+                self.hurt_who(who, n, w.damage_type);
             }
             if let Some(c) = w.condition.filter(|_| self.who_hp(who).0 > 0) {
                 self.patient_effect(who, &ConditionSpec::new(c, w.seconds));

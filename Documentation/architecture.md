@@ -3431,7 +3431,7 @@ Asked by who (`body`, `who_pos`, `entities.who`), the hero is found as anybody; 
 them ask about the others and the hero stays when the map changes (`take_hero`): other than planned, no place *in* the list. `Subject`, `Foe`,
 `Walker` and the `Who` of `emotions.rs` and `barks.rs` are gone; `Mover` is a `Who` with whether it is walked, `Walking` the party or one alone.
 One `walk_to_tile`, one `follow`, one formation order serve everyone. `player` as a bare name of a branch stood on 367 lines of 62 files
-before and `HERO` on 329 of 61 now; 177 functions branched on it, 121 do (counted by one script, so other than above).
+before and `HERO` on 328 of 61 now; 177 functions branched on it, 121 do (counted by one script, so other than above).
 Step 7: a member's conditions and weapon's poison stand in its `CharacterState` alone (`effects_of`, `who_conditions`), copied nowhere;
 who joins brings its conditions there, who leaves and stays takes them back on its entity. *Left of 7:* the hit points, which run on the member's entity (as everyone's
 in a fight) and are written into `Companion::hp` by `sync_companion_hp` and read by `build_companions`; and `Speaker`, still a snapshot: a script

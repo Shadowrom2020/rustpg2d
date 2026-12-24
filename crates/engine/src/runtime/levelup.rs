@@ -637,6 +637,14 @@ impl Game {
         format!("{}{}", pending.join(" "), if self.levelup.is_some() { "(open)" } else { "" })
     }
 
+    /// The open level-up window's line about the level's features the game doesn't play out (None: it has none, or no
+    /// window is open); for tests.
+    pub fn levelup_story_line(&self) -> Option<String> {
+        self.levelup.as_ref()?;
+        let (_, c, hc, level) = self.levelup_window_rows(self.world.levelups.first()?)?;
+        story_line(&c, &level_features(&c, &hc, level))
+    }
+
     pub(super) fn draw_levelup(&self) {
         let (Some(w), Some(p)) = (&self.levelup, self.world.levelups.first()) else { return };
         let Some((name, ..)) = self.levelup_subject(&p.who) else { return };
@@ -654,14 +662,17 @@ impl Game {
         };
         draw_plain(&title, panel.x + 24.0, panel.y + 40.0, 26.0, skin::highlight());
         // The level's features (the class's and the subclass's).
-        let mut feats: Vec<String> = c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default();
-        if let Some(sc) = c.subclass(&hc.subclass) {
-            feats.extend(sc.levels.iter().filter(|(l, _)| *l == level).flat_map(|(_, f)| f.clone()));
-        }
+        let feats = level_features(&c, &hc, level);
         let names: Vec<String> = feats.iter().filter_map(|f| c.feature(f)).map(|f| crate::lang::tr(&f.name)).collect();
         let mut y = panel.y + 70.0;
         for line in super::text::wrap(&names.join(", "), 18.0, W - 48.0).into_iter().take(2) {
             draw_plain(&line, panel.x + 24.0, y, 18.0, skin::normal());
+            y += 22.0;
+        }
+        // Those of them the game doesn't play out, by name (the text below is the selected row's alone).
+        if let Some(line) = story_line(&c, &feats) {
+            let size = super::text::fit_size(&line, 16.0, W - 48.0, 13.0);
+            draw_plain(&super::text::fit_plain(&line, size, W - 48.0), panel.x + 24.0, y, size, skin::dim());
             y += 22.0;
         }
         // The selected row's feature text.
@@ -669,12 +680,13 @@ impl Game {
         let text = rows
             .get(w.sel)
             .and_then(|r| r.options.get(w.picks.get(w.sel).copied().unwrap_or(0)))
-            .and_then(|(id, _)| c.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)).or_else(|| self.project.db.class(id).map(|x| crate::lang::tr(&x.description))))
-            .or_else(|| c.feature(&sel_feature).map(|f| crate::lang::tr(&f.text)))
+            .and_then(|(id, _)| c.feature(id).map(|f| told(f.text_only, crate::lang::tr(&f.text))).or_else(|| c.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.description))).or_else(|| self.feat_text(id)).or_else(|| self.project.db.class(id).map(|x| crate::lang::tr(&x.description))))
+            .or_else(|| c.feature(&sel_feature).map(|f| told(f.text_only, crate::lang::tr(&f.text))))
             .unwrap_or_default();
-        // Five lines of it; a longer one scrolls (another pick's text from the top).
-        let room = Rect::new(panel.x + 24.0, y - 16.0, W - 48.0, 4.0 * 19.0 + 22.0);
-        self.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + 4.0 * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
+        // Five lines of it, or as many as fit above the rows; a longer one scrolls (another pick's text from the top).
+        let more = ((panel.y + 200.0 - y) / 19.0).floor().clamp(1.0, 4.0);
+        let room = Rect::new(panel.x + 24.0, y - 16.0, W - 48.0, more * 19.0 + 22.0);
+        self.scrolls.text("levelup", &text, room, panel.x + 24.0, y, y + more * 19.0, W - 48.0, &text, 16.0, 19.0, skin::dim());
         for (k, (row, r)) in rows.iter().zip(&rects).enumerate() {
             let active = k == w.sel;
             // (Smaller, then cut, when it would reach the value box: "Valeur de caractéristique".)
@@ -703,6 +715,34 @@ impl Game {
     }
 }
 
+/// What the player's windows say of a feature, a trait or a feat the game doesn't play out (`text_only`).
+const TEXT_ONLY: &str = "Not played out by the game: for the story only.";
+
+/// `text` (a feature's, in the player's language) as the player's windows show it: [`TEXT_ONLY`] before that of one the
+/// game doesn't play out, so it is seen where only the first lines are.
+pub(super) fn told(text_only: bool, text: String) -> String {
+    if text_only {
+        format!("{}\n{text}", crate::lang::tr_ui(TEXT_ONLY))
+    } else {
+        text
+    }
+}
+
+/// The features a class gives at `level`, its subclass's too.
+fn level_features(c: &crate::classes::ClassDef, hc: &crate::classes::HeroClass, level: u32) -> Vec<String> {
+    let mut feats: Vec<String> = c.levels.get(level as usize - 1).map(|l| l.features.clone()).unwrap_or_default();
+    if let Some(sc) = c.subclass(&hc.subclass) {
+        feats.extend(sc.levels.iter().filter(|(l, _)| *l == level).flat_map(|(_, f)| f.clone()));
+    }
+    feats
+}
+
+/// The names of those of `feats` the game doesn't play out, in a line of the player's language (None: it plays them all).
+fn story_line(c: &crate::classes::ClassDef, feats: &[String]) -> Option<String> {
+    let story: Vec<String> = feats.iter().filter_map(|f| c.feature(f)).filter(|f| f.text_only).map(|f| crate::lang::tr(&f.name)).collect();
+    (!story.is_empty()).then(|| format!("{} {}", crate::lang::tr_ui("Not played out by the game, for the story only:"), story.join(", ")))
+}
+
 impl Game {
     /// A feat's text as the windows show it (`feat:<id>`): its prerequisite and description in the
     /// player's language (None: no feat).
@@ -710,7 +750,7 @@ impl Game {
         let f = self.project.db.feat(pick.strip_prefix(crate::feats::PICK)?)?;
         let pre = f.prerequisite_text();
         let head = if pre.is_empty() { crate::lang::tr_ui(f.category.label()).into_owned() } else { format!("{} ({}: {})", crate::lang::tr_ui(f.category.label()), crate::lang::tr_ui("Prerequisite"), Self::prerequisite_shown(f)) };
-        Some(format!("{head}. {}", crate::lang::tr(&f.description)))
+        Some(told(f.text_only, format!("{head}. {}", crate::lang::tr(&f.description))))
     }
 
     /// A feat's prerequisite in the player's language ("Level 4+, Strength or Dexterity 13+").

@@ -2496,7 +2496,7 @@ impl Game {
                 break;
             }
             y = wrapped(&crate::lang::tr(&f.name), x, y, w, 17.0, skin::normal(), 1);
-            y = scrolled(&self.scrolls, boxed, &crate::lang::tr(&f.text), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 6.0;
+            y = scrolled(&self.scrolls, boxed, &super::levelup::told(f.text_only, crate::lang::tr(&f.text)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 6.0;
         }
     }
 
@@ -2516,7 +2516,7 @@ impl Game {
     fn draw_level_option(&self, cl: &ClassDef, level: &[ChoiceRow], c: &Creator, k: usize, x: f32, y: f32, w: f32, room: &dyn Fn(f32, f32) -> usize) {
         let Some(row) = level.get(k) else { return };
         let Some((id, name)) = row.options.get(Self::level_pick(c, level, k)) else { return };
-        let text = cl.feature(id).map(|f| crate::lang::tr(&f.text)).or_else(|| cl.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.feat_text(id)).unwrap_or_default();
+        let text = cl.feature(id).map(|f| super::levelup::told(f.text_only, crate::lang::tr(&f.text))).or_else(|| cl.subclass(id).map(|s| crate::lang::tr(&s.description))).or_else(|| self.feat_text(id)).unwrap_or_default();
         let y = wrapped(&super::levelup::tr_any(name), x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
         if !text.is_empty() {
             scrolled(&self.scrolls, "level-option", &text, x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8));
@@ -2667,7 +2667,7 @@ impl Game {
                     let heading = option.map_or_else(|| crate::lang::tr(&ch.label), |t| crate::lang::tr(&t.name));
                     y = wrapped(&heading, x, y, w, 17.0, skin::highlight(), room(y, 17.0).min(1));
                     if let Some(t) = option.or_else(|| race.as_ref().and_then(|r| r.traits.iter().find(|t| t.id == ch.id))) {
-                        y = scrolled(&self.scrolls, "trait", &crate::lang::tr(&t.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8)) + 6.0;
+                        y = scrolled(&self.scrolls, "trait", &super::levelup::told(t.text_only, crate::lang::tr(&t.description)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8)) + 6.0;
                     }
                 }
                 languages(y);

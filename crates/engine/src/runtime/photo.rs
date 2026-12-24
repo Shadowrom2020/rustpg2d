@@ -40,6 +40,11 @@ pub(super) struct Photo {
 }
 
 impl Game {
+    /// Whether the frame about to be drawn is taken as a photo.
+    pub(super) fn photo_taken_now(&self) -> bool {
+        self.photo.take
+    }
+
     pub(super) fn photo_on(&self) -> bool {
         self.photo.on
     }

@@ -24,6 +24,9 @@ impl Grade {
     /// Grades what is on the screen now (call after the world, its light and weather, before the
     /// HUD); the default camera is set afterwards.
     pub fn apply(&mut self) {
+        if gfx::unseen() {
+            return;
+        }
         if self.material.is_none() && !self.failed {
             match load_material(ShaderSource::Wgsl { source: SHADER }, MaterialParams { uniforms: vec![UniformDesc::new("Aspect", UniformType::Float1)], ..Default::default() }) {
                 Ok(m) => self.material = Some(m),

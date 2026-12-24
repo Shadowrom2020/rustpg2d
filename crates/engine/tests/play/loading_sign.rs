@@ -84,7 +84,7 @@ fn a_long_black_shows_the_maps_name_and_a_short_one_nothing() {
 
 /// The screen now, top row first (RGBA).
 fn screen() -> (usize, usize, Vec<u8>) {
-    let shot = rustpg_engine::gfx::texture::get_screen_data();
+    let shot = crate::common::picture();
     let (w, h) = (shot.width as usize, shot.height as usize);
     let mut rgba = Vec::with_capacity(shot.bytes.len());
     for y in (0..h).rev() {

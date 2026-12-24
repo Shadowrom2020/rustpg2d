@@ -16,7 +16,8 @@ use rustpg_engine::render;
 
 use crate::buildtool::{BuildMode, RoofDraw};
 use crate::scene::{zone_color, Look, Scene};
-use super::{doc_of, rect_of, Drag, GroundMode, MapView, Parts, Tool};
+use super::input::rect_of;
+use super::{doc_of, Drag, GroundMode, MapView, Parts, Tool};
 
 fn c32(c: Color) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied((c.r * 255.0) as u8, (c.g * 255.0) as u8, (c.b * 255.0) as u8, (c.a * 255.0) as u8)

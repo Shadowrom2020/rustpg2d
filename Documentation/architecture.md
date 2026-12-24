@@ -3532,9 +3532,9 @@ sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are
 (`menus`, `menu_body`, `crumbs`), `palette.rs`, `leaving.rs` and `layouts.rs` as further `impl Shell` files; the tests with
 their pages. Left: the struct, `ui`, `run`, tabs and `Ask`, about 2,500 lines. *Risk:* low; the kept pictures `screen_*.png` and the UI
 tests cover these very pages.
-*Resolved (2026-12-24):* moves only, every line as it was: `shell.rs` went from 7,217 lines (6,144 without tests) to 3,421 (2,937).
-As `impl Viewer` blocks: `browser.rs` (422 lines), `overview.rs` (263), `homepage.rs` (302, with `Home`), `problemspage.rs` (259), `historypage.rs` (28),
-`kindpage.rs` (463), `settingspage.rs` (97) and `definitionpage.rs` (494: the definition's tab and those built on it, a cut-scene, a structure, a
+*Resolved (2026-12-24):* moves only, every line as it was: `shell.rs` went from 7,217 lines (6,144 without tests) to 3,425 (2,941).
+As `impl Viewer` blocks: `browser.rs` (422 lines), `overview.rs` (262), `homepage.rs` (301, with `Home`), `problemspage.rs` (258), `historypage.rs` (28),
+`kindpage.rs` (463), `settingspage.rs` (97) and `definitionpage.rs` (493: the definition's tab and those built on it, a cut-scene, a structure, a
 visual script, a world map). Not page structs: the larger ones draw with seven to ten of the things `Viewer` borrows and they call each other, so a
 struct would only take them all as arguments; none has state for `Pages`. As `impl Shell` blocks: `menus.rs` (445), `palette.rs` (145),
 `leaving.rs` (406), `layouts.rs` (226) and `pagewords.rs` (447: what the script's words of the older pages do). Eight files took their tests

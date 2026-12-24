@@ -369,7 +369,7 @@ impl Shell {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use crate::shell::ui_tests::{changed, front, window};
+    use crate::shell::{changed, front, window};
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
 

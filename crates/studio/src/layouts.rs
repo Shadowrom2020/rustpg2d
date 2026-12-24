@@ -119,7 +119,7 @@ impl Shell {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use crate::shell::ui_tests::{changed, keep_layout, kept, window};
+    use crate::shell::{changed, keep_layout, kept, window};
     use editor_core::{Gpu, Workspace};
     use egui_kittest::kittest::Queryable;
 

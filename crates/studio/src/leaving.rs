@@ -283,7 +283,7 @@ impl Shell {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use crate::shell::ui_tests::changed;
+    use crate::shell::changed;
     use egui_kittest::kittest::Queryable;
     use egui_kittest::Harness;
     use rustpg_engine::refactor::RefKind;

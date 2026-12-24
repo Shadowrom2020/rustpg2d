@@ -18,6 +18,10 @@ use crate::menus::crumbs;
 use crate::palette::{Palette, PaletteKind};
 use crate::play::PlayView;
 
+// (What the tests of the files beside this one start with too.)
+#[cfg(test)]
+pub(crate) use ui_tests::{changed, front, keep_layout, kept, window};
+
 /// What a tab shows.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tab {
@@ -2936,7 +2940,7 @@ pub fn hold_step(ctx: &egui::Context, key: impl std::hash::Hash + std::fmt::Debu
 }
 
 #[cfg(test)]
-pub(crate) mod ui_tests {
+mod ui_tests {
     use super::*;
     use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;

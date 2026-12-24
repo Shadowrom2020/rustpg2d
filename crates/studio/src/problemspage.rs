@@ -182,8 +182,7 @@ impl Viewer<'_> {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use crate::shell::Shell;
-    use crate::shell::ui_tests::{changed, window};
+    use crate::shell::{changed, window, Shell};
     use editor_core::search::Target;
     use editor_core::{Gpu, Workspace};
     use egui_kittest::kittest::Queryable;

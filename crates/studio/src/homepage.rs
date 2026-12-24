@@ -187,8 +187,7 @@ impl Viewer<'_> {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use crate::shell::Shell;
-    use crate::shell::ui_tests::window;
+    use crate::shell::{window, Shell};
     use editor_core::Workspace;
     use egui_kittest::kittest::{NodeT, Queryable};
     use egui_kittest::Harness;

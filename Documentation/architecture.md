@@ -3560,7 +3560,7 @@ already does) and begin with the slowest ten. *Risk:* tests lose the accidents t
 *Resolved (2026-12-24):* no second project: a test's game loads only what it asks for (`RUSTPG_LOAD=asked`, §4; set by `common::start`, the tests
 about loading use `start_whole`). All of them on a graphics card, two at once: 1,107 processor seconds instead of 1,691 (219 seconds instead
 of 251, on a machine doing other work too); a test in a small room about 500 MB instead of 700, on a software renderer 740 to 970 instead of 1,270 to 1,300. One in the
-village gains next to nothing (2.3 GB there either way): there its price is its frames, not its loading. CI's list grew from eleven to 27 of 203; the
+village gains next to nothing (2.3 GB there either way): there its price is its frames, not its loading. CI's list grew from eleven to 27 of 225; the
 sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are not measured yet.
 The same day: of the frames a test only waits through the card draws one in thirty (`gfx::set_unseen`, §4). With a graphics card that is little:
 the formation tests 2.7 seconds instead of 2.95, all of them within what another build beside them changes (249 and 253 seconds against 318 and

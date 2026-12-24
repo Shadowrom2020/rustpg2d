@@ -4,7 +4,6 @@
 use super::*;
 
 impl Models {
-    /// A model's frame size in world pixels (as a figure's frame).
     /// Where still model `id` stands on the ground, turned to `facing`: world pixels from its
     /// origin (x east, y south); None for figures and models in the air (a torch on a wall).
     pub fn ground_rect(&self, id: &str, facing: Facing) -> Option<Rect> {

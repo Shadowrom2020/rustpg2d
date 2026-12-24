@@ -765,31 +765,15 @@ impl Bundle {
         for a in all_assets(&self.db).into_iter().filter(|a| exists(db, a) && !upgraded.contains(a)) {
             if self.same_as(db, &a) && same_files(&a) { existing.push(a) } else { kept_own.push(a) }
         }
-        let new = |k: RefKind, id: &str| !exists(db, &(k, id.to_string()));
-        self.db.textures.retain(|d| new(RefKind::Texture, &d.id));
-        self.db.sounds.retain(|d| new(RefKind::Sound, &d.id));
-        self.db.items.retain(|d| new(RefKind::Item, &d.id));
-        self.db.props.retain(|d| new(RefKind::Prop, &d.id));
-        self.db.characters.retain(|d| new(RefKind::Character, &d.id));
-        self.db.structures.retain(|d| new(RefKind::Structure, &d.id));
-        self.db.spells.retain(|d| new(RefKind::Spell, &d.id));
-        self.db.recipes.retain(|d| new(RefKind::Recipe, &d.id));
-        self.db.races.retain(|d| new(RefKind::Race, &d.id));
-        self.db.backgrounds.retain(|d| new(RefKind::Background, &d.id));
-        self.db.classes.retain(|d| new(RefKind::Class, &d.id));
-        self.db.diseases.retain(|d| new(RefKind::Disease, &d.id));
-        self.db.animations.retain(|d| new(RefKind::Animation, &d.id));
-        self.db.visual_scripts.retain(|d| new(RefKind::VisualScript, &d.id));
-        self.db.vehicles.retain(|d| new(RefKind::Vehicle, &d.id));
-        self.db.feats.retain(|d| new(RefKind::Feat, &d.id));
+        // (Every kind, by `all_assets`: none is named here, so none can be forgotten.)
+        for a in all_assets(&self.db).into_iter().filter(|a| exists(db, a)) {
+            self.db.remove_def(a.0, &a.1);
+        }
         let used = files_of(&self.db);
         self.files.retain(|rel, _| used.contains(rel));
         self.prune_lang();
         let mut report = self.merge_into(db, root)?;
-        // (Kinds that aren't left out above were counted by the merge.)
-        existing.retain(|a| !report.existing.contains(a));
-        kept_own.retain(|a| !report.renamed.iter().any(|(k, old, _)| *k == a.0 && *old == a.1));
-        report.existing.extend(existing);
+        report.existing = existing;
         report.kept_own = kept_own;
         report.upgraded = upgraded;
         report.files.extend(restored);
@@ -904,6 +888,7 @@ impl Bundle {
         };
         self.db.textures.iter_mut().for_each(|d| fix(&mut d.image));
         self.db.sounds.iter_mut().for_each(|d| fix(&mut d.file));
+        self.db.fonts.iter_mut().for_each(|d| [&mut d.file, &mut d.license].into_iter().for_each(&fix));
         self.db.materials.iter_mut().for_each(|d| d.files_mut().into_iter().for_each(&fix));
         self.db.models.iter_mut().for_each(|d| d.files_mut().for_each(&fix));
         rustpg_engine::icons::for_each_mut(&mut self.db, &mut |f| fix(f));
@@ -1347,6 +1332,60 @@ mod tests {
         for p in [root, dest] {
             let _ = std::fs::remove_dir_all(p);
         }
+    }
+
+    /// *Keep* leaves out what is there already, of every kind a bundle can hold ([`KINDS`]): the project's own stays, no
+    /// second one comes beside it, and what is new comes in.
+    #[test]
+    fn keep_leaves_what_the_project_has_of_every_kind() {
+        // (Any kind reads what it knows of it; `said` in fields every kind has one of.)
+        let def = |id: &str, said: &str, n: u32| {
+            format!("(id: \"{id}\", name: \"{said}\", caption: \"{said}\", station: \"{said}\", result: \"r\", file: \"\", image: \"\", frame_w: {n}, frame_h: 1, w: 1, h: 1)")
+        };
+        let fill = |db: &mut Database, k: RefKind, id: &str, said: &str, n: u32| {
+            rustpg_engine::with_def_kind!(k, |T| {
+                db.upsert(ron::from_str::<T>(&def(id, said, n)).unwrap_or_else(|e| panic!("{k:?}: {e}")));
+            }, else => unreachable!("{k:?} is a kind a bundle holds"));
+        };
+        let (mut mine, mut theirs) = (Database::default(), Database::default());
+        for k in KINDS {
+            fill(&mut mine, k, "both", "mine", 1);
+            fill(&mut theirs, k, "both", "theirs", 2);
+            fill(&mut theirs, k, "new", "theirs", 2);
+            assert!(!same_def(&mine, &theirs, &(k, "both".into())), "{k:?}: the two differ");
+        }
+        let before = mine.clone();
+        let dir = tmp("keep_every_kind");
+        let r = Bundle { db: theirs.clone(), ..Default::default() }.add_missing(&mut mine, &dir).unwrap();
+        for k in KINDS {
+            assert_eq!(mine.ids_of(k), ["both", "new"], "{k:?}");
+            assert!(same_def(&mine, &before, &(k, "both".into())), "{k:?}: the project's own stays");
+            assert!(same_def(&mine, &theirs, &(k, "new".into())), "{k:?}: the new one comes in");
+        }
+        let all = |id: &str| KINDS.iter().map(|k| (*k, id.to_string())).collect::<Vec<AssetRef>>();
+        assert_eq!((r.kept_own, r.added), (all("both"), all("new")));
+        assert!(r.renamed.is_empty() && r.existing.is_empty(), "{:?} {:?}", r.renamed, r.existing);
+        // Once more: all of it is there, the new ones as the bundle has them.
+        let r = Bundle { db: theirs, ..Default::default() }.add_missing(&mut mine, &dir).unwrap();
+        assert_eq!((r.kept_own, r.existing), (all("both"), all("new")));
+        assert!(r.added.is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A font whose file's name the project has for another file gets it under a free name, and names it so.
+    #[test]
+    fn a_font_follows_its_file() {
+        let dir = tmp("font_file");
+        std::fs::create_dir_all(dir.join("fonts")).unwrap();
+        std::fs::write(dir.join("fonts/a.ttf"), b"mine").unwrap();
+        let font = ron::from_str("(id: \"rune\", file: \"fonts/a.ttf\", license: \"fonts/a.txt\")").unwrap();
+        let files = [("fonts/a.ttf", "theirs"), ("fonts/a.txt", "free")].map(|(p, b)| (p.to_string(), b.as_bytes().to_vec()));
+        let mut db = Database::default();
+        Bundle { db: Database { fonts: vec![font], ..Default::default() }, files: files.into(), ..Default::default() }.add_missing(&mut db, &dir).unwrap();
+        let f = db.font("rune").unwrap();
+        assert_eq!((f.file.as_str(), f.license.as_str()), ("fonts/a_2.ttf", "fonts/a.txt"));
+        assert_eq!(std::fs::read(dir.join(&f.file)).unwrap(), b"theirs");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

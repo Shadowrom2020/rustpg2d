@@ -624,7 +624,7 @@ mod tests {
         let sword = ws.make_def(RefKind::Item, "Sword", None).unwrap();
         ws.defs_dirty = true;
         // (A folder stands where the file beside items.ron goes, as a full disk would refuse it.)
-        let blocked = dir.join("defs/items.ron.tmp");
+        let blocked = dir.join("defs/.items.ron.writing");
         std::fs::create_dir(&blocked).unwrap();
         let e = ws.run("file.save_all", &[]).unwrap_err();
         assert!(e.starts_with("Saving definitions failed") && e.contains("items.ron"), "{e}");
@@ -638,7 +638,7 @@ mod tests {
         // A map that can't be written, with definitions that can.
         ws.open_map("start");
         ws.doc.as_mut().unwrap().mark_changed();
-        let blocked = dir.join("maps/start.map.tmp");
+        let blocked = dir.join("maps/.start.map.writing");
         std::fs::create_dir(&blocked).unwrap();
         let e = ws.save_all().unwrap_err();
         assert!(e.starts_with("Save failed") && e.contains("start.map") && ws.status.0 == e, "{e} / {}", ws.status.0);

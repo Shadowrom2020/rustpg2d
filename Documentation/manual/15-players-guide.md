@@ -434,7 +434,7 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
 - **Title screen**: *New game*, *Continue* (the latest save), *Load game*, *Options*, *Achievements*
   (if the game has them), *Exit*. A game may order them differently, leave some out, add a
   *Credits* page (Up / Down or the wheel scroll it) and entries of its own.
-- **Pause menu** (Esc): *Resume*, *Photo mode*, *Save game* (a new named save or overwrite one), *Load game* (every
+- **Pause menu** (Esc): *Resume*, *Photo mode*, *Save game* (a new save, its name typed over the one offered, or overwrite one), *Load game* (every
   save with a small picture of the world, the map, the play time and its age; Del deletes), *Options*,
   *Save and quit*, *Quit* (after a confirmation); here too a game may change the entries. The questions before
   something is lost (*Overwrite*, *Delete*, *Quit*) start on *No* or *Cancel*.

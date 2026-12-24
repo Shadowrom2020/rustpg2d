@@ -163,6 +163,8 @@ pub(super) struct Menu {
     scroll: usize,
     saves: Vec<SaveInfo>,
     name: String,
+    /// The name offered is still marked, as selected text: the first letter typed takes its place.
+    name_marked: bool,
     message: Option<String>,
     pub quit: bool,
     /// Showing the title screen (instead of the pause menu).
@@ -179,7 +181,7 @@ pub(super) struct Menu {
 
 impl Default for Menu {
     fn default() -> Self {
-        Menu { open: false, page: Page::Main, sel: 0, scroll: 0, saves: Vec::new(), name: String::new(), message: None, quit: false, title: false, capture: None, capture_plugin: None, tab: 0, credits_scroll: 0 }
+        Menu { open: false, page: Page::Main, sel: 0, scroll: 0, saves: Vec::new(), name: String::new(), message: None, quit: false, title: false, capture: None, capture_plugin: None, tab: 0, credits_scroll: 0, name_marked: false }
     }
 }
 
@@ -726,7 +728,7 @@ impl Game {
                 let run = [crate::events::Action::RunScript { function }];
                 if self.menu.title {
                     // The title screen stays: instant actions (variables, sounds, toasts) run now, and what
-                    // opens over it (a dialog, rolling text). What takes time isn't played.
+                    // opens over it (a dialog, rolling text); after a wait it goes on (`update_title_event`).
                     self.runner.push(&run, &Default::default());
                     self.run_event_now();
                 } else {
@@ -789,6 +791,7 @@ impl Game {
             (_, Row::NewSave) => {
                 let n = (1..).find(|n| !self.menu.saves.iter().any(|s| s.slot == format!("Save {n}"))).unwrap();
                 self.menu.name = format!("Save {n}");
+                self.menu.name_marked = true;
                 self.menu.page = Page::Name;
                 while get_char_pressed().is_some() {} // drop keys typed before
             }
@@ -1260,8 +1263,12 @@ impl Game {
 
     /// Runs the queued event's actions at once, up to one that waits (the title screen's entries, a script window's buttons).
     pub(super) fn run_event_now(&mut self) {
+        self.run_event(0.0);
+    }
+
+    fn run_event(&mut self, dt: f32) {
         let mut runner = std::mem::take(&mut self.runner);
-        runner.update(self, 0.0);
+        runner.update(self, dt);
         let queued = std::mem::replace(&mut self.runner, runner);
         self.runner.append(queued);
     }
@@ -1273,6 +1280,14 @@ impl Game {
         self.ui.update(dt, &mut self.world);
         self.run_event_now();
         true
+    }
+
+    /// An entry's event that waits (a *Wait*, a picture or rolling text over the title that has gone) goes on with its next
+    /// action while the title screen stands.
+    pub(super) fn update_title_event(&mut self, dt: f32) {
+        if self.on_title() && self.runner.busy() {
+            self.run_event(dt);
+        }
     }
 
     /// Handles Esc and the open menu. Returns true while the game is paused by it.
@@ -1291,12 +1306,27 @@ impl Game {
 
         if self.menu.page == Page::Name {
             while let Some(c) = input::next_char() {
-                if !c.is_control() && self.menu.name.chars().count() < MAX_NAME {
+                if c.is_control() {
+                    continue;
+                }
+                // (The name offered is marked: what is typed takes its place.)
+                if std::mem::take(&mut self.menu.name_marked) {
+                    self.menu.name.clear();
+                }
+                if self.menu.name.chars().count() < MAX_NAME {
                     self.menu.name.push(c);
                 }
             }
-            if input::pressed(KeyCode::Backspace) {
-                self.menu.name.pop();
+            if input::any_pressed(&[KeyCode::Backspace, KeyCode::Delete]) {
+                if std::mem::take(&mut self.menu.name_marked) {
+                    self.menu.name.clear();
+                } else if input::pressed(KeyCode::Backspace) {
+                    self.menu.name.pop();
+                }
+            }
+            // (Left, Right, Home and End take the mark away: the name stays and is typed on.)
+            if input::any_pressed(&[KeyCode::Left, KeyCode::Right, KeyCode::Home, KeyCode::End]) {
+                self.menu.name_marked = false;
             }
             // A text field: Enter / Escape, not E or Space, which type.
             if input::act_pressed(Act::Cancel) {
@@ -1608,6 +1638,10 @@ impl Game {
             draw_rectangle(field.x, field.y, field.w, field.h, Color::new(0.0, 0.0, 0.0, 0.5));
             draw_rectangle_lines(field.x, field.y, field.w, field.h, 2.0, skin::highlight());
             let caret = if (get_time() * 2.0) as i64 % 2 == 0 { "_" } else { "" };
+            if self.menu.name_marked {
+                let marked = Color { a: 0.35, ..skin::highlight() };
+                draw_rectangle(field.x + 8.0, field.y + 5.0, measure_text(&self.menu.name, None, 26, 1.0).width + 4.0, field.h - 10.0, marked);
+            }
             draw_text(format!("{}{caret}", self.menu.name), field.x + 10.0, field.y + 26.0, 26.0, skin::normal());
             let ok = self.name_ok_rect();
             if !skin::button_picture(ok, ok.contains(m)) {

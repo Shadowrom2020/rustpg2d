@@ -1246,7 +1246,6 @@ impl Assets {
     }
 }
 
-/// A number no loaded set of art had yet ([`Assets::generation`]).
 /// Whether point `s` lies in the convex hull of `points` (a box's corners seen from the camera:
 /// what of the picture the box covers).
 pub fn in_hull(points: &[Vec2], s: Vec2) -> bool {
@@ -1282,6 +1281,7 @@ pub fn in_triangle(t: [Vec2; 3], s: Vec2) -> bool {
     (d.iter().all(|&x| x >= 0.0) || d.iter().all(|&x| x <= 0.0)) && (t[1] - t[0]).perp_dot(t[2] - t[0]).abs() > 1e-6
 }
 
+/// A number no loaded set of art had yet ([`Assets::generation`]).
 fn next_generation() -> u64 {
     static GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
     GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed)

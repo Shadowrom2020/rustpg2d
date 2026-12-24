@@ -101,3 +101,28 @@ pub const ENGINE_BUILD: &str = env!("RUSTPG_ENGINE_BUILD");
 /// alive): game exports read it from the file (`release::runner_build` of `rustpg-content`), which works for the
 /// runners of other platforms too (they can't be run here to ask them).
 pub static ENGINE_BUILD_TAG: &str = concat!("rustpg-engine-build:", env!("RUSTPG_ENGINE_BUILD"), ";");
+
+/// The build script itself, read by the test below (what it counts for [`ENGINE_BUILD`]).
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../build.rs"]
+mod build_script;
+
+#[cfg(test)]
+mod build_tests {
+    /// The fingerprint counts what a game reads and writes its files with: the engine, its built-in `.ron` files and shaders,
+    /// `gfx`, and the crates of the formats.
+    #[test]
+    fn the_fingerprint_counts_what_reads_and_writes() {
+        let files: Vec<String> = super::build_script::counted().iter().map(|f| f.to_string_lossy().replace('\\', "/")).collect();
+        for f in ["src/lib.rs", "src/map/io.rs", "src/srd/rules.ron", "src/srd/npcs.ron", "lang/de.ron", "../gfx/src/lib.rs", "../gfx/src/texture.rs"] {
+            assert!(files.iter().any(|x| x == f), "{f} is counted");
+        }
+        assert!(files.iter().any(|f| f.starts_with("src/") && f.ends_with(".wgsl")) && files.iter().any(|f| f.starts_with("../gfx/") && f.ends_with(".wgsl")));
+        assert!(files.iter().all(|f| !f.contains("tests/")), "a test's files change nothing");
+        let crates = super::build_script::format_crate_versions();
+        for name in ["ron", "postcard", "lz4_flex", "serde", "glam", "rhai"] {
+            assert!(crates.lines().any(|l| l.starts_with(&format!("{name} "))), "{name}: {crates}");
+        }
+    }
+}

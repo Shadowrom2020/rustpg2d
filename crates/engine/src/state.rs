@@ -1033,7 +1033,6 @@ impl WorldState {
         self.day as f64 * 24.0 + self.hour as f64
     }
 
-    /// Moves the clock forward by `hours`, counting the days that pass.
     /// The hero's own ability scores to change (items' raised scores are put back first; the
     /// runtime raises them again).
     pub fn base_abilities_mut(&mut self) -> &mut crate::srd::Abilities {
@@ -1043,6 +1042,7 @@ impl WorldState {
         &mut self.abilities
     }
 
+    /// Moves the clock forward by `hours`, counting the days that pass.
     pub fn advance_hours(&mut self, hours: f32) {
         let t = self.total_hours() + hours.max(0.0) as f64;
         self.day = (t / 24.0).floor() as u32;

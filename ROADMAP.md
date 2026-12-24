@@ -397,24 +397,21 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **Verify.** A test for each mended spot that fails without the mend.
 
-  **So far (2026-12-24).** The complete test's findings are mended. Open, found since (the grouping is a proposal):
+  **So far (2026-12-24).** The complete test's findings are mended. Mended since (2026-12-24): nothing is left beside a file
+  that couldn't be written (`sys::write`), the *Generate art* key's file is private from the start, *Keep* keeps every kind,
+  typing a save's name replaces the one offered, a packed game's window title, the title screen's events after a *Wait*, the
+  manual on a member's temporary hit points. Open, found since (the grouping is a proposal):
 
   *Plainly faults (to be fixed):*
-  - `sys::write` leaves a visible `<name>.tmp` beside the target when writing fails or is cut off.
-  - The Generate art page writes the API key file first and narrows its permissions afterwards.
-  - Adding library assets with *Keep* does not leave out the materials, fonts, models, scatter sets, skins and common
-    events the project has already (`Bundle::add_missing`).
-  - Typing a save's name adds to the default name instead of replacing it.
   - A fall outside a fight hurts only the hero (Reverse Gravity with party members).
   - Poison damage outside fights ignores a party member's resistances from buffs (`poison_damage`).
-  - The manual says in one place that a party member's temporary hit points last only for the fight
-    (`09-gameplay.md`), in others that they stay.
-  - A packed game's window title is probably "R(ust)PG": `window_conf` reads `project.ron` from the disk (read in the
-    code, not run).
-  - The `.rpgproject` file packs the working copy's `saves/` (all but the log).
-  - On the title screen nothing runs after a *Wait*.
 
   *Choices for the maintainer:*
+  - The `.rpgproject` file packs the working copy's `saves/` (all but the log): the saves made in the Play tab go wherever the
+    file goes, and every one of them has the whole file written again. Leaving them out loses them when the file is moved,
+    renamed or opened on another computer (the working copy is found by the file's path) or replaced from outside. The ways:
+    leave them out and carry `saves/` over inside this computer's working copies; keep them as they are and leave them out only
+    of a copy made for others; keep it all.
   - The figure cards of the character workshop show no ids.
   - A scroll hint touches the scroll bar (seen; not checked again).
   - Warding Bond stays when its caster is at 0 hit points or more than 60 ft away (the damage is no longer shared at 0).
@@ -453,17 +450,13 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   **So far (2026-12-24).** Of the review's findings A1 to A3, A5 to A15 and A18 to A24 are done (A5, A6 and A23 with the
   save's new layout were the one format break), A4 in its steps 1 to 6 and A16 in all its files but `studio/src/form.rs`;
   the screens have one order and four rules (A11). Open: the rest of A4's step 7 (in work), A16's `form.rs`, A17, A25
-  and A26. Also noted (the grouping is a proposal):
-
-  *Plainly faults (to be fixed):*
-  - Doc comments that carry a neighbour's sentence, among them `set_language`, `Shell::play_asked`, `browser_scripts` and
-    `graph_word`.
-  - A doubled sentence in `Documentation/architecture.md` (§4, *Loading and threads*: "Each `Models` question…").
-  - `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit".
-  - The engine's `build.rs` fingerprints only the engine's `.rs` and `.wgsl` files: not `gfx`, not the `.ron` files.
-  - The test `project_files_are_written_whole` does not see a test module written `pub(crate) mod`.
+  and A26. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
+  what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
+  `project_files_are_written_whole` with any test module. Also noted (the grouping is a proposal):
 
   *Choices for the maintainer:*
+  - `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit": 853 built models carry it in their files and the kit's
+    manifest has the hashes of the sources and of every output, so it changes with the next full build of the kit, not alone.
   - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
   - `food_tests` stands in `runtime/mod.rs`, away from what it tests.
   - The shaders repeat `VertexOutput`.

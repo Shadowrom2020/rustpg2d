@@ -1737,7 +1737,7 @@ project check reads the animations of a model not loaded from its file's JSON ch
 (`model::clip_names_in_file`, cached by the file's stamp in `Problems`), `Models::error_of` says a
 model's load error only once it was tried, and `Models::check_all` (`check.models`) reads every
 model on the loading threads and keeps nothing. `RUSTPG_MODELS=all` loads everything at once
-(`Assets::load`, `Models::load_shared`) as before. Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…) Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
+(`Assets::load`, `Models::load_shared`) as before. Each `Models` question about a model (`has`, `look_of`, `frame_size`, `pose`…)
 goes through `Models::get`, which loads one not arrived yet there and then (`OnceCell` slots per
 id), so every answer is the one a model loaded at once gives, whatever the threads did; entering
 a map (`enter_map`) loads its needs side by side first (`Models::need`); once the loaded models
@@ -2990,7 +2990,7 @@ Known properties of the current implementation (see the CHANGELOG for what each 
     the Flags and variables survey of the example (55 names) takes 0.09 s.
 - A game binary older than the engine cannot read new map data. The editor's own Play tab runs the
   game inside the editor and can't differ; the agent server's `play_test` compares
-  `rustpg-game --engine-build` with its own fingerprint (the engine sources plus the versions of
+  `rustpg-game --engine-build` with its own fingerprint (the sources and `.ron` files of the engine and of `gfx` plus the versions of
   the crates that define the file formats) and warns. Every runner also carries the fingerprint as
   `ENGINE_BUILD_TAG` in its bytes, so the exports check runners they can't run (other
   platforms) and refuse one built from another engine.

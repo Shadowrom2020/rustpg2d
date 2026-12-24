@@ -1213,7 +1213,6 @@ impl Shell {
         tab_named(&self.ws, name)
     }
 
-    /// Where a search hit or a usage leads.
     /// What the Play tab's game asked to be shown (an *Inspect* click's place or definition, a
     /// script error's line), done at once: the script's words for them.
     pub fn play_asked(&mut self, ask: crate::play::PlayAsk) {
@@ -1233,6 +1232,7 @@ impl Shell {
         }
     }
 
+    /// Where a search hit or a usage leads.
     pub fn go_to(&mut self, target: &Target) {
         match target {
             Target::Map(m) | Target::MapTriggers(m) | Target::Entity(m, _) | Target::Zone(m, _) => {

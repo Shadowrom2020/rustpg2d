@@ -370,8 +370,30 @@ pub fn typed_path(text: &str) -> PathBuf {
 mod tests {
     use super::*;
 
-    /// The editor writes nothing in place: outside tests every `std::fs::write` of the two editor crates is
-    /// [`write_file`], or says in a comment beginning `(Plain:` on its line why it needn't be.
+    /// The lines of a source file before its tests, which stand at its end: a module under a `cfg` with `test` in it, private
+    /// or not (`mod tests {`, `pub(crate) mod tests {`), other attributes between them allowed.
+    fn code_of(text: &str) -> Vec<&str> {
+        let lines: Vec<&str> = text.lines().collect();
+        let is_mod = |l: &str| {
+            let l = l.strip_prefix("pub").map_or(l, |r| r.strip_prefix('(').and_then(|r| r.split_once(')')).map_or(r, |(_, r)| r)).trim_start();
+            l.starts_with("mod ") && l.ends_with('{')
+        };
+        let tests = (0..lines.len()).find(|&i| lines[i].starts_with("#[cfg(") && lines[i].contains("test") && lines[i + 1..].iter().find(|l| !l.starts_with("#[")).is_some_and(|l| is_mod(l)));
+        lines[..tests.unwrap_or(lines.len())].to_vec()
+    }
+
+    #[test]
+    fn a_files_tests_are_known_however_their_module_is_written() {
+        for head in ["#[cfg(test)]\nmod tests {", "#[cfg(test)]\npub(crate) mod tests {", "#[cfg(test)]\npub mod tests {", "#[cfg(all(test, unix))]\npub(in crate::art) mod tests {", "#[cfg(test)]\n#[allow(dead_code)]\nmod ui_tests {"] {
+            assert_eq!(code_of(&format!("fn a() {{}}\n{head}\n    std::fs::write(p, b)\n}}")), ["fn a() {}"], "{head}");
+        }
+        for whole in ["#[cfg(test)]\nmod golden;\nfn a() {}", "#[cfg(test)]\nuse x as _;\npub mod doc;\nfn a() {}", "pub mod a {\n}\n#[cfg(test)]"] {
+            assert_eq!(code_of(whole).len(), whole.lines().count(), "{whole}");
+        }
+    }
+
+    /// The editor writes nothing in place: outside tests every `std::fs::write` of the two editor crates and of the content
+    /// crate is [`write_file`] (`sys::write` there), or says in a comment beginning `(Plain:` on its line why it needn't be.
     #[test]
     fn project_files_are_written_whole() {
         fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -387,16 +409,14 @@ mod tests {
         let mut files = Vec::new();
         walk(&here.join("src"), &mut files);
         walk(&here.join("../studio/src"), &mut files);
-        // (Modules that are only built for tests.)
-        files.retain(|f| !f.ends_with("golden.rs") && !f.ends_with("snapshots.rs"));
+        walk(&here.join("../content/src"), &mut files);
+        // (Modules that are only built for tests; the export and its signing, which fill a new folder.)
+        files.retain(|f| !["golden.rs", "snapshots.rs", "content/src/release.rs", "content/src/macsign.rs"].iter().any(|n| f.ends_with(n)));
         assert!(files.len() > 100, "the sources are found: {}", files.len());
         let mut plain = Vec::new();
         for f in files {
             let text = std::fs::read_to_string(&f).unwrap().replace("\r\n", "\n");
-            // (A file's tests stand at its end.)
-            let lines: Vec<&str> = text.lines().collect();
-            let tests = lines.windows(2).position(|w| w[0].starts_with("#[cfg(") && w[0].contains("test") && w[1].starts_with("mod ") && w[1].ends_with('{'));
-            let code = &lines[..tests.unwrap_or(lines.len())];
+            let code = code_of(&text);
             let hits = code.iter().enumerate().filter(|(_, l)| l.contains("fs::write(") && !l.contains("(Plain:"));
             plain.extend(hits.map(|(i, l)| format!("{}:{}: {}", f.display(), i + 1, l.trim())));
         }

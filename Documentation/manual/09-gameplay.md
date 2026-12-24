@@ -266,7 +266,7 @@ round ([Time of day](#time-of-day)).
   *Too far away* say why not). It is the giver's **Bonus Action** (SRD 5.2.1, *Potion of Healing*:
   drunk or given to another creature within 5 feet), in fights and in the party's turns outside them;
   the hero's potion comes from the bag, a companion's from what it carries itself (give it potions in
-  its window). The ally gets up healed. The hero's *Use* on a potion still asks whom to heal.
+  its window). The ally gets up healed. *Use* on a potion asks whom to heal, the hero and (since 0.45) a member alike.
 - **Fliers** (a fly speed in the stat block) cross pits, water and low obstacles in fights; walls
   and tall props still stop them. Those that end a fight over one land on the nearest walkable tile.
   The hero falls, jumps and climbs outside fights ([Maps › Climbing, jumping and

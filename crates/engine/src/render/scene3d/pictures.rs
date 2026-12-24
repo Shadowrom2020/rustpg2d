@@ -97,7 +97,7 @@ fn live_draw(models: &model::Models, parts: &[model::LivePart], scale: f32, near
         }
         let st = s.as_mut()?;
         if st.pictures.is_none() {
-            st.pictures = Scene::new(SHADER).map_err(|e| eprintln!("[3d] the figures' pass: {e}")).ok();
+            st.pictures = Scene::new(SHADER).map_err(|e| crate::say!(Scene, "the figures' pass: {e}")).ok();
         }
         // The pose's space in world pixels (the shade near the ground is measured in them).
         let world = Mat4::from_scale(Vec3::splat(scale));

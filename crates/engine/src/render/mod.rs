@@ -523,7 +523,7 @@ impl Assets {
         assets.icons = icons::Icons::load(project, threads, keeps.is_none(), &mut errors);
         watch.step("load", "icons", &assets.icons.said());
         for e in &errors {
-            eprintln!("[assets] {e}");
+            crate::say!(Assets, "{e}");
         }
         assets.models = models();
         errors.extend(assets.models.errors.iter().cloned());
@@ -560,7 +560,7 @@ impl Assets {
         let mut errors = Vec::new();
         self.icons = icons::Icons::load(project, crate::threads::threads_now(), true, &mut errors);
         for e in &errors {
-            eprintln!("[assets] {e}");
+            crate::say!(Assets, "{e}");
         }
         self.errors.extend(errors);
     }
@@ -572,7 +572,7 @@ impl Assets {
         self.sheets.insert(def.id.clone(), sheet_tex(project, def, &mut errors));
         self.lit_sheets.borrow_mut().remove(&def.id);
         for e in &errors {
-            eprintln!("[assets] {e}");
+            crate::say!(Assets, "{e}");
         }
         self.errors.extend(errors);
     }
@@ -596,7 +596,7 @@ impl Assets {
         }
         self.generation = next_generation();
         for e in &errors {
-            eprintln!("[assets] {e}");
+            crate::say!(Assets, "{e}");
         }
         self.errors.extend(errors);
     }
@@ -799,7 +799,7 @@ impl Assets {
     fn draw_stand_in(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, model: &str, facing: crate::entity::Facing, feet: Vec2, tint: Color) -> bool {
         let Some(why) = self.models.error_of(model) else { return false };
         if self.stand_ins.borrow_mut().insert(model.to_string()) {
-            eprintln!("[render] prop {}: its model didn't load ({why}): a plain box stands in", p.id);
+            crate::say!(Render, "prop {}: its model didn't load ({why}): a plain box stands in", p.id);
         }
         if !scene3d::capturing() || gl_current_material().is_some() {
             return false;
@@ -922,7 +922,7 @@ impl Assets {
         }
         match &s.image {
             Some(image) => Some(texture(image)),
-            None => decode_file(&s.path).map_err(|e| eprintln!("[assets] {e}")).ok().filter(|i| (i.width, i.height) == (s.width, s.height)).map(|i| texture(&i)),
+            None => decode_file(&s.path).map_err(|e| crate::say!(Assets, "{e}")).ok().filter(|i| (i.width, i.height) == (s.width, s.height)).map(|i| texture(&i)),
         }
     }
 

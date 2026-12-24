@@ -135,7 +135,7 @@ pub fn pane_base() -> Option<Material> {
                 ..Default::default()
             },
         )
-        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .map_err(|e| crate::say!(Render, "lit window shader: {e}"))
         .ok()
     })
 }
@@ -158,7 +158,7 @@ pub fn pane_mark() -> Option<Material> {
                 ..Default::default()
             },
         )
-        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .map_err(|e| crate::say!(Render, "lit window shader: {e}"))
         .ok()
     })
 }
@@ -239,7 +239,7 @@ impl LightPass {
                 ..Default::default()
             },
         )
-        .map_err(|e| eprintln!("[render] lighting shader: {e}"))
+        .map_err(|e| crate::say!(Render, "lighting shader: {e}"))
         .ok();
         // A lit pane over the darkened screen: its own colour where the screen's alpha is 0 (it
         // showed there), the screen's where it is 1 (something stood in front); the alpha back
@@ -255,7 +255,7 @@ impl LightPass {
                 ..Default::default()
             },
         )
-        .map_err(|e| eprintln!("[render] lit window shader: {e}"))
+        .map_err(|e| crate::say!(Render, "lit window shader: {e}"))
         .ok();
         LightPass { rt: None, glow, multiply, panes, patch_pictures: None }
     }

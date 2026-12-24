@@ -314,7 +314,7 @@ impl GroundRenderer {
             ) {
                 Ok(m) => self.material = Some(m),
                 Err(e) => {
-                    eprintln!("[render] ground shader: {e}");
+                    crate::say!(Render, "ground shader: {e}");
                     self.failed = true;
                 }
             }
@@ -427,12 +427,12 @@ impl GroundRenderer {
         if self.remaking.as_ref().is_none_or(|(k, _)| k != key) {
             let (materials, inputs) = (map.materials.clone(), AtlasInputs::of(assets, db));
             // (One being made for a plan no longer wanted runs out on its own and is dropped.)
-            self.remaking = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || {
+            self.remaking = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(crate::say::carried(move || {
                 let watch = crate::perf::Watch::start();
                 let made = build_atlas(&materials, &inputs);
                 crate::perf::step("detail", "ground_atlas", watch.total(), &format!("plan={}", inputs.plan.said()));
                 made
-            }).ok().map(|h| (key.clone(), h));
+            })).ok().map(|h| (key.clone(), h));
             if self.remaking.is_none() {
                 let _t = crate::perf::span("ground_atlas");
                 return Some(build_atlas(&map.materials, &AtlasInputs::of(assets, db)));
@@ -981,7 +981,7 @@ fn read_again(want: &[&String], held: &HashMap<String, std::sync::Arc<Image>>, f
     todo.dedup();
     let read = crate::threads::run_side_by_side(&todo, crate::threads::threads_now(), &|(_, path)| {
         super::decode_file(path).unwrap_or_else(|e| {
-            eprintln!("[assets] {e}");
+            crate::say!(Assets, "{e}");
             super::placeholder(64, 64)
         })
     });

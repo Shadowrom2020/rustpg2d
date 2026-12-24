@@ -351,7 +351,7 @@ pub fn prepare_pipelines() {
     let n = options().smoothing.samples();
     let samples: Vec<u32> = if n == 1 { vec![1] } else { vec![n, 1] };
     if let Err(e) = gfx::scene::prepare(SHADER, &samples) {
-        eprintln!("[3d] the scene's shader: {e}");
+        crate::say!(Scene, "the scene's shader: {e}");
     }
 }
 
@@ -516,7 +516,7 @@ impl State {
         let scene = match Scene::new(SHADER) {
             Ok(s) => s,
             Err(e) => {
-                eprintln!("[3d] the scene's shader: {e}");
+                crate::say!(Scene, "the scene's shader: {e}");
                 return None;
             }
         };
@@ -735,7 +735,7 @@ pub fn draw_outline() {
         let edge = st.edge.get_or_insert_with(|| {
             let uniforms = ["Texel", "ColorA", "ColorB", "ColorC"].map(|n| UniformDesc::new(n, UniformType::Float4)).to_vec();
             let pipeline = PipelineParams { color_blend: Some(PREMULTIPLIED), alpha_blend: Some(PREMULTIPLIED), ..Default::default() };
-            load_material(ShaderSource::Wgsl { source: EDGE_SHADER }, MaterialParams { pipeline_params: pipeline, uniforms, textures: vec![] }).map_err(|e| eprintln!("[3d] the outline's shader: {e}")).ok()
+            load_material(ShaderSource::Wgsl { source: EDGE_SHADER }, MaterialParams { pipeline_params: pipeline, uniforms, textures: vec![] }).map_err(|e| crate::say!(Scene, "the outline's shader: {e}")).ok()
         });
         let Some(edge) = edge.clone() else { return };
         let (sw, sh) = (screen_width().max(1.0), screen_height().max(1.0));

@@ -2504,9 +2504,9 @@ impl Game {
         self.combat_damage_parts(target, &[(amount, t)], false, by, crate::srd::HitKind::Magical);
     }
 
-    /// The target's defenses in a fight: its own (the hero's race and items, a stat block's: a party member's with its
+    /// The target's defenses, in a fight and outside one: its own (the hero's race and items, a stat block's: a party member's with its
     /// class, race and items, a beast's shape's) and its buffs' resistances.
-    fn fight_defenses(&self, target: Who) -> crate::srd::Defenses {
+    pub(in crate::runtime) fn fight_defenses(&self, target: Who) -> crate::srd::Defenses {
         let mut defenses = match target {
             Who::HERO => self.player_defenses(),
             _ if self.member_shape(target).is_some() || self.who_index(target).is_some_and(|i| self.loaded.entities[i].companion.is_some()) => self.who_block(target).map(|b| b.defenses()).unwrap_or_default(),

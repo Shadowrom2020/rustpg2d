@@ -1609,5 +1609,7 @@
         "{} waits here.": "{} ждёт здесь.",
         "Shall I join you again?": "Мне снова пойти с вами?",
         "Yes, join us.": "Да, идём с нами.",
+        "Not played out by the game: for the story only.": "Игра этого не разыгрывает: только для истории.",
+        "Not played out by the game, for the story only:": "Игра этого не разыгрывает, только для истории:",
     },
 )

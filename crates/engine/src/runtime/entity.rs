@@ -4,7 +4,6 @@
 
 use super::*;
 
-/// Speed factor on ladders.
 /// Tiles a second a walk in a fight goes at least.
 pub(super) const FIGHT_WALK: f32 = 5.0;
 

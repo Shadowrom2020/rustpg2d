@@ -387,3 +387,54 @@ fn a_large_creature_in_a_narrow_corridor_fights_without_penalties() {
     assert!(rolls.iter().any(|r| r.starts_with("Ogre")) && rolls.iter().any(|r| !r.starts_with("Ogre")), "both attacked in melee: {rolls:?}");
     assert!(close.iter().all(|r| r.mode == rustpg_engine::srd::Mode::Normal), "no advantage, no disadvantage: {rolls:?}");
 }
+
+/// Brom's hit points as `companions=` says them (`"Brom:HP/MAX…`).
+fn brom_hp(game: &Game) -> i32 {
+    game.status().split(" companions=[").nth(1).and_then(|s| s.split("\"Brom:").nth(1)).and_then(|s| s.split('/').next()).and_then(|n| n.parse().ok()).unwrap_or(-1)
+}
+
+/// Damage every round (a burn, a poison) that takes the hero to 0 HP outside a fight is damage as any other (0.45): they
+/// fall and roll death saves, healing brings them back; until then it was game over at once.
+#[test]
+fn ongoing_damage_drops_the_hero_who_rolls_death_saves() {
+    if !crate::common::start("outside_fights::ongoing_damage_drops_the_hero_who_rolls_death_saves", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("outside_fights_ongoing");
+    let mut game = room(&tmp, false, None, 3);
+    // (Temporary hit points go first, as with any damage.)
+    game.world.hero.temp_hp = 2;
+    game.console_command(r#"apply_condition("player", "", 60, #{ damage: "2", type: "fire" })"#);
+    assert!(until(&mut game, 20, |g| g.world.hero.temp_hp == 0), "the first round's damage: {}", game.status());
+    assert_eq!(field(&game, "hp"), "Some(3)", "taken by the temporary hit points: {}", game.status());
+    assert!(until(&mut game, 400, |g| combat(g) != "off"), "0 HP: the party's turns: {}", game.status());
+    assert_eq!(field(&game, "hp"), "Some(0)", "0 hit points: {}", game.status());
+    assert!(field(&game, "death_saves").contains("player:"), "the hero rolls death saves: {}", game.status());
+    assert_eq!(field(&game, "menu"), "-", "no game over: {}", game.status());
+    game.console_command(r#"remove_condition("player", "all")"#);
+    game.console_command("heal(5)");
+    assert!(until(&mut game, 100, |g| combat(g) == "off"), "healed: the turns end: {}", game.status());
+    assert_eq!(field(&game, "menu"), "-", "no game over: {}", game.status());
+}
+
+/// A party member the same way: at 0 HP from damage every round it falls and rolls death saves (until 0.45 it was dead at
+/// once). Paralyzed it takes the round's damage once: no attack hits it, so nothing is a critical hit.
+#[test]
+fn ongoing_damage_drops_a_member_who_rolls_death_saves() {
+    if !crate::common::start("outside_fights::ongoing_damage_drops_a_member_who_rolls_death_saves", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("outside_fights_ongoing_member");
+    let mut game = room_in(&tmp, false, None, 4, 12, Some((4, 6)), &|_| {});
+    game.console_command("follow(\"Brom\")");
+    assert!(until(&mut game, 60, |g| brom_hp(g) > 5), "Brom follows: {}", game.status());
+    let whole = brom_hp(&game);
+    game.console_command(r#"apply_condition("Brom", "paralyzed", 4, #{ damage: "2", type: "fire" })"#);
+    assert!(until(&mut game, 20, |g| brom_hp(g) < whole), "the first round's damage: {}", game.status());
+    assert_eq!(brom_hp(&game), whole - 2, "once, not a critical hit: {}", game.status());
+    game.console_command(&format!(r#"heal_character("Brom", {})"#, 1 - brom_hp(&game)));
+    assert!(until(&mut game, 20, |g| brom_hp(g) <= 1), "hurt: {}", game.status());
+    game.console_command(r#"apply_condition("Brom", "", 60, #{ damage: "2", type: "fire" })"#);
+    assert!(until(&mut game, 200, |g| field(g, "death_saves").contains("Brom:")), "Brom is down and rolls death saves: {}", game.status());
+    assert!(game.world.dead.is_empty() && game.world.companions.iter().any(|c| c.name == "Brom"), "not dead: {}", game.status());
+}

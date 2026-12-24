@@ -773,6 +773,7 @@ impl Game {
     /// The sheet's features and traits: the conditions, the class's features and feats, the
     /// race's traits (name, rules text).
     pub(super) fn sheet_features(&self) -> Vec<(String, String)> {
+        use super::levelup::told;
         // (The one who acts: the hero, or a party member walked alone, 0.44.)
         let who = self.actor();
         // The class's and subclass's features at its level (and the options picked), the race's traits, the feats.
@@ -802,7 +803,7 @@ impl Game {
                     let name = crate::lang::tr(&f.name);
                     // (Weapon Mastery: the kinds chosen first, the hero's.)
                     let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. }) && who == Who::HERO).then(|| self.mastery_sheet_line()).flatten();
-                    let text = chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text)));
+                    let text = told(f.text_only, chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text))));
                     (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), text)
                 })
                 .collect::<Vec<_>>(),
@@ -812,12 +813,12 @@ impl Game {
         match who.npc() {
             None => {
                 let level = self.world.player_level();
-                v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))).collect::<Vec<_>>()));
+                v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))).collect::<Vec<_>>()));
             }
             Some(uid) => {
                 let level = self.who_class_level(who);
                 if let Some((r, choices)) = self.member_race(uid) {
-                    v.extend(r.active_traits(&choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))));
+                    v.extend(r.active_traits(&choices, level).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))));
                 }
             }
         }
@@ -829,7 +830,7 @@ impl Game {
                 continue;
             }
             if let Some(d) = self.project.db.feat(&f.id) {
-                v.push((crate::lang::tr(&d.name), crate::lang::tr(&d.description)));
+                v.push((crate::lang::tr(&d.name), told(d.text_only, crate::lang::tr(&d.description))));
             }
             seen.push(f.id);
         }
@@ -1102,6 +1103,11 @@ impl Game {
     /// The names of the character sheet's features and traits (for tests).
     pub fn sheet_feature_names(&self) -> Vec<String> {
         self.sheet_features().into_iter().map(|(name, _)| name).collect()
+    }
+
+    /// What the character sheet says of its feature, trait or feat of that name (for tests).
+    pub fn sheet_feature_text(&self, name: &str) -> Option<String> {
+        self.sheet_features().into_iter().find_map(|(n, text)| (n == name).then_some(text))
     }
 
     /// `spellbook=` in `skills={…}`: whose the Spells tab is (the actor: `player` or a member's name), the spells it

@@ -196,6 +196,10 @@ pub struct ClassFeature {
     pub name: String,
     pub level: u32,
     pub text: String,
+    /// Only told: the game doesn't play it out. The player's windows say so before its text (the character sheet, the
+    /// level-up window, the creator).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<FeatureEffect>,
     #[serde(skip_serializing_if = "Option::is_none")]

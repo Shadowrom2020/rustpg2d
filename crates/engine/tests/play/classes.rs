@@ -147,3 +147,36 @@ fn prepared_spells_follow_the_class_table() {
     assert_eq!(game.prepare_command("unprepare", &one), "ok");
     assert_eq!(said(&game.status(), "swaps="), "swaps=0");
 }
+
+#[test]
+fn features_the_game_does_not_play_out_say_so() {
+    if !crate::common::start("classes::features_the_game_does_not_play_out_say_so", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    const NOTE: &str = "Not played out by the game: for the story only.";
+    let tmp = Scratch::new("classes-story");
+    copy(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &tmp.join("proj"));
+    let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
+    project.config.creation.enabled = false;
+    let player = project.config.player.clone();
+    let hero = project.db.characters.iter_mut().find(|c| c.id == player).expect("the player character");
+    hero.class = Some(HeroClass { class: "rogue".into(), subclass: "thief".into(), ..Default::default() });
+    hero.level = 2;
+    hero.stats = Some(StatBlock { abilities: Abilities([10, 16, 14, 12, 12, 10]), hp: 17, ac: 13, speed_ft: 30, ..Default::default() });
+    let mut game = Game::new(project, StartOptions { title: false, dev: true, map: Some("house".into()), spawn: Some("start".into()), ..Default::default() }).expect("the game starts");
+    frames(&mut game, 10);
+    close_levelups(&mut game);
+    // The sheet: Thieves' Cant is told only, Sneak Attack and Cunning Action are played out.
+    let cant = game.sheet_feature_text("Thieves' Cant").expect("Thieves' Cant on the sheet");
+    assert!(cant.starts_with(&format!("{NOTE}\nYou know Thieves' Cant")), "{cant}");
+    for played in ["Sneak Attack", "Cunning Action"] {
+        let text = game.sheet_feature_text(played).unwrap_or_else(|| panic!("{played} on the sheet: {:?}", game.sheet_feature_names()));
+        assert!(!text.contains(NOTE), "{text}");
+    }
+    // Level 3's window names Steady Aim and the Thief's features, but not the ones the game plays.
+    assert_eq!(game.levelup_story_line(), None, "no window is open");
+    game.console_command("xp 900");
+    assert!(until(&mut game, 60, |g| said(&g.status(), "levelup=").ends_with("(open)")), "{}", game.status());
+    let line = game.levelup_story_line().expect("the level-up window's line");
+    assert_eq!(line, "Not played out by the game, for the story only: Steady Aim, Fast Hands, Second-Story Work");
+}

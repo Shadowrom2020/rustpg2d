@@ -1608,5 +1608,7 @@
         "{} waits here.": "{} attend ici.",
         "Shall I join you again?": "Je vous rejoins de nouveau ?",
         "Yes, join us.": "Oui, rejoins-nous.",
+        "Not played out by the game: for the story only.": "Non géré par le jeu : seulement pour l'histoire.",
+        "Not played out by the game, for the story only:": "Non géré par le jeu, seulement pour l'histoire :",
     },
 )

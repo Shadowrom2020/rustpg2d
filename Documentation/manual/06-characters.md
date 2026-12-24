@@ -1126,7 +1126,8 @@ and chooses two more languages. A race has:
 - **Colours**: the race's colours in the creator (a colour feature of its models and a colour).
 - **Traits**: their names and rules text (the creator lists them; the character sheet shows those
   the hero has). A trait may belong to a choice's option (**Only with this pick**,
-  `choice: "elven-lineage:drow"`: a lineage's) and start at a **hero level** (`level: 3`). Traits
+  `choice: "elven-lineage:drow"`: a lineage's) and start at a **hero level** (`level: 3`). One ticked **Text only** (since 0.45; feats have it too) is not played out by
+  the game, which the player reads with its text. Traits
   that act carry *effects* from the class features' vocabulary (edited in the race's RON for now):
   - **human**: *Resourceful* (Heroic Inspiration after every long rest), *Skillful* (a skill of the
     player's choice), *Versatile* (an Origin feat of the player's choice, with its own choices);
@@ -1152,7 +1153,7 @@ and chooses two more languages. A race has:
     its spells at 3 and 5 (*Hold Person*; *False Life*, *Ray of Enfeeblement*; *Hellish Rebuke*,
     *Darkness*), once a long rest without a slot.
 
-  What stays **text only** (the library lacks the spell, or the game can't play it as written): the
+  What stays **text only** (ticked so where a whole trait is; the library lacks the spell, or the game can't play it as written): the
   drow's *Faerie Fire*, the high elf's *Prestidigitation*, the wood elf's *Druidcraft*, the gnome's
   lineages (*Minor Illusion*, *Speak with Animals*, *Mending*, the clockwork devices), the
   tiefling's *Thaumaturgy* and the abyssal *Ray of Sickness*, the goliath's other five ancestries,
@@ -1256,7 +1257,9 @@ A class's tab has these parts, top to bottom:
     prepared: *Magical Discoveries*), the **features it needs first** (an option offered only once
     the character has them: *Thirsting Blade* needs *Pact of the Blade*; an option is also offered
     only from its own level) and the **effects** that make it act (marked *); the rest is text on
-    the sheet. A resource's uses come back after a long rest, a short rest, or one after a short
+    the sheet. **Text only** (since 0.45) is for a feature the game doesn't play out at all: the list here says *(text
+    only)* beside its name, and the player reads *Not played out by the game: for the story only.* with its text (the
+    creator, the level-up window, the character sheet). Leave it off when a script of yours plays the feature. A resource's uses come back after a long rest, a short rest, or one after a short
     rest and all after a long one (*One on short rest*: Channel Divinity, Wild Shape); a class
     action can spend several uses (*Uses it spends*: Quivering Palm's 4 Focus Points), and its
     effect can be *Power* (dice of divine power by level: healing an ally or damage a save halves,

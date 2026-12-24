@@ -10,8 +10,20 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   name, mostly) is a warning in the project check, with the name that may be meant: *items.ron, potion: unknown field
   `max_stak` (did you mean `max_stack`?)*. The agent server's tools name such fields in their reply. The game goes on
   ignoring them.
+- **What the game doesn't play out says so:** some class features and racial traits are only told (Thieves' Cant, Steady
+  Aim, a goliath's Large Form). The character creator, the level-up window and the character sheet now say *Not played
+  out by the game: for the story only.* with their text, in every built-in language, instead of a bare *(Text.)* or
+  nothing; the level-up window also names a level's features of that kind. For creators: the field **Text only** of a
+  class feature, a trait and a feat, and *(text only)* beside such a feature in a class's list.
 
 ### Fixed
+- **Damage every round (a poison, a burn) outside a fight no longer ends the game at once:** the hero it takes to 0 hit
+  points falls unconscious and rolls death saving throws, as with any other damage; so does a party member, who died at
+  once. Temporary hit points, a beast's shape, *Death Ward* and *Relentless Endurance* count against it too, and the
+  script hook `damage` is asked.
+- **Damage outside fights counts what a fight's does:** a party member's resistances from its race, class and items, and
+  resistances a spell gives (the hero's too); a member's *Death Ward* and *Relentless Endurance* keep it on 1 hit point,
+  its *Wild Shape* ends at 0, and a summoned creature at 0 vanishes.
 - **A party member's rules that only the hero had:**
   - *Arcane Recovery* and *Natural Recovery* give a wizard or druid of the party spent slots back at a short rest, as they
     do the hero; until now its use was never spent and no slot came back.

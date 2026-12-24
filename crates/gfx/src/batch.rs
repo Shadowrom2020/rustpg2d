@@ -467,8 +467,18 @@ impl Batch {
     }
 
     /// Sends the list to the GPU: one render pass per run of draw calls into the same picture.
-    pub fn flush(&mut self, gpu: &Gpu, screen: &Screen, time: f32) {
+    pub fn flush(&mut self, gpu: &Gpu, screen: &Screen, time: f32, unseen: bool) {
+        // (A frame nobody sees, `crate::set_unseen`: only what goes into pictures of their own is drawn, not the screen
+        // nor its layers.)
+        if unseen {
+            self.cmds.retain(|c| match c {
+                Cmd::Draw(d) => &d.target,
+                Cmd::Clear { target, .. } => target,
+            }.as_ref().is_some_and(|t| !t.inner.layer));
+        }
         if self.cmds.is_empty() {
+            self.vertices.clear();
+            self.indices.clear();
             return;
         }
         let started = std::time::Instant::now();

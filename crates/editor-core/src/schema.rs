@@ -764,6 +764,9 @@ const LABELS: &[(&str, &str)] = &[
     ("FeatSpells.cantrips", "Cantrips"),
     ("FeatSpells.spells", "Level 1 spells (once a long rest)"),
     ("FeatSpells.abilities", "Spellcasting abilities (empty: INT, WIS, CHA)"),
+    ("ClassFeature.text_only", "Text only (not played out)"),
+    ("RaceTrait.text_only", "Text only (not played out)"),
+    ("FeatDef.text_only", "Text only (not played out)"),
     ("ClassFeature.requires", "Features it needs first"),
     ("FeatureChoice.Spells.lists", "Spell lists (classes; empty: its own)"),
     ("FeatureEffect.Act.spend", "Uses it spends (0: one)"),
@@ -991,7 +994,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
     ("GodDef", &[("Basics", "id name title pantheon description"), ("Faith", "alignment domains icon")]),
-    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
+    ("FeatDef", &[("Basics", "id name category description text_only icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what

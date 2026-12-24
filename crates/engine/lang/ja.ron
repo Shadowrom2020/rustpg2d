@@ -1609,5 +1609,7 @@
         "{} waits here.": "{}はここで待っている。",
         "Shall I join you again?": "また仲間になろうか？",
         "Yes, join us.": "ああ、来てくれ。",
+        "Not played out by the game: for the story only.": "ゲームでは再現されません：物語のためだけのものです。",
+        "Not played out by the game, for the story only:": "ゲームでは再現されない、物語のためだけのもの：",
     },
 )

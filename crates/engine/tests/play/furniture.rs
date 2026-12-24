@@ -6,7 +6,6 @@
 use std::path::Path;
 
 use rustpg_engine::entity::{EntityKind, Facing};
-use rustpg_engine::gfx;
 use rustpg_engine::gfx::prelude::*;
 use rustpg_engine::project::Project;
 use rustpg_engine::runtime::input::{inject, inject_mouse, MouseInject};
@@ -32,7 +31,7 @@ fn press(game: &mut Game, key: KeyCode) {
 
 /// The screen's pixels inside `r` (screen pixels), top row first.
 fn crop(r: Rect) -> Vec<u8> {
-    let shot = gfx::texture::get_screen_data();
+    let shot = crate::common::picture();
     let (w, h) = (shot.width as i32, shot.height as i32);
     let mut out = Vec::new();
     for y in r.y as i32..(r.y + r.h) as i32 {
@@ -95,7 +94,7 @@ fn lie_down(root: &Path, map: &str, uid: u32, feet: Vec2, invisible: bool) -> (G
     // (`RUSTPG_FURNITURE_SHOT=DIR` keeps the screen: `bed.png`, `bed-invisible.png`.)
     if let Some(dir) = std::env::var_os("RUSTPG_FURNITURE_SHOT") {
         let name = if invisible { "bed-invisible.png" } else { "bed.png" };
-        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+        crate::common::picture().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
     (game, pixels)
 }
@@ -105,6 +104,8 @@ fn a_turned_bed_is_lain_on_along_it_and_its_sleeper_keeps_their_tint() {
     if !crate::common::start("furniture::a_turned_bed_is_lain_on_along_it_and_its_sleeper_keeps_their_tint", 1280, 720, 1.0 / 60.0) {
         return;
     }
+    // (The bed is looked at on the screen.)
+    crate::common::see_every_frame();
     let tmp = Scratch::new("furniture");
     let root = tmp.join("proj");
     example_copy(&root);

@@ -176,6 +176,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text |  |
 | **Category** `category` | Basics | one of Origin, General, FightingStyle, EpicBoon | Origin, General, Fighting Style or Epic Boon: where it can be taken. Default: "General". |
 | **Description** `description` | Basics | a text | What it does, as the player reads it when choosing. |
+| **Text only (not played out)** `text_only` | Basics | true or false | Only told: the game doesn't play it out. The player's windows say so before its description (the level-up window, the creator, the character sheet). |
 | **Icon** `icon` | Basics | a file of the project | Its icon: a picture file of the project (icons/feats/<id>.png). |
 | **Prerequisite** `prerequisite` | Who can take it | a Prerequisite | What a character needs to take it. |
 | **Can be taken more than once** `repeatable` | Who can take it | true or false | It can be taken more than once (Ability Score Improvement, Skilled). Default: false. |

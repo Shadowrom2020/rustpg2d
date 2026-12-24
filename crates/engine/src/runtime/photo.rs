@@ -8,6 +8,7 @@
 use gfx::prelude::*;
 
 use super::input::{self, Act};
+use super::screens::Rule;
 use super::text::{draw_text, measure_text};
 use super::Game;
 
@@ -51,7 +52,7 @@ impl Game {
 
     /// Photo mode can begin: playing, nothing open, nothing scripted running.
     pub(super) fn can_photo(&self) -> bool {
-        !self.on_title() && self.game_over.is_none() && !self.ui.dialog_open() && !self.inventory_open() && !self.world_map_open() && !self.travel_open() && !self.cutscene_active() && self.creator.is_none() && !self.aiming()
+        !self.on_title() && self.game_over.is_none() && !self.screen_says(Rule::KeepsKeys) && !self.cutscene_active() && !self.aiming()
     }
 
     pub(super) fn start_photo(&mut self) {

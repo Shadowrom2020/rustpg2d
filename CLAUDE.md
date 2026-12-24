@@ -49,8 +49,8 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
   (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
-  as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
-  selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
+  as cards or a list. A map is a tab (the folder `mapview/`: `MapView` per map with camera, tool,
+  selection in `mod.rs`, its input, drawing, Outliner, Inspector and panels in a file each; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
   and the Inspector's form beside it); a placed thing's Inspector shows its definition's events read only under its own (`sheet::set_inherited`), each with *Try it* (`clickon Try it #K`: the placed ones first, then the definition's); a prop's or a character's own tab has *Try it* too (`clickon Try it`: the event played for a placed one, `Workspace::placed_one`, start map first; placed nowhere: for a stand-in beside the hero on the start map, `Workspace::start_tile`, `Game::add_stand_in`, in that game alone); what changes a map is in `editor-core/src/mapedit.rs` (also `create_map` / `resize_map` / `delete_map`: commands `map.new NAME [W H] [GROUND]`, `map.resize W H` (on a structure's map `@structure:ID` it resizes the structure), `map.delete_map NAME [force]` (a whole map: never the start map, one led to or named only with `force`; one step of the history, `Extra::Written` writing the file back on undo, a copy in `editor/backup/<time>/maps/`; `map.delete` deletes placed things); `new map` opens *New…* on a map).
   The window is driven by `RUSTPG_STUDIO_SCRIPT` (real clicks, keys and typing, controls by
   name, the map view by tiles, every page's and workshop's words, the `status` lines): every
@@ -226,7 +226,7 @@ its autoplay), `crates/packaging`, `crates/checkout` (the example's files that a
     without the user's word.
 - A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
-  the player's *View size*). The world is drawn in three dimensions (`render/scene3d.rs`: figures are live
+  the player's *View size*). The world is drawn in three dimensions (`render/scene3d/`: figures are live
   poses skinned on the card; the editor's and the tools' pictures of poses are drawn by the same pass,
   `Models::picture`; a prop with `PropDef::shadow` off casts none). Rhai reserves `var`, hence `get_var` / `set_var`.
 - Game UI draws with the fonts built into the engine (`fonts::BUILTIN`, 0.37: Latin with every accent, Greek, Cyrillic, general punctuation, the CJK of the runtime's own texts); no emoji and no `∞` / `✔` in `draw_text`. A new Japanese or Chinese runtime text needs `scripts/fonts/build.py` run again (test `the_builtin_fonts_cover_the_runtime_texts`).
@@ -381,6 +381,12 @@ itself is still built as content on top of it. The checklist below is for that c
   test), a label in `LABELS` when the field's name doesn't say it, and its line in `REFERENCES`
   (an id), `FILES` (a file) or `NAMES` (a flag, a variable) as it holds one. Then renames in
   `refactor.rs`, and dependencies in `refs_of_*` so library export carries what it needs.
+- **New screen or window of the game:** one entry of the list in `runtime/screens.rs` (`screens!`, at the place where it is
+  to be asked for the keys): whether it is open, its update, its drawing and layer, whether plugins' keys count, and what it
+  holds back (`Rule`: the world, the running event, toasts, the HUD, Esc / M / P). The frame's update, the drawing, `modal`
+  and the other questions read that list: no second list is edited (only a window of play, `InPlay`, also has its call in
+  `Game::update`, among the others that hand the keys on). Then its lines in `runtime/screens_tests.rs` (how it is
+  opened, its place in the orders, its row of the table: the test prints it).
 - **New defs file:** `project.rs` (`DEFS`, load, save); in `crates/content/src`: `release.rs` (exported files),
   `library.rs` (`Database` literals).
 - **Player-facing text:** run it through `WorldState::expand_text` (`{player}`,

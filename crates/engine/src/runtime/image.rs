@@ -125,6 +125,8 @@ impl Game {
     pub(super) fn draw_image(&self) {
         let Some(v) = &self.image else { return };
         let Some(sheet) = self.assets.sheets.get(&v.texture) else { return };
+        #[cfg(test)]
+        super::text::note_drawn("the picture of an event");
         let win = vec2(screen_width(), screen_height());
         let (s, range) = layout(v.size, v.scale, win, v.scroll);
         draw_rectangle(0.0, 0.0, win.x, win.y, Color::new(0.0, 0.0, 0.0, 0.78));

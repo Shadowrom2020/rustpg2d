@@ -7,6 +7,7 @@
 
 use gfx::prelude::*;
 
+use super::screens::Rule;
 use super::skin;
 
 use super::input::{self, Act};
@@ -292,11 +293,9 @@ impl Game {
             let can_open = !self.on_title()
                 && !self.runner.busy()
                 && matches!(self.fade, super::Fade::None)
-                && !self.ui.dialog_open()
-                && !self.inventory_open()
+                && !self.screen_says(Rule::KeepsKeys)
                 && self.game_over.is_none()
-                && !self.aiming()
-                && !self.travel_open();
+                && !self.aiming();
             if can_open && input::act_pressed(Act::Map) {
                 if self.menu_allowed("map") {
                     self.open_world_map();

@@ -195,7 +195,7 @@ CI runs them only on pull requests into `master` (once for a version, on `develo
 cargo build --workspace                      # also rebuilds rustpg-game for editor play-tests
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows
-cargo test --workspace                       # every test, the 225 play tests too: CI runs only 27 of those (scripts/ci/play-tests.txt)
+cargo test --workspace                       # every test, the 224 play tests too: CI runs only 27 of those (scripts/ci/play-tests.txt)
 ```
 
 - `example_project/` and the editor's starter asset library (`assets/starter_library/`)

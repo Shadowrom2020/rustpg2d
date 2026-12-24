@@ -33,8 +33,15 @@ pub async fn call(client: &Client, name: &str, args: serde_json::Value) -> Resul
     if let Some(o) = args.as_object() {
         p = p.with_arguments(o.clone());
     }
-    Ok(client.call_tool(p).await?)
+    let r = client.call_tool(p).await?;
+    if text(&r).contains("unknown field `") {
+        SAID_UNKNOWN.lock().unwrap().push(format!("{name}: {}", text(&r).lines().filter(|l| l.contains("unknown field `")).collect::<Vec<_>>().join(" | ")));
+    }
+    Ok(r)
 }
+
+/// The replies so far that named a field nobody reads: what these examples send has none, so each is a false alarm.
+pub static SAID_UNKNOWN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// [`call`] for a tool that changes nothing (a look, a check, a picture, a play-test from the
 /// start): asked again, a few seconds apart, for at most [`PATIENCE`], while the call itself

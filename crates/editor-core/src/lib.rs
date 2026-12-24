@@ -61,6 +61,7 @@ pub mod structdoc;
 pub mod testsetup;
 pub mod timeline;
 pub mod tours;
+pub mod unknownfields;
 pub mod visualedit;
 pub mod workspace;
 pub mod words;

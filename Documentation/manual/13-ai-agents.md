@@ -56,6 +56,11 @@ bats and a chest".
 - **Writes** validate first (ids, files, trigger events allowed for the owner), then apply, save
   the project, refresh the editor's suggestions and return what changed plus the project check's
   warnings. Each write is one undo step; `undo` / `redo` then `save` are tools too.
+- **Unknown fields are named** (since 0.45): a field nobody reads in what `upsert_def`, `edit_world_map`,
+  `place_entity`, `update_entity`, `add_zone`, `update_zone`, `set_triggers`, `add_trigger`, `set_map_settings`
+  or `set_project_config` is given is left out, and the reply says so with the name that may be meant:
+  *Warning: unknown field `max_stak` (did you mean `max_stack`?): nothing reads it, so it was left out*. The rest is
+  written. `problems` lists the ones standing in the project's files.
 - **Replies are bounded**: grids at most 80x50 tiles per call (ask for regions), listings paged by
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*

@@ -35,7 +35,9 @@ crates/editor-core/src/ the editor without its UI: workspace.rs (Workspace: proj
                         jobs), project_file.rs (projects are one file, <name>.rpgproject = the data.pack format: a working copy
                         in <data>/rustpg/work (`<RUSTPG_EDITOR_CONFIG>/work` in tests), packed again on a thread
                         when it changed, `.rpgwork` record, recovery, "(changed N)" copies; folders are converted on
-                        open unless RUSTPG_FOLDER_PROJECTS=1), files.rs (settings = <config>/editor.ron, recent, the bundled
+                        open unless RUSTPG_FOLDER_PROJECTS=1), playsaves.rs (where a project file's play-tests save:
+                        <data>/rustpg/games/<ProjectConfig::id>/saves, `<RUSTPG_EDITOR_CONFIG>/games` in tests; `settle` = the id
+                        found or made, a copy told from a moved file, old saves taken over; `Workspace::play_saves`), files.rs (settings = <config>/editor.ron, recent, the bundled
                         example of packaged R(ust)PG = packed into ~/rustpg/example_project.rpgproject), repo_mode.rs (repository
                         mode: started in a checkout, the editor works on example_project and the starter library), mcp/ (the agent server:
                         tools.rs = the catalogue, exec*.rs (exec_packs.rs = the `pack_*` tools), coverage.rs = each tool against the command registry (`TOOLS`, `NOT_FOR_AGENTS`; a test), play.rs, kit.rs = `kit_build` run on the agent thread, watcher.rs, server.rs), tests/every_command.rs (every command applied, saved, undone and saved: byte for byte)
@@ -707,8 +709,8 @@ scripts/art/kit/        the figure kit: the starter library's voxel people built
                         clips on rig/human.glb: Read, Sweep_<build>_<m|f>, Die_<build>_<m|f>[_front], Carry / Walk_carry,
                         Rest_spear / Walk_spear; `clips.py held` adds the last four to a Meshy figure's clip file), smooth.py (Blender: remesh,
                         smooth, decimate, the occlusion baked into vertex colours; build.py runs it in $KIT_JOBS processes with a
-                        cache by hash), look.py (close renders of kit files in Blender, for judging a look), build.py (--out DIR, --check; writes
-                        manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
+                        cache by hash), look.py (close renders of kit files in Blender, for judging a look), build.py (--out DIR, --check, --jobs N; ends with a report of
+                        its parts; writes manifest.json, compared by the test the_figure_kit_is_built_and_applied in crates/editor-core/tests/content.rs), apply.py PORT
                         (through an editor's agent server: files, model defs, items' wear, every item's model by items.py, race bodies, the
                         monsters' models; `--used-creatures --used-items` for the example, `--gear-only` = kit_build of the gear alone). After a change:
                         build, apply to the example (repository mode) and to the starter library (opened as a project),

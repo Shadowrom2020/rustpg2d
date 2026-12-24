@@ -1500,6 +1500,7 @@ mod tests {
         let mut cfg = ProjectConfig {
             name: "p".into(),
             engine_version: String::new(),
+            id: String::new(),
             format: 0,
             tile_size: 32,
             start_map: "village".into(),

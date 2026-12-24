@@ -123,7 +123,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
 **Project** = a folder: `project.ron` (`ProjectConfig`: the `engine_version` that wrote it, name,
 player, inventory size, magic, the SRD `rules`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `textures/`, `materials/`, `tilesets/` (pictures of converted tiles),
 `sounds/`, `scripts/*.rhai`, `lang/<code>.ron`, the editor's own `editor/meta.ron` (§5) and the
-ignored `saves/`. `Project::load` reads it
+ignored `saves/` (of a project kept as a folder; a project file's saves lie elsewhere, §5). `Project::load` reads it
 all into `Database` (`defs/database.rs`), one `Vec` per kind, referenced by string ids everywhere
 (`refactor.rs` knows every reference for renames and library exports: `refs_of_*`).
 
@@ -826,7 +826,7 @@ below the engine and hands its warnings over (`gfx::logging::listen`).
 everything said in the process is written there line by line; a line said over and over at 1, 10, 100… times; at 4 MB it says so and
 ends (what went wrong first tells most), but a panic is always written (`say::log_panics`, a hook before the one there was). The
 editor opens none: its lines are on the terminal, the Play tab's game in *Messages* (`studio/src/playmessages.rs`, places through
-`Workspace::said_place`). A `.rpgproject` leaves the log out (`pack::dir_files`). Answers are no messages and stay prints: `status`,
+`Workspace::said_place`). Answers are no messages and stay prints: `status`,
 `[autoplay]`, `[perf]`, scripts' `print`, a tool's usage.
 
 ### Frame
@@ -2641,7 +2641,16 @@ differs, a thread packs the copy into a temporary file and renames it over the p
 record notes the temporary file as `pending` before the rename (a rename keeps size and mtime), so
 an editor stopped between the two steps still recognises the file. A project file whose size or
 mtime changed behind the editor's back isn't overwritten: the work goes to
-`<name> (changed N).rpgproject`. Closing a project and quitting write it at once
+`<name> (changed N).rpgproject`. **Save games** are no part of it (0.45, `playsaves.rs`): `pack::project_files` leaves `saves/` out of
+the file and the fingerprint, and `ProjectFile::open` gives the project a folder of its own,
+`<data>/rustpg/games/<id>/saves` (`<RUSTPG_EDITOR_CONFIG>/games` in tests), which the engine is told
+by `project::set_saves_dir(root, …)` (a folder a project root, so several projects can be open in
+one process) and the runner by `--saves DIR`. The id is `ProjectConfig::id`, written into
+`project.ron` when the file is made or first opened, so a moved or renamed file finds its saves;
+the folder's `belongs-to.ron` names the file it was opened as, and a second file with the id while
+that one is still there is a copy: it gets a new id and starts without saves. A `saves/` found in the working copy
+(files of before 2026-12-24) is copied there, nothing overwritten (`quick (2)`), and then removed.
+Closing a project and quitting write it at once
 (`Workspace::finish_project_file`, also from eframe's `on_exit`). Project folders are converted on
 open (`<folder>.rpgproject` beside them), only once they load: a folder whose `project.ron` can't be
 read leaves nothing behind, and every message about a project's files names the file the creator
@@ -3814,11 +3823,11 @@ save's layout: before 1.0.0 or never), low for the others.
   `fighter`). Test `the_common_entity_is_small`.
 
 Not done of the change proposed: one list that clears every system for a new map or a new world. `enter_map_now`, `reset_world` (a new game) and
+`load_game` clear in their own order and not the same things, so one list would change what happens; only `Effects` has its `entering_map()`.
 
 Measured before and after (2026-12-24, `scripts/perf/measure.sh` on the example, debug builds, medians of three runs, another job running
 beside): the first frame 1948 and 1903 ms after the start, an idle frame 2.1 and 2.1 ms, a walking frame 2.2 and 2.0 ms, a frame of a fight 3.5 and
 3.3 ms, the map change's worst frame 40.8 and 37.0 ms: no change that stands out of the runs' spread.
-`load_game` clear in their own order and not the same things, so one list would change what happens; only `Effects` has its `entering_map()`.
 
 **A18. The look, language and keys are globals of a thread.**
 *What:* the crates have 71 thread-local values and many statics. Of the thread-local ones these belong to a game, not to a

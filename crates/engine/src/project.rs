@@ -20,6 +20,10 @@ pub struct ProjectConfig {
     /// one, or without it, was made before 0.45.0 and is refused.
     #[serde(default, serialize_with = "write_format")]
     pub format: u32,
+    /// What tells this project from every other, whatever its file is called and wherever it lies (made by the editor):
+    /// the folder its play-tests' save games are kept in is named after it. Empty in a project kept as a folder.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
     /// Always [`TILE_SIZE`].
     #[serde(default = "default_tile_size")]
     pub tile_size: u32,
@@ -434,6 +438,7 @@ impl ProjectConfig {
             name: name.to_string(),
             engine_version: ENGINE_VERSION.to_string(),
             format: PROJECT_FORMAT,
+            id: String::new(),
             tile_size: TILE_SIZE,
             start_map: "start".into(),
             start_spawn: "start".into(),
@@ -529,11 +534,18 @@ impl GameSfx {
     }
 }
 
-static SAVES_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// The projects whose save games lie elsewhere than in their folder: root -> folder.
+static SAVES_DIRS: std::sync::Mutex<std::collections::BTreeMap<PathBuf, PathBuf>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-/// Keeps save games in `dir` instead of the project folder (set once, at startup).
-pub fn set_saves_dir(dir: PathBuf) {
-    let _ = SAVES_DIR.set(dir);
+/// Keeps the save games of the project in `root` in `dir` instead of the project's folder: a released game's (its folder
+/// may be read-only), and those of a project file, whose folder is the editor's working copy.
+pub fn set_saves_dir(root: &Path, dir: PathBuf) {
+    SAVES_DIRS.lock().unwrap_or_else(|e| e.into_inner()).insert(root.to_path_buf(), dir);
+}
+
+/// Where the project in `root` keeps its save games: `<root>/saves`, unless [`set_saves_dir`] chose another folder.
+pub fn saves_dir_of(root: &Path) -> PathBuf {
+    SAVES_DIRS.lock().unwrap_or_else(|e| e.into_inner()).get(root).cloned().unwrap_or_else(|| root.join(crate::pack::SAVES))
 }
 
 pub struct Project {
@@ -777,9 +789,9 @@ impl Project {
     pub fn scripts_dir(&self) -> PathBuf {
         self.root.join("scripts")
     }
-    /// `<root>/saves`, unless [`set_saves_dir`] chose another folder (released games).
+    /// [`saves_dir_of`] this project.
     pub fn saves_dir(&self) -> PathBuf {
-        SAVES_DIR.get().cloned().unwrap_or_else(|| self.root.join("saves"))
+        saves_dir_of(&self.root)
     }
     pub fn map_path(&self, name: &str) -> PathBuf {
         self.maps_dir().join(format!("{name}.map"))

@@ -69,7 +69,9 @@ impl Shell {
         self.ws.finish_project_file();
         self.around_another(ws);
         self.ws.perf_memory("project_open");
-        self.ws.set_status(format!("Opened {}", said_path(path)));
+        let opened = format!("Opened {}", said_path(path));
+        let more = self.ws.project_file.as_ref().and_then(|pf| pf.on_open.clone());
+        self.ws.set_status(more.map_or(opened.clone(), |m| format!("{opened}. {m}")));
         Ok(())
     }
 

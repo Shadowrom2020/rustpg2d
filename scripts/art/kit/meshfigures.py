@@ -396,10 +396,42 @@ def build_one(out, bid, base=None):
     return st
 
 
+def own_temp(folder):
+    """A mesh process's temporary folder: its own under the build's, so no process writes a file (`kitlib.embedded`,
+    `kit_clips_file`) another is reading."""
+    import tempfile
+    tempfile.tempdir = os.path.join(folder, str(os.getpid()))
+    os.makedirs(tempfile.tempdir, exist_ok=True)
+
+
+def build_bodies(jobs, group, args):
+    """`build_one` for every body of `group` in `jobs` processes side by side, saying each as it comes. A body that fails ends the
+    build with its name; a process that was killed (out of memory) does too (multiprocessing's Pool would wait for it for ever)."""
+    import concurrent.futures
+    import multiprocessing
+    import tempfile
+    done, failed = {}, []
+    with tempfile.TemporaryDirectory() as tmp:
+        # spawned, not forked: a fork after numpy's threads ran can leave a child waiting on a lock forever
+        with concurrent.futures.ProcessPoolExecutor(jobs, multiprocessing.get_context("spawn"), own_temp, (tmp,)) as pool:
+            waiting = {pool.submit(build_one, *args(b)): b for b in group}
+            for f in concurrent.futures.as_completed(waiting):
+                try:
+                    done[waiting[f]] = f.result()
+                    print(f"  body {waiting[f]} done ({len(done)} of {len(group)})", flush=True)
+                except Exception as e:
+                    failed.append(f"{waiting[f]}: {type(e).__name__}: {e}")
+                except SystemExit as e:
+                    failed.append(f"{waiting[f]}: {e}")
+    if failed:
+        raise SystemExit(f"building {len(failed)} of {len(group)} mesh bodies failed:\n" + "\n".join(failed))
+    return [done[b] for b in group]
+
+
 def build_into(out, wanted=None):
     """Every step for every body (or `wanted`) into `out` (build.py's folder): returns the state (meshfigures.json's). The bodies first,
-    then their builds (each takes its body's clip rows); in `$KIT_MESH_JOBS` processes side by side (1 by default: numpy only, a few GB
-    each)."""
+    then their builds (each takes its body's clip rows); in `$KIT_MESH_JOBS` processes side by side (numpy only, a few GB each; `build.py`
+    sets 4)."""
     os.makedirs(f"{out}/models", exist_ok=True)
     wanted = list(wanted or B.BODIES)
     jobs = int(os.environ.get("KIT_MESH_JOBS", "1"))
@@ -411,10 +443,7 @@ def build_into(out, wanted=None):
         raise SystemExit(f"a build needs its body built with it: {', '.join(missing)}")
     for group, args in ((bases, lambda b: (out, b)), (builds, lambda b: (out, b, state[B.BODIES[b]["base"]]))):
         if jobs > 1 and len(group) > 1:
-            import multiprocessing
-            # spawned, not forked: a fork after numpy's threads ran can leave a child waiting on a lock forever
-            with multiprocessing.get_context("spawn").Pool(jobs) as pool:
-                done = pool.starmap(build_one, [args(b) for b in group], chunksize=1)
+            done = build_bodies(jobs, group, args)
         else:
             done = [build_one(*args(b)) for b in group]
         for st in done:

@@ -399,7 +399,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **So far (2026-12-24).** The complete test's findings are mended. Mended since (2026-12-24): nothing is left beside a file
   that couldn't be written (`sys::write`), the *Generate art* key's file is private from the start, *Keep* keeps every kind,
-  typing a save's name replaces the one offered, a packed game's window title, the title screen's events after a *Wait*, the
+  typing a save's name replaces the one offered, a packed game's window title,
+  the saves of play-tests kept outside the `.rpgproject` file (the maintainer's decision: a folder of the project's own in the user's data place, `playsaves.rs`), the title screen's events after a *Wait*, the
   manual on a member's temporary hit points. The maintainer's choices of 2026-12-24, mended the same day: *Warding Bond* ends as
   the SRD 5.2.1 says, *Polymorph* gives temporary hit points, the rogue's *Steady Aim*, *Fast Hands* and *Second-Story Work*
   are played out (and events ask for a feature: *Has feature*, `has_feature`), what the title screen can't play is skipped
@@ -411,11 +412,6 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   - Poison damage outside fights ignores a party member's resistances from buffs (`poison_damage`).
 
   *Choices for the maintainer:*
-  - The `.rpgproject` file packs the working copy's `saves/` (all but the log): the saves made in the Play tab go wherever the
-    file goes, and every one of them has the whole file written again. Leaving them out loses them when the file is moved,
-    renamed or opened on another computer (the working copy is found by the file's path) or replaced from outside. The ways:
-    leave them out and carry `saves/` over inside this computer's working copies; keep them as they are and leave them out only
-    of a copy made for others; keep it all.
   - The figure cards of the character workshop show no ids.
   - A scroll hint touches the scroll bar (seen; not checked again).
   - A scene's second line waits for the walk to end (seen; not checked again).
@@ -457,7 +453,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
-  kit's build system is done in this release.
+  kit's build system was done in this release (2026-12-24: a report at a build's end, `--jobs`, a failing worker ends the
+  build and is named, two holes in the manifest closed; a full build takes about 28 minutes).
 
   *Choices for the maintainer:*
   - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
@@ -526,6 +523,15 @@ filled in from that choice, and only then is it built.
     rebuild repeatable, what is rebuilt, one command with a report at its end, the runbook.
   - **With it:** the changes the review kept for a full build, the maker's note in the built models ("rustpg2d figure
     kit" becomes the present name), and whatever the cloth item needs built into the models and clips.
+  - **Kept for it by the review (2026-12-24),** since each changes built bytes or cache keys: the smoothing's cache key
+    with the file's name in it (`brute.glb` is a stale file today: its node is still named `troll`); one maker constant
+    in a module of its own, the rig's note changed with it; the cache keys' source lists taken from what a script
+    imports (`bodies.py`, `clips.py`, `creatures.py`, `face.py`, `figure.py` and numpy's version are missing from one or
+    both today); `kitlib`'s files written whole; Blender's version out of the smoothed files' own note.
+  - **To decide when it starts:** a cache for the mesh bodies (27 of the build's 28 minutes, no cache today; the risk is
+    a stale figure); building only the bodies named; Blender's and numpy's versions in the manifest; `build.py --check`
+    as a step of every release (the test never checks that the sources make the files); the orc-head and voxel-study
+    code and `bodystudy/` retired.
   - **After it:** the dry run says no asset differs, the kit's test passes, contact sheets of every figure before and
     after looked at, the example's list and the starter library's history written again.
 
@@ -567,6 +573,24 @@ filled in from that choice, and only then is it built.
   interiors and their walls still fit their outsides, doors and windows still sit in their walls, mounted signs and
   lamps still hang right; the walk through every map of the playthrough passes; frame and loading times before and
   after; the kept pictures blessed only after the maintainer has seen them.
+
+- [ ] Left from *A firm base* — `feature/firm-base-rest` (the maintainer, 2026-12-24: into this version, not the backlog)
+
+  **Goal.** The two things 0.45.0 decided but did not build.
+
+  **Design.**
+  - **The ground materials' pictures are decoded once, not at every start** (about 125 ms of the 1.9 s to the first
+    frame on the example, measured 2026-12-24): kept decoded beside the other pictures the game keeps between starts,
+    made again when a material's file changes. Done together with whatever loading work the buildings' new materials
+    bring (*Buildings revised* adds many).
+  - **The other ten tests of the coverage map** (`Documentation/dev/test-coverage.md` proposes twenty, ordered by how
+    much untested code each reaches; 0.45.0 writes the first ten): written, and the map made again
+    (`scripts/coverage/map.py`).
+
+  **Engine.** The materials' cache (`render/`, approved with this item); the tests change nothing.
+
+  **Verify.** Loading times before and after with `scripts/perf/measure.sh` on the example and the stress project, cold
+  and warm; the new tests pass and the coverage map names what they reach.
 
 ## 0.47.0 — Learning
 

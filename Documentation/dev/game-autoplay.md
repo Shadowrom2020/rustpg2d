@@ -12,6 +12,8 @@ adds what sessions verifying features use most, with the code that answers each 
   `spawners`, `shot`, `quit`. `status` prints player, creator, quests, shop, map, tile, hp,
   vars, inventory, flags; it starts with `dev=…` and `fps= frame_ms=avg/worst update_ms= draw_ms=
   astar=searches/nodes` (since the previous `status`; `RUSTPG_PERF=1` logs a `[perf]` line per second, with the systems' times). Load a crafted save with `press f9` from `<project>/saves/quick.ron`
+  (a project folder's; `--saves DIR` names another folder: the editor's play-tests of a `.rpgproject` get
+  `<data>/rustpg/games/<project id>/saves`, with a scratch `RUSTPG_EDITOR_CONFIG` `<that>/games/<project id>/saves`; `project_info` names it)
   (a minimal `WorldState` RON) to start in a specific situation; loading never fires *Map enter*
   triggers, so a crafted save starts quietly.
 - **Locks and the pointer's outline** (0.42): `hover X Y` on a thing, then `status`'s `outline=` says its colour

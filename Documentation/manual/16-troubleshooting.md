@@ -8,7 +8,8 @@ virtual machine, turn on 3D acceleration. See [Getting started](01-getting-start
 
 **A game stops, or does something strange, and nothing says why.**
 Its log does: `log.txt` beside its save games ([The player's guide](15-players-guide.md#when-something-goes-wrong-the-log)). While
-you make the game, *Messages* on the Play tab's bar lists the same lines, each with a link to its place.
+you make the game, *Messages* on the Play tab's bar lists the same lines, each with a link to its place;
+the log of a game in its *Own window* is beside the project's saves ([Play-testing](02-the-editor.md#play-testing)).
 
 **Windows says "Windows protected your PC" / macOS says "Apple could not verify…".**
 R(ust)PG and the games it exports aren't signed with a publisher certificate. Windows: *More info ›

@@ -806,15 +806,19 @@ in `kit.py`.
 ```sh
 python3 scripts/art/kit/build.py --out DIR            # everything: DIR/models/*.glb, DIR/kit.json
 python3 scripts/art/kit/build.py --out DIR hero kit_hair_bun_10   # only these
-python3 scripts/art/kit/build.py --check              # do the outputs still match manifest.json? (all smoothed again)
-python3 scripts/art/kit/build.py --out DIR --full     # everything smoothed again, nothing taken as it was
+python3 scripts/art/kit/build.py --check              # do the outputs still match manifest.json? (all smoothed and baked again)
+python3 scripts/art/kit/build.py --out DIR --full     # everything smoothed and baked again (fitted and Meshy files still come from the library)
+python3 scripts/art/kit/build.py --out DIR --jobs 8   # Blender processes and mesh bodies' processes side by side
 python3 scripts/art/kit/build.py --out DIR --voxel    # without the smoothing (quick tries)
 python3 scripts/art/kit/apply.py PORT [DIR]           # into the project open in an editor
 ```
 
 Needs `python3` with numpy and Blender (`blender` on the PATH, or `$BLENDER`; built with 5.x) for
 the smoothing, which runs in `$KIT_JOBS` Blender processes side by side (4 by default: at the
-kit's grain each takes a few GB). The same sources and the
+kit's grain each takes a few GB). Most of a full build's time is the mesh bodies (numpy only, `$KIT_MESH_JOBS` side by side, 4 by
+default). A build ends with a table of its parts (seconds, built, taken as they were) and the files that differ from the manifest; a
+failed one says in which part, and the same command with the same `DIR` takes the smoothed and baked models it made already (the
+mesh bodies are built again). A new module the build imports goes into `SOURCES` in `build.py` (it refuses to build otherwise). The same sources and the
 same Blender give the same bytes, so a build smooths only the models whose smoothing would come
 out differently: each smoothed file's line in `manifest.json` keeps `smoothed_from`, the hash of
 its voxel model, its mode, the plain head a piece is smoothed with, `smooth.py` and Blender's
@@ -901,6 +905,7 @@ python3 scripts/art/kit/sync.py                       # build everything, show t
 python3 scripts/art/kit/sync.py --built DIR           # the same with a folder build.py --out made
 python3 scripts/art/kit/sync.py sword wares_travel    # build only these (as build.py takes them)
 python3 scripts/art/kit/sync.py --built DIR --yes     # put the differences into both
+python3 scripts/art/kit/sync.py --jobs 8              # eight processes side by side while building (4 by default)
 ```
 
 It needs the editor built (`cargo build -p rustpg-editor`) and takes several minutes (a full build first, about half an hour). It applies the build with `apply.py` to copies of the two projects in

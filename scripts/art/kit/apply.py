@@ -606,7 +606,10 @@ def compact(ed, keep=None, written=()):
             facts["stored"] = got
         else:
             facts.pop("stored", None)
-    json.dump(manifest, open(path, "w"), indent=1, sort_keys=True)
+    # (written whole, beside and renamed: a run cut short leaves the manifest as it was)
+    with open(path + ".part", "w") as out:
+        json.dump(manifest, out, indent=1, sort_keys=True)
+    os.replace(path + ".part", path)
     print(f"{n} files stored tightly noted in manifest.json")
 
 

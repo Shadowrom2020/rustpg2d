@@ -52,6 +52,7 @@ library it says so once, and the Library tab shows its update before anything ch
 |---|---|---|---|
 | Editor settings, recent projects | `~/.config/rustpg` | `%APPDATA%\rustpg` | `~/Library/Application Support/rustpg` |
 | Asset library | `~/.local/share/rustpg/library` | `%LOCALAPPDATA%\rustpg\library` | `~/Library/Application Support/rustpg/library` |
+| The games saved while you play a project in the editor | `~/.local/share/rustpg/games/<project>/saves` | `%LOCALAPPDATA%\rustpg\games\<project>\saves` | `~/Library/Application Support/rustpg/games/<project>/saves` |
 | The installed starter asset library | `~/.local/share/rustpg/starter` | `%LOCALAPPDATA%\rustpg\starter` | `~/Library/Application Support/rustpg/starter` |
 | Your projects | wherever you create them | | |
 
@@ -98,11 +99,19 @@ You can also start the editor with a project file (or folder) as its argument.
 
 A project is a single file, `<name>.rpgproject`: copy it, mail it or back it up like any document.
 While it is open, the editor works on an unpacked copy of it (in `~/.local/share/rustpg/work`,
-on Windows `%APPDATA%\rustpg\work`, on macOS `~/Library/Application Support/rustpg/work`) and
+on Windows `%LOCALAPPDATA%\rustpg\work`, on macOS `~/Library/Application Support/rustpg/work`) and
 writes the project file again whenever something was saved there: within two seconds of a save,
 and before the project closes or the editor quits. The file is replaced in one step, so a crash
 never leaves half a file, and work saved shortly before a crash is recovered the next time the
 project opens.
+
+The games you save while playing the project in the editor are not in the file: they lie in a folder of the project's own
+(since 0.45; [Play-testing](02-the-editor.md#play-testing) says where), so a project you hand on holds none of them. The project
+finds them again after its file was moved or renamed. A copy of the file opened while the first one is still
+there is a project of its own: it starts without saves, and the first one keeps its own (so too with a file
+*(changed 1)*, below). On another computer
+a project starts without saves. Saves an earlier 0.45 kept in the file are moved into that folder when it is opened, and
+the status bar says so.
 
 A project folder is turned into a project file when you open it: the editor writes
 `<folder>.rpgproject` beside it and opens that. The folder itself is left as it was; delete it once

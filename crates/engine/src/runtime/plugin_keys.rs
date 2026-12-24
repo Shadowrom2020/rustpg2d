@@ -7,10 +7,23 @@ use super::input::{self, place};
 use super::screens::Keys;
 use super::Game;
 
+/// The enabled plugins as the game runs them (not saved).
+#[derive(Default)]
+pub(super) struct Plugins {
+    /// The enabled plugins (`status` `plugins=`) and the HUD elements they bring (not saved).
+    pub(super) ids: Vec<String>,
+    pub(super) hud: std::collections::BTreeMap<String, crate::script_ui::HudElement>,
+    /// The plugins' keys called while held last frame (by id: `plugins.rs`), each called once
+    /// more when let go.
+    pub(super) held: std::collections::BTreeSet<String>,
+    /// Calls of plugins' keys by id (`status` `plugin_keys=`).
+    pub(super) key_calls: std::collections::BTreeMap<String, u64>,
+}
+
 impl Game {
     /// Where the player is for plugins' keys ([`input::place`]).
     fn plugin_key_place(&self) -> u8 {
-        if self.on_title() || self.runner.busy() || !matches!(self.fade, super::Fade::None) || self.game_over.is_some() || self.screen_keys(Keys::None) {
+        if self.on_title() || self.events.runner.busy() || !matches!(self.map_change.fade, super::Fade::None) || self.game_over.is_some() || self.screen_keys(Keys::None) {
             place::NONE
         } else if self.screen_keys(Keys::Window) {
             place::WINDOW
@@ -32,7 +45,7 @@ impl Game {
             let call = if k.def.held {
                 let down = chord.is_some_and(|c| c.down());
                 // Held: every frame, and once when let go.
-                let was = if down { !self.plugin_held.insert(id.clone()) } else { self.plugin_held.remove(&id) };
+                let was = if down { !self.plugins.held.insert(id.clone()) } else { self.plugins.held.remove(&id) };
                 down || was
             } else {
                 chord.is_some_and(|c| c.pressed())
@@ -40,7 +53,7 @@ impl Game {
             if !call {
                 continue;
             }
-            *self.plugin_key_calls.entry(id).or_default() += 1;
+            *self.plugins.key_calls.entry(id).or_default() += 1;
             if !k.def.function.is_empty() {
                 self.run_now(&k.def.function);
             }
@@ -55,7 +68,7 @@ impl Game {
         self.script_event(&ctx);
         let actions = self.scripts.call(&mut self.world, function, None);
         if !actions.is_empty() {
-            self.runner.push(&actions, &ctx);
+            self.events.runner.push(&actions, &ctx);
         }
         self.take_window_request();
     }
@@ -76,8 +89,8 @@ impl Game {
                         input::Clash::Plugin(p) => format!("!{p}"),
                     })
                     .collect();
-                let held = if self.plugin_held.contains(&id) { "*" } else { "" };
-                format!("{id}:{}:{}{clashes}{held}", chord.map_or("-".to_string(), |c| c.label()), self.plugin_key_calls.get(&id).copied().unwrap_or(0))
+                let held = if self.plugins.held.contains(&id) { "*" } else { "" };
+                format!("{id}:{}:{}{clashes}{held}", chord.map_or("-".to_string(), |c| c.label()), self.plugins.key_calls.get(&id).copied().unwrap_or(0))
             })
             .collect();
         let at = match input::plugin_place() {

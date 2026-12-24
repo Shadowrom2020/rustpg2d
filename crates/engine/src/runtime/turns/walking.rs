@@ -290,9 +290,9 @@ impl Game {
                         }
                         let name = self.who_name(foe);
                         self.fight_log(format!("{name}: {}", crate::lang::tr_ui("opportunity attack")));
-                        self.opportunity = true;
+                        self.resolving.opportunity = true;
                         self.make_attack(foe, who, &spec);
-                        self.opportunity = false;
+                        self.resolving.opportunity = false;
                     }
                 }
             }

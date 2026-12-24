@@ -53,6 +53,8 @@ pub(super) struct Ai {
     walker: super::patrol::Walker,
 }
 
+super::entity::rare!(Ai);
+
 impl Ai {
     /// It neither shoots nor hurts by touch.
     pub fn harmless(&self) -> bool {
@@ -243,7 +245,7 @@ impl Game {
         let sight = if rules.as_ref().is_some_and(|r| r.blinded) { sight.min(1.0) } else { sight };
         let (charmed, frightened) = rules.as_ref().map_or((false, false), |r| (r.charmed, r.frightened));
         if self.game_over.is_some() {
-            self.loaded.entities[i].ai = Ai::default();
+            self.loaded.entities[i].ai = Default::default();
             return false;
         }
         let e = &self.loaded.entities[i];
@@ -253,11 +255,11 @@ impl Game {
             if self.walk_home(i, dt) {
                 return true;
             }
-            self.loaded.entities[i].ai = Ai::default();
+            self.loaded.entities[i].ai = Default::default();
             return false;
         }
         if leash > 0.0 && pos.distance(e.home) > leash * ts {
-            self.loaded.entities[i].ai = Ai { returning: true, ..Default::default() };
+            self.loaded.entities[i].ai = Ai { returning: true, ..Default::default() }.into();
             return self.walk_home(i, dt);
         }
 
@@ -306,7 +308,7 @@ impl Game {
         let to = target - pos;
         let dist = to.length();
         let hurt = frightened || (e.max_hp > 0 && flee_below > 0.0 && (self.hp_of(e) as f32) < flee_below * e.max_hp as f32);
-        let ranged = e.weapon.as_ref().and_then(|w| w.ranged.as_ref()).map(|r| r.range * ts);
+        let ranged = e.fighter.weapon.as_ref().and_then(|w| w.ranged.as_ref()).map(|r| r.range * ts);
         // Sent somewhere (*Rush to*): where that one is now.
         let rush = self.loaded.entities[i].ai.rush.map(|(to, left)| {
             let goal = self.loaded.entities.who(to).filter(|o| o.active).map(|o| o.body.pos);
@@ -354,7 +356,7 @@ impl Game {
         }
         let e = &mut self.loaded.entities[i];
         if e.ai.aggro <= 0.0 {
-            e.ai = Ai { walker: std::mem::take(&mut e.ai.walker), ..Default::default() };
+            e.ai = Ai { walker: std::mem::take(&mut e.ai.walker), ..Default::default() }.into();
             return false;
         }
         // Badly hurt: run away from the player (seen or remembered); group fighters run to an

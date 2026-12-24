@@ -1,5 +1,18 @@
 (
     version: 4,
+    saved_at: 1798103620,
+    place: (
+        map: "house",
+        pos: (208.0, 287.0),
+        facing: Down,
+    ),
+    clock: (
+        hour: 8.004113,
+        day: 0,
+        last_dawn: Some(0),
+        play_time: 1.755458405198624,
+        play_clock: 1.755458405198624,
+    ),
     hero: (
         hp: Some(11),
         inventory: (
@@ -53,55 +66,54 @@
             fed_before: false,
         ),
     ),
-    flags: [
-        "calendar_on",
-        "fixture_flag",
-    ],
-    vars: {
-        "fixture_var": 7,
-    },
-    entities: {},
-    fired: [],
-    current_map: "house",
-    player_pos: (208.0, 287.0),
-    player_facing: Down,
-    saved_at: 1798103620,
-    play_time: 1.755458405198624,
-    hour: 8.004113,
-    day: 0,
-    spawner_kills: {},
-    containers: {},
-    shops: {},
-    quests: {},
-    player_name: "Alex",
-    player_sex: Male,
-    player_race: "human",
-    languages: [
-        "common",
-    ],
-    dropped: {},
-    next_drop: 0,
-    play_clock: 1.755458405198624,
-    upkeep_day: Some(0),
-    next_furniture: 0,
-    abilities: (15, 14, 13, 10, 12, 8),
-    proficiencies: [
-        "athletics",
-        "perception",
-        "persuasion",
-        "thieves-tools",
-    ],
-    dressed: true,
-    last_dawn: Some(0),
-    lit_inside: {
-        "house": true,
-    },
-    inside_ways: {
-        "house": [
-            "village",
+    person: (
+        name: "Alex",
+        sex: Male,
+        race: "human",
+        languages: [
+            "common",
         ],
-    },
-    texts: {
-        "calendar_text": "Moonday, Spring 1",
-    },
+        abilities: (15, 14, 13, 10, 12, 8),
+        proficiencies: [
+            "athletics",
+            "perception",
+            "persuasion",
+            "thieves-tools",
+        ],
+        dressed: true,
+    ),
+    story: (
+        flags: [
+            "calendar_on",
+            "fixture_flag",
+        ],
+        vars: {
+            "fixture_var": 7,
+        },
+        texts: {
+            "calendar_text": "Moonday, Spring 1",
+        },
+        fired: [],
+        quests: {},
+    ),
+    travel: (
+        upkeep_day: Some(0),
+    ),
+    maps: (
+        entities: {},
+        containers: {},
+        shops: {},
+        dropped: {},
+        next_drop: 0,
+        spawner_kills: {},
+        next_furniture: 0,
+        lit_inside: {
+            "house": true,
+        },
+        inside_ways: {
+            "house": [
+                "village",
+            ],
+        },
+    ),
 )

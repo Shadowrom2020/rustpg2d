@@ -77,7 +77,7 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     // The story opens the world map (an Open world map action through the script function).
     game.world.give_item("rations-1-day", 2);
     game.world.give_item("waterskin", 2);
-    game.world.hour = 20.0;
+    game.world.clock.hour = 20.0;
     game.run_script("travel_test");
     assert!(until(&mut game, 60, |g| said(g, "travel").starts_with("{open")), "the travel screen opens: {}", game.status());
     assert!(said(&game, "travel").contains("at=village"), "{}", said(&game, "travel"));
@@ -104,25 +104,25 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     click(&mut game, harbour);
     let route = said(&game, "travel");
     assert!(route.contains("pick=harbour") && route.contains("route="), "{route}");
-    let (start_hour, rations) = (game.world.hour, game.world.item_count("rations-1-day"));
+    let (start_hour, rations) = (game.world.clock.hour, game.world.item_count("rations-1-day"));
     click(&mut game, harbour);
     assert!(said(&game, "journey").contains("to=harbour"), "{}", game.status());
 
     // Halfway: saved (F5 works on the travel screen).
-    assert!(until(&mut game, 400, |g| g.world.journey.as_ref().is_some_and(|j| j.progress() > 0.4)), "the journey goes on: {}", said(&game, "journey"));
+    assert!(until(&mut game, 400, |g| g.world.travel.journey.as_ref().is_some_and(|j| j.progress() > 0.4)), "the journey goes on: {}", said(&game, "journey"));
     game.save_game("mid").expect("saved during the journey");
     game.finish_writes();
     let text = std::fs::read_to_string(tmp.join("proj/saves/mid.ron")).unwrap();
     let saved = WorldState::from_ron(&text).expect("the save reads");
-    let j = saved.journey.as_ref().expect("the save holds the journey");
+    let j = saved.travel.journey.as_ref().expect("the save holds the journey");
     assert!(j.to == "harbour" && j.done > 0.0 && j.done < j.hours, "{j:?}");
 
     // Arrival: the harbour's map, the road's hours on the clock, a ration eaten at midnight.
-    assert!(until(&mut game, 600, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 600, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     assert_eq!(said(&game, "world_place"), format!("{WORLD}/harbour"));
-    let hours = (game.world.hour - start_hour).rem_euclid(24.0);
+    let hours = (game.world.clock.hour - start_hour).rem_euclid(24.0);
     // (The fade into the harbour's map adds a game minute or so.)
     assert!((hours - road).abs() < 0.1, "{hours} hours passed, the road takes {road}");
     assert!(start_hour + road >= 24.0 && game.world.item_count("rations-1-day") < rations, "a ration was eaten at midnight: {}", said(&game, "survival"));
@@ -130,8 +130,8 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
 
     // The save from halfway loads into the journey, which finishes by itself.
     game.load_game("mid").expect("the save loads");
-    assert!(until(&mut game, 400, |g| said(g, "travel").starts_with("{open") && g.world.journey.is_some()), "the journey is under way again: {}", game.status());
-    assert!(until(&mut game, 600, |g| g.world.journey.is_none()), "and ends");
+    assert!(until(&mut game, 400, |g| said(g, "travel").starts_with("{open") && g.world.travel.journey.is_some()), "the journey is under way again: {}", game.status());
+    assert!(until(&mut game, 600, |g| g.world.travel.journey.is_none()), "and ends");
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
 }
@@ -160,22 +160,22 @@ fn a_road_of_days_camps_each_night_with_a_long_rest() {
     // (Enough to eat and drink: a waterskin is half a day's water.)
     game.world.give_item("rations-1-day", 4);
     game.world.give_item("waterskin", 8);
-    game.world.hour = 9.0;
-    let (start, day) = (game.world.total_hours(), game.world.day);
+    game.world.clock.hour = 9.0;
+    let (start, day) = (game.world.total_hours(), game.world.clock.day);
     game.run_script("travel_test");
-    assert!(until(&mut game, 60, |g| g.world.journey.is_some()), "Travel to starts the journey: {}", game.status());
+    assert!(until(&mut game, 60, |g| g.world.travel.journey.is_some()), "Travel to starts the journey: {}", game.status());
     // (The long rests taken on the way, as they happen.)
     let rests = std::cell::RefCell::new(Vec::<f64>::new());
     let ended = until(&mut game, 800, |g| {
-        if let Some(t) = g.world.last_long_rest.filter(|t| *t > start && rests.borrow().last() != Some(t)) {
+        if let Some(t) = g.world.person.last_long_rest.filter(|t| *t > start && rests.borrow().last() != Some(t)) {
             rests.borrow_mut().push(t);
         }
-        g.world.journey.is_none()
+        g.world.travel.journey.is_none()
     });
     assert!(ended, "the journey ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
-    assert_eq!(game.world.day, day + 3, "three days on the clock");
+    assert_eq!(game.world.clock.day, day + 3, "three days on the clock");
     // Every night's camp a long rest, a day apart (the last one ends on arrival): none refused as too soon.
     let after: Vec<i64> = rests.borrow().iter().map(|t| (t - start).round() as i64).collect();
     assert_eq!(after, vec![24, 48, 72], "the camps' long rests, hours after leaving");

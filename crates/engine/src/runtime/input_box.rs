@@ -38,16 +38,16 @@ impl Game {
         };
         // Keys typed before the window opened don't count.
         while input::next_char().is_some() {}
-        self.input_box = Some(InputBox { ask, prompt: self.world.expand_text(prompt), var: var.to_string(), value });
+        self.windows.input = Some(InputBox { ask, prompt: self.world.expand_text(prompt), var: var.to_string(), value });
     }
 
     pub(super) fn input_open(&self) -> bool {
-        self.input_box.is_some()
+        self.windows.input.is_some()
     }
 
     /// The window's input; true while it is open (it pauses the game).
     pub(super) fn update_input_box(&mut self) -> bool {
-        let Some(b) = &mut self.input_box else { return false };
+        let Some(b) = &mut self.windows.input else { return false };
         match b.ask.clone() {
             Ask::Number { min, max, digits } => {
                 let max = max.max(min);
@@ -86,7 +86,7 @@ impl Game {
                     let v = b.value.parse::<i64>().unwrap_or(min).clamp(min, max);
                     let var = b.var.clone();
                     self.world.set_var(&var, v);
-                    self.input_box = None;
+                    self.windows.input = None;
                 }
             }
             Ask::Text { max_len } => {
@@ -101,8 +101,8 @@ impl Game {
                 // (E types an "e" here: only Enter confirms.)
                 if input::pressed(KeyCode::Enter) || input::pressed(KeyCode::KpEnter) {
                     let (var, v) = (b.var.clone(), b.value.trim().to_string());
-                    self.world.texts.insert(var, v);
-                    self.input_box = None;
+                    self.world.story.texts.insert(var, v);
+                    self.windows.input = None;
                 }
             }
         }
@@ -115,7 +115,7 @@ impl Game {
 
     /// The window.
     pub(super) fn draw_input_box(&self) {
-        let Some(b) = &self.input_box else { return };
+        let Some(b) = &self.windows.input else { return };
         let _font = role(Role::Dialog);
         let (sw, sh) = (screen_width(), screen_height());
         let lines = super::text::wrap(&b.prompt, 22.0, W - 48.0);
@@ -147,7 +147,7 @@ impl Game {
 
     /// For `status()`: `number:VAR=value` / `text:VAR="value"`, `-` when closed.
     pub(super) fn input_status(&self) -> String {
-        match &self.input_box {
+        match &self.windows.input {
             None => "-".into(),
             Some(b) => match b.ask {
                 Ask::Number { .. } => format!("number:{}={}", b.var, b.value),

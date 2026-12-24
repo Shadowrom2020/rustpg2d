@@ -3,15 +3,15 @@
 use super::*;
 
 pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
-    engine.register_fn("current_map", with!(ctx, |c| c.world.current_map.clone()));
+    engine.register_fn("current_map", with!(ctx, |c| c.world.place.map.clone()));
     engine.register_fn("set_home", with!(ctx, |c, m: &str, on: bool| {
         if on {
-            c.world.homes.insert(m.to_string());
+            c.world.maps.homes.insert(m.to_string());
         } else {
-            c.world.homes.remove(m);
+            c.world.maps.homes.remove(m);
         }
     }));
-    engine.register_fn("is_home", with!(ctx, |c, m: &str| c.world.homes.contains(m)));
+    engine.register_fn("is_home", with!(ctx, |c, m: &str| c.world.maps.homes.contains(m)));
     engine.register_fn("knocked_out", with!(ctx, |c, name: &str| c.world.was_knocked_out(name)));
     engine.register_fn("rush_to", with!(ctx, |c, t: &str, to: &str| c.actions.push(Action::RushTo { target: t.into(), to: to.into() })));
     engine.register_fn("teleport", with!(ctx, |c, map: &str, spawn: &str| c.actions.push(Action::Teleport {
@@ -25,7 +25,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("fall", with!(ctx, |c, feet: i64| c.actions.push(Action::Fall { feet: feet.clamp(0, 10_000) as u32 })));
     // Chasms (0.43): who lies at the bottom of one, where they are, climbing out.
     engine.register_fn("in_chasm", with!(ctx, |c, t: &str| match t {
-        "player" => c.world.in_chasm.is_some(),
+        "player" => c.world.place.in_chasm.is_some(),
         "" | "self" => c.owner.is_some_and(|u| c.chasm_bottom.iter().any(|n| n.0 == u)),
         name => c.chasm_bottom.iter().any(|n| n.1 == name),
     }));
@@ -45,8 +45,8 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Bestiary: how many characters of a definition the player has defeated.
     engine.register_fn("defeated_count", with!(ctx, |c, id: &str| c.world.defeated(id) as i64));
     // Corpses on the current map (`runtime/corpses.rs`): their uids, oldest first, and how many items one still holds.
-    engine.register_fn("corpses", with!(ctx, |c| c.world.corpses.get(&c.world.current_map).map_or(Array::new(), |v| v.iter().map(|k| Dynamic::from(k.uid as i64)).collect())));
-    engine.register_fn("loot_left", with!(ctx, |c, uid: i64| u32::try_from(uid).ok().and_then(|u| c.world.corpse_items(&c.world.current_map, u)).map_or(-1, |n| n as i64)));
+    engine.register_fn("corpses", with!(ctx, |c| c.world.maps.corpses.get(&c.world.place.map).map_or(Array::new(), |v| v.iter().map(|k| Dynamic::from(k.uid as i64)).collect())));
+    engine.register_fn("loot_left", with!(ctx, |c, uid: i64| u32::try_from(uid).ok().and_then(|u| c.world.corpse_items(&c.world.place.map, u)).map_or(-1, |n| n as i64)));
     engine.register_fn("patrol", with!(ctx, |c, t: &str| c.actions.push(Action::Patrol { target: t.into(), active: true, points: Vec::new() })));
     engine.register_fn("patrol", with!(ctx, |c, t: &str, pts: Array| {
         // [[x, y], [x, y], ...] in tile coordinates.

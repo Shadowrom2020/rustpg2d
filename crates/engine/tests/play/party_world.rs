@@ -54,7 +54,7 @@ fn room(tmp: &Scratch, dark: bool) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/worldroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"worldroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"worldroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -68,9 +68,9 @@ fn room(tmp: &Scratch, dark: bool) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "worldroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.abilities = Abilities([10; 6]);
+    game.world.person.abilities = Abilities([10; 6]);
     game.console_command(r#"join_party("milo")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "milo")), "Milo joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "milo")), "Milo joins: {}", game.status());
     frames(&mut game, 4);
     for _ in 0..6 {
         if field(&game, "dialog") != "true" {
@@ -219,7 +219,7 @@ fn a_member_walked_alone_uses_its_own_key_tools_and_poison() {
     let pos = game.lock_choice_pos("pick").expect("the pick row");
     click_at(&mut game, pos, MouseButton::Left);
     frames(&mut game, 5);
-    let roll = game.world.rolls.last().cloned().expect("a roll");
+    let roll = game.world.dice.rolls.last().cloned().expect("a roll");
     assert!(roll.label.to_lowercase().contains("milo") && roll.label.contains("Thieves"), "Milo rolls: {}", roll.label);
     // (DEX 17 and his proficiency, against the hero's DEX 10 without one.)
     assert!(roll.modifier >= 3, "his own modifier: {} ({})", roll.modifier, roll.label);
@@ -256,7 +256,7 @@ fn a_member_walked_alone_sees_by_its_own_torch_and_eyes() {
     let tmp = Scratch::new("party_world_dark");
     let mut game = room(&tmp, true);
     // The hero sees in the dark; Milo (a human) doesn't. Milo walks away from the hero.
-    game.world.hero_own.darkvision_ft = 60;
+    game.world.person.own.darkvision_ft = 60;
     click_tile(&mut game, 14, 3, MouseButton::Left);
     assert!(until(&mut game, 300, |g| milo_tile(g) == (14, 3)), "Milo walks off: {:?}", milo_tile(&game));
     frames(&mut game, 5);

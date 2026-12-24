@@ -96,12 +96,12 @@ impl Game {
                 // (A party member in its Wild Shape: the beast's attacks alone, nothing of the weapon in its hand.)
                 let shaped = self.member_shape(who).is_some();
                 let hand = self.who_index(who).filter(|_| !shaped);
-                let projectile = hand.and_then(|i| self.loaded.entities[i].weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
+                let projectile = hand.and_then(|i| self.loaded.entities[i].fighter.weapon.as_ref().and_then(|w| w.ranged.as_ref().map(|r| ShotLook::Picture(r.projectile.clone()))));
                 // (A party member's Improved Critical.)
                 let crit_on = self.who_traits(who).map_or(20, |t| t.crit_from);
                 // (A party member's weapon: STR in melee, DEX at range; two-handed or not.)
                 let classed = !shaped && who.npc().is_some_and(|uid| self.member_class(uid).is_some());
-                let finesse = hand.is_some_and(|i| self.loaded.entities[i].weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
+                let finesse = hand.is_some_and(|i| self.loaded.entities[i].fighter.weapon.as_ref().is_some_and(|w| w.has(crate::defs::WeaponProperty::Finesse)));
                 // (A thrown weapon flies as the icon of the weapon in its hand.)
                 let gear = hand.map(|i| self.gear_of(&self.loaded.entities[i]));
                 let weapon_icon = gear.and_then(|g| g.item(crate::defs::EquipSlot::Weapon)).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
@@ -235,7 +235,7 @@ impl Game {
         let t = self.hero_traits().unwrap_or_default();
         let ranged = w.ranged.is_some() || thrown;
         let unarmed = self.current_weapon().is_none() && !offhand;
-        let (str_m, dex_m) = (self.world.abilities.modifier(Ability::Str), self.world.abilities.modifier(Ability::Dex));
+        let (str_m, dex_m) = (self.world.person.abilities.modifier(Ability::Str), self.world.person.abilities.modifier(Ability::Dex));
         let ability = if w.has(P::Finesse) {
             if dex_m > str_m { Ability::Dex } else { Ability::Str }
         } else if w.ranged.is_some() {
@@ -243,7 +243,7 @@ impl Game {
         } else {
             Ability::Str
         };
-        let mut m = self.world.abilities.modifier(ability);
+        let mut m = self.world.person.abilities.modifier(ability);
         // Shillelagh: a melee weapon's new die, the spellcasting ability, magical hits.
         // (The right hand's weapon: the spell names one weapon.)
         let shillelagh = if ranged || unarmed || offhand { None } else { conditions::buffs(&self.world.hero.effects).find_map(|b| if let conditions::Buff::WeaponDie { dice } = b { Some(dice.clone()) } else { None }) };
@@ -295,7 +295,7 @@ impl Game {
             (None, _) => (0, 0),
         };
         // (Heavy, SRD 5.2.1: disadvantage without Strength 13 for a melee weapon, Dexterity 13 for a ranged one.)
-        let heavy = w.has(P::Heavy) && self.world.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
+        let heavy = w.has(P::Heavy) && self.world.person.abilities.score(if w.ranged.is_some() { Ability::Dex } else { Ability::Str }) < 13;
         // (Its mastery, when the hero's Weapon Mastery covers it; bare hands have none.)
         let mastery = if unarmed { None } else { self.world.hero.equipment.item(slot).and_then(|id| self.mastery_for(Who::HERO, id)) };
         let item_icon = self.world.hero.equipment.item(slot).and_then(|id| self.project.db.item(id)).map(|d| ShotLook::Picture(d.icon.clone()));
@@ -539,7 +539,7 @@ impl Game {
         odds.advantage |= conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Advantage { attacks: true, .. }));
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
-        odds.disadvantage |= self.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
+        odds.disadvantage |= self.resolving.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));
         // (Weapon mastery: its Vex on the target, a Sap on it; spent by this roll.)
         let (vex, sap) = self.mastery_odds(who, target);
         (odds.advantage, odds.disadvantage) = (odds.advantage || vex, odds.disadvantage || sap);
@@ -618,7 +618,7 @@ impl Game {
         // the attack waits for the clip's blow, a shot's for its arrival (`shown.rs`): the rules are decided now.
         if !spec.spell {
             if let Some(i) = self.who_index(who) {
-                self.loaded.entities[i].strike_melee = !spec.ranged;
+                self.loaded.entities[i].fighter.strike_melee = !spec.ranged;
             }
             self.start_fight_strike(who);
             self.shown.hold = self.blow_hold(who, target, spec);

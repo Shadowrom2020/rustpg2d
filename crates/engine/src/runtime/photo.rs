@@ -57,11 +57,11 @@ impl Game {
 
     pub(super) fn start_photo(&mut self) {
         let center = self.player().pos - vec2(0.0, 8.0);
-        self.photo = Photo { on: true, center, zoom: 1.0, hour: self.world.hour, last: std::mem::take(&mut self.photo.last), since: SAVED_LINE, ..Default::default() };
+        self.photo = Photo { on: true, center, zoom: 1.0, hour: self.world.clock.hour, last: std::mem::take(&mut self.photo.last), since: SAVED_LINE, ..Default::default() };
     }
 
     fn end_photo(&mut self) {
-        self.world.hour = self.photo.hour;
+        self.world.clock.hour = self.photo.hour;
         self.photo.on = false;
         self.photo.drag = None;
     }
@@ -114,7 +114,7 @@ impl Game {
             0.0
         };
         if step != 0.0 {
-            self.world.hour = (self.world.hour.floor() + step).rem_euclid(24.0);
+            self.world.clock.hour = (self.world.clock.hour.floor() + step).rem_euclid(24.0);
         }
         if input::act_pressed(Act::Confirm) || input::pressed(KeyCode::Space) {
             self.photo.take = true;
@@ -140,7 +140,7 @@ impl Game {
         // Into the Pictures folder, else (no permission, a sandbox) beside the save games; encoded
         // and written beside the frame (`writer.rs`), its place said when it is there.
         let dirs = std::iter::once(photos_dir(self)).chain(fallback_dir(self)).collect();
-        self.writer.send(super::writer::Job::Photo { name, dirs, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
+        self.saving.writer.send(super::writer::Job::Photo { name, dirs, w: shot.width as u32, h: shot.height as u32, bytes: shot.bytes });
         self.photo.since = 0.0;
         // (A click like a camera's shutter.)
         self.audio.play(&self.project.config.sfx.pickup);
@@ -153,7 +153,7 @@ impl Game {
         if flash > 0.0 {
             draw_rectangle(0.0, 0.0, sw, sh, Color::new(1.0, 1.0, 1.0, flash * 0.6));
         }
-        let hour = format!("{:02}:00", self.world.hour.floor() as u32 % 24);
+        let hour = format!("{:02}:00", self.world.clock.hour.floor() as u32 % 24);
         let lines = [
             format!("Photo mode   Arrows / drag: move   Wheel / + -: zoom {}x   [ ]: time {hour}   H: hide yourself   E / Space: take picture   Esc: back", crate::lang::number(self.photo.zoom, 1)),
             if self.photo.since < SAVED_LINE && !self.photo.last.is_empty() { format!("Photo: {}", self.photo.last) } else { String::new() },
@@ -174,7 +174,7 @@ impl Game {
             return format!("off{last}");
         }
         let c = self.photo.center / self.ts();
-        format!("on:{:.2}x:{:02}h{}@{:.0},{:.0}{last}", self.photo.zoom, self.world.hour.floor() as u32 % 24, if self.photo.hide_player { ":hidden" } else { "" }, c.x, c.y)
+        format!("on:{:.2}x:{:02}h{}@{:.0},{:.0}{last}", self.photo.zoom, self.world.clock.hour.floor() as u32 % 24, if self.photo.hide_player { ":hidden" } else { "" }, c.x, c.y)
     }
 }
 

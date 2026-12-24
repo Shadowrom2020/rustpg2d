@@ -51,7 +51,7 @@ impl Game {
                         carried || poisonous || (!kind.is_empty() && kind.contains(k.as_str()))
                     }
                     EntityKind::Prop => {
-                        let opened = self.world.containers.get(&map).and_then(|m| m.get(&e.uid));
+                        let opened = self.world.maps.containers.get(&map).and_then(|m| m.get(&e.uid));
                         match opened {
                             Some(inv) => inv.slots.iter().flatten().any(|s| self.item_sensed(&s.item, k)),
                             None => self.loaded.map.entity(e.uid).and_then(|p| self.project.db.container_of(p)).is_some_and(|c| c.items.iter().any(|s| self.item_sensed(&s.item, k))),

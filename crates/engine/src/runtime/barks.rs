@@ -128,13 +128,13 @@ impl Game {
             return false;
         }
         let key = who.uid();
-        let Some(raw) = pick_line(lines, self.last_barks.get(&key).map(String::as_str), rand::gen_range(0, 1000)).map(str::to_string) else { return false };
+        let Some(raw) = pick_line(lines, self.speaking.last_barks.get(&key).map(String::as_str), rand::gen_range(0, 1000)).map(str::to_string) else { return false };
         let text = self.world.expand_text(&raw);
         let b = Bark { seconds: bark_seconds(&text, seconds), text, t: 0.0 };
         if let Some(e) = self.loaded.entities.who_mut(who) {
             e.bark = Some(Box::new(b));
         }
-        self.last_barks.insert(key, raw);
+        self.speaking.last_barks.insert(key, raw);
         true
     }
 
@@ -153,7 +153,7 @@ impl Game {
     /// Whether the speech bubbles are drawn: not while the player has hidden the interface (H). A
     /// script or a cut-scene that hides it keeps them: the scene's people still speak.
     pub(super) fn barks_shown(&self) -> bool {
-        !(self.ui_hidden && self.ui_hidden_by_key) || self.cutscene_active()
+        !(self.hud.hidden && self.hud.hidden_by_key) || self.cutscene_active()
     }
 
     /// The speech bubbles (screen space, over the world; `cam` = the world's camera), each beside those already
@@ -171,7 +171,7 @@ impl Game {
         // Options › Accessibility: text size, high contrast (pure black on white, a thick rim).
         let (text, contrast) = (self.settings.text_scale(), super::ui::contrast());
         let screen = vec2(screen_width(), screen_height());
-        let mut taken: Vec<Rect> = self.hud_seen.borrow().clone();
+        let mut taken: Vec<Rect> = self.hud.seen.borrow().clone();
         let hud = taken.len();
         let mut bubbles = Vec::new();
         let mut put = |b: &Bark, feet: Vec2, height: f32, emote: bool| {
@@ -194,7 +194,7 @@ impl Game {
         }
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             if let Some(b) = &e.bark {
-                let h = if !e.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.appearance).1 };
+                let h = if !e.person.appearance.has_look() { 32.0 } else { self.character_frame_size(&e.person.appearance).1 };
                 put(b, e.body.pos, h, e.emote.is_some());
             }
         }

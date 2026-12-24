@@ -120,14 +120,14 @@ crates/engine/src/      library: everything shared by game and editor
                         XP_BY_CR, budget = own formula, pick within it, seed_of); combat.rs (pure rules of fights: FEET_PER_TILE, AttackSituation / odds, attack rolls, crit_dice,
                         Cover::of_lines, DeathSaves, step_cost); statblock.rs StatAttack + multiattack;
                         roll log); conditions.rs (Condition, ConditionSpec / ActiveCondition = WorldState.effects and
-                        RtEntity.effects, rules(); 0.27's status effects read through reprs; runtime/effects.rs, rest.rs =
+                        RtEntity.person.own_effects, rules(); 0.27's status effects read through reprs; runtime/effects.rs, rest.rs =
                         short / long rest, runtime/inspiration.rs = Heroic Inspiration: inspiration_frame, arm_inspiration,
                         WorldState::spend_inspiration / give_inspiration); damage.rs (DamageType, Defenses); rules.rs (rules.ron = the SRD's
                         texts of conditions, damage types, languages, alignments, abilities, skills + its race /
                         background ids; ATTRIBUTION / ATTRIBUTION_FILE, srd_content(db),
                         ProjectConfig.srd); statblock.rs (StatBlock = CharacterDef.stats / EntityInstance.stats; npcs.ron = the
                         SRD 5.2.1's 26 NPC templates: npc_template(id)); RulesSettings (ProjectConfig.rules: the new hero's scores, proficiencies, show
-                        checks). WorldState.abilities /
+                        checks). WorldState.person.abilities /
                         proficiencies / rolls + check() / roll_dice(); runtime/rolls.rs shows checks, the journal's
                         Rolls page, status rolls= abilities= prof= profs=
   rooms.rs              the rooms of an interior (0.41): Rooms::of = a flood fill over the wall pieces (is_wall: a
@@ -139,7 +139,7 @@ crates/engine/src/      library: everything shared by game and editor
                         (RaceDef.skills), size, SRD data (parent = subrace's race, merged(), ability_bonuses,
                         walk_ft, size_category, darkvision_ft, languages, resistances, traits, choices
                         (RaceChoice/ChoiceKind), colors); build_hero (creator picks -> scores, proficiencies,
-                        languages, resistances); runtime/races.rs applies them (WorldState.player_race)
+                        languages, resistances); runtime/races.rs applies them (WorldState.person.race)
   backgrounds.rs        BackgroundDef (defs/backgrounds.ron: proficiencies, language_choices, equipment, feature),
                         LANGUAGES / language_label (runtime key language:<id>)
   classes.rs            ClassDef (defs/classes.ron: hit die, saves, proficiencies, skill choices, equipment, levels 1-20
@@ -147,12 +147,12 @@ crates/engine/src/      library: everything shared by game and editor
                         Resource / Act (ActEffect, ActCost) / riders, FeatureChoice), HeroClass (class, subclass, picks: WorldState.class, CharacterDef.class + level,
                         Companion.class), ClassTraits::of (effects at a level); runtime/classes.rs (hit die, AC, speed,
                         training for checks, member_block = a classed party member's stat block, set_class of anyone of the party),
-                        runtime/levelup.rs (the level-up window over WorldState.levelups, a feat's rows: `level_rows`, `feat_options`, `feat_rows`; autoplay `levelup`)
+                        runtime/levelup.rs (the level-up window over WorldState.party.levelups, a feat's rows: `level_rows`, `feat_options`, `feat_rows`; autoplay `levelup`)
   feats.rs              FeatDef (defs/feats.ron, SRD 5.2.1: category, Prerequisite + `refusal(Candidate)`, AbilityIncrease, effects),
-                        TakenFeat (`feat:<id>` picks in HeroClass.picks, WorldState.feats), `raise` (scores), `add_traits` (into ClassTraits);
+                        TakenFeat (`feat:<id>` picks in HeroClass.picks, WorldState.person.feats), `raise` (scores), `add_traits` (into ClassTraits);
                         runtime/feats.rs (`give_feat`, the status field `feats=`)
   alignment.rs          Alignment (the nine + Unaligned; reads the variant or the SRD's words), Law, Morality,
-                        `matches` (the condition *Alignment is…*), `parse_test` (scripts' words); WorldState.alignment,
+                        `matches` (the condition *Alignment is…*), `parse_test` (scripts' words); WorldState.person.alignment,
                         StatBlock.alignment
   gods.rs               GodDef (defs/gods.ron: a project's own gods, a pantheon = the name they share), `in_order`;
                         runtime/faith.rs (*Set alignment* / *Set god*, `must_have_god`, autoplay `alignment` / `god`,
@@ -269,7 +269,7 @@ crates/engine/src/      library: everything shared by game and editor
                         PauseMenu (ProjectConfig.menu), MenuEntry (built-in + Custom = a script function),
                         ProjectConfig.credits; runtime/menu.rs builds its rows from them (empty = built in)
   pictures.rs           picture layers: Picture / PictureLook / PictureMove / PictureTargets, Easing, Blend
-                        (WorldState.pictures, saved); runtime/pictures.rs runs Show / Move / Erase picture
+                        (WorldState.on_screen.pictures, saved); runtime/pictures.rs runs Show / Move / Erase picture
                         and draws them above the map, below the HUD
   routes.rs             move routes: RouteStep (move, toward / away, turn, wait, jump, speed, anim, sound,
                         through, script; summary / parse); runtime/routes.rs runs them (Action::MoveRoute,
@@ -284,16 +284,16 @@ crates/engine/src/      library: everything shared by game and editor
                         first (update_screens), what lies over what (Layer, draw_screens), what each holds back
                         (Rule: screen_says; plugins' keys: screen_keys); a new screen is one entry; screens_tests.rs
                         pins the orders on a real game
-  runtime/input_box.rs  Input number / Input text: the window, its input, status input=; WorldState.texts = text
+  runtime/input_box.rs  Input number / Input text: the window, its input, status input=; WorldState.story.texts = text
                         variables ({name} placeholders, Cond::TextVar, get_text / set_text)
   timers.rs             timers: Timer (left, shown, function / event at the end), tick, clock
-                        (WorldState.timers, saved); runtime/timers.rs counts down (not in menus / dialogs),
+                        (WorldState.story.timers, saved); runtime/timers.rs counts down (not in menus / dialogs),
                         draws shown ones, queues their end; Cond::Timer
   screen_fx.rs          Tint screen / Fade out / Fade in: Overlay (a colour changing over seconds), ScreenFx
-                        (WorldState.screen, saved); runtime/juice.rs draws them (+ the unsaved flash)
-  script_ui.rs          script UI data: HudElement / HudKind (text, image, bar, minimap: runtime/worldmap.rs draw_minimap, drawn by runtime/parchment.rs) / Anchor (WorldState.hud, saved),
+                        (WorldState.on_screen.screen, saved); runtime/juice.rs draws them (+ the unsaved flash)
+  script_ui.rs          script UI data: HudElement / HudKind (text, image, bar, minimap: runtime/worldmap.rs draw_minimap, drawn by runtime/parchment.rs) / Anchor (WorldState.on_screen.hud, saved),
                         Source (a bar's value: variable, number, hp:NAME, max_hp:NAME), ScriptWindow /
-                        WindowRow / WindowRequest (WorldState.window_request, not saved); runtime/script_hud.rs
+                        WindowRow / WindowRequest (WorldState.asks.window, not saved); runtime/script_hud.rs
                         draws the HUD elements and the modal script window
   skin.rs               UI skins: SkinDef (defs/skins.ron: nine-slice pictures of texture frames, colours,
                         dialog colour names; every part optional), ProjectConfig.skin; runtime/skin.rs
@@ -302,21 +302,22 @@ crates/engine/src/      library: everything shared by game and editor
                         outline's colours (skin::Outline: usable, locked, foe; 0.42) and
                         scroll_bar; runtime/ui.rs Scrolls = the windows' long texts that scroll in their
                         box (Scrolls::text draws one, input once a frame; status desc_scroll=)
-  formation.rs          the party's formations (0.44): PartyFormation (WorldState.formation: the chosen id, two own
+  formation.rs          the party's formations (0.44): PartyFormation (WorldState.party.formation: the chosen id, two own
                         ones), the predefined slots per party size, validate (set_own_formation), filled / moved / own_default (the formation window's edits), turned / heading_of;
                         runtime/formation.rs walks them
   character.rs          CharacterState = what the hero (WorldState.hero) and a party member (Companion.sheet) have alike
                         (class, xp, level, slots, prepared, spent, conditions…); write_flat / read_flat keep its fields
                         among the outer struct's in a save
-  state.rs              WorldState = save game (flags, vars, inventory, quests, shops,
-                        player name/sex/look), Sex, expand_text() placeholders
+  state.rs              WorldState = save game, its functions (checks, money, dropped things…), Sex, expand_text() placeholders;
+  state/parts.rs        its parts: Place, Clock, HeroPerson, PartyState, Story, TravelState, MapsState, DiceLog, OnScreen (and
+                        Asks, SpeakerName: not saved)
   map/                  Map (painted ground, decorations, collision, objects), zones (spawn, portal,
                         trigger, spawner, encounter, transition), io.rs = map file format (postcard ground /
                         decor + RON `Meta`; versions 1 / 2 (tile maps) are refused)
   worldmaps.rs          world maps (0.38): WorldMapDef (defs/world_maps.ron: picture, size in points, Place = a map
                         and spawn at a point, known or not; Route = a line through Points between two places,
                         time in hours or days (walked_between: 8 h a day), terrain, Needs = flag / item / text),
-                        Journey and WorldPlace (WorldState.journey / world_place / known_places, saved);
+                        Journey and WorldPlace (WorldState.travel.journey / world_place / known_places, saved);
                         runtime/travel.rs = the travel screen on parchment (ZoneKind::WorldExit, Action::OpenWorldMap,
                         open_world_map / travel_to / know_place), journey_step (clock, meals at midnight, forced
                         march, a camp's long rest), status travel= journey= world_place= places=;
@@ -332,7 +333,7 @@ crates/engine/src/      library: everything shared by game and editor
                         (the tables of a journey: the route's or terrain's, the vehicle's beside or instead)
   vehicles.rs           mounts and vehicles (0.38): VehicleDef (defs/vehicles.ron: kind, speed, seats, load, price,
                         picture, own Encounters with TableUse, Upkeep), Passage (fare per hour of a route),
-                        OwnedVehicle (WorldState.vehicles, where each waits), JourneyVehicle (Journey.vehicle);
+                        OwnedVehicle (WorldState.travel.vehicles, where each waits), JourneyVehicle (Journey.vehicle);
                         runtime/vehicles.rs = the ways to a place (Way: foot, owned, passage; ways_there, pay_way),
                         vehicles given / bought / taken, upkeep at midnight (update_upkeep), status vehicles=
                         upkeep=; crates/engine/tests/play/vehicles.rs plays the example's horse, boat and ship,
@@ -463,9 +464,14 @@ crates/engine/src/      library: everything shared by game and editor
                         levels.rs (experience, classes, feats)
   script_refs.rs        ids inside scripts: string arguments of API calls (API_IDS), used for
                         renames (rename_in_script) and the editor's script check
-  runtime/              Game: mod.rs (the struct, `new`, the frame's order: `frame`, `step`, `update`), and its jobs beside it:
+  runtime/              Game: mod.rs (the struct, `new`, the frame's order: `frame`, `step`, `update`), and its jobs beside it. What
+                        a system keeps between frames is one struct in its file, a field of Game: firing.rs Events, entermap.rs
+                        MapChange, saves.rs Saving, spells.rs Resolving, turns/ Turns, companions.rs Party, screens.rs Windows, drawing.rs
+                        FrameView and Painters, hud_buttons.rs Hud, fx.rs Effects, furniture.rs InUse, gather.rs Gathering, locks.rs Locks,
+                        spawner.rs Spawning, portraits.rs Speaking, waiting.rs OtherMaps, quests.rs QuestWatch, races.rs RaceCache, look.rs
+                        Languages, hooks.rs Hooks, plugin_keys.rs Plugins, item_use.rs ItemUse, party_builder.rs YourParty; the jobs:
                         runtime/who.rs (`Entities`: the map's list with the hero's entity in it; `Who` = a runtime uid, the hero's `HERO_UID`; `player`, `body`, `who_named`),
-                        runtime/entity.rs (`Body`, `RtEntity`, `Loaded`: made (`new_rt_entity`, `build_placed`), found by name, moved (`update_entities`), kept (`persist`)),
+                        runtime/entity.rs (`Body`, `RtEntity` with its `Rare` parts, `Loaded`: made (`new_rt_entity`, `build_placed`), found by name, moved (`update_entities`), kept (`persist`)),
                         runtime/entermap.rs (`Arrival`, `Fade`, `take_map`, `enter_map`, `transition`, `finish_transition`),
                         runtime/collide.rs (`Mover`, `tile_solid`, `rebuild_occupancy`, `rect_blocked_by`, `free_spot`, `try_move`),
                         runtime/firing.rs (`Source`, `zones_at`, `collect`, `fire`, `check_clock`; *Try it*: `raise`, `raise_one`, `add_stand_in`),
@@ -477,21 +483,21 @@ crates/engine/src/      library: everything shared by game and editor
                         then status.rs (`Game::status`: the status line written a field a line), writer.rs (save games, thumbnails and photos encoded and written by one thread, in order; `Game::finish_writes`), mapread.rs (the next map read and its `ground::TileGrids` made on a thread while the screen fades out), minipre.rs (the minimap's signs and ground masks of the map about to be shown made on a thread: `start`, `make`), arrival.rs (what a map's first frame would make, made before it: `Game::prepare_view` as a map is entered, `prepare_arrival` a step a frame of a change's fade-out, `draw_ahead`; `ground_ready` / `models_ready` for tests), loadsign.rs (the sign on a long map change's black: the map's title and a moving mark, `ProjectConfig::loading_sign`, `RUSTPG_ARRIVAL_HOLD` / `Game::hold_arrival`, `loading_sign=`), charwin (the tabbed character window:
                         Character = inventory_ui, Sheet (SRD character sheet) / Spells = skills; C/I, K, L, Tab), cutscene (Play
                         cutscene: HUD off, bars, walk_to / approach / place), combat (HP, damage outside fights, defeat, HUD), bodies (falling
-                        and lying: the model's `die` clip played once and held, RtEntity.fall / Game.player_fall, a defeated body
+                        and lying: the model's `die` clip played once and held, RtEntity.lying, a defeated body
                         fading after it, the fight's and the game over's wait; status bodies=); `outline(colour)` after a
                         thing's set_anchor outlines it (0.42: its meshes, card or figure drawn again into a mask of up to
                         three colours, Kind::Outline / OutlineCard, after the scene; `draw_outline` lays the line round the
                         mask's shapes on the screen with the EDGE_SHADER, after the light; the editor's selection too), corpses (a defeated character's corpse:
-                        Game::leave_corpse from defeat_how, its loot in WorldState.containers under its own uid, WorldState.corpses;
+                        Game::leave_corpse from defeat_how, its loot in WorldState.maps.containers under its own uid, WorldState.maps.corpses;
                         decay by the clock and on leaving the map, left-behind loot's DroppedItem.loot_at; the *Looted*
                         trigger; status corpses= / ground_loot=), dead_members (a party member who died, 0.44:
-                        Game::member_dies keeps it in WorldState.dead and leaves its body as a corpse (Corpse.member); the body item
+                        Game::member_dies keeps it in WorldState.party.dead and leaves its body as a corpse (Corpse.member); the body item
                         `body:KEY` made by sync_body_defs, taken out (bodies_taken), laid down (lay_body); revive_spell / raise_member,
-                        the play-minute limit (WorldState.play_clock); status dead=), party_builder (0.44: the step *Your party* after the
+                        the play-minute limit (WorldState.clock.play_clock); status dead=), party_builder (0.44: the step *Your party* after the
                         creator, ProjectConfig.party_building: Builder with the cards and picks, the nested creator for a member
                         (Creator.for_member, creator_member_def), update_party_start joins the picks once the map is in; status creator=,
-                        autoplay `builder`), waiting (0.44: WorldState.waiting = characters waiting away from their placement
-                        (wait_at, a member the player made who left: own_member_waits), WorldState.own_members = members made in
+                        autoplay `builder`), waiting (0.44: WorldState.party.waiting = characters waiting away from their placement
+                        (wait_at, a member the player made who left: own_member_waits), WorldState.party.own_members = members made in
                         play (the map `@own`, their definitions synced into the db), join_anywhere / join_placed for `join_party`
                         from any map, ask_rejoin, the hooks party_join / party_leave / waiting_talk; status waiting=), turns/ (SRD
                         turn-based fights: turns/mod.rs = Game.fight = Combat (not saved), whose turn (begin_turn, next_turn, update_turns);
@@ -507,7 +513,7 @@ crates/engine/src/      library: everything shared by game and editor
                         Knock, force, leave), `use_locked` = E / a click on a locked thing; LockNote = the popup over it; status
                         lock_menu= / lock_note=, autoplay `lock`),
                         shown (what is seen and heard of a fight's attack waits for the attacker's blow: Hold while turns::make_attack runs, the Show queue, held figures standing, shown_hp for the HUD and the turn order, status shown=),
-                        inventory_ui (the one inventory window, opened for the hero, a party member or a container: what it does) / inventory_draw (its layout and look), hud_buttons (the corner's buttons), shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, B / pad LB: stay, follow, gear), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.companions, the player plays every member's turns in fights, Link.ai only for summons and autoplay's test word `turn ai`), walking (walking one party member alone outside fights, 0.44: Game.walking = Walking::Party / Alone(Who), not saved; walked_body / walked_tile / walked_mover drive update_player, mouse.rs and the camera; member_takes / member_loots / member_drop, row_walk from healing.rs's party_rows (the hero's row first); status walking=, autoplay select / partyrow), item_use (using an item, the same for the hero and a member, 0.45: Game.actor() = who acts (fight: acting, else the walked member, else the hero); use_item(who, item) = wands, scrolls, poisons, keys, seeds, furniture, whom to heal, use_item_on(item, by, target) = its magic and on-use triggers with ActionCtx.subject, fight_use = what it costs in a fight; say_unpacked (a pack's one message); status actor=, memberbags=), speaker (whoever speaks, 0.44: event_subject = the subject of a GameEvent from Game.actor(), speaker_of builds an events::speaker::Speaker (the member's place in WorldState.companions and what is worked out with the definitions; the rest is read on its sheet), member_cond, check_by_subject, enter_subject sets WorldState.speaker ({speaker}) and the scripts' speaker(), answerer = the name the dialog box shows before a member's answers; status dialog_by=), hitpoints (hit points in one place each, 0.45: the hero's and a member's on the sheet, everyone else's on RtEntity::own_hp; who_hp / hp_of / set_hp / gain_hp; hit dice by Who: hit_dice_pool / _left, spend_hit_die; long_rest_of), formation (the party walking in formation, 0.44: FormationRt = the leader's heading and trail, the order, the hero following a member who leads as a member follows the hero (`follow`, walk_to_tile in patrol.rs); follow_goal = a slot or the trail in narrow places, place_party on arrival; status formation=, the key Next formation), formwin (the formation window, 0.44: FormWin, the formation buttons with their dots, the grid of portraits where the own formations are dragged (formation::moved), Reset; the key Formation window, the orders menu's Formation...; status formwin=, autoplay formwin), lights (light sources,
+                        inventory_ui (the one inventory window, opened for the hero, a party member or a container: what it does) / inventory_draw (its layout and look), hud_buttons (the corner's buttons), shop_ui, crafting_ui (Open crafting window; quality steps roll a check), achievements (checks, toasts), minigame (fishing; locks are DEX checks in locks.rs), furniture (sitting, sleeping: PropDef.use_spot), gather (gathering props with a tool, regrowing prop states), farm (farm plots: planting seeds, crops growing, harvest), activities (characters seen fishing / hammering / reading at their spot), crafting_ui also checks RecipeDef.station_state against the station prop (cooking fires), orders (companion orders menu, B / pad LB: stay, follow, gear), npc_use (characters use the items they carry: potions when critical, cures, buffs; companion ammo), healing ("heal whom?" choice for heal spells / items with ItemDef.use_on, companions' HUD rows, Action::HealCharacter), journal, creator, patrol (routes; walk_to_tile = A* walking shared with schedule = daily routines, stops on other maps = visitors, furniture), companions (follow, carried across maps via WorldState.party.members, the player plays every member's turns in fights, Link.ai only for summons and autoplay's test word `turn ai`), walking (walking one party member alone outside fights, 0.44: Game.walking = Walking::Party / Alone(Who), not saved; walked_body / walked_tile / walked_mover drive update_player, mouse.rs and the camera; member_takes / member_loots / member_drop, row_walk from healing.rs's party_rows (the hero's row first); status walking=, autoplay select / partyrow), item_use (using an item, the same for the hero and a member, 0.45: Game.actor() = who acts (fight: acting, else the walked member, else the hero); use_item(who, item) = wands, scrolls, poisons, keys, seeds, furniture, whom to heal, use_item_on(item, by, target) = its magic and on-use triggers with ActionCtx.subject, fight_use = what it costs in a fight; say_unpacked (a pack's one message); status actor=, memberbags=), speaker (whoever speaks, 0.44: event_subject = the subject of a GameEvent from Game.actor(), speaker_of builds an events::speaker::Speaker (the member's place in WorldState.party.members and what is worked out with the definitions; the rest is read on its sheet), member_cond, check_by_subject, enter_subject sets WorldState.speaking.name ({speaker}) and the scripts' speaker(), answerer = the name the dialog box shows before a member's answers; status dialog_by=), hitpoints (hit points in one place each, 0.45: the hero's and a member's on the sheet, everyone else's on RtEntity::own_hp; who_hp / hp_of / set_hp / gain_hp; hit dice by Who: hit_dice_pool / _left, spend_hit_die; long_rest_of), formation (the party walking in formation, 0.44: FormationRt = the leader's heading and trail, the order, the hero following a member who leads as a member follows the hero (`follow`, walk_to_tile in patrol.rs); follow_goal = a slot or the trail in narrow places, place_party on arrival; status formation=, the key Next formation), formwin (the formation window, 0.44: FormWin, the formation buttons with their dots, the grid of portraits where the own formations are dragged (formation::moved), Reset; the key Formation window, the orders menu's Formation...; status formwin=, autoplay formwin), lights (light sources,
                         clock), skills (skill bonuses, spells, aiming, K screen), fx (Fly /
                         Effect actions: sprite sheets' frames flying and played once, scripted), menu (title/pause/options),
                         worldmap (M map screen, fog of war; the minimap hidden by its HUD element's hide_flag, the Minimap plugin's key N), parchment (the map screen's and the minimap's
@@ -530,8 +536,8 @@ crates/engine/src/      library: everything shared by game and editor
                         Training.help from companions, group checks, contests via WorldState; status senses=),
                         actionbar (the action bar outside fights: BarEntry lists, Make camp;
                         the quick bar is gone; status bar=), objects (props as SRD objects: PropDef.object,
-                        breaking by the swing, forcing in locks.rs, RtEntity.obj_hp; status objects=), traps
-                        (srd/traps.rs TrapSpec on ZoneKind::Trap / PropDef.trap, WorldState.traps by map/uid: noticing
+                        breaking by the swing, forcing in locks.rs, RtEntity.prop.obj_hp; status objects=), traps
+                        (srd/traps.rs TrapSpec on ZoneKind::Trap / PropDef.trap, WorldState.maps.traps by map/uid: noticing
                         once a second, Search, E disarms, springing with TrapSpec::at_level (SRD 5.2.1 tables by the hero's
                         level), Reset::Again counted in TrapState.sprung; status traps=), poisons (srd/poisons.rs
                         PoisonDef on ItemDef.poison: coating the weapon or ammunition as a Bonus Action in fights

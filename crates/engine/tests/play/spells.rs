@@ -35,7 +35,7 @@ fn room(tmp: &Scratch, class: &str, spells: &[&str]) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/spellroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"spellroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -56,11 +56,11 @@ fn room(tmp: &Scratch, class: &str, spells: &[&str]) -> Game {
     game.world.hero.level = 5;
     // (INT and CHA 20: a spell save DC of 16, which a foe's WIS 1 never meets; CON 30 keeps
     // concentration through the foes' bites.)
-    game.world.abilities = Abilities([16, 12, 30, 20, 10, 20]);
+    game.world.person.abilities = Abilities([16, 12, 30, 20, 10, 20]);
     game.world.hero.slots_spent = [0; 9];
     game.world.hero.spells = spells.iter().map(|s| s.to_string()).collect();
     game.world.hero.prepared = spells.iter().map(|s| s.to_string()).collect();
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     // (A focus for the spells with a material component.)
     game.console_command(r#"give_item("component-pouch", 1)"#);

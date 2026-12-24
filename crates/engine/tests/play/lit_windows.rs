@@ -19,7 +19,7 @@ fn save_at(root: &Path, name: &str, map: &str, feet: (i32, i32)) {
     let fired: Vec<String> = (0..32).map(|i| format!("\"village/map/{i}\"")).collect();
     let fired = fired.join(", ");
     let state = format!(
-        "(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [{fired}], current_map: \"{map}\", player_pos: ({}.0, {}.0), player_facing: Down, hour: 22.0)",
+        "(version: 4, place: (map: \"{map}\", pos: ({}.0, {}.0), facing: Down), clock: (hour: 22.0), story: (fired: [{fired}]))",
         feet.0, feet.1
     );
     std::fs::write(root.join("saves").join(format!("{name}.ron")), state).unwrap();

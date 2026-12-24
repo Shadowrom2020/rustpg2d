@@ -191,9 +191,9 @@ impl PlayView {
     /// Sets or clears a flag of the running game (what the State panel's boxes do).
     pub fn set_flag(&mut self, flag: &str, on: bool) {
         if on {
-            self.game.world.flags.insert(flag.to_string());
+            self.game.world.story.flags.insert(flag.to_string());
         } else {
-            self.game.world.flags.remove(flag);
+            self.game.world.story.flags.remove(flag);
         }
     }
 
@@ -209,7 +209,7 @@ impl PlayView {
 
     /// Sets a variable of the running game.
     pub fn set_var(&mut self, name: &str, value: i64) {
-        self.game.world.vars.insert(name.to_string(), value);
+        self.game.world.story.vars.insert(name.to_string(), value);
     }
 
     /// The panel: its bar, the State panel when it is on, the game in the rest.
@@ -634,36 +634,36 @@ impl StatePanel {
         let add = &mut self.add;
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.horizontal(|ui| {
-                ui.label(format!("On {}", world.current_map));
+                ui.label(format!("On {}", world.place.map));
                 ui.separator();
                 ui.label("Day");
-                ui.add(egui::DragValue::new(&mut world.day)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Day"));
+                ui.add(egui::DragValue::new(&mut world.clock.day)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Day"));
                 ui.label("Hour");
-                ui.add(egui::DragValue::new(&mut world.hour).range(0.0..=23.99).speed(0.05).fixed_decimals(1)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Hour"));
+                ui.add(egui::DragValue::new(&mut world.clock.hour).range(0.0..=23.99).speed(0.05).fixed_decimals(1)).widget_info(|| egui::WidgetInfo::labeled(egui::Role::SpinButton, true, "Hour"));
             });
-            egui::CollapsingHeader::new(format!("Flags ({})", world.flags.len())).default_open(true).show(ui, |ui| {
+            egui::CollapsingHeader::new(format!("Flags ({})", world.story.flags.len())).default_open(true).show(ui, |ui| {
                 let mut off = None;
-                for flag in world.flags.iter().filter(|n| fits(n)) {
+                for flag in world.story.flags.iter().filter(|n| fits(n)) {
                     let mut on = true;
                     if ui.checkbox(&mut on, flag.as_str()).on_hover_text("Untick to clear it").changed() {
                         off = Some(flag.clone());
                     }
                 }
                 if let Some(flag) = off {
-                    world.flags.remove(&flag);
+                    world.story.flags.remove(&flag);
                 }
                 ui.horizontal(|ui| {
                     let r = ui.add(egui::TextEdit::singleline(&mut add[0]).hint_text("a flag to set").desired_width(150.0));
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A flag to set"));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button("Set").clicked() || enter) && !add[0].trim().is_empty() {
-                        world.flags.insert(add[0].trim().to_string());
+                        world.story.flags.insert(add[0].trim().to_string());
                         add[0].clear();
                     }
                 });
             });
-            egui::CollapsingHeader::new(format!("Variables ({})", world.vars.len())).default_open(true).show(ui, |ui| {
-                for (name, value) in world.vars.iter_mut().filter(|(n, _)| fits(n)) {
+            egui::CollapsingHeader::new(format!("Variables ({})", world.story.vars.len())).default_open(true).show(ui, |ui| {
+                for (name, value) in world.story.vars.iter_mut().filter(|(n, _)| fits(n)) {
                     ui.horizontal(|ui| {
                         let by = ui.label(name.as_str()).id;
                         ui.add(egui::DragValue::new(value)).labelled_by(by);
@@ -674,14 +674,14 @@ impl StatePanel {
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "A variable to add"));
                     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
                     if (ui.button("Add").clicked() || enter) && !add[1].trim().is_empty() {
-                        world.vars.entry(add[1].trim().to_string()).or_insert(0);
+                        world.story.vars.entry(add[1].trim().to_string()).or_insert(0);
                         add[1].clear();
                     }
                 });
             });
-            egui::CollapsingHeader::new(format!("Quests ({})", world.quests.len())).default_open(true).show(ui, |ui| {
+            egui::CollapsingHeader::new(format!("Quests ({})", world.story.quests.len())).default_open(true).show(ui, |ui| {
                 use rustpg_engine::quest::QuestStatus;
-                for (id, q) in world.quests.iter_mut().filter(|(n, _)| fits(n)) {
+                for (id, q) in world.story.quests.iter_mut().filter(|(n, _)| fits(n)) {
                     ui.horizontal(|ui| {
                         let by = ui.label(id.as_str()).id;
                         ui.add(egui::DragValue::new(&mut q.stage).prefix("stage ")).labelled_by(by);
@@ -692,15 +692,15 @@ impl StatePanel {
                         }
                     });
                 }
-                if world.quests.is_empty() {
+                if world.story.quests.is_empty() {
                     ui.weak("None started.");
                 }
             });
-            egui::CollapsingHeader::new(format!("Party ({})", world.companions.len())).default_open(true).show(ui, |ui| {
-                for c in &world.companions {
+            egui::CollapsingHeader::new(format!("Party ({})", world.party.members.len())).default_open(true).show(ui, |ui| {
+                for c in &world.party.members {
                     ui.label(format!("{}{}{}", if c.name.is_empty() { format!("#{}", c.uid) } else { c.name.clone() }, c.sheet.hp.map_or(String::new(), |hp| format!(" · {hp} hit points")), if c.down.is_some() { " · down" } else { "" }));
                 }
-                if world.companions.is_empty() {
+                if world.party.members.is_empty() {
                     ui.weak("The hero is alone.");
                 }
             });
@@ -919,10 +919,10 @@ mod ui_tests {
             setup: String,
             asks: Vec<PlayAsk>,
         }
-        let mut world = WorldState { current_map: "village".into(), ..Default::default() };
-        world.flags.insert("met_elder".into());
-        world.vars.insert("gold_found".into(), 3);
-        world.quests.insert("lost_ring".into(), rustpg_engine::quest::QuestProgress { stage: 1, ..Default::default() });
+        let mut world = WorldState { place: rustpg_engine::state::Place { map: "village".into(), ..Default::default() }, ..Default::default() };
+        world.story.flags.insert("met_elder".into());
+        world.story.vars.insert("gold_found".into(), 3);
+        world.story.quests.insert("lost_ring".into(), rustpg_engine::quest::QuestProgress { stage: 1, ..Default::default() });
         world.hero.inventory.add("potion", 2);
         let state = S { panel: StatePanel::default(), world, setup: String::new(), asks: Vec::new() };
         let mut h = Harness::builder().with_size(egui::vec2(360.0, 700.0)).build_ui_state(|ui, s: &mut S| s.panel.show(ui, &mut s.world, &s.setup, &mut s.asks), state);
@@ -945,13 +945,13 @@ mod ui_tests {
         typed(&mut h, "An item to give", "apple");
         h.get_by_label("Give").click();
         h.run();
-        assert!(h.state().world.flags.contains("gate_open"));
+        assert!(h.state().world.story.flags.contains("gate_open"));
         assert_eq!(h.state().world.hero.inventory.count("apple"), 1);
         assert!(h.query_by_label("Flags (2)").is_some() && h.query_by_label("Bag (2)").is_some());
         // A flag unticked is cleared.
         h.get_by_label("met_elder").click();
         h.run();
-        assert!(!h.state().world.flags.contains("met_elder"));
+        assert!(!h.state().world.story.flags.contains("met_elder"));
         // The search keeps to what has the words.
         typed(&mut h, "Search the state", "gate");
         assert!(h.query_by_label("gate_open").is_some() && h.query_by_label("lost_ring").is_none());

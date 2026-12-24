@@ -160,7 +160,7 @@ impl Game {
     }
 
     fn cast_spell_at(&mut self, id: &str, slot: Option<u32>) -> bool {
-        if self.runner.busy() {
+        if self.events.runner.busy() {
             return false;
         }
         let Some(d) = self.project.db.spell(id).cloned() else { return false };
@@ -183,10 +183,10 @@ impl Game {
         self.cast_spell_in_mode(id, slot)
     }
 
-    /// Casts spell `id` outside a fight in the mode chosen (`Game::cast_mode`): [`Self::cast_spell`] past the
+    /// Casts spell `id` outside a fight in the mode chosen (`Game.resolving.mode`): [`Self::cast_spell`] past the
     /// choice of a mode.
     pub(super) fn cast_spell_in_mode(&mut self, id: &str, slot: Option<u32>) -> bool {
-        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)) else { return false };
+        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.resolving.mode)) else { return false };
         let who = self.actor();
         if d.heals() && self.can_cast(who, id) && self.start_heal_pick(who, super::healing::HealSource::Spell(id.to_string())) {
             return true;
@@ -202,7 +202,7 @@ impl Game {
         match self.cast_out_of_fight_by(who, id, slot, false) {
             Ok(()) => true,
             Err(why) => {
-                self.cast_mode = 0;
+                self.resolving.mode = 0;
                 self.ui.toast(format!("{}: {}", crate::lang::tr(&d.name), crate::lang::tr_ui(why)));
                 false
             }
@@ -260,7 +260,7 @@ impl Game {
         }
         let args = vec![rhai::Dynamic::from((target.x / ts) as f64), rhai::Dynamic::from((target.y / ts) as f64)];
         let actions = self.scripts.call_args(&mut self.world, &script, args, None);
-        self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+        self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
     }
 
     /// Center of the enemy under the mouse while aiming.
@@ -276,7 +276,7 @@ impl Game {
         if !self.aiming() {
             return (false, false);
         }
-        if self.modal() || self.runner.busy() {
+        if self.modal() || self.events.runner.busy() {
             // A dialog or window opened meanwhile: the aim waits (the cursor stays normal there).
             return (false, false);
         }
@@ -343,7 +343,7 @@ impl Game {
         let targets: Vec<usize> = (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                e.active && e.hostile && e.max_hp > 0 && e.invuln <= 0.0 && e.body.pos.distance(center) <= radius.max(0.5) * ts
+                e.active && e.hostile && e.max_hp > 0 && e.fighter.invuln <= 0.0 && e.body.pos.distance(center) <= radius.max(0.5) * ts
             })
             .collect();
         let attacker = cast.then_some(self.player().pos);
@@ -354,7 +354,7 @@ impl Game {
             }
             self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }
-        self.effects.push((center, 0.0));
+        self.effects.puffs.push((center, 0.0));
     }
 
     pub(super) fn player_light_for(&mut self, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
@@ -450,7 +450,7 @@ impl Game {
         // The wheel over the window moves the selection (the list follows it); over a text that
         // scrolls (a long description) it scrolls that.
         let wheel = input::wheel();
-        if wheel != 0.0 && self.window_rect().contains(m) && !self.scrolls.over(m) {
+        if wheel != 0.0 && self.window_rect().contains(m) && !self.windows.scrolls.over(m) {
             let sel = &mut self.skills.sel[tab];
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { (*sel + 1).min(rows.len().saturating_sub(1)) };
         }
@@ -681,10 +681,10 @@ impl Game {
         // (What isn't a spell of its class: the feat's or the species' ability counts.)
         let act = self.trait_spell(who, id).filter(|_| !castable.contains(id));
         if let Some(crate::classes::ActEffect::Spell { ability, .. }) = act.as_ref().map(|a| &a.effect) {
-            self.cast_ability.set(*ability);
+            self.resolving.ability.set(*ability);
         }
         let summary = self.spell_summary(who, d, if act.is_some() { d.level } else { self.skills.slot.max(d.level) });
-        self.cast_ability.set(None);
+        self.resolving.ability.set(None);
         if !summary.is_empty() {
             let lines = super::text::wrap(&summary, 17.0, w);
             let n = lines.len();
@@ -699,7 +699,7 @@ impl Game {
         // The description below, down to the button: a longer one scrolls.
         let bottom = Self::button_rect(r).y - 10.0;
         let text = self.world.expand_text(&crate::lang::tr(&d.description));
-        self.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
+        self.windows.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
         let b = Self::button_rect(r);
         let refused = act.as_ref().map(|a| self.trait_spell_refusal(who, a));
         let ready = castable.contains(id) || refused == Some(None);
@@ -860,7 +860,7 @@ impl Game {
     pub(super) fn hero_initiative_bonus(&self) -> i32 {
         let who = super::who::Who::HERO;
         let prof = if self.who_traits(who).is_some_and(|t| t.initiative_prof) { self.who_prof(who) } else { 0 };
-        abilities::modifier(self.world.abilities.score(Ability::Dex)) + prof
+        abilities::modifier(self.world.person.abilities.score(Ability::Dex)) + prof
     }
 
     /// The sheet's columns: (left x, middle x, right x, top y).
@@ -892,11 +892,11 @@ impl Game {
         let (lx, mx, rx, top) = self.sheet_columns();
         // Who.
         let race = self.race_of(actor).map(|(r, _)| r);
-        let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.player_name.clone() }];
+        let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.person.name.clone() }];
         if let Some(r) = &race {
             who.push(r.name.clone());
         }
-        if let Some(b) = self.project.db.background(&w.player_background).filter(|_| member.is_none()) {
+        if let Some(b) = self.project.db.background(&w.person.background).filter(|_| member.is_none()) {
             who.push(b.name.clone());
         }
         // (Several classes: each with its level, "Fighter 3 / Wizard 2".)
@@ -914,7 +914,7 @@ impl Game {
         }
         // (0.42: the alignment, when the hero has one; a member's, its stat block's.)
         match member {
-            None if !w.alignment.is_unaligned() => who.push(w.alignment.shown()),
+            None if !w.person.alignment.is_unaligned() => who.push(w.person.alignment.shown()),
             Some(i) => who.extend(self.companion_alignment(i).map(|a| a.shown())),
             None => {}
         }
@@ -943,7 +943,7 @@ impl Game {
         // (Smaller when a translation would reach the skills column: "Jet de sauvegarde".)
         let save_head = crate::lang::tr_ui("Saving throw");
         super::text::draw_plain(&save_head, lx + 170.0, y, super::text::fit_size(&save_head, 15.0, mx - lx - 180.0, 11.0), skin::disabled());
-        let scores = if member.is_some() { self.who_abilities(actor) } else { w.abilities };
+        let scores = if member.is_some() { self.who_abilities(actor) } else { w.person.abilities };
         for a in Ability::ALL {
             y += 28.0;
             let score = scores.score(a);
@@ -960,7 +960,7 @@ impl Game {
         let hp_max = self.player_max_hp();
         let cond = crate::srd::conditions::rules(self.who_conditions(actor));
         // (The purse, when the project has coins: money isn't carried in the bag.)
-        let money = if w.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
+        let money = if w.party.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
         let facts = if let Some(i) = member {
             // (A party member's: its stat block's numbers, its own load; the purse is the party's.)
             let (hp, max) = self.who_hp(actor);
@@ -991,9 +991,9 @@ impl Game {
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
-        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32))));
+        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.person.abilities.score(Ability::Str)) as i64 as f32))));
         // (A party member's own, 0.44.)
-        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.companions[k].sheet.survival);
+        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.party.members[k].sheet.survival);
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));
         let loaded = match member {
             Some(i) => self.member_load(i).2 != crate::srd::survival::Load::Light,
@@ -1036,7 +1036,7 @@ impl Game {
         let block = member.and(self.who_block(actor));
         let langs: Vec<String> = match &block {
             Some(b) => b.languages.split(',').map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(),
-            None => w.languages.iter().map(|id| crate::backgrounds::language_label(id)).collect(),
+            None => w.person.languages.iter().map(|id| crate::backgrounds::language_label(id)).collect(),
         };
         draw_text("Languages", rx, top, 15.0, skin::disabled());
         let mut yy = top + 20.0;
@@ -1046,7 +1046,7 @@ impl Game {
         }
         let own: Vec<String> = match &block {
             Some(b) => b.proficiencies.iter().map(|p| abilities::proficiency_id(p)).collect(),
-            None => w.proficiencies.iter().cloned().collect(),
+            None => w.person.proficiencies.iter().cloned().collect(),
         };
         let profs: Vec<String> = own.iter().filter(|p| abilities::skill(p).is_none() && !p.starts_with("save:")).map(|p| crate::lang::tr_ui(&abilities::proficiency_name(p)).into_owned()).collect();
         draw_text("Proficiencies", rx, top + 84.0, 15.0, skin::disabled());
@@ -1088,7 +1088,7 @@ impl Game {
             let first = bottom + 48.0;
             let last = (first + 3.0 * 17.0).min(skin::hint_baseline(r.y + r.h) - 18.0);
             let panel = Rect::new(r.x + PAD, bottom + 10.0, r.w - 2.0 * PAD, last + 6.0 - (bottom + 10.0));
-            self.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
+            self.windows.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
         }
     }
 

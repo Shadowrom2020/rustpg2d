@@ -197,10 +197,10 @@ impl Game {
     /// placed instance. A character visiting from another map (its daily schedule) is placed
     /// on its home map, and so are its shop and saved stock, the same wherever it stands.
     fn merchant_home(&self, uid: u32) -> Option<(&str, u32, &crate::entity::EntityInstance)> {
-        let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_deref());
+        let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.routine.visitor.as_deref());
         match visitor {
             Some(v) => {
-                let def = self.visitor_defs.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;
+                let def = self.other_maps.visitors.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;
                 Some((def.home.as_str(), v.uid, &def.inst))
             }
             None => Some((self.loaded.map.name.as_str(), uid, self.loaded.map.entity(uid)?)),
@@ -216,18 +216,18 @@ impl Game {
     /// A merchant's saved stock, if it has traded yet.
     fn saved_stock(&self, uid: u32) -> Option<&Vec<ShopEntry>> {
         let (map, home_uid, _) = self.merchant_home(uid)?;
-        self.world.shops.get(map)?.get(&home_uid)
+        self.world.maps.shops.get(map)?.get(&home_uid)
     }
 
     /// Current stock of a merchant (created from its spec the first time).
     pub(super) fn shop_stock(&mut self, uid: u32) -> Option<&mut Vec<ShopEntry>> {
         let (map, home_uid) = self.merchant_home(uid).map(|(m, u, _)| (m.to_string(), u))?;
-        if self.world.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
+        if self.world.maps.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
             let spec = self.shop_spec(uid)?;
             let stock = spec.items.into_iter().filter(|e| !e.item.is_empty() || !e.vehicle.is_empty()).collect();
-            self.world.shops.entry(map.clone()).or_default().insert(home_uid, stock);
+            self.world.maps.shops.entry(map.clone()).or_default().insert(home_uid, stock);
         }
-        self.world.shops.get_mut(&map)?.get_mut(&home_uid)
+        self.world.maps.shops.get_mut(&map)?.get_mut(&home_uid)
     }
 
     /// Queues the trade window of a merchant (opens once the current events have finished).
@@ -772,7 +772,7 @@ impl Game {
         // active side; the list scrolls along to keep it in view.
         // (Over the details' description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 && !self.scrolls.over(m) {
+        if wheel != 0.0 && !self.windows.scrolls.over(m) {
             let side = [ShopSide::Merchant, ShopSide::Player].into_iter().find(|sd| l.lists[sd.idx()].contains(m)).unwrap_or(side);
             self.shop.side = Some(side);
             let sel = &mut self.shop.lists[side.idx()].sel;
@@ -932,7 +932,7 @@ impl Game {
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
             let panel = Rect::new(f.x, f.y, width + 10.0, hint_top - 4.0 - f.y);
-            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
+            self.windows.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
         }
         if let Some((text, ok, t)) = &self.shop.msg {
             let age = (get_time() - t) as f32;

@@ -177,9 +177,9 @@ impl Game {
         let Some(k) = pick_cast(&list) else { return false };
         let (cand, at) = cands.swap_remove(k);
         // (In its first mode; a mode the hero chose for the spell opening the fight is kept for the hero's turn.)
-        let keep = std::mem::take(&mut self.cast_mode);
+        let keep = std::mem::take(&mut self.resolving.mode);
         let cast = self.cast_spell_in_fight(&cand.spell, cand.slot, at, false).is_ok();
-        self.cast_mode = keep;
+        self.resolving.mode = keep;
         cast
     }
 
@@ -231,9 +231,9 @@ impl Game {
             if !flee && near(self, t) >= near(self, self.who_tile(me)) {
                 continue;
             }
-            let keep = std::mem::take(&mut self.cast_mode);
+            let keep = std::mem::take(&mut self.resolving.mode);
             let cast = self.cast_spell_in_fight(&id, slot, CastAt::Tile(t), false).is_ok();
-            self.cast_mode = keep;
+            self.resolving.mode = keep;
             if cast {
                 if let Some(c) = &mut self.fight {
                     c.turn.hopped = true;

@@ -1,6 +1,6 @@
 //! Companions: placed characters that joined the player (`Action::Companion`, `follow(name)`).
 //! They follow the party's leader in its formation (`formation.rs`; A*, like patrols), come along to other maps
-//! (`WorldState::companions`), fight hostile characters near the player with their weapon, and
+//! (`WorldState.party.members`), fight hostile characters near the player with their weapon, and
 //! are hunted and hurt by enemies like the player. Talking to one runs its own triggers. At 0 HP
 //! a companion falls unconscious and rolls death saves as the hero does: stable, it lies where it is until healed or
 //! its hours are over; dead, it is no member any more (`dead_members.rs`); dismissed, it goes back to where it is
@@ -17,6 +17,28 @@ use crate::events::Trigger;
 use crate::lang::tr_ui;
 use super::hitpoints::record;
 use crate::state::{Companion, Order, WorldState};
+
+/// The party as it goes about: who is walked and how, and the questions about its members (who they are is
+/// `WorldState`'s).
+#[derive(Default)]
+pub(super) struct Party {
+    /// Who the keys and clicks walk outside fights: the whole party, or one of it alone (`walking.rs`; not saved).
+    pub(super) walking: super::walking::Walking,
+    /// The party's formation as it walks (`formation.rs`): the leader's heading and trail, the hero's own following
+    /// when a member leads (not saved).
+    pub(super) formation: super::formation::FormationRt,
+    /// The friendly character the player is walking into and for how long (it steps aside).
+    pub(super) bump: Option<(u32, f32)>,
+    /// A map change waiting for the answer to "Leave … behind?" (knocked-down companions).
+    pub(super) leaving: Option<(String, super::Arrival)>,
+    /// Seconds before leaving the map may ask again (after "Stay").
+    pub(super) leave_hold: f32,
+    /// A spell that brings back the dead without the body waiting for the answer to whom (`dead_members.rs`): the dead
+    /// members offered, by key, and the hit points they come back with (0 = all).
+    pub(super) reviving: Option<(Vec<String>, i32)>,
+    /// A waiting character asked whether it joins again: where it is placed (map, uid), until the answer.
+    pub(super) rejoin_ask: Option<(String, u32)>,
+}
 
 /// Runtime uids of party members (`COMPANION_UID_BASE` + [`Companion::number`], the same on every map), apart from
 /// placed entities and dropped items.
@@ -65,17 +87,17 @@ impl Game {
         if self.loaded.map.name == map {
             return find(&self.loaded.map);
         }
-        if let Some(m) = self.cache.iter().find(|m| m.name == map) {
+        if let Some(m) = self.map_change.cache.iter().find(|m| m.name == map) {
             return find(m);
         }
         // From disk once per game (every map change used to read the file again).
-        self.placed_cache.borrow_mut().entry((map.to_string(), uid)).or_insert_with(|| self.project.load_map(map).ok().as_ref().and_then(find)).clone()
+        self.other_maps.placed.borrow_mut().entry((map.to_string(), uid)).or_insert_with(|| self.project.load_map(map).ok().as_ref().and_then(find)).clone()
     }
 
     /// Runtime entities of the companions (entering a map; placed around the player later).
     pub(super) fn build_companions(&mut self) -> Vec<RtEntity> {
         let mut out = Vec::new();
-        for c in &self.world.companions {
+        for c in &self.world.party.members {
             let Some(inst) = self.placed_instance(&c.map, c.uid) else {
                 crate::say!(Game, "companion {}#{} is no longer placed; it is left out", c.map, c.uid);
                 continue;
@@ -223,7 +245,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         // Where it is placed: here, or (a visitor its schedule brought here) on its home map, which keeps it as a member
         // (saves, going home, its schedule's stops when it leaves the party).
-        let (map, placed, triggers) = match &e.visitor {
+        let (map, placed, triggers) = match &e.routine.visitor {
             Some(v) => (v.map.clone(), v.uid, v.triggers.clone()),
             None => {
                 let Some(inst) = self.loaded.map.entity(e.uid) else {
@@ -238,7 +260,7 @@ impl Game {
         self.npc_stand_up(i);
         self.leave_work(i);
         // (One who waited for the party waits no more: `waiting.rs`.)
-        self.world.waiting.retain(|w| !(w.map == map && w.uid == placed));
+        self.world.party.waiting.retain(|w| !(w.map == map && w.uid == placed));
         let e = &self.loaded.entities[i];
         let home = e.uid;
         let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), ..Default::default() };
@@ -246,17 +268,17 @@ impl Game {
         let own = e.shape.as_ref().filter(|s| !s.keep_hp).map_or(e, |s| &s.orig);
         member.sheet.hp = (own.own_hp < own.max_hp).then_some(own.own_hp);
         // (What it wears and carries goes with it into its sheet.)
-        (member.sheet.equipment, member.sheet.inventory) = e.things.clone().packed(&self.project);
+        (member.sheet.equipment, member.sheet.inventory) = e.person.things.clone().packed(&self.project);
         let e = &mut self.loaded.entities[i];
-        e.things = Default::default();
+        e.person.things = Default::default();
         // (And the conditions it is in.)
-        member.sheet.effects = std::mem::take(&mut e.own_effects);
-        if let Some(m) = self.world.npc_items.get_mut(&map) {
+        member.sheet.effects = std::mem::take(&mut e.person.own_effects);
+        if let Some(m) = self.world.maps.npc_items.get_mut(&map) {
             m.remove(&placed);
         }
         // Its runtime uid: by its own number, as long as it is a member.
         self.world.add_member(member);
-        let runtime_uid = self.world.companions.last().map_or(COMPANION_UID_BASE, member_uid);
+        let runtime_uid = self.world.party.members.last().map_or(COMPANION_UID_BASE, member_uid);
         make_companion(&mut self.loaded.entities[i], &map, triggers, runtime_uid);
         // (`make_companion` took the runtime uid as its placed one: a visitor's is its home map's.)
         if let Some(l) = self.loaded.entities[i].companion.as_mut() {
@@ -274,7 +296,7 @@ impl Game {
                 if let Some(k) = self.member_save_index(uid) {
                     self.member_record(k, &hc, level);
                     // (New to the party, it may choose its prepared spells freely, as a new hero.)
-                    self.world.companions[k].sheet.prepare_swaps = crate::classes::ANY_SWAPS;
+                    self.world.party.members[k].sheet.prepare_swaps = crate::classes::ANY_SWAPS;
                 }
                 // (The window asks only for what the definition leaves open: its picks stay; spells it names are all
                 // it starts with, as the hero's definition's.)
@@ -285,7 +307,7 @@ impl Game {
                 for l in 1..=level {
                     let open = Self::level_choices(&c, l).iter().any(|(f, _)| if f == "subclass" { hc.subclass.is_empty() } else { !hc.picks.contains_key(f) });
                     if open {
-                        self.world.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, given: given.clone(), ..Default::default() });
+                        self.world.party.levelups.push(crate::state::PendingLevel { who: key.clone(), level: l, given: given.clone(), ..Default::default() });
                     }
                 }
                 // (Before *Joined the party* fires: its scripts read the member's level as it now is.)
@@ -297,13 +319,13 @@ impl Game {
         }
         let name = self.display_name(i);
         // (Quiet at a new game's start: the members picked on *Your party*, `party_builder.rs`.)
-        if !self.quiet_joins {
+        if !self.your_party.joining {
             self.ui.toast(tr_ui("{} joins you.").replacen("{}", &name, 1));
         }
         // Its *Joined the party* triggers (the definition's and the placed one's), and the hook `party_join` (a member
         // the player made has no events of its own; `start` at a new game's start).
         self.fire(crate::events::GameEvent::JoinedParty, super::Source::Entity(uid));
-        self.party_hook("party_join", i, &name, map == crate::state::OWN_MAP, self.quiet_joins);
+        self.party_hook("party_join", i, &name, map == crate::state::OWN_MAP, self.your_party.joining);
     }
 
     /// A party member with a class who joins below the hero's level is given exactly the least experience of the
@@ -316,7 +338,7 @@ impl Game {
         let Some(k) = self.member_save_index(uid) else { return };
         let level = self.world.player_level();
         let least = self.project.config.progression.xp_for_level(level);
-        let c = &self.world.companions[k];
+        let c = &self.world.party.members[k];
         if c.sheet.level >= level || c.sheet.xp >= least {
             return;
         }
@@ -326,7 +348,7 @@ impl Game {
 
     /// The characters in the party now: the hero and the companions who joined (summoned creatures don't count).
     pub(super) fn party_count(&self) -> u32 {
-        1 + self.world.companions.len() as u32
+        1 + self.world.party.members.len() as u32
     }
 
     /// The most the party holds, the hero included (`ProjectConfig::party_size`, at least the hero).
@@ -374,20 +396,20 @@ impl Game {
         let hp = self.hp_of(&self.loaded.entities[i]);
         let Some(link) = self.loaded.entities[i].companion.take() else { return };
         self.loaded.entities[i].own_hp = hp;
-        let mut left = self.world.companions.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.companions.remove(k));
+        let mut left = self.world.party.members.iter().position(|c| c.map == link.map && c.uid == link.uid).map(|k| self.world.party.members.remove(k));
         // (What it wears and carries stays with it.)
         if let Some(c) = &mut left {
             let things = crate::state::NpcItems::unpacked(&mut c.sheet);
-            self.world.npc_items.entry(link.map.clone()).or_default().insert(link.uid, things.clone());
-            self.loaded.entities[i].things = things;
-            self.loaded.entities[i].own_effects = std::mem::take(&mut c.sheet.effects);
+            self.world.maps.npc_items.entry(link.map.clone()).or_default().insert(link.uid, things.clone());
+            self.loaded.entities[i].person.things = things;
+            self.loaded.entities[i].person.own_effects = std::mem::take(&mut c.sheet.effects);
         }
         // (The spell it concentrated on ends: nobody holds it any more.)
         if let Some((source, _)) = left.and_then(|c| c.sheet.concentration) {
             self.end_spell_of(&source);
         }
         // (It led: the hero leads again.)
-        if self.world.leader == crate::state::WorldState::member_key(&link.map, link.uid) {
+        if self.world.party.leader == crate::state::WorldState::member_key(&link.map, link.uid) {
             self.world.hero_leads();
         }
         let name = self.display_name(i);
@@ -410,7 +432,7 @@ impl Game {
                 self.loaded.entities[i] = rt;
                 self.persist(i);
                 // A schedule takes it where the hour wants it.
-                if let Some(s) = &mut self.loaded.entities[i].schedule {
+                if let Some(s) = &mut self.loaded.entities[i].routine.schedule {
                     s.current = None;
                 }
                 self.ui.toast(tr_ui("{} stays here.").replacen("{}", &name, 1));
@@ -423,7 +445,7 @@ impl Game {
         }
         // Gone home: where it is placed (its saved position is forgotten).
         if let Some(inst) = self.placed_instance(&link.map, link.uid) {
-            if let Some(st) = self.world.entities.get_mut(&link.map).and_then(|m| m.get_mut(&link.uid)) {
+            if let Some(st) = self.world.maps.entities.get_mut(&link.map).and_then(|m| m.get_mut(&link.uid)) {
                 (st.x, st.y, st.active) = (inst.x, inst.y, true);
             }
             // (One whose schedule brings it to this map, as it was when it joined here: a visitor again, off to the
@@ -450,7 +472,7 @@ impl Game {
         e.body.moving = false;
         // (Who it is stays known, as a visitor's link: a script of its *Left the party* may send it to wait elsewhere,
         // `wait_at("self", …)`, a few frames later.)
-        e.visitor = Some(Box::new(super::schedule::Visitor { map: link.map.clone(), uid: link.uid, triggers: link.triggers.clone() }));
+        e.routine.visitor = Some(Box::new(super::schedule::Visitor { map: link.map.clone(), uid: link.uid, triggers: link.triggers.clone() }));
         self.toast_gone(&name, knocked_out);
         self.fire_left(i, Some(link), false);
     }
@@ -490,7 +512,7 @@ impl Game {
     /// is (`stay`: Some(true) = wait here, Some(false) = follow). Saved.
     pub(super) fn give_order(&mut self, i: usize, order: Option<crate::state::Order>, stay: Option<bool>) {
         let pos = self.loaded.entities[i].body.pos;
-        let mut record = self.member_of_uid(self.loaded.entities[i].uid).map(|k| &mut self.world.companions[k]);
+        let mut record = self.member_of_uid(self.loaded.entities[i].uid).map(|k| &mut self.world.party.members[k]);
         let Some(l) = self.loaded.entities[i].companion.as_mut() else { return };
         if let Some(o) = order {
             *record.as_mut().map_or(&mut l.own_order, |c| &mut c.order) = o;
@@ -582,7 +604,7 @@ impl Game {
         (e.follow.walker, e.follow.goal) = Default::default();
         let (pos, uid) = (e.body.pos, e.uid);
         if let Some(k) = self.member_of_uid(uid) {
-            let c = &mut self.world.companions[k];
+            let c = &mut self.world.party.members[k];
             (c.down, c.wake_at) = (Some([pos.x, pos.y]), Some(wake));
         }
         self.ui.toast(tr_ui("{} is stable and comes to in a few hours.").replacen("{}", &name, 1));
@@ -598,10 +620,10 @@ impl Game {
     fn get_up(&mut self, i: usize) {
         let name = self.display_name(i);
         let e = &mut self.loaded.entities[i];
-        e.invuln = 1.0;
+        e.fighter.invuln = 1.0;
         let uid = e.uid;
         if let Some(k) = self.member_of_uid(uid) {
-            let c = &mut self.world.companions[k];
+            let c = &mut self.world.party.members[k];
             (c.down, c.wake_at) = (None, None);
         }
         self.ui.toast(tr_ui("{} gets back up.").replacen("{}", &name, 1));
@@ -656,7 +678,7 @@ impl Game {
 }
 
 /// Turns a summoned creature into a companion with the runtime uid `uid`, played by the AI (not saved: it isn't
-/// in `WorldState::companions`).
+/// in `WorldState.party.members`).
 pub(super) fn make_summoned(rt: &mut RtEntity, uid: u32) {
     make_companion(rt, "", Vec::new(), uid);
     if let Some(l) = rt.companion.as_mut() {
@@ -675,7 +697,7 @@ impl Game {
     /// The index in `world.companions` of the party member with the runtime uid `uid` (on this map or not).
     pub(super) fn member_of_uid(&self, uid: u32) -> Option<usize> {
         let n = uid.checked_sub(COMPANION_UID_BASE)?;
-        self.world.companions.iter().position(|c| c.number == n)
+        self.world.party.members.iter().position(|c| c.number == n)
     }
 
     /// The state the hero or party member `who` is played with (its class, slots, contagions…); `None` for anyone who isn't in
@@ -684,7 +706,7 @@ impl Game {
     pub(super) fn sheet(&self, who: Who) -> Option<&CharacterState> {
         match who.npc() {
             None => Some(&self.world.hero),
-            Some(uid) => self.member_of_uid(uid).map(|k| &self.world.companions[k].sheet),
+            Some(uid) => self.member_of_uid(uid).map(|k| &self.world.party.members[k].sheet),
         }
     }
 
@@ -692,7 +714,7 @@ impl Game {
     pub(super) fn sheet_mut(&mut self, who: Who) -> Option<&mut CharacterState> {
         match who.npc() {
             None => Some(&mut self.world.hero),
-            Some(uid) => self.member_of_uid(uid).map(|k| &mut self.world.companions[k].sheet),
+            Some(uid) => self.member_of_uid(uid).map(|k| &mut self.world.party.members[k].sheet),
         }
     }
 
@@ -704,7 +726,7 @@ impl Game {
     /// Whom a rest counts for: the hero, the party members on this map, after a long one those elsewhere too.
     pub(super) fn who_rests(&self, long: bool) -> Vec<Who> {
         let here = |uid: u32| self.loaded.entities.iter().any(|e| e.uid == uid && e.companion.is_some());
-        let members = self.world.companions.iter().map(member_uid).filter(|uid| long || here(*uid));
+        let members = self.world.party.members.iter().map(member_uid).filter(|uid| long || here(*uid));
         std::iter::once(Who::HERO).chain(members.map(Who::of)).collect()
     }
 }
@@ -720,10 +742,10 @@ pub(super) fn make_companion(rt: &mut RtEntity, map: &str, triggers: Vec<Trigger
     rt.uid = uid;
     rt.active = true;
     rt.away = false;
-    rt.patrol = None;
-    rt.schedule = None;
+    rt.routine.patrol = None;
+    rt.routine.schedule = None;
     // (A visitor no more: its schedule's stops wait until it leaves the party.)
-    rt.visitor = None;
+    rt.routine.visitor = None;
     rt.body.move_target = None;
     // The player walks through companions (they never block a corridor).
     rt.solid = false;
@@ -794,7 +816,7 @@ impl Game {
             Some((last, rest)) if !rest.is_empty() => tr_ui("{} and {}").replacen("{}", &rest.join(", "), 1).replacen("{}", last, 1),
             _ => names.concat(),
         };
-        self.world.vars.remove(LEAVE_ANSWER);
+        self.world.story.vars.remove(LEAVE_ANSWER);
         // (In the player's language: the Choice's own lookup is the project's, which hasn't these.
         // The answer is read by its place, not its words.)
         let text = if names.len() == 1 { "{} is down. Leave them behind? They will limp home." } else { "{} are down. Leave them behind? They will limp home." };
@@ -805,45 +827,45 @@ impl Game {
             var: LEAVE_ANSWER.into(),
             shown_if: Vec::new(),
         };
-        self.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
-        self.leaving = Some((map.to_string(), arrival));
+        self.events.runner.push(&[ask], &crate::events::runner::ActionCtx::default());
+        self.party.leaving = Some((map.to_string(), arrival));
     }
 
     /// Goes on with a map change once "Leave … behind?" is answered.
     pub(super) fn update_leaving(&mut self, dt: f32) {
-        self.leave_hold = (self.leave_hold - dt).max(0.0);
-        if self.leaving.is_none() || self.runner.busy() || self.ui.dialog_open() {
+        self.party.leave_hold = (self.party.leave_hold - dt).max(0.0);
+        if self.party.leaving.is_none() || self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
-        let Some((map, arrival)) = self.leaving.take() else { return };
-        if self.world.vars.remove(LEAVE_ANSWER) == Some(0) {
+        let Some((map, arrival)) = self.party.leaving.take() else { return };
+        if self.world.story.vars.remove(LEAVE_ANSWER) == Some(0) {
             for i in self.downed_companions() {
                 self.dismiss(i, true);
             }
             self.transition(&map, arrival);
         } else {
-            self.leave_hold = 1.5;
+            self.party.leave_hold = 1.5;
         }
     }
 
     /// A knocked-down companion: lying on its side where it fell, greyed.
     pub(super) fn draw_downed(&self, e: &RtEntity) -> bool {
-        if !e.appearance.has_look() {
+        if !e.person.appearance.has_look() {
             return false;
         }
         let grey = Color::new(0.62, 0.62, 0.7, 1.0);
         // Its `die` clip played as it fell, then its last frame (`bodies.rs`).
-        if self.die_len(&e.appearance).is_some() {
-            let gear = self.character_gear(self.shown_gear(e), &e.carrying, None);
-            return self.draw_fallen(&e.appearance, gear, false, e.body.facing, e.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
+        if self.die_len(&e.person.appearance).is_some() {
+            let gear = self.character_gear(self.shown_gear(e), &e.person.carrying, None);
+            return self.draw_fallen(&e.person.appearance, gear, false, e.body.facing, e.lying.fall.map_or(0.0, |f| f.t), e.body.pos, grey, false);
         }
-        let (_, fh) = self.character_frame_size(&e.appearance);
+        let (_, fh) = self.character_frame_size(&e.person.appearance);
         let u = self.u();
         draw_ellipse(e.body.pos.x, e.body.pos.y - 2.0 * u, fh * 0.45, 4.0 * u, 0.0, Color::new(0.0, 0.0, 0.0, 0.3));
         let center = e.body.pos - vec2(0.0, 6.0 * u);
-        match self.model_cell(&e.appearance, &super::paperdoll::Gear::default(), (Facing::Down, super::paperdoll::Anim::Idle(0))) {
+        match self.model_cell(&e.person.appearance, &super::paperdoll::Gear::default(), (Facing::Down, super::paperdoll::Anim::Idle(0))) {
             Some(cell) => {
-                self.assets.models.draw_rotated(&cell, center, -std::f32::consts::FRAC_PI_2, self.look_size(&e.appearance), grey);
+                self.assets.models.draw_rotated(&cell, center, -std::f32::consts::FRAC_PI_2, self.look_size(&e.person.appearance), grey);
                 true
             }
             None => false,

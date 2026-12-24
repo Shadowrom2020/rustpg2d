@@ -25,7 +25,7 @@ impl Game {
             self.player_mut().moving = false;
         }
         // On furniture: stays there (frozen: dialogs) until a key stands the player up.
-        if let Some(s) = &self.seat {
+        if let Some(s) = &self.furniture.seat {
             if frozen {
                 (self.player_mut().pos, self.player_mut().moving) = (s.pos, false);
                 return;
@@ -35,7 +35,7 @@ impl Game {
             }
         }
         // A member walked alone on furniture (`furniture.rs`): stays there until a key stands it up.
-        if let Some(i) = member.filter(|&i| self.loaded.entities[i].npc_seat.is_some()) {
+        if let Some(i) = member.filter(|&i| self.loaded.entities[i].routine.npc_seat.is_some()) {
             if frozen || self.update_member_seat(i, key_consumed) {
                 return;
             }
@@ -65,7 +65,7 @@ impl Game {
         if frozen || self.fight.is_some() || hero_down {
             self.walked_body_mut().moving = false;
             if hero_down {
-                self.order = None;
+                self.mouse.order = None;
                 // (E there offers climbing out again, after *Stay*.)
                 if !frozen && self.fight.is_none() && !key_consumed && input::act_pressed(Act::Confirm) {
                     self.offer_climb();
@@ -77,7 +77,7 @@ impl Game {
         let stunned = !crate::srd::conditions::can_act(self.who_conditions(member.map_or(who::Who::HERO, |i| self.loaded.entities[i].who())));
         if stunned {
             self.walked_body_mut().moving = false;
-            self.order = None;
+            self.mouse.order = None;
             return;
         }
 
@@ -99,8 +99,8 @@ impl Game {
         let mut run = if input::act_down(Act::Run) { 1.8 } else { 1.0 };
         if dir != Vec2::ZERO {
             // Keyboard movement cancels click-to-move.
-            self.order = None;
-        } else if self.order.is_some() {
+            self.mouse.order = None;
+        } else if self.mouse.order.is_some() {
             dir = self.steer_order(dt);
             run = 1.0;
             if self.fade_active() {
@@ -161,9 +161,9 @@ impl Game {
 
         // Zones (the walked one's: it is who steps into a trap, falls, goes through a portal).
         let now = self.zones_at(at);
-        let entered: Vec<u32> = now.difference(&self.zones_inside).copied().collect();
-        let left: Vec<u32> = self.zones_inside.difference(&now).copied().collect();
-        self.zones_inside = now;
+        let entered: Vec<u32> = now.difference(&self.events.zones_inside).copied().collect();
+        let left: Vec<u32> = self.events.zones_inside.difference(&now).copied().collect();
+        self.events.zones_inside = now;
         for uid in left {
             self.fire(GameEvent::Leave, Source::Zone(uid));
         }
@@ -196,7 +196,7 @@ impl Game {
             if let Some((world, place)) = exit {
                 // (On an encounter's battle map it is the way on, or a flight: `roadside.rs`.)
                 // (That fight over or fled from, the journey itself goes on: a battle map's exit names no world of its own.)
-                let on_the_road = world.is_empty() && self.world.journey.is_some();
+                let on_the_road = world.is_empty() && self.world.travel.journey.is_some();
                 if self.road_exit_entered() || (!on_the_road && self.open_travel(&world, &place, Some(uid))) {
                     return;
                 }
@@ -415,7 +415,7 @@ impl Game {
     /// The character using furniture `i` (a bed's sleeper): talking to the furniture talks to it.
     pub(super) fn user_of(&self, i: usize) -> Option<usize> {
         let uid = self.loaded.entities[i].uid;
-        self.loaded.entities.iter().position(|e| e.active && e.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
+        self.loaded.entities.iter().position(|e| e.active && e.routine.npc_seat.as_ref().is_some_and(|s| s.uid == uid))
     }
 
     pub(super) fn facing_entity_near(&self) -> Option<usize> {
@@ -462,7 +462,7 @@ impl Game {
         // Else who has something to say within reach: in front first, then beside (what the hero
         // stands in or fishes in comes before those beside).
         let (talker, ahead) = self.talker_near().map_or((None, false), |(i, ahead)| (Some(i), ahead));
-        let here = self.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
+        let here = self.events.zones_inside.iter().any(|&uid| self.loaded.map.zones.iter().any(|z| z.uid == uid && z.triggers.iter().any(|t| t.on.matches(&GameEvent::Interact))));
         if let Some(i) = talker.filter(|_| ahead || (!here && self.fishing_target().is_none())) {
             let d = self.loaded.entities[i].body.pos - self.walked_body().pos;
             let me = self.walked_body_mut();
@@ -470,7 +470,7 @@ impl Game {
             self.interact_entity(i);
             return;
         }
-        for uid in self.zones_inside.clone() {
+        for uid in self.events.zones_inside.clone() {
             self.fire(GameEvent::Interact, Source::Zone(uid));
         }
         // (A member walked alone fishes with its own rod, `minigame.rs`.)
@@ -482,7 +482,7 @@ impl Game {
     /// (always at the hero's side) nor who can't answer now.
     pub(super) fn talker(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        if !e.active || e.hidden || e.away || e.gone || e.companion.is_some() || e.knocked_out {
+        if !e.active || e.hidden || e.away || e.gone || e.companion.is_some() || e.lying.knocked_out {
             return false;
         }
         let interact = self.listens(i, |t| matches!(t, crate::events::TriggerOn::Interact));
@@ -540,7 +540,7 @@ impl Game {
 
     /// The furniture character `i` lies or sits on (its schedule's bed or seat), by index.
     pub(super) fn furniture_of(&self, i: usize) -> Option<usize> {
-        let uid = self.loaded.entities[i].npc_seat.as_ref()?.uid;
+        let uid = self.loaded.entities[i].routine.npc_seat.as_ref()?.uid;
         self.uid_index(uid)
     }
 
@@ -568,11 +568,11 @@ impl Game {
 
     pub(super) fn interact_entity(&mut self, i: usize) {
         // A corpse: its loot window (`corpses.rs`).
-        if self.loaded.entities[i].corpse.is_some() {
+        if self.loaded.entities[i].lying.corpse.is_some() {
             self.open_corpse(i);
             return;
         }
-        if self.loaded.entities[i].knocked_out {
+        if self.loaded.entities[i].lying.knocked_out {
             let name = self.entity_display_name(self.loaded.entities[i].uid).unwrap_or_default();
             self.ui.toast(crate::lang::tr_ui("{} is knocked out").replacen("{}", &name, 1));
             return;
@@ -619,12 +619,12 @@ impl Game {
                     let ent = &mut self.loaded.entities[i];
                     // A patrolling character stays a moment after being talked to; one at work
                     // stops for a moment.
-                    if let Some(pt) = &mut ent.patrol {
+                    if let Some(pt) = &mut ent.routine.patrol {
                         pt.wait = pt.wait.max(1.5);
                     }
-                    ent.act_pause = activities::TALK_PAUSE;
+                    ent.routine.act_pause = activities::TALK_PAUSE;
                     // (Someone on furniture keeps its pose.)
-                    if ent.npc_seat.is_none() {
+                    if ent.routine.npc_seat.is_none() {
                         let e = &mut ent.body;
                         e.facing = Facing::from_vec(p.x - e.pos.x, p.y - e.pos.y).unwrap_or(e.facing);
                         e.moving = false;
@@ -641,8 +641,8 @@ impl Game {
                     }
                     // Open gates / doors (not containers) can be locked again with their key (not the
                     // moment the lock menu opened it).
-                    let fresh = self.just_unlocked == Some(uid);
-                    if !fresh && self.loaded.entities[i].unlocked && !self.is_container(i) && self.try_relock(i, None) {
+                    let fresh = self.locks.just_unlocked == Some(uid);
+                    if !fresh && self.loaded.entities[i].prop.unlocked && !self.is_container(i) && self.try_relock(i, None) {
                         return;
                     }
                     // A locked prop: the lock menu, what the hero can try (`lockmenu.rs`).

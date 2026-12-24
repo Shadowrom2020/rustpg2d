@@ -1,5 +1,5 @@
 //! What characters who aren't in the party wear, hold and carry (a member's are in its sheet: `things.rs`): changes by
-//! actions / scripts (saved per NPC in `WorldState::npc_items`), and dropping it all when defeated.
+//! actions / scripts (saved per NPC in `WorldState.maps.npc_items`), and dropping it all when defeated.
 
 use gfx::prelude::*;
 
@@ -34,8 +34,8 @@ impl Game {
         if e.spawned_by.is_some() || e.companion.is_some() {
             return;
         }
-        let (uid, things) = (e.uid, e.things.clone());
-        self.world.npc_items.entry(self.loaded.map.name.clone()).or_default().insert(uid, things);
+        let (uid, things) = (e.uid, e.person.things.clone());
+        self.world.maps.npc_items.entry(self.loaded.map.name.clone()).or_default().insert(uid, things);
     }
 
     /// Puts `item` on character `i` (events, scripts): into `slot` when given and it may be held there, else its own.
@@ -59,7 +59,8 @@ impl Game {
             return self.equip_item_to(who, item, slot);
         }
         let e = &mut self.loaded.entities[i];
-        let (gear, list) = (&mut e.things.equipment, &mut e.things.inventory);
+        let things = &mut e.person.things;
+        let (gear, list) = (&mut things.equipment, &mut things.inventory);
         // Take it from what the NPC carries if it has one.
         take_from(list, item, 1);
         // (A two-handed weapon and something in the left hand don't go together.)
@@ -79,7 +80,7 @@ impl Game {
             self.unequip(who, slot, None);
             return;
         }
-        let t = &mut self.loaded.entities[i].things;
+        let t = &mut self.loaded.entities[i].person.things;
         if let Some(old) = t.equipment.slot_mut(slot).take() {
             add_to(&mut t.inventory, old);
         }
@@ -91,7 +92,7 @@ impl Game {
     pub(super) fn drop_npc_items(&mut self, i: usize) {
         let e = &mut self.loaded.entities[i];
         let feet = e.body.pos;
-        let things = std::mem::take(&mut e.things);
+        let things = std::mem::take(&mut e.person.things);
         let mut stacks: Vec<ItemStack> = things.equipment.stacks().cloned().collect();
         stacks.extend(things.inventory);
         if stacks.is_empty() {

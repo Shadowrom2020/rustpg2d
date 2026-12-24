@@ -55,14 +55,14 @@ fn a_spawner_counts_the_clock_and_brings_nobody_back_during_a_fight() {
     rustpg_engine::map::io::save(&m, &root.join("maps/respawntest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"respawntest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 10.0)");
+    let text = format!("(version: 4, place: (map: \"respawntest\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 10.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // (The clock stands outside fights here: only the rounds and the test move it.)
     project.config.day_minutes = 0.0;
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "respawntest" && !g.fading()), "the test room: {}", game.status());
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     assert!(game.spawner_status().starts_with("den 1/1 (0 pending"), "the rat is in its den: {}", game.spawner_status());
 
@@ -117,7 +117,7 @@ fn a_loaded_game_brings_no_cleared_encounter_back() {
     m.zones.push(Zone { uid, name: "back".into(), x: 1, y: 10, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: vec![], loot: None, shape: Default::default() });
     rustpg_engine::map::io::save(&m, &root.join("maps/cleartest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = "(version: 4, flags: [], vars: {}, entities: {}, fired: [], current_map: \"cleartest\", player_pos: (48.0, 336.0), player_facing: Right, day: 1, hour: 10.0)";
+    let text = "(version: 4, place: (map: \"cleartest\", pos: (48.0, 336.0), facing: Right), clock: (day: 1, hour: 10.0))";
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.day_minutes = 0.0;
@@ -126,7 +126,7 @@ fn a_loaded_game_brings_no_cleared_encounter_back() {
     // (An older save doesn't say who was left: everyone is there.)
     let whole = "cleared 2/2 (0 pending, 0 killed for good); half 2/2 (0 pending, 0 killed for good); timed 1/1 (0 pending, 0 killed for good)";
     assert_eq!(game.spawner_status(), whole);
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
 
     // Every zone cleared, then saved and loaded.
@@ -149,7 +149,7 @@ fn a_loaded_game_brings_no_cleared_encounter_back() {
     let file = root.join("saves/cleared.ron");
     let mut world = rustpg_engine::state::WorldState::from_ron(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let half = m.zones[1].uid;
-    world.spawners_here.get_mut(&half).expect("the zone is in the save").alive = vec!["wolf".into()];
+    world.maps.spawners_here.get_mut(&half).expect("the zone is in the save").alive = vec!["wolf".into()];
     std::fs::write(&file, world.to_ron().unwrap()).unwrap();
     game.load_game("cleared").expect("loaded");
     assert!(until(&mut game, 200, |g| g.spawner_status().contains("half 1/2")), "the wolf alone: {}", game.spawner_status());

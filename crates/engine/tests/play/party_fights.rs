@@ -31,7 +31,7 @@ fn room(tmp: &Scratch, dagny: (i32, i32), hp: i32) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/partyroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"partyroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"partyroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -48,11 +48,11 @@ fn room(tmp: &Scratch, dagny: (i32, i32), hp: i32) -> Game {
     game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
     game.world.hero.more_classes.clear();
     game.world.hero.level = 7;
-    game.world.abilities = Abilities([10, 12, 30, 20, 10, 10]);
+    game.world.person.abilities = Abilities([10, 12, 30, 20, 10, 10]);
     game.world.hero.slots_spent = [0; 9];
     game.world.hero.spells = ["vitriolic-sphere".to_string()].into_iter().collect();
     game.world.hero.prepared = ["vitriolic-sphere".to_string()].into_iter().collect();
-    game.world.hero_own.max_hp = 1000;
+    game.world.person.own.max_hp = 1000;
     game.world.hero.hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);
     game.console_command(r#"follow("dagny")"#);

@@ -45,6 +45,21 @@ use crate::srd::combat::{self as rules, AttackSituation, Cover, DeathOutcome, De
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Ability, DamageType, Mode};
 
+/// The turns beside the fight itself (`Game::fight`): what begins one, how the AI plays, and the rounds as the world's
+/// clock.
+#[derive(Default)]
+pub(in crate::runtime) struct Turns {
+    /// The move that is starting a fight (an attack, a combat spell), its target and who makes it (the hero, or a
+    /// party member who acts, 0.44): it waits, aimed, for that one's first turn (`turns::Combat::opening`).
+    pub(in crate::runtime) opening: Option<(Aim, Option<u32>, super::who::Who)>,
+    /// The AI's turns without pauses (autoplay `turn fast`).
+    pub(in crate::runtime) fast: bool,
+    /// The AI plays the hero's turns too (autoplay `turn ai player on`: a test word for measuring fights, not saved).
+    pub(in crate::runtime) hero_ai: bool,
+    /// The world's time in a fight: rounds of six seconds (`srd::combat::RoundClock`).
+    pub(in crate::runtime) clock: crate::srd::combat::RoundClock,
+}
+
 /// How far (tiles) from where it starts a fight draws everyone in.
 pub(super) const JOIN_TILES: f32 = 12.0;
 /// A fleeing enemy this far (tiles) from every foe has left the fight.
@@ -438,8 +453,8 @@ impl Game {
     /// back who is due until the fight is over). Durations counted in rounds
     /// (conditions, spells) are counted by the turns themselves.
     pub(in crate::runtime) fn round_passed(&mut self) {
-        let hours = self.round_clock.round_over(&mut self.world);
-        self.world.play_clock += crate::srd::conditions::ROUND as f64;
+        let hours = self.turns.clock.round_over(&mut self.world);
+        self.world.clock.play_clock += crate::srd::conditions::ROUND as f64;
         self.water_crops(hours);
     }
 
@@ -628,7 +643,7 @@ impl Game {
     /// no finishing blow waiting, nothing of an attack still to be shown (`shown.rs`) and the hero not standing up.
     pub fn heros_turn(&self) -> bool {
         let _in = self.put_in_place();
-        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::HERO) && self.loaded.entities.hero.rise.is_none()
+        self.party_turn() && self.fight.as_ref().is_some_and(|c| c.current().who == Who::HERO) && self.loaded.entities.hero.lying.rise.is_none()
     }
 
     /// Autoplay `answer`: a dialog box (a line or a choice) is open.
@@ -645,6 +660,6 @@ impl Game {
     /// (`combat=` says whose).
     pub fn party_turn(&self) -> bool {
         let _in = self.put_in_place();
-        self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.runner.busy()) && self.shown_left() <= 0.0
+        self.fight.as_ref().is_some_and(|c| c.current().side == Side::Party && !c.current().ai && c.walking.is_empty() && !c.over && !c.turn.save_due && c.pending_blow.is_none() && c.pending_react.is_none() && !self.events.runner.busy()) && self.shown_left() <= 0.0
     }
 }

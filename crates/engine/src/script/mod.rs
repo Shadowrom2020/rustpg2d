@@ -193,7 +193,7 @@ impl Ctx {
     /// [`Ctx::sheet`], to change it.
     fn sheet_mut(&mut self) -> Option<&mut crate::character::CharacterState> {
         match &self.speaker {
-            Some(s) => self.world.companions.get_mut(s.member?).map(|c| &mut c.sheet),
+            Some(s) => self.world.party.members.get_mut(s.member?).map(|c| &mut c.sheet),
             None => Some(&mut self.world.hero),
         }
     }
@@ -804,14 +804,14 @@ fn show_image(sheet: &str, o: &Map) -> Action {
 /// place whose map this is, else where it was last) to `place`: (the fare in cp, the hours).
 fn passage_here(c: &Ctx, world: &str, place: &str) -> Option<(u32, f32)> {
     let w = c.world_maps.iter().find(|m| m.id == world)?;
-    let last = c.world.world_place.as_ref().filter(|p| p.world == w.id).map(|p| p.place.as_str());
-    let at = w.place_on_map(&c.world.current_map).map(|p| p.id.as_str()).or(last)?;
+    let last = c.world.travel.place.as_ref().filter(|p| p.world == w.id).map(|p| p.place.as_str());
+    let at = w.place_on_map(&c.world.place.map).map(|p| p.id.as_str()).or(last)?;
     crate::vehicles::passage_between(w, |id| c.vehicles.iter().find(|v| v.id == id), at, place, None).map(|(_, _, hours, fare)| (fare, hours))
 }
 
 /// `journey_detour`: the journey under way ends at `place` of its world map instead (known now).
 fn journey_detour(c: &mut Ctx, place: &str, hours: Option<f32>) -> bool {
-    let Some(j) = &mut c.world.journey else { return false };
+    let Some(j) = &mut c.world.travel.journey else { return false };
     let Some(w) = c.world_maps.iter().find(|w| w.id == j.world) else { return false };
     let ok = j.detour(w, place, hours);
     if ok {
@@ -1296,7 +1296,7 @@ mod tests {
         let actions = host.call(&mut WorldState::default(), "party", None);
         assert_eq!(actions, vec![Action::Companion { target: "guard".into(), join: true }, Action::Companion { target: "self".into(), join: false }]);
         let mut w = WorldState::default();
-        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), ..Default::default() });
+        w.party.members.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), ..Default::default() });
         assert!(host.call(&mut w, "party", None).len() == 1, "already following: only stop_following");
     }
 
@@ -1310,7 +1310,7 @@ mod tests {
         )
         .unwrap();
         let mut w = WorldState { hero: crate::character::CharacterState { xp: 950, ..Default::default() }, ..Default::default() };
-        w.companions.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), sheet: crate::character::CharacterState { xp: 300, level: 2, ..Default::default() }, ..Default::default() });
+        w.party.members.push(crate::state::Companion { map: "village".into(), uid: 22, name: "guard".into(), sheet: crate::character::CharacterState { xp: 300, level: 2, ..Default::default() }, ..Default::default() });
         // (Nobody is no party member: nothing queued for them.)
         assert_eq!(
             host.call(&mut w, "grow", None),

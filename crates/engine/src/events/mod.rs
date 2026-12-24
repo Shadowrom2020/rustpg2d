@@ -548,8 +548,8 @@ impl Condition {
             // Needs the running game (see `conditions_met`).
             Cond::PropState { .. } => false,
             Cond::Quest { quest, check, stage } => world.check_quest(quest, *check, *stage),
-            Cond::PlayerSex { sex } => world.player_sex == *sex,
-            Cond::TimeBetween { from, to } => hour_between(world.hour, *from, *to),
+            Cond::PlayerSex { sex } => world.person.sex == *sex,
+            Cond::TimeBetween { from, to } => hour_between(world.clock.hour, *from, *to),
             Cond::Skill { skill, op, level } => op.apply(world.lead_proficient(skill) as i64, *level),
             Cond::KnowsSpell { spell } => world.hero.spells.contains(spell) || world.hero.prepared.iter().any(|s| s == spell),
             Cond::Level { op, value } => op.apply(world.player_level() as i64, *value),
@@ -557,10 +557,10 @@ impl Condition {
             Cond::Defeated { character, op, count } => op.apply(world.defeated(character) as i64, *count),
             // Needs the running game (see `conditions_met`).
             Cond::Pose { .. } => false,
-            Cond::PlayerRace { race } => world.player_race == *race || (!race.is_empty() && world.player_race_parent == *race),
+            Cond::PlayerRace { race } => world.person.race == *race || (!race.is_empty() && world.person.race_parent == *race),
             // The saved standing; the running game adds the starting one (see `conditions_met`).
-            Cond::FactionStanding { faction, op, value } => op.apply(world.standing.get(faction).copied().unwrap_or(0) as i64, *value),
-            Cond::Timer { name, op, seconds } => op.apply(world.timers.get(name).map_or(0, |t| t.left.ceil() as i64), *seconds),
+            Cond::FactionStanding { faction, op, value } => op.apply(world.story.standing.get(faction).copied().unwrap_or(0) as i64, *value),
+            Cond::Timer { name, op, seconds } => op.apply(world.story.timers.get(name).map_or(0, |t| t.left.ceil() as i64), *seconds),
             Cond::TextVar { name, value, ignore_case } => {
                 let (a, b) = (world.text(name).trim(), value.trim());
                 if *ignore_case {
@@ -569,7 +569,7 @@ impl Condition {
                     a == b
                 }
             }
-            Cond::CheckPassed { by } => world.last_check.as_ref().is_some_and(|r| r.success == Some(true) && r.margin() >= *by),
+            Cond::CheckPassed { by } => world.dice.last_check.as_ref().is_some_and(|r| r.success == Some(true) && r.margin() >= *by),
             Cond::Class { class, op, level } => {
                 // (Any of the hero's classes; its level in that class, the character level when
                 // none is named.)
@@ -581,11 +581,11 @@ impl Condition {
             Cond::Attuned { item } => world.hero.attuned.iter().any(|a| a == item),
             Cond::KnockedOut { name } => world.was_knocked_out(name),
             Cond::Passive { what, dc } => world.lead_passive(what).is_some_and(|v| v >= *dc as i64),
-            Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
+            Cond::SearchRoll { dc } => world.person.last_search.is_some_and(|v| v >= *dc as i64),
             Cond::HasDisease { disease } => world.hero.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
             Cond::HasFeat { feat } => world.has_feat(feat),
-            Cond::Alignment { law, morality } => crate::alignment::matches(world.alignment, law, morality),
-            Cond::Worships { god } => !world.god.is_empty() && (god.is_empty() || world.god == *god),
+            Cond::Alignment { law, morality } => crate::alignment::matches(world.person.alignment, law, morality),
+            Cond::Worships { god } => !world.person.god.is_empty() && (god.is_empty() || world.person.god == *god),
         };
         v != self.negate
     }
@@ -1748,7 +1748,7 @@ mod tests {
     fn text_variables_show_and_compare() {
         let mut w = WorldState::default();
         w.set_var("house_name", 3);
-        w.texts.insert("house_name".into(), "Rosehill".into());
+        w.story.texts.insert("house_name".into(), "Rosehill".into());
         assert_eq!(w.expand_text("Welcome home to {house_name}!"), "Welcome home to Rosehill!", "a text variable wins");
         let c = |value: &str, ignore_case: bool| Condition::new(Cond::TextVar { name: "house_name".into(), value: value.into(), ignore_case }).eval(&w, &mut |_| false);
         assert!(c("Rosehill", false) && c(" rosehill ", true) && !c("rosehill", false) && !c("", false));
@@ -1758,9 +1758,9 @@ mod tests {
     /// `{speaker}` (0.44): the member who set the event off, else the hero; `{player}` stays the hero's.
     #[test]
     fn the_speaker_is_whoever_set_the_event_off() {
-        let mut w = WorldState { player_name: "Ada".into(), ..Default::default() };
+        let mut w = WorldState { person: crate::state::HeroPerson { name: "Ada".into(), ..Default::default() }, ..Default::default() };
         assert_eq!(w.expand_text("{speaker} and {player}"), "Ada and Ada");
-        w.speaker = "Fenwick".into();
+        w.speaking.name = "Fenwick".into();
         assert_eq!(w.expand_text("{speaker}, friend of {player}."), "Fenwick, friend of Ada.");
     }
 
@@ -1769,10 +1769,10 @@ mod tests {
         use crate::state::WorldState;
         assert!(hour_between(22.0, 20.0, 6.0) && hour_between(3.0, 20.0, 6.0) && !hour_between(12.0, 20.0, 6.0));
         assert!(hour_between(9.0, 8.0, 18.0) && !hour_between(18.0, 8.0, 18.0));
-        let mut w = WorldState { hour: 23.5, ..Default::default() };
+        let mut w = WorldState { clock: crate::state::Clock { hour: 23.5, ..Default::default() }, ..Default::default() };
         let night = Condition::new(Cond::TimeBetween { from: 20.0, to: 6.0 });
         assert!(night.eval(&w, &mut |_| false));
-        w.hour = 10.0;
+        w.clock.hour = 10.0;
         assert!(!night.eval(&w, &mut |_| false));
     }
 
@@ -1826,11 +1826,11 @@ mod tests {
         let mut w = WorldState::default();
         let found = |w: &WorldState| Condition::new(Cond::SearchRoll { dc: 15 }).eval(w, &mut |_| false);
         assert!(!found(&w), "no search yet");
-        w.last_search = Some(15);
+        w.person.last_search = Some(15);
         assert!(found(&w));
-        w.last_search = Some(14);
+        w.person.last_search = Some(14);
         assert!(!found(&w));
-        w.training.sight = crate::srd::check::Sight::Dark;
+        w.person.training.sight = crate::srd::check::Sight::Dark;
         let r = w.roll_check("perception").unwrap();
         assert_eq!((r.total, r.success), (0, None), "searching in the dark finds nothing");
         assert_eq!(TriggerOwner::Map.replacement(&TriggerOn::Enter), TriggerOn::MapEnter);
@@ -1923,7 +1923,7 @@ mod tests {
         assert!(met(&poisoned, &w, &mut no_script) && met(&any, &w, &mut no_script));
         let slimes = |count| [Condition::new(Cond::Defeated { character: "slime".into(), op: CmpOp::Ge, count })];
         assert!(met(&slimes(0), &w, &mut no_script) && !met(&slimes(1), &w, &mut no_script));
-        w.bestiary.insert("slime".into(), 3);
+        w.story.bestiary.insert("slime".into(), 3);
         assert!(met(&slimes(3), &w, &mut no_script) && !met(&slimes(4), &w, &mut no_script));
     }
 

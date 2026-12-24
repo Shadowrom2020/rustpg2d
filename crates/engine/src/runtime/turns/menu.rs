@@ -345,7 +345,7 @@ impl Game {
             // (A spell with modes: which one first, then it is aimed.)
             MenuPick::Cast(id, slot) => {
                 let rows = self.mode_rows(&id, slot);
-                self.cast_mode = 0;
+                self.resolving.mode = 0;
                 if !rows.is_empty() {
                     self.open_fight_menu(MenuKind::Mode, rows);
                     return Ok(());
@@ -353,7 +353,7 @@ impl Game {
                 self.aim_spell(&id, slot)
             }
             MenuPick::Mode(id, slot, k) => {
-                self.cast_mode = k;
+                self.resolving.mode = k;
                 self.aim_spell(&id, slot);
             }
             MenuPick::Class(id) => self.set_aim(Aim::Feature(id)),
@@ -440,10 +440,10 @@ impl Game {
                 self.resume_reaction(super::reactions::ReactChoice::Pass);
             }
             if menu.kind == MenuKind::Shape {
-                self.shape_pick = None;
+                self.windows.shape_pick = None;
             }
             if menu.kind == MenuKind::Place {
-                self.spell_places = None;
+                self.windows.spell_places = None;
             }
         }
         true

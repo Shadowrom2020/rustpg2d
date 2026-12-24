@@ -35,7 +35,7 @@ fn room(tmp: &Scratch, size: u32) -> Game {
     std::fs::write(root.join("scripts/party_test.rhai"), "fn kit_joined() { set_var(\"seen_xp\", xp(\"kit\")); }\n").unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"partyroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"partyroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -59,11 +59,11 @@ fn room(tmp: &Scratch, size: u32) -> Game {
 }
 
 fn member<'a>(game: &'a Game, name: &str) -> Option<&'a rustpg_engine::state::Companion> {
-    game.world.companions.iter().find(|c| c.name == name)
+    game.world.party.members.iter().find(|c| c.name == name)
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(0)
+    game.world.story.vars.get(name).copied().unwrap_or(0)
 }
 
 /// `party_size()`, `party_max()` and `party_full()` (as 1 / 0) as a script reads them.
@@ -82,8 +82,8 @@ fn ask(game: &mut Game, who: &str) {
 }
 
 fn settle(game: &mut Game) {
-    while !game.world.levelups.is_empty() {
-        let who = game.world.levelups[0].who.clone();
+    while !game.world.party.levelups.is_empty() {
+        let who = game.world.party.levelups[0].who.clone();
         assert!(game.levelup_command("").starts_with(&who));
     }
     frames(game, 2);
@@ -106,7 +106,7 @@ fn the_party_holds_no_more_than_its_size() {
     // Full: Lin is refused, nothing changes, the game says so.
     ask(&mut game, "lin");
     assert!(member(&game, "lin").is_none(), "Lin can't join a full party: {}", game.status());
-    assert_eq!(game.world.companions.len(), 1);
+    assert_eq!(game.world.party.members.len(), 1);
     let status = game.status();
     let companions = status.split(" companions=").nth(1).and_then(|c| c.split(" party=").next()).unwrap_or_default().to_string();
     assert!(!companions.contains("lin:"), "Lin is no companion on the map: {status}");
@@ -120,7 +120,7 @@ fn the_party_holds_no_more_than_its_size() {
     assert_eq!(said(&mut game), (1, 1, 1));
     assert_eq!(field(&game, "party"), "1/1");
     ask(&mut game, "kit");
-    assert!(game.world.companions.is_empty(), "nobody joins a party of one: {}", game.status());
+    assert!(game.world.party.members.is_empty(), "nobody joins a party of one: {}", game.status());
     // Size 4: three more, then full; the fourth asked (Bo) is refused. `follow` is still a way in.
     game.project.config.party_size = 4;
     ask(&mut game, "kit");
@@ -130,7 +130,7 @@ fn the_party_holds_no_more_than_its_size() {
     assert_eq!(field(&game, "party"), "4/4", "{}", game.status());
     assert_eq!(said(&mut game), (4, 4, 1));
     ask(&mut game, "bo");
-    assert!(member(&game, "bo").is_none() && game.world.companions.len() == 3, "Bo can't join: {}", game.status());
+    assert!(member(&game, "bo").is_none() && game.world.party.members.len() == 3, "Bo can't join: {}", game.status());
     // `stop_following` is still a way out.
     game.console_command(r#"stop_following("lin")"#);
     assert!(until(&mut game, 30, |g| member(g, "lin").is_none()), "Lin leaves: {}", game.status());
@@ -152,11 +152,11 @@ fn a_member_joins_at_the_heros_level() {
     assert_eq!((k.sheet.level, k.sheet.xp), (3, least), "Kit at the hero's level");
     assert_eq!((game.world.hero.level, game.world.hero.xp), (3, 900), "the hero's experience is untouched");
     // Her levels' choices wait in the level-up window (a fighter's level 3: the subclass).
-    let waiting: Vec<u32> = game.world.levelups.iter().filter(|p| p.who != "player").map(|p| p.level).collect();
+    let waiting: Vec<u32> = game.world.party.levelups.iter().filter(|p| p.who != "player").map(|p| p.level).collect();
     assert!(waiting.contains(&3), "Kit's level 3 waits: {waiting:?}");
     // Her *Joined the party* script saw it already.
     settle(&mut game);
-    assert!(until(&mut game, 30, |g| var(g, "seen_xp") != 0), "Kit's Joined the party ran: {:?}", game.world.vars);
+    assert!(until(&mut game, 30, |g| var(g, "seen_xp") != 0), "Kit's Joined the party ran: {:?}", game.world.story.vars);
     assert_eq!(var(&game, "seen_xp"), least as i64, "her event sees the experience the join gave");
     // Bo (level 5) above the hero's level keeps his own.
     ask(&mut game, "bo");
@@ -185,7 +185,7 @@ fn visitor_world(tmp: &Scratch) -> Game {
     }
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"inn\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"inn\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;

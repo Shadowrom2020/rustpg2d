@@ -247,21 +247,21 @@ mod tests {
     /// read back the same; the save written again is the same.
     #[test]
     fn a_save_keeps_its_layout() {
-        let mut w = WorldState { hero: full(), current_map: "village".into(), ..Default::default() };
-        w.companions.push(Companion { map: "village".into(), uid: 7, name: "fen".into(), sheet: full(), ..Default::default() });
-        w.dead.push(crate::state::DeadMember { member: w.companions[0].clone(), def: "party_wizard".into(), ..Default::default() });
+        let mut w = WorldState { hero: full(), place: crate::state::Place { map: "village".into(), ..Default::default() }, ..Default::default() };
+        w.party.members.push(Companion { map: "village".into(), uid: 7, name: "fen".into(), sheet: full(), ..Default::default() });
+        w.party.dead.push(crate::state::DeadMember { member: w.party.members[0].clone(), def: "party_wizard".into(), ..Default::default() });
         let text = w.to_ron().unwrap();
-        assert!(text.contains("\n    hero: (\n") && text.contains("\n            sheet: (\n"), "{text}");
+        assert!(text.contains("\n    hero: (\n") && text.contains("\n                sheet: (\n"), "{text}");
         let fields = ["inventory:", "equipment:", "hp: Some(17)", "class: Some", "more_classes:", "levelled_class:", "xp: 6500", "level: 5", "hp_rolls:", "hit_dice_spent:", "temp_hp: 7", "spent:", "spells:", "prepared:", "prepare_swaps: 1", "slots_spent:", "pact_spent:", "concentration:", "masteries:", "mastery_changes: 2", "tactical_mastery:", "inspiration: true", "inspiration_armed:", "shape:", "attuned:", "effects:", "coating:", "diseases:", "immune_until:", "survival:"];
         for f in fields {
             assert!(text.contains(&format!("\n        {f}")) && !text.contains(&format!("\n    {f}")), "the hero's {f} in `hero`: {text}");
-            assert!(text.contains(&format!("\n                {f}")) && !text.contains(&format!("\n            {f}")), "the member's {f} in `sheet`: {text}");
+            assert!(text.contains(&format!("\n                    {f}")) && !text.contains(&format!("\n                {f}")), "the member's {f} in `sheet`: {text}");
         }
         let back = WorldState::from_ron(&text).unwrap();
-        assert_eq!((&back.hero, &back.companions, &back.dead), (&w.hero, &w.companions, &w.dead));
+        assert_eq!((&back.hero, &back.party.members, &back.party.dead), (&w.hero, &w.party.members, &w.party.dead));
         assert_eq!(back.to_ron().unwrap(), text);
         // (On one line too, as `ron::to_string` writes.)
         let short: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
-        assert_eq!((short.hero, short.companions), (w.hero, w.companions));
+        assert_eq!((short.hero, short.party.members), (w.hero, w.party.members));
     }
 }

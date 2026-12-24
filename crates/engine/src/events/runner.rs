@@ -56,7 +56,7 @@ pub trait ActionHost {
     }
     /// The player's standing with a faction (the saved one, else where it starts).
     fn standing(&mut self, faction: &str) -> i32 {
-        self.world().standing.get(faction).copied().unwrap_or(0)
+        self.world().story.standing.get(faction).copied().unwrap_or(0)
     }
     /// Called after `GiveItem`: `count` were added, `lost` didn't fit (for messages and sounds).
     fn item_given(&mut self, _item: &str, _count: u32, _lost: u32) {}
@@ -335,7 +335,7 @@ mod tests {
     #[test]
     fn checks_branch_and_are_remembered() {
         let mut host = Host::default();
-        host.world.abilities = crate::srd::Abilities([10, 10, 10, 10, 10, 30]);
+        host.world.person.abilities = crate::srd::Abilities([10, 10, 10, 10, 10, 30]);
         host.world.set_proficient("persuasion", true);
         let mut r = ActionRunner::default();
         let check = |dc| Action::Check {
@@ -356,7 +356,7 @@ mod tests {
         r.update(&mut host, 0.016);
         assert_eq!(host.log.last().unwrap(), "emit:lost");
         assert!(!Condition::new(Cond::CheckPassed { by: 0 }).eval(&host.world, &mut |_| false));
-        let log: Vec<String> = host.world.rolls.iter().map(|r| r.status()).collect();
+        let log: Vec<String> = host.world.dice.rolls.iter().map(|r| r.status()).collect();
         assert_eq!(log.len(), 3, "{log:?}");
         assert!(log[0].starts_with("persuasion:") && log[0].contains(":ok") && log[1].starts_with("2d6"), "{log:?}");
     }
@@ -366,9 +366,9 @@ mod tests {
     #[test]
     fn the_leader_makes_ability_checks() {
         let mut host = Host::default();
-        host.world.abilities = crate::srd::Abilities([1, 1, 1, 1, 1, 1]);
+        host.world.person.abilities = crate::srd::Abilities([1, 1, 1, 1, 1, 1]);
         let block = crate::srd::StatBlock { abilities: crate::srd::Abilities([10, 10, 10, 10, 10, 30]), proficiencies: vec!["persuasion".into()], cr: "20".into(), ..Default::default() };
-        host.world.leading = Some(crate::state::Leading { name: "Dagny".into(), block, effects: Vec::new() });
+        host.world.party.leading = Some(crate::state::Leading { name: "Dagny".into(), block, effects: Vec::new() });
         let mut r = ActionRunner::default();
         let check = |save: bool, what: &str| Action::Check {
             what: what.into(),
@@ -382,8 +382,8 @@ mod tests {
         r.push(&[check(false, "persuasion"), check(true, "cha")], &ActionCtx::default());
         r.update(&mut host, 0.016);
         assert_eq!(host.log, vec!["emit:won", "emit:lost"]);
-        assert_eq!(host.world.rolls[0].label, "Dagny: Persuasion");
-        assert!(!host.world.rolls[1].label.contains("Dagny"), "{:?}", host.world.rolls[1]);
+        assert_eq!(host.world.dice.rolls[0].label, "Dagny: Persuasion");
+        assert!(!host.world.dice.rolls[1].label.contains("Dagny"), "{:?}", host.world.dice.rolls[1]);
         assert_eq!(host.world.lead_passive("persuasion"), Some(26));
         assert_eq!(host.world.passive("persuasion"), Some(5));
         assert!(host.world.lead_proficient("persuasion") && !host.world.lead_proficient("save:cha"));

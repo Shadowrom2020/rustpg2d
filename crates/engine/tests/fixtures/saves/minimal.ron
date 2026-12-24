@@ -2,11 +2,9 @@
 // must come from the defaults.
 (
     version: 4,
-    flags: [],
-    vars: {},
-    entities: {},
-    fired: [],
-    current_map: "village",
-    player_pos: (100.0, 200.0),
-    player_facing: Down,
+    place: (
+        map: "village",
+        pos: (100.0, 200.0),
+        facing: Down,
+    ),
 )

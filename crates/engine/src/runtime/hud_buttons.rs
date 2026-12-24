@@ -7,6 +7,39 @@ use super::inventory_ui::Side;
 use super::text::draw_text;
 use super::{skin, Game};
 
+/// Where the HUD was drawn last, and whether it is hidden.
+pub(super) struct Hud {
+    /// Bottom of the player's HUD panel as last drawn (the companions' rows go below it).
+    pub(super) bottom: std::cell::Cell<f32>,
+    /// Right edge of the player's HUD panel as last drawn (0 = none drawn): the fight's turn order bar stays
+    /// right of it.
+    pub(super) right: std::cell::Cell<f32>,
+    /// Where the HUD's parts were drawn last frame (screen rectangles in the interface's points):
+    /// the pointer over one of them belongs to the HUD ([`Game::hud_has_pointer`]).
+    pub(super) parts: std::cell::RefCell<Vec<Rect>>,
+    /// The HUD's parts of the last whole frame (what a popup placed beside a creature keeps clear of
+    /// the same way in the update and in the drawing).
+    pub(super) seen: std::cell::RefCell<Vec<Rect>>,
+    /// The HUD is hidden (H, or a script / action); not saved.
+    pub(super) hidden: bool,
+    /// The player hid the interface themselves (H): the speech bubbles go with it then. Hidden by a
+    /// script or a cut-scene, the scene's people still speak.
+    pub(super) hidden_by_key: bool,
+}
+
+impl Hud {
+    pub(super) fn new() -> Hud {
+        Hud {
+            bottom: std::cell::Cell::new(80.0),
+            right: std::cell::Cell::new(0.0),
+            parts: Default::default(),
+            seen: Default::default(),
+            hidden: false,
+            hidden_by_key: false,
+        }
+    }
+}
+
 /// Buttons in the bottom-right corner: the character window (character, inventory, skills,
 /// spells) and the map.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -57,10 +90,10 @@ impl Game {
     /// The action bar and the HUD's buttons, while no window is open: not while a dialog is up
     /// or the interface is hidden, the bar not in a cut-scene either.
     pub(super) fn draw_bar_and_buttons(&self) {
-        if !self.ui.dialog_open() && !self.ui_hidden && !self.cutscene_active() && !self.window_over_bar() {
+        if !self.ui.dialog_open() && !self.hud.hidden && !self.cutscene_active() && !self.window_over_bar() {
             self.draw_action_bar();
         }
-        if !self.ui.dialog_open() && !self.skills_open() && !self.ui_hidden {
+        if !self.ui.dialog_open() && !self.skills_open() && !self.hud.hidden {
             self.draw_hud_buttons();
         }
     }

@@ -1,8 +1,8 @@
 //! What somebody wears, holds and carries (0.45, *A firm base*): asked and changed by who, the same for the hero and a
 //! party member, whose bag and gear stand in their sheet (`CharacterState::inventory`, `equipment`: slots, as many as the
 //! project says and those of the backpack worn). Everyone else on the map (villagers, enemies, summoned creatures,
-//! corpses) has its own on its entity (`RtEntity::things`: a list without slots, saved by map in
-//! `WorldState::npc_items`, `npc_items.rs`).
+//! corpses) has its own on its entity (`RtEntity.person.things`: a list without slots, saved by map in
+//! `WorldState.maps.npc_items`, `npc_items.rs`).
 
 use super::npc_items::{add_to, take_from};
 use super::who::Who;
@@ -12,6 +12,31 @@ use crate::entity::EntityInstance;
 use crate::inventory::{Inventory, ItemStack};
 use crate::project::Project;
 use crate::state::{Equipment, NpcItems};
+
+/// What only a character has of its own: its look, its things, the words of its faction, its conditions (`RtEntity::person`).
+#[derive(Default)]
+pub(super) struct Person {
+    /// Characters: the model (its definition's, or the placed character's own).
+    pub(super) appearance: crate::defs::Appearance,
+    /// Characters: what they wear and hold, and carry (dropped when defeated).
+    pub(super) things: crate::state::NpcItems,
+    /// The placed character's own portrait (`EntityInstance::portrait`).
+    pub(super) portrait: Option<String>,
+    /// The prop it carries in both hands ("" = none; `Action::Carry` or as placed,
+    /// `EntityInstance::carrying`; saved with the entity's state).
+    pub(super) carrying: String,
+    /// What the character drops when defeated.
+    pub(super) loot: Vec<crate::defs::LootEntry>,
+    /// The placed character's own faction ("" = its definition's, else its race's).
+    pub(super) faction_placed: String,
+    /// The faction a *Set faction* action gave it (saved; None = its own).
+    pub(super) faction_set: Option<String>,
+    /// Running status effects (not saved, like the HP) of who is not in the party: the hero's and a member's stand in
+    /// their record (`CharacterState::effects`). Ask `Game::effects_of` or `who_conditions`.
+    pub(super) own_effects: Vec<crate::srd::ActiveCondition>,
+}
+
+super::entity::rare!(Person);
 
 /// Said when taking off a backpack (or swapping it for a smaller one) would leave its things nowhere.
 pub(super) const MAKE_ROOM: &str = "Make room first: the backpack's slots aren't empty";
@@ -29,30 +54,30 @@ impl Game {
 
     /// What entity `e` wears and holds: a party member's from its sheet, anyone else's own.
     pub(super) fn gear_of<'a>(&'a self, e: &'a RtEntity) -> &'a Equipment {
-        self.member_of_uid(e.uid).map_or(&e.things.equipment, |k| &self.world.companions[k].sheet.equipment)
+        self.member_of_uid(e.uid).map_or(&e.person.things.equipment, |k| &self.world.party.members[k].sheet.equipment)
     }
 
     /// Entity `e`'s conditions: a party member's stand in its record (`CharacterState::effects`), anyone else's on it.
     pub(super) fn effects_of<'a>(&'a self, e: &'a RtEntity) -> &'a [crate::srd::ActiveCondition] {
-        self.member_of_uid(e.uid).map_or(&e.own_effects, |k| &self.world.companions[k].sheet.effects)
+        self.member_of_uid(e.uid).map_or(&e.person.own_effects, |k| &self.world.party.members[k].sheet.effects)
     }
 
     /// The conditions of everybody on the map but the hero, to change them.
     pub(super) fn all_effects_mut(&mut self) -> impl Iterator<Item = &mut Vec<crate::srd::ActiveCondition>> {
-        self.loaded.entities.iter_mut().map(|e| &mut e.own_effects).chain(self.world.companions.iter_mut().map(|c| &mut c.sheet.effects))
+        self.loaded.entities.iter_mut().filter_map(|e| Some(&mut e.person.get_mut()?.own_effects)).chain(self.world.party.members.iter_mut().map(|c| &mut c.sheet.effects))
     }
 
     /// The stacks entity `e` carries in its bag, in their order.
     pub(super) fn bag_of<'a>(&'a self, e: &'a RtEntity) -> Vec<&'a ItemStack> {
         match self.member_of_uid(e.uid) {
-            Some(k) => self.world.companions[k].sheet.inventory.slots.iter().flatten().filter(|s| s.count > 0).collect(),
-            None => e.things.inventory.iter().filter(|s| s.count > 0).collect(),
+            Some(k) => self.world.party.members[k].sheet.inventory.slots.iter().flatten().filter(|s| s.count > 0).collect(),
+            None => e.person.things.inventory.iter().filter(|s| s.count > 0).collect(),
         }
     }
 
     /// What `who` wears and holds (None: nobody here by that uid).
     pub(super) fn gear(&self, who: Who) -> Option<&Equipment> {
-        self.sheet(who).map(|s| &s.equipment).or_else(|| self.who_index(who).map(|i| &self.loaded.entities[i].things.equipment))
+        self.sheet(who).map(|s| &s.equipment).or_else(|| self.who_index(who).map(|i| &self.loaded.entities[i].person.things.equipment))
     }
 
     /// The item `who` wears or holds in `slot`.
@@ -64,7 +89,7 @@ impl Game {
     pub(super) fn bag(&self, who: Who) -> Vec<&ItemStack> {
         match (self.sheet(who), self.who_index(who)) {
             (Some(s), _) => s.inventory.slots.iter().flatten().filter(|s| s.count > 0).collect(),
-            (None, Some(i)) => self.loaded.entities[i].things.inventory.iter().filter(|s| s.count > 0).collect(),
+            (None, Some(i)) => self.loaded.entities[i].person.things.inventory.iter().filter(|s| s.count > 0).collect(),
             (None, None) => Vec::new(),
         }
     }
@@ -126,11 +151,11 @@ impl Game {
         // (Field by field, as both are lent at once: `sheet_mut` lends the whole sheet.)
         let Some(uid) = who.npc() else { return Some((&mut self.world.hero.equipment, BagMut::Slots(&mut self.world.hero.inventory))) };
         if let Some(k) = self.member_of_uid(uid) {
-            let s = &mut self.world.companions[k].sheet;
+            let s = &mut self.world.party.members[k].sheet;
             return Some((&mut s.equipment, BagMut::Slots(&mut s.inventory)));
         }
         let i = self.who_index(who)?;
-        let t = &mut self.loaded.entities[i].things;
+        let t = &mut self.loaded.entities[i].person.things;
         Some((&mut t.equipment, BagMut::List(&mut t.inventory)))
     }
 
@@ -166,7 +191,7 @@ impl Game {
     pub(super) fn things_changed(&mut self, who: Who) {
         let Some(i) = self.who_index(who) else { return };
         let weapon = self.weapon_in(self.gear_of(&self.loaded.entities[i]));
-        self.loaded.entities[i].weapon = weapon;
+        self.loaded.entities[i].fighter.weapon = weapon;
         if self.sheet(who).is_none() {
             self.persist_npc_items(i);
         }
@@ -251,11 +276,11 @@ impl Game {
         let w = &mut self.world;
         match (a, b) {
             (Some(a), Some(b)) => {
-                let [a, b] = w.companions.get_disjoint_mut([a, b]).ok()?;
+                let [a, b] = w.party.members.get_disjoint_mut([a, b]).ok()?;
                 Some((&mut a.sheet.inventory, &mut b.sheet.inventory))
             }
-            (Some(a), None) => Some((&mut w.companions[a].sheet.inventory, &mut w.hero.inventory)),
-            (None, Some(b)) => Some((&mut w.hero.inventory, &mut w.companions[b].sheet.inventory)),
+            (Some(a), None) => Some((&mut w.party.members[a].sheet.inventory, &mut w.hero.inventory)),
+            (None, Some(b)) => Some((&mut w.hero.inventory, &mut w.party.members[b].sheet.inventory)),
             (None, None) => None,
         }
     }
@@ -319,8 +344,8 @@ impl Game {
 
     /// Party member `i`'s entity holds nothing itself: its sheet does. (The weapon in its hand: its sheet's.)
     pub(super) fn dress_member(&self, e: &mut RtEntity, gear: &Equipment) {
-        e.things = Default::default();
-        e.weapon = self.weapon_in(gear);
+        e.person.things = Default::default();
+        e.fighter.weapon = self.weapon_in(gear);
     }
 }
 

@@ -73,7 +73,7 @@ impl Game {
     /// hour and the rain, and the fill of the hero's room.
     pub(super) fn indoor_light(&self) -> IndoorLight {
         let windows = self.windows();
-        let (hour, rain) = (self.world.hour, self.rain());
+        let (hour, rain) = (self.world.clock.hour, self.rain());
         let rooms = &self.loaded.rooms;
         IndoorLight {
             fills: interior::fills(&windows, rooms, hour, rain),
@@ -139,7 +139,7 @@ impl Game {
         if self.on_title() {
             return None;
         }
-        let mut held = self.held_room.borrow_mut();
+        let mut held = self.view.held_room.borrow_mut();
         let key = (self.loaded.map.name.clone(), self.loaded.rooms.key);
         if held.0 != key {
             *held = (key, None);

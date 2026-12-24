@@ -327,7 +327,7 @@ impl Game {
     /// save at its DC; damage only of the fit's own type (psychic) starts none, and a fit that
     /// asks for exhaustion needs an Exhaustion level.
     pub(super) fn disease_fit(&mut self, who: Who, kinds: &[Option<DamageType>]) {
-        if self.in_disease_fit || self.diseases_of(who).is_empty() {
+        if self.resolving.disease_fit || self.diseases_of(who).is_empty() {
             return;
         }
         let exhausted = conditions::exhaustion(self.who_conditions(who)) > 0;
@@ -342,7 +342,7 @@ impl Game {
                 continue;
             }
             // (Its own damage doesn't start another fit.)
-            self.in_disease_fit = true;
+            self.resolving.disease_fit = true;
             let disease = crate::lang::tr(&def.name);
             self.ui.toast(match &name {
                 Some(n) => crate::lang::tr_ui("{} seizes {}!").replacen("{}", &disease, 1).replacen("{}", n, 1),
@@ -355,7 +355,7 @@ impl Game {
             if let Some(c) = w.condition.filter(|_| self.who_hp(who).0 > 0) {
                 self.give_condition(who, &ConditionSpec::new(c, w.seconds));
             }
-            self.in_disease_fit = false;
+            self.resolving.disease_fit = false;
         }
     }
 

@@ -7,7 +7,7 @@
 //! It holds no reference to the sheet: the scripts' functions live as long as the script host (Rhai wants them `'static`)
 //! and a script *owns* the world while it runs (`ScriptHost::call_inner` takes it out of the game, so that a flag it sets
 //! is set for its next line), so nothing may borrow from the world across the call. The member's place in
-//! `WorldState::companions` stands for the reference: nobody joins or leaves while a condition is asked or a script runs
+//! `WorldState.party.members` stands for the reference: nobody joins or leaves while a condition is asked or a script runs
 //! (`join_party()` and the like are queued).
 
 use super::Cond;
@@ -17,7 +17,7 @@ use crate::state::{Leading, WorldState};
 /// The party member who set an event off, as its conditions and scripts read it.
 #[derive(Clone, Debug, Default)]
 pub struct Speaker {
-    /// Its place in `WorldState::companions` (None: a summoned creature, which has no sheet).
+    /// Its place in `WorldState.party.members` (None: a summoned creature, which has no sheet).
     pub member: Option<usize>,
     /// Its name as scripts address it (`speaker()`, as `walking()` and `leader()` name it).
     pub name: String,
@@ -55,7 +55,7 @@ pub struct Speaker {
 impl Speaker {
     /// Its own sheet (None: a summoned creature).
     pub fn sheet<'a>(&self, world: &'a WorldState) -> Option<&'a CharacterState> {
-        world.companions.get(self.member?).map(|c| &c.sheet)
+        world.party.members.get(self.member?).map(|c| &c.sheet)
     }
 
     /// Its conditions.
@@ -171,7 +171,7 @@ mod tests {
         let mut fen = crate::state::Companion { name: "Fenwick".into(), sheet: CharacterState { inventory: Inventory::new(4), ..Default::default() }, ..Default::default() };
         fen.sheet.inventory.add_stack(ItemStack::new("rope", 2));
         fen.sheet.spells.insert("shield".into());
-        world.companions.push(fen);
+        world.party.members.push(fen);
         let mut s = Speaker {
             member: Some(0),
             name: "Fenwick".into(),
@@ -188,7 +188,7 @@ mod tests {
         assert_eq!(c(&s, Cond::KnowsSpell { spell: "light".into() }, &world), Some(true));
         assert_eq!(c(&s, Cond::KnowsSpell { spell: "shield".into() }, &world), Some(true), "on its sheet");
         assert_eq!(c(&s, Cond::Attuned { item: "ring".into() }, &world), Some(false));
-        world.companions[0].sheet.attuned.push("ring".into());
+        world.party.members[0].sheet.attuned.push("ring".into());
         assert_eq!(c(&s, Cond::Attuned { item: "ring".into() }, &world), Some(true), "its sheet as it is now, not as it was");
         assert_eq!(c(&s, Cond::Class { class: "wizard".into(), op: CmpOp::Ge, level: 3 }, &world), Some(true));
         assert_eq!(c(&s, Cond::Class { class: "fighter".into(), op: CmpOp::Ge, level: 1 }, &world), Some(false));

@@ -274,7 +274,7 @@ impl TrapSpec {
     }
 }
 
-/// A trap's state in a save game (`WorldState::traps`, by `map/uid`).
+/// A trap's state in a save game (`WorldState.maps.traps`, by `map/uid`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]

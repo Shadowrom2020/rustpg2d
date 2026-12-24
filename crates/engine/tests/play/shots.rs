@@ -51,7 +51,7 @@ fn harbour_with(scratch: &str, hero: (i32, i32), foe: (i32, i32), mage: bool) ->
     rustpg_engine::map::io::save(&m, &path).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (hero.0 as f32 * 32.0 + 16.0, hero.1 as f32 * 32.0 + 16.0);
-    let text = format!("(version: 4, flags: [], vars: {{}}, entities: {{}}, fired: [], current_map: \"harbour\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Left, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"harbour\", pos: ({hx:.1}, {hy:.1}), facing: Left), clock: (hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // (The example's guard as a foe that stays where it is.)

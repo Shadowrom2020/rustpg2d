@@ -12,7 +12,7 @@ use crate::state::{Companion, WorldState};
 pub(super) fn record<'a>(world: &'a WorldState, e: &RtEntity) -> Option<&'a Companion> {
     e.companion.as_ref()?;
     let n = e.uid.checked_sub(super::companions::COMPANION_UID_BASE)?;
-    world.companions.iter().find(|c| c.number == n)
+    world.party.members.iter().find(|c| c.number == n)
 }
 
 /// Whether `e` is in a shape with hit points of its own (Polymorph).

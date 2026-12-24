@@ -21,7 +21,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     fn hud_set(c: &mut Ctx, id: &str, kind: crate::script_ui::HudKind, x: &Dynamic, y: &Dynamic, opts: &rhai::Map) {
         let mut e = crate::script_ui::HudElement::new(kind, num(x), num(y));
         hud_opts(&mut e, opts);
-        c.world.hud.insert(id.to_string(), e);
+        c.world.on_screen.hud.insert(id.to_string(), e);
     }
     let text_of = |t: &str| crate::script_ui::HudKind::Text { text: t.to_string() };
     engine.register_fn("hud_text", with!(ctx, |c, id: &str, x: Dynamic, y: Dynamic, t: &str| hud_set(&mut c, id, text_of(t), &x, &y, &rhai::Map::new())));
@@ -55,9 +55,9 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         }),
     );
     engine.register_fn("hud_remove", with!(ctx, |c, id: &str| {
-        c.world.hud.remove(id);
+        c.world.on_screen.hud.remove(id);
     }));
-    engine.register_fn("hud_clear", with!(ctx, |c| c.world.hud.clear()));
+    engine.register_fn("hud_clear", with!(ctx, |c| c.world.on_screen.hud.clear()));
     engine.register_fn("window_open", with!(ctx, |c, id: &str, title: &str, rows: rhai::Array| {
         use crate::script_ui::{ScriptWindow, WindowRequest, WindowRow};
         let rows = rows
@@ -69,7 +69,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
                 None => WindowRow::Text(r.to_string()),
             })
             .collect();
-        c.world.window_request = Some(WindowRequest::Open(ScriptWindow { id: id.to_string(), title: title.to_string(), rows }));
+        c.world.asks.window = Some(WindowRequest::Open(ScriptWindow { id: id.to_string(), title: title.to_string(), rows }));
     }));
-    engine.register_fn("window_close", with!(ctx, |c| c.world.window_request = Some(crate::script_ui::WindowRequest::Close)));
+    engine.register_fn("window_close", with!(ctx, |c| c.world.asks.window = Some(crate::script_ui::WindowRequest::Close)));
 }

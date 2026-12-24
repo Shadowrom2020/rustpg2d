@@ -69,11 +69,11 @@ impl Game {
         // (On the first one who can spend a die, else on *Done*.)
         let party = self.rest_party();
         let sel = party.iter().position(|w| self.can_spend_hit_die(*w)).unwrap_or(party.len());
-        self.rest = Some(ShortRest { sel, got: Vec::new() });
+        self.windows.rest = Some(ShortRest { sel, got: Vec::new() });
     }
 
     pub(super) fn rest_open(&self) -> bool {
-        self.rest.is_some()
+        self.windows.rest.is_some()
     }
 
     /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44).
@@ -86,7 +86,7 @@ impl Game {
     /// `who` spends a hit die in the window ([`Game::spend_hit_die`]).
     fn spend_hit_die_of(&mut self, who: Who) {
         let gain = self.spend_hit_die(who);
-        if let (Some(gain), Some(r)) = (gain, &mut self.rest) {
+        if let (Some(gain), Some(r)) = (gain, &mut self.windows.rest) {
             let g = r.got(who);
             g.1 += 1;
             g.2 += gain;
@@ -96,7 +96,7 @@ impl Game {
     /// Ends the short rest: an hour passes.
     fn finish_short_rest(&mut self) {
         // (Song of Rest: each one who spent hit dice heals one die more.)
-        let got = self.rest.as_ref().map(|r| r.got.clone()).unwrap_or_default();
+        let got = self.windows.rest.as_ref().map(|r| r.got.clone()).unwrap_or_default();
         let die = self.song_of_rest_die();
         for (who, spent, _) in got {
             let (hp, max) = self.who_hp(who);
@@ -111,7 +111,7 @@ impl Game {
         for who in self.who_rests(false) {
             self.slot_recovery(who);
         }
-        self.rest = None;
+        self.windows.rest = None;
         self.rest_resources(false);
         self.rest_slots(false);
         self.world.advance_hours(1.0);
@@ -120,13 +120,13 @@ impl Game {
 
     /// The window's input; true while it is open (it pauses the game).
     pub(super) fn update_rest(&mut self) -> bool {
-        if self.rest.is_none() {
+        if self.windows.rest.is_none() {
             return false;
         }
         let m = input::mouse_pos();
         let party = self.rest_party();
         let rows = self.rest_rows(party.len());
-        let Some(r) = &mut self.rest else { return false };
+        let Some(r) = &mut self.windows.rest else { return false };
         let n = rows.len();
         r.sel = r.sel.min(n - 1);
         if input::act_pressed(Act::Up) {
@@ -166,7 +166,7 @@ impl Game {
 
     /// The window.
     pub(super) fn draw_rest(&self) {
-        let Some(r) = &self.rest else { return };
+        let Some(r) = &self.windows.rest else { return };
         let _font = role(Role::Dialog);
         let party = self.rest_party();
         let p = self.rest_panel(party.len());
@@ -207,8 +207,8 @@ impl Game {
     /// For `status()`: `closed`, or `short:LEFT/LEVEL` while the window is open (the hero's hit dice), then `>NAME` the row
     /// chosen (`player`, a member's name, `done`).
     pub(super) fn rest_status(&self) -> String {
-        let long = self.world.last_long_rest.map_or(String::new(), |t| format!(":long:{:.1}", self.world.total_hours() - t));
-        match &self.rest {
+        let long = self.world.person.last_long_rest.map_or(String::new(), |t| format!(":long:{:.1}", self.world.total_hours() - t));
+        match &self.windows.rest {
             None => format!("closed{long}"),
             Some(r) => {
                 let party = self.rest_party();
@@ -231,11 +231,11 @@ impl Game {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
         let now = self.world.total_hours();
-        if self.world.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
+        if self.world.person.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
             self.ui.toast(crate::lang::tr_ui("You rested less than a day ago.").into_owned());
             return false;
         }
-        self.world.last_long_rest = Some(now);
+        self.world.person.last_long_rest = Some(now);
         self.rest_resources(true);
         let party = self.who_rests(true);
         for &who in &party {

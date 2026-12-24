@@ -139,8 +139,8 @@ impl Game {
     pub(super) fn climbing(&self) -> bool {
         let t = self.walked_tile();
         let seated = match self.walked() {
-            Some(i) => self.loaded.entities[i].npc_seat.is_some(),
-            None => self.seat.is_some(),
+            Some(i) => self.loaded.entities[i].routine.npc_seat.is_some(),
+            None => self.furniture.seat.is_some(),
         };
         !seated && self.tile_ladder(t.0, t.1)
     }
@@ -314,25 +314,25 @@ impl Game {
         let probe = self.walked_body().rect_at(before + dir * 3.0);
         let blocker = if blocked {
             self.loaded.entities.iter().position(|e| {
-                e.active && e.solid && e.kind == EntityKind::Character && !e.hostile && !e.away && e.body.move_target.is_none() && e.npc_seat.is_none() && e.body.rect().overlaps(&probe)
+                e.active && e.solid && e.kind == EntityKind::Character && !e.hostile && !e.away && e.body.move_target.is_none() && e.routine.npc_seat.is_none() && e.body.rect().overlaps(&probe)
             })
         } else {
             None
         };
         let Some(i) = blocker else {
-            self.bump = None;
+            self.party.bump = None;
             return;
         };
         let uid = self.loaded.entities[i].uid;
-        let t = match self.bump {
+        let t = match self.party.bump {
             Some((u, t)) if u == uid => t + dt,
             _ => dt,
         };
         if t < STEP_ASIDE_AFTER {
-            self.bump = Some((uid, t));
+            self.party.bump = Some((uid, t));
             return;
         }
-        self.bump = None;
+        self.party.bump = None;
         if let Some(spot) = self.aside_spot(i, dir) {
             self.loaded.entities[i].body.move_target = Some(spot);
         }

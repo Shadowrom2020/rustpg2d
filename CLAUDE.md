@@ -224,6 +224,8 @@ its autoplay), `crates/packaging`, `crates/checkout` (the example's files that a
     converter: raise the number when a format breaks, so older files are refused plainly instead of half-read.
   - Save games are `WorldState` RON: every new field needs a serde default. What the hero and a party member both have is a
     `CharacterState` (`character.rs`): `hero: (…)` in the save, a member's `sheet: (…)`.
+    Everything else goes into the part it belongs to (`state/parts.rs`: `place`, `clock`, `person`, `party`, `story`, `travel`,
+    `maps`, `dice`, `on_screen`), not on `WorldState` itself.
   - `crates/engine/tests/fixtures/` holds the smallest save (`saves/minimal.ron`, every other field defaulted), the
     smoke run's save (`saves/save-current.ron`) and a two-bone model; its README says what each is for. Never edit one
     without the user's word.
@@ -529,6 +531,10 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
 ## Pitfalls seen before
 
+- `Game`'s fields are a struct per system, defined in the system's file (`turns::Turns`, `companions::Party`, `screens::Windows`…; the
+  list is in `Documentation/dev/workspace-map.md`): a new field goes into its system's struct, on `Game` itself only what is the whole game's.
+- `RtEntity`'s parts that only some have (`fighter`, `routine`, `person`, `prop`, `lying`…) are `Rare<T>`: reading one that isn't there gives
+  the defaults, writing makes it (on the heap). A loop that writes to every entity each frame asks `get_mut()` first, or every prop gets one.
 - Collision and planning read the per-frame occupancy grid (`runtime/occupancy.rs`, rebuilt at
   the start of `update` and when a map is entered): code that pushes an entity or sets
   `body.pos` directly by more than a tile (spawns, teleports, standing up) calls `occupy(i)`;

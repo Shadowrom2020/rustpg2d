@@ -13,11 +13,13 @@
 //! unless what it checks is a picture of a size of its own (`headless`, `furniture`); what it
 //! points at, it finds through `Game::tile_to_screen`, whatever the size. A test plays one game
 //! where it can, loading a save for each place (`Game::load_game`), and waits for what it
-//! waits for (`common::until`) instead of a fixed number of frames.
+//! waits for (`common::until`) instead of a fixed number of frames. Its game loads only what it asks
+//! for (`common::start`; 0.45), as a player's does where loading is what is tested (`common::start_whole`).
 
 mod common;
 
 mod aim_escape;
+mod asked_only;
 mod attack_clips;
 mod bad_data;
 mod barks;

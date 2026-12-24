@@ -1,11 +1,13 @@
 # The play tests CI runs (scripts/ci/engine-tests.sh): a name a line, as `cargo test -p rustpg-engine
-# --test play -- --list` prints them. The others (195 in all on 2026-12-23) run where there is a graphics card: the
+# --test play -- --list` prints them. The others (203 in all on 2026-12-24) run where there is a graphics card: the
 # checks before merging (AGENTS.md) run every one of them.
 #
 # Why only these: on CI's software renderer the 77 there were then took 75 of the job's 107 minutes (2026-12-14). Kept
 # are the ones that show what only CI's machine does: the engine drawing on a software renderer against
 # a kept picture, and one test of each part of a game's life that draws or loads differently there.
-# A test added here costs CI one to three minutes; say in a word why it must run there.
+# A test's price there is its frames, not its loading (since 2026-12-24 a test's game loads only what it asks for): in a small
+# room of its own a few seconds, a walk through the village one to three minutes. `[play] NAME: N s` is printed for each;
+# say in a word why a test added here must run there.
 
 # The kept picture of the example's house, drawn off screen on the software renderer.
 headless::the_example_draws_without_a_window
@@ -29,3 +31,26 @@ party_join::joining_and_leaving_fire_once_each_and_give_xp_levels_the_member
 party_fights::a_companion_goes_by_her_name_and_the_heros_area_spell_hurts_her
 # A party saved and loaded in a new game: the member and the spell he holds are there again.
 party_concentration::a_member_still_concentrates_after_saving_and_loading
+# The rules, each in a small room, two to seventeen seconds a test on four cores of a software renderer (2026-12-24).
+# The switch the line above speaks of: nothing is loaded that nobody asked for, and a texture's size is right undecoded.
+asked_only::a_tests_game_loads_only_what_it_asks_for
+# What a hero is made of: a second class, feats at level-ups, the maximum of hit points, what the hands hold.
+multiclass::a_fighter_takes_wizard_levels
+feats::feats_are_taken_at_level_ups_and_given
+hp_max::hit_points_come_down_to_a_lowered_maximum
+equip_slot::equip_puts_a_light_weapon_into_the_left_hand
+# Fights: who begins, a script's area damage, spells and their slots, a smite after the hit.
+initiative::a_monster_rolls_initiative_with_its_stat_blocks_bonus
+script_targets::damage_area_hits_in_a_fight_on_the_heros_turn
+spells::a_wizard_casts_by_the_srd_5_2_rules
+spells::a_paladin_smites_with_shining_smite_after_a_hit
+# Around fights: the hero's first blow starts one, a trap is noticed, death at the third failed save.
+outside_fights::the_heros_opener_starts_a_fight_and_its_hit_is_not_doubled
+outside_fights::the_third_failed_death_save_outside_a_fight_ends_the_game
+traps::a_round_trap_zone_is_noticed_by_its_round_edge
+# A save asked for during a load's fade.
+save_while_loading::a_save_during_the_fade_after_loading_waits_for_the_map
+# The party: a member's own bag, the leader's checks, a dead member called back.
+party_state::a_member_eats_and_drinks_from_its_own_bag
+party_lead::the_leader_makes_the_partys_checks
+party_death::revivify_in_a_fight_at_the_square_of_the_body

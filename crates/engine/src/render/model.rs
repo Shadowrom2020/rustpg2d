@@ -1133,8 +1133,9 @@ impl Models {
     /// for before it arrived is loaded when it is asked for. Files are read through `read` (any
     /// thread). The building props' models are built only when asked for (a map that shows them,
     /// [`Models::need`] / [`Models::need_beside`]), never beside the frame for nothing ([`BuildingKit`]).
+    /// (`RUSTPG_LOAD=asked`: nothing beside the frame but what a map about to be entered needs.)
     pub fn lazy(db: &Database, read: Reader, stamp: Stamper, first: &[Need]) -> Models {
-        Models::lazy_with(db, read, stamp, first, !super::shared::enabled(), true)
+        Models::lazy_with(db, read, stamp, first, !super::shared::enabled(), !super::loading::only_asked())
     }
 
     /// The models of `db` loaded when they are asked for (the editor): the mannequin at once, any

@@ -43,7 +43,7 @@ fn differing(a: &[u8], b: &[u8], w: usize, [x0, y0, x1, y1]: [usize; 4], toleran
 
 #[test]
 fn the_example_draws_without_a_window() {
-    if !crate::common::start("headless::the_example_draws_without_a_window", 1280, 720, 1.0 / 60.0) {
+    if !crate::common::start_whole("headless::the_example_draws_without_a_window", 1280, 720, 1.0 / 60.0) {
         return;
     }
     let tmp = Scratch::new("headless");

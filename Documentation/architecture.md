@@ -124,7 +124,7 @@ pipeline is made, so at the first frame that draws with it, not when compiling).
 player, inventory size, magic, the SRD `rules`, languages, …), `defs/*.ron` (seventeen lists, `project::DEFS`), `maps/*.map`, `textures/`, `materials/`, `tilesets/` (pictures of converted tiles),
 `sounds/`, `scripts/*.rhai`, `lang/<code>.ron`, the editor's own `editor/meta.ron` (§5) and the
 ignored `saves/`. `Project::load` reads it
-all into `Database` (`defs.rs`), one `Vec` per kind, referenced by string ids everywhere
+all into `Database` (`defs/database.rs`), one `Vec` per kind, referenced by string ids everywhere
 (`refactor.rs` knows every reference for renames and library exports: `refs_of_*`).
 
 **Maps** (`map/`): `Map` = size (up to 1024×1024 tiles of 32 px), the painted ground, decorations,

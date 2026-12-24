@@ -65,7 +65,7 @@ crates/content/src/      what the editor and the toolkit's tasks do with a proje
                         0.45: until then in the engine; the engine must not depend on it):
   library.rs            asset library + .rpgpack bundles (open_library only opens or makes an empty one: nothing comes
                         in by itself; a model's files, its clips and its
-                        colour masks with it, are `ModelDef::files` / `files_mut` in defs.rs)
+                        colour masks with it, are `ModelDef::files` / `files_mut` in defs/models.rs)
   packs.rs              packs (0.36): the one file format (`.rpgpack`, a zip: pack.ron = PackManifest, assets/ = a
                         Bundle, plugins/, previews/, history.ron; FORMAT, 3 since 0.45); check_is_pack refuses older packs and
                         0.35's files with the one message; SourceIndex / IndexEntry =
@@ -84,8 +84,13 @@ crates/content/src/      what the editor and the toolkit's tasks do with a proje
                         packed = data.pack, else a loose data folder), check, runner_build (the engine build in a runner's bytes)
   macsign.rs            ad-hoc signing of exported macOS apps (CodeResources + code directories, no Mac needed)
 crates/engine/src/      library: everything shared by game and editor
-  defs.rs               Database: textures (TextureDef, TextureRef), items, props (+states, container, lock, anim),
-                        characters (+shop), sounds (+loop_from / loop_to: SoundDef::loop_region), quests, structures; serde formats of defs/*.ron
+  defs/                 the definitions and their serde formats (defs/*.ron), one path for all: `crate::defs::X` (0.45, A16: until then one file):
+                        mod.rs (LightSpec, SoundDef with loop_from / loop_to: SoundDef::loop_region, the test defaults_match_the_file_format),
+                        defs/database.rs (Database: a list a kind, its lookups by id; StructureDef; Def, with_def_kind!),
+                        defs/textures.rs (TextureDef, TextureRef), defs/models.rs (ModelDef with ClipMap, ModelPart, Sway, RigFit; ItemModel; Appearance),
+                        defs/items.rs (ItemDef, Weapon, Armor, EquipSlot, ItemAnims, Crop), defs/props.rs (PropDef: states, ContainerSpec, LockSpec,
+                        WalkOn, MapSymbol, Gather, UseSpot), defs/buildings.rs (BuildingShape: roof, openings, chimneys),
+                        defs/characters.rs (CharacterDef, Behavior), defs/shops.rs (LootEntry, roll_loot, ShopSpec)
   skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.2.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
                         components, concentration, classes, parts: Vec<SpellPart>, story_only, SpellVisual);
                         runtime/spells.rs (slots by class level, known / prepared / spellbook, concentration, scrolls,

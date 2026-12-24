@@ -65,7 +65,7 @@ fn an_event_that_does_nothing_says_why_and_where() {
     rustpg_engine::say::open_log(&log, "The example").unwrap();
     rustpg_engine::say::log_panics();
     game.console_command("emote(\"no one\", \"happy\")");
-    frames(&mut game, 5);
+    assert!(until(&mut game, 300, |g| of(g, Kind::Events).len() == 2), "the console's event runs: {:?} {}", game.said(), game.status());
     let _ = std::panic::catch_unwind(|| panic!("on purpose"));
     let text = std::fs::read_to_string(&log).unwrap();
     let lines: Vec<&str> = text.lines().collect();

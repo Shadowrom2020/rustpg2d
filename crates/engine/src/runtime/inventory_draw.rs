@@ -198,6 +198,7 @@ impl Game {
     /// The equipment slots' captions as the open inventory window (the hero's or a party member's) draws them, for
     /// tests: the whole label, and what is drawn of it and where.
     pub fn slot_captions(&self) -> Vec<(String, Caption)> {
+        let _in = self.put_in_place();
         let layout = self.layout();
         let Some(g) = layout.grid(Side::Gear) else { return Vec::new() };
         let of = |(k, r): (usize, &Rect)| {

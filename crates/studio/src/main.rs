@@ -60,6 +60,7 @@ mod pixeledit;
 mod play;
 mod pluginspage;
 mod prefs;
+mod problemspage;
 mod propshop;
 mod publish;
 mod questshop;

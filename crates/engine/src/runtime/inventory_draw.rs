@@ -52,14 +52,14 @@ fn equip_caption(slot: EquipSlot) -> &'static str {
 }
 
 /// A slot's caption as it is drawn: its text (cut only when it is too wide at the smallest size), its size, its place.
-struct Caption {
-    text: String,
-    size: f32,
+pub struct Caption {
+    pub text: String,
+    pub size: f32,
     /// Its left end, and its baseline.
-    at: Vec2,
-    width: f32,
+    pub at: Vec2,
+    pub width: f32,
     /// What it may take of the line under its slot: from, to.
-    room: (f32, f32),
+    pub room: (f32, f32),
 }
 
 /// The room of `slot`'s caption (the slot's rectangle `r`) in a sheet's panel `p`: never past the slots' own outer edge,
@@ -194,14 +194,14 @@ impl Game {
     }
 
     /// The equipment slots' captions as the open inventory window (the hero's or a party member's) draws them, for
-    /// tests: the whole label, the text drawn and its size, from where to where it goes and the room it has there.
-    pub fn slot_captions(&self) -> Vec<(String, String, f32, [f32; 2], [f32; 2])> {
+    /// tests: the whole label, and what is drawn of it and where.
+    pub fn slot_captions(&self) -> Vec<(String, Caption)> {
         let layout = self.layout();
         let Some(g) = layout.grid(Side::Gear) else { return Vec::new() };
         let of = |(k, r): (usize, &Rect)| {
             let label = crate::lang::tr_ui(equip_caption(EquipSlot::ALL[k])).into_owned();
             let c = caption(EquipSlot::ALL[k], &label, *r, g.panel);
-            (label, c.text, c.size, [c.at.x, c.at.x + c.width], [c.room.0, c.room.1])
+            (label, c)
         };
         g.slots.iter().enumerate().map(of).collect()
     }

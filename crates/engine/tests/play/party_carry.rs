@@ -368,18 +368,19 @@ fn slot_labels_fit_in_both_windows_in_every_language() {
             let slots: Vec<Vec2> = (0..captions.len()).map(|k| g.slot_screen_pos("equip", k).expect("a slot of the figure")).collect();
             assert!(captions.len() >= 15, "{window}: {} labels", captions.len());
             let hand = rustpg_engine::lang::builtin_ui(code).remove("Right hand").unwrap_or("Right hand".into());
-            assert!(captions.iter().any(|c| c.0 == hand), "{window}: in the language {code} ({hand}): {captions:?}");
+            assert!(captions.iter().any(|c| c.0 == hand), "{window}: in the language {code} ({hand})");
             // (A slot is 48 wide around its middle, a worn one 38: the columns' outer edges.)
             let left = slots.iter().take(8).map(|p| p.x).fold(f32::MAX, f32::min) - 24.0;
             let right = slots.iter().take(8).map(|p| p.x).fold(f32::MIN, f32::max) + 24.0;
-            for (k, (label, drawn, size, [from, to], room)) in captions.iter().enumerate() {
-                let what = format!("{window}, {code}: {label:?} at {size} px from {from:.0} to {to:.0}, room {room:?}");
-                assert_eq!(drawn, label, "cut: {what}");
-                assert!(*size >= 10.0, "too small: {what}");
-                assert!(*from >= left - 0.5 && *to <= right + 0.5, "past the slots' edges {left} to {right}: {what}");
-                assert!(*from >= room[0] - 0.5 && *to <= room[1] + 0.5, "out of its room: {what}");
+            for (k, (label, c)) in captions.iter().enumerate() {
+                let (from, to) = (c.at.x, c.at.x + c.width);
+                let what = format!("{window}, {code}: {label:?} at {} px from {from:.0} to {to:.0}, room {:?}", c.size, c.room);
+                assert_eq!(&c.text, label, "cut: {what}");
+                assert!(c.size >= 10.0, "too small: {what}");
+                assert!(from >= left - 0.5 && to <= right + 0.5, "past the slots' edges {left} to {right}: {what}");
+                assert!(from >= c.room.0 - 0.5 && to <= c.room.1 + 0.5, "out of its room: {what}");
                 for (j, other) in captions.iter().enumerate().skip(k + 1).filter(|(j, _)| (slots[*j].y - slots[k].y).abs() < 1.0) {
-                    assert!(*to <= other.3[0] || other.3[1] <= *from, "{what} on {:?} ({j})", other.0);
+                    assert!(to <= other.1.at.x || other.1.at.x + other.1.width <= from, "{what} on {:?} ({j})", other.0);
                 }
             }
         }

@@ -389,8 +389,8 @@ impl Viewer<'_> {
 #[cfg(test)]
 mod ui_tests {
     use super::*;
-    use egui_kittest::kittest::Queryable;
     use crate::shell::ui_tests::{changed, window};
+    use egui_kittest::kittest::Queryable;
 
     /// What fits nothing is said instead of an empty heading, and the filter has a name (E9 and E3
     /// of the editor's complete test).

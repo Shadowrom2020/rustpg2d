@@ -52,6 +52,7 @@ mod modelshop;
 mod namespage;
 mod nav;
 mod nodesview;
+mod overview;
 mod packspage;
 mod pick;
 mod pictures;

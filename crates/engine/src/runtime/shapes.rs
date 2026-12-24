@@ -225,7 +225,7 @@ impl Game {
 
     /// The beast's shape party member `who` is in (its Wild Shape, 0.44; saved with it in `CharacterState::shape`).
     pub(super) fn member_shape(&self, who: Who) -> Option<&HeroShape> {
-        let Some(uid) = who.npc() else { return None };
+        let uid = who.npc()?;
         let k = self.member_save_index(uid)?;
         self.world.companions[k].sheet.shape.as_ref()
     }
@@ -243,7 +243,7 @@ impl Game {
     pub(super) fn member_form_block(&self, who: Who) -> Option<StatBlock> {
         let s = self.member_shape(who)?;
         let mut b = self.project.db.character(&s.form).and_then(|c| c.stats.clone())?;
-        let Some(uid) = who.npc() else { return None };
+        let uid = who.npc()?;
         if let Some(own) = self.member_block(uid) {
             for k in 3..6 {
                 b.abilities.0[k] = own.abilities.0[k];

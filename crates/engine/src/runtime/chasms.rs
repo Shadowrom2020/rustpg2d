@@ -186,6 +186,7 @@ impl Game {
     /// The rim tile `who` fell from, while it is at the bottom of a chasm.
     pub(super) fn chasm_rim(&self, who: Who) -> Option<TilePos> {
         match who {
+            // (The hero's is saved with the world, anyone else's with its map.)
             Who::HERO => self.world.in_chasm,
             _ => self.who_index(who).and_then(|i| self.loaded.entities[i].in_chasm),
         }

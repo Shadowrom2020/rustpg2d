@@ -25,7 +25,7 @@ impl Game {
 
     /// A party member's name in the toasts (None: the hero).
     fn patient_name(&self, who: Who) -> Option<String> {
-        let Some(uid) = who.npc() else { return None };
+        let uid = who.npc()?;
         self.uid_index(uid).map(|i| self.display_name(i))
     }
 

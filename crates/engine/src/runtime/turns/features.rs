@@ -142,6 +142,7 @@ impl Game {
 
     pub(in crate::runtime) fn who_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who {
+            // (The hero has scores of their own and no stat block.)
             Who::HERO => self.world.abilities,
             w => self.who_block(w).map(|b| b.abilities).unwrap_or_default(),
         }

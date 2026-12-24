@@ -379,6 +379,7 @@ impl Game {
     }
 
     pub(super) fn who_name(&self, who: Who) -> String {
+        // (The hero's name is the player's, no definition's.)
         match who.npc() {
             None => self.world.player_name.clone(),
             Some(uid) => self.entity_display_name(uid).unwrap_or_else(|| "?".into()),
@@ -386,6 +387,7 @@ impl Game {
     }
 
     pub(super) fn who_hp(&self, who: Who) -> (i32, i32) {
+        // (The hero's are the save's and their most is worked out each time; anyone else's stand on its entity.)
         match who.npc() {
             None => (self.hp(), self.player_max_hp()),
             Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).map_or((0, 0), |e| (e.hp, e.max_hp)),
@@ -482,6 +484,7 @@ impl Game {
 
     fn who_dex(&self, who: Who) -> i32 {
         match who {
+            // (The hero has scores of their own and no stat block.)
             Who::HERO => self.world.abilities.modifier(Ability::Dex),
             _ => self.who_block(who).map_or(0, |b| b.abilities.modifier(Ability::Dex)),
         }

@@ -34,10 +34,7 @@ impl Game {
     }
 
     fn monster_key(&self, who: Who) -> Option<(String, u32)> {
-        match who.npc() {
-            Some(uid) => Some((self.loaded.map.name.clone(), uid)),
-            None => None,
-        }
+        who.npc().map(|uid| (self.loaded.map.name.clone(), uid))
     }
 
     /// A monster's spells it can cast now: (spell, slot level; an innate one at its level).

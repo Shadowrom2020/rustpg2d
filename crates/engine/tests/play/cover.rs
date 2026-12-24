@@ -4,7 +4,6 @@
 //! picture and not at all on the screen, in a fight and out of it. Where a model is drawn is now
 //! asked of its mesh as the scene draws it (`Assets::prop_drawn_rect`, `Assets::prop_cover`).
 
-use rustpg_engine::gfx;
 use rustpg_engine::project::Project;
 use rustpg_engine::runtime::{Game, StartOptions};
 
@@ -39,11 +38,7 @@ fn a_stall_turns_see_through_over_the_hero_behind_it() {
                 game.insert(Game::new(Project::load(&root).expect("the example loads"), start).expect("the game starts"))
             }
         };
-        for _ in 0..120 {
-            gfx::begin_frame();
-            game.frame();
-            gfx::end_frame();
-        }
+        crate::common::frames(game, 120);
         assert_eq!(field(game, "tile"), format!("({},{})", tile.0, tile.1));
         let cover = field(game, "cover");
         assert_eq!(cover != "0", fades, "at {tile:?}: cover={cover} (the bread stall {} fade)", if fades { "must" } else { "mustn't" });

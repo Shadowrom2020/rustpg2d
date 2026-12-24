@@ -96,7 +96,7 @@ fn var(game: &Game, name: &str) -> i64 {
 fn keep(name: &str) {
     if let Some(dir) = std::env::var_os("RUSTPG_PARTY_SHOT") {
         std::fs::create_dir_all(&dir).unwrap();
-        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+        crate::common::picture().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
 }
 

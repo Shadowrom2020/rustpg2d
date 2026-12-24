@@ -342,6 +342,10 @@ impl LightPass {
     /// the strength in the alpha), then the windows' patches, then the lights.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_indoors(&mut self, cam: &Camera2D, ambient: Color, fills: &[(Rect, Color)], patches: &[super::interior::Patch], lights: &[Light], panes: &[LitPane], ts: f32, t: f64) {
+        // (Its picture is the frame's alone.)
+        if gfx::unseen() {
+            return;
+        }
         // Half resolution: lights are soft anyway.
         let (w, h) = ((screen_width() / 2.0).max(1.0) as u32, (screen_height() / 2.0).max(1.0) as u32);
         if self.rt.as_ref().is_none_or(|r| (r.1, r.2) != (w, h)) {

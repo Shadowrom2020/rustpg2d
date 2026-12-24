@@ -1653,7 +1653,14 @@ and let go of once they are all in (`Models::building_arrived`); a building is l
 map's models and built again when needed again. With `RUSTPG_LOAD=asked` (`loading::only_asked`: the engine's
 play tests set it, `tests/play/common.rs` `start`) nothing is queued for later maps and a sheet's file
 is read for its size alone until something draws it (`waiting_picture`; one whose drawn pixels a prop's cover asks for
-is still decoded). The editor loads a model when it is first shown
+is still decoded). The play tests also draw most frames for nobody (`gfx::set_unseen`, said by
+`common::frames`): the game updates and draws in every frame, so what its drawing finds out (the
+outline, what the pointer finds, the cover) is as ever, but the card gets no work for the screen's
+picture (`Batch::flush` leaves the screen and its layers out, `scene3d::finish` the scene, `lighting.rs`
+and `grade.rs` their passes); pictures of their own are still made. Each thirtieth frame is drawn whole;
+a test that reads the screen (`common::picture`, which refuses an unseen frame) says
+`common::see_every_frame`, the tests about loading (`start_whole`) have every frame drawn, and
+`RUSTPG_PLAY_SEEN=1` does it for all. A saved game's thumbnail and a photo are always drawn. The editor loads a model when it is first shown
 (`Assets::load_on_demand`, `Models::on_demand`: nothing queued beside the frame, buildings built by the
 kit as in the game): a map tab asks for its map's needs side by side before its first frame
 (`needs::map_needs` with the inactive things the editor draws too), a character's card for its look's
@@ -3555,6 +3562,9 @@ about loading use `start_whole`). All of them on a graphics card, two at once: 1
 of 251, on a machine doing other work too); a test in a small room about 500 MB instead of 700, on a software renderer 740 to 970 instead of 1,270 to 1,300. One in the
 village gains next to nothing (2.3 GB there either way): there its price is its frames, not its loading. CI's list grew from eleven to 27 of 203; the
 sixteen take 73 seconds on four cores of lavapipe here, on CI's machine they are not measured yet.
+The same day: of the frames a test only waits through the card draws one in thirty (`gfx::set_unseen`, §4). With a graphics card that is little:
+the formation tests 2.7 seconds instead of 2.95, all of them within what another build beside them changes (249 and 253 seconds against 318 and
+249); what it saves on a software renderer, for which it was made, is not measured yet.
 
 **A13. `studio/src/shell.rs` is the window and many of its pages.**
 *What:* 7,118 lines, 6,095 without tests. `Viewer`'s part (from line 3,930) draws whole pages: `browser`, `overview`, `problems`,

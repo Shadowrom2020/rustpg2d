@@ -8,7 +8,6 @@ use std::path::Path;
 use rustpg_engine::diseases::{Course, DiseaseDef};
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
-use rustpg_engine::gfx;
 use rustpg_engine::gfx::prelude::{KeyCode, MouseButton};
 use rustpg_engine::inventory::ItemStack;
 use rustpg_engine::map::{Map, Zone, ZoneKind, ZoneShape};
@@ -76,7 +75,7 @@ fn press(game: &mut Game, key: KeyCode) {
 fn keep(name: &str) {
     if let Some(dir) = std::env::var_os("RUSTPG_PARTY_SHOT") {
         std::fs::create_dir_all(&dir).unwrap();
-        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+        crate::common::picture().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
 }
 

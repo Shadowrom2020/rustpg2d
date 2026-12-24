@@ -34,6 +34,11 @@ struct Room {
 /// clock stands still. Both are of `race` ("" = none); the ring is for `ring_for`
 /// (`attune_by`; empty = anyone).
 fn room(tmp: &Scratch, race: &str, ring_for: &[&str]) -> Room {
+    room_with(tmp, race, ring_for, |_| {})
+}
+
+/// [`room`] with what `more` puts on its map.
+fn room_with(tmp: &Scratch, race: &str, ring_for: &[&str], more: impl FnOnce(&mut Map)) -> Room {
     let root = tmp.join("proj");
     crate::common::example_copy(&root);
     dice::seed(5);
@@ -54,6 +59,7 @@ fn room(tmp: &Scratch, race: &str, ring_for: &[&str]) -> Room {
     };
     let sick = stone(10.0, Action::ExposeDisease { disease: "test_plague".into(), save: true });
     let well = stone(12.0, Action::CureDisease { disease: "test_plague".into() });
+    more(&mut m);
     rustpg_engine::map::io::save(&m, &root.join("maps/twinroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
@@ -104,7 +110,9 @@ fn room(tmp: &Scratch, race: &str, ring_for: &[&str]) -> Room {
     w.player_race = race.into();
     w.levelups.clear();
     w.equipment = Default::default();
+    let limits = w.inventory.limits();
     w.inventory = Default::default();
+    w.inventory.set_limits(limits);
     w.spells = class.picks["cantrips"].iter().chain(&class.picks["spells"]).cloned().collect();
     w.hero.class = Some(class);
     for s in bag() {
@@ -221,13 +229,22 @@ fn each(game: &mut Game, seed: u64, mut act: impl FnMut(&mut Game, &str) -> Stri
 /// Fenwick's), which are just so.
 #[track_caller]
 fn compare(game: &Game, after: &str, said: [String; 2], differs: &[(&str, &str, &str)]) {
-    let (a, b) = (sheet(game, "player"), sheet(game, "fen"));
+    compare_by(sheet, game, after, said, differs);
+}
+
+/// [`compare`] of what `of` says of the two.
+#[track_caller]
+fn compare_by(of: fn(&Game, &str) -> Vec<(&'static str, String)>, game: &Game, after: &str, said: [String; 2], differs: &[(&str, &str, &str)]) {
+    let (a, b) = (of(game, "player"), of(game, "fen"));
     eprintln!("[twins] {after}: {said:?} {:?}", a.iter().map(|x| format!("{}={}", x.0, x.1)).collect::<Vec<_>>().join(" "));
-    let mut found: Vec<(&str, &str, &str)> = Vec::new();
+    let mut found: Vec<(&str, String, String)> = Vec::new();
     if said[0] != said[1] {
-        found.push(("said", &said[0], &said[1]));
+        found.push(("said", said[0].clone(), said[1].clone()));
     }
-    found.extend(a.iter().zip(&b).filter(|(a, b)| a.1 != b.1).map(|(a, b)| (a.0, a.1.as_str(), b.1.as_str())));
+    // (Of a list only what the other's lacks.)
+    let only = |a: &str, b: &str| a.split(',').filter(|e| !b.split(',').any(|o| o == *e)).collect::<Vec<_>>().join(",");
+    found.extend(a.iter().zip(&b).filter(|(a, b)| a.1 != b.1).map(|(a, b)| (a.0, only(&a.1, &b.1), only(&b.1, &a.1))));
+    let found: Vec<(&str, &str, &str)> = found.iter().map(|f| (f.0, f.1.as_str(), f.2.as_str())).collect();
     assert_eq!(found, differs, "after {after}: (value, the hero's, Fenwick's)");
 }
 
@@ -412,4 +429,211 @@ fn an_item_for_one_race_asks_for_the_race_of_whoever_attunes() {
             assert_eq!(has, attuned, "{who} of race '{race}'");
         }
     }
+}
+
+/// What `who` wears, holds and carries, as the status says it: its gear, its bag (sorted; the slots used and how many
+/// there are), its load, the charges used of what it carries.
+fn things(game: &Game, who: &str) -> Vec<(&'static str, String)> {
+    let hero = who == "player";
+    let w = &game.world;
+    let worn = if hero {
+        let s = game.status();
+        let at = s.find(" equip=[").expect("equip=") + 8;
+        s[at..at + s[at..].find(']').unwrap()].split(", ").map(|e| e.trim_matches('"').to_string()).filter(|e| e != "-").collect::<Vec<_>>()
+    } else {
+        entry(game, "npcs", "fen:").strip_prefix("fen:").and_then(|e| e.split('|').next()).unwrap_or_default().split(',').filter(|e| !e.is_empty()).map(str::to_string).collect()
+    };
+    let ammo = |a: &Option<ItemStack>| a.as_ref().map_or("-".to_string(), |s| format!("{}x{}", s.item, s.count));
+    let (gear, stacks): (&rustpg_engine::state::Equipment, Vec<&ItemStack>) = if hero { (&w.equipment, w.inventory.slots.iter().flatten().collect()) } else {
+        let n = w.npc_items.values().flat_map(|m| m.values()).next().expect("Fenwick's things");
+        (&n.equipment, n.inventory.iter().collect())
+    };
+    // (A stack a line or all of an item in one: counted together.)
+    let mut bag = std::collections::BTreeMap::new();
+    for s in &stacks {
+        *bag.entry(s.item.clone()).or_insert(0) += s.count;
+    }
+    let spent: Vec<String> = gear.stacks().chain(stacks).filter(|s| s.spent > 0).map(|s| format!("{}:{}", s.item, s.spent)).collect();
+    let slots = if hero { field(game, "bag") } else { field(game, "memberbags").trim_start_matches("fen:").split('+').next().unwrap_or_default().to_string() };
+    let load = if hero { field(game, "load") } else { field(game, "loads").trim_start_matches("fen:").to_string() };
+    vec![("worn", worn.join(",")), ("ammunition", ammo(&gear.ammo)), ("bag", bag.iter().map(|(i, n)| format!("{i}x{n}")).collect::<Vec<_>>().join(",")), ("slots", slots), ("load", load), ("charges used", spent.join(","))]
+}
+
+/// A click of `b` at `pos`.
+fn click(game: &mut Game, pos: rustpg_engine::gfx::prelude::Vec2, b: rustpg_engine::gfx::prelude::MouseButton) {
+    use rustpg_engine::runtime::input::{inject_mouse, MouseInject};
+    inject_mouse(Some(MouseInject { pos, pressed: vec![b], down: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(Some(MouseInject { pos, released: vec![b], ..Default::default() }));
+    frames(game, 1);
+    inject_mouse(None);
+    frames(game, 2);
+}
+
+/// Where `item` lies in the open window's pane `side` ("player", "bag").
+fn slot_of(game: &Game, side: &str, item: &str) -> usize {
+    if side == "player" {
+        return game.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == item)).unwrap_or_else(|| panic!("no {item} in the hero's bag"));
+    }
+    let win = field(game, "compwin");
+    let list = win.split('[').nth(1).unwrap_or_default().split(']').next().unwrap_or_default().to_string();
+    list.split(',').position(|e| e.rsplit_once('x').is_some_and(|x| x.0 == item)).unwrap_or_else(|| panic!("no {item} in {win}"))
+}
+
+/// The bag and the gear: both pick up, put on armor, a weapon, a backpack and ammunition, shoot, drink, unpack a pack,
+/// hand something to the other, and carry too much.
+#[test]
+fn the_hero_and_a_member_carry_and_wear_the_same_things() {
+    use rustpg_engine::gfx::prelude::MouseButton;
+    if !crate::common::start("twins::the_hero_and_a_member_carry_and_wear_the_same_things", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("twinbags");
+    let Room { mut game, .. } = room_with(&tmp, "", &[], |m| {
+        for x in [3.0, 5.0] {
+            let uid = m.alloc_uid();
+            let mut e = EntityInstance::new(uid, EntityKind::Item, "wheat", x * 32.0 + 16.0, 9.0 * 32.0 + 20.0);
+            e.count = 4;
+            m.entities.push(e);
+        }
+        for (name, y) in [("Gob", 10.0), ("Gub", 2.0)] {
+            let uid = m.alloc_uid();
+            let mut e = EntityInstance::new(uid, EntityKind::Character, "goblin", 13.0 * 32.0 + 16.0, y * 32.0 + 31.0);
+            (e.name, e.active) = (name.into(), false);
+            m.entities.push(e);
+        }
+    });
+    let g = &mut game;
+    frames(g, 5);
+    let give = |g: &mut Game, item: &str, n: u32| {
+        g.console_command(&format!("give_item_to(\"player\", \"{item}\", {n}); give_item_to(\"fen\", \"{item}\", {n})"));
+        frames(g, 3);
+    };
+    let bags = |g: &Game, after: &str, said: [String; 2], differs: &[(&str, &str, &str)]| compare_by(things, g, after, said, differs);
+    each(g, 1, |g, who| {
+        g.console_command(&format!("equip(\"{who}\", \"dagger\")"));
+        frames(g, 3);
+        String::new()
+    });
+    bags(g, "the start", Default::default(), &[]);
+
+    // ---- picked up, put on by using it
+    each(g, 1, |g, who| {
+        let x = if who == "player" { 3.0 } else { 5.0 };
+        let at = g.tile_to_screen(x, 9.0);
+        click(g, at, MouseButton::Right);
+        frames(g, 60);
+        String::new()
+    });
+    bags(g, "four sheaves of wheat picked up", Default::default(), &[]);
+    assert!(things(g, "player")[2].1.contains("wheatx4"), "picked up: {:?}", things(g, "player"));
+    for item in ["padded-armor", "small_backpack", "wool_cloak", "quarterstaff", "arrows"] {
+        give(g, item, if item == "arrows" { 3 } else { 1 });
+        let said = each(g, 2, |g, _| g.item_command("use", item));
+        // (Differs: a member can't put ammunition on by using it.)
+        let differs: &[_] = if item == "arrows" { &[("said", "used", "refused: Nothing happens"), ("worn", "arrows", ""), ("ammunition", "arrowsx3", "-"), ("bag", "", "arrowsx3"), ("slots", "6/30", "7/30")] } else { &[] };
+        bags(g, &format!("{item} put on"), said, differs);
+    }
+
+    // ---- a pack unpacked, a potion
+    give(g, "scholars-pack", 1);
+    let said = each(g, 3, |g, _| g.item_command("use", "scholars-pack"));
+    bags(g, "a pack unpacked", said, &[("worn", "arrows", ""), ("ammunition", "arrowsx3", "-"), ("bag", "", "arrowsx3"), ("slots", "13/30", "14/30")]);
+    each(g, 4, |g, who| {
+        let _ = g.item_command("use", "potion");
+        frames(g, 2);
+        for _ in 0..4 {
+            if field(g, "aim") == format!("heal:{who}") {
+                break;
+            }
+            press(g, KeyCode::Down);
+        }
+        press(g, KeyCode::Enter);
+        frames(g, 30);
+        String::new()
+    });
+    bags(g, "a potion drunk", Default::default(), &[("worn", "arrows", ""), ("ammunition", "arrowsx3", "-"), ("bag", "", "arrowsx3"), ("slots", "13/30", "14/30")]);
+
+    // ---- more than an ammunition stack, a stack of a kind
+    give(g, "arrows", 60);
+    let said = each(g, 5, |g, _| g.item_command("use", "arrows"));
+    bags(g, "sixty more arrows", said, &[("said", "used", "refused: Nothing happens"), ("worn", "arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13", "arrowsx63")]);
+    give(g, "bow", 1);
+    let said = each(g, 6, |g, _| g.item_command("use", "bow"));
+    bags(g, "a bow for the staff", said, &[("worn", "arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13", "arrowsx63")]);
+
+    // ---- a full backpack stays on (differs: a script takes a member's off, its bag then holds more than it has slots)
+    let said = each(g, 7, |g, who| {
+        for _ in 0..40 {
+            let slots = things(g, who)[3].1.clone();
+            let (a, b) = slots.split_once('/').unwrap();
+            if a.parse::<u32>().unwrap() + 1 >= b.parse().unwrap() {
+                break;
+            }
+            g.console_command(&format!("give_item_to(\"{who}\", \"club\", 1)"));
+            frames(g, 2);
+        }
+        g.console_command(&format!("unequip(\"{who}\", \"back\")"));
+        frames(g, 3);
+        g.status().contains("Make room first").to_string()
+    });
+    bags(g, "a full backpack kept on", said, &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "29/30", "30/24")]);
+    g.console_command("take_item_from(\"player\", \"club\", 40); take_item_from(\"fen\", \"club\", 40)");
+    frames(g, 3);
+    bags(g, "the clubs gone", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "16/30", "17/24")]);
+
+    // ---- handed to the other, with the charges used of a wand
+    g.walk_alone("party").expect("the party walks");
+    g.console_command("give_item(\"wand-of-magic-missiles\", 1)");
+    frames(g, 2);
+    g.console_command("set_item_charges(\"wand-of-magic-missiles\", 3)");
+    frames(g, 2);
+    let before = things(g, "player");
+    g.console_command("open_companion(\"fen\")");
+    assert!(until(g, 30, |g| field(g, "compwin").starts_with("fen")), "his window: {}", field(g, "compwin"));
+    for (side, item) in [("player", "wand-of-magic-missiles"), ("bag", "wheat"), ("player", "wheat")] {
+        let at = g.slot_screen_pos(side, slot_of(g, side, item)).expect("its slot");
+        click(g, at, MouseButton::Right);
+    }
+    press(g, KeyCode::Escape);
+    let (hero, fen) = (things(g, "player"), things(g, "fen"));
+    assert!(!hero[2].1.contains("wand-of") && fen[2].1.contains("wand-of-magic-missilesx1"), "the wand is Fenwick's: {fen:?}");
+    assert!(hero[2].1.contains("wheatx4") && fen[2].1.contains("wheatx4"), "a sheaf each way: {hero:?} {fen:?}");
+    // (The charges used go with it.)
+    assert_eq!((before[5].1.as_str(), hero[5].1.as_str(), fen[5].1.as_str()), ("wand-of-magic-missiles:4", "", "wand-of-magic-missiles:4"), "(before, the hero's, Fenwick's)");
+    g.console_command("take_item_from(\"fen\", \"wand-of-magic-missiles\", 1)");
+    frames(g, 3);
+    bags(g, "things handed over", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "16/30", "17/24")]);
+
+    // ---- too much to carry
+    give(g, "chest", 4);
+    bags(g, "a hundred pounds more", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "17/30", "18/24")]);
+    give(g, "chest", 9);
+    bags(g, "too much", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx50", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx63,small_backpackx2"), ("slots", "18/30", "19/24")]);
+    assert!(things(g, "player")[4].1.contains(':'), "over the capacity: {:?}", things(g, "player"));
+    g.console_command("take_item_from(\"player\", \"chest\", 13); take_item_from(\"fen\", \"chest\", 13)");
+    frames(g, 3);
+
+    // ---- shots in a fight
+    g.console_command("set_active(\"Gob\", true); set_active(\"Gub\", true)");
+    frames(g, 3);
+    g.console_command("start_combat()");
+    assert!(until(g, 600, |g| field(g, "combat") != "off"), "a fight: {}", g.status());
+    g.turn_command("fast on");
+    let mut shot = std::collections::BTreeSet::new();
+    for _ in 0..12 {
+        assert!(until(g, 6000, |g| g.party_turn()), "a turn the player plays: {}", g.status());
+        let who = if field(g, "combat").split(':').nth(1) == Some("fen") { "fen" } else { "player" };
+        if shot.insert(who) {
+            assert_eq!(g.turn_command(if who == "fen" { "attack Gub strike" } else { "attack Gob strike" }), "ok", "{who} shoots: {}", g.turn_command("log 4"));
+            assert!(until(g, 400, |g| g.party_turn()), "the shot lands: {}", g.turn_command("log 4"));
+            frames(g, 6);
+        }
+        if shot.len() == 2 {
+            break;
+        }
+        g.turn_command("end");
+        frames(g, 2);
+    }
+    bags(g, "an arrow shot", Default::default(), &[("worn", "small_backpack,arrows", ""), ("ammunition", "arrowsx49", "-"), ("bag", "arrowsx13,small_backpackx1", "arrowsx62,small_backpackx2"), ("slots", "16/30", "17/24")]);
 }

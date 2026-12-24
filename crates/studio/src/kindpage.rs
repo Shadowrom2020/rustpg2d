@@ -4,7 +4,8 @@ use eframe::egui;
 use rustpg_engine::refactor::RefKind;
 
 use crate::browser::categories_of;
-use crate::shell::{count_of, lower, name_menu, plural, Ask, Tab, Viewer};
+use crate::menus::name_menu;
+use crate::shell::{count_of, lower, plural, Ask, Tab, Viewer};
 
 impl Viewer<'_> {
     /// Everything of a kind: cards with pictures (or a plain list), filtered by what is typed.

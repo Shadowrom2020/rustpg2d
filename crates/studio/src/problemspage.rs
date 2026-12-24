@@ -3,7 +3,8 @@
 use eframe::egui;
 use rustpg_engine::refactor::RefKind;
 
-use crate::shell::{count_of, lower, name_menu, plural, Ask, PlayFrom, Tab, Viewer};
+use crate::menus::name_menu;
+use crate::shell::{count_of, lower, plural, Ask, PlayFrom, Tab, Viewer};
 
 /// How the Problems tab mends something that is named but doesn't exist.
 enum Fix {

@@ -50,6 +50,7 @@ mod layout;
 mod librarypage;
 mod logpage;
 mod mapview;
+mod menus;
 mod modelshop;
 mod namespage;
 mod nav;

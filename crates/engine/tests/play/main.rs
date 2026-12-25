@@ -48,6 +48,7 @@ mod every_field;
 mod every_function;
 mod faith;
 mod feats;
+mod fight_answers;
 mod fight_by_ai;
 mod fight_cursor;
 mod fight_menu;

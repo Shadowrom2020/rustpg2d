@@ -62,7 +62,7 @@ fn hands(game: &mut Game, right: Option<&str>, left: Option<&str>) {
 }
 
 /// `combat=` before its list of fighters: `(whose, moved/speed, action and bonus left, what is aimed or chosen)`.
-fn turn(game: &Game) -> (String, String, String, String) {
+pub fn turn(game: &Game) -> (String, String, String, String) {
     let c = field(game, "combat");
     let head = c.split('@').next().unwrap_or_default().to_string();
     let v: Vec<&str> = head.split(':').collect();
@@ -80,14 +80,14 @@ fn aimed(game: &Game) -> String {
 }
 
 /// Until the hero can act (the foes' turns played by the AI, blows landed, walks over).
-fn my_turn(game: &mut Game) {
+pub fn my_turn(game: &mut Game) {
     let come = until(game, 6000, |g| turn(g).0 == "player" && field(g, "react") == "-");
     assert!(come, "the hero's turn never came: {}", field(game, "combat"));
     frames(game, 40);
 }
 
 /// A click on the bar's button `id`.
-fn button(game: &mut Game, id: &str) {
+pub fn button(game: &mut Game, id: &str) {
     let at = game.fight_button_pos(id).unwrap_or_else(|| panic!("no button {id}"));
     click(game, at);
 }
@@ -100,7 +100,7 @@ fn click_tile(game: &mut Game, x: i32, y: i32) {
 }
 
 /// A click on the row of the open window that begins with `label`.
-fn row(game: &mut Game, label: &str) {
+pub fn row(game: &mut Game, label: &str) {
     let k = row_at(game, label);
     let at = game.fight_menu_row_pos(k).unwrap_or_else(|| panic!("row {k} is not shown"));
     click(game, at);
@@ -121,7 +121,7 @@ fn end_turn(game: &mut Game) {
     assert_eq!(left(game), "AB", "a new turn: {}", field(game, "combat"));
 }
 
-fn log(game: &mut Game) -> String {
+pub fn log(game: &mut Game) -> String {
     game.turn_command("log 400")
 }
 

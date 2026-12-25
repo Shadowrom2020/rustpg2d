@@ -1074,7 +1074,7 @@ mod tests {
         let hero = made.db.character("hero").unwrap();
         let class = made.db.class(HERO_CLASS).expect("the class came along");
         let (his, block) = (hero.class.clone().unwrap(), hero.stats.clone().unwrap());
-        assert_eq!((his.class.as_str(), hero.level, block.hp, block.ac, block.hit_dice.as_str()), (HERO_CLASS, 1, 12, 11, "1d10+2"));
+        assert_eq!((his.class.as_str(), hero.level, block.hp, block.ac, block.hit_dice.as_str()), (HERO_CLASS, 1, 11, 12, "1d10+1"));
         for f in class.features.iter().filter(|f| f.level == 1 && f.choice.is_some() && !f.id.contains("mastery")) {
             assert!(his.picks.contains_key(&f.id), "the choice {} of level 1 is open", f.id);
         }

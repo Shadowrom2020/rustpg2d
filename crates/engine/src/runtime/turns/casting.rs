@@ -336,6 +336,13 @@ impl Game {
         }
     }
 
+    /// Whether `t` lets a spell of `caster`'s take effect: the caster, whoever is on its side in the fight, a fellow of the
+    /// party outside one.
+    fn willing(&self, caster: Who, t: Who) -> bool {
+        let sides = self.fight.as_ref().and_then(|c| Some((c.fighter(caster)?.side, c.fighter(t)?.side)));
+        t == caster || sides.map_or_else(|| self.in_party(caster) && self.in_party(t), |(a, b)| a == b)
+    }
+
     fn spell_parts_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
         let lvl = self.scale_level(caster, d, slot);
         let dice_of = |g: &Game, by: &[(u32, String)]| crate::skills::dice_at(by, lvl).map(|x| g.spell_dice(caster, x));
@@ -441,9 +448,11 @@ impl Game {
                 };
                 landed = self.make_attack(caster, t, &spec);
             }
+            // (A creature may choose to fail a save, SRD 5.2.1: a willing one makes none against a new shape.)
+            let willing = d.parts.iter().any(|p| matches!(p, SpellPart::Shape { .. })) && self.willing(caster, t);
             let mut saved = false;
             let mut save_text = String::new();
-            if let Some((ability, _)) = save {
+            if let Some((ability, _)) = save.filter(|_| !willing) {
                 // Cover between the effect's origin and the target: +2 / +5 to a DEX save; total
                 // cover keeps it out.
                 let cover = if ability == Ability::Dex { self.cover_from(self.spell_origin(caster, d, point), caster, t) } else { Cover::None };
@@ -636,13 +645,11 @@ impl Game {
                         }
                         self.fight_log(format!("{tname}: {}", crate::lang::tr(&d.name)));
                     }
-                    // (A willing ally or the caster: no save.)
                     SpellPart::Shape { max_cr } => {
-                        let ally = t == caster || self.fight.as_ref().is_some_and(|c| c.fighter(t).map(|f| f.side) == c.fighter(caster).map(|f| f.side));
-                        if !save_text.is_empty() && damage.is_none() && !ally {
+                        if !save_text.is_empty() && damage.is_none() {
                             self.fight_log(format!("{tname}: {save_text}"));
                         }
-                        if (save.is_some() || attack.is_some()) && !landed && !ally {
+                        if (save.is_some() || attack.is_some()) && !landed && !willing {
                             continue;
                         }
                         let secs = if d.duration_rounds == 0 { 0.0 } else { secs };

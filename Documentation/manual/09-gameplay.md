@@ -2116,7 +2116,8 @@ hero keeps theirs between fights (saved with the game); the HUD shows them after
 (`20 / 31 +4`). A party member keeps its own the same way, from map to map too; a foe's last only the fight.
 
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
-or CR): on the hero cast by themselves the same window opens (all six scores are the beast's); a
+or CR): the caster themselves, whoever is on their side in a fight and, outside one, a fellow of the party are willing and
+make no saving throw. On the hero cast by themselves the same window opens (all six scores are the beast's); a
 foe that fails its WIS save becomes the weakest beast it may (an orc warrior an owl), an ally the
 strongest. By the SRD 5.2.1 the creature keeps its own hit points and gets **temporary hit points**, as many
 as the beast has (since 0.45; before, the beast's hit points stood in for its own). The shape lasts while the caster

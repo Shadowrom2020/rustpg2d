@@ -45,6 +45,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   apart, or when it is cast again on either of them, in a fight and outside one; a message says so.
 - **Polymorph gives temporary hit points** (SRD 5.2.1): the creature keeps its own hit points and gets the beast's as
   temporary ones; when they are gone it is itself again, the rest of the damage is its own, and the spell is over.
+- **The willing make no save against *Polymorph*:** the caster themselves and those on their side in a fight rolled one that
+  didn't count (its message said *success*, and they changed all the same), and outside a fight a party member could resist
+  the party's own spell. None of them rolls now.
+- **The names of class actions can be translated:** *Cunning Action: Dash*, *Turn Undead*, *Breath Weapon (cone)* and the
+  others in the menu *Class* were no part of a language's texts and stayed English; the German ones are there.
 - **An hour's rest is an hour for what lasts:** a short rest, and attuning to an item, moved the clock on but no condition,
   spell, concentration, shape, summoned creature or poisoned blade. They run on by the hour now.
 - **A script's `prepare_spell` counts as the *Spells* tab does:** the spells a class always has prepared (a Life cleric's)

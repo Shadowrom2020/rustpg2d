@@ -47,6 +47,7 @@ mod every_action;
 mod every_function;
 mod faith;
 mod feats;
+mod fight_by_ai;
 mod fight_cursor;
 mod fight_menu;
 mod first_frame;

@@ -461,3 +461,231 @@ impl Viewer<'_> {
         open
     }
 }
+
+#[cfg(test)]
+mod ui_tests {
+    use std::path::{Path, PathBuf};
+
+    use eframe::egui;
+    use editor_core::{Gpu, Workspace};
+    use egui_kittest::kittest::{NodeT, Queryable};
+    use egui_kittest::Harness;
+    use rustpg_engine::crafting::RecipeDef;
+    use rustpg_engine::defs::ItemDef;
+    use rustpg_engine::inventory::ItemStack;
+    use rustpg_engine::refactor::RefKind;
+
+    use crate::shell::{Shell, Tab};
+
+    /// A game with five items, the tab of its items in front: two are called *Old rope*; the torch is what a recipe makes.
+    fn items(name: &str, gpu: Gpu) -> (Shell, PathBuf) {
+        let dir = std::env::temp_dir().join(format!("rustpg-kindpage-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::config_dir_here(Some(dir.join("config")));
+        let game = dir.join("game");
+        std::fs::create_dir_all(&game).unwrap();
+        editor_core::files::create_project(&game).unwrap();
+        let mut ws = Workspace::new(game, gpu).unwrap();
+        for (id, name, cost) in [("dagger", "Dagger", 200), ("rope", "Old rope", 100), ("hemp", "Old rope", 30), ("lantern", "Lantern", 500), ("torch", "Torch", 50)] {
+            let mut d = ItemDef::fresh(id);
+            (d.name, d.cost_cp) = (name.into(), cost);
+            ws.project.db.items.push(d);
+        }
+        let recipe: RecipeDef = serde_json::from_value(serde_json::json!({ "id": "torches", "result": "torch" })).unwrap();
+        ws.project.db.recipes.push(RecipeDef { ingredients: vec![ItemStack::new("hemp", 1)], ..recipe });
+        ws.project.db.reindex();
+        ws.history_frame(None);
+        let mut shell = Shell::around(ws, Default::default());
+        shell.show_tab(Tab::Kind(RefKind::Item));
+        (shell, dir)
+    }
+
+    fn done(dir: &Path) {
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The items the tab shows, in its order (each row's box), and those chosen.
+    fn rows(h: &Harness<Shell>) -> (Vec<String>, Vec<String>) {
+        let mut shown = Vec::new();
+        let mut chosen = Vec::new();
+        for n in h.query_all_by_role(egui::accesskit::Role::CheckBox) {
+            let node = n.accesskit_node();
+            if let Some(id) = node.label().and_then(|l| l.strip_prefix("Choose ").map(str::to_string)) {
+                if node.toggled() == Some(egui::accesskit::Toggled::True) || node.is_selected() == Some(true) {
+                    chosen.push(id.clone());
+                }
+                shown.push(id);
+            }
+        }
+        (shown, chosen)
+    }
+
+    fn click(h: &mut Harness<Shell>, label: &str) {
+        h.get_by(|n| n.label().as_deref() == Some(label) && n.role() != egui::accesskit::Role::Label).click();
+        h.run_steps(3);
+    }
+
+    /// A name typed into one of the bar's menus (*Tag…*, *Move to folder…*), Enter.
+    fn name_in(h: &mut Harness<Shell>, menu: &str, name: &str) {
+        click(h, menu);
+        h.run_steps(2);
+        let field = h.query_all_by_role(egui::accesskit::Role::TextInput).find(|n| n.is_focused()).expect("the menu's field has the keys");
+        field.type_text(name);
+        h.run_steps(2);
+        h.key_press(egui::Key::Enter);
+        h.run_steps(3);
+    }
+
+    fn step(h: &Harness<Shell>) -> (usize, String) {
+        let t = &h.state().ws.timeline;
+        (t.done.len(), t.done.last().map(|c| c.label.clone()).unwrap_or_default())
+    }
+
+    #[test]
+    fn a_kinds_list_is_filtered_and_those_chosen_are_tagged_moved_and_deleted_together() {
+        let (shell, dir) = items("list", Gpu::No);
+        let mut h = Harness::builder().with_size(egui::vec2(1800.0, 900.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
+        h.run();
+        // Without a graphics device a list, in the order of the file.
+        let all = ["dagger", "rope", "hemp", "lantern", "torch"];
+        assert_eq!(rows(&h), (all.map(String::from).to_vec(), vec![]));
+        // Filtered by a part of the name (or the id), whatever the case.
+        let filter = |h: &mut Harness<Shell>, text: &str| {
+            h.get_by_label("Filter the items").click();
+            h.run_steps(2);
+            h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+            h.key_press(egui::Key::Backspace);
+            h.run_steps(2);
+            h.get_by_label("Filter the items").type_text(text);
+            h.run_steps(3);
+        };
+        filter(&mut h, "zzz");
+        assert_eq!(rows(&h).0.len(), 0);
+        h.get_by_label("None of the 5 fits what is typed and picked above.");
+        filter(&mut h, "ROPE");
+        assert_eq!(rows(&h).0, ["rope", "hemp"]);
+        h.get_by_label("2 of 5");
+        // All shown, not all there are; still chosen when the filter is gone.
+        click(&mut h, "Choose rope");
+        h.get_by_label("1 chosen");
+        click(&mut h, "Choose all shown");
+        filter(&mut h, "");
+        assert_eq!(rows(&h), (all.map(String::from).to_vec(), vec!["rope".into(), "hemp".into()]));
+        // Tagged, put in a folder, made favourites: a step each, for both.
+        let (before, _) = step(&h);
+        name_in(&mut h, "Tag…", "cord");
+        assert_eq!(step(&h), (before + 1, "Tag 2 items".into()));
+        name_in(&mut h, "Move to folder…", "Gear/Ropes");
+        assert_eq!(step(&h), (before + 2, "Move 2 items".into()));
+        click(&mut h, "Favourite");
+        assert_eq!(step(&h), (before + 3, "Favourite 2 items".into()));
+        let marks = |h: &Harness<Shell>, id: &str| h.state().ws.meta.of(RefKind::Item, id).map(|m| (m.tags.clone(), m.folder.clone(), m.favorite)).unwrap_or_default();
+        for id in ["rope", "hemp"] {
+            assert_eq!(marks(&h, id), (vec!["cord".to_string()], "Gear/Ropes".to_string(), true), "{id}");
+        }
+        assert_eq!(marks(&h, "torch"), Default::default());
+        // The tag is a filter now, taken away again by a second click.
+        click(&mut h, "cord (2)");
+        assert_eq!(rows(&h).0, ["rope", "hemp"]);
+        click(&mut h, "cord (2)");
+        assert_eq!(rows(&h).0.len(), 5);
+        // One undo takes one step back from both.
+        h.state_mut().run("edit.undo").unwrap();
+        h.run_steps(3);
+        assert!(!marks(&h, "rope").2 && !marks(&h, "hemp").2 && marks(&h, "hemp").1 == "Gear/Ropes");
+        // Deleted together: the hemp a recipe uses stays, and the window says why.
+        click(&mut h, "Delete");
+        let db = &h.state().ws.project.db;
+        assert_eq!(db.items.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["dagger", "hemp", "lantern", "torch"]);
+        assert!(rows(&h).1.is_empty());
+        let said = h.state_mut().toasts_word(&[]);
+        assert!(said.iter().any(|t| t.contains("hemp") && t.contains("used")), "{said:?}");
+        // Chosen and let go; a click on a name opens it.
+        click(&mut h, "Choose torch");
+        click(&mut h, "Choose none");
+        assert!(rows(&h).1.is_empty());
+        click(&mut h, "Lantern");
+        assert!(h.state().has_tab(&Tab::Def(RefKind::Item, "lantern".into())));
+        done(&dir);
+    }
+
+    #[test]
+    fn a_kinds_table_is_sorted_both_ways_and_a_cell_changes_every_chosen_row() {
+        let (shell, dir) = items("table", Gpu::No);
+        let mut h = Harness::builder().with_size(egui::vec2(2200.0, 900.0)).with_accessibility_check(false).build_ui_state(|ui, s: &mut Shell| s.ui(ui, None, 60.0), shell);
+        h.run();
+        click(&mut h, "Table");
+        assert_eq!(rows(&h).0, ["dagger", "rope", "hemp", "lantern", "torch"]);
+        // By name, the other way round, and back to the file's order (the head over the names).
+        let head = |h: &mut Harness<Shell>, label: &str| {
+            h.get_by(|n| n.label().as_deref() == Some(label) && n.role() == egui::accesskit::Role::Button).click();
+            h.run_steps(3);
+        };
+        head(&mut h, "Name");
+        assert_eq!(rows(&h).0, ["dagger", "lantern", "rope", "hemp", "torch"]);
+        head(&mut h, "Name  ^");
+        assert_eq!(rows(&h).0, ["torch", "rope", "hemp", "lantern", "dagger"]);
+        head(&mut h, "Item");
+        assert_eq!(rows(&h).0, ["dagger", "rope", "hemp", "lantern", "torch"]);
+        // The dagger and the lantern chosen: a new name in the dagger's cell is the lantern's too, in one step.
+        click(&mut h, "Choose dagger");
+        click(&mut h, "Choose lantern");
+        h.get_by_label("A change in a chosen row is made in all 2 chosen.");
+        let (before, _) = step(&h);
+        let cell = |h: &Harness<Shell>| h.query_all_by_role(egui::accesskit::Role::TextInput).filter(|n| n.accesskit_node().value().as_deref() == Some("Dagger")).map(|n| n.rect().center()).next().expect("the name's cell");
+        let at = cell(&h);
+        h.hover_at(at);
+        h.drag_at(at);
+        h.drop_at(at);
+        h.run_steps(2);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        h.event(egui::Event::Text("Relic".into()));
+        h.run_steps(3);
+        let names = |h: &Harness<Shell>| h.state().ws.project.db.items.iter().map(|i| i.name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&h), ["Relic", "Old rope", "Old rope", "Relic", "Torch"]);
+        assert_eq!(step(&h), (before + 1, "Change name of 2 items".into()));
+        h.state_mut().run("edit.undo").unwrap();
+        h.run_steps(3);
+        assert_eq!(names(&h), ["Dagger", "Old rope", "Old rope", "Lantern", "Torch"]);
+        done(&dir);
+    }
+
+    /// The cards need the pictures' graphics device: skipped without one, as the kept pictures are.
+    #[test]
+    fn a_kinds_cards_are_chosen_with_ctrl_and_shift_and_a_plain_click_opens_one() {
+        use crate::snapshots::{settle, window, Graphics};
+        let Some(g) = Graphics::start() else { return };
+        let (shell, dir) = items("cards", Gpu::Yes);
+        let mut h = window(&g, shell);
+        settle(&mut h);
+        // Pictures first where there are some: no boxes; two of one name show their ids.
+        let cards = ["Dagger", "Old rope  (rope)", "Old rope  (hemp)", "Lantern", "Torch"];
+        assert!(h.query_by_label("Choose dagger").is_none());
+        let place = |h: &Harness<'static, crate::snapshots::Window>, card: &str| h.get_by(|n| n.label().as_deref() == Some(card) && n.role() == egui::accesskit::Role::Button).rect();
+        let places = cards.map(|c| place(&h, c));
+        assert!(places.windows(2).all(|p| (p[0].top(), p[0].left()) < (p[1].top(), p[1].left())), "in the file's order: {places:?}");
+        let press = |h: &mut Harness<'static, crate::snapshots::Window>, card: &str, with: egui::Modifiers| {
+            h.get_by(|n| n.label().as_deref() == Some(card) && n.role() == egui::accesskit::Role::Button).click_modifiers(with);
+            h.run_steps(3);
+        };
+        press(&mut h, "Old rope  (rope)", egui::Modifiers::COMMAND);
+        h.get_by_label("1 chosen");
+        press(&mut h, "Lantern", egui::Modifiers::SHIFT);
+        h.get_by_label("3 chosen");
+        press(&mut h, "Old rope  (hemp)", egui::Modifiers::COMMAND);
+        h.get_by_label("2 chosen");
+        assert!(!h.state().shell.has_tab(&Tab::Def(RefKind::Item, "lantern".into())), "choosing opens nothing");
+        press(&mut h, "Favourite", egui::Modifiers::NONE);
+        let favorites: Vec<&str> = ["dagger", "rope", "hemp", "lantern", "torch"].into_iter().filter(|id| h.state().shell.ws.meta.of(RefKind::Item, id).is_some_and(|m| m.favorite)).collect();
+        assert_eq!(favorites, ["rope", "lantern"]);
+        // The same two are chosen in the list, and the cards come back.
+        press(&mut h, "List", egui::Modifiers::NONE);
+        assert!(h.query_by_label("Choose dagger").is_some() && h.query_by_label("2 chosen").is_some());
+        press(&mut h, "Pictures", egui::Modifiers::NONE);
+        press(&mut h, "Torch", egui::Modifiers::NONE);
+        assert!(h.state().shell.has_tab(&Tab::Def(RefKind::Item, "torch".into())));
+        drop(h);
+        done(&dir);
+    }
+}

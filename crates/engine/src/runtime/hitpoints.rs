@@ -153,12 +153,12 @@ impl Game {
         Some(gain)
     }
 
-    /// What a long rest of `hours` gives `who` itself (SRD 5.2.1, *Long Rest*): hit points full, temporary hit points gone,
+    /// What a long rest gives `who` itself (SRD 5.2.1, *Long Rest*): hit points full, temporary hit points gone,
     /// all the hit dice back, one level of exhaustion less (with food and water counting only after eating and drinking
-    /// that day); the conditions with a duration run on by the hours rested, and the spell it concentrated on is over. One at
-    /// 0 hit points gets none of it (a long rest needs 1 hit point to start), but its conditions' hours pass. A member
+    /// that day); the spell it concentrated on is over. One at
+    /// 0 hit points gets none of it (a long rest needs 1 hit point to start). A member
     /// who isn't on this map is rested in its record.
-    pub(super) fn long_rest_of(&mut self, who: Who, hours: f32) {
+    pub(super) fn long_rest_of(&mut self, who: Who) {
         // (A contagion can keep its exhaustion, or its natural healing away.)
         let (keeps, blocks) = (self.disease_keeps_exhaustion(who), self.disease_blocks_rest_healing(who));
         let (heal, food) = (self.combat.enabled() && !blocks, self.project.config.rules.food_water);
@@ -170,7 +170,6 @@ impl Game {
         // (The march is over.)
         let fed = !food || s.survival.fed();
         s.survival.rested();
-        crate::srd::conditions::pass_hours(&mut s.effects, hours);
         if s.hp == Some(0) {
             return;
         }

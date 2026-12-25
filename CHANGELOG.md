@@ -267,8 +267,26 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Ctrl+Z in a script** takes back typing also after the cursor was moved about or the find bar was used; it only
   stepped back through the places of the cursor. A click below a script's last line puts the cursor at its end; it
   took the keyboard away from the text.
+- **Time that goes by at once goes by for all that lasts:** a ritual, a search, the hours slept off after a poison or
+  until the hero comes to after a fight, a night's sleep and a journey moved the clock on, but conditions, spells concentrated
+  on, shapes, poisoned blades, lasting areas and lights were left as they were (a night ran down only the resting party's
+  conditions, and one too soon for a long rest nothing at all). All of them run down by that time now.
+- **A scene's next line no longer waits for a walk it doesn't wait for:** after a *Move route* with *Wait* off the first line
+  came at once, but the second only when the walker had arrived.
+- **Move routes in a fight:** the waits, jumps and clips of someone who doesn't fight ran on while the player thought about a
+  turn, though their steps stood. The whole route takes the rounds' time now.
+- **Loading a game in a fight** ended that fight in the loaded one: its clock moved on, by hours when the hero was down, and
+  the hero came to with 1 hit point.
+- **A new game and a loaded one start clean:** lasting areas on the same map, sneaking, a jammed lock, an open shop, workbench
+  or window, an unanswered question, a hidden HUD and events not yet run came along from the game left, and a loaded save showed its
+  old rolls again.
+- **Leaving a map** leaves its open shop, workbench and lock, damage numbers and an unfinished leap behind; a wall made by a spell
+  no longer stands there on coming back.
+- **Furniture** can be placed facing up right after a script's `place()`; it said "There's no room there."
 
 ### Changed
+- **The script API is version 0.45** (`api_version()`): a plugin that uses a function new in this release can ask for it; until now
+  it still said 0.44.
 - **The figure kit's build** (developers only): a full build ends with a table of its parts and the files that differ from the
   manifest, `--jobs N` sets how many processes work side by side (the mesh bodies four by default, not one), a mistyped flag is
   refused, a process that dies ends the build instead of leaving it waiting, caches and the manifest are written whole, `--full`

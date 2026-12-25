@@ -161,8 +161,18 @@ impl Game {
         // Off any furniture (it belongs to the old map); pictures belong to the event before.
         self.furniture.seat = None;
         self.windows.image = None;
-        // A loot window left open shows a container of the old map: its uid is another thing's here.
+        // A loot window left open shows a container of the old map: its uid is another thing's here; so are the merchant's of
+        // an open shop, the station's of a workbench, a lock's of its menu, a foe's who concentrates on a spell.
         self.inv.leave_container();
+        self.shop = Default::default();
+        self.crafting = Default::default();
+        self.locks.leave_map();
+        self.skills.npc_concentration.clear();
+        // (Lasting areas end with the map: a wall's tiles and pieces are taken off it, or it comes back from the cache with them.)
+        self.end_areas_here();
+        // (A leap under way would walk on to its goal's tile on the next map.)
+        self.chasms.leap = None;
+        self.juice.forget_numbers();
         // Patrolling characters continue where they were when the player comes back.
         self.persist_patrols();
         let ts = self.ts();

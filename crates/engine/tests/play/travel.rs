@@ -2,7 +2,7 @@
 //! a route closed by a flag says why and opens once the flag is set, Esc leaves; the journey to the
 //! harbour moves the clock by the road's hours and feeds the party from its bag at midnight (food
 //! and water on; the waterskins drunk are kept, empty), the harbour's map is entered at its spawn
-//! point; a game saved halfway loads into the same journey and finishes it. (Walking into a *World
+//! point, what lasts (a condition, a concentration) run down by the road's hours; a game saved halfway loads into the same journey and finishes it. (Walking into a *World
 //! exit* is the autoplay runs' part.)
 
 use rustpg_engine::gfx::prelude::*;
@@ -105,6 +105,11 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     let route = said(&game, "travel");
     assert!(route.contains("pick=harbour") && route.contains("route="), "{route}");
     let (start_hour, rations) = (game.world.clock.hour, game.world.item_count("rations-1-day"));
+    // (A condition of a day and a spell concentrated on for a day: they run down on the way.)
+    let deafened = rustpg_engine::srd::conditions::ActiveCondition { condition: Some(rustpg_engine::srd::Condition::Deafened), remaining: Some(86400.0), ..Default::default() };
+    game.world.hero.effects.push(deafened);
+    game.world.hero.effects.push(rustpg_engine::srd::conditions::ActiveCondition { remaining: Some(86400.0), source: "blur@player".into(), ..Default::default() });
+    game.world.hero.concentration = Some(("blur@player".into(), 86400.0));
     click(&mut game, harbour);
     assert!(said(&game, "journey").contains("to=harbour"), "{}", game.status());
 
@@ -125,6 +130,11 @@ fn a_journey_to_the_harbour_takes_its_hours_and_survives_a_save() {
     let hours = (game.world.clock.hour - start_hour).rem_euclid(24.0);
     // (The fade into the harbour's map adds a game minute or so.)
     assert!((hours - road).abs() < 0.1, "{hours} hours passed, the road takes {road}");
+    let deaf = game.world.hero.effects.iter().find(|a| a.condition == Some(rustpg_engine::srd::Condition::Deafened)).and_then(|a| a.remaining).unwrap_or(0.0);
+    let conc = game.world.hero.concentration.as_ref().map_or(0.0, |c| c.1);
+    for (what, left) in [("the condition", deaf), ("the concentration", conc)] {
+        assert!((86400.0 - left - road * 3600.0).abs() < 120.0, "{what} ran down by the road's {road} hours: {left} s left of a day");
+    }
     assert!(start_hour + road >= 24.0 && game.world.item_count("rations-1-day") < rations, "a ration was eaten at midnight: {}", said(&game, "survival"));
     assert_eq!((game.world.item_count("waterskin"), game.world.item_count("waterskin_empty")), (0, 2), "a day's water drunk, the skins kept empty");
 

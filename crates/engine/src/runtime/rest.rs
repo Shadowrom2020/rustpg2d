@@ -115,15 +115,19 @@ impl Game {
         self.windows.rest = None;
         self.rest_resources(false);
         self.rest_slots(false);
-        self.pass_resting_hour();
+        self.pass_hours(1.0);
         self.ui.toast("An hour passes.".into());
     }
 
-    /// An hour goes by at once (a short rest, attuning to an item): on the clock, and for all that lasts: everyone's
-    /// conditions and spells on them, concentration, shapes and summons, poison on weapons, lasting areas, spells' lights.
-    pub(super) fn pass_resting_hour(&mut self) {
-        const HOUR: f32 = 3600.0;
-        self.world.advance_hours(1.0);
+    /// `hours` go by at once: every place that takes the game's time at one go calls this (a rest, a night's sleep, attuning,
+    /// a ritual, a search, a journey's step, coming to after a fight or a poison, [`Game::advance_time`]). On the
+    /// clock, for the crops, and for all that lasts: everyone's conditions and spells on them (no ongoing damage is
+    /// dealt), concentration, shapes and summons, poison on weapons, lasting areas, spells' lights.
+    pub(super) fn pass_hours(&mut self, hours: f32) {
+        let hours = hours.max(0.0);
+        let secs = hours * 3600.0;
+        self.world.advance_hours(hours);
+        self.water_crops(hours);
         let mut all = vec![Who::HERO];
         // (Party members on another map too.)
         all.extend(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));
@@ -137,18 +141,21 @@ impl Game {
                 continue;
             }
             if let Some(list) = self.who_conditions_mut(w) {
-                crate::srd::conditions::pass_hours(list, 1.0);
+                crate::srd::conditions::pass_hours(list, hours);
             }
         }
-        self.tick_concentration(HOUR);
-        self.tick_shapes(HOUR, None);
-        self.tick_coatings(HOUR);
-        // (What has run out ends on the next frame; an area left over doesn't make up for 600 rounds.)
+        self.tick_concentration(secs);
+        self.tick_shapes(secs, None);
+        self.tick_coatings(secs);
+        // (What has run out ends on the next frame; an area left over doesn't make up for the rounds.)
         for a in &mut self.areas {
-            a.left -= HOUR;
+            a.left -= secs;
         }
         for l in &mut self.effects.lights {
-            l.left -= HOUR;
+            l.left -= secs;
+        }
+        if let Some(l) = &mut self.skills.light {
+            l.1 -= secs;
         }
     }
 
@@ -259,8 +266,8 @@ impl Game {
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
     /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, temporary hit points gone, all the hit dice back,
-    /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful); the conditions with a duration run on by the hours rested (those
-    /// shorter than the rest end, nothing else). False when it gave nothing (too soon after the last one).
+    /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful). The hours themselves are passed before
+    /// ([`Game::pass_hours`]: what lasts runs on by them, also when the rest gives nothing). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
@@ -273,7 +280,7 @@ impl Game {
         self.rest_resources(true);
         let party = self.who_rests(true);
         for &who in &party {
-            self.long_rest_of(who, hours);
+            self.long_rest_of(who);
         }
         // Diseases run their course: a save against each one's DC (or worse sight), the hero's and each member's here.
         for &who in party.iter().filter(|w| self.loaded.entities.who(**w).is_some()).collect::<Vec<_>>() {

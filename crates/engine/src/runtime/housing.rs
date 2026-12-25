@@ -19,9 +19,9 @@ const FURNITURE_ANSWER: &str = "_furniture_answer";
 /// The furniture question waiting for its answer.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct FurnitureAsk {
-    uid: u32,
+    pub(super) uid: u32,
     /// Asked "Use / Pick up / Leave it" (else "Pick up / Leave it").
-    usable: bool,
+    pub(super) usable: bool,
 }
 
 fn ui(text: &str) -> String {
@@ -57,7 +57,10 @@ impl Game {
         let ts = self.ts();
         let Some((at, facing)) = self.body(who).map(|b| (b.pos, b.facing)) else { return Some(false) };
         let (dx, dy) = facing.dir();
-        let tile = self.tile_of(at + vec2(dx, dy) * ts * 0.9);
+        // (The tile next to the one stood on, wherever on that the feet are: a script's `place()` puts them on its lower
+        // edge, from where nine tenths of a tile up is still the same tile.)
+        let (tx, ty) = self.tile_of(at);
+        let tile = (tx + dx as i32, ty + dy as i32);
         let mut pos = self.tile_spot(tile);
         // Furniture wider (or deeper) than a tile reaches away from whoever places it, not over them.
         let r = self.footprint(&self.new_rt_entity(EntityKind::Prop, &prop, 0, "", pos, Facing::Down, true));

@@ -1,4 +1,4 @@
-//! A cut-scene's walk waits for the walkers that really move (`blocked` in `runtime/execute.rs`): a
+//! A cut-scene's walk waits for the walkers that really move (`blocked` in `runtime/execute/mod.rs`): a
 //! character switched off (or indoors on its schedule) keeps the target it was given but never
 //! gets there, and must not hold the events after it; one that walks holds them until it arrives.
 

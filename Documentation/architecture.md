@@ -812,6 +812,66 @@ made) holds `Game::put_in_place()` itself; `Game::seed(n)` seeds both kinds of r
 has then, so `RUSTPG_SEED` and a `dice::seed` before `Game::new` hold for it, and the thread goes on with others. Not a game's: the keys,
 mouse and text an autoplay injects.
 
+### What a new game, a load and a map change clear
+
+What is saved is `WorldState`; what goes with the map is `Loaded`, made anew by every map entered. The rest of `Game` is kept between
+frames and saved nowhere, so whoever changes the game or the map has to clear it. A new game (also the one behind the title
+screen) goes through `reset_world`, a load through `load_game`, both through `forget_game_left` (`saves.rs`: another
+world has come, nothing of the one left may touch it), then through `enter_map_now` (`entermap.rs`) as a map change does; that clears less, because
+the same game goes on. **C** cleared, **–** kept, *(m)* cleared a moment later by entering the map; the last column is why a map
+change keeps it, or what was wrong until 0.45. `runtime/changes_tests.rs` pins the rows that can be seen as a table of its own.
+
+| State (field of `Game`) | new | load | map | Why |
+|---|---|---|---|---|
+| `world` | C | C | – | the game itself; a load's is the save's |
+| `loaded` (map, entities, indexes) | C *(m)* | C *(m)* | C | the hero's own entity stays: `forget_game_left` ends its emote, bark, fighting timers, lying and walk; its facing is kept across maps |
+| `events.runner`, `pending`, `common`, `side` | C | C | – | a scene goes on on the next map. *Fault:* new games kept all but the runner, so an event queued in the game left ran in the new one |
+| `events.routes` | C | C | C | routes end with the map |
+| `events.zones_inside` | C *(m)* | C *(m)* | C | the map's zones |
+| `cutscene` | C | C | – | a scene over several maps. *Fault:* its bars and dimming stayed on the title screen |
+| `quest_watch` | C | C | – | refreshed by a timer; the uids and hops of another game are not its own (*fault* of both) |
+| `saving`: `slot` | C | the save's | – | |
+| `saving`: `autosave_pending`, `resuming` | C | C, set | set, used | entering a map asks for the autosave |
+| `saving.writer`, `waiting` | – | – | – | files on their way to the disk are finished |
+| `map_change.cache` | C | C | – | the maps kept hold the game's state |
+| `roadside` | C | C | – | an encounter's own map is a map change. Its test word `mode` stays. *Fault* of new games |
+| `fight`, `turns.opening`, `turns.clock` | C | C | C, wound down | leaving a map ends the fight with all its end does. *Fault:* a load kept it, and `enter_map_now` wound it down in the loaded world (a round, or 1 to 4 hours, on its clock; the hero up with 1 hit point) |
+| `turns.fast`, `hero_ai`, `juice.crit_mode` | – | – | – | words of a test |
+| `combat` (cooldowns, sneaking, swing) | C | C | – | who sneaks sneaks on through a door. *Fault:* sneaking came along into another game |
+| `resolving` | C | C | – | the mode chosen for the next spell. *Fault* of both |
+| `skills`: window, aim, light, `monster_spent` | C | C | – | a spell's light is carried along; the monsters' spent slots name their map |
+| `skills.npc_concentration` | C | C | C | by uids of the map. *Fault:* on the next map another creature concentrated |
+| `areas` | C | C | C, ended | *Fault* of new games and loads: a cloud lay on the same map of another game. *Fault* of map changes: a wall's tiles and pieces stayed in the map kept in the cache |
+| `battle`: threat, wins | C | C | – | the fight's music fades by itself |
+| `battle.peace` | – | – | – | the track of the map before plays on where a map has none |
+| `item_use`, `gathering`, `moves` | C | C | – | of the moment; what is carried is counted anew each frame |
+| `game_over` | C | C | – | |
+| `party`: walking, formation, questions | C | C | – | the party goes on as it walked (who walks alone with nobody left is the party). *Fault:* an unanswered *Leave … behind?* held every map change of a new game |
+| `your_party.picked` | C | C | – | given to the new game after the reset |
+| `chasms` | C | C | the leap | *Fault:* a leap's goal was walked to on the next map; a new game kept all of it |
+| `furniture` | C | C | the seat | *Fault:* the question at a chair, answered in another game |
+| `locks`: menu, note, targets | C | C | C | by uids of the map (*fault* of map changes) |
+| `locks.jams` | C | C | – | name their map, and the hour they end (*fault:* of another game's clock) |
+| `trap_look`, `spawning` | – | C *(m)* | C *(m)* | fractions of a second; the spawners are the map's |
+| `npc_doors` | C | C | C, closed | |
+| `speaking` | C | C | – | an event's moods last as long as it runs |
+| `ui` (dialog, toasts) | C | C | – | what is said goes on over the change |
+| `windows` | C | C | the picture | *Fault:* a script's window, a rest, an input stayed open over a load, the travel screen over a new game |
+| `inv` | C | C | the container | its uid is another thing's on the next map |
+| `shop`, `crafting` | C | C | C | *Fault* of all three: a merchant's or a bench's uid |
+| `journal`, `worldmap` (open), `bar` | C | C | – | shown for a new game over the old one's (*fault*); the drawn map is compared with what it shows |
+| `hud.hidden` | C | C | – | an event hides it for a journey over maps. *Fault:* hidden on the title screen |
+| `mouse.order` | C | C | C | a walk to a tile of the map |
+| `cam`, `effects` | C | C | C | |
+| `shown`, `juice` | C | C | the numbers | they stand where the map was hit (*fault:* they rose on the next one) |
+| `seen.rolls` | the world's | the world's | – | *Fault:* a loaded save's old rolls were shown again |
+| `seen.magic`, `seen.clock` | C | C | – | looked at anew |
+| `menu`, `creator`, `your_party.builder` | – | – | – | they are what starts the other game, and close themselves |
+| `ach` | – | – | – | the player's, not a game's |
+| `project`, `assets`, `audio`, `scripts`, `settings`, `lang`, `factions`, `hooks`, `plugins`, `races`, `other_maps`, `photo`, `captions`, `view`, `painters`, `dev`, `perf`, `own` | – | – | – | the project's, the player's or the program's; `other_maps` and `races` are made from the project's files, the same in every game |
+
+New state that isn't saved gets its line here, and its clearing in `forget_game_left`, in `enter_map_now` or in both.
+
 ### Messages
 
 The game never panics on bad data: it says so and carries on. `say!(Events, "…")` (`engine/src/say.rs`) prints `[events] …` on the
@@ -3652,7 +3712,9 @@ none for behaviour; a merge with any open branch is painful, so do it when none 
 *Resolved (2026-12-24):* the eight files of the table and `timing.rs` (frame times, the loading report, memory: `RUSTPG_PERF`'s lines), every line moved as
 it was: `mod.rs` went from 6,786 lines to 1,505 (the struct, `new`, `frame`, `step`, `update`, the language, `modal`), `drawing.rs` has 1,255,
 `interact.rs` 834, `entity.rs` 822, `execute.rs` 815, `entermap.rs` 417, `collide.rs` 382, `firing.rs` 296, `saves.rs` 287, `timing.rs` 239; the paths outside are the
-same. Not done: `execute` is still one function (its long arms moved to their systems would be a rewrite), and `new` and `update` stay as long as they were.
+same. `new` and `update` stay as long as they were (the maintainer's decision). `execute` was split on 2026-12-25 by the editor's groups of actions
+(`execute/talking.rs`, `state.rs`, `world.rs`, `scenes.rs`, `rules.rs`, `magic.rs`; `execute/mod.rs` keeps what comes before every action, the line that hands each on
+and the rest of `ActionHost`), every arm as it was.
 
 **A9. The editor's tools live in the engine crate.**
 *What:* `engine/src` holds modules the runtime does not need: `library.rs` (1,572 lines), `refactor.rs` (1,602), `release.rs`

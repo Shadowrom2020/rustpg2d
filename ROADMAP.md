@@ -407,15 +407,17 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   are played out (and events ask for a feature: *Has feature*, `has_feature`), what the title screen can't play is skipped
   with a message and listed in the manual, an hour's rest runs conditions and spells down, a script's `prepare_spell` doesn't
   count the always prepared spells. Left as it is (the maintainer, 2026-12-24): the editor's map view draws with
-  the device's default graphics options, so a map looks the same for every creator. Open, found since (the grouping is a
-  proposal):
+  the device's default graphics options, so a map looks the same for every creator. Mended (2026-12-25): a scene's next line no longer waits for a route the scene doesn't wait for;
+  in a fight a move route's waits, jumps and clips take the rounds' time as its steps do; what a new game, a load and a map
+  change clear is one table (`Documentation/architecture.md`) with its faults mended (a load in a fight, areas and windows left open);
+  furniture facing up after a script's `place()`; every place that lets hours pass runs down what lasts (`Game::pass_hours`);
+  `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45.
+  Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a
   member's resistances once.
 
-  *Choices for the maintainer:*
-  - A scene's second line waits for the walk to end (seen; not checked again).
-  - In a fight a move route's waits and jumps run on real time (its steps and a patrol's pauses on the rounds' time).
+  *Choices for the maintainer:* none left.
 
 - [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
 
@@ -451,7 +453,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   `project_files_are_written_whole` with any test module, `Workspace::new_def` marks the project changed itself, `food_tests`
   stands with what it tests, `Models`' maps are private to `loading.rs` (A15), `plugins::install`, `install_from` and `remove`
   live in `crates/content`, the character creator's rules have unit tests (`runtime/creator/tests.rs`), the tests refuse a
-  save with fields nothing reads (`RUSTPG_STRICT_SAVES`), and `RUSTPG_OFFSCREEN` runs the editor without a window too. Left as
+  save with fields nothing reads (`RUSTPG_STRICT_SAVES`), and `RUSTPG_OFFSCREEN` runs the editor without a window too. Mended (2026-12-25): `execute` is split by the actions' groups
+  (`runtime/execute/`), `Blow::by_player` and `by_npc` are gone; `Game::new` and `Game::update` stay as long as they are (the maintainer's
+  decision). Left as
   they are (the maintainer, 2026-12-24): the shaders repeat `VertexOutput`; `StructureDef::capture` and `place` stay in the
   engine. Also noted (the grouping is a proposal):
 
@@ -461,9 +465,7 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   build and is named, two holes in the manifest closed; a full build takes about 28 minutes).
 
   *Choices for the maintainer:*
-  - `execute`, `Game::new` and `Game::update` are very long functions.
   - The ground materials' pictures are decoded at every start.
-  - `Blow::by_player` and `by_npc` are never set.
   - The twenty tests `Documentation/dev/test-coverage.md` proposes, first: a fight through its menu, every unused action
     from one test map, every uncalled script function.
 

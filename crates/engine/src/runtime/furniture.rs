@@ -333,13 +333,12 @@ impl Game {
         true
     }
 
-    /// What a night's sleep does: the clock moves on, a long rest (an hour or more: HP and mana,
-    /// hit dice, exhaustion, timed conditions; `rest.rs`), enemies due to respawn by then are back
+    /// What a night's sleep does: the hours pass ([`Game::pass_hours`]), a long rest (an hour or more: HP,
+    /// hit dice, exhaustion; `rest.rs`), enemies due to respawn by then are back
     /// (the spawners count the clock's hours: `update_spawners`),
     /// scheduled characters are where the hour wants. True when the long rest gave its benefits.
     fn pass_time(&mut self, hours: f32) -> bool {
-        self.world.advance_hours(hours);
-        self.water_crops(hours);
+        self.pass_hours(hours);
         let rested = hours >= 1.0 && self.long_rest_effects(hours);
         for i in 0..self.loaded.entities.len() {
             let e = &mut self.loaded.entities[i];

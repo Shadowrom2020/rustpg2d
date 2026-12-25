@@ -247,3 +247,34 @@ fn a_bed_gives_a_long_rest_of_eight_hours_or_sleeps_until_its_hour() {
     assert_eq!(now, max, "sleeping until the hour is a long rest too");
     assert!(game.status().contains("You slept 17 hours."), "the hero is told how long they slept: {}", field(&game, "toasts"));
 }
+
+/// Furniture is placed on the tile in front whichever way its owner faces, also right after a script's `place()`, which puts
+/// the feet on a tile's lower edge (until 0.45 facing up from there found the owner's own tile: "There's no room there.").
+#[test]
+fn furniture_stands_in_front_right_after_a_place() {
+    if !crate::common::start("furniture::furniture_stands_in_front_right_after_a_place", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("furniture-place");
+    let mut game = crate::screens::room(&tmp, false);
+    game.world.maps.homes.insert("scroom".into());
+    game.world.give_item("furn_chair", 4);
+    for (k, (to, dx, dy)) in [("up", 0, -1), ("down", 0, 1), ("left", -1, 0), ("right", 1, 0)].into_iter().enumerate() {
+        let x = 9 + 3 * (k as i32 % 2);
+        let y = 5 + 5 * (k as i32 / 2);
+        game.console_command(&format!("place(\"player\", {x}, {y})"));
+        frames(&mut game, 3);
+        game.console_command(&format!("face(\"player\", \"{to}\")"));
+        frames(&mut game, 3);
+        assert_eq!(game.item_command("use", "furn_chair"), "used", "facing {to}: {}", field(&game, "toasts"));
+        frames(&mut game, 3);
+        let placed = &game.world.maps.furniture["scroom"];
+        assert_eq!(placed.len(), k + 1, "a chair facing {to}: {}", game.status());
+        let at = ((placed[k].x / 32.0).floor() as i32, ((placed[k].y - 1.0) / 32.0).floor() as i32);
+        assert_eq!(at, (x + dx, y + dy), "facing {to} it stands on the tile in front of {x},{y}");
+        // (`RUSTPG_FURNITURE_SHOT=DIR` keeps the screen.)
+        if let Some(dir) = std::env::var_os("RUSTPG_FURNITURE_SHOT") {
+            crate::common::picture().export_png(&std::path::Path::new(&dir).join(format!("placed-{to}.png")).to_string_lossy());
+        }
+    }
+}

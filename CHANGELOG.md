@@ -60,6 +60,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ### Fixed
 - **A disliked gift no longer hands out the five-hearts reward** (the starter library's and the example's `friend_add()`: when a
   script alone had raised a friendship past five hearts, the first gift, even a disliked one, gave the reward). Only a gain earns it now.
+- **A long game takes less memory** (Linux): what a map's models and pictures had taken was not given back to the system
+  whole when the map was left, so the game grew with every map change; in the example it now holds 300 to 500 MB less
+  after half an hour. The editor gives such memory back the same way.
 - **Spells last as long as the SRD 5.2.1 says:** every spell with a duration held a round too long in fights: *Shield* was
   still up in the turn after, *Moonbeam* shone eleven rounds. Rounds are now counted on the caster's turns: *Shield* ends
   as the caster's next turn begins, a minute is ten rounds, and what holds *until the end of your next turn* (*Color

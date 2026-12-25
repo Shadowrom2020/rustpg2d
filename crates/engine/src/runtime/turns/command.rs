@@ -88,6 +88,7 @@ impl Game {
         let _in = self.put_in_place();
         let a: Vec<&str> = line.split_whitespace().collect();
         let arg = |k: usize| a.get(k).copied().unwrap_or("");
+        self.one_thing();
         match arg(0) {
             "start" => return if self.start_combat(false, false) { "fight".into() } else { "no fight".into() },
             "fast" => {

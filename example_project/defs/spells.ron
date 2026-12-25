@@ -487,6 +487,10 @@
             Repeat(
                 then: Some(Unconscious),
             ),
+            Ends(
+                hurt: true,
+                shaken: true,
+            ),
         ],
         story_only: false,
         visual: (
@@ -2324,6 +2328,14 @@
             Again(
                 casting: Bonus,
             ),
+            Lasting(
+                effect: (
+                    later: true,
+                    feet: 5,
+                    turn_end: true,
+                    rolls: 30,
+                ),
+            ),
         ],
         story_only: false,
         visual: (
@@ -4042,6 +4054,15 @@
                 condition: Incapacitated,
                 on_fail: true,
             ),
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
+            ),
         ],
         story_only: false,
         visual: (
@@ -5322,7 +5343,9 @@
                 condition: Poisoned,
                 on_fail: true,
             ),
-            Repeat(),
+            Repeat(
+                of: 3,
+            ),
         ],
         story_only: false,
         visual: (
@@ -8118,6 +8141,11 @@
             "wizard",
         ],
         parts: [
+            Spares(
+                types: [
+                    "construct",
+                ],
+            ),
             Save(
                 ability: Con,
                 half: false,
@@ -8128,6 +8156,7 @@
             ),
             Repeat(
                 then: Some(Petrified),
+                of: 3,
             ),
             OnSave,
             Buff(
@@ -8911,6 +8940,10 @@
             Condition(
                 condition: Unconscious,
                 on_fail: true,
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
             ),
             Mode(
                 name: "Panicked",

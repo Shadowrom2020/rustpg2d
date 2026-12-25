@@ -439,7 +439,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   of the one who did it) for monsters and class features, a rage kept by a foe's save or a bonus action, the spells that act as
   they are cast, the one-round effects of nine spells and *Stunning Strike*. Left (each needs a system of its own): a ghost's
   possession, a kraken's swallowing, an aboleth's command over the charmed, webs and ropes that can be cut, whirlwinds that carry
-  their victims, an attack effect only on a target dropped to 0 hit points.
+  their victims (and a gelatinous cube that carries its own). Mended (2026-12-26): what ends an effect and whom it takes by the
+  SRD 5.2.1 (*Help* shakes a sleeper awake, *Flaming Sphere* rolls, three of a kind for *Flesh to Stone*, what ends a rage, the
+  gazes of basilisk and medusa, hit effects with an end, a size or only at 0 hit points, one thing a turn after *Abjure Foes*).
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a

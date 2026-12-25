@@ -3966,6 +3966,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -4953,6 +4954,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -5169,6 +5171,7 @@
                     reach_ft: 15,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -5856,6 +5859,7 @@
                         repeat: true,
                         then: Some(Unconscious),
                         hurt_ends: true,
+                        shaken: true,
                     ),
                 ),
                 (
@@ -7257,6 +7261,7 @@
                     half: true,
                     condition: Some(Prone),
                     recharge: 4,
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(5),
@@ -7754,6 +7759,7 @@
                         repeat: true,
                         then: Some(Unconscious),
                         hurt_ends: true,
+                        shaken: true,
                     ),
                 ),
                 (
@@ -9376,6 +9382,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -10254,6 +10261,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -10473,6 +10481,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -10601,6 +10610,25 @@
                     kind: BonusAction,
                     name: "Petrifying Gaze (Recharge 4–6)",
                     text: "Constitution Saving Throw: DC 12, each creature in a 30-foot Cone. If the basilisk sees its reflection in the Cone, the basilisk must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Petrifying Gaze",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Con,
+                    dc: 12,
+                    condition: Some(Restrained),
+                    after: (
+                        repeat: true,
+                        then: Some(Petrified),
+                    ),
+                    recharge: 4,
+                    bonus: true,
                 ),
             ],
             initiative: Some(-1),
@@ -10812,6 +10840,7 @@
                             Restrained,
                         ],
                     ),
+                    max_size: Some(Large),
                 ),
                 (
                     name: "Lightning Breath",
@@ -11423,6 +11452,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -11665,6 +11695,7 @@
                         repeat: true,
                         then: Some(Unconscious),
                         hurt_ends: true,
+                        shaken: true,
                     ),
                 ),
             ],
@@ -11836,6 +11867,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -11915,6 +11947,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -12255,11 +12288,14 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -12375,6 +12411,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -12486,6 +12523,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -12540,6 +12578,7 @@
                         ],
                         repeat: true,
                     ),
+                    grappled_only: true,
                 ),
             ],
             initiative: Some(0),
@@ -12707,7 +12746,13 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Blinded),
+                            escape_dc: 14,
+                            after: (
+                                shaken: true,
+                                lasts_while: Alive,
+                            ),
                         ),
                     ],
                 ),
@@ -13100,6 +13145,7 @@
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
                     escape_dc: 12,
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(2),
@@ -13328,6 +13374,7 @@
                             Restrained,
                         ],
                     ),
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(5),
@@ -13447,11 +13494,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -13697,7 +13747,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
+                            with_advantage: true,
                             condition: Some(Blinded),
+                            escape_dc: 13,
+                            after: (
+                                shaken: true,
+                                lasts_while: Alive,
+                            ),
                         ),
                     ],
                 ),
@@ -13781,6 +13838,9 @@
                             save: Some(Con),
                             dc: 12,
                             condition: Some(Poisoned),
+                            after: (
+                                rest_dc: 12,
+                            ),
                         ),
                     ],
                 ),
@@ -14029,6 +14089,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -14117,6 +14178,7 @@
                     damage_type: Some(Thunder),
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -14433,6 +14495,7 @@
                     reach_ft: 15,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15161,6 +15224,7 @@
                     long_ft: 60,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15389,6 +15453,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15464,6 +15529,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15729,6 +15795,7 @@
                     condition: Some(Restrained),
                     escape_dc: 10,
                     recharge: 5,
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -15789,6 +15856,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -16629,6 +16697,7 @@
                             dice: "3d6",
                             damage_type: Some(Acid),
                         )),
+                        on_own_turn: true,
                         lasts_while: Alive,
                     ),
                 ),
@@ -17100,6 +17169,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -17269,6 +17339,7 @@
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
                     escape_dc: 14,
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -17319,6 +17390,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 11,
                         ),
@@ -17391,11 +17463,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 15,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -17407,6 +17482,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -17582,6 +17658,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -17714,6 +17791,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 11,
                         ),
@@ -17797,6 +17875,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -18221,6 +18300,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -18409,6 +18489,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -18795,6 +18876,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -18910,6 +18992,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 15,
                         ),
@@ -19001,6 +19084,7 @@
                     dice: "3d6+5",
                     damage_type: Some(Bludgeoning),
                     half: true,
+                    grappled_only: true,
                 ),
             ],
             initiative: Some(6),
@@ -19388,6 +19472,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -19798,6 +19883,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -19876,6 +19962,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -20763,6 +20850,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -21781,7 +21869,9 @@
                             dice: "2d6",
                             damage_type: Some(Thunder),
                         )),
+                        on_own_turn: true,
                     ),
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(7),
@@ -22214,9 +22304,11 @@
                         (
                             condition: Some(Grappled),
                             escape_dc: 20,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -22309,6 +22401,7 @@
                     damage_type: Some(Piercing),
                     condition: Some(Restrained),
                     rounds: 1,
+                    grappled_only: true,
                 ),
             ],
             legendary_resistance: 4,
@@ -23232,6 +23325,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -23473,6 +23567,7 @@
                             Restrained,
                         ],
                     ),
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(10),
@@ -23524,6 +23619,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -23639,6 +23735,25 @@
                     kind: BonusAction,
                     name: "Petrifying Gaze (Recharge 5–6)",
                     text: "Constitution Saving Throw: DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Petrifying Gaze",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Con,
+                    dc: 13,
+                    condition: Some(Restrained),
+                    after: (
+                        repeat: true,
+                        then: Some(Petrified),
+                    ),
+                    recharge: 5,
+                    bonus: true,
                 ),
             ],
             initiative: Some(6),
@@ -23886,6 +24001,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -23980,6 +24096,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -24058,6 +24175,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -25197,6 +25315,9 @@
                     on_hit: [
                         (
                             condition: Some(Poisoned),
+                            after: (
+                                rest_dc: 15,
+                            ),
                         ),
                     ],
                 ),
@@ -25208,6 +25329,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -25252,6 +25374,7 @@
                     condition: Some(Stunned),
                     rounds: 1,
                     until: SourceStart,
+                    grappled_only: true,
                 ),
             ],
             initiative: Some(0),
@@ -25584,10 +25707,14 @@
                     ],
                     on_hit: [
                         (
+                            when_dropped: true,
                             condition: Some(Poisoned),
-                        ),
-                        (
-                            condition: Some(Paralyzed),
+                            rounds: 600,
+                            after: (
+                                also: [
+                                    Paralyzed,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -26274,6 +26401,7 @@
                         worse: [
                             Unconscious,
                         ],
+                        shaken: true,
                     ),
                 ),
             ],
@@ -26327,11 +26455,14 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 19,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -26925,11 +27056,14 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 17,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -27134,11 +27268,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Grappled),
                             escape_dc: 19,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -27670,6 +27807,12 @@
                     dc: 15,
                     dice: "2d6+4",
                     damage_type: Some(Bludgeoning),
+                    extra: [
+                        (
+                            dice: "2d6",
+                            damage_type: Some(Fire),
+                        ),
+                    ],
                     condition: Some(Grappled),
                     escape_dc: 14,
                     after: (
@@ -27677,6 +27820,7 @@
                             Restrained,
                         ],
                     ),
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -28210,6 +28354,7 @@
                             damage_type: Some(Lightning),
                         )),
                     ),
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(-1),
@@ -29399,6 +29544,7 @@
                     long_ft: 240,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30292,9 +30438,11 @@
                         (
                             condition: Some(Grappled),
                             escape_dc: 20,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -30313,6 +30461,7 @@
                     reach_ft: 30,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30530,6 +30679,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30754,6 +30904,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30826,11 +30977,14 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 17,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -30842,6 +30996,7 @@
                     reach_ft: 15,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -31079,6 +31234,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -31498,6 +31654,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -31980,6 +32137,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -32053,6 +32211,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -32133,6 +32292,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -32191,6 +32351,7 @@
                             dice: "2d8",
                             damage_type: Some(Bludgeoning),
                         )),
+                        on_own_turn: true,
                     ),
                     recharge: 4,
                 ),
@@ -32583,6 +32744,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -33902,6 +34064,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -34613,6 +34776,7 @@
                         repeat: true,
                         then: Some(Unconscious),
                         hurt_ends: true,
+                        shaken: true,
                     ),
                 ),
             ],
@@ -37819,13 +37983,14 @@
                     ],
                     on_hit: [
                         (
+                            when_dropped: true,
                             condition: Some(Poisoned),
-                        ),
-                        (
-                            condition: Some(Poisoned),
-                        ),
-                        (
-                            condition: Some(Paralyzed),
+                            rounds: 600,
+                            after: (
+                                also: [
+                                    Paralyzed,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -37917,6 +38082,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -37986,6 +38152,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -38289,6 +38456,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],

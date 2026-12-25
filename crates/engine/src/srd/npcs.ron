@@ -1734,13 +1734,14 @@
                 ],
                 on_hit: [
                     (
+                        when_dropped: true,
                         condition: Some(Poisoned),
-                    ),
-                    (
-                        condition: Some(Poisoned),
-                    ),
-                    (
-                        condition: Some(Paralyzed),
+                        rounds: 600,
+                        after: (
+                            also: [
+                                Paralyzed,
+                            ],
+                        ),
                     ),
                 ],
             ),

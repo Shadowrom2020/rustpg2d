@@ -418,6 +418,14 @@ pub struct ActiveCondition {
     /// Whether it ends with the one its `source` names.
     #[serde(default, skip_serializing_if = "LastsWhile::is_default")]
     pub lasts_while: LastsWhile,
+    /// Another creature next to its bearer can end it with an action (Sleep, Hypnotic Pattern; with an `escape` DC by a check:
+    /// a cloaker torn off).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shaken: bool,
+    /// Its ongoing damage falls at the start of the turns of the one who gave it (`by`), not of its bearer's (a gelatinous
+    /// cube's acid): `Game::damage_on_own_turn`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_source_turn: bool,
 }
 
 /// A spell's saving throw repeated at the end of each of the bearer's turns (an
@@ -449,6 +457,17 @@ pub struct RepeatSave {
     /// The saves go on after `then` (a Paralyzing Breath: incapacitated, then paralyzed until a save).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub then_repeats: bool,
+    /// Made again when a long rest is finished (an otyugh's bite).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rest: bool,
+    /// So many successes end it, so many failures turn it into `then` (Flesh to Stone: 3; 0 or 1 = the first of either).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub of: u32,
+    /// The saves made and failed so far (with `of`).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub made: u32,
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub failed: u32,
     /// How many seconds `then` lasts from that failed save on (0 = what is left of the first condition).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub then_secs: f32,
@@ -633,6 +652,8 @@ pub enum Buff {
     NoOpportunity,
     /// It glows: it can't benefit from being invisible, and darkness doesn't hide it (Starry Wisp, Faerie Fire).
     Outlined,
+    /// On each of its turns it can do only one of these: move, take an action, or take a bonus action (Abjure Foes).
+    OneThing,
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -762,6 +783,7 @@ impl Buff {
             Buff::Disadvantage { .. } => f("DIS"),
             Buff::NoOpportunity => f("-OA"),
             Buff::Outlined => f("GLO"),
+            Buff::OneThing => f("ONE"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -836,7 +858,7 @@ pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, sou
         _ => source,
     };
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always });
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false });
 }
 
 /// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
@@ -887,6 +909,8 @@ impl ActiveCondition {
             // (A magic item's boon: what it does, STR for a potion of giant strength.)
             // (… and a boon of an effect, Antitoxin's PSN.)
             _ if (self.source.starts_with("item:") || self.source == BOON) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
+            // (… and what a feature or a stat block's action or hit gave: they are no spells, whose names a badge is cut from.)
+            _ if (self.source.starts_with("act:") || self.source.starts_with(ACTION)) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
             _ if self.buff.is_some() => cut(BadgeWord::Source, self.source.split('@').next().unwrap_or("")),
             (Some(Condition::Exhaustion), _) => format!("{}{}", fixed("EXH", "EXH"), self.level),
             (Some(c), _) if c != Condition::Any => fixed(c.badge(), c.badge()),
@@ -978,6 +1002,8 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             repeat: None,
             hurt_ends: false,
             lasts_while: LastsWhile::Always,
+            shaken: false,
+            on_source_turn: false,
         }),
     }
 }
@@ -1094,7 +1120,8 @@ pub fn tick_where(list: &mut Vec<ActiveCondition>, dt: f32, runs: impl Fn(&Activ
         if a.remaining.is_some_and(|r| r <= EPS) {
             continue;
         }
-        if let Some(o) = &a.ongoing {
+        // (One that falls on its giver's turns: `Game::damage_on_own_turn`.)
+        if let Some(o) = a.ongoing.as_ref().filter(|_| !a.on_source_turn) {
             a.next_round -= dt;
             if a.next_round <= EPS {
                 a.next_round += ROUND;
@@ -1419,7 +1446,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

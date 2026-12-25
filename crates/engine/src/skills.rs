@@ -469,6 +469,10 @@ pub enum SpellPart {
         then: Option<crate::srd::conditions::Condition>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         damage: bool,
+        /// So many successes end it and so many failures turn it into `then`, in any order (Flesh to Stone: 3); 0 = the
+        /// first of either.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        of: u32,
         /// At the start of each of its turns instead of the end: the spell's damage first (with `damage`), then the
         /// save (Searing Smite's burning). With nothing else of the spell on the target to hold it (no condition,
         /// no boon or bane), the spell stays on it as a mark of its own until a save ends it.
@@ -570,6 +574,16 @@ pub enum SpellPart {
     /// The parts after it, up to the next `Only` or `Mode`, act on a target that made the spell's saving throw, not on one that
     /// failed it (Flesh to Stone: can't move until the start of the caster's next turn; Ray of Enfeeblement).
     OnSave,
+    /// What ends the spell on a target before its time (Sleep, Hypnotic Pattern): `hurt`, when it takes any damage; `shaken`,
+    /// when another creature next to it uses its action to shake it out of it (*Help* on it).
+    Ends {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        hurt: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        shaken: bool,
+    },
+    /// Creatures of these types succeed automatically on the spell's saving throws (Flesh to Stone: `construct`).
+    Spares { types: Vec<String> },
 }
 
 /// How a summoned creature's numbers grow with the slot a spell is cast at ([`SpellPart::Summon`]): each number is
@@ -741,6 +755,15 @@ pub struct Lasting {
     /// turns, sweeping the creatures in its way along to its far side; its parts act on them again (Tsunami: 50).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub moves: u32,
+    /// The spell's parts act on a creature that ends its turn in it, not on one that starts there or enters it (Flaming
+    /// Sphere: within 5 feet of it, *feet* 5).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub turn_end: bool,
+    /// With *Again*: the later uses roll it up to this many feet along the ground instead of acting on a target; it stops at
+    /// the first creature in its way, on which the spell's parts act (Flaming Sphere: 30). It appears in an unoccupied
+    /// space the caster aims at.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub rolls: u32,
 }
 
 /// An HP pool's victims (Sleep): of `(hit points, who)`, the lowest first while `pool` covers
@@ -893,7 +916,7 @@ impl SpellDef {
     /// Whether it may be aimed at an empty tile (a summons, a teleport, Dispel Magic on an area, a wall or a cage).
     pub fn aims_at_tile(&self) -> bool {
         self.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. }))
-            || self.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.wall || effect.cage))
+            || self.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.wall || effect.cage || effect.rolls > 0))
     }
 
     /// Whether it is cast at foes (an attack, a save, damage).
@@ -1026,8 +1049,8 @@ mod tests {
     #[test]
     fn new_spell_parts_read_with_their_defaults() {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
-        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, start: false });
-        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, start: false });
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false });
         assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;

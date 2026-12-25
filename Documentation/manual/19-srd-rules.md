@@ -55,7 +55,7 @@ built into the engine; the editor shows them as hover texts.
   dropped weapons and running away, *Befuddlement*'s ban on casting, *Harm*'s lower hit point maximum,
   *Regenerate*'s hit point a turn, *Prismatic Spray*'s seven rays (12d6 of one kind), *Contagion*'s three
   successes or failures (a save each turn), *Power Word Stun*'s 150 hit points (any target is stunned),
-  *Sunbeam*'s and *Color Spray*'s blindness for a round (a save each turn ends it), the light a smite or a
+  the light a smite or a
   sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*, *Chromatic Orb*, *Sorcerous Burst*: the first of the
   list, fire for the last two), the pushes and the choice of a mode of the 36 spells added in part 10 (below), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
   are all story spells. A cantrip on a scroll is cast, not learned.

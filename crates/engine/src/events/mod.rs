@@ -770,8 +770,8 @@ pub enum Action {
     /// Walks a character (or the player) to the middle of tile (`x`, `y`) in a straight line, through walls and whatever else
     /// stands in the way (one *Walk to tile* for each corner goes round); blocks until it arrives.
     WalkTo { target: TargetName, x: i32, y: i32 },
-    /// Walks a character (or the player) up to another one (`to`), stopping a tile before it;
-    /// then both face each other. Blocks until it arrives.
+    /// Walks a character (or the player) up to another one (`to`) in a straight line, through walls and whatever else
+    /// stands in the way, stopping a tile before it; then both face each other. Blocks until it arrives.
     Approach { target: TargetName, to: TargetName },
     /// Puts a character (or the player) on tile (`x`, `y`) at once (no walking).
     Place { target: TargetName, x: i32, y: i32 },

@@ -530,7 +530,7 @@
                 id: "intimidating-presence",
                 name: "Intimidating Presence",
                 level: 14,
-                text: "As a Bonus Action, a creature of your choice within 30 feet makes a Wisdom saving throw (DC 8 + Strength modifier + Proficiency Bonus) or has the Frightened condition. Once per Long Rest, or by spending a use of Rage. (In the game: one creature, for its next turn.)",
+                text: "As a Bonus Action, a creature of your choice within 30 feet makes a Wisdom saving throw (DC 8 + Strength modifier + Proficiency Bonus) or has the Frightened condition for 1 minute; it repeats the save at the end of each of its turns, ending the effect on a success. Once per Long Rest, or by spending a use of Rage. (In the game: one creature.)",
                 effects: [
                     Resource(
                         id: "intimidating-presence",
@@ -548,7 +548,8 @@
                             save: Wis,
                             ability: Str,
                             condition: Frightened,
-                            rounds: 1,
+                            rounds: 10,
+                            repeat: true,
                             single: true,
                             destroy: false,
                         ),
@@ -3904,6 +3905,7 @@
                         ability: Wis,
                         condition: Stunned,
                         rounds: 1,
+                        until: SourceStart,
                         melee: true,
                         flurry: false,
                     ),

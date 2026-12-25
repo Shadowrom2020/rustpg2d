@@ -1435,6 +1435,7 @@
                 buff: Speed(
                     feet: -10,
                 ),
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -1561,6 +1562,7 @@
                 buff: Ac(
                     bonus: 5,
                 ),
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -6053,8 +6055,9 @@
             Condition(
                 condition: Blinded,
                 on_fail: true,
+                rounds: 1,
+                until: SourceStart,
             ),
-            Repeat(),
             Again(
                 casting: Action,
             ),
@@ -9804,6 +9807,7 @@
                 condition: Frightened,
                 on_fail: true,
                 rounds: 1,
+                until: SourceStart,
             ),
             Again(
                 casting: Bonus,

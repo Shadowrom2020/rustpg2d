@@ -27,7 +27,7 @@ pub(crate) fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: 
 }
 
 /// [`room`] with the project changed first (`tweak`: a creature's spells, a spell of the test's own).
-fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
+pub(crate) fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
     room_prep(tmp, class, level, spells, hp, tweak, "", |_| {})
 }
 

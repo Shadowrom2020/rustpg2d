@@ -606,14 +606,15 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   Each attack's
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
-  it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
+  it ends; one round ends when its **Until** says: as the monster's next turn begins, when that turn is over, or on the
+  target's next turn), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
   for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
   magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
-  rounds, *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*), **legendary actions** (an
+  rounds and *until* when (as above), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*), **legendary actions** (an
   attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

@@ -756,6 +756,13 @@ number of targets, a boon or bane, light, unlocking, *ends* conditions (the firs
 the target has: Lesser Restoration, Protection from Poison), a magical contagion, every curse (*Remove Curse*, *Greater Restoration*), a script function `(caster, x, y, slot)`), its
 **look** (a projectile, an impact effect (a sprite sheet) and its scale or an [animation](#animations), a sound) and an icon.
 
+A condition, a boon or a bane that lasts **one round** (a part's *Rounds* 1, or a spell of one round or without a duration) ends
+when its **Until** says (since 0.45): *Source end*, the default, holds through the caster's next turn (the SRD's *until the end
+of your next turn*: Color Spray), *Source start* ends as that turn begins (*until the start of your next turn*: Shield, Ray of
+Frost), *Target start* and *Target end* go by the next turn of the one who has it. Of several rounds it only says whose turns
+are counted. The class actions and hits that give a condition (Turn Undead, Stunning Strike), a stat block's save actions and
+its attacks' effects have the same field.
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a

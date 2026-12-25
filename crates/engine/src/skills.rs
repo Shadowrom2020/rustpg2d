@@ -343,6 +343,10 @@ pub enum SpellPart {
         /// the caster's next turn; Divine Word: 600, an hour); 0 = the spell's duration.
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         rounds: u32,
+        /// One round: whether it ends as the caster's next turn begins (the SRD's "until the start of your next turn"), when
+        /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
     },
     /// How many creatures it affects (`count` + `per_slot` for each slot level above the
     /// spell's: Bless 3 + 1); for an attack without a save, separate hits (Magic Missile's darts).
@@ -354,6 +358,10 @@ pub enum SpellPart {
         /// senses what is around it; Conjure Minor Elementals' extra damage).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         on_caster: bool,
+        /// One round: whether it ends as the caster's next turn begins (the SRD's "until the start of your next turn"), when
+        /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
     },
     /// A light around the caster (or the target) for the duration (radius in tiles).
     Light { radius: f32 },
@@ -1012,7 +1020,7 @@ mod tests {
         d.parts = vec![SpellPart::WeaponAttack];
         // (True Strike: Self, but at a foe in the weapon's reach.)
         assert!(!d.self_only() && d.offensive());
-        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false }];
+        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false, until: Default::default() }];
         assert!(d.self_only());
         assert_eq!(d.again(), None);
         d.parts.push(parts[4].clone());
@@ -1036,7 +1044,7 @@ mod tests {
         let cold = d.in_mode(1);
         assert_eq!(cold.parts.len(), 3);
         assert_eq!(cold.range, SpellRange::Touch);
-        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1 });
+        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1, until: Default::default() });
         assert_eq!(d.in_mode(7).parts, acid.parts, "a mode past the last: the first");
         let plain = SpellDef::fresh("plain");
         assert_eq!(plain.in_mode(1), plain, "no modes: the spell itself");
@@ -1180,7 +1188,7 @@ mod tests {
         assert_eq!(dice_at(&[], 3), None);
         // A new spell round-trips through its file.
         let mut d = SpellDef::fresh("x");
-        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0 }];
+        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0, until: Default::default() }];
         d.area = Some(Area { shape: Shape::Cone, feet: 30 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));

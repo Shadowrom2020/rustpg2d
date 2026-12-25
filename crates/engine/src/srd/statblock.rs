@@ -133,6 +133,10 @@ pub struct StatAction {
     pub condition: Option<super::Condition>,
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub rounds: u32,
+    /// One round: whether it ends as the creature's own next turn begins ("until the start of the ghost's next turn"), when
+    /// that turn is over, or on the target's next turn ("until the end of its next turn").
+    #[serde(skip_serializing_if = "super::conditions::LastsUntil::is_default")]
+    pub until: super::conditions::LastsUntil,
     /// *Recharge 5-6*: 5 (a d6 at the start of its turns brings it back); 0 = none.
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub recharge: u32,
@@ -146,7 +150,7 @@ pub struct StatAction {
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, half: false, condition: None, rounds: 0, recharge: 0, per_day: 0, legendary_only: false }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, half: false, condition: None, rounds: 0, until: Default::default(), recharge: 0, per_day: 0, legendary_only: false }
     }
 }
 
@@ -400,6 +404,10 @@ pub struct HitRider {
     /// How long it lasts in rounds (0 = until it ends: escaped, a save, removed).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub rounds: u32,
+    /// One round: whether it ends as the creature's own next turn begins ("until the start of the ghost's next turn"), when
+    /// that turn is over, or on the target's next turn ("until the end of its next turn").
+    #[serde(skip_serializing_if = "super::conditions::LastsUntil::is_default")]
+    pub until: super::conditions::LastsUntil,
     /// Damage on a failed save ("" = none).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub dice: String,

@@ -21,7 +21,7 @@ const RAGE_ROUNDS: u32 = 100;
 pub(in crate::runtime) struct ClassFx {
     /// Rounds of rage left (0 = not raging).
     pub rage: u32,
-    /// It attacked or was hurt since its last turn (the rage goes on).
+    /// It attacked this turn, or began to rage in it: the rage goes on until the end of its next turn.
     pub rage_kept: bool,
     /// It made a Frenzy attack in this rage (exhaustion when it ends).
     pub frenzied: bool,
@@ -34,12 +34,6 @@ pub(in crate::runtime) struct ClassFx {
     /// Sacred Weapon: the attack bonus and the rounds left.
     pub weapon_buff: (i32, u32),
     pub temp_hp: i32,
-}
-
-/// Rounds as condition seconds: a condition given on someone's turn lasts through `rounds` of
-/// the target's turns (they tick at the start of each).
-fn rounds_secs(rounds: u32) -> f32 {
-    (rounds.max(1) + 1) as f32 * conditions::ROUND - 0.5
 }
 
 impl Game {
@@ -428,7 +422,7 @@ impl Game {
             }
             ActEffect::Rage => {
                 if let Some(fx) = self.fx_mut(me.who) {
-                    (fx.rage, fx.rage_kept, fx.frenzied) = (RAGE_ROUNDS, false, false);
+                    (fx.rage, fx.rage_kept, fx.frenzied) = (RAGE_ROUNDS, true, false);
                 }
                 self.fight_log(format!("{name}: {act_name}"));
             }
@@ -482,7 +476,7 @@ impl Game {
                 }
                 self.fight_log(format!("{name}: {act_name} > {} (d{die})", self.who_name(target)));
             }
-            ActEffect::AreaSave { feet, save, ability, condition, rounds, types, single, destroy } => {
+            ActEffect::AreaSave { feet, save, ability, condition, rounds, types, single, destroy, until, repeat } => {
                 let dc = self.feature_dc(me.who, *ability);
                 let tiles = (*feet / 5) as i32;
                 let foes: Vec<Who> = if *single {
@@ -505,8 +499,13 @@ impl Game {
                         self.dies(w);
                         continue;
                     }
+                    let turns_of = self.who_tag(if until.on_target() { w } else { me.who });
+                    let source = if *repeat { format!("act:{}@{}", a.name, self.who_tag(me.who)) } else { String::new() };
                     if let Some(l) = self.who_conditions_mut(w) {
-                        conditions::apply(l, &ConditionSpec::new(*condition, rounds_secs(*rounds)));
+                        conditions::apply_counted(l, &ConditionSpec::new(*condition, until.secs(*rounds)), &source, &turns_of);
+                        if let Some(x) = l.iter_mut().find(|x| *repeat && x.source == source) {
+                            x.repeat = Some(conditions::RepeatSave { ability: save.id().into(), dc, ..Default::default() });
+                        }
                     }
                 }
             }
@@ -913,10 +912,8 @@ impl Game {
         }
         let fx = self.fx(who);
         if fx.rage > 0 {
-            // (SRD 5.2.1: kept by attacking or forcing a save; Persistent Rage keeps it anyway.)
-            let persistent = self.who_traits(who).is_some_and(|t| t.riders.contains(&FeatureEffect::PersistentRage));
-            let over = (!fx.rage_kept && !persistent) || fx.rage <= 1;
-            if over {
+            // (Ten minutes at most; a turn without an attack ends it earlier: `class_turn_end`.)
+            if fx.rage <= 1 {
                 self.end_rage(who);
             } else if let Some(x) = self.fx_mut(who) {
                 x.rage -= 1;
@@ -937,6 +934,15 @@ impl Game {
                 self.combat_heal(who, n);
                 self.fight_log(format!("{}: {} +{n}", self.who_name(who), crate::lang::tr_ui("recovers")));
             }
+        }
+    }
+
+    /// A fighter's turn is over: a rage lasts until the end of the turn after the one it was begun or kept in (SRD 5.2.1:
+    /// by attacking; Persistent Rage keeps it anyway).
+    pub(super) fn class_turn_end(&mut self, who: Who) {
+        let fx = self.fx(who);
+        if fx.rage > 0 && !fx.rage_kept && !self.who_traits(who).is_some_and(|t| t.riders.contains(&FeatureEffect::PersistentRage)) {
+            self.end_rage(who);
         }
     }
 
@@ -1132,7 +1138,7 @@ impl Game {
         }
         let Some(t) = self.who_traits(who) else { return };
         for r in &t.riders {
-            let FeatureEffect::OnHitSave { resource, save, ability, condition, rounds, melee, flurry } = r else { continue };
+            let FeatureEffect::OnHitSave { resource, save, ability, condition, rounds, until, melee, flurry } = r else { continue };
             if (*melee && spec.ranged) || (*flurry && !spec.flurry) || conditions::has(self.who_conditions(target), *condition) {
                 continue;
             }
@@ -1145,8 +1151,9 @@ impl Game {
             let dc = self.feature_dc(who, *ability);
             let ok = self.who_check(target, save.id(), dc, true).is_some_and(|r| r.success == Some(true));
             if !ok {
+                let turns_of = self.who_tag(if until.on_target() { target } else { who });
                 if let Some(l) = self.who_conditions_mut(target) {
-                    conditions::apply(l, &ConditionSpec::new(*condition, if *rounds == 0 { 0.0 } else { rounds_secs(*rounds) }));
+                    conditions::apply_counted(l, &ConditionSpec::new(*condition, if *rounds == 0 { 0.0 } else { until.secs(*rounds) }), "", &turns_of);
                 }
                 self.fight_log(format!("{}: {}", self.who_name(target), crate::lang::tr_ui(condition.name())));
             }
@@ -1202,8 +1209,9 @@ impl Game {
                 continue;
             }
             let tag = self.who_tag(who);
+            let turns_of = if r.until.on_target() { self.who_tag(target) } else { tag.clone() };
             if let Some(l) = self.who_conditions_mut(target) {
-                conditions::apply(l, &ConditionSpec::new(c, if r.rounds == 0 { 0.0 } else { rounds_secs(r.rounds) }));
+                conditions::apply_counted(l, &ConditionSpec::new(c, if r.rounds == 0 { 0.0 } else { r.until.secs(r.rounds) }), "", &turns_of);
                 conditions::set_origin(l, c, &tag, r.escape_dc);
             }
             // (A grapple: the grappler holds it; it ends when they part.)

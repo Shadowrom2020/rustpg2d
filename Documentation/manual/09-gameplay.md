@@ -452,11 +452,11 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   rest** and all after a long one; *Action Surge* and the monk's **Focus Points** all after a short
   rest; *Bardic Inspiration* after a long rest (a short one from *Font of Inspiration*):
   - barbarian: *Rage* (bonus action: resistance to bludgeoning, piercing and slashing damage, the
-    rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes, over
-    after a turn without attacking), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes; it lasts
+    until the end of the next turn, and an attack in that turn keeps it for another), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
     reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
     *Intimidating Presence* (bonus action, once a long rest: a creature within 30 ft is
-    frightened on a failed WIS save);
+    frightened for a minute on a failed WIS save, which it repeats at the end of each of its turns);
   - fighter: *Second Wind* (bonus action: 1d10 + level hit points; 2 to 4 uses), *Action Surge*;
   - monk: *Martial Arts*' bonus strike, *Flurry of Blows* (1 Focus Point, two unarmed strikes),
     *Patient Defense* (Disengage free, or Disengage and Dodge for 1 point), *Step of the Wind* (Dash
@@ -502,7 +502,7 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   level, back after a short rest.
 - **Riders and reactions** work by themselves: *Sneak Attack*, *Colossus Slayer*, *Divine Strike*
   and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
-  save or stunned), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
+  save or stunned until the monk's next turn begins), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
   *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves a hit's damage), *Deflect
   Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
   Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
@@ -1174,7 +1174,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     the end of each of its turns and is free on a success; *then*, a condition that follows a second
     failure (*Sleep*: incapacitated, then unconscious, a WIS save; elves and those immune to
     exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
-    *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*, *Sunbeam*,
+    *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
     *Sunburst*, *Power Word Stun* and *Contagion* use it.
   - **Again on later turns** (*Again*): while the spell lasts, the caster uses it again without a
     slot, as an action or a bonus action (*Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*,
@@ -1340,9 +1340,13 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   if only for a moment (stunned, or passed out from a poison), ends what the spell gave everyone. Casting for a minute
   or longer, as a ritual is, takes concentration too: it ends the spell held before.
 - **How long a spell lasts** (SRD 5.2.1): in a fight its rounds are counted as its caster's turns begin, whoever has the
-  effect: *Shield* ends as the caster's next turn begins, a minute is ten rounds. What an instantaneous or one-round
-  spell does to somebody else (*Color Spray*, *Guiding Bolt*) holds through the caster's next turn and ends with it.
-  Outside fights a round is six seconds.
+  effect: a minute is ten rounds. What lasts one round ends as its text says: *until the start of your next turn* (*Shield*,
+  *Ray of Frost*'s slowness, *Sunbeam*'s blindness, *Conjure Fey*'s fear) as the caster's next turn begins, *until the end of
+  your next turn* (*Color Spray*, *Guiding Bolt*, *Chill Touch*, *Ray of Sickness*) when that turn is over. The same holds for
+  class features (*Stunning Strike* ends as the monk's next turn begins, *Turn Undead*'s minute is ten of the cleric's turns)
+  and for what monsters do, where the text may name the target's own next turn instead (a ghoul's claw). It lasts its time
+  also when the one who did it is dead. For creators: **Until** beside a part's rounds
+  ([Database › Spells](05-database.md#spells-recipes-and-achievements)). Outside fights a round is six seconds.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,
   boons, light, Knock; spells that attack wait for a fight). A heal
@@ -2029,7 +2033,8 @@ Special abilities*):
 - **Save actions**: a dragon's breath, a wing beat, a gaze. The monster uses one when it catches a
   foe and none of its own side: everyone in the area (a cone or line from it, a sphere at a point
   or around itself) rolls the saving throw against its DC, and takes the damage (half on a success
-  when the action says so) and the condition. *Recharge 5-6*: it is spent until a d6 at the start
+  when the action says so) and the condition, for as long as the SRD says (until the start or the end of the monster's next
+  turn, or the end of the target's: *Until*). *Recharge 5-6*: it is spent until a d6 at the start
   of the monster's turn shows 5 or 6 ("Fire Breath recharges (6)"); others have uses a day, and
   one without damage or recharge (Frightful Presence) once a fight.
 - **Legendary actions**: at the end of each other creature's turn a legendary monster takes one,

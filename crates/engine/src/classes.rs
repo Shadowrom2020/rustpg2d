@@ -348,6 +348,10 @@ pub enum FeatureEffect {
         ability: Ability,
         condition: Condition,
         rounds: u32,
+        /// One round: whether it ends as the next turn of the one who did it begins ("until the start of your next turn"),
+        /// when that turn is over, or on the target's own next turn.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
         #[serde(default)]
         melee: bool,
         #[serde(default)]
@@ -597,6 +601,13 @@ pub enum ActEffect {
         ability: Ability,
         condition: Condition,
         rounds: u32,
+        /// One round: whether it ends as the next turn of the one who did it begins ("until the start of your next turn"),
+        /// when that turn is over, or on the target's own next turn.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
+        /// Each one repeats the save at the end of each of its turns: a success ends it (Intimidating Presence).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        repeat: bool,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         types: Vec<String>,
         #[serde(default)]

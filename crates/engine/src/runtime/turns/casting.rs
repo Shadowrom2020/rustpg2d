@@ -10,14 +10,9 @@ use super::{AttackSpec, Who};
 use crate::grid::{feet_spot, feet_tile, TilePos};
 use crate::runtime::Game;
 use crate::skills::{Shape, SpellDef, SpellPart, SpellRange};
-use crate::srd::conditions::{self, Condition, ConditionSpec};
+use crate::srd::conditions::{self, Condition, ConditionSpec, LastsUntil};
 use crate::srd::combat::Cover;
 use crate::srd::{Ability, Mode};
-
-/// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
-fn caster_tag(source: &str) -> Option<&str> {
-    source.rsplit_once('@').map(|(_, tag)| tag)
-}
 
 /// Where a spell is aimed.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,19 +25,10 @@ pub(in crate::runtime) enum CastAt {
 pub(in crate::runtime) const HOP_ANYWHERE: i32 = 100_000;
 
 /// A spell's duration in seconds (an instantaneous one's effects: a round). In a fight its rounds are counted when its
-/// caster's turns begin (`Game::spells_run`), so one of a round ends as the caster's next turn begins (Shield) and one of a
+/// caster's turns begin (`Game::rounds_run`), so one of a round ends as the caster's next turn begins (Shield) and one of a
 /// minute after ten rounds.
 fn spell_secs(d: &SpellDef) -> f32 {
     d.duration_rounds.max(1) as f32 * conditions::ROUND
-}
-
-/// What a spell gives somebody else for a round or less holds through the caster's next turn ("until the end of your next
-/// turn": Color Spray, Guiding Bolt, Chill Touch): a round and the half that is left over in that turn, whose end drops it.
-pub(super) const THROUGH_NEXT_TURN: f32 = conditions::ROUND * 1.5;
-
-/// How long an effect of `rounds` (0: of an instantaneous spell) lasts on the caster itself or on somebody `else_`.
-fn effect_secs(rounds: u32, else_: bool) -> f32 {
-    if rounds <= 1 && else_ { THROUGH_NEXT_TURN } else { rounds.max(1) as f32 * conditions::ROUND }
 }
 
 impl Game {
@@ -437,8 +423,6 @@ impl Game {
                 if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
                 continue;
             }
-            // (On this target; `secs` is the spell's own.)
-            let for_t = effect_secs(d.duration_rounds, t != caster);
             let mut landed = true;
             let hp_before = self.who_hp(t).0;
             if weapon {
@@ -562,7 +546,7 @@ impl Game {
                         let n = dice_of(self, by_level).map_or(0, |x| roll(&x));
                         self.give_temp_hp(t, n);
                     }
-                    SpellPart::Condition { condition, on_fail, rounds } => {
+                    SpellPart::Condition { condition, on_fail, rounds, until } => {
                         if *on_fail && !landed {
                             if !save_text.is_empty() && damage.is_none() {
                                 self.fight_log(format!("{tname}: {save_text}"));
@@ -573,14 +557,15 @@ impl Game {
                         }
                         let tag = self.who_tag(caster);
                         // (Its own rounds, Telekinesis' until the end of the caster's next turn, else the spell's.)
-                        let secs = if *rounds > 0 { effect_secs(*rounds, t != caster) } else { for_t };
+                        let secs = until.secs(if *rounds > 0 { *rounds } else { d.duration_rounds });
+                        let turns_of = if until.on_target() { self.who_tag(t) } else { String::new() };
                         // (Divine Word's bands: a condition this casting already gave for longer stays as it is, unsaid.)
                         let held = self.who_conditions(t).iter().any(|a| a.condition == Some(*condition) && a.source == source && a.remaining.is_some_and(|r| r >= secs));
                         if held {
                             continue;
                         }
                         if let Some(l) = self.who_conditions_mut(t) {
-                            conditions::apply_from(l, &ConditionSpec::new(*condition, secs), &source);
+                            conditions::apply_counted(l, &ConditionSpec::new(*condition, secs), &source, &turns_of);
                             conditions::set_origin(l, *condition, &tag, 0);
                         }
                         let saved_text = if save_text.is_empty() || damage.is_some() { String::new() } else { format!("{save_text}, ") };
@@ -621,7 +606,7 @@ impl Game {
                             self.cure_one_disease(t);
                         }
                     }
-                    SpellPart::Buff { buff, on_caster } => {
+                    SpellPart::Buff { buff, on_caster, until } => {
                         // (One on the caster alone lands once, after the targets.)
                         if *on_caster || ((save.is_some() || attack.is_some()) && !landed) {
                             continue;
@@ -641,8 +626,9 @@ impl Game {
                         if matches!(buff, conditions::Buff::Bond { .. }) {
                             self.end_bonds_cast_again(t, &source);
                         }
+                        let turns_of = if until.on_target() { self.who_tag(t) } else { String::new() };
                         if let Some(l) = self.who_conditions_mut(t) {
-                            conditions::apply_buff(l, buff, for_t, &source);
+                            conditions::apply_counted(l, &ConditionSpec::boon(buff, until.secs(d.duration_rounds)), &source, &turns_of);
                         }
                     }
                     SpellPart::Dispel => self.dispel_on(caster, t, slot),
@@ -717,7 +703,7 @@ impl Game {
                         }
                         // (Nothing of the spell on it to hold the repeat: the spell's own mark.)
                         if !held {
-                            conditions::apply_buff(l, conditions::Buff::Lingers, for_t, &source);
+                            conditions::apply_buff(l, conditions::Buff::Lingers, LastsUntil::SourceEnd.secs(d.duration_rounds), &source);
                             if let Some(a) = l.iter_mut().rev().find(|a| a.source == source) {
                                 a.repeat = Some(rep);
                             }
@@ -733,13 +719,13 @@ impl Game {
         for part in &d.parts {
             match part {
                 // (A boon on the caster alone: Detect Magic's senses, whoever else the area reached.)
-                SpellPart::Buff { buff, on_caster: true } => {
+                SpellPart::Buff { buff, on_caster: true, until } => {
                     let mut buff = buff.clone();
                     if let conditions::Buff::Compelled { mark, .. } | conditions::Buff::Bond { mark } = &mut buff {
                         *mark = self.who_tag(caster);
                     }
                     if let Some(l) = self.who_conditions_mut(caster) {
-                        conditions::apply_buff(l, buff, secs, &source);
+                        conditions::apply_buff(l, buff, until.secs(d.duration_rounds), &source);
                     }
                 }
                 SpellPart::Light { radius } => {
@@ -768,7 +754,7 @@ impl Game {
                 SpellPart::Lasting { effect } => self.start_area(caster, d, slot, point, effect, spell_secs(d)),
                 SpellPart::HpPool { by_level, condition } => {
                     let pool = dice_of(self, by_level).map_or(0, |x| roll(&x));
-                    self.hp_pool(caster, &targets, pool, *condition, effect_secs(d.duration_rounds, true), &source);
+                    self.hp_pool(caster, &targets, pool, *condition, LastsUntil::SourceEnd.secs(d.duration_rounds), &source);
                 }
                 // (The caster may use it again on later turns: its mark, gone with the spell.)
                 SpellPart::Again { .. } => {
@@ -874,16 +860,28 @@ impl Game {
         self.make_attack(caster, t, &spec)
     }
 
-    /// A turn of `caster`'s in a fight begins: what its spells gave anyone in the fight has a round less, and what has run out
-    /// ends. (`end`: the turn is over; what has less than a round left lasted through it.)
-    pub(super) fn spells_run(&mut self, caster: Who, end: bool) {
+    /// A turn of `whose` in a fight begins: what anyone in the fight has from its spells, features and actions, or counts on
+    /// its turns (`ActiveCondition::turns_of`), has a round less, and what has run out ends. (`end`: the turn is over; what
+    /// has less than a round left lasted through it.) What nobody in the fight counts loses its time on the turns of
+    /// whoever has it (`begin_turn`).
+    pub(super) fn rounds_run(&mut self, whose: Who, end: bool) {
         const EPS: f32 = 1e-3;
-        let tag = self.who_tag(caster);
         let Some(c) = &self.fight else { return };
         for who in c.order.iter().map(|f| f.who).collect::<Vec<_>>() {
-            let Some(list) = self.who_conditions_mut(who).filter(|l| !l.is_empty()) else { continue };
-            list.retain_mut(|a| match &mut a.remaining {
-                Some(r) if caster_tag(&a.source) == Some(tag.as_str()) => {
+            let mut counted: Vec<bool> = Vec::new();
+            for a in self.who_conditions(who) {
+                counted.push(match self.counter_in_fight(a) {
+                    Some(w) => w == whose,
+                    None => end && who == whose && a.counter().is_some(),
+                });
+            }
+            if !counted.contains(&true) {
+                continue;
+            }
+            let Some(list) = self.who_conditions_mut(who) else { continue };
+            let mut counted = counted.into_iter();
+            list.retain_mut(|a| match (&mut a.remaining, counted.next()) {
+                (Some(r), Some(true)) => {
                     if !end {
                         *r -= conditions::ROUND;
                     }
@@ -894,11 +892,19 @@ impl Game {
         }
     }
 
+    /// Whose turns count the rounds of `a` when that one is in the fight (dead or alive); None: those of whoever has it.
+    pub(super) fn counter_in_fight(&self, a: &conditions::ActiveCondition) -> Option<Who> {
+        self.fighter_of_tag(a.counter()?)
+    }
+
+    fn fighter_of_tag(&self, tag: &str) -> Option<Who> {
+        self.fight.as_ref()?.order.iter().map(|f| f.who).find(|w| self.who_tag(*w) == tag)
+    }
+
     /// The caster of the spell `source` names (`bless@130`) when it is in the fight: its turns count the spell's rounds, not
     /// those of whoever has the effect.
     pub(in crate::runtime) fn caster_in_fight(&self, source: &str) -> Option<Who> {
-        let tag = caster_tag(source)?;
-        self.fight.as_ref()?.order.iter().map(|f| f.who).find(|w| self.who_tag(*w) == tag)
+        self.fighter_of_tag(conditions::caster_tag(source)?)
     }
 
     /// The end of `who`'s turn in a fight: the spells' saves it repeats (`SpellPart::Repeat`): a
@@ -924,7 +930,10 @@ impl Game {
             if !self.who_conditions(who).iter().any(|a| a.repeat.is_some() && a.source.trim_start_matches(wake) == source) {
                 continue;
             }
-            let spell = source.split('@').next().and_then(|id| self.project.db.spell(id)).map_or(String::new(), |d| crate::lang::tr(&d.name));
+            let id = source.split('@').next().unwrap_or("");
+            // (A class feature's, Intimidating Presence: `act:NAME@who`, no magic.)
+            let act = id.strip_prefix("act:");
+            let spell = act.map(crate::lang::tr).or_else(|| self.project.db.spell(id).map(|d| crate::lang::tr(&d.name))).unwrap_or_default();
             let by = source.split_once('@').and_then(|(_, b)| self.who_of_tag(b));
             // (At the start of its turn: the damage first, then the save.)
             if start && !r.dice.is_empty() {
@@ -940,7 +949,7 @@ impl Game {
             let ok = if r.then == Some(Condition::Unconscious) && self.sleepless(who) {
                 true
             } else {
-                self.resolving.magic_save = true;
+                self.resolving.magic_save = act.is_none();
                 let rec = self.who_check(who, &r.ability, r.dc, true);
                 self.resolving.magic_save = false;
                 rec.is_some_and(|x| x.success == Some(true))
@@ -956,11 +965,12 @@ impl Game {
             }
             if let Some(next) = r.then {
                 let secs = self.who_conditions(who).iter().filter(|a| a.source == source || a.source == woken).filter_map(|a| a.remaining).fold(conditions::ROUND, f32::max);
+                let turns_of = self.who_conditions(who).iter().find(|a| a.source == source || a.source == woken).map_or(String::new(), |a| a.turns_of.clone());
                 let src = if next == Condition::Unconscious { woken.clone() } else { source.clone() };
                 let tag = by.map(|b| self.who_tag(b)).unwrap_or_default();
                 if let Some(l) = self.who_conditions_mut(who) {
                     l.retain(|a| !((a.source == source || a.source == woken) && a.condition.is_some()));
-                    conditions::apply_from(l, &ConditionSpec::new(next, secs), &src);
+                    conditions::apply_counted(l, &ConditionSpec::new(next, secs), &src, &turns_of);
                     conditions::set_origin(l, next, &tag, 0);
                 }
                 self.fight_log(format!("{name}: {}", crate::lang::tr_ui(next.name())));

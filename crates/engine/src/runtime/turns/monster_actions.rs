@@ -61,7 +61,7 @@ impl Game {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
         }
         if let Some(c) = a.condition {
-            d.parts.push(SpellPart::Condition { condition: c, on_fail: true, rounds: 0 });
+            d.parts.push(SpellPart::Condition { condition: c, on_fail: true, rounds: 0, until: a.until });
         }
         d
     }

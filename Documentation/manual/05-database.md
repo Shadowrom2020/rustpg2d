@@ -419,7 +419,9 @@ player's faction marked, and the standing the player starts at with each (their 
 read), **Change the id** (every character, race, placed character, event and script that names it
 follows, one step) and **Remove** (says what still names it). A race, a character definition or a placed character joins
 one by its *Faction* field (a placed one's in the map's Inspector), which offers the factions in
-use. See
+use. Below the table, **Standing lost for an unseen kill** (1) and **Standing lost for a witnessed kill** (5) say what
+it costs the player when the party kills one of a faction's characters; 0 = nothing. The table's last column, **Kills don't
+matter**, is for a faction that nobody holds a kill against (wild beasts, monsters): no standing is lost for it. See
 [Characters › Factions](06-characters.md#factions).
 
 ## Materials
@@ -876,7 +878,7 @@ story: they aren't sent to the asset library.
 The game's own settings are pages under *Game* in the Project browser, each a tab: **Game** (its
 name, where it starts, credits), **Hero & party** (the player's character and
 portrait, the character creator, the bag, the party's size and how it is built (the step *Your party*: [Gameplay › Building the party](09-gameplay.md#building-the-party)), companions, levels), **Rules** (the SRD's options,
-magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
+magic), **World** (the day's length, the hour new games start at, factions and what killing one of theirs costs, the maps' titles),
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings, the shadows' softness in
 the world drawn in three dimensions, the sign on a long map change), **Title & menus** (the
 title screen, the pause menu, the action bar), **Sound** (the game's own sounds, battle music),

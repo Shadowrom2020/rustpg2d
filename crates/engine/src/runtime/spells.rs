@@ -38,6 +38,8 @@ pub(super) struct Resolving {
     pub(super) opportunity: bool,
     /// A disease's fit is hurting the hero (`diseases.rs`: no fit of the fit).
     pub(super) disease_fit: bool,
+    /// Whose doing what happens now is ([`Game::blamed`]): who a death counts for (`factions.rs`).
+    pub(super) killer: Option<Who>,
 }
 
 /// The SRD's component pouch and spellcasting foci (arcane, holy symbols, druidic): one in the

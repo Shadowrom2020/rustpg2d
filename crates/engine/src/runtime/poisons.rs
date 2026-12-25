@@ -117,7 +117,7 @@ impl Game {
     /// ammunition: one piece of it).
     pub(super) fn deliver_coating(&mut self, who: Who, target: Who, item: &str) {
         self.spend_coating(who, item);
-        self.expose_to_poison(target, item, Some(who));
+        self.blamed(Some(who), |g| g.expose_to_poison(target, item, Some(who)));
     }
 
     /// One hit's dose of `who`'s coating of poison `item` is spent.

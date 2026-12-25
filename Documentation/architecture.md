@@ -987,7 +987,9 @@ A target is a `Who` (`Ai::target`; `in_party` says whether it is one of the part
 `RtEntity::faction`, hostility as a bit matrix) when the game starts, so `npc_foes` / `foes` are
 lookups. `RtEntity::hostile` stays the one flag "hostile to the player" every system reads; it is
 computed by `hostile_to_player` (the *Hostile* box and the player's standing, `WorldState.story.standing`)
-and recomputed by `refresh_hostility` when a standing or the player's race changes. A character's
+and recomputed by `refresh_hostility` when a standing or the player's race changes. A death is somebody's
+doing while `Game::blamed` runs (`Resolving::killer`; a round's burn: `ActiveCondition::by`; a failed death save: `MonsterFx::felled_by`), and
+`kill_costs_standing` asks it when a character is defeated. A character's
 faction id (`Game::faction_id`) is what *Set faction* gave it (`RtEntity.person.faction_set`, saved as
 `EntityState::faction`), else the placed character's own (`EntityInstance::faction`), else its
 definition's or race's (`Database::faction_of`); the player's is `WorldState.person.faction`, else

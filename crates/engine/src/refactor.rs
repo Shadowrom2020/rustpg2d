@@ -1518,6 +1518,8 @@ mod tests {
         auto_emotions: true,
         party_size: 4,
         party_building: Default::default(),
+        kill_standing: 1,
+        kill_standing_seen: 5,
         corpse_minutes: 90,
         ground_loot_hours: 24,
         factions: Default::default(),

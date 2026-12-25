@@ -113,6 +113,25 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For creators: the spell parts **Ends** and **Spares**, *Repeat*'s count, a lasting area's *Acts at the end of a turn* and
     *Rolls*, the bane **One thing**, new fields of save actions, attack effects and **After**, and a class action's *Used up:
     paid from*.
+- **Charges, rages and what is left of a hit** (SRD 5.2.1):
+  - **A charge has to be run:** what 17 monsters' hits add after a straight move of 20 feet (10 for the Minotaur of Baphomet, 30
+    for an allosaurus) came with every hit, or never. Now a boar, elk, goat, elephant, gorgon, mammoth, rhinoceros, triceratops, warhorse, minotaur
+    and the others knock down, and deal their extra damage, only when they ran straight at their target in the same turn; an
+    allosaurus then bites too. The AI runs a straight line where it can.
+  - **No spells and no concentration while raging**: the rage ends the concentration, *Magic* is greyed (*No spells while
+    raging*), scrolls, wands and reactions too. *Mindless Rage* keeps off charm and fear only while raging, and ends them as the rage
+    begins (it always did). *Persistent Rage* gives the uses of *Rage* back at initiative, once per long rest, when half
+    of them or more are spent.
+  - ***Heat Metal*** asks for its Constitution save: who fails drops the metal weapon in its hand, or in metal armor keeps it and has
+    the disadvantage; who makes it has none. A weapon on the ground is picked up by stepping there.
+  - An attached **cloaker** takes half of what hurts it and its victim the same amount; an **otyugh**'s and a **death dog**'s
+    poison lowers the hit point maximum by 1d10 at each long rest it lasts; ***Flesh to Stone*** held for its whole minute is for good
+    (until *Greater Restoration*).
+  - *Turn Undead* and *Abjure Foes* write each target's saving throw into the fight log.
+  - For creators: *After a straight move of* and *Then makes the attack* of an attack's effects, *After a straight move of* and *Largest size* of its extra
+    damage, *Failed then: off its maximum HP* and *Shares its damage* of **After**, the spell part **Then a save**, *Repeat*'s *Stays after
+    the full duration*, a condition immunity *Only while raging*. A DC can be up to 99 in the forms (40 before).
+- **`turn attack` says why not:** the autoplay's command answered `ok` when the action was used already.
 - **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
 - **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of
   stunned) and *Flesh to Stone* and *Ray of Enfeeblement* on a successful save, *Vicious Mockery*'s disadvantage on the next

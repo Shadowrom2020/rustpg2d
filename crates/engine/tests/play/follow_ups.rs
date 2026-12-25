@@ -14,14 +14,14 @@ use crate::failed_saves::{alone, goblin_with, hero, log, on_gob, stats};
 use crate::spell_pieces::{my_turn, next_turn, npc_effects, room_with};
 
 /// The stat block of `id` in the starter library.
-fn library(id: &str) -> StatBlock {
+pub(crate) fn library(id: &str) -> StatBlock {
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library/defs/characters.ron");
     let all: Vec<CharacterDef> = ron::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
     all.into_iter().find(|c| c.id == id).and_then(|c| c.stats).unwrap_or_else(|| panic!("{id}"))
 }
 
 /// The goblin has the hit effects of `id`'s attack `name` on its one attack, which always lands; the rats stay away.
-fn hits_like(id: &str, name: &str) -> impl Fn(&mut Project) {
+pub(crate) fn hits_like(id: &str, name: &str) -> impl Fn(&mut Project) {
     let on_hit = library(id).attacks.into_iter().find(|a| a.name == name).unwrap().on_hit;
     assert!(!on_hit.is_empty(), "{id} {name}");
     move |p: &mut Project| {
@@ -72,10 +72,10 @@ fn a_blinding_hold_lasts_until_it_is_torn_off_or_its_owner_dies() {
     assert_eq!(g.turn_command("action grapple"), "ok");
     frames(g, 4);
     assert!(hero(g).is_empty(), "torn off: {:?} {}", hero(g), log(g));
-    // Dead, it lets go.
+    // Dead, it lets go. (It takes half, the hero the rest: `charges_and_rages`.)
     next_turn(g);
     assert_eq!(hero(g), ["blinded"], "{}", log(g));
-    g.console_command(r#"heal_character("Gob", -400)"#);
+    g.console_command(r#"heal_character("Gob", -800)"#);
     frames(g, 4);
     next_turn(g);
     assert!(hero(g).is_empty(), "{:?} {}", hero(g), log(g));

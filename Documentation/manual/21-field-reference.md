@@ -144,7 +144,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text |  |
 | **Description** `description` | Basics | a text |  |
 | **Save** `save` | Catching it | one of Str, Dex, Con, Int, Wis, Cha | The saving throw against catching it and of its course (DC 0 = none: it is caught). Default: "Con". |
-| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 40 | Default: 11. |
+| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 99 | Default: 11. |
 | **Onset** `onset` | Catching it | a text | Dice of hours (or days) until its effects show ("" = at once). |
 | **Onset days** `onset_days` | Catching it | true or false |  |
 | **Exhaustion** `exhaustion` | While sick | a whole number | Exhaustion levels when its effects show. |
@@ -278,7 +278,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Chasm depth** `depth` | Chasm | a number in px, 0 to 4096 | How deep the ground falls away where this material is painted, in world pixels (a tile is 32 px, 5 ft): above 0 it is a chasm, a ravine or a pit. The ground is cut out along the painted edge, rock walls go down from it and the floor lies this deep. Nobody walks onto a chasm, whatever *Walk* says, but sight and shots cross it. Seen from the game's camera the floor of a narrow, deep chasm is never seen (only its far wall, fading into the dark); a shallow one (64 px or so) shows its floor. 0 = flat ground. |
 | **Chasm floor** `floor` | Chasm | one of Dark, Lava, Water | What lies at the bottom of the chasm (only with a depth). |
 | **A fall kills** `deadly` | Chasm | true or false | A fall into the chasm kills (a deep chasm); else it deals falling damage and the one who fell climbs out (a shallow ravine). |
-| **Save DC to catch the edge** `fall_dc` | Chasm | a whole number in DC, 0 to 40 | The Dexterity saving throw's DC to catch the edge for one who would be moved into the chasm against their will and whose push has no DC of its own. Default: 12. |
+| **Save DC to catch the edge** `fall_dc` | Chasm | a whole number in DC, 0 to 99 | The Dexterity saving throw's DC to catch the edge for one who would be moved into the chasm against their will and whose push has no DC of its own. Default: 12. |
 | **Wall picture** `wall_texture` | Chasm | a file of the project | A seamless picture of rock for the chasm's walls: one repeat of it covers 256 world pixels (8 tiles) along the wall and as far down; the walls still darken with depth over it. Empty = the built-in rock. |
 
 ### Props
@@ -315,7 +315,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as scenery or a placed prop's tile). |
 | **Obscures** `obscures` | Terrain | true or false | Lightly obscures where it stands (bushes, tall grass, reeds): fighters there are seen dimly and can hide. |
 | **Climb** `climb` | Terrain | true or false | A ladder: the player climbs it (characters keep off), placed as scenery. |
-| **Climbing difficulty (DC)** `climb_dc` | Terrain | a whole number in DC, 0 to 40 | A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no check). A failed check finds no hold; a hero with a climb speed needs none. |
+| **Climbing difficulty (DC)** `climb_dc` | Terrain | a whole number in DC, 0 to 99 | A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no check). A failed check finds no hold; a hero with a climb speed needs none. |
 | **Gather** `gather` | Gathering and farming | a Gather or null | Gathering: hitting it with a tool gives items (ore veins, trees, bushes). |
 | **Regrow** `regrow` | Gathering and farming | a Regrow or null | A state that changes back after some in-game time (a depleted vein refills). |
 | **Plot** `plot` | Gathering and farming | true or false | A farm plot: seeds (items with a crop) are planted on it and grow over in-game time. |

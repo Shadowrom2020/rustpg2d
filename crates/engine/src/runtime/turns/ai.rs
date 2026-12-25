@@ -192,8 +192,16 @@ impl Game {
                 let d = self.who_dist(me.who, *f);
                 // Melee first when next to the foe; a shot otherwise.
                 let mut best: Option<AttackSpec> = None;
+                // (One that charges: the attack its run serves, else its hardest.)
+                let charger = specs.iter().any(|s| s.charge_ft() > 0);
+                let worth = |g: &Game, s: &AttackSpec| (g.charges(me.who, *f, s), super::ai_cast::average(&s.dice) + s.extra.iter().filter(|x| x.moved_ft == 0).map(|x| super::ai_cast::average(&x.dice)).sum::<i32>());
                 for s in &specs {
-                    if self.can_attack(me.who, *f, s).is_ok() && (best.is_none() || (d <= 1 && !s.ranged)) {
+                    let better = match &best {
+                        None => true,
+                        Some(b) if charger && !b.ranged && !s.ranged => worth(self, s) > worth(self, b),
+                        Some(_) => d <= 1 && !s.ranged,
+                    };
+                    if better && self.can_attack(me.who, *f, s).is_ok() {
                         best = Some(s.clone());
                     }
                 }
@@ -201,7 +209,9 @@ impl Game {
                     let hp = self.who_hp(*f).0;
                     // (Foes it can see first.)
                     let unseen = if self.can_see(me.who, *f) { 0 } else { 1000 };
-                    options.push((*f, s, unseen + if focus { hp } else { d }));
+                    // (The one it ran at before anyone.)
+                    let charged = if self.charges(me.who, *f, &s) { -10_000 } else { 0 };
+                    options.push((*f, s, charged + unseen + if focus { hp } else { d }));
                 }
             }
             // A thrown weapon only when no foe can be reached in melee this turn: walk up and strike.
@@ -246,6 +256,14 @@ impl Game {
             let nearest = foes.iter().copied().min_by_key(|w| self.who_dist(me.who, *w));
             let mn = self.space_n(me.who);
             let from_space = |t: TilePos, f: TilePos| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(t, mn), mn, f, 1);
+            // (A charge at one of them, where the way is free: a boar's, a gorgon's.)
+            if let Some(path) = self.charge_way(me.who, &specs, &foes, &reach) {
+                if let Some(c) = &mut self.fight {
+                    c.turn.ai_walked = true;
+                }
+                self.walk(path);
+                return;
+            }
             let mut best: Option<(i32, TilePos)> = None;
             // Its thrown weapon lying within this turn's walk: take it back first.
             let mine = self.thrown_tiles(me.who).into_iter().filter(|t| reach.contains_key(t)).min_by_key(|t| reach[t].0);

@@ -63,10 +63,10 @@ impl Game {
     }
 
     /// Whether `who` can't have condition `c`: its stat block's immunities (the hero's: those the game's creator gave the
-    /// player character), a class feature's (Purity of Body: poisoned; Aura of Courage).
+    /// player character), a class feature's (Purity of Body: poisoned; Aura of Courage; Mindless Rage's while it rages).
     pub(super) fn immune_to_condition(&self, who: Who, c: Condition) -> bool {
         let own = who.is_hero() && self.world.person.own.condition_immunities.iter().any(|i| i.trim().eq_ignore_ascii_case(c.id()));
-        own || self.who_block(who).is_some_and(|b| b.immune_to(c)) || self.who_traits(who).is_some_and(|t| t.condition_immunities.iter().any(|i| i == c.id()) || t.aura.as_ref().is_some_and(|a| a.2 == c.id()))
+        own || self.who_block(who).is_some_and(|b| b.immune_to(c)) || self.who_traits(who).is_some_and(|t| t.condition_immunities.iter().any(|i| i == c.id()) || t.aura.as_ref().is_some_and(|a| a.2 == c.id()) || (self.raging(who) && t.rage_immunities.iter().any(|i| i == c.id())))
     }
 
     /// `who` has six levels of exhaustion: dead (a bystander, without hit points, is not).

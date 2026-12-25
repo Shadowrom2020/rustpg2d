@@ -3,6 +3,22 @@
 
 use super::*;
 
+/// The feet of the end of the walk `run` (tiles one after the other) that go straight at a space of `sn` tiles at `at`: every
+/// step nearer, none more than a tile off the line. `n`: the walker's own size in tiles.
+fn straight_run(run: &[TilePos], n: i32, at: TilePos, sn: i32) -> u32 {
+    let Some(end) = run.last().copied() else { return 0 };
+    let far = |t: &TilePos| rules::space_dist(rules::space_anchor(*t, n), n, at, sn);
+    for k in 0..run.len() - 1 {
+        let (part, s) = (&run[k..], run[k]);
+        let (dx, dy) = ((end.0 - s.0) as f32, (end.1 - s.1) as f32);
+        let on_line = |p: &TilePos| (dx * (p.1 - s.1) as f32 - dy * (p.0 - s.0) as f32).abs() <= dx.hypot(dy) + 1e-3;
+        if part.windows(2).all(|w| far(&w[1]) < far(&w[0])) && part.iter().all(on_line) {
+            return dx.abs().max(dy.abs()) as u32 * rules::FEET_PER_TILE;
+        }
+    }
+    0
+}
+
 /// Where a creature can walk this turn: the tiles it may end on (tile -> feet it costs, the tile
 /// before it; the map the overlay, clicks and the AI read) and the allies' tiles it only passes.
 /// (Until 0.31 a path through an ally's tile was lost: the walk didn't happen.) Kept in the tiles' order: of tiles as good
@@ -232,12 +248,80 @@ impl Game {
         m.material_of(v).and_then(|id| self.project.db.material(id)).is_some_and(|d| d.difficult)
     }
 
+    /// How far (feet) the fighter whose turn it is has just run straight at `target`, since its last attack roll and up to
+    /// where it stands now (SRD 5.2.1: "moved 20+ feet straight toward it immediately before the hit"); 0 for anyone else.
+    pub(in crate::runtime) fn run_ft(&self, who: Who, target: Who) -> u32 {
+        let Some(c) = self.fight.as_ref().filter(|c| c.current().who == who) else { return 0 };
+        if c.turn.run.last() != Some(&self.who_tile(who)) {
+            return 0;
+        }
+        straight_run(&c.turn.run, self.space_n(who), self.space_anchor(target), self.space_n(target))
+    }
+
+    /// The straight line of steps from where `who` stands to `goal`, when nothing on it slows or stops it; None = no such way.
+    fn straight_way(&self, who: Who, reach: &Reach, goal: TilePos) -> Option<Vec<TilePos>> {
+        let (here, fly, one) = (self.who_tile(who), self.who_flies(who), self.space_n(who) == 1);
+        let (dx, dy) = (goal.0 - here.0, goal.1 - here.1);
+        let steps = dx.abs().max(dy.abs());
+        let mut way = Vec::new();
+        let mut last = here;
+        for k in 1..=steps {
+            let at = |d: i32| (d as f32 * k as f32 / steps as f32).round() as i32;
+            let t = (here.0 + at(dx), here.1 + at(dy));
+            let cost = reach.tiles.get(&t).or_else(|| reach.passed.get(&t))?.0;
+            let corner = one && t.0 != last.0 && t.1 != last.1 && !diagonal_ok(self.closed_for((t.0, last.1), fly), self.closed_for((last.0, t.1), fly));
+            if cost != k as u32 * rules::FEET_PER_TILE || corner {
+                return None;
+            }
+            way.push(t);
+            last = t;
+        }
+        (!way.is_empty() && reach.tiles.contains_key(&goal)).then_some(way)
+    }
+
+    /// Whether what a charge adds to `spec` counts against `target` now: the run is long enough and the target not too big.
+    pub(super) fn charges(&self, who: Who, target: Who, spec: &AttackSpec) -> bool {
+        let ft = spec.charge_ft();
+        ft > 0 && self.run_ft(who, target) >= ft && self.charge_fits(target, spec)
+    }
+
+    fn charge_fits(&self, target: Who, spec: &AttackSpec) -> bool {
+        let size = self.who_size(target);
+        spec.riders.iter().filter(|r| r.moved_ft > 0).map(|r| r.max_size).chain(spec.extra.iter().filter(|x| x.moved_ft > 0).map(|x| x.max_size)).any(|z| z.is_none_or(|z| size <= z))
+    }
+
+    /// The shortest straight run of the AI's `who` this turn that ends with one of `foes` (standing) in reach of an attack
+    /// that asks for a charge, long enough for it; None = none.
+    pub(super) fn charge_way(&self, who: Who, specs: &[AttackSpec], foes: &[Who], reach: &Reach) -> Option<Vec<TilePos>> {
+        let (here, n) = (self.who_tile(who), self.space_n(who));
+        let mut best: Option<Vec<TilePos>> = None;
+        for spec in specs.iter().filter(|s| s.charge_ft() > 0 && !s.ranged) {
+            for foe in foes.iter().copied().filter(|f| self.charge_fits(*f, spec) && !self.fight.as_ref().and_then(|c| c.fighter(*f)).is_some_and(|x| x.down)) {
+                let (at, sn) = (self.space_anchor(foe), self.space_n(foe));
+                for goal in reach.keys().filter(|t| rules::space_dist(rules::space_anchor(**t, n), n, at, sn) <= spec.reach.max(1)) {
+                    let Some(way) = self.straight_way(who, reach, *goal).filter(|w| best.as_ref().is_none_or(|b| w.len() < b.len())) else { continue };
+                    let run: Vec<TilePos> = std::iter::once(here).chain(way.iter().copied()).collect();
+                    if straight_run(&run, n, at, sn) >= spec.charge_ft() {
+                        best = Some(way);
+                    }
+                }
+            }
+        }
+        best
+    }
+
     /// Starts walking the current fighter along `path` (paid as it goes). A fighter the player plays
     /// whose way jumps over a chasm is asked first (`chasms.rs`: the walk waits for *Jump across*).
     pub(in crate::runtime) fn walk(&mut self, path: Vec<TilePos>) {
         if self.offer_fight_jump(&path) {
             return;
         }
+        // (One whose attack asks for a charge runs straight where it can: as short a way as any.)
+        let who = self.fight.as_ref().map(|c| c.current().who);
+        let path = match (who, path.last()) {
+            (Some(who), Some(goal)) if path.len() > 2 && self.attack_specs(who).iter().any(|s| s.charge_ft() > 0) => self.straight_way(who, &self.reachable(who), *goal).unwrap_or(path),
+            _ => path,
+        };
         if let Some(c) = &mut self.fight {
             c.walking = path;
         }
@@ -326,6 +410,11 @@ impl Game {
         }
         if let Some(c) = &mut self.fight {
             c.turn.moved += cost;
+            // (A teleport between two steps: a new run.)
+            if c.turn.run.last() != Some(&from) {
+                c.turn.run = vec![from];
+            }
+            c.turn.run.push(next);
         }
         // A grappler drags the creature it holds into the tile it left.
         self.drag_grappled(who, from, next);
@@ -488,6 +577,22 @@ mod reach_tests {
         let reach = Reach { tiles, passed };
         assert!(!reach.contains_key(&(1, 0)), "an ally's tile isn't a place to stop");
         assert_eq!(Game::path_to(&reach, (0, 0), (2, 0)), vec![(1, 0), (2, 0)]);
+    }
+
+    #[test]
+    fn a_charge_is_a_straight_run_at_the_target() {
+        // At (6,0), from the west: five steps, then the last four only (the first led away), then with a bend.
+        let line: Vec<TilePos> = (0..=5).map(|x| (x, 0)).collect();
+        assert_eq!(straight_run(&line, 1, (6, 0), 1), 25);
+        assert_eq!(straight_run(&[(1, 0), (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (5, 0)], 1, (6, 0), 1), 25);
+        assert_eq!(straight_run(&[(3, 0), (4, 0), (5, 0)], 1, (6, 0), 1), 10);
+        assert_eq!(straight_run(&[(5, 0)], 1, (6, 0), 1), 0, "it stood there");
+        assert_eq!(straight_run(&[], 1, (6, 0), 1), 0);
+        // Round a corner: only what is straight at the end counts.
+        assert_eq!(straight_run(&[(5, 5), (5, 4), (5, 3), (5, 2), (5, 1)], 1, (6, 0), 1), 20);
+        assert!(straight_run(&[(0, 4), (1, 4), (2, 4), (3, 3), (4, 2), (5, 1)], 1, (6, 0), 1) < 25);
+        // Along the target, never nearer.
+        assert_eq!(straight_run(&[(5, -1), (5, 0), (5, 1)], 1, (6, 0), 1), 0);
     }
 
     #[test]

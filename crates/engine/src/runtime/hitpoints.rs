@@ -162,13 +162,14 @@ impl Game {
         // (A contagion can keep its exhaustion, or its natural healing away.)
         let (keeps, blocks) = (self.disease_keeps_exhaustion(who), self.disease_blocks_rest_healing(who));
         let (heal, food) = (self.combat.enabled() && !blocks, self.project.config.rules.food_water);
-        let max = self.who_hp(who).1;
         self.end_concentration(who);
         // (Its temporary hit points go, and a shape that lives on them with them.)
         self.end_spell_shape(who);
         if self.sheet(who).is_some_and(|s| s.hp != Some(0)) {
             self.rest_saves(who);
         }
+        // (The most it can have now: a bite's poison may have taken some of it.)
+        let max = self.who_hp(who).1;
         let Some(s) = self.sheet_mut(who) else { return };
         // (The march is over.)
         let fed = !food || s.survival.fed();

@@ -167,6 +167,8 @@ pub(super) struct RtEntity {
     // Combat (max_hp 0 = can't be damaged: no combatant).
     pub(super) own_hp: i32,
     pub(super) max_hp: i32,
+    /// What the conditions on a party member took off it when `max_hp` was last counted (`Game::keep_hp_within_max`).
+    pub(super) max_hp_lost: i32,
     pub(super) hostile: bool,
     /// Its faction (index into `Game::factions`).
     pub(super) faction: Option<u16>,
@@ -228,6 +230,7 @@ impl RtEntity {
             solid: false,
             low: false,
             flat: false,
+            max_hp_lost: 0,
             emote: None,
             bark: None,
             behavior: Behavior::Static,

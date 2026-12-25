@@ -61,6 +61,15 @@ pub(in crate::runtime) struct AttackSpec {
     pub mastery: Option<crate::defs::Mastery>,
     /// The ability modifier the attack uses (Graze's damage, Topple's DC, what Cleave leaves out).
     pub ability_mod: i32,
+    /// How far the attacker had run straight at the target when it rolled (feet; [`Game::run_ft`]): what a charge adds.
+    pub run_ft: u32,
+}
+
+impl AttackSpec {
+    /// The straight run (feet) what a charge adds asks for (`moved_ft` of its riders and more damage); 0 = nothing does.
+    pub(in crate::runtime) fn charge_ft(&self) -> u32 {
+        self.riders.iter().map(|r| r.moved_ft).chain(self.extra.iter().map(|x| x.moved_ft)).max().unwrap_or(0)
+    }
 }
 
 /// A hit that would drop a foe to 0 HP, held while the player chooses: kill or knock out.
@@ -559,6 +568,11 @@ impl Game {
             return self.throw_net(who, target, spec);
         }
         let mut spec = self.buffed(who, spec);
+        // (A charge counts for the attack right after it.)
+        spec.run_ft = self.run_ft(who, target);
+        if let Some(c) = self.fight.as_mut().filter(|c| c.current().who == who) {
+            c.turn.run.clear();
+        }
         // (Bless / Bane: a die on the attack roll.)
         spec.bonus += self.buff_roll(who, true);
         let spec = &spec;
@@ -741,9 +755,9 @@ impl Game {
         let amount = self.react_to_hit(who, target, spec, amount, react);
         // More damage of other types (a dragon's bite's fire), doubled on a critical hit.
         let mut parts = vec![(amount, spec.damage_type)];
-        for x in &spec.extra {
+        for x in spec.extra.iter().filter(|x| x.moved_ft <= spec.run_ft && x.max_size.is_none_or(|z| self.who_size(target) <= z)) {
             let dice = if roll.crit { rules::crit_dice(&x.dice) } else { x.dice.clone() };
-            parts.push((roll_damage(&dice, false), x.damage_type));
+            parts.push((features::roll_or_zero(&dice), x.damage_type));
         }
         // Improved Divine Smite; Divine Smite's slot.
         parts.extend(self.melee_riders(who, spec, roll.crit));
@@ -856,6 +870,7 @@ impl Game {
         let hp = self.hp_of(&self.loaded.entities[i]);
         let defenses = self.fight_defenses(target);
         let n: i32 = parts.iter().map(|(a, t)| defenses.apply_hit(*a, *t, spec.hit)).sum();
+        let n = if self.shares_with(target).is_some() { n / 2 } else { n };
         hp > 0 && n >= hp
     }
 
@@ -876,6 +891,24 @@ impl Game {
     /// through the target's defenses (`hit`: a magic weapon gets through resistance to
     /// nonmagical attacks), one hit of the sum.
     pub(in crate::runtime) fn combat_damage_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
+        let mut shared = None;
+        self.damage_on(target, parts, crit, by, hit, &mut shared);
+        // (Whom a cloaker is attached to takes as much as the cloaker did.)
+        if let Some((bearer, n)) = shared.filter(|s| s.1 > 0) {
+            let name = self.who_name(bearer);
+            self.fight_log(format!("{name}: {n}"));
+            self.combat_damage_parts(bearer, &[(n, None)], false, None, crate::srd::HitKind::Magical);
+        }
+    }
+
+    /// Whom `who` is attached to with an effect that shares its damage (`ActiveCondition::shares`: a cloaker's Attach).
+    fn shares_with(&self, who: Who) -> Option<Who> {
+        let c = self.fight.as_ref()?;
+        c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).find(|w| self.who_conditions(*w).iter().any(|a| a.shares && self.caster_in_fight(&a.source) == Some(who)))
+    }
+
+    /// [`Self::combat_damage_parts`] on `target` alone; `shared`: who takes as much with it, and how much.
+    fn damage_on(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind, shared: &mut Option<(Who, i32)>) {
         if let Some(by) = by {
             self.time_stop_broken(by, target);
         }
@@ -914,6 +947,11 @@ impl Game {
             };
             let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (n as i64).into()), ("crit", crit.into())]));
             n = hooks::int(&m, "amount", n as i64).clamp(0, i32::MAX as i64) as i32;
+        }
+        // (An attached cloaker: half, rounded down; the other takes the same.)
+        if let Some(bearer) = self.shares_with(target) {
+            n /= 2;
+            *shared = Some((bearer, n));
         }
         let taken = n;
         // Temporary hit points (rage's resistance was counted per part).

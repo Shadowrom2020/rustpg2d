@@ -79,7 +79,7 @@ fn control_weight(c: crate::srd::Condition) -> i32 {
 }
 
 /// The average of a dice expression ("2d6+3" → 10).
-fn average(dice: &str) -> i32 {
+pub(super) fn average(dice: &str) -> i32 {
     crate::srd::Expr::parse(dice).map_or(0, |e| {
         let (lo, hi) = e.range(&crate::srd::dice::NoMods);
         ((lo + hi) / 2) as i32

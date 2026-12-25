@@ -163,7 +163,14 @@ impl Game {
     /// Confirm on the cursor: the aimed act on whoever stands there; without an aim, walk there
     /// (a foe: attack it, walking into reach first).
     pub(super) fn confirm_cursor(&mut self) {
-        let Some(c) = &self.fight else { return };
+        if let Err(why) = self.confirm_at_cursor() {
+            self.ui.toast(crate::lang::tr_ui(why).into_owned());
+        }
+    }
+
+    /// [`Self::confirm_cursor`], or why nothing came of it.
+    pub(super) fn confirm_at_cursor(&mut self) -> Result<(), &'static str> {
+        let Some(c) = &self.fight else { return Err("No fight") };
         let (cursor, aim, me) = (c.cursor, c.aim.clone(), c.current().clone());
         // A class action: on whoever the cursor is on, itself included (or itself for those that
         // need no target).
@@ -171,48 +178,33 @@ impl Game {
             let on = self.who_at(cursor).or_else(|| self.class_act_default_target(id)).unwrap_or(me.who);
             // (One that aims at a tile: the tile under the cursor.)
             let tile = self.class_acts(me.who).into_iter().find(|a| a.id == *id).is_some_and(|a| matches!(self.act_target(&a), crate::classes::ActTarget::Tile { .. })).then_some(cursor);
-            match self.use_class_act_at(id, on, tile) {
-                Ok(()) => self.aim_move(),
-                Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-            }
-            return;
+            self.use_class_act_at(id, on, tile)?;
+            self.aim_move();
+            return Ok(());
         }
         // A spell: at the creature or tile under the cursor.
         if let Aim::Cast(id, slot) = &aim {
-            match self.confirm_spell(id, *slot) {
-                Ok(()) => self.aim_move(),
-                Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-            }
-            return;
+            self.confirm_spell(id, *slot)?;
+            self.aim_move();
+            return Ok(());
         }
         let target = self.who_at(cursor).filter(|w| *w != me.who);
         if aim != Aim::Move {
-            match target {
-                Some(t) => match self.act_on(&aim, t) {
-                    Ok(()) => self.aim_move(),
-                    Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-                },
-                None => self.ui.toast(crate::lang::tr_ui("No one there").into_owned()),
-            }
-            return;
+            self.act_on(&aim, target.ok_or("No one there")?)?;
+            self.aim_move();
+            return Ok(());
         }
         let foe = target.filter(|t| self.fight.as_ref().and_then(|c| c.fighter(*t)).is_some_and(|f| f.side != me.side));
         if let Some(t) = foe {
-            if self.act_ready(TurnAct::Attack).is_err() {
-                self.ui.toast(crate::lang::tr_ui("Action used").into_owned());
-                return;
-            }
+            self.act_ready(TurnAct::Attack)?;
             // (A click strikes: walking up rather than throwing the weapon; Attack › Throw throws.)
             let reaches = self.attack_specs(me.who).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me.who, t, s).is_ok());
             if reaches {
-                if let Err(why) = self.act_on(&Aim::Attack, t) {
-                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                }
-                return;
+                return self.act_on(&Aim::Attack, t);
             }
             // Walk where it can be attacked first (a bow: the nearest tile that sees it, not next
             // to it), then attack.
-            let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
+            let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return Err("No fight") };
             let here = self.who_tile(me.who);
             let goal = self.attack_spot(me.who, t, &reach);
             match goal {
@@ -223,37 +215,36 @@ impl Game {
                     }
                     self.walk(path);
                 }
-                None => self.ui.toast(crate::lang::tr_ui("Out of reach").into_owned()),
+                None => return Err("Out of reach"),
             }
-            return;
+            return Ok(());
         }
         // An ally at 0 HP next to it: a healing potion given (a Bonus Action).
         if let Some(t) = target {
             let down = self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.down && !f.out);
             if down && self.who_dist(me.who, t) <= 1 {
-                if let Err(why) = self.give_potion(me.who, t) {
-                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                }
+                return self.give_potion(me.who, t);
             }
-            return;
+            return Ok(());
         }
         // Items there: picked up (from next to them, else walking up first).
         if !self.piles_at(cursor).is_empty() {
             self.pick_up_or_walk(cursor);
-            return;
+            return Ok(());
         }
-        let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
+        let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return Err("No fight") };
         // (At the bottom of a chasm a move is the climb out, offered again.)
         if self.in_chasm(me.who) {
             self.offer_climb();
-            return;
+            return Ok(());
         }
         if reach.contains_key(&cursor) {
             let here = self.who_tile(me.who);
             let path = Self::path_to(&reach, here, cursor);
             self.walk(path);
+            Ok(())
         } else {
-            self.ui.toast(crate::lang::tr_ui("Too far").into_owned());
+            Err("Too far")
         }
     }
 

@@ -277,7 +277,13 @@ pub enum FeatureEffect {
     /// Advantage on initiative.
     InitiativeAdvantage,
     Resistance { types: Vec<String> },
-    ConditionImmunity { conditions: Vec<String> },
+    /// Conditions the character can't get.
+    ConditionImmunity {
+        conditions: Vec<String>,
+        /// Only while it rages; beginning to rage ends those it has (Mindless Rage).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        raging: bool,
+    },
     /// Allies (and the character) within `feet` add the CHA modifier to saves; `immunity`: a
     /// condition they can't get (frightened).
     Aura { feet: u32, save_bonus: bool, immunity: String },
@@ -469,7 +475,8 @@ pub enum FeatureEffect {
     HitOnMiss,
     /// Heroic Inspiration whenever it finishes a long rest (a human's Resourceful).
     InspirationOnLongRest,
-    /// Its rage lasts its full time without being kept going (Persistent Rage).
+    /// Its rage lasts its full time without being kept going, and once between two long rests a fight's initiative
+    /// gives back all its uses of Rage, when half of them or more are spent (Persistent Rage).
     PersistentRage,
     /// Weapon Mastery (SRD 5.2.1): the mastery properties of `kinds` kinds of weapons it chooses
     /// (0 = the class's `weapon_mastery` number at the level), only melee weapons with `melee`
@@ -1019,6 +1026,8 @@ pub struct ClassTraits {
     pub resistances: Vec<String>,
     pub immunities: Vec<String>,
     pub condition_immunities: Vec<String>,
+    /// The conditions it can't get while it rages.
+    pub rage_immunities: Vec<String>,
     /// Aura: (feet, saves get CHA, immunity).
     pub aura: Option<(u32, bool, String)>,
     pub ability_bonus: Vec<(Ability, i32, i32)>,
@@ -1142,7 +1151,7 @@ impl ClassTraits {
                 FeatureEffect::SaveAdvantage { ability } => t.save_advantage.push(*ability),
                 FeatureEffect::InitiativeAdvantage => t.initiative_advantage = true,
                 FeatureEffect::Resistance { types } => t.resistances.extend(types.iter().cloned()),
-                FeatureEffect::ConditionImmunity { conditions } => t.condition_immunities.extend(conditions.iter().cloned()),
+                FeatureEffect::ConditionImmunity { conditions, raging } => if *raging { &mut t.rage_immunities } else { &mut t.condition_immunities }.extend(conditions.iter().cloned()),
                 FeatureEffect::Aura { feet, save_bonus, immunity } => {
                     let (f0, s0, i0) = t.aura.clone().unwrap_or((0, false, String::new()));
                     t.aura = Some((f0.max(*feet), s0 || *save_bonus, if immunity.is_empty() { i0 } else { immunity.clone() }));
@@ -1249,6 +1258,7 @@ impl ClassTraits {
         t.resistances.extend(o.resistances);
         t.immunities.extend(o.immunities);
         t.condition_immunities.extend(o.condition_immunities);
+        t.rage_immunities.extend(o.rage_immunities);
         if let Some((f, s, i)) = o.aura {
             let (f0, s0, i0) = t.aura.clone().unwrap_or((0, false, String::new()));
             t.aura = Some((f0.max(f), s0 || s, if i.is_empty() { i0 } else { i }));

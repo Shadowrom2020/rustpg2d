@@ -426,6 +426,9 @@ pub struct ActiveCondition {
     /// cube's acid): `Game::damage_on_own_turn`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_source_turn: bool,
+    /// The one its `source` names takes half of any damage while it lasts, and its bearer as much (a cloaker's Attach).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shares: bool,
 }
 
 /// A spell's saving throw repeated at the end of each of the bearer's turns (an
@@ -471,6 +474,15 @@ pub struct RepeatSave {
     /// How many seconds `then` lasts from that failed save on (0 = what is left of the first condition).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub then_secs: f32,
+    /// What it turned into stays when the spell was concentrated on for its whole duration (Flesh to Stone).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
+    /// With `rest`: the dice a failed save takes off the bearer's hit point maximum, and what they took so far; it is back when
+    /// the condition ends (an otyugh's bite: 1d10).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub max_hp_dice: String,
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub max_hp_lost: i32,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -858,7 +870,7 @@ pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, sou
         _ => source,
     };
     list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false });
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false });
 }
 
 /// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
@@ -1004,6 +1016,7 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             lasts_while: LastsWhile::Always,
             shaken: false,
             on_source_turn: false,
+            shares: false,
         }),
     }
 }
@@ -1036,6 +1049,11 @@ pub fn set_origin(list: &mut [ActiveCondition], c: Condition, by: &str, escape: 
 /// Who gave condition `c` ("" = unknown or not there).
 pub fn origin_of(list: &[ActiveCondition], c: Condition) -> &str {
     list.iter().find(|a| a.condition == Some(c)).map_or("", |a| a.by.as_str())
+}
+
+/// What the conditions on it took off their bearer's hit point maximum (an otyugh's bite).
+pub fn max_hp_lost(list: &[ActiveCondition]) -> i32 {
+    list.iter().filter_map(|a| a.repeat.as_ref()).map(|r| r.max_hp_lost).sum()
 }
 
 /// Ends the conditions `source` gave (a spell whose concentration ended). Returns how many.
@@ -1446,7 +1464,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, on_source_turn: false };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

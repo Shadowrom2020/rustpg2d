@@ -166,6 +166,9 @@ impl Game {
         if again.is_none() && d.casting == crate::skills::SpellCast::AfterHit {
             return Err("Cast it right after a melee hit");
         }
+        if again.is_none() && self.raging(who) {
+            return Err("No spells while raging");
+        }
         let asked_slot = slot;
         let slot = match again {
             Some(s) => s,
@@ -207,6 +210,10 @@ impl Game {
         }
         if !scroll && again.is_none() && !self.has_costly(who, &d) {
             return Err("Its costly component is missing");
+        }
+        // (Heat Metal used again: only on one that still touches the metal.)
+        if again.is_some() && d.parts.iter().any(|p| matches!(p, SpellPart::ThenSave { lets_go: true, .. })) && matches!(at, CastAt::On(w) if self.let_go_of(w, &self.spell_source(who, &d))) {
+            return Err("It dropped the metal");
         }
         let option_slot = if again.is_some() { asked_slot } else { slot };
         if !scroll && !self.cast_options(who).iter().any(|(s, l)| s == id && *l == option_slot) {
@@ -400,7 +407,7 @@ impl Game {
             })
             .collect();
         let weapon = d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack));
-        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start } = p { Some((*ability, *then, *damage, *of, *start)) } else { None });
+        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start, kept } = p { Some((*ability, *then, *damage, *of, *start, *kept)) } else { None });
         let drain = d.parts.iter().any(|p| matches!(p, SpellPart::Drain));
         // (Sleep: a creature that doesn't sleep succeeds on every save against it.)
         let sleep = repeat.is_some_and(|r| r.1 == Some(Condition::Unconscious));
@@ -527,6 +534,8 @@ impl Game {
             let mut gate = true;
             // (`OnSave`: the parts after it act on one that made its save, as if they had landed; `Repeat` where it was reached.)
             let (hit, mut repeats) = (landed, false);
+            // (Whether what follows hangs on a roll: the spell's attack or save, or a save that comes later, `ThenSave`.)
+            let mut tested = save.is_some() || attack.is_some();
             for (k, part) in d.parts.iter().enumerate() {
                 // (Killed by an earlier part, Power Word Kill: nothing more acts on it.)
                 if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) || (t == Who::HERO && self.game_over.is_some()) {
@@ -541,6 +550,24 @@ impl Game {
                     continue;
                 }
                 if !gate {
+                    continue;
+                }
+                if let SpellPart::ThenSave { ability, lets_go } = part {
+                    // (One the damage didn't touch, or that lies there from it, makes none.)
+                    let burnt = damage.as_ref().is_none_or(|x| self.fight_defenses(t).apply_hit(10, x.1, crate::srd::HitKind::Magical) > 0);
+                    if (tested && !landed) || !burnt || self.who_hp(t).0 <= 0 {
+                        (tested, landed) = (true, false);
+                        continue;
+                    }
+                    self.forces_save(caster, t);
+                    self.resolving.magic_save = !d.id.starts_with("action:");
+                    let rec = self.who_check(t, ability.id(), dc, true);
+                    self.resolving.magic_save = false;
+                    self.fight_log(format!("{tname}: {}", Self::save_said(*ability, rec.as_ref(), dc)));
+                    (tested, landed) = (true, !rec.is_some_and(|r| r.success == Some(true)));
+                    if landed && *lets_go && self.lets_go_of_metal(t, &source) {
+                        landed = false;
+                    }
                     continue;
                 }
                 match part {
@@ -649,7 +676,7 @@ impl Game {
                     }
                     SpellPart::Buff { buff, on_caster, until, rounds } => {
                         // (One on the caster alone lands once, after the targets.)
-                        if *on_caster || ((save.is_some() || attack.is_some()) && !landed) {
+                        if *on_caster || (tested && !landed) {
                             continue;
                         }
                         // (Enhance Ability: the target's best score when none is set; Sanctuary's DC
@@ -675,7 +702,7 @@ impl Game {
                     SpellPart::Dispel => self.dispel_on(caster, t, slot),
                     // (A boon of the caster's aimed at this target: Hunter's Mark, True Strike.)
                     SpellPart::Mark { buff } => {
-                        if (save.is_some() || attack.is_some()) && !landed {
+                        if tested && !landed {
                             continue;
                         }
                         let tag = self.who_tag(t);
@@ -692,7 +719,7 @@ impl Game {
                         if !save_text.is_empty() && damage.is_none() {
                             self.fight_log(format!("{tname}: {save_text}"));
                         }
-                        if (save.is_some() || attack.is_some()) && !landed && !willing {
+                        if tested && !landed && !willing {
                             continue;
                         }
                         let secs = if d.duration_rounds == 0 { 0.0 } else { secs };
@@ -700,7 +727,7 @@ impl Game {
                     }
                     // (Forced movement: Thunderwave's push, Telekinesis.)
                     SpellPart::Push { feet, toward } => {
-                        if (save.is_some() || attack.is_some()) && !landed {
+                        if tested && !landed {
                             continue;
                         }
                         // (Over a chasm's edge: the save against the spell's DC.)
@@ -713,7 +740,7 @@ impl Game {
                     }
                     // (Power Word Kill: no save of its own; a failed one when the spell has one, Divine Word.)
                     SpellPart::Kill { hp } => {
-                        if (save.is_some() || attack.is_some()) && !landed {
+                        if tested && !landed {
                             continue;
                         }
                         let now = self.who_hp(t).0;
@@ -744,13 +771,13 @@ impl Game {
                     self.fight_log(format!("{tname}: {text}"));
                 }
             }
-            if let (Some((ability, then, dmg, of, start)), true, true) = (repeat, repeats, alive) {
+            if let (Some((ability, then, dmg, of, start, kept)), true, true) = (repeat, repeats, alive) {
                 if let Some(ability) = ability.or(save.map(|s| s.0)) {
                     let (dice, damage_type) = match (dmg, &damage) {
                         (true, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
                         _ => (String::new(), None),
                     };
-                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, ..Default::default() };
+                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, kept, ..Default::default() };
                     let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
                     if let Some(l) = self.who_conditions_mut(t) {
                         let mut held = false;
@@ -910,7 +937,7 @@ impl Game {
             if let SpellPart::Damage { by_level, damage_type } = p {
                 let Some(x) = crate::skills::dice_at(by_level, lvl).map(|x| self.spell_dice(caster, x)) else { continue };
                 if crate::srd::Expr::parse(&x).is_ok_and(|e| e.range(&crate::srd::dice::NoMods).1 > 0) {
-                    spec.extra.push(crate::srd::DamagePart { dice: x, damage_type: damage_type.or(spec.damage_type) });
+                    spec.extra.push(crate::srd::DamagePart { dice: x, damage_type: damage_type.or(spec.damage_type), ..Default::default() });
                 }
             }
         }
@@ -995,6 +1022,33 @@ impl Game {
                 if let Some(l) = self.who_conditions_mut(who) {
                     conditions::remove_source(l, &source);
                 }
+            } else if !r.max_hp_dice.is_empty() {
+                self.max_hp_taken(who, &source, &r.max_hp_dice);
+            }
+        }
+    }
+
+    /// A failed save after a long rest: `dice` off `who`'s hit point maximum for as long as what `source` gave lasts (SRD 5.2.1,
+    /// *Otyugh*); a maximum of 0 is death (*Hit Point Maximum of 0*).
+    fn max_hp_taken(&mut self, who: Who, source: &str, dice: &str) {
+        let lost = super::roll_damage(dice, false);
+        let dies = self.who_max_hp(who) <= lost;
+        for r in self.who_conditions_mut(who).into_iter().flatten().filter(|a| a.source == source).filter_map(|a| a.repeat.as_mut()).filter(|r| r.rest).take(1) {
+            r.max_hp_lost += lost;
+        }
+        let (what, name) = (self.source_name(source), self.who_name(who));
+        self.ui.toast(match who.npc() {
+            None => crate::lang::tr_ui("{} weakens you: -{} hit point maximum.").replacen("{}", &what, 1).replacen("{}", &lost.to_string(), 1),
+            Some(_) => crate::lang::tr_ui("{} weakens {}: -{} hit point maximum.").replacen("{}", &what, 1).replacen("{}", &name, 1).replacen("{}", &lost.to_string(), 1),
+        });
+        self.keep_hp_within_max();
+        if dies {
+            match self.who_index(who) {
+                None => {
+                    self.world.hero.hp = Some(0);
+                    self.player_defeated();
+                }
+                Some(i) => self.member_dies(i, true),
             }
         }
     }
@@ -1069,7 +1123,7 @@ impl Game {
                 let old = self.who_conditions(who).iter().filter(|a| a.condition.is_some() && (a.source == source || a.source == woken));
                 // (Without an end, a gorgon's stone: neither has what it turns into.)
                 let endless = old.clone().any(|a| a.remaining.is_none());
-                let secs = if endless { 0.0 } else if r.then_secs > 0.0 { r.then_secs } else { old.clone().filter_map(|a| a.remaining).fold(conditions::ROUND, f32::max) };
+                let secs = if endless || r.kept { 0.0 } else if r.then_secs > 0.0 { r.then_secs } else { old.clone().filter_map(|a| a.remaining).fold(conditions::ROUND, f32::max) };
                 let (turns_of, hurt_ends, lasts_while, shaken) = old.clone().next().map_or(Default::default(), |a| (a.turns_of.clone(), a.hurt_ends, a.lasts_while, a.shaken));
                 let src = if next == Condition::Unconscious { woken.clone() } else { source.clone() };
                 let tag = by.map(|b| self.who_tag(b)).unwrap_or_default();
@@ -1079,7 +1133,8 @@ impl Game {
                     conditions::set_origin(l, next, &tag, 0);
                     if let Some(a) = l.iter_mut().find(|a| a.condition == Some(next) && a.source == src) {
                         (a.hurt_ends, a.lasts_while, a.shaken) = (hurt_ends, lasts_while, shaken);
-                        a.repeat = r.then_repeats.then(|| conditions::RepeatSave { then: None, then_repeats: false, ..r.clone() });
+                        // (Flesh to Stone: no more saves, but the mark of what stays when the spell has run its time.)
+                        a.repeat = if r.kept { Some(conditions::RepeatSave { kept: true, no_turns: true, ..Default::default() }) } else { r.then_repeats.then(|| conditions::RepeatSave { then: None, then_repeats: false, ..r.clone() }) };
                     }
                 }
                 self.fight_log(format!("{name}: {}", crate::lang::tr_ui(next.name())));
@@ -1175,6 +1230,9 @@ impl Game {
         let Some(c) = &self.fight else { return Err("No fight") };
         if c.current().who != who || c.current().ai || c.turn.action {
             return Err("Action used");
+        }
+        if self.raging(who) {
+            return Err("No spells while raging");
         }
         let level = self.project.db.spell(spell).map_or(1, |d| d.level);
         if let Some(c) = &mut self.fight {

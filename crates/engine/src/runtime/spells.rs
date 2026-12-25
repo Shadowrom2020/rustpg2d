@@ -667,7 +667,9 @@ impl Game {
     /// Why `who` can't cast spell `id` now: armor it isn't trained in, a material component
     /// without a pouch or focus, no slot left; else `other` (not known or prepared).
     pub(super) fn cast_refusal(&self, who: Who, id: &str, other: &'static str) -> &'static str {
-        if self.who_armor_untrained(who) {
+        if self.raging(who) {
+            "No spells while raging"
+        } else if self.who_armor_untrained(who) {
             "Untrained armor"
         } else if !self.has_focus(who) && self.project.db.spell(id).is_some_and(|d| d.components.contains('M')) {
             "Needs a component pouch or a focus"
@@ -696,8 +698,8 @@ impl Game {
     }
 
     fn cast_options_now(&self, who: Who) -> Vec<(String, u32)> {
-        // (No spells in a beast's shape.)
-        if self.in_own_shape(who) || self.in_spell_shape(who) {
+        // (No spells in a beast's shape, or while raging.)
+        if self.in_own_shape(who) || self.in_spell_shape(who) || self.raging(who) {
             return Vec::new();
         }
         // (A monster's stat block spells: its slots and innate spells, no focus needed.)
@@ -861,8 +863,23 @@ impl Game {
             }
         }
         for who in over {
-            self.end_concentration(who);
+            self.concentration_lasted(who);
         }
+    }
+
+    /// `who` concentrated on its spell for the whole of its duration: it ends, but for what stays then (Flesh to Stone: petrified
+    /// until magic ends it, `SpellPart::Repeat`'s `kept`).
+    pub(super) fn concentration_lasted(&mut self, who: Who) {
+        if let Some(source) = self.concentration_of(who) {
+            let stays = |l: &mut Vec<crate::srd::conditions::ActiveCondition>| {
+                for a in l.iter_mut().filter(|a| a.source == source && a.condition.is_some() && a.repeat.as_ref().is_some_and(|r| r.kept && r.then.is_none())) {
+                    (a.source, a.repeat, a.remaining) = (String::new(), None, None);
+                }
+            };
+            stays(&mut self.world.hero.effects);
+            self.all_effects_mut().for_each(stays);
+        }
+        self.end_concentration(who);
     }
 
     /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its concentration. The one place for
@@ -1311,6 +1328,7 @@ impl Game {
                 P::Kill { hp } => out.push(format!("{} {hp} {}", crate::lang::tr_ui("Kills at"), crate::lang::tr_ui("HP"))),
                 P::Ends { hurt, shaken } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
                 P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
+                P::ThenSave { ability, .. } => out.push(format!("{}: {}", crate::lang::tr_ui("Then a save"), ability.shown())),
                 P::OnSave => out.push(crate::lang::tr_ui("On a successful save").into_owned()),
                 P::Only { types, not, hp_at_most, hp_over } => {
                     let mut what: Vec<String> = Vec::new();

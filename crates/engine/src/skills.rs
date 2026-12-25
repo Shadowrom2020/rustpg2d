@@ -478,6 +478,10 @@ pub enum SpellPart {
         /// no boon or bane), the spell stays on it as a mark of its own until a save ends it.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         start: bool,
+        /// With `then`: concentrated on for the spell's whole duration, what the target turned into stays when the spell ends,
+        /// until magic ends it (Flesh to Stone: petrified until Greater Restoration).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        kept: bool,
     },
     /// Until the spell ends the caster may use it again on later turns with `casting` (an action
     /// or a bonus action) and without a slot: its attack or save, damage and conditions on a new
@@ -584,6 +588,15 @@ pub enum SpellPart {
     },
     /// Creatures of these types succeed automatically on the spell's saving throws (Flesh to Stone: `construct`).
     Spares { types: Vec<String> },
+    /// After the spell's damage, for whoever took it: a saving throw of `ability` against the caster's spell save DC, which takes
+    /// nothing off that damage; the parts after it act only on a failure (Heat Metal: Constitution). With `lets_go` one that
+    /// fails drops the metal weapon in its hand if it can, and is spared the parts after it: it can't when it wears Medium or
+    /// Heavy metal armor (that is what is heated then) or holds no such weapon.
+    ThenSave {
+        ability: crate::srd::Ability,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lets_go: bool,
+    },
 }
 
 /// How a summoned creature's numbers grow with the slot a spell is cast at ([`SpellPart::Summon`]): each number is
@@ -1049,8 +1062,8 @@ mod tests {
     #[test]
     fn new_spell_parts_read_with_their_defaults() {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
-        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false });
-        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false });
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false });
         assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;

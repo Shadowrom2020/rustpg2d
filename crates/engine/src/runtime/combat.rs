@@ -126,11 +126,6 @@ pub(super) struct Impact {
 /// are rolled in fights only, [`Game::make_attack`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Blow {
-    /// The player's own hit (weapon or spell; not a companion's).
-    pub by_player: bool,
-    /// Another character's hit (not the player's side): a kill gives no experience and isn't
-    /// the player's in the bestiary.
-    pub by_npc: bool,
     /// Where the player's side attacked from (the player's or a companion's feet): an enemy the
     /// blow hurts notices it, however far it came from (`ai.rs` `notice_attack`).
     pub attacker: Option<Vec2>,
@@ -652,8 +647,7 @@ impl Game {
         // In a fight: the turns' damage (death saves, the order).
         let uid = self.loaded.entities[i].uid;
         if self.fighting(uid) {
-            let by = blow.by_player.then_some(Who::HERO);
-            self.combat_damage(Who::of(uid), dmg, blow.damage_type, false, by);
+            self.combat_damage(Who::of(uid), dmg, blow.damage_type, false, None);
             return;
         }
         let ts = self.ts();
@@ -668,8 +662,8 @@ impl Game {
         // Script hook: the damage can change (0 = none).
         if self.hooked("damage") {
             let (name, def) = (e.name.clone(), e.def.clone());
-            let attacker = if blow.by_player { "player" } else { "" };
-            let m = self.hook("damage", hooks::map([("attacker", attacker.into()), ("target", name.into()), ("target_def", def.into()), ("amount", (hit as i64).into()), ("crit", false.into())]));
+            // (`attacker` is empty: outside a fight nobody's attack roll dealt it.)
+            let m = self.hook("damage", hooks::map([("attacker", "".into()), ("target", name.into()), ("target_def", def.into()), ("amount", (hit as i64).into()), ("crit", false.into())]));
             hit = hooks::int(&m, "amount", hit as i64).clamp(0, i32::MAX as i64) as i32;
             if hit == 0 || i >= self.loaded.entities.len() {
                 return;
@@ -730,11 +724,7 @@ impl Game {
                 self.falls_outside_fight(who);
             }
         } else if killed {
-            if blow.by_npc {
-                self.defeat_by(i, false, false);
-            } else {
-                self.defeat(i);
-            }
+            self.defeat(i);
         } else {
             let (hit, at) = (self.project.config.sfx.hit.clone(), self.loaded.entities[i].body.pos);
             self.sound_from(&hit, at);

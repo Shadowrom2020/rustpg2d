@@ -198,6 +198,10 @@ impl Game {
                             }
                             _ => {
                                 c.aim = Aim::Move;
+                                // (Nothing left to attack with: said, not walked up for nothing.)
+                                if let Err(why) = self.act_ready(TurnAct::Attack) {
+                                    return why.into();
+                                }
                                 // Too far to walk up and strike this turn (an archer keeping its
                                 // distance): as near as the turn's movement goes, as a player clicks a
                                 // tile on the way; the attack is next turn's.
@@ -205,8 +209,7 @@ impl Game {
                                     self.walk(path);
                                     return "closer".into();
                                 }
-                                self.confirm_cursor();
-                                "ok".into()
+                                done(self.confirm_at_cursor())
                             }
                         }
                     }

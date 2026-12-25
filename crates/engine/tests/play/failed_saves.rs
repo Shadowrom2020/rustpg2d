@@ -35,12 +35,12 @@ pub(crate) fn alone(p: &mut Project) {
 }
 
 /// The last attack roll of the goblin in the log.
-fn gobs_attack(g: &mut Game) -> String {
+pub(crate) fn gobs_attack(g: &mut Game) -> String {
     log(g).split(" | ").filter(|x| x.starts_with("Goblin Archer > ") && x.contains("d20")).last().unwrap_or_default().to_string()
 }
 
 /// Two dice were rolled for an attack (its line of the log).
-fn two_dice(line: &str) -> bool {
+pub(crate) fn two_dice(line: &str) -> bool {
     line.split("d20 (").nth(1).and_then(|x| x.split(')').next()).is_some_and(|x| x.contains('/'))
 }
 
@@ -268,7 +268,11 @@ fn what_acts_as_it_is_cast_and_what_only_begins() {
     }
     for (spell, at_once) in [("sunbeam", true), ("call-lightning", true), ("heat-metal", true), ("flaming-sphere", false), ("dragons-breath", false), ("flame-blade", false), ("produce-flame", false)] {
         let tmp = Scratch::new("saves_cast");
-        let mut game = room_with(&tmp, "druid", 17, &[spell], 300, alone);
+        let mut game = room_with(&tmp, "druid", 17, &[spell], 300, |p| {
+            alone(p);
+            // (In metal armor, which it can't drop.)
+            stats(p, "goblin", |s| s.gear = vec!["Chain Mail".into()]);
+        });
         let g = &mut game;
         my_turn(g);
         assert_eq!(g.turn_command(&format!("cast {spell} Gob")), "ok", "{spell}");

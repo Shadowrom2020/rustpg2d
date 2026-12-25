@@ -535,9 +535,10 @@ impl Game {
     pub(super) fn count_member_hp(&mut self, uid: u32) {
         let Some(b) = self.member_block(uid) else { return };
         let max = (b.hp - self.disease_hp_lost(Who::of(uid))).max(1);
+        let bitten = crate::srd::conditions::max_hp_lost(self.who_conditions(Who::of(uid)));
         // (A member's in another shape is the shape's.)
         if let Some(e) = self.loaded.entities.who_mut(Who::of(uid)).filter(|e| e.shape.is_none()) {
-            e.max_hp = max;
+            (e.max_hp, e.max_hp_lost) = (max, bitten);
         }
     }
 

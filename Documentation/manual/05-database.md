@@ -773,6 +773,12 @@ area *Acts at the end of a turn* instead of at its start, and with *Rolls* the s
 A poison's *An action wakes a sleeper* is for *Essence of Ether* and *Spider's Sting*. A class action may name what pays
 for it when its own uses are gone (*Used up: paid from*: Intimidating Presence from *Rage*).
 
+**Then a save** asks whoever took the spell's damage for a saving throw that takes nothing off it: the parts after it are for
+those who fail (*Heat Metal*: Constitution, then the disadvantage). With *Drops the metal it holds* one that fails drops the metal weapon in its hand
+and is spared the rest, unless it wears metal armor. **Repeat**'s *Stays after the full duration* makes the condition last for good
+when the caster concentrates for the spell's whole duration (*Flesh to Stone*). A feature's or trait's *Condition immunity* can
+hold only *Only while raging* (Mindless Rage).
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a

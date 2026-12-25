@@ -11310,9 +11310,18 @@
                     dice: "1d6+1",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "1d6",
+                            damage_type: Some(Piercing),
+                            moved_ft: 20,
+                            max_size: Some(Medium),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Medium),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -12612,6 +12621,7 @@
                             after: (
                                 shaken: true,
                                 lasts_while: Alive,
+                                shares_damage: true,
                             ),
                         ),
                     ],
@@ -13700,6 +13710,7 @@
                             condition: Some(Poisoned),
                             after: (
                                 rest_dc: 12,
+                                rest_max_hp: "1d10",
                             ),
                         ),
                     ],
@@ -15314,6 +15325,7 @@
                     on_hit: [
                         (
                             max_size: Some(Huge),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -15387,9 +15399,18 @@
                     dice: "1d6+3",
                     damage_type: Some(Bludgeoning),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "1d6",
+                            damage_type: Some(Bludgeoning),
+                            moved_ft: 20,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -17027,9 +17048,18 @@
                     dice: "2d6+3",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d6",
+                            damage_type: Some(Piercing),
+                            moved_ft: 20,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -17515,10 +17545,17 @@
                             dice: "2d4",
                             damage_type: Some(Radiant),
                         ),
+                        (
+                            dice: "2d4",
+                            damage_type: Some(Bludgeoning),
+                            moved_ft: 20,
+                            max_size: Some(Huge),
+                        ),
                     ],
                     on_hit: [
                         (
                             max_size: Some(Huge),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -17733,9 +17770,18 @@
                     dice: "1d6+3",
                     damage_type: Some(Bludgeoning),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d4",
+                            damage_type: Some(Bludgeoning),
+                            moved_ft: 20,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -19160,6 +19206,13 @@
                     dice: "1",
                     damage_type: Some(Bludgeoning),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "1d4-1",
+                            damage_type: Some(Bludgeoning),
+                            moved_ft: 20,
+                        ),
+                    ],
                 ),
             ],
             creature_type: "beast",
@@ -19333,6 +19386,7 @@
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -23186,6 +23240,7 @@
                     on_hit: [
                         (
                             max_size: Some(Huge),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -23954,9 +24009,18 @@
                     dice: "4d6+4",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "3d6",
+                            damage_type: Some(Piercing),
+                            moved_ft: 10,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 10,
                             condition: Some(Prone),
                         ),
                     ],
@@ -24033,9 +24097,18 @@
                     dice: "2d6+4",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d8",
+                            damage_type: Some(Piercing),
+                            moved_ft: 20,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -25177,6 +25250,7 @@
                             condition: Some(Poisoned),
                             after: (
                                 rest_dc: 15,
+                                rest_max_hp: "1d10",
                             ),
                         ),
                     ],
@@ -26996,8 +27070,18 @@
                     dice: "2d8+5",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d8",
+                            damage_type: Some(Piercing),
+                            moved_ft: 20,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -30762,9 +30846,18 @@
                     dice: "2d12+6",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d8",
+                            damage_type: Some(Piercing),
+                            moved_ft: 20,
+                            max_size: Some(Huge),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Huge),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -31995,9 +32088,18 @@
                     dice: "2d4+4",
                     damage_type: Some(Bludgeoning),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d4",
+                            damage_type: Some(Bludgeoning),
+                            moved_ft: 20,
+                            max_size: Some(Large),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -32072,6 +32174,7 @@
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -32602,9 +32705,18 @@
                     dice: "2d6+3",
                     damage_type: Some(Piercing),
                     reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d6",
+                            damage_type: Some(Piercing),
+                            moved_ft: 20,
+                            max_size: Some(Medium),
+                        ),
+                    ],
                     on_hit: [
                         (
                             max_size: Some(Medium),
+                            moved_ft: 20,
                             condition: Some(Prone),
                         ),
                     ],
@@ -37943,7 +38055,9 @@
                     on_hit: [
                         (
                             max_size: Some(Large),
+                            moved_ft: 30,
                             condition: Some(Prone),
+                            then_attack: "Bite",
                         ),
                     ],
                 ),

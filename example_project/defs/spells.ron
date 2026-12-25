@@ -2381,6 +2381,10 @@
                 ],
                 damage_type: Some(Fire),
             ),
+            ThenSave(
+                ability: Con,
+                lets_go: true,
+            ),
             Buff(
                 buff: Disadvantage(
                     attacks: true,
@@ -8157,6 +8161,7 @@
             Repeat(
                 then: Some(Petrified),
                 of: 3,
+                kept: true,
             ),
             OnSave,
             Buff(

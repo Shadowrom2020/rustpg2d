@@ -1463,6 +1463,9 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
     use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, HitRider};
     let b = starter();
     let size = size_before(" or smaller");
+    // ("… moved 20+ feet straight toward it immediately before the hit".)
+    let run = |t: &str| t.split_once("+ feet straight toward").and_then(|(before, _)| before.rsplit(' ').next()).map_or(0, |n| n.parse::<u32>().unwrap());
+    let mut charges = 0;
     let mut found: BTreeMap<String, HitRider> = BTreeMap::new();
     for c in &b.db.characters {
         let Some(s) = &c.stats else { continue };
@@ -1474,8 +1477,19 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
                 if r.condition.is_some_and(|x| text(&a.name).split_once("If the target is").is_some_and(|(_, t)| t.contains(&format!("{x:?} condition")))) {
                     assert_eq!(r.max_size.map(|m| format!("{m:?}")), size(&text(&a.name)), "{} {}: {}", c.id, a.name, text(&a.name));
                 }
+                assert_eq!(r.moved_ft, run(&text(&a.name)), "{} {}: {}", c.id, a.name, text(&a.name));
+                assert!(r.then_attack.is_empty() || s.attacks.iter().any(|x| x.name == r.then_attack), "{} {}: {}", c.id, a.name, r.then_attack);
                 found.insert(format!("{} {}", c.id, a.name), r.clone());
             }
+        }
+        // (What a charge adds: its damage and its knock-down, only after the run, only to the size.)
+        for a in &s.attacks {
+            let t = text(&a.name);
+            let ran: Vec<_> = a.extra.iter().filter(|x| x.moved_ft > 0).collect();
+            charges += (run(&t) > 0) as usize;
+            assert!(ran.iter().all(|x| x.moved_ft == run(&t) && x.max_size.map(|m| format!("{m:?}")) == size(&t)), "{} {}: {t}", c.id, a.name);
+            assert_eq!(!ran.is_empty(), run(&t) > 0 && (t.contains("takes an extra") || c.id == "goat"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(a.on_hit.iter().any(|r| r.moved_ft > 0), run(&t) > 0 && t.contains("Prone"), "{} {}: {t}", c.id, a.name);
         }
         for a in &s.actions {
             let t = text(&a.name);
@@ -1486,6 +1500,8 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
         }
     }
     let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    assert_eq!((charges, of("allosaurus Claws").then_attack.as_str()), (17, "Bite"));
+    assert!(of("cloaker Attach").after.shares_damage && of("otyugh Bite").after.rest_max_hp == "1d10" && of("death-dog Bite").after.rest_max_hp == "1d10");
     assert_eq!((of("cloaker Attach").escape_dc, of("darkmantle Crush").escape_dc, of("otyugh Bite").after.rest_dc, of("death-dog Bite").after.rest_dc), (14, 13, 15, 12));
     assert!(of("darkmantle Crush").with_advantage && of("cloaker Attach").after.shaken);
     for name in ["phase-spider Bite", "vampire-familiar Umbral Dagger"] {

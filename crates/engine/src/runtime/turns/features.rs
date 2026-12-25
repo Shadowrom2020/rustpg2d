@@ -17,6 +17,9 @@ use crate::srd::{Ability, DamageType, Mode};
 /// Rage lasts at most ten minutes (SRD 5.2.1): 100 rounds.
 const RAGE_ROUNDS: u32 = 100;
 
+/// Among the spent uses: Persistent Rage gave the rages back since the last long rest.
+const RAGES_REGAINED: &str = "persistent-rage";
+
 /// What a fighter's class features keep going in a fight (not saved).
 #[derive(Clone, Debug, Default)]
 pub(in crate::runtime) struct ClassFx {
@@ -83,6 +86,11 @@ impl Game {
 
     pub(super) fn fx(&self, who: Who) -> ClassFx {
         self.fight.as_ref().and_then(|c| c.fighter(who)).map_or(Default::default(), |f| f.fx.clone())
+    }
+
+    /// Whether `who` rages: it can't cast spells or concentrate (SRD 5.2.1, *Rage*).
+    pub(in crate::runtime) fn raging(&self, who: Who) -> bool {
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.fx.rage > 0)
     }
 
     pub(in crate::runtime) fn fx_mut(&mut self, who: Who) -> Option<&mut ClassFx> {
@@ -290,6 +298,7 @@ impl Game {
         match &a.effect {
             ActEffect::Rage if fx.rage > 0 => Err("Already raging"),
             ActEffect::Rage if self.in_heavy_armor(who) => Err("Not in heavy armor"),
+            ActEffect::Spell { .. } if fx.rage > 0 => Err("No spells while raging"),
             ActEffect::FrenzyAttack if fx.rage == 0 => Err("Only while raging"),
             ActEffect::UnarmedStrikes { .. } if !t.attacked => Err("Attack first"),
             ActEffect::Reckless if fx.reckless => Err("Already reckless"),
@@ -441,6 +450,7 @@ impl Game {
                     (fx.rage, fx.rage_kept, fx.frenzied) = (RAGE_ROUNDS, true, false);
                 }
                 self.fight_log(format!("{name}: {act_name}"));
+                self.begins_to_rage(me.who);
             }
             ActEffect::UnarmedStrikes { count } => {
                 let spec = self.unarmed_spec(me.who);
@@ -513,18 +523,23 @@ impl Game {
                     self.resolving.save_against = Some(*condition);
                     let rec = self.who_check(w, save.id(), dc, true);
                     self.resolving.save_against = None;
-                    if rec.as_ref().is_some_and(|r| r.success == Some(true)) {
+                    let saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
+                    let line = format!("{}: {}", self.who_name(w), Self::save_said(*save, rec.as_ref(), dc));
+                    if saved {
+                        self.fight_log(line);
                         continue;
                     }
                     let cr = self.who_block(w).and_then(|b| crate::srd::encounter::parse_cr(&b.cr)).unwrap_or(99.0);
                     if destroy_cr.is_some_and(|d| cr <= d + 1e-6) {
                         let wname = self.who_name(w);
+                        self.fight_log(line);
                         self.fight_log(format!("{wname} {}", crate::lang::tr_ui("is destroyed")));
                         self.dies(w);
                         continue;
                     }
                     let missed_by = rec.map_or(0, |r| dc as i64 - r.total);
-                    self.lay_effect(me.who, w, &Laid { condition: *condition, rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
+                    let laid = self.lay_effect(me.who, w, &Laid { condition: *condition, rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
+                    self.fight_log(if laid { format!("{line}, {}", crate::lang::tr_ui(condition.name())) } else { line });
                 }
             }
             ActEffect::WeaponBuff { ability, rounds } => {
@@ -1002,6 +1017,45 @@ impl Game {
         self.worn(who, crate::defs::EquipSlot::Body).and_then(|id| self.project.db.item(id)?.armor.as_ref()?.category) == Some(crate::defs::ArmorCategory::Heavy)
     }
 
+    /// `who` has begun to rage (SRD 5.2.1): its concentration ends, a spell held ready with it, and with Mindless Rage what
+    /// it is immune to now.
+    fn begins_to_rage(&mut self, who: Who) {
+        let name = self.who_name(who);
+        if let Some(source) = self.concentration_of(who) {
+            self.end_concentration(who);
+            self.fight_log(format!("{name}: {} {}", self.source_name(&source), crate::lang::tr_ui("ends")));
+        }
+        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
+            f.readied_spell = None;
+        }
+        for id in self.who_traits(who).map_or(Vec::new(), |t| t.rage_immunities) {
+            let Some(c) = Condition::parse(&id).filter(|c| conditions::has(self.who_conditions(who), *c)) else { continue };
+            if let Some(l) = self.who_conditions_mut(who) {
+                conditions::remove(l, c);
+            }
+            self.fight_log(format!("{name}: {} {}", crate::lang::tr_ui(c.name()), crate::lang::tr_ui("ends")));
+        }
+    }
+
+    /// Initiative is rolled: who has Persistent Rage gets its uses of Rage back (SRD 5.2.1: all of them, once until it
+    /// finishes a long rest). It may choose to; the game does it when half of them or more are spent.
+    pub(super) fn regain_rages(&mut self) {
+        let whos: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().map(|f| f.who).collect());
+        for who in whos {
+            let Some(t) = self.who_traits(who).filter(|t| t.riders.contains(&FeatureEffect::PersistentRage)) else { continue };
+            let Some(rage) = t.acts.iter().find(|a| a.effect == ActEffect::Rage) else { continue };
+            let (left, max) = self.uses(who, &rage.resource).unwrap_or_default();
+            if (max - left) * 2 < max || max == 0 || self.spent_of(who).contains_key(RAGES_REGAINED) {
+                continue;
+            }
+            if let Some(s) = self.sheet_mut(who) {
+                s.spent.remove(&rage.resource);
+                s.spent.insert(RAGES_REGAINED.into(), 1);
+            }
+            self.fight_log(format!("{}: {} {max}/{max}", self.who_name(who), crate::lang::tr(&rage.name)));
+        }
+    }
+
     /// `who` takes a Bonus Action to extend its rage (called `rage`), until the end of its next turn.
     fn extend_rage(&mut self, who: Who, rage: &str) {
         if let Some(x) = self.fx_mut(who) {
@@ -1248,7 +1302,7 @@ impl Game {
             if self.fight.as_ref().and_then(|c| c.fighter(target)).is_none_or(|f| f.out || (f.down && !dropped)) {
                 return;
             }
-            if r.max_size.is_some_and(|z| self.who_size(target) > z) {
+            if r.max_size.is_some_and(|z| self.who_size(target) > z) || r.moved_ft > spec.run_ft {
                 continue;
             }
             // (A phase spider's bite: the one it drops becomes stable, and lies there poisoned.)
@@ -1266,7 +1320,7 @@ impl Game {
                     self.resolving.poison_save = false;
                     let ok = rec.as_ref().is_some_and(|x| x.success == Some(true));
                     missed_by = rec.as_ref().map_or(0, |x| r.dc as i64 - x.total);
-                    (ok, format!("{} {}/{} {}", a.shown(), rec.as_ref().map_or(0, |x| x.total), r.dc, crate::lang::tr_ui(if ok { "saved" } else { "failed" })))
+                    (ok, Self::save_said(a, rec.as_ref(), r.dc))
                 }
                 None => (false, String::new()),
             };
@@ -1287,7 +1341,12 @@ impl Game {
                     self.combat_damage_parts(target, &[(n, r.damage_type)], false, Some(who), spec.hit);
                 }
             }
+            // (Another attack at once: an allosaurus's Bite after its charge.)
+            let follows = if r.then_attack.is_empty() || saved { None } else { self.attack_specs(who).into_iter().find(|s| s.name.eq_ignore_ascii_case(&r.then_attack) && !s.ranged) };
             let Some(c) = r.condition else {
+                if let Some(s) = follows {
+                    self.make_attack(who, target, &s);
+                }
                 continue;
             };
             let alive = self.fight.as_ref().and_then(|f| f.fighter(target)).is_some_and(|f| !f.out && (!f.down || dropped));
@@ -1302,7 +1361,16 @@ impl Game {
             }
             let saved_text = if save_text.is_empty() || !r.dice.is_empty() { String::new() } else { format!("{save_text}, ") };
             self.fight_log(format!("{tname}: {saved_text}{}", crate::lang::tr_ui(c.name())));
+            if let Some(s) = follows {
+                self.make_attack(who, target, &s);
+            }
         }
+    }
+
+    /// A saving throw as the fight's log says it: "WIS 9/15 failed".
+    pub(super) fn save_said(a: Ability, rec: Option<&crate::srd::RollRecord>, dc: i32) -> String {
+        let ok = rec.is_some_and(|x| x.success == Some(true));
+        format!("{} {}/{dc} {}", a.shown(), rec.map_or(0, |x| x.total), crate::lang::tr_ui(if ok { "saved" } else { "failed" }))
     }
 
     /// Lays on `target` what a failed save against `who`'s action, hit or feature does: the condition and what comes with it
@@ -1326,7 +1394,7 @@ impl Game {
         }
         let repeat = e.save.filter(|_| a.repeat || a.repeat_hurt).map(|s| conditions::RepeatSave { ability: s.id().into(), dc: e.dc, then: a.then, then_repeats: a.then_repeats, then_secs: secs, hurt: a.repeat_hurt, no_turns: !a.repeat, ..Default::default() });
         // (An otyugh's bite, a death dog's: a save after each long rest.)
-        let repeat = if a.rest_dc > 0 { Some(conditions::RepeatSave { ability: "con".into(), dc: a.rest_dc as i32, no_turns: true, rest: true, ..Default::default() }) } else { repeat };
+        let repeat = if a.rest_dc > 0 { Some(conditions::RepeatSave { ability: "con".into(), dc: a.rest_dc as i32, no_turns: true, rest: true, max_hp_dice: a.rest_max_hp.clone(), ..Default::default() }) } else { repeat };
         let mut buff = a.buff.clone();
         if let Some(conditions::Buff::Compelled { mark, .. }) = &mut buff {
             *mark = tag.clone();
@@ -1345,6 +1413,7 @@ impl Game {
                 x.repeat = repeat.clone();
                 x.hurt_ends = a.hurt_ends || x.condition == Some(Condition::Unconscious);
                 x.lasts_while = a.lasts_while;
+                x.shares = a.shares_damage;
                 // (Where only the worse failure puts to sleep, a pseudodragon's sting: only the sleeper can be woken.)
                 x.shaken = a.shaken && (x.condition == Some(Condition::Unconscious) || !a.worse.contains(&Condition::Unconscious));
                 x.on_source_turn = a.on_own_turn && x.ongoing.is_some();
@@ -1601,7 +1670,7 @@ impl Game {
                 continue;
             }
             let target = match &a.effect {
-                ActEffect::Rage if near(self, 6).is_some() => Some(who),
+                ActEffect::Rage if near(self, 6).is_some() && self.concentration_of(who).is_none() => Some(who),
                 ActEffect::Heal { .. } if hp * 2 < max => Some(who),
                 ActEffect::HealPool if hp * 2 < max => Some(who),
                 ActEffect::SteadyAim if self.ai_aims(who, &foes) => Some(who),
@@ -1674,7 +1743,7 @@ impl Game {
 }
 
 /// Rolls dice ("1d10"; empty = 0).
-fn roll_or_zero(dice: &str) -> i32 {
+pub(super) fn roll_or_zero(dice: &str) -> i32 {
     if dice.trim().is_empty() {
         return 0;
     }

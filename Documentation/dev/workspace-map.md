@@ -555,6 +555,10 @@ crates/engine/src/      library: everything shared by game and editor
                         hurt, condition_ended_by_magic; status diseases=), curses (Buff::Curse effects named
                         curse:NAME, curse / lift_curses / has_curse, MagicItem.cursed binding attunement,
                         Action::LiftCurse, SpellPart::Cure.curse; status curses=),
+                        max_hp (hit point maximums that drop: srd MaxHpLoss on HitRider / StatAction / SpellPart::LowerMaxHp,
+                        kept as Buff::LessMaxHp among the conditions; lose_max_hp, count_max_hp_lost, max_hp_gone,
+                        give_back_max_hp, a curse's CurseDoes),
+                        turns/said.rs (the damage the fight's log says = what was taken: Said, Taken, damage_said_of),
                         weapon mastery (SRD 5.2.1: Weapon.mastery = defs::Mastery; runtime/mastery.rs who may use which
                         kind (FeatureEffect::WeaponMastery / TacticalMaster, WorldState.masteries / mastery_changes /
                         tactical_mastery), mastery_for, the sheet's M list, autoplay mastery, status masteries=;

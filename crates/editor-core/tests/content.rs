@@ -1509,6 +1509,59 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
     }
 }
 
+/// Every text of a monster, a spell or a contagion that lowers a hit point maximum has the field that does it: an attack's or an
+/// action's *Off the target's maximum HP* by the damage the text names, a curse or a poison that goes on taking it; those that
+/// give it back or keep it do too. (The night hag's works through the Dream spell, which the library doesn't have.)
+#[test]
+fn what_lowers_a_hit_point_maximum_does() {
+    use rustpg_engine::skills::SpellPart;
+    use rustpg_engine::srd::conditions::Buff;
+    use rustpg_engine::srd::{DamageType, MaxHpLoss};
+    let b = starter();
+    let says = |t: &str| t.contains("Hit Point maximum") && ["decreases", "reduc"].iter().any(|w| t.contains(w));
+    let mut found = Vec::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for f in s.features.iter().filter(|f| says(&f.text)) {
+            let (who, name) = (format!("{} {}", c.id, f.name), f.name.split(" (").next().unwrap());
+            if who == "night-hag Nightmare Haunting (1/Day; Requires Soul Bag)" {
+                continue;
+            }
+            let attack = s.attacks.iter().find(|a| a.name == name);
+            let action = s.actions.iter().find(|a| a.name == name);
+            // (On a hit, a failed save, or whether it is made or not.)
+            let losses: Vec<&MaxHpLoss> = attack.iter().flat_map(|a| a.on_hit.iter().map(|r| &r.max_hp)).chain(action.iter().map(|a| &a.max_hp)).filter(|l| !l.is_none()).collect();
+            if f.text.contains("decreases by an amount equal to the") {
+                let kind = f.text.split("decreases by an amount equal to the ").nth(1).and_then(|t| t.split(' ').next()).and_then(DamageType::parse);
+                assert!(losses.len() == 1 && losses[0].by_damage && losses[0].damage_type == kind, "{who}: {losses:?}, {}", f.text);
+                assert_eq!(losses[0].on_save, f.text.contains("Failure or Success: The target's Hit Point maximum"), "{who}");
+                let dealt: Vec<_> = attack.map(|a| (a.damage_type, &a.extra)).or(action.map(|a| (a.damage_type, &a.extra))).into_iter().flat_map(|(t, x)| x.iter().map(|x| x.damage_type).chain([t])).collect();
+                assert!(kind.is_none() || dealt.contains(&kind), "{who} deals {dealt:?}");
+            } else {
+                let dice = f.text.split("maximum decreases by ").nth(1).and_then(|t| t.split_once('(')).and_then(|(_, t)| t.split(')').next()).unwrap_or_else(|| panic!("{who}: {}", f.text));
+                let after: Vec<_> = attack.iter().flat_map(|a| a.on_hit.iter().map(|r| &r.after)).collect();
+                let curse = after.iter().find_map(|a| if let Some(Buff::Curse { does, .. }) = &a.buff { Some(does) } else { None });
+                assert_eq!(f.text.contains("it is cursed"), curse.is_some(), "{who}");
+                match curse {
+                    Some(d) => assert!(d.max_hp_dice == dice && d.no_healing && d.keeps_max_hp != d.no_rest && d.no_rest == f.text.contains("no benefit from finishing a Long Rest"), "{who}: {d:?}"),
+                    None => assert!(after.iter().any(|a| a.rest_max_hp == dice), "{who}: {dice}"),
+                }
+            }
+            found.push(who);
+        }
+    }
+    found.sort();
+    let all = ["clay-golem Slam", "death-dog Bite", "mummy Rotting Fist", "mummy-lord Rotting Fist", "otyugh Bite", "specter Life Drain", "succubus Draining Kiss"];
+    let more = ["vampire Bite (Bat or Vampire Form Only)", "vampire-bat Bite (Bat or Vampire Form Only)", "vampire-spawn Bite", "wight Life Drain", "wraith Life Drain"];
+    assert_eq!(found, all.iter().chain(&more).copied().collect::<Vec<_>>());
+    let mut spells: Vec<&str> = b.db.spells.iter().filter(|d| says(&d.description)).map(|d| d.id.as_str()).collect();
+    spells.sort_unstable();
+    assert_eq!(spells, ["aura-of-life", "greater-restoration", "harm"]);
+    let has = |id: &str, f: fn(&SpellPart) -> bool| b.db.spell(id).unwrap().parts.iter().any(f);
+    assert!(has("harm", |p| matches!(p, SpellPart::LowerMaxHp { loss } if loss.by_damage && loss.least == 1 && !loss.on_save)));
+    assert!(has("greater-restoration", |p| matches!(p, SpellPart::Cure { max_hp: true, .. })) && has("aura-of-life", |p| matches!(p, SpellPart::Buff { buff: Buff::MaxHpKept, .. })));
+}
+
 /// The size before `mark` in a text ("a Large or smaller creature": `Large`).
 fn size_before(mark: &'static str) -> impl Fn(&str) -> Option<String> {
     move |t| t.split_once(mark).and_then(|(before, _)| before.rsplit(' ').next()).map(str::to_string)

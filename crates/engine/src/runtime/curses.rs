@@ -17,7 +17,7 @@ impl Game {
     pub(super) fn curse(&mut self, who: Who, name: &str, seconds: f32) {
         let shown = self.curse_name(name);
         let Some(l) = self.who_conditions_mut(who) else { return };
-        conditions::apply_buff(l, Buff::Curse { name: name.to_string() }, seconds, &format!("{SOURCE}{name}"));
+        conditions::apply_buff(l, Buff::Curse { name: name.to_string(), does: Default::default() }, seconds, &format!("{SOURCE}{name}"));
         if self.sheet(who).is_some() {
             // (The name last: `said_of` puts a member's into the first place.)
             self.ui.toast(self.said_of(who, "You are cursed: {}.", "{} is cursed: {}.").replacen("{}", &shown, 1));
@@ -43,7 +43,7 @@ impl Game {
     pub(super) fn curses_of(&self, who: Who) -> Vec<String> {
         conditions::buffs(self.who_conditions(who))
             .filter_map(|b| match b {
-                Buff::Curse { name } => Some(name.clone()),
+                Buff::Curse { name, .. } => Some(name.clone()),
                 _ => None,
             })
             .collect()

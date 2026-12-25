@@ -49,6 +49,7 @@ mod scroll_text;
 mod progression;
 mod factions;
 mod hitpoints;
+mod max_hp;
 mod hooks;
 mod races;
 pub mod needs;

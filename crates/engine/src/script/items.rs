@@ -59,7 +59,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         // (A cursed item's curse falls on whoever attunes, named by the item: SRD 5.2.1 *Cursed Items*.)
         if ok && c.cursed_items.contains(item) {
             let target = c.subject();
-            c.actions.push(Action::ApplyEffect { target, effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into() }, 0.0) });
+            c.actions.push(Action::ApplyEffect { target, effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: item.into(), does: Default::default() }, 0.0) });
         }
         ok
     }));
@@ -67,7 +67,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         let cursed = c.cursed_items.contains(item);
         let Some(s) = c.sheet_mut() else { return false };
         // (Not while a cursed item's curse binds them to it.)
-        if cursed && crate::srd::conditions::buffs(&s.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name } if name == item)) {
+        if cursed && crate::srd::conditions::buffs(&s.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name, .. } if name == item)) {
             return false;
         }
         let before = s.attuned.len();

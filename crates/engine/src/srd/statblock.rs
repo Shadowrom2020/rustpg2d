@@ -169,11 +169,15 @@ pub struct StatAction {
     /// Only a legendary action (a dragon's wing attack), not one of its turn's actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub legendary_only: bool,
+    /// What comes off the target's hit point maximum on a failed save: as much as the damage it took, or dice (a wight's Life
+    /// Drain).
+    #[serde(skip_serializing_if = "MaxHpLoss::is_none")]
+    pub max_hp: MaxHpLoss,
 }
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, grappled_only: false, legendary_only: false }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, grappled_only: false, legendary_only: false, max_hp: MaxHpLoss::default() }
     }
 }
 
@@ -188,7 +192,8 @@ pub struct Aftermath {
     /// grapple ends).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<super::Condition>,
-    /// A bane that comes with the condition and lasts as long (Turn Undead: it walks away).
+    /// A bane that comes with the condition and lasts as long (Turn Undead: it walks away); an attack's effect can give one alone
+    /// (a mummy's curse).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub buff: Option<super::conditions::Buff>,
     /// Damage at the start of each of the target's turns while it lasts (a vrock's spores: 1d10 poison).
@@ -543,6 +548,40 @@ pub struct HitRider {
     /// one ("" = none): an allosaurus's Bite after its charge.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub then_attack: String,
+    /// What comes off the target's hit point maximum on a failed save (or the hit, also one that drops it to 0 hit points): as
+    /// much as the damage it took from the attack and this effect, or dice (a wraith's Life Drain).
+    #[serde(skip_serializing_if = "MaxHpLoss::is_none")]
+    pub max_hp: MaxHpLoss,
+}
+
+/// What a hit, a save action or a spell takes off its target's hit point maximum. It comes back when the target finishes a long
+/// rest, or by magic (Greater Restoration); a target whose maximum reaches 0 dies.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct MaxHpLoss {
+    /// As much as the damage the target took (after its resistances; what temporary hit points took of it counts).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub by_damage: bool,
+    /// Only the damage of this type counts (a clay golem's Slam: acid; a vampire's Bite: necrotic); none = all of it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub damage_type: Option<super::DamageType>,
+    /// These dice, or a number (`1d10`, `5`), with or without the damage ("" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub dice: String,
+    /// On a successful save too (a succubus's Draining Kiss).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_save: bool,
+    /// It takes the maximum no lower than this (Harm: 1); 0 = down to nothing, and the target dies.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub least: u32,
+}
+
+impl MaxHpLoss {
+    /// It takes nothing.
+    pub fn is_none(&self) -> bool {
+        !self.by_damage && self.dice.is_empty()
+    }
 }
 
 impl Default for StatBlock {

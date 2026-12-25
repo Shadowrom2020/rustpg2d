@@ -236,6 +236,9 @@ impl Game {
         // In a fight a fighter is healed the fight's way: at 0 HP it gets up again (no longer
         // unconscious, its death saves cleared), and keeps fighting.
         let who = self.loaded.entities[i].who();
+        if self.cant_regain_hp(who) {
+            return self.says_no_healing(who);
+        }
         if self.fight.as_ref().is_some_and(|c| c.fighter(who).is_some()) {
             self.combat_heal(who, amount);
         } else {

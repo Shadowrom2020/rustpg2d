@@ -173,7 +173,12 @@ impl Game {
         if self.fight.is_some() {
             let poison = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
             let save_text = rec.as_ref().map_or(String::new(), |r| format!(", CON {}/{} {}", r.total, p.dc, crate::lang::tr_ui(if saved { "saved" } else { "failed" })));
-            self.fight_log(format!("{name}: {poison}{save_text}{}", if dmg > 0 { format!(", {dmg}") } else { String::new() }));
+            let line = format!("{name}: {poison}{save_text}");
+            if dmg > 0 {
+                self.resolving.said = Some(super::turns::Said::Line(format!("{line}, ")));
+            } else {
+                self.fight_log(line);
+            }
         }
         if dmg > 0 {
             self.poison_damage(target, dmg, by);

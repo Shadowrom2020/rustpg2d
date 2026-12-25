@@ -138,8 +138,10 @@ impl Game {
     /// saves of those fought off at dawn; the hero's and each party member's here.
     pub(super) fn update_diseases(&mut self) {
         self.update_diseases_of(Who::HERO);
+        self.curse_takes_max_hp(Who::HERO);
         for uid in self.member_uids_here() {
             self.update_diseases_of(Who::of(uid));
+            self.curse_takes_max_hp(Who::of(uid));
         }
     }
 
@@ -318,7 +320,8 @@ impl Game {
         }
     }
 
-    /// The hit point maximum `who`'s contagions took, and the bites that go on taking it (an otyugh's, `RepeatSave::max_hp_dice`).
+    /// The hit point maximum `who`'s contagions took, the bites that go on taking it (an otyugh's, `RepeatSave::max_hp_dice`) and
+    /// what drained its life (a wight, Harm: `max_hp.rs`).
     pub(super) fn disease_hp_lost(&self, who: Who) -> i32 {
         self.diseases_of(who).iter().map(|d| d.hp_lost).sum::<i32>() + conditions::max_hp_lost(self.who_conditions(who))
     }

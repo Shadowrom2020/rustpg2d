@@ -45,6 +45,12 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   that size, as the game has done since 0.37: no window opens and no display is needed.
 
 ### Fixed
+- **The starter store sells every class's kit:** the *Outfitter* (the example's and the starter library's) now sells
+  quivers, books and plain robes, so a ranger or rogue made in the character creator has the quiver, a warlock the
+  book and a wizard the robes of the class's kit.
+- **Standard array by class:** ten of the twelve classes placed it differently from the SRD 5.2.1's *Standard Array by
+  Class*; all twelve now follow it (content: the classes' *Ability order*).
+- **Manual:** the starting gold of each class is listed (a fighter's is 155 gp, not 125).
 - **Warding Bond ends as the SRD 5.2.1 says:** when its caster drops to 0 hit points, when the two are more than 60 feet
   apart, or when it is cast again on either of them, in a fight and outside one; a message says so.
 - **Polymorph gives temporary hit points** (SRD 5.2.1): the creature keeps its own hit points and gets the beast's as

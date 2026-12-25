@@ -43,8 +43,8 @@
             "con",
             "dex",
             "wis",
-            "cha",
             "int",
+            "cha",
         ],
         build: "strong",
         multiclass: [
@@ -652,9 +652,9 @@
         ability_order: [
             "cha",
             "dex",
+            "int",
             "con",
             "wis",
-            "int",
             "str",
         ],
         multiclass: [
@@ -1318,11 +1318,11 @@
         starting_gold: "110",
         ability_order: [
             "wis",
-            "con",
             "str",
+            "con",
             "cha",
-            "dex",
             "int",
+            "dex",
         ],
         multiclass: [
             ("wis", 13),
@@ -2077,8 +2077,8 @@
         ability_order: [
             "wis",
             "con",
-            "dex",
             "int",
+            "dex",
             "cha",
             "str",
         ],
@@ -2894,10 +2894,10 @@
         starting_gold: "155",
         ability_order: [
             "str",
-            "con",
             "dex",
-            "wis",
+            "con",
             "cha",
+            "wis",
             "int",
         ],
         build: "strong",
@@ -4940,8 +4940,8 @@
             "wis",
             "con",
             "str",
-            "int",
             "cha",
+            "int",
         ],
         multiclass: [
             ("dex", 13),
@@ -5658,11 +5658,11 @@
         starting_gold: "100",
         ability_order: [
             "dex",
-            "con",
             "int",
+            "con",
+            "str",
             "wis",
             "cha",
-            "str",
         ],
         multiclass: [
             ("dex", 13),
@@ -6222,8 +6222,8 @@
             "con",
             "dex",
             "wis",
-            "int",
             "str",
+            "int",
         ],
         multiclass: [
             ("cha", 13),
@@ -7082,10 +7082,10 @@
         starting_gold: "100",
         ability_order: [
             "cha",
-            "con",
             "dex",
-            "wis",
+            "con",
             "int",
+            "wis",
             "str",
         ],
         multiclass: [
@@ -8301,9 +8301,9 @@
         starting_gold: "55",
         ability_order: [
             "int",
+            "wis",
             "con",
             "dex",
-            "wis",
             "cha",
             "str",
         ],

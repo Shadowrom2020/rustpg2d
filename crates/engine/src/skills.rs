@@ -391,6 +391,9 @@ pub enum SpellPart {
         /// Curse, Greater Restoration; SRD 5.2.1, *Curses*).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         curse: bool,
+        /// And whatever was taken off the target's hit point maximum (Greater Restoration).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        max_hp: bool,
     },
     /// The target takes a beast's shape for the spell's duration (Polymorph): one of the project's
     /// characters whose stat block is a beast, of a challenge rating up to `max_cr` (`""` = the
@@ -597,6 +600,9 @@ pub enum SpellPart {
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         lets_go: bool,
     },
+    /// Takes hit points off the target's maximum, on a failed save or a hit: as much as the damage of the parts before, or dice
+    /// (Harm: the damage, never below 1). It comes back when the target finishes a long rest, or by magic.
+    LowerMaxHp { loss: crate::srd::MaxHpLoss },
 }
 
 /// How a summoned creature's numbers grow with the slot a spell is cast at ([`SpellPart::Summon`]): each number is

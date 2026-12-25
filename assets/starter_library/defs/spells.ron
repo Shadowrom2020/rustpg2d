@@ -2877,6 +2877,7 @@
                 ],
                 exhaustion: true,
                 curse: true,
+                max_hp: true,
             ),
         ],
         story_only: false,
@@ -3041,6 +3042,12 @@
                     (6, "14d6"),
                 ],
                 damage_type: Some(Necrotic),
+            ),
+            LowerMaxHp(
+                loss: (
+                    by_damage: true,
+                    least: 1,
+                ),
             ),
         ],
         story_only: false,
@@ -7064,6 +7071,9 @@
                         "necrotic",
                     ],
                 ),
+            ),
+            Buff(
+                buff: MaxHpKept,
             ),
         ],
         story_only: false,

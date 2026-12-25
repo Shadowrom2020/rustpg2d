@@ -12587,7 +12587,9 @@
                         ],
                         repeat: true,
                     ),
-                    grappled_only: true,
+                    only_on: [
+                        GrappledByIt,
+                    ],
                 ),
             ],
             initiative: Some(0),
@@ -12657,6 +12659,14 @@
                         (
                             dice: "1d12",
                             damage_type: Some(Acid),
+                        ),
+                    ],
+                    on_hit: [
+                        (
+                            max_hp: (
+                                by_damage: true,
+                                damage_type: Some(Acid),
+                            ),
                         ),
                     ],
                 ),
@@ -19130,7 +19140,9 @@
                     dice: "3d6+5",
                     damage_type: Some(Bludgeoning),
                     half: true,
-                    grappled_only: true,
+                    only_on: [
+                        GrappledByIt,
+                    ],
                 ),
             ],
             initiative: Some(6),
@@ -22455,7 +22467,9 @@
                     damage_type: Some(Piercing),
                     condition: Some(Restrained),
                     rounds: 1,
-                    grappled_only: true,
+                    only_on: [
+                        GrappledByIt,
+                    ],
                 ),
             ],
             legendary_resistance: 4,
@@ -24405,6 +24419,20 @@
                             damage_type: Some(Necrotic),
                         ),
                     ],
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Rotting Fist",
+                                    does: (
+                                        no_healing: true,
+                                        keeps_max_hp: true,
+                                        max_hp_dice: "3d6",
+                                    ),
+                                )),
+                            ),
+                        ),
+                    ],
                 ),
             ],
             multiattack: 2,
@@ -24506,6 +24534,20 @@
                         (
                             dice: "3d6",
                             damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Rotting Fist",
+                                    does: (
+                                        no_healing: true,
+                                        no_rest: true,
+                                        max_hp_dice: "3d6",
+                                    ),
+                                )),
+                            ),
                         ),
                     ],
                 ),
@@ -25448,7 +25490,9 @@
                     condition: Some(Stunned),
                     rounds: 1,
                     until: SourceStart,
-                    grappled_only: true,
+                    only_on: [
+                        GrappledByIt,
+                    ],
                 ),
             ],
             initiative: Some(0),
@@ -28969,6 +29013,13 @@
                     dice: "2d6",
                     damage_type: Some(Necrotic),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            max_hp: (
+                                by_damage: true,
+                            ),
+                        ),
+                    ],
                 ),
             ],
             creature_type: "undead",
@@ -30016,6 +30067,18 @@
                     text: "The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form. Its game statistics are the same in each form, except its Fly Speed is available only in its true form. Any equipment it is wearing or carrying isn\'t transformed.",
                 ),
             ],
+            spellcasting: Some((
+                ability: Cha,
+                dc: 15,
+                attack: 7,
+                spells: [
+                    (
+                        spell: "dominate-person",
+                        level: 8,
+                        innate: true,
+                    ),
+                ],
+            )),
             actions: [
                 (
                     name: "Draining Kiss",
@@ -30025,6 +30088,13 @@
                     dice: "3d8",
                     damage_type: Some(Psychic),
                     half: true,
+                    only_on: [
+                        CharmedByIt,
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        on_save: true,
+                    ),
                 ),
             ],
             initiative: Some(3),
@@ -31425,6 +31495,26 @@
                     dc: 17,
                     dice: "1d4+4",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "3d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    only_on: [
+                        Willing,
+                        Grappled,
+                        Incapacitated,
+                        Restrained,
+                        CharmedByIt,
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        damage_type: Some(Necrotic),
+                    ),
+                    drains: [
+                        Necrotic,
+                    ],
                 ),
             ],
             legendary: [
@@ -31566,6 +31656,26 @@
                     dc: 17,
                     dice: "1d4+4",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "3d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    only_on: [
+                        Willing,
+                        Grappled,
+                        Incapacitated,
+                        Restrained,
+                        CharmedByIt,
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        damage_type: Some(Necrotic),
+                    ),
+                    drains: [
+                        Necrotic,
+                    ],
                 ),
             ],
             legendary_resistance: 3,
@@ -31817,6 +31927,25 @@
                     dc: 14,
                     dice: "1d4+3",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "3d6",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    only_on: [
+                        Willing,
+                        Grappled,
+                        Incapacitated,
+                        Restrained,
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        damage_type: Some(Necrotic),
+                    ),
+                    drains: [
+                        Necrotic,
+                    ],
                 ),
             ],
             initiative: Some(3),
@@ -34008,6 +34137,9 @@
                     dc: 13,
                     dice: "1d8+2",
                     damage_type: Some(Necrotic),
+                    max_hp: (
+                        by_damage: true,
+                    ),
                 ),
             ],
             initiative: Some(4),
@@ -34347,6 +34479,13 @@
                     dice: "4d8+3",
                     damage_type: Some(Necrotic),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            max_hp: (
+                                by_damage: true,
+                            ),
+                        ),
+                    ],
                 ),
             ],
             creature_type: "undead",

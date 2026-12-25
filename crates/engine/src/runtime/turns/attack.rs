@@ -81,6 +81,8 @@ pub(in crate::runtime) struct PendingBlow {
     pub parts: Vec<(i32, Option<DamageType>)>,
     pub crit: bool,
     pub hit: crate::srd::HitKind,
+    /// The attack's line in the log, which gets what is taken.
+    pub logged: String,
 }
 
 impl Game {
@@ -747,13 +749,13 @@ impl Game {
                 amount += roll_damage(&format!("{}d{sides}", spec.brutal), spec.reroll_low);
             }
         }
-        // The attacker's riders (Sneak Attack…), the target's reaction (Uncanny Dodge…).
+        // The attacker's riders (Sneak Attack…), the target's reaction (Deflect Attacks).
         amount += self.rider_damage(who, target, spec, mode, roll.crit);
         // (A die on its weapon's damage: Ray of Enfeeblement's 1d8 off.)
         if !spec.spell {
             amount = (amount + self.damage_die(who)).max(0);
         }
-        let amount = self.react_to_hit(who, target, spec, amount, react);
+        let amount = self.react_to_hit(target, spec, amount, react);
         // More damage of other types (a dragon's bite's fire), doubled on a critical hit.
         let mut parts = vec![(amount, spec.damage_type)];
         for x in spec.extra.iter().filter(|x| x.moved_ft <= spec.run_ft && x.max_size.is_none_or(|z| self.who_size(target) <= z)) {
@@ -776,11 +778,9 @@ impl Game {
                 parts.push((roll_damage(&dice, false), t.or(spec.damage_type)));
             }
         }
+        // (Uncanny Dodge: half of all of it.)
+        self.dodge_hit(who, target, &mut parts, react);
         let total: i32 = parts.iter().map(|p| p.0).sum();
-        // The damage onto the attack's line ("hit, 7"; before resistances).
-        if let Some(l) = self.fight.as_mut().and_then(|c| c.log.iter_mut().rev().find(|l| **l == logged)) {
-            l.push_str(&format!(", {total}"));
-        }
         // The hit's animation on the target.
         if !spec.anim.is_empty() {
             self.show(Show::Anim(spec.anim.clone(), target));
@@ -793,7 +793,7 @@ impl Game {
                 self.spend_coating(who, &poison);
             }
             if let Some(c) = &mut self.fight {
-                c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit });
+                c.pending_blow = Some(PendingBlow { who, target, parts, crit: roll.crit, hit: spec.hit, logged });
             }
             // (Asked before the swing: the clip starts on the answer, `shown.rs`.)
             self.ask_before_blow(who);
@@ -802,7 +802,9 @@ impl Game {
         }
         let lies = |g: &Game| g.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down && !f.out);
         let lay = lies(self);
-        self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
+        // (What is taken of it goes onto the attack's line: "hit, 7".)
+        self.resolving.said = Some(super::Said::Onto(logged));
+        let taken = self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
         let dropped = !lay && lies(self);
         if let Some((id, slot)) = &smite_spell {
             self.smite_spell_rest(who, target, id, *slot);
@@ -811,8 +813,9 @@ impl Game {
         if !spec.ranged {
             self.retaliate(who, target);
         }
+        self.hit_takes_max_hp(who, target, spec, &taken, dropped, mode == Mode::Advantage);
         self.on_hit_saves(who, target, spec);
-        self.hit_riders(who, target, spec, dropped, mode == Mode::Advantage);
+        self.hit_riders(who, target, spec, &taken, dropped, mode == Mode::Advantage);
         // The weapon's mastery (Cleave, Push, Sap, Slow, Topple, Vex).
         self.mastery_hit(who, target, spec, total);
         // A coated weapon or arrow: the poison's dose.
@@ -826,6 +829,7 @@ impl Game {
         if total > 0 {
             self.hurt_reaction(who, target);
         }
+        self.resolving.taken = taken;
         true
     }
 
@@ -835,12 +839,6 @@ impl Game {
     /// at 0 HP (death saves), others die.
     pub(in crate::runtime) fn combat_damage(&mut self, target: Who, amount: i32, t: Option<DamageType>, crit: bool, by: Option<Who>) {
         self.combat_damage_parts(target, &[(amount, t)], crit, by, crate::srd::HitKind::Plain);
-    }
-
-    /// [`Self::combat_damage`] of a magic source (a spell): through resistances to nonmagical
-    /// attacks.
-    pub(in crate::runtime) fn combat_damage_magic(&mut self, target: Who, amount: i32, t: Option<DamageType>, by: Option<Who>) {
-        self.combat_damage_parts(target, &[(amount, t)], false, by, crate::srd::HitKind::Magical);
     }
 
     /// The target's defenses, in a fight and outside one: its own (the hero's race and items, a stat block's: a party member's with its
@@ -882,7 +880,10 @@ impl Game {
             c.knocking = knock_out;
         }
         // (Asked before the swing, which starts now: what the blow does is seen when it lands, `shown.rs`.)
-        self.after_blow(b.who, b.target, |g| g.combat_damage_parts(b.target, &b.parts, b.crit, Some(b.who), b.hit));
+        self.after_blow(b.who, b.target, |g| {
+            g.resolving.said = Some(super::Said::Onto(b.logged));
+            g.combat_damage_parts(b.target, &b.parts, b.crit, Some(b.who), b.hit);
+        });
         if let Some(c) = &mut self.fight {
             c.knocking = false;
         }
@@ -890,20 +891,20 @@ impl Game {
 
     /// Damage of several parts (a dragon's bite: piercing and fire) in a fight: each part
     /// through the target's defenses (`hit`: a magic weapon gets through resistance to
-    /// nonmagical attacks), one hit of the sum.
-    pub(in crate::runtime) fn combat_damage_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
-        self.blamed(by, |g| g.deal_parts(target, parts, crit, by, hit));
+    /// nonmagical attacks), one hit of the sum. What the target took of each (temporary hit points' share too).
+    pub(in crate::runtime) fn combat_damage_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) -> super::Taken {
+        self.blamed(by, |g| g.deal_parts(target, parts, crit, by, hit))
     }
 
-    fn deal_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
+    fn deal_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) -> super::Taken {
         let mut shared = None;
-        self.damage_on(target, parts, crit, by, hit, &mut shared);
+        let taken = self.damage_on(target, parts, crit, by, hit, &mut shared);
         // (Whom a cloaker is attached to takes as much as the cloaker did.)
         if let Some((bearer, n)) = shared.filter(|s| s.1 > 0) {
             let name = self.who_name(bearer);
-            self.fight_log(format!("{name}: {n}"));
-            self.combat_damage_parts(bearer, &[(n, None)], false, None, crate::srd::HitKind::Magical);
+            self.damage_said_of(format!("{name}: "), bearer, &[(n, None)], None, crate::srd::HitKind::Magical);
         }
+        taken
     }
 
     /// Whom `who` is attached to with an effect that shares its damage (`ActiveCondition::shares`: a cloaker's Attach).
@@ -913,30 +914,35 @@ impl Game {
     }
 
     /// [`Self::combat_damage_parts`] on `target` alone; `shared`: who takes as much with it, and how much.
-    fn damage_on(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind, shared: &mut Option<(Who, i32)>) {
+    fn damage_on(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind, shared: &mut Option<(Who, i32)>) -> super::Taken {
+        let said = self.resolving.said.take();
         if let Some(by) = by {
             self.time_stop_broken(by, target);
         }
         // (Fire on a troll: no regeneration at the start of its next turn.)
         self.regeneration_hit(target, &parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect::<Vec<_>>());
         if self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.mon.regen_down) {
-            return;
+            self.log_taken(said, 0, 0);
+            return Vec::new();
         }
         let defenses = self.fight_defenses(target);
         // (The Boon of Irresistible Offense: the attacker's damage of these types ignores resistance.)
         let ignore = by.and_then(|w| self.who_traits(w)).map(|t| t.ignore_resistance).unwrap_or_default();
         let bare = crate::srd::Defenses { resistances: Vec::new(), ..defenses.clone() };
         // (Rage's resistance counts per part: bludgeoning, piercing and slashing only.)
-        let mut n: i32 = parts
+        let mut each: super::Taken = parts
             .iter()
             .map(|(a, t)| {
-                if t.is_some_and(|t| ignore.iter().any(|x| x.eq_ignore_ascii_case(t.id()))) {
+                let n = if t.is_some_and(|t| ignore.iter().any(|x| x.eq_ignore_ascii_case(t.id()))) {
                     bare.apply_hit(*a, *t, hit)
                 } else {
                     self.rage_halves(target, defenses.apply_hit(*a, *t, hit), *t)
-                }
+                };
+                (n, *t)
             })
-            .sum();
+            .collect();
+        let whole: i32 = each.iter().map(|x| x.0).sum();
+        let mut n = whole;
         // Script hook: the damage can change (0 = none).
         if self.hooked("damage") && n > 0 {
             use crate::hooks;
@@ -959,8 +965,14 @@ impl Game {
             *shared = Some((bearer, n));
         }
         let taken = n;
-        // Temporary hit points (rage's resistance was counted per part).
-        if !self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down) {
+        if n != whole {
+            // (A script or a cloaker's share changed the sum: each part by as much.)
+            each.iter_mut().for_each(|x| x.0 = (x.0 as i64 * n as i64 / whole.max(1) as i64) as i32);
+        }
+        let lying = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down);
+        self.log_taken(said, taken, self.temp_hp_of(target).clamp(0, taken.max(0)));
+        // Temporary hit points, also of one lying at 0 hit points (rage's resistance was counted per part).
+        if !lying || self.temp_hp_of(target) > 0 {
             n = self.class_absorb(target, n, None);
         }
         let party = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.side == Side::Party);
@@ -968,20 +980,24 @@ impl Game {
         let head = (self.who_pos(target), self.ts() * 1.1);
         if down {
             // Damage while down: a failed death save (a crit, two); as much as the maximum HP
-            // kills outright.
-            if n > 0 && rules::massive_damage(0, n, self.who_max_hp(target)) {
+            // kills outright. None taken (immune, resisted to nothing): nothing happens. What temporary
+            // hit points take of it is damage taken too (SRD 5.2.1).
+            if taken <= 0 {
+                return each;
+            }
+            if rules::massive_damage(0, taken, self.who_max_hp(target)) {
                 self.dies_instantly(target);
-                return;
+                return each;
             }
             let out = self.fight.as_mut().and_then(|c| c.fighter_mut(target)).map(|f| f.saves.hit(crit));
             if out == Some(DeathOutcome::Dead) {
                 self.dies(target);
             }
-            return;
+            return each;
         }
         if n <= 0 {
             self.damage_taken(target, taken);
-            return;
+            return each;
         }
         // (Asleep from a poison: the hit wakes it; it ends what damage ends.)
         self.wake_poisoned(target);
@@ -1013,7 +1029,7 @@ impl Game {
                 }
             }
             _ => {
-                let Some(i) = self.who_index(target) else { return };
+                let Some(i) = self.who_index(target) else { return each };
                 let before = self.hp_of(&self.loaded.entities[i]);
                 let mut hp = (before - n).max(0);
                 self.set_hp(target, hp);
@@ -1021,7 +1037,7 @@ impl Game {
                     hp = 1;
                     self.set_hp(target, hp);
                 }
-                let Some(i) = self.who_index(target) else { return };
+                let Some(i) = self.who_index(target) else { return each };
                 self.show(Show::Hurt(target, before));
                 let e = &self.loaded.entities[i];
                 // (A party member's Wild Shape ends at 0 hit points, its own: it falls as itself.)
@@ -1061,6 +1077,7 @@ impl Game {
         self.after_damage(target, by);
         // (Warding Bond's caster takes the same; concentration: a CON save.)
         self.damage_taken(target, taken);
+        each
     }
 }
 

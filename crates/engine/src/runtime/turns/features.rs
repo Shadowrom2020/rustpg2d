@@ -538,7 +538,7 @@ impl Game {
                         continue;
                     }
                     let missed_by = rec.map_or(0, |r| dc as i64 - r.total);
-                    let laid = self.lay_effect(me.who, w, &Laid { condition: *condition, rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
+                    let laid = self.lay_effect(me.who, w, &Laid { condition: Some(*condition), rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
                     self.fight_log(if laid { format!("{line}, {}", crate::lang::tr_ui(condition.name())) } else { line });
                 }
             }
@@ -631,8 +631,7 @@ impl Game {
                     }
                     let saved = save.is_some_and(|s| self.who_check(target, s.id(), dc, true).is_some_and(|r| r.success == Some(true)));
                     let n = if saved { n / 2 } else { n };
-                    self.fight_log(format!("{name}: {act_name} > {} {n}", self.who_name(target)));
-                    self.combat_damage_magic(target, n, *damage_type, Some(me.who));
+                    self.damage_said(format!("{name}: {act_name} > {} ", self.who_name(target)), target, n, *damage_type, Some(me.who));
                 }
             }
             ActEffect::Script { function } => {
@@ -1219,16 +1218,12 @@ impl Game {
     }
 
     /// The target's reaction to a hit's damage, `react` (chosen in `reactions.rs`): Deflect
-    /// Missiles against a ranged weapon, Uncanny Dodge against an attacker it sees. Returns the
-    /// damage left.
-    pub(super) fn react_to_hit(&mut self, attacker: Who, target: Who, spec: &AttackSpec, amount: i32, react: super::reactions::ReactChoice) -> i32 {
+    /// Missiles against a ranged weapon ([`Self::dodge_hit`] is Uncanny Dodge). Returns the damage left.
+    pub(super) fn react_to_hit(&mut self, target: Who, spec: &AttackSpec, amount: i32, react: super::reactions::ReactChoice) -> i32 {
         use super::reactions::ReactChoice;
         let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
-        if !free || spec.spell || amount <= 0 || !matches!(react, ReactChoice::Deflect | ReactChoice::UncannyDodge) {
-            return amount;
-        }
-        let tname = self.who_name(target);
-        if spec.ranged && react == ReactChoice::Deflect {
+        if free && !spec.spell && spec.ranged && amount > 0 && react == ReactChoice::Deflect {
+            let tname = self.who_name(target);
             if let Some(((dice, a, per), level)) = self.who_traits(target).and_then(|t| t.rider_at(|e| if let FeatureEffect::ReactionReduceRanged { dice, ability, per_level } = e { Some((dice.clone(), *ability, *per_level)) } else { None })) {
                 let level = level as i32;
                 let cut = roll_or_zero(&dice) + self.who_mod(target, a) + per * level;
@@ -1237,13 +1232,20 @@ impl Game {
                 return (amount - cut).max(0);
             }
         }
-        let seen = !self.fight.as_ref().and_then(|c| c.fighter(attacker)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(attacker)).invisible;
-        if seen && react == ReactChoice::UncannyDodge && self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_some() {
-            self.set_reacted(target);
-            self.fight_log(format!("{tname}: {}", crate::lang::tr_ui("uncanny dodge")));
-            return amount / 2;
-        }
         amount
+    }
+
+    /// Uncanny Dodge, the target's reaction `react` to a hit it sees coming: half of the whole attack's damage, rounded down
+    /// (SRD 5.2.1: "halve the attack's damage against you"), every part of it (a flame tongue's fire, Sneak Attack, a smite).
+    pub(super) fn dodge_hit(&mut self, attacker: Who, target: Who, parts: &mut [(i32, Option<DamageType>)], react: super::reactions::ReactChoice) {
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
+        let seen = !self.fight.as_ref().and_then(|c| c.fighter(attacker)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(attacker)).invisible;
+        if react != super::reactions::ReactChoice::UncannyDodge || !free || !seen || parts.iter().all(|p| p.0 <= 0) || self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_none() {
+            return;
+        }
+        self.set_reacted(target);
+        self.fight_log(format!("{}: {}", self.who_name(target), crate::lang::tr_ui("uncanny dodge")));
+        halve_whole(parts);
     }
 
     fn set_reacted(&mut self, who: Who) {
@@ -1297,7 +1299,7 @@ impl Game {
     /// prone; a giant spider's: a CON save against poison damage, half on a success; a grapple
     /// with its escape DC).
     /// `dropped`: the hit's damage dropped the target to 0 hit points; `advantage`: the attack roll had it.
-    pub(super) fn hit_riders(&mut self, who: Who, target: Who, spec: &AttackSpec, dropped: bool, advantage: bool) {
+    pub(super) fn hit_riders(&mut self, who: Who, target: Who, spec: &AttackSpec, taken: &[(i32, Option<DamageType>)], dropped: bool, advantage: bool) {
         for r in spec.riders.iter().filter(|r| r.when_dropped == dropped && (advantage || !r.with_advantage)) {
             if self.fight.as_ref().and_then(|c| c.fighter(target)).is_none_or(|f| f.out || (f.down && !dropped)) {
                 return;
@@ -1311,6 +1313,7 @@ impl Game {
             }
             let tname = self.who_name(target);
             let mut missed_by = 0;
+            let mut more = super::Taken::new();
             let (saved, save_text) = match r.save {
                 Some(a) => {
                     self.forces_save(who, target);
@@ -1336,23 +1339,26 @@ impl Game {
             if !r.dice.is_empty() {
                 let full = super::roll_damage(&r.dice, false);
                 let n = if !saved { full } else if r.half { full / 2 } else { 0 };
-                self.fight_log(format!("{tname}: {save_text}{}{n}", if save_text.is_empty() { "" } else { ", " }));
-                if n > 0 {
-                    self.combat_damage_parts(target, &[(n, r.damage_type)], false, Some(who), spec.hit);
-                }
+                let line = format!("{tname}: {save_text}{}", if save_text.is_empty() { "" } else { ", " });
+                more = self.damage_said_of(line, target, &[(n, r.damage_type)], Some(who), spec.hit);
+            }
+            // (Life Drain with a save, or with damage of its own; a hit's alone: `hit_takes_max_hp`.)
+            if Self::max_hp_later(r) {
+                let all: super::Taken = taken.iter().copied().chain(more).collect();
+                self.lose_max_hp(target, &r.max_hp, &all, saved, &spec.name);
             }
             // (Another attack at once: an allosaurus's Bite after its charge.)
             let follows = if r.then_attack.is_empty() || saved { None } else { self.attack_specs(who).into_iter().find(|s| s.name.eq_ignore_ascii_case(&r.then_attack) && !s.ranged) };
-            let Some(c) = r.condition else {
+            if r.condition.is_none() && r.after.buff.is_none() {
                 if let Some(s) = follows {
                     self.make_attack(who, target, &s);
                 }
                 continue;
-            };
+            }
             let alive = self.fight.as_ref().and_then(|f| f.fighter(target)).is_some_and(|f| !f.out && (!f.down || dropped));
             // (What more it does is known by the attack's name, `action:Bite@130`; a plain condition by nothing.)
             let source = if r.after.is_none() && !r.when_dropped { String::new() } else { format!("{}{}", conditions::ACTION, spec.name) };
-            let laid = !saved && alive && self.lay_effect(who, target, &Laid { condition: c, rounds: r.rounds, until: r.until, escape_dc: r.escape_dc, after: &r.after, save: r.save, dc: r.dc, source: &source, missed_by });
+            let laid = !saved && alive && self.lay_effect(who, target, &Laid { condition: r.condition, rounds: r.rounds, until: r.until, escape_dc: r.escape_dc, after: &r.after, save: r.save, dc: r.dc, source: &source, missed_by });
             if !laid {
                 if saved && r.dice.is_empty() {
                     self.fight_log(format!("{tname}: {save_text}"));
@@ -1360,7 +1366,8 @@ impl Game {
                 continue;
             }
             let saved_text = if save_text.is_empty() || !r.dice.is_empty() { String::new() } else { format!("{save_text}, ") };
-            self.fight_log(format!("{tname}: {saved_text}{}", crate::lang::tr_ui(c.name())));
+            let what = r.condition.map(|c| crate::lang::tr_ui(c.name()).into_owned()).or_else(|| r.after.buff.as_ref().map(Self::buff_summary)).unwrap_or_default();
+            self.fight_log(format!("{tname}: {saved_text}{what}"));
             if let Some(s) = follows {
                 self.make_attack(who, target, &s);
             }
@@ -1376,7 +1383,7 @@ impl Game {
     /// Lays on `target` what a failed save against `who`'s action, hit or feature does: the condition and what comes with it
     /// ([`crate::srd::Aftermath`]). False when it is immune to the condition.
     pub(super) fn lay_effect(&mut self, who: Who, target: Who, e: &Laid) -> bool {
-        if self.immune_to_condition(target, e.condition) {
+        if e.condition.is_some_and(|c| self.immune_to_condition(target, c)) {
             return false;
         }
         let a = e.after;
@@ -1386,7 +1393,7 @@ impl Game {
         let rounds = if badly && a.worse_rounds > 0 { a.worse_rounds } else { e.rounds };
         let secs = if rounds == 0 { 0.0 } else { e.until.secs(rounds) };
         let source = if e.source.is_empty() { String::new() } else { format!("{}@{tag}", e.source) };
-        let mut list = vec![e.condition];
+        let mut list: Vec<Condition> = e.condition.into_iter().collect();
         for c in a.also.iter().chain(a.worse.iter().filter(|_| badly)) {
             if !list.contains(c) && !self.immune_to_condition(target, *c) {
                 list.push(*c);
@@ -1692,7 +1699,8 @@ impl Game {
 /// What [`Game::lay_effect`] lays on a target: the condition, how long, what more ([`crate::srd::Aftermath`]) and the save it
 /// failed by `missed_by`.
 pub(super) struct Laid<'a> {
-    pub condition: Condition,
+    /// None: only what comes with it (a mummy's curse).
+    pub condition: Option<Condition>,
     /// 0 = until it ends.
     pub rounds: u32,
     pub until: conditions::LastsUntil,
@@ -1750,9 +1758,33 @@ pub(super) fn roll_or_zero(dice: &str) -> i32 {
     crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32
 }
 
+/// Half of `parts` together, rounded down once (not each part by itself: 7 and 7 leave 7, the odd ones first in the list
+/// keep the point).
+fn halve_whole(parts: &mut [(i32, Option<DamageType>)]) {
+    let mut left = parts.iter().map(|p| p.0.max(0)).sum::<i32>() / 2 - parts.iter().map(|p| p.0.max(0) / 2).sum::<i32>();
+    for p in parts.iter_mut() {
+        let odd = p.0.max(0) % 2;
+        p.0 = p.0.max(0) / 2;
+        if odd == 1 && left > 0 {
+            (p.0, left) = (p.0 + 1, left - 1);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Uncanny Dodge halves an attack's damage as a whole, rounded down (SRD 5.2.1).
+    #[test]
+    fn a_dodged_hit_loses_half_of_all_its_damage() {
+        let half = |parts: &[i32]| {
+            let mut p: Vec<(i32, Option<DamageType>)> = parts.iter().map(|n| (*n, None)).collect();
+            halve_whole(&mut p);
+            p.iter().map(|x| x.0).collect::<Vec<_>>()
+        };
+        assert_eq!((half(&[7, 7]), half(&[7]), half(&[8, 5, 3]), half(&[1]), half(&[0, 9])), (vec![4, 3], vec![3], vec![4, 3, 1], vec![0], vec![0, 4]));
+    }
 
     #[test]
     fn healing_class_actions_work_outside_fights() {

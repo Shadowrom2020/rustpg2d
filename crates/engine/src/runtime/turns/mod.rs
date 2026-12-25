@@ -20,6 +20,7 @@ mod features;
 mod mastery;
 mod monster_actions;
 mod reactions;
+mod said;
 pub(in crate::runtime) mod menu;
 mod throwing;
 mod ui;
@@ -30,6 +31,7 @@ pub(super) use actions::TurnAct;
 pub(super) use attack::*;
 pub(super) use begin::*;
 pub(super) use casting::CastAt;
+pub(super) use said::{Said, Taken};
 pub(super) use walking::*;
 
 use gfx::prelude::*;

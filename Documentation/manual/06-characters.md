@@ -614,15 +614,21 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   for a target of at most a size (**Largest size**), for an attack roll with advantage (a darkmantle), or for a charge:
   **After a straight move of** so many feet toward the target in the same turn (a boar: 20), and **Then makes the attack** names another of its
   attacks it makes at once (an allosaurus's bite). Extra damage has the same *After a straight move of* and *Largest size*. The AI runs in a
-  straight line when that brings such a hit. The SRD
+  straight line when that brings such a hit. **Off the target's maximum HP** lowers its hit point maximum on a failed save, or on the hit
+  without one: *As much as the damage taken* (*Only damage of type*: a clay golem's acid), or dice, *On a successful save too*, and *Never
+  below* a number; it comes back with a long rest or *Greater Restoration*, and at 0 the target dies. An effect without a condition can
+  lay the *Buff* of its **After** alone: a mummy's **Curse**, whose *What it does* can keep hit points from coming back, take dice off
+  the maximum every 24 hours and spoil long rests. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
   rounds and *until* when (as above; 0 rounds = until it ends: the target stands up, escapes (**Escape DC**), makes a save
   it repeats, or the fight is over), what comes **After** (since 0.45), **Concentration** (it ends with the creature's), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*; since 0.45
-  also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Largest size**
-  and **Only whom it grapples** (a chuul's tentacles)), **legendary actions** (an
+  also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Off the target's maximum HP** (as an attack's effect; a wight's *Life Drain*), **Largest size**,
+  **Only on a target that is** one of those listed (*Grappled by it*: a chuul's tentacles; *Charmed by it*: a succubus's kiss; *Willing*, *Grappled*,
+  *Restrained*, *Incapacitated*: a vampire's bite; an empty list: anyone) and **Regains the damage taken of type** (the creature's own hit points,
+  by as much as the target took of those types: a vampire's bite, necrotic)), **legendary actions** (an
   attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

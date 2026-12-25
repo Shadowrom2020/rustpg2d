@@ -991,6 +991,10 @@ impl Game {
         if amount <= 0 {
             return;
         }
+        // (A mummy's curse: none comes back.)
+        if self.cant_regain_hp(Who::HERO) {
+            return self.says_no_healing(Who::HERO);
+        }
         if self.fight.is_some() {
             self.combat_heal(Who::HERO, amount);
             self.ui.toast(format!("+{amount} HP"));

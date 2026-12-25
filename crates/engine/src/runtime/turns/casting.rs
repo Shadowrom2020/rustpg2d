@@ -372,7 +372,7 @@ impl Game {
 
     /// Whether `t` lets a spell of `caster`'s take effect: the caster, whoever is on its side in the fight, a fellow of the
     /// party outside one.
-    fn willing(&self, caster: Who, t: Who) -> bool {
+    pub(super) fn willing(&self, caster: Who, t: Who) -> bool {
         let sides = self.fight.as_ref().and_then(|c| Some((c.fighter(caster)?.side, c.fighter(t)?.side)));
         t == caster || sides.map_or_else(|| self.in_party(caster) && self.in_party(t), |(a, b)| a == b)
     }
@@ -458,6 +458,9 @@ impl Game {
                 continue;
             }
             let mut landed = true;
+            // (What it takes of this spell's damage, by type: `LowerMaxHp`.)
+            let mut taken = super::Taken::new();
+            self.resolving.taken.clear();
             let hp_before = self.who_hp(t).0;
             if weapon {
                 landed = self.spell_weapon_attack(caster, t, d, lvl);
@@ -482,6 +485,7 @@ impl Game {
                 };
                 landed = self.make_attack(caster, t, &spec);
             }
+            taken.append(&mut self.resolving.taken);
             // (A creature may choose to fail a save, SRD 5.2.1: a willing one makes none against a new shape.)
             let willing = d.parts.iter().any(|p| matches!(p, SpellPart::Shape { .. })) && self.willing(caster, t);
             let mut saved = false;
@@ -589,11 +593,8 @@ impl Game {
                             (true, false, _, true) => full / 2,
                             (true, false, _, false) => full,
                         };
-                        let line = if save_text.is_empty() { format!("{tname}: {n}") } else { format!("{tname}: {save_text}, {n}") };
-                        self.fight_log(line);
-                        if n > 0 {
-                            self.combat_damage_magic(t, n, *damage_type, Some(caster));
-                        }
+                        let line = if save_text.is_empty() { format!("{tname}: ") } else { format!("{tname}: {save_text}, ") };
+                        taken.extend(self.damage_said(line, t, n, *damage_type, Some(caster)));
                     }
                     SpellPart::Heal { by_level } => {
                         // (Beacon of Hope: the most the dice can heal.)
@@ -643,13 +644,17 @@ impl Game {
                         }
                     }
                     SpellPart::Stabilize => self.stabilize(t, ""),
-                    SpellPart::Cure { conditions: list, contagion, exhaustion, curse } => {
+                    SpellPart::Cure { conditions: list, contagion, exhaustion, curse, max_hp } => {
                         // (Remove Curse, Greater Restoration: every curse, and attunement to cursed items.)
                         if *curse {
                             let n = self.lift_curses(t);
                             if n > 0 {
                                 self.fight_log(crate::lang::tr_ui("{}: curse ended").replacen("{}", &tname, 1));
                             }
+                        }
+                        // (Greater Restoration: what was taken off the hit point maximum too.)
+                        if *max_hp {
+                            self.give_back_max_hp(t);
                         }
                         // (Greater Restoration: a level of exhaustion too.)
                         if *exhaustion {
@@ -738,6 +743,12 @@ impl Game {
                             self.fight_log(format!("{tname}: {how} {}", crate::lang::feet((n * 5) as f32)));
                         }
                     }
+                    SpellPart::LowerMaxHp { loss } => {
+                        if (tested && !landed && !(saved && loss.on_save)) || self.resolving.smite_rest {
+                            continue;
+                        }
+                        self.lose_max_hp(t, loss, &taken, false, &crate::lang::tr(&d.name));
+                    }
                     // (Power Word Kill: no save of its own; a failed one when the spell has one, Divine Word.)
                     SpellPart::Kill { hp } => {
                         if tested && !landed {
@@ -760,11 +771,14 @@ impl Game {
                 let l = self.who_conditions_mut(t).into_iter().flatten().filter(|a| a.source == source);
                 l.for_each(|a| (a.hurt_ends, a.shaken) = (hurt, shaken));
             }
+            // (A vampire's Bite: the creature regains what the target took of that damage.)
+            if let Some(types) = self.resolving.action.as_ref().map(|a| a.drains.clone()).filter(|t| !t.is_empty()) {
+                self.regains_taken(caster, &types, &taken);
+            }
             // (A stat block's save action: its condition and what comes with it.)
-            if let Some(a) = self.resolving.action.clone().filter(|a| alive && a.condition.is_some()) {
-                let c = a.condition.unwrap_or(Condition::Prone);
+            if let Some((a, c)) = self.resolving.action.clone().filter(|_| alive).and_then(|a| a.condition.map(|c| (a, c))) {
                 let text = if save_text.is_empty() || damage.is_some() { String::new() } else { save_text.clone() };
-                let laid = hit && self.lay_effect(caster, t, &super::features::Laid { condition: c, rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
+                let laid = hit && self.lay_effect(caster, t, &super::features::Laid { condition: Some(c), rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
                 if laid {
                     self.fight_log(format!("{tname}: {text}{}{}", if text.is_empty() { "" } else { ", " }, crate::lang::tr_ui(c.name())));
                 } else if !text.is_empty() {
@@ -883,10 +897,7 @@ impl Game {
                         let dealt = if ok { if *half { full / 2 } else { 0 } } else { full };
                         let tname = self.who_name(w);
                         let text = format!("{} {}/{dc} {}", ability.shown(), rec.as_ref().map_or(0, |r| r.total), crate::lang::tr_ui(if ok { "saved" } else { "failed" }));
-                        self.fight_log(format!("{tname}: {text}, {dealt}"));
-                        if dealt > 0 {
-                            self.combat_damage_magic(w, dealt, *damage_type, Some(caster));
-                        }
+                        self.damage_said(format!("{tname}: {text}, "), w, dealt, *damage_type, Some(caster));
                     }
                 }
                 SpellPart::ExtraTurns { dice } => self.extra_turns(caster, dice),
@@ -1036,20 +1047,11 @@ impl Game {
         for r in self.who_conditions_mut(who).into_iter().flatten().filter(|a| a.source == source).filter_map(|a| a.repeat.as_mut()).filter(|r| r.rest).take(1) {
             r.max_hp_lost += lost;
         }
-        let (what, name) = (self.source_name(source), self.who_name(who));
-        self.ui.toast(match who.npc() {
-            None => crate::lang::tr_ui("{} weakens you: -{} hit point maximum.").replacen("{}", &what, 1).replacen("{}", &lost.to_string(), 1),
-            Some(_) => crate::lang::tr_ui("{} weakens {}: -{} hit point maximum.").replacen("{}", &what, 1).replacen("{}", &name, 1).replacen("{}", &lost.to_string(), 1),
-        });
+        let what = self.source_name(source);
+        self.says_weakened(who, &what, lost);
         self.keep_hp_within_max();
         if dies {
-            match self.who_index(who) {
-                None => {
-                    self.world.hero.hp = Some(0);
-                    self.player_defeated();
-                }
-                Some(i) => self.member_dies(i, true),
-            }
+            self.max_hp_gone(who);
         }
     }
 
@@ -1076,10 +1078,7 @@ impl Game {
             // (At the start of its turn: the damage first, then the save.)
             if start && !r.dice.is_empty() {
                 let n = crate::srd::Expr::parse(&r.dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
-                self.fight_log(format!("{name}: {spell} {n}"));
-                if n > 0 {
-                    self.combat_damage_magic(who, n, r.damage_type, by);
-                }
+                self.damage_said(format!("{name}: {spell} "), who, n, r.damage_type, by);
                 if self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.out || f.down) {
                     continue;
                 }
@@ -1140,10 +1139,7 @@ impl Game {
                 self.fight_log(format!("{name}: {}", crate::lang::tr_ui(next.name())));
             } else if !r.dice.is_empty() && !start {
                 let n = crate::srd::Expr::parse(&r.dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
-                self.fight_log(format!("{name}: {spell} {n}"));
-                if n > 0 {
-                    self.combat_damage_magic(who, n, r.damage_type, by);
-                }
+                self.damage_said(format!("{name}: {spell} "), who, n, r.damage_type, by);
             } else {
                 self.fight_log(format!("{name}: {spell} {}", crate::lang::tr_ui("holds")));
             }
@@ -1427,17 +1423,16 @@ impl Game {
         let feather = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::FeatherFall));
         let n = if feather { 0 } else { crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32 };
         let name = self.who_name(who);
-        let line = format!("{name}: {} {n}", crate::lang::tr_ui("falls,"));
+        let line = format!("{name}: {} ", crate::lang::tr_ui("falls,"));
         if self.fight.is_some() {
-            self.fight_log(line);
+            self.damage_said_of(line, who, &[(n, Some(crate::srd::DamageType::Bludgeoning))], None, crate::srd::HitKind::Plain);
             if n > 0 {
-                self.combat_damage(who, n, Some(crate::srd::DamageType::Bludgeoning), false, None);
                 if let Some(l) = self.who_conditions_mut(who) {
                     conditions::apply_from(l, &ConditionSpec::new(Condition::Prone, 0.0), "fall");
                 }
             }
         } else {
-            self.ui.toast(line);
+            self.ui.toast(format!("{line}{n}"));
             if n > 0 {
                 self.hurt_who(who, n, Some(crate::srd::DamageType::Bludgeoning));
             }
@@ -1759,10 +1754,7 @@ impl Game {
             let n = crate::srd::Expr::parse(&dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
             let spell = source.split('@').next().and_then(|id| self.project.db.spell(id)).map_or_else(|| crate::lang::tr_ui("Retaliation").into_owned(), |d| crate::lang::tr(&d.name));
             let aname = self.who_name(attacker);
-            self.fight_log(format!("{aname}: {spell} {n}"));
-            if n > 0 {
-                self.combat_damage_magic(attacker, n, kind, Some(target));
-            }
+            self.damage_said(format!("{aname}: {spell} "), attacker, n, kind, Some(target));
         }
     }
 
@@ -1980,7 +1972,12 @@ impl Game {
             return;
         }
         let name = self.who_name(by);
-        self.partys_note(by, format!("{name}: {} ({n})", crate::lang::tr_ui("Warding Bond")));
+        let what = crate::lang::tr_ui("Warding Bond");
+        if self.fight.is_some() {
+            self.damage_said_of(format!("{name}: {what} "), by, &[(n, None)], None, crate::srd::HitKind::Plain);
+            return;
+        }
+        self.partys_note(by, format!("{name}: {what} ({n})"));
         self.hurt_who(by, n, None);
     }
 

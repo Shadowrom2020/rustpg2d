@@ -65,6 +65,8 @@ impl Game {
 
     /// `who` regains `n` hit points, no more than it can have. (What healing does besides: `combat_heal`, `companion_healed`.)
     pub(super) fn gain_hp(&mut self, who: Who, n: i32) {
+        // (Chill Touch, a mummy's curse: none comes back.)
+        let n = if n > 0 && self.cant_regain_hp(who) { 0 } else { n };
         let (hp, max) = self.who_hp(who);
         self.set_hp(who, (hp + n).min(max));
     }
@@ -130,7 +132,7 @@ impl Game {
     pub(super) fn can_spend_hit_die(&self, who: Who) -> bool {
         let (hp, max) = self.who_hp(who);
         let beast = self.loaded.entities.who(who).is_some_and(beast_hp);
-        hp > 0 && hp < max && !beast && self.hit_dice_count(who).0 > 0
+        hp > 0 && hp < max && !beast && !self.cant_regain_hp(who) && self.hit_dice_count(who).0 > 0
     }
 
     /// `who` spends a hit die (its largest left): the die + its CON modifier (at least 0) hit points, into the roll log
@@ -161,14 +163,15 @@ impl Game {
     pub(super) fn long_rest_of(&mut self, who: Who) {
         // (A contagion can keep its exhaustion, or its natural healing away.)
         let (keeps, blocks) = (self.disease_keeps_exhaustion(who), self.disease_blocks_rest_healing(who));
-        let (heal, food) = (self.combat.enabled() && !blocks, self.project.config.rules.food_water);
+        let (heal, food) = (self.combat.enabled() && !blocks && !self.cant_regain_hp(who), self.project.config.rules.food_water);
         self.end_concentration(who);
         // (Its temporary hit points go, and a shape that lives on them with them.)
         self.end_spell_shape(who);
         if self.sheet(who).is_some_and(|s| s.hp != Some(0)) {
             self.rest_saves(who);
+            self.max_hp_rested(who);
         }
-        // (The most it can have now: a bite's poison may have taken some of it.)
+        // (The most it can have now: a bite's poison may have taken some of it, a curse kept it away.)
         let max = self.who_hp(who).1;
         let Some(s) = self.sheet_mut(who) else { return };
         // (The march is over.)

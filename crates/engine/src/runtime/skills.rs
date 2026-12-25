@@ -754,7 +754,8 @@ impl Game {
                 Some(c) if c != crate::srd::Condition::Any => crate::lang::tr_ui(c.name()).into_owned(),
                 // (A curse by its name; the HUD's badge stays short.)
                 _ => match &a.buff {
-                    Some(crate::srd::conditions::Buff::Curse { name }) => crate::lang::tr_ui("Cursed: {}").replacen("{}", &self.curse_name(name), 1),
+                    Some(crate::srd::conditions::Buff::Curse { name, .. }) => crate::lang::tr_ui("Cursed: {}").replacen("{}", &self.curse_name(name), 1),
+                    Some(b @ crate::srd::conditions::Buff::LessMaxHp { .. }) => Self::buff_summary(b),
                     _ => a.badge().split(' ').next().unwrap_or("").to_string(),
                 },
             }))

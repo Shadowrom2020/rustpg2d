@@ -781,6 +781,11 @@ and is spared the rest, unless it wears metal armor. **Repeat**'s *Stays after t
 when the caster concentrates for the spell's whole duration (*Flesh to Stone*). A feature's or trait's *Condition immunity* can
 hold only *Only while raging* (Mindless Rage).
 
+**Lower max hp** takes hit points off the target's maximum on a failed save: *As much as the damage taken* from the parts before it
+(*Harm*; *Only damage of type* counts one kind), or dice, and *Never below* a number (*Harm*: 1; 0 = down to nothing, and the
+target dies). It comes back with a long rest, or through a **Cure** part with *Gives back lowered maximum HP* (*Greater
+Restoration*); the buff **Max hp kept** keeps it from being lowered (*Aura of Life*).
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a

@@ -8,8 +8,8 @@ impl Game {
         if amount <= 0 {
             return;
         }
-        // (Chill Touch: no hit points back for now.)
-        if conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::NoHealing)) {
+        // (Chill Touch, a mummy's curse: no hit points back for now.)
+        if self.cant_regain_hp(who) {
             let name = self.who_name(who);
             self.fight_log(format!("{name}: {}", crate::lang::tr_ui("can't regain hit points")));
             return;

@@ -58,6 +58,8 @@ impl Game {
         if conditions::rules(list).dead {
             self.dies_of_exhaustion(who);
         }
+        // (At once: an event may take the condition away again before the next frame.)
+        self.drop_concentration_when_incapacitated();
     }
 
     /// Whether `who` can't have condition `c`: its stat block's immunities (the hero's: those the game's creator gave the

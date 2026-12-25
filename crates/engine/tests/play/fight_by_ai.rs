@@ -148,8 +148,8 @@ fn a_breath_recharges_and_a_witch_casts_while_the_ai_fights_for_everyone() {
     assert!(points(2) >= 2 && points(1) >= 1 && points(0) >= 1, "{:?}", seen.fx);
     assert!(seen.said("Drake: Snap (legendary action)") >= 3, "{:#?}", seen.log);
     // (The witch's best first: her one lasting area on the two who stand together, and it runs out; then her bolts.)
-    assert_eq!(seen.areas[..2], ["-".to_string(), "moonbeam:5:66s@4,6".into()], "{:?}", seen.areas);
-    assert!(seen.areas.iter().skip(2).any(|a| a.starts_with("moonbeam:5:") && !a.contains("66s")) && seen.areas.last().is_some_and(|a| a == "-"), "{:?}", seen.areas);
+    assert_eq!(seen.areas[..2], ["-".to_string(), "moonbeam:5:60s@4,6".into()], "{:?}", seen.areas);
+    assert!(seen.areas.iter().skip(2).any(|a| a.starts_with("moonbeam:5:") && !a.contains(":60s")) && seen.areas.last().is_some_and(|a| a == "-"), "{:?}", seen.areas);
     assert_eq!(seen.said("Witch: Moonbeam"), 1, "one slot of the second level: {:#?}", seen.log);
     assert_eq!(seen.said("Witch: Magic Missile"), 2, "two of the first: {:#?}", seen.log);
     assert!(seen.said("Witch: Fire Bolt") > 0 || seen.said("Witch >") > 0, "{:#?}", seen.log);

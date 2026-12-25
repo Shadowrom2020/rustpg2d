@@ -22,7 +22,7 @@ use crate::common::{example_copy, field, frames, until, Scratch};
 /// The test room: the hero at 3,6, a goblin beside them at 4,6, two giant rats at 10,6 and 10,7; the hero a `class`
 /// of level `level` with `spells` known and prepared, hit points to spare; the goblin with 300 hit points, the rats
 /// with `hp`.
-fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Game {
+pub(crate) fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Game {
     room_with(tmp, class, level, spells, hp, |_| {})
 }
 
@@ -83,12 +83,12 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
 }
 
 /// Plays on until it is the hero's turn (the foes' AI plays theirs).
-fn my_turn(game: &mut Game) {
+pub(crate) fn my_turn(game: &mut Game) {
     assert!(until(game, 20_000, |g| field(g, "combat").split(':').nth(1) == Some("player") && field(g, "react") == "-"), "the hero's turn: {}", field(game, "combat"));
 }
 
 /// The hero ends the turn and the next one comes.
-fn next_turn(game: &mut Game) {
+pub(crate) fn next_turn(game: &mut Game) {
     assert_eq!(game.turn_command("end"), "ok");
     frames(game, 2);
     my_turn(game);
@@ -99,7 +99,7 @@ fn log(game: &mut Game) -> String {
 }
 
 /// The status's `npc_effects=[…]` whole (its entries hold spaces).
-fn npc_effects(game: &Game) -> String {
+pub(crate) fn npc_effects(game: &Game) -> String {
     let status = game.status();
     let at = status.find("npc_effects=[").map(|i| i + "npc_effects=[".len()).unwrap_or(status.len());
     status[at..].split(']').next().unwrap_or_default().to_string()

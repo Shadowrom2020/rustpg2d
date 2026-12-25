@@ -414,7 +414,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
     "give_xp"(amount: Num) "Gives experience; enough of it raises the level (negative takes it away, the level never drops) (queued)";
     [since "0.42"] "give_xp"(amount: Num, target: Target) "Gives experience to a party member: the amount first, then who, give_xp(50, \"dagny\") (\"self\" on the member's own triggers, \"player\" = the hero); it levels up from it as the hero does, its choices wait in the level-up window. Not shared with the hero; someone who is no party member gets nothing (queued)";
-    "damage_around"(damage: Num, radius: Num) "Damages every character within radius tiles of the player (queued)";
+    "damage_around"(damage: Num, radius: Num) "Damages every hostile character within radius tiles of the player; the player, the party and peaceful characters are never hurt (queued)";
     [since "0.28"] "damage_around"(damage: Num, radius: Num, damage_type: Text) "Like damage_around(), of a damage type (\"fire\", \"cold\"…; resistances halve it) (queued)";
     "player_light"(radius: Num, seconds: Num) "Lights the player's surroundings for a while (queued)";
     "player_light"(radius: Num, seconds: Num, options: Opts) "Like player_light(); options #{ color: [r, g, b], flicker: true } (queued)";
@@ -486,7 +486,7 @@ pub const API: &[ApiFn] = api! {
     "fly"(texture: Texture, x: Num, y: Num, function: Func, options: Opts) "Like fly(); options #{ speed: tiles/s, frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b] } (queued)";
     "effect"(texture: Texture, x: Num, y: Num) "Plays a sprite sheet's frames once, centered on tile x, y (explosions) (queued)";
     "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
-    "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every character within radius tiles of tile x, y (queued)";
+    "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every hostile character within radius tiles of tile x, y; the player, the party and peaceful characters are never hurt (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
     "text"(text: Line) -> Text "Fills in {player}, {speaker}, {sir|madam}, {speaker:sir|madam} and {variable} placeholders";
     "random"(n: Num) => Num "Random integer from 0 to n-1";
@@ -528,7 +528,7 @@ pub const API: &[ApiFn] = api! {
     "emit"(event: Event) "Fires a custom event (queued)";
     "then_call"(function: Func) "Calls another script function after the queued actions";
     "cutscene"(function: Func) "Plays a script function as a cut-scene: HUD hidden, black bars, everyone else waits until its actions are done (queued)";
-    "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y (queued, blocks until it arrives)";
+    "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y in a straight line, through walls and whatever else stands in the way: go round with one walk_to() for each corner (queued, blocks until it arrives)";
     "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it; then both face each other (queued, blocks)";
     "place"(target: Target, x: Num, y: Num) "Puts a character (by its name, else the first of that character definition; or the player) on tile x, y at once (queued)";
     "dim"(amount: Num, seconds: Num) "Darkens the scene to amount (0 = normal, 1 = deep night) over seconds, so lights show by day; a cut-scene's end brightens it again (queued)";

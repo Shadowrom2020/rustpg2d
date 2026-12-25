@@ -311,7 +311,13 @@ impl Game {
                 self.end_concentration(f.who);
             }
         }
+        // (Before this turn takes a stun away: the concentration it broke is over.)
+        self.drop_concentration_when_incapacitated();
+        // (Its spells' rounds on whoever has them, also when it is dead: they last their time.)
+        self.spells_run(f.who, false);
         if f.out {
+            self.tick_shapes(conditions::ROUND, Some(f.who));
+            self.tick_areas(conditions::ROUND, Some(f.who));
             self.next_turn();
             return;
         }
@@ -327,8 +333,7 @@ impl Game {
                 self.end_concentration(f.who);
             }
         }
-        // (A shape's and a summon's time: a round of theirs; the lasting areas: the caster's round,
-        // and those it starts in act on it.)
+        // (Shapes, summons and lasting areas: a round of their caster's; those it starts in act on it.)
         self.tick_shapes(conditions::ROUND, Some(f.who));
         self.areas_new_turn(f.who);
         self.tick_areas(conditions::ROUND, Some(f.who));
@@ -337,7 +342,9 @@ impl Game {
         self.areas_turn(f.who);
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
-        let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick(l, conditions::ROUND)).unwrap_or_default();
+        // (A spell's effect counts its rounds on its caster's turns, `spells_run`, while the caster is in the fight.)
+        let others: Vec<String> = self.who_conditions(f.who).iter().map(|a| &a.source).filter(|s| self.caster_in_fight(s).is_some()).cloned().collect();
+        let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick_where(l, conditions::ROUND, |a| !others.contains(&a.source))).unwrap_or_default();
         self.tick_coating(f.who, conditions::ROUND);
         for (amount, t) in ticks {
             match t {
@@ -492,6 +499,8 @@ impl Game {
         }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
+            // (What its spells gave until the end of this turn.)
+            self.spells_run(ended, true);
             // (A Vex it gave lapses at the end of its next turn.)
             self.mastery_turn_end(ended);
         }

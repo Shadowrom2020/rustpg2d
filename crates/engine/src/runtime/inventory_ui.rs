@@ -413,18 +413,24 @@ impl Game {
         true
     }
 
-    /// Where what `who` drops lands: the tile in front of them if it is free, else at their feet.
+    /// Where what `who` drops lands: the tile in front of them if it is free, else the free one beside them nearest to it
+    /// (no wall between); their own only when none is.
     fn drop_position(&self, who: Who) -> Vec2 {
-        let ts = self.ts();
+        use super::occupancy::{OCC_CHAR, OCC_PROP};
         let body = self.who_index(who).map_or(self.player(), |i| &self.loaded.entities[i].body);
+        let here = self.tile_of(body.pos);
         let (dx, dy) = body.facing.dir();
-        let (tx, ty) = self.tile_of(body.pos + vec2(dx, dy) * ts * 0.9);
-        let blocked = self.loaded.entities.iter().any(|e| e.active && e.solid && e.body.rect().contains(vec2((tx as f32 + 0.5) * ts, (ty as f32 + 0.8) * ts)));
-        if self.loaded.map.in_bounds(tx, ty) && !self.tile_solid(tx, ty) && !blocked {
-            self.tile_spot((tx, ty))
-        } else {
-            body.pos
-        }
+        // (By tiles, not by a length ahead of the feet: those stand at the tile's bottom edge, so looking up it was the same one.)
+        let (dx, dy) = (dx as i32, dy as i32);
+        let (sx, sy) = (-dy, dx);
+        let blocked = |t: (i32, i32)| self.tile_blocks_npc(t.0, t.1) || self.loaded.occupancy.has(t.0, t.1, OCC_CHAR | OCC_PROP);
+        let free = |t: &(i32, i32)| {
+            let corner = (blocked((t.0, here.1)) && blocked((here.0, t.1))) && t.0 != here.0 && t.1 != here.1;
+            !blocked(*t) && !corner && !self.loaded.occupancy.step_cut(here, *t)
+        };
+        // (Ahead 1, 0 or -1, and aside.)
+        let around = [(1, 0), (1, 1), (1, -1), (0, 1), (0, -1), (-1, 1), (-1, -1), (-1, 0)];
+        around.map(|(a, s)| (here.0 + a * dx + s * sx, here.1 + a * dy + s * sy)).iter().find(|t| free(t)).map_or(body.pos, |t| self.tile_spot(*t))
     }
 
     /// Puts items on the ground at `pos` on the current map (joining a pile of the same item
@@ -777,5 +783,66 @@ impl Game {
             _ => String::new(),
         };
         format!("{}{align}[{}]{other}", self.loaded.entities[i].name, said(self.inv.whose()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::screens_tests::{room, tick};
+    use super::*;
+    use crate::entity::{EntityKind, Facing};
+
+    #[test]
+    fn a_dropped_item_lands_beside_the_hero() {
+        if let Err(e) = gfx::init_headless(640, 360) {
+            assert!(std::env::var("RUSTPG_GPU_TESTS").map_or(true, |v| v != "1"), "RUSTPG_GPU_TESTS=1, but: {e}");
+            eprintln!("skipped (no graphics adapter): {e}");
+            return;
+        }
+        gfx::time::set_fixed_step(Some(0.05));
+        let mut g = room();
+        let _in = g.put_in_place();
+        let g = &mut g;
+        // (Alone on the grass: Kit and the others out of the way.)
+        for e in g.loaded.entities.iter_mut().filter(|e| e.kind == EntityKind::Character) {
+            e.active = false;
+        }
+        let here = (12, 6);
+        g.player_mut().pos = g.tile_spot(here);
+        tick(g, &[]);
+        let drop = |g: &mut Game, facing: Facing| {
+            g.player_mut().facing = facing;
+            assert_eq!(g.tile_of(g.player().pos), here);
+            g.world.hero.inventory.add("apple", 1);
+            let slot = g.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item == "apple")).expect("an apple");
+            assert!(g.drop_slot(Who::HERO, slot, None));
+            let i = g.loaded.entities.iter().rposition(|e| e.kind == EntityKind::Item && e.active).expect("it lies there");
+            let at = g.tile_of(g.loaded.entities[i].body.pos);
+            // (Taken away again: the next one is a pile of its own.)
+            let uid = g.loaded.entities[i].uid;
+            g.loaded.entities.retain(|e| e.uid != uid);
+            for l in g.world.maps.dropped.values_mut() {
+                l.clear();
+            }
+            (at.0 - here.0, at.1 - here.1)
+        };
+        // In front, whichever way the hero looks (up landed on the hero's own tile: the feet stand at its bottom edge).
+        for (f, at) in [(Facing::Up, (0, -1)), (Facing::Down, (0, 1)), (Facing::Left, (-1, 0)), (Facing::Right, (1, 0))] {
+            assert_eq!(drop(g, f), at, "{f:?}");
+        }
+        // The tile in front shut: beside it; everything shut: the hero's own.
+        let shut = |g: &mut Game, dx: i32, dy: i32| {
+            let k = ((here.1 + dy) as u32 * g.loaded.map.width + (here.0 + dx) as u32) as usize;
+            g.loaded.solid[k] = true;
+        };
+        shut(g, 0, -1);
+        let at = drop(g, Facing::Up);
+        assert!(at.1 == -1 && at.0.abs() == 1, "beside the one in front: {at:?}");
+        for (dx, dy) in [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)] {
+            shut(g, dx, dy);
+        }
+        assert_eq!(drop(g, Facing::Up), (0, 1), "the last one free, behind");
+        shut(g, 0, 1);
+        assert_eq!(drop(g, Facing::Up), (0, 0), "none is free");
     }
 }

@@ -915,11 +915,18 @@ pub type Tick = (i32, Option<DamageType>);
 /// Advances the conditions by `dt` seconds, drops those that ran out and returns the ongoing
 /// damage and healing that came due (once when it starts, then every round while it lasts).
 pub fn tick(list: &mut Vec<ActiveCondition>, dt: f32) -> Vec<Tick> {
+    tick_where(list, dt, |_| true)
+}
+
+/// [`tick`] where only what `runs` says loses time (a spell's effect counts its rounds on its caster's turns, not on those of
+/// whoever has it); ongoing damage and healing come for all of them.
+pub fn tick_where(list: &mut Vec<ActiveCondition>, dt: f32, runs: impl Fn(&ActiveCondition) -> bool) -> Vec<Tick> {
     // (A little slack: a 12 second condition gives two rounds, not a third at its very end.)
     const EPS: f32 = 1e-3;
     let mut out = Vec::new();
     for a in list.iter_mut() {
-        if let Some(r) = &mut a.remaining {
+        let runs = runs(a);
+        if let Some(r) = a.remaining.as_mut().filter(|_| runs) {
             *r -= dt;
         }
         if a.remaining.is_some_and(|r| r <= EPS) {

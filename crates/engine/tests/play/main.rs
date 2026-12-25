@@ -115,6 +115,7 @@ mod script_targets;
 mod shots;
 mod sleepers;
 mod spell_pieces;
+mod spell_times;
 mod spells;
 mod starter_clothes;
 mod tab_keys;

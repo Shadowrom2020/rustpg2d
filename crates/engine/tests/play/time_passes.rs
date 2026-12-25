@@ -129,6 +129,6 @@ fn hours_slept_off_after_a_poison_run_down_what_lasts() {
     assert!((took - 8.0 * 3600.0).abs() < 30.0, "passed out for 8 hours, not {took} s: {}", game.status());
     let day = game.world.hero.effects.iter().find(|a| a.source == "test").and_then(|a| a.remaining).unwrap_or(0.0);
     assert!((DAY - day - took).abs() < 30.0, "the day's condition ran down by {} s", DAY - day);
-    let conc = game.world.hero.concentration.as_ref().map_or(0.0, |c| c.1);
-    assert!((10.0 * 3600.0 - conc - took).abs() < 30.0, "the concentration has {conc} s left of ten hours");
+    // (Unconscious is incapacitated, SRD 5.2.1: the spell of ten hours is over all the same.)
+    assert!(game.world.hero.concentration.is_none() && !game.world.hero.effects.iter().any(|a| a.source == "blur@player"), "passed out, still concentrating: {}", game.status());
 }

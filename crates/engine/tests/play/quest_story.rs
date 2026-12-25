@@ -145,7 +145,6 @@ fn a_quest_is_offered_taken_done_step_by_step_and_rewarded() {
 }
 
 #[test]
-#[ignore = "fault: a target's height is taken off its place on the ground (markers.rs, quest_markers), so its mark hangs beside it"]
 fn the_marker_stands_over_the_character_a_quest_leads_to() {
     if !crate::common::start("quest_story::the_marker_stands_over_the_character_a_quest_leads_to", 640, 360, 1.0 / 20.0) {
         return;

@@ -1336,8 +1336,13 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
   ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30), in a fight and outside one
-  (since 0.45), also when temporary hit points take it; a failure, or falling to 0 hit points, ends what the
-  spell gave everyone.
+  (since 0.45), also when temporary hit points take it; a failure, falling to 0 hit points or being incapacitated,
+  if only for a moment (stunned, or passed out from a poison), ends what the spell gave everyone. Casting for a minute
+  or longer, as a ritual is, takes concentration too: it ends the spell held before.
+- **How long a spell lasts** (SRD 5.2.1): in a fight its rounds are counted as its caster's turns begin, whoever has the
+  effect: *Shield* ends as the caster's next turn begins, a minute is ten rounds. What an instantaneous or one-round
+  spell does to somebody else (*Color Spray*, *Guiding Bolt*) holds through the caster's next turn and ends with it.
+  Outside fights a round is six seconds.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,
   boons, light, Knock; spells that attack wait for a fight). A heal
@@ -1606,7 +1611,8 @@ the bar: Left / Right choose, Confirm opens, Cancel leaves. The quick bar of 0.3
   (+6) and a **Traveller's Pack** (+12), and the bandit chief carries a **Magic Backpack** (+24);
   all three are in the starter library.
 - **Dropping**: G drops the selected stack (Shift+G one item), or drag it out of the window. Dropped
-  items stay where they are, also across map changes and in save games. What lies on the ground
+  items land on the tile in front (on a free one beside, when that is taken) and stay where they are, also across map
+  changes and in save games. What lies on the ground
   (dropped, a defeated foe's loot, placed on the map) is drawn from the item's 3D model, lying as
   such a thing lies (a sword flat, a potion standing; [Database › Items](05-database.md#items));
   the frame under the pointer shows on it, a click or E picks it up.

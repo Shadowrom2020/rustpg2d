@@ -677,10 +677,11 @@ impl Game {
     }
 
     /// Time passes for shapes and summons: `dt` seconds outside fights; in a fight a round on
-    /// `who`'s turn (`only`).
+    /// `only`'s turn, for what its spells keep going and for its own shape that is no spell's (Wild Shape; so a spell's too
+    /// whose caster isn't in the fight).
     pub(super) fn tick_shapes(&mut self, dt: f32, only: Option<Who>) {
-        let mine = |w: Who| only.is_none_or(|o| o == w);
-        if mine(Who::HERO) {
+        let mine = |g: &Self, w: Who, source: Option<&str>| only.is_none_or(|o| source.is_some_and(|s| g.caster_in_fight(s).unwrap_or(w) == o));
+        if mine(self, Who::HERO, self.world.hero.shape.as_ref().map(|s| s.source.as_str())) {
             let over = self.world.hero.shape.as_mut().is_some_and(|s| {
                 if s.seconds <= 0.0 {
                     return false;
@@ -695,12 +696,18 @@ impl Game {
         let mut i = 0;
         while i < self.loaded.entities.len() {
             let w = self.loaded.entities[i].who();
-            if !mine(w) {
+            let e = &self.loaded.entities[i];
+            let runs = [
+                mine(self, w, e.shape.as_ref().map(|s| s.source.as_str())),
+                mine(self, w, self.member_shape(w).map(|s| s.source.as_str())),
+                mine(self, w, e.summon.as_ref().map(|s| s.source.as_str())),
+            ];
+            if runs == [false; 3] {
                 i += 1;
                 continue;
             }
             let e = &mut self.loaded.entities[i];
-            let shape_over = e.shape.as_mut().is_some_and(|s| s.left > 0.0 && {
+            let shape_over = runs[0] && e.shape.as_mut().is_some_and(|s| s.left > 0.0 && {
                 s.left -= dt;
                 s.left <= 0.0
             });
@@ -708,7 +715,7 @@ impl Game {
                 self.revert_npc(i, 0);
             }
             // (A party member's Wild Shape: its time is kept with it, `CharacterState::shape`.)
-            if let Some(k) = self.loaded.entities[i].companion.is_some().then(|| self.member_save_index(self.loaded.entities[i].uid)).flatten() {
+            if let Some(k) = (runs[1] && self.loaded.entities[i].companion.is_some()).then(|| self.member_save_index(self.loaded.entities[i].uid)).flatten() {
                 let over = self.world.party.members[k].sheet.shape.as_mut().is_some_and(|s| s.seconds > 0.0 && {
                     s.seconds -= dt;
                     s.seconds <= 0.0
@@ -718,7 +725,7 @@ impl Game {
                 }
             }
             let e = &mut self.loaded.entities[i];
-            let gone = e.summon.as_mut().is_some_and(|s| s.left > 0.0 && {
+            let gone = runs[2] && e.summon.as_mut().is_some_and(|s| s.left > 0.0 && {
                 s.left -= dt;
                 s.left <= 0.0
             });

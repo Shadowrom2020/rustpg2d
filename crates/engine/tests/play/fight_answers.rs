@@ -122,7 +122,6 @@ fn a_hit_asks_for_the_shield_spell_and_the_answer_counts() {
 }
 
 #[test]
-#[ignore = "fault: a spell of one round lasts a round too long (turns/casting.rs, spell_secs): Shield still holds after the hero's next turn began"]
 fn the_shield_spell_ends_when_the_heros_next_turn_begins() {
     if !crate::common::start("fight_answers::the_shield_spell_ends_when_the_heros_next_turn_begins", 1280, 720, 1.0 / 20.0) {
         return;

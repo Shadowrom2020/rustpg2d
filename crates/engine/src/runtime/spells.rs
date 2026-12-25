@@ -863,8 +863,9 @@ impl Game {
         }
     }
 
-    /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its
-    /// concentration.
+    /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its concentration. The one place for
+    /// it, however the condition came: once a frame (`update_skills`), as a turn begins, and at once when an event, a poison
+    /// or a disease gives it (`give_condition`). Who passes out without having the condition: `expose_to_poison`.
     pub(super) fn drop_concentration_when_incapacitated(&mut self) {
         let mut out = self.concentrating();
         out.retain(|who| !crate::srd::conditions::can_act(self.who_conditions(*who)));
@@ -978,6 +979,11 @@ impl Game {
             self.spend_slot(who, s);
             s
         };
+        // (SRD 5.2.1, *Longer Casting Times*: casting for a minute or more, as a ritual is, takes concentration all the while,
+        // so what the caster concentrated on is over, whatever the spell.)
+        if ritual || matches!(d.casting, crate::skills::SpellCast::Minutes(_)) {
+            self.end_concentration(who);
+        }
         if ritual {
             self.pass_hours(10.0 / 60.0);
         }

@@ -701,7 +701,8 @@ pub enum Action {
     /// Teaches a spell to whoever set the event off (a party member who talks: when its class lists the spell; else
     /// the hero).
     LearnSpell { spell: String },
-    /// Damages every character within `radius` tiles of the player (spell effects).
+    /// Damages every hostile character within `radius` tiles of the player (spell effects); the player, the party and
+    /// peaceful characters are never hurt.
     DamageAround {
         damage: i32,
         radius: f32,
@@ -726,8 +727,8 @@ pub enum Action {
     Fly { sprite: FxSprite, x: f32, y: f32, speed: f32, function: String },
     /// Plays an animated sprite once, centered on tile point (`x`, `y`) (explosions, sparkles).
     Effect { sprite: FxSprite, x: f32, y: f32 },
-    /// Damages every character within `radius` tiles of tile point (`x`, `y`) (scaled by the
-    /// player's spell damage skills).
+    /// Damages every hostile character within `radius` tiles of tile point (`x`, `y`); the player, the party and peaceful
+    /// characters are never hurt.
     DamageArea {
         x: f32,
         y: f32,
@@ -766,7 +767,8 @@ pub enum Action {
     Cutscene { function: String },
     /// Ends a cut-scene (queued after its actions by `Cutscene`).
     EndCutscene,
-    /// Walks a character (or the player) to the middle of tile (`x`, `y`); blocks until it arrives.
+    /// Walks a character (or the player) to the middle of tile (`x`, `y`) in a straight line, through walls and whatever else
+    /// stands in the way (one *Walk to tile* for each corner goes round); blocks until it arrives.
     WalkTo { target: TargetName, x: i32, y: i32 },
     /// Walks a character (or the player) up to another one (`to`), stopping a tile before it;
     /// then both face each other. Blocks until it arrives.

@@ -69,7 +69,8 @@ written), and then, when they apply:
 - `status` prints the lines above.
 - `shot PATH` a picture of the whole window.
 - `windowshot K PATH` a torn-off window through ImageMagick `import` (eframe takes no picture of
-  immediate viewports; with `RUSTPG_OFFSCREEN` the part of the picture it is drawn in).
+  immediate viewports; with `RUSTPG_OFFSCREEN` the part of the picture it is drawn in). Failed when
+  the X server has no window of that title within 5 seconds (`wait` a moment after `tearoff`).
 - `mapshot X Y W H PATH [ZOOM]` a picture of tiles as agents get it.
 - `size W H` the window's size (in points with a saved size other than 100 %).
 - `quit` ends at once, never asks.

@@ -411,7 +411,12 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   in a fight a move route's waits, jumps and clips take the rounds' time as its steps do; what a new game, a load and a map
   change clear is one table (`Documentation/architecture.md`) with its faults mended (a load in a fight, areas and windows left open);
   furniture facing up after a script's `place()`; every place that lets hours pass runs down what lasts (`Game::pass_hours`);
-  `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45.
+  `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45;
+  a quest's marker hangs over its target (`runtime/markers.rs`); a spell's rounds are counted on its caster's turns
+  (`spells_run`: Shield ends as the next turn begins, a minute is ten rounds, *until the end of your next turn* through that
+  turn); a moment's incapacity, passing out from a poison and a ritual end a concentration; what is dropped lands in front, or
+  on a free tile beside; `duplicate_def` and `delete_def` mark the project changed; the texts of `damage_around`,
+  `damage_area` and `walk_to`; the editor script's `windowshot` gives up after five seconds instead of waiting for ever.
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a
@@ -470,9 +475,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   *The first ten of the coverage map's twenty tests are written (2026-12-25;* `Documentation/dev/test-coverage.md` *names
   them).* Nothing used, before and after: script functions 120 and 0 of 312, `status` fields 68 and 0 of 220, actions 37
   and 0 of 120, conditions 13 (still) of 31, triggers 4 and 3 of 21; files of 200 and more lines nothing names 10 and 3.
-  Two tests are ignored, each for a fault they found: the quest marker of a step's target hangs beside it
-  (`runtime/markers.rs`), a spell of one round, such as Shield, holds a round too long (`runtime/turns/casting.rs`,
-  `spell_secs`).
+  The two faults they found are mended (*Weak spots*, 2026-12-25): the quest marker beside its target, the spell of a round
+  that held a round too long.
 
 ## 0.46.0 — More beautiful
 

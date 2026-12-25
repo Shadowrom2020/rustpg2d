@@ -76,11 +76,11 @@ impl Game {
                     } else {
                         ts
                     };
-                    e.body.pos - vec2(0.0, h + ts * 0.25)
+                    (e.body.pos, h + ts * 0.25)
                 });
-                let zone = || m.zones.iter().find(|z| z.name == name).map(|z| z.pixel_rect(ts).center());
-                if let Some(pos) = entity.or_else(zone) {
-                    out.push(Marker { quest: id.clone(), title, pos, lift: 0.0, via: None });
+                let zone = || m.zones.iter().find(|z| z.name == name).map(|z| (z.pixel_rect(ts).center(), 0.0));
+                if let Some((pos, lift)) = entity.or_else(zone) {
+                    out.push(Marker { quest: id.clone(), title, pos, lift, via: None });
                 }
             } else {
                 // Elsewhere: the nearest exit leading to its map, else to the first map on the

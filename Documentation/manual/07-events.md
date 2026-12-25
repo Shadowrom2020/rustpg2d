@@ -258,7 +258,7 @@ across map changes and in save games.
 - **Set time of day**, **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
 
 **Cut-scenes and effects**
-- **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile**, **Walk up to character**, **Place at tile**, **Dim the
+- **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile** (in a straight line, through walls and whatever else stands in the way: one for each corner goes round), **Walk up to character** (the same), **Place at tile**, **Dim the
   scene**, **Show / hide UI**, **Wait**.
 - **Move route**: a character (or the player) walks a list of steps, added with one button each:
   *Move* (tiles in a direction), *Toward player* / *Away from player* (tiles), *Turn*, *Face

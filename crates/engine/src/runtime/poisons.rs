@@ -181,6 +181,8 @@ impl Game {
         // The hero passing out outside a fight sleeps it off: the hours go by at once.
         let out = given.iter().filter(|c| c.condition == Some(Condition::Unconscious)).map(|c| c.seconds).fold(0.0, f32::max);
         if target == Who::HERO && self.fight.is_none() && out > 0.0 && !given.is_empty() {
+            // (Unconscious for those hours, though the condition itself is never on the hero: concentration is broken.)
+            self.end_concentration(target);
             self.pass_hours(out / 3600.0);
             let hours = (out / 3600.0).round().max(1.0) as i64;
             self.ui.toast(crate::lang::tr_ui("You pass out and wake {} hours later.").replacen("{}", &hours.to_string(), 1));

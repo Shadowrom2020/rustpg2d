@@ -5976,7 +5976,14 @@
                 name: "Steady Aim",
                 level: 3,
                 text: "As a Bonus Action you give yourself Advantage on your next attack roll this turn if you haven\'t moved; your Speed is 0 until the end of the turn.",
-                text_only: true,
+                effects: [
+                    Act(
+                        id: "steady-aim",
+                        name: "Steady Aim",
+                        cost: Bonus,
+                        effect: SteadyAim,
+                    ),
+                ],
             ),
             (
                 id: "cunning-strike",
@@ -6078,14 +6085,25 @@
                 name: "Fast Hands",
                 level: 3,
                 text: "As a Bonus Action you can make a Dexterity (Sleight of Hand) check, use Thieves\' Tools to disarm a trap or open a lock, or take the Utilize action.",
-                text_only: true,
+                effects: [
+                    Act(
+                        id: "fast-hands-tools",
+                        name: "Fast Hands: Thieves\' Tools",
+                        cost: Bonus,
+                        effect: Tools,
+                    ),
+                    BonusUtilize,
+                ],
             ),
             (
                 id: "second-story-work",
                 name: "Second-Story Work",
                 level: 3,
                 text: "You gain a Climb Speed equal to your Speed, and you can use Dexterity instead of Strength to determine your jump distance.",
-                text_only: true,
+                effects: [
+                    ClimbSpeed,
+                    JumpByDexterity,
+                ],
             ),
             (
                 id: "supreme-sneak",

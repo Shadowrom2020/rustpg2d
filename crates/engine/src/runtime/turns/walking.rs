@@ -90,7 +90,7 @@ impl Game {
         // Long jumps over pits and ledges' edges (walkers of one tile): STR feet after a run-up
         // of 10 ft straight at the gap this turn, half from standing; each foot jumped costs one.
         // (A chasm too: jumped as a gap, never walked into.)
-        let jumper = (!fly && n == 1).then(|| (self.who_strength(who), self.who_jump_times(who), c.turn.moved));
+        let jumper = (!fly && n == 1).then(|| (self.who_jump_score(who), self.who_jump_times(who), c.turn.moved));
         let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP) || self.chasm_at(t).is_some();
         let kept_in = self.area_keeps_out(start, who);
         out.insert(start, (0, start));

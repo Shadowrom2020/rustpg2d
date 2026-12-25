@@ -89,7 +89,8 @@ impl Game {
         if let Some(b) = self.member_form_block(who) {
             return Some(b);
         }
-        if let Some(uid) = who.npc() {
+        // (Polymorphed, it is the beast, whatever its class.)
+        if let Some(uid) = who.npc().filter(|_| !self.in_spell_shape(who)) {
             if let Some(b) = self.member_block(uid) {
                 return Some(b);
             }
@@ -164,13 +165,19 @@ impl Game {
         }
     }
 
-    /// Strength score of a fighter: the hero's (or its beast shape's), a stat block's.
-    pub(in crate::runtime) fn who_strength(&self, who: Who) -> i32 {
-        match (who, self.who_block(who)) {
-            (Who::HERO, None) => self.world.person.abilities.score(crate::srd::Ability::Str),
-            (_, Some(b)) => b.abilities.score(crate::srd::Ability::Str),
-            _ => 10,
-        }
+    /// The score `who`'s jump distance goes by: its Strength, or its Dexterity when that is higher and a feature lets it
+    /// (Second-Story Work, SRD 5.2.1).
+    pub(in crate::runtime) fn who_jump_score(&self, who: Who) -> i32 {
+        let scores = self.who_abilities(who);
+        let by_dex = self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::JumpByDexterity).then_some(())).is_some();
+        scores.score(Ability::Str).max(if by_dex { scores.score(Ability::Dex) } else { 0 })
+    }
+
+    /// Whether `who` climbs without a check: a stat block's climbing speed, a feature's (Second-Story Work), Spider Climb.
+    pub(in crate::runtime) fn who_climbs(&self, who: Who) -> bool {
+        self.who_block(who).is_some_and(|b| b.speeds.climb > 0)
+            || self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::ClimbSpeed).then_some(())).is_some()
+            || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::SpiderClimb))
     }
 
     /// How many times farther a fighter jumps (the *Jump* spell: three).

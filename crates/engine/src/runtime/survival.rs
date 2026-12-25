@@ -87,7 +87,7 @@ impl Game {
                 let e = &self.loaded.entities[i];
                 let (carried, capacity, _) = self.member_load(i);
                 let items = self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).map(|s| (s.item.clone(), s.count)).collect();
-                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity }
+                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity, features: self.who_features(Who::of(e.uid)) }
             })
             .collect()
     }

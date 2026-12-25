@@ -476,6 +476,13 @@ pub enum FeatureEffect {
     /// While it is held or worn, its bearer and the bearer's allies within `feet` have advantage on Initiative
     /// rolls (Weapon of Warning's 30 ft).
     Warning { feet: u32 },
+    /// In a fight, using an item that takes the action (Utilize), or casting from a magic item (a wand, a staff), takes the
+    /// bonus action while it is free (Fast Hands).
+    BonusUtilize,
+    /// A climbing speed equal to its speed: no check to climb a wall or out of a chasm (Second-Story Work).
+    ClimbSpeed,
+    /// Jumps as far as its Dexterity score carries it when that is higher than its Strength (Second-Story Work).
+    JumpByDexterity,
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.
@@ -669,6 +676,12 @@ pub enum ActEffect {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         damage_type: Option<crate::srd::DamageType>,
     },
+    /// Advantage on the user's next attack roll of the turn; only when it hasn't moved this turn, and its speed is 0 until
+    /// the turn ends (Steady Aim).
+    SteadyAim,
+    /// Picks a lock, or disarms a trap that was found, within 5 feet with thieves' tools: the check of one outside a fight
+    /// (Fast Hands).
+    Tools,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -698,6 +711,7 @@ impl ActEffect {
             ActEffect::Spell { .. } => ActTarget::Foe { tiles: 24 },
             ActEffect::Power { feet, heal: true, .. } => ActTarget::Ally { tiles: (*feet / 5).max(1) as i32, myself: true },
             ActEffect::Power { feet, .. } => ActTarget::Foe { tiles: (*feet / 5).max(1) as i32 },
+            ActEffect::Tools => ActTarget::Tile { tiles: 1 },
             _ => ActTarget::Myself,
         }
     }

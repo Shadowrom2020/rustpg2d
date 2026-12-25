@@ -76,11 +76,21 @@ impl Game {
         self.who_traits(who)?.rider(f)
     }
 
+    /// Whether Steady Aim gives `who`'s next attack roll of this turn, its own, advantage.
+    pub(super) fn steady(&self, who: Who) -> bool {
+        self.fight.as_ref().is_some_and(|c| c.turn.steady && c.current().who == who)
+    }
+
+    /// Whether `who` can pay for using an item, or for a magic item's spell, with its bonus action now (Fast Hands).
+    pub(in crate::runtime) fn utilizes_with_bonus(&self, who: Who) -> bool {
+        self.fight.as_ref().is_some_and(|c| !c.turn.bonus && c.current().who == who) && self.who_rider(who, |e| (*e == FeatureEffect::BonusUtilize).then_some(())).is_some()
+    }
+
     pub(super) fn fx(&self, who: Who) -> ClassFx {
         self.fight.as_ref().and_then(|c| c.fighter(who)).map_or(Default::default(), |f| f.fx.clone())
     }
 
-    fn fx_mut(&mut self, who: Who) -> Option<&mut ClassFx> {
+    pub(in crate::runtime) fn fx_mut(&mut self, who: Who) -> Option<&mut ClassFx> {
         self.fight.as_mut()?.fighter_mut(who).map(|f| &mut f.fx)
     }
 
@@ -88,10 +98,17 @@ impl Game {
     /// until used up or a long rest, also outside fights and across maps, 0.44), any other
     /// character's are its fighter's.
     pub(in crate::runtime) fn temp_hp_of(&self, who: Who) -> i32 {
+        // (In a spell's shape, Polymorph: those the shape lives on.)
+        if let Some(n) = self.loaded.entities.who(who).and_then(|e| e.shape.as_ref()?.temp) {
+            return n;
+        }
         self.sheet(who).map_or_else(|| self.fx(who).temp_hp, |s| s.temp_hp)
     }
 
     fn temp_hp_mut(&mut self, who: Who) -> Option<&mut i32> {
+        if self.loaded.entities.who(who).and_then(|e| e.shape.as_ref()?.temp).is_some() {
+            return self.loaded.entities.who_mut(who).and_then(|e| e.shape.as_mut()?.temp.as_mut());
+        }
         if self.sheet(who).is_some() {
             return self.sheet_mut(who).map(|s| &mut s.temp_hp);
         }
@@ -105,7 +122,8 @@ impl Game {
         }
     }
 
-    /// Damage `n` on `who`: its temporary hit points are lost first. Returns what is left.
+    /// Damage `n` on `who`: its temporary hit points are lost first (a spell's shape ends with them,
+    /// SRD 5.2.1, *Polymorph*). Returns what is left.
     pub(in crate::runtime) fn soak_temp_hp(&mut self, who: Who, n: i32) -> i32 {
         if n <= 0 {
             return n;
@@ -113,6 +131,9 @@ impl Game {
         let Some(temp) = self.temp_hp_mut(who) else { return n };
         let soak = (*temp).clamp(0, n);
         *temp -= soak;
+        if *temp <= 0 {
+            self.end_spell_shape(who);
+        }
         n - soak
     }
 
@@ -205,7 +226,7 @@ impl Game {
     }
 
     /// `class_fx=` for status: what class features keep going in the fight, `who:rage5`,
-    /// `:frenzy`, `:reckless`, `:insp6`, `:sacred2`, `:temp7`.
+    /// `:frenzy`, `:reckless`, `:insp6`, `:sacred2`, `:steady`, `:temp7`.
     pub(in crate::runtime) fn class_fx_status(&self) -> Vec<String> {
         let Some(c) = &self.fight else { return Vec::new() };
         c.order
@@ -228,6 +249,9 @@ impl Game {
                 }
                 if x.weapon_buff.1 > 0 {
                     s += &format!(":sacred{}", x.weapon_buff.1);
+                }
+                if self.steady(f.who) {
+                    s += ":steady";
                 }
                 let temp = self.temp_hp_of(f.who);
                 if temp > 0 {
@@ -272,6 +296,9 @@ impl Game {
             ActEffect::ExtraAction if c.once.contains(&(who, "surge")) => Err("Once a turn"),
             // (Another action only helps once the first is spent.)
             ActEffect::ExtraAction if !t.action => Err("Use your action first"),
+            // (Standing up spends movement, but goes nowhere.)
+            ActEffect::SteadyAim if t.moved > t.stood => Err("Only before moving"),
+            ActEffect::Tools => self.tools_ready(who),
             _ => Ok(()),
         }
     }
@@ -294,7 +321,8 @@ impl Game {
         let target = match self.act_target(&a) {
             ActTarget::Myself => me.who,
             ActTarget::Tile { tiles } => {
-                let t = tile.unwrap_or_else(|| self.who_tile(target));
+                let tools = (a.effect == ActEffect::Tools).then(|| self.tools_tile(me.who)).flatten();
+                let t = tile.or(tools).unwrap_or_else(|| self.who_tile(target));
                 let here = self.who_tile(me.who);
                 if t == here {
                     return Err("Choose a tile");
@@ -385,6 +413,19 @@ impl Game {
                 c.turn.attacks_left = multi;
                 self.fight_log(format!("{name}: {act_name}"));
             }
+            ActEffect::SteadyAim => {
+                let t = &mut self.fight.as_mut().ok_or("No fight")?.turn;
+                (t.steady, t.rooted, t.speed) = (true, true, 0);
+                self.fight_log(format!("{name}: {act_name}"));
+            }
+            ActEffect::Tools => {
+                let (job, _) = tile.and_then(|t| self.tools_jobs(me.who).into_iter().find(|j| j.1.contains(&t))).ok_or("No lock or trap in reach")?;
+                self.fight_log(format!("{name}: {act_name}"));
+                // (Paid first: a trap it sets off can end its turn.)
+                self.pay_class_act(me.who, id);
+                self.use_tools(me.who, job);
+                return Ok(());
+            }
             ActEffect::Rage => {
                 if let Some(fx) = self.fx_mut(me.who) {
                     (fx.rage, fx.rage_kept, fx.frenzied) = (RAGE_ROUNDS, false, false);
@@ -418,7 +459,7 @@ impl Game {
                 match act {
                     "dash" => {
                         let speed = self.who_speed_now(me.who);
-                        self.fight.as_mut().ok_or("No fight")?.turn.speed += speed;
+                        self.fight.as_mut().ok_or("No fight")?.turn.dash(speed);
                     }
                     "disengage" => self.fight.as_mut().ok_or("No fight")?.turn.disengaged = true,
                     "dodge" => {
@@ -1309,7 +1350,7 @@ impl Game {
     // -------------------------------------------------------------------------------- AI
 
     /// A party member's class actions on its AI turn: Rage when foes are near, a heal below half
-    /// its hit points, Action Surge when its attacks are spent and a foe is in reach, Martial Arts'
+    /// its hit points, Steady Aim when it attacks from where it stands, Action Surge when its attacks are spent and a foe is in reach, Martial Arts'
     /// and Flurry of Blows' strikes after attacking. True when it did one (the AI's step is over).
     pub(super) fn ai_class_step(&mut self, who: Who, side: Side) -> bool {
         let acts = self.class_acts(who);
@@ -1332,6 +1373,7 @@ impl Game {
                 ActEffect::Rage if near(self, 6).is_some() => Some(who),
                 ActEffect::Heal { .. } if hp * 2 < max => Some(who),
                 ActEffect::HealPool if hp * 2 < max => Some(who),
+                ActEffect::SteadyAim if self.ai_aims(who, &foes) => Some(who),
                 ActEffect::ExtraAction if turn.action && turn.attacks_left == 0 && near(self, 1).is_some() => Some(who),
                 // (Bonus strikes once the Attack action's attacks are made; no Frenzy: its exhaustion.)
                 ActEffect::UnarmedStrikes { .. } if turn.attacked && turn.attacks_left == 0 => near(self, 1),
@@ -1344,6 +1386,23 @@ impl Game {
             }
         }
         false
+    }
+}
+
+impl Game {
+    /// Whether the AI's Steady Aim costs `who` nothing: its attack is still to come and it would make it from where it
+    /// stands (a throw it may leave for a blow, a shooter with a foe beside it steps away, two weapons want the bonus action).
+    fn ai_aims(&self, who: Who, foes: &[Who]) -> bool {
+        let Some(t) = self.fight.as_ref().map(|c| &c.turn) else { return false };
+        if t.action || t.attacks_left == 0 || t.ai_walked || t.hopped || !self.offhand_specs(who).is_empty() {
+            return false;
+        }
+        let specs = self.attack_specs(who);
+        let pressed = foes.iter().any(|f| self.who_dist(who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
+        if pressed && specs.iter().all(|s| s.ranged) {
+            return false;
+        }
+        foes.iter().any(|f| specs.iter().any(|s| !s.thrown && self.can_attack(who, *f, s).is_ok()))
     }
 }
 

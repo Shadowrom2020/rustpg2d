@@ -502,7 +502,7 @@ impl Game {
             }
         }
         let name = self.who_name(who);
-        let free = self.who_flies(who) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
+        let free = self.who_flies(who) || self.who_climbs(who);
         let dc = climb_dc(feet);
         // (A comrade above with a rope: the check with advantage, 0.44.)
         let rope = if free { None } else { self.rope_above(who) };
@@ -628,7 +628,7 @@ impl Game {
             self.chasms.offered = Some((c.round, c.current));
         }
         // (As `climb_out`: a flier, a creature with a climbing speed and Spider Climb need no check.)
-        let free = self.who_flies(who) || self.who_block(who).is_some_and(|b| b.speeds.climb > 0) || conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::SpiderClimb));
+        let free = self.who_flies(who) || self.who_climbs(who);
         let dc = if free { 0 } else { climb_dc(self.chasm_below(self.who_tile(who)).map_or(0, |c| c.feet())) };
         let rope = !free && self.rope_above(who).is_some();
         self.open_chasm_menu(Offer::Climb { dc, rope });

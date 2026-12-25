@@ -10,6 +10,10 @@ impl ActionHost for Game {
     fn execute(&mut self, action: &Action, ctx: &ActionCtx) -> Step {
         // (A message of the action says whose event it is.)
         let _about = crate::say::about(ctx.owner.map(|uid| self.loaded.entities.iter().find(|e| e.uid == uid).map_or((uid, String::new()), RtEntity::said_as)));
+        if self.on_title() && !action.plays_on_title() {
+            crate::say!(Events, "{}: the title screen can't play this action; skipped", action.label());
+            return Step::Continue;
+        }
         let ts = self.ts();
         self.world.speaking.name = self.answerer(ctx);
         self.world.speaking.sex = ctx.member().and_then(|uid| self.member_sex(uid));
@@ -801,6 +805,10 @@ impl ActionHost for Game {
 
     fn member_condition(&mut self, member: u32, cond: &crate::events::Cond) -> Option<bool> {
         self.member_cond(member, cond)
+    }
+
+    fn hero_has_feature(&mut self, feature: &str) -> bool {
+        self.who_features(who::Who::HERO).iter().any(|f| f == feature)
     }
 
     fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {

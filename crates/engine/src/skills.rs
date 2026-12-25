@@ -384,7 +384,8 @@ pub enum SpellPart {
     /// The target takes a beast's shape for the spell's duration (Polymorph): one of the project's
     /// characters whose stat block is a beast, of a challenge rating up to `max_cr` (`""` = the
     /// target's level or challenge rating). The hero casting it on themselves chooses the beast
-    /// among the ones they know; a foe becomes the weakest, an ally the strongest.
+    /// among the ones they know; a foe becomes the weakest, an ally the strongest. It keeps its hit points and gets as many
+    /// temporary ones as the beast has hit points; the shape ends when they are gone (SRD 5.2.1).
     Shape {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         max_cr: String,

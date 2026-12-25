@@ -113,6 +113,17 @@ fn prepared_spells_follow_the_class_table() {
     let status = game.status();
     assert_eq!(said(&status, "swaps="), "swaps=98", "{status}");
     assert!(prepared(&status).iter().any(|s| s == other) && !prepared(&status).contains(&chosen), "{status}");
+    // A script fills the list as the hero may: no spell past the count, the always prepared ones not counted.
+    let scripted = |g: &mut Game, spell: &str| {
+        g.console_command(&format!(r#"set_var("t_done", if prepare_spell("{spell}") {{ 1 }} else {{ 0 }})"#));
+        frames(g, 2);
+        g.world.var("t_done") == 1
+    };
+    assert!(!scripted(&mut game, &chosen), "the list is full");
+    assert_eq!(game.prepare_command("unprepare", other), "ok");
+    assert!(scripted(&mut game, &chosen) && prepared(&game.status()).contains(&chosen), "one place is free: {}", game.status());
+    assert_eq!(game.prepare_command("unprepare", &chosen), "ok");
+    assert_eq!(game.prepare_command("prepare", other), "ok");
 
     // No changes left: taking one off waits for a long rest, which gives them all back.
     game.world.hero.prepare_swaps = 0;
@@ -123,7 +134,14 @@ fn prepared_spells_follow_the_class_table() {
     game.world.hero.spent.insert("channel-divinity".into(), 2);
     frames(&mut game, 2);
     assert!(game.status().contains("player:channel-divinity:0/2"), "{}", game.status());
+    // (The hour passes for what lasts too: a spell of a minute and its concentration are over, two hours are one.)
+    game.console_command(r#"cast_spell("bless", "player", true); apply_condition("player", "poisoned", 7200)"#);
+    assert!(until(&mut game, 100, |g| said(&g.status(), "concentration=") != "concentration=-"), "{}", game.status());
+    let left = |g: &Game| g.world.hero.effects.iter().filter_map(|a| a.remaining).fold(0.0, f32::max);
+    assert!(left(&game) > 7000.0 && game.world.hero.effects.iter().any(|a| a.buff.is_some()), "{:?}", game.world.hero.effects);
     short_rest(&mut game);
+    assert_eq!(said(&game.status(), "concentration="), "concentration=-", "{}", game.status());
+    assert!((3000.0..3600.0).contains(&left(&game)) && game.world.hero.effects.iter().all(|a| a.buff.is_none()), "{:?}", game.world.hero.effects);
     assert!(game.status().contains("player:channel-divinity:1/2"), "{}", game.status());
     short_rest(&mut game);
     assert!(game.status().contains("player:channel-divinity:2/2"), "{}", game.status());
@@ -173,10 +191,25 @@ fn features_the_game_does_not_play_out_say_so() {
         let text = game.sheet_feature_text(played).unwrap_or_else(|| panic!("{played} on the sheet: {:?}", game.sheet_feature_names()));
         assert!(!text.contains(NOTE), "{text}");
     }
-    // Level 3's window names Steady Aim and the Thief's features, but not the ones the game plays.
+    // Level 3's window has nothing to say: Steady Aim and the Thief's features are played out (0.45); level 17's names what isn't.
     assert_eq!(game.levelup_story_line(), None, "no window is open");
     game.console_command("xp 900");
     assert!(until(&mut game, 60, |g| said(&g.status(), "levelup=").ends_with("(open)")), "{}", game.status());
-    let line = game.levelup_story_line().expect("the level-up window's line");
-    assert_eq!(line, "Not played out by the game, for the story only: Steady Aim, Fast Hands, Second-Story Work");
+    assert_eq!(game.levelup_story_line(), None);
+    close_levelups(&mut game);
+    for played in ["Steady Aim", "Fast Hands", "Second-Story Work"] {
+        assert!(!game.sheet_feature_text(played).unwrap_or_else(|| panic!("{played} on the sheet")).contains(NOTE), "{played}");
+    }
+    // Level 5's: Cunning Strike.
+    game.console_command("xp 5600");
+    let mut lines = Vec::new();
+    for _ in 0..200 {
+        lines.extend(game.levelup_story_line());
+        if said(&game.status(), "levelup=") == "-" && !lines.is_empty() {
+            break;
+        }
+        game.levelup_command("");
+        frames(&mut game, 3);
+    }
+    assert!(lines.iter().any(|l| l == "Not played out by the game, for the story only: Cunning Strike"), "{lines:?}");
 }

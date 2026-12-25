@@ -40,7 +40,9 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         Some(s) => s.classes.iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>(),
         None => c.world.class_levels().into_iter().map(|(h, _)| Dynamic::from(h.class.clone())).collect::<Array>(),
     }));
-    engine.register_fn("has_feature", with!(ctx, |c, id: &str| c.player.features.iter().any(|f| f == id)));
+    engine.register_fn("has_feature", with!(ctx, |c, id: &str| c.speaker.as_ref().map_or(&c.player.features, |s| &s.features).iter().any(|f| f == id)));
+    // (One of the party by name: the hero ("player") or a member, the target last.)
+    engine.register_fn("has_feature", with!(ctx, |c, id: &str, t: &str| if t == "player" { Some(&c.player.features) } else { c.member(t).map(|m| &m.features) }.is_some_and(|fs| fs.iter().any(|f| f == id))));
     // Feats (`feats.rs`): taken at level-ups, in the creator, or given.
     engine.register_fn("give_feat", with!(ctx, |c, id: &str| c.actions.push(Action::GiveFeat { feat: id.into() })));
     engine.register_fn("has_feat", with!(ctx, |c, id: &str| c.speaker.as_ref().map_or_else(|| c.world.has_feat(id), |s| s.feats.iter().any(|f| f == id))));

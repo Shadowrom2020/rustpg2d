@@ -95,6 +95,7 @@ mod plugin_keys;
 mod respawn;
 mod round_buildings;
 mod roadside;
+mod rogue;
 mod said;
 mod save_round_trip;
 mod save_while_loading;

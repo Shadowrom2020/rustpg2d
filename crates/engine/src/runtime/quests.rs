@@ -161,14 +161,14 @@ impl Game {
 
     /// A Conditions step's conditions, read for the whole party (0.44): what one of the party carries, knows or can
     /// (*Has item*: the hero's and every member's here counted together; *Skill*, *Knows spell*, *Level*, *Class*,
-    /// *Attuned*, *Passive check*, *Has feat*: the hero or any member here) holds when the party has it; the rest (flags,
+    /// *Attuned*, *Passive check*, *Has feat*, *Has feature*: the hero or any member here) holds when the party has it; the rest (flags,
     /// variables, quests, the purse, the time, a script, and what describes the hero as a person: hit points, conditions,
     /// race, sex, alignment, god, contagions) is read as any event's conditions read it.
     pub(super) fn party_conditions_met(&mut self, conds: &[crate::events::Condition], ctx: &ActionCtx) -> bool {
         use crate::events::Cond;
         let members: Vec<crate::events::speaker::Speaker> = self.members_here().into_iter().filter_map(|(i, _)| self.speaker_of(self.loaded.entities[i].uid)).collect();
         conds.iter().all(|c| {
-            let party = matches!(c.cond, Cond::HasItem { .. } | Cond::Skill { .. } | Cond::KnowsSpell { .. } | Cond::Level { .. } | Cond::Class { .. } | Cond::Attuned { .. } | Cond::Passive { .. } | Cond::HasFeat { .. });
+            let party = matches!(c.cond, Cond::HasItem { .. } | Cond::Skill { .. } | Cond::KnowsSpell { .. } | Cond::Level { .. } | Cond::Class { .. } | Cond::Attuned { .. } | Cond::Passive { .. } | Cond::HasFeat { .. } | Cond::HasFeature { .. });
             if members.is_empty() || !party {
                 return conditions_met(self, std::slice::from_ref(c), ctx);
             }

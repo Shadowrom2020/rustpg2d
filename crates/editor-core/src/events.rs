@@ -386,6 +386,7 @@ pub fn condition_summary(c: &Value, names: Names) -> String {
         "KnockedOut" => format!("{} was knocked out", f.text("name")),
         "HasDisease" if f.text("disease").is_empty() => "the hero has a magical contagion".into(),
         "HasFeat" => format!("the speaker has the feat {}", f.def(RefKind::Feat, "feat")),
+        "HasFeature" => return said(format!("the speaker has the feature {}", quote(f.text("feature"), 40)), format!("the speaker lacks the feature {}", quote(f.text("feature"), 40))),
         "Alignment" => {
             let (law, morality) = alignment_test(data);
             let test = rustpg_engine::alignment::test_text(&law, &morality);

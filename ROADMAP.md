@@ -402,20 +402,20 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   typing a save's name replaces the one offered, a packed game's window title,
   the saves of play-tests kept outside the `.rpgproject` file (the maintainer's decision: a folder of the project's own in the user's data place, `playsaves.rs`), the title screen's events after a *Wait*, the
   manual on a member's temporary hit points, the ids on the character workshop's figure cards, the scroll hint of an item's
-  description that lay on the scroll bar. Left as it is (the maintainer, 2026-12-24): the editor's map view draws with
+  description that lay on the scroll bar. The maintainer's choices of 2026-12-24, mended the same day: *Warding Bond* ends as
+  the SRD 5.2.1 says, *Polymorph* gives temporary hit points, the rogue's *Steady Aim*, *Fast Hands* and *Second-Story Work*
+  are played out (and events ask for a feature: *Has feature*, `has_feature`), what the title screen can't play is skipped
+  with a message and listed in the manual, an hour's rest runs conditions and spells down, a script's `prepare_spell` doesn't
+  count the always prepared spells. Left as it is (the maintainer, 2026-12-24): the editor's map view draws with
   the device's default graphics options, so a map looks the same for every creator. Open, found since (the grouping is a
   proposal):
 
-  *Plainly faults (to be fixed):*
-  - A fall outside a fight hurts only the hero (Reverse Gravity with party members).
-  - Poison damage outside fights ignores a party member's resistances from buffs (`poison_damage`).
+  *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a
+  member's resistances once.
 
   *Choices for the maintainer:*
-  - Warding Bond stays when its caster is at 0 hit points or more than 60 ft away (the damage is no longer shared at 0).
-  - Polymorph uses the beast's hit points where the SRD 5.2.1 gives temporary hit points.
   - A scene's second line waits for the walk to end (seen; not checked again).
   - In a fight a move route's waits and jumps run on real time (its steps and a patrol's pauses on the rounds' time).
-  - The rogue shows three features of level 3 as "not played out" (Steady Aim, Fast Hands, Second-Story Work).
 
 - [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
 

@@ -452,8 +452,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **So far (2026-12-24).** Of the review's findings A1 to A24 are done (A5, A6 and A23 with the
   save's new layout were the one format break);
-  the screens have one order and four rules (A11). Open: A25
-  and A26. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
+  the screens have one order and four rules (A11). A26 is closed by measurement
+  (2026-12-25: a one-line change to the engine builds the workspace in 17 s, a split would save under a third at best: one crate stays). Open: A25. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
   `project_files_are_written_whole` with any test module, `Workspace::new_def` marks the project changed itself, `food_tests`
   stands with what it tests, `Models`' maps are private to `loading.rs` (A15), `plugins::install`, `install_from` and `remove`

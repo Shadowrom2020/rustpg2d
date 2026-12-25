@@ -140,12 +140,6 @@ fn until_the_start_of_your_next_turn_ends_before_that_turn() {
         my_turn(g);
         assert_eq!(g.turn_command(&format!("cast {spell} Gob")), "ok", "{spell}");
         frames(g, 6);
-        // (Sunbeam's casting begins the spell; the beam is its use on a later turn.)
-        if spell == "sunbeam" {
-            next_turn(g);
-            assert_eq!(g.turn_command("cast sunbeam Gob slot 0"), "ok");
-            frames(g, 6);
-        }
         assert!(npc_effects(g).contains(what), "{spell}: {}", npc_effects(g));
         next_turn(g);
         assert!(!npc_effects(g).contains(what), "{spell} is over as the caster's turn begins: {}", npc_effects(g));

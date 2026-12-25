@@ -37,7 +37,8 @@ built into the engine; the editor shows them as hover texts.
   Shield, Hellish Rebuke, Uncanny Dodge, Deflect Attacks and a monster's Parry are asked or taken by
   rule (Options › Gameplay › Reactions); Retaliation and Indomitable are taken as soon as they fit.
   *Stunning Strike* spends its Focus Point on the first melee hit of a turn, *Open Hand Technique*
-  always topples, a turned undead is frightened (and so runs), *Lay On Hands* heals all a creature
+  always topples, *Abjure Foes* takes the nearest foes and doesn't limit what they do in a
+  turn, a rage doesn't end when the barbarian is incapacitated, *Lay On Hands* heals all a creature
   lacks (as far as the pool goes), *Quivering Palm* lands at once. Multiclassing: see [below](#multiclassing). The SRD 5.2.1's 17 feats are definitions ([Gameplay ›
   Feats](09-gameplay.md#feats) says what of each is played). Heroes without a class (projects
   without classes) have a d10 hit die. In a fight spells are cast from the action bar
@@ -54,8 +55,8 @@ built into the engine; the editor shows them as hover texts.
   +3 at higher slots (+1), *Moonbeam*, *Cloudkill* and *Incendiary Cloud* moved on later turns, *Fear*'s
   dropped weapons and running away, *Befuddlement*'s ban on casting, *Harm*'s lower hit point maximum,
   *Regenerate*'s hit point a turn, *Prismatic Spray*'s seven rays (12d6 of one kind), *Contagion*'s three
-  successes or failures (a save each turn), *Power Word Stun*'s 150 hit points (any target is stunned),
-  the light a smite or a
+  successes or failures (a save each turn), *Heat Metal*'s object let go (nobody drops anything: the disadvantage
+  always comes, without the save), *Flaming Sphere*'s burn for who ends a turn beside it, *Starry Wisp*'s and the light a smite or a
   sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*, *Chromatic Orb*, *Sorcerous Burst*: the first of the
   list, fire for the last two), the pushes and the choice of a mode of the 36 spells added in part 10 (below), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
   are all story spells. A cantrip on a scroll is cast, not learned.

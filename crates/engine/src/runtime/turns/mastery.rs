@@ -122,6 +122,7 @@ impl Game {
             }
             Mastery::Topple if standing => {
                 let dc = 8 + spec.ability_mod + self.who_prof(who);
+                self.forces_save(who, target);
                 let saved = self.who_check(target, "con", dc, true).is_some_and(|r| r.success == Some(true));
                 let result = if saved {
                     crate::lang::tr_ui("saved").into_owned()

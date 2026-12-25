@@ -608,17 +608,23 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
   it ends; one round ends when its **Until** says: as the monster's next turn begins, when that turn is over, or on the
   target's next turn), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
+  for a grapple or restraint (the target's *Escape* action rolls against it), what comes **After** (below), and a **disease** (a
   magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
-  rounds and *until* when (as above), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*), **legendary actions** (an
+  rounds and *until* when (as above; 0 rounds = until it ends: the target stands up, escapes (**Escape DC**), makes a save
+  it repeats, or the fight is over), what comes **After** (since 0.45), **Concentration** (it ends with the creature's), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*), **legendary actions** (an
   attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's
   breath, a troll's regeneration, a wolf's Pack Tactics ([Gameplay › Monster abilities](09-gameplay.md#monster-abilities)).
+  **After** (a save action's, an attack's effect's, a class action's *Area save*) says what more the failed save does: *Also*
+  other conditions that come and go with the first, a *Buff* (a bane), *Ongoing* damage a turn; *Repeat* (the save again at the
+  end of each of its turns) or *Repeat hurt* (whenever it takes damage), a success ending it all; *Then*, the condition of a
+  second failure, and *Then repeats* when the saves go on after it; *Worse*, what failing by 5 or more adds, and for how many
+  rounds; *Hurt ends* (damage ends it) and *Lasts while* the one who did it is *Alive* or *Able* to act.
 - **Resistant to**, **Immune to**, **Vulnerable to**: damage types it takes half, no or double
   damage from (an assassin shrugs off half of the poison);
   **Can't get**: conditions it is immune to (a grimlock can't be blinded). Saving throws against

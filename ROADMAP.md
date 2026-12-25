@@ -420,6 +420,11 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   Mended (2026-12-25): what lasts a round says whether it ends at the start or the end of the turn of the one who did it, or of
   the one who has it (`LastsUntil`: spell parts, stat blocks, class effects), class features and monsters' actions count their
   rounds as spells do, *Intimidating Presence* and a rage last as the SRD 5.2.1 says, and `approach` says that it goes through walls.
+  Mended (2026-12-26): what a failed save does and what ends it (`Aftermath`: repeated and second saves, escapes, damage, the end
+  of the one who did it) for monsters and class features, a rage kept by a foe's save or a bonus action, the spells that act as
+  they are cast, the one-round effects of nine spells and *Stunning Strike*. Left (each needs a system of its own): a ghost's
+  possession, a kraken's swallowing, an aboleth's command over the charmed, webs and ropes that can be cut, whirlwinds that carry
+  their victims, an attack effect only on a target dropped to 0 hit points.
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a

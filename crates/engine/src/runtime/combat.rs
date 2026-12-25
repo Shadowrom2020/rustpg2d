@@ -652,6 +652,7 @@ impl Game {
         }
         // (Asleep from a poison: the hit wakes it.)
         self.wake_poisoned(Who::of(uid));
+        self.hurt_ends(Who::of(uid));
         // (A party member's temporary hit points go first, as the hero's, 0.44.)
         let taken = hit;
         let hit = self.soak_temp_hp(Who::of(uid), hit);

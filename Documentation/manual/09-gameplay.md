@@ -453,9 +453,11 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   rest; *Bardic Inspiration* after a long rest (a short one from *Font of Inspiration*):
   - barbarian: *Rage* (bonus action: resistance to bludgeoning, piercing and slashing damage, the
     rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes; it lasts
-    until the end of the next turn, and an attack in that turn keeps it for another), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    until the end of the next turn, and goes on for another when in that turn the barbarian attacks a foe, makes one roll a
+    saving throw (a shove, a grapple, *Topple*) or extends it with a bonus action: *Rage* used again, which spends none of its
+    uses; party members played by the AI do that by themselves), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
     reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
-    *Intimidating Presence* (bonus action, once a long rest: a creature within 30 ft is
+    *Intimidating Presence* (bonus action, once a long rest: every foe within 30 ft is
     frightened for a minute on a failed WIS save, which it repeats at the end of each of its turns);
   - fighter: *Second Wind* (bonus action: 1d10 + level hit points; 2 to 4 uses), *Action Surge*;
   - monk: *Martial Arts*' bonus strike, *Flurry of Blows* (1 Focus Point, two unarmed strikes),
@@ -470,11 +472,13 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     staff takes the bonus action while it is free, else the action (a scroll takes the action; picking pockets is no part of
     the game);
   - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
-    *Abjure Foes* (Channel Divinity), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
+    *Abjure Foes* (Channel Divinity: the nearest foes within 60 ft, as many as the Charisma modifier, at least one,
+    are frightened for a minute or until they take damage), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
   - ranger: *Favored Enemy* (Hunter's Mark without a slot, 2 to 6 times a long rest), *Tireless*
     (temporary hit points);
   - cleric: *Divine Spark* (Channel Divinity: 1d8 to 4d8 + WIS healing for an ally, or radiant
-    damage a CON save halves), *Turn Undead*, the Life domain's *Preserve Life*;
+    damage a CON save halves), *Turn Undead* (the undead within 30 ft are frightened and incapacitated for a minute
+    and walk away; it ends when one takes damage, or for all when the cleric is incapacitated or falls), the Life domain's *Preserve Life*;
   - druid: *Wild Shape* (bonus action, 2 to 4 uses: see *Shapes and summons*), the Land circle's
     *Land's Aid* (a use of Wild Shape: necrotic damage a CON save halves);
   - bard: *Bardic Inspiration* (an ally within 60 ft gets the die for an attack roll or save that
@@ -502,7 +506,8 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   level, back after a short rest.
 - **Riders and reactions** work by themselves: *Sneak Attack*, *Colossus Slayer*, *Divine Strike*
   and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
-  save or stunned until the monk's next turn begins), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
+  save or stunned until the monk's next turn begins; one that makes it has half its speed until then, and the next attack
+  against it advantage), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
   *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves a hit's damage), *Deflect
   Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
   Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
@@ -1176,10 +1181,15 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
     *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
     *Sunburst*, *Power Word Stun* and *Contagion* use it.
+  - **On a successful save** (since 0.45): what follows this part is for those who made the save (*Flesh to Stone*: can't
+    move for a round; *Ray of Enfeeblement*: disadvantage on the next attack). **Only** with *more than* so many hit points
+    is the same for the healthy (*Power Word Stun*: above 150 it only stops them for a round).
   - **Again on later turns** (*Again*): while the spell lasts, the caster uses it again without a
     slot, as an action or a bonus action (*Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*,
     *Heat Metal*, *Arcane Sword*, *Sunbeam*, *Vampiric Touch*, *Produce Flame*'s thrown flame): the
-    Cast window lists it as a row *again*.
+    Cast window lists it as a row *again*. With **At once** it acts in the turn it is cast too (*Sunbeam*'s first beam, *Call
+    Lightning*'s first bolt, *Heat Metal*'s first damage); without, casting only begins it (*Flame Blade*, *Dragon's Breath*,
+    *Produce Flame*).
   - **Drain**: the caster heals half the damage dealt (*Vampiric Touch*).
   - **After a melee hit**: a smite (*Divine Smite*, *Shining Smite*, which was *Branding Smite*) is cast
     as a bonus action right after the caster hits with a melee weapon: the Reaction window offers each
@@ -1190,6 +1200,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     the caster's next turn), **Exposed** (*Guiding Bolt*: the next attack against the target has
     advantage; *Shining Smite*: every attack against it while the spell lasts), **a die to damage
     rolls** (*Ray of Enfeeblement*: 1d8 less on the target's weapon damage).
+    Since 0.45: **a speed times a number** (0: it can't move), **disadvantage** on attacks, ability checks or saves, all of
+    them, those with one ability or only the next one (*Vicious Mockery*: the next attack; *Heat Metal*: attacks and checks
+    until the caster's next turn), **no opportunity attacks** (*Shocking Grasp*), **glowing** (*Faerie Fire*, *Starry Wisp*,
+    *Shining Smite*: neither invisible nor hidden by darkness).
   - **A choice when cast** (*Mode*, since 0.42): a spell with modes asks which after it is picked: the
     Cast window shows a window *Which way?* with a row a mode and what it does, the action bar's list
     the same (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
@@ -1344,7 +1358,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   *Ray of Frost*'s slowness, *Sunbeam*'s blindness, *Conjure Fey*'s fear) as the caster's next turn begins, *until the end of
   your next turn* (*Color Spray*, *Guiding Bolt*, *Chill Touch*, *Ray of Sickness*) when that turn is over. The same holds for
   class features (*Stunning Strike* ends as the monk's next turn begins, *Turn Undead*'s minute is ten of the cleric's turns)
-  and for what monsters do, where the text may name the target's own next turn instead (a ghoul's claw). It lasts its time
+  and for what monsters do, where the text may name the target's own next turn instead (a ghoul's claw). What a spell of an
+  instant leaves on the ground (*Ice Storm*'s hail: difficult terrain) lies until the end of the caster's next turn. It lasts its time
   also when the one who did it is dead. For creators: **Until** beside a part's rounds
   ([Database › Spells](05-database.md#spells-recipes-and-achievements)). Outside fights a round is six seconds.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
@@ -2034,7 +2049,12 @@ Special abilities*):
   foe and none of its own side: everyone in the area (a cone or line from it, a sphere at a point
   or around itself) rolls the saving throw against its DC, and takes the damage (half on a success
   when the action says so) and the condition, for as long as the SRD says (until the start or the end of the monster's next
-  turn, or the end of the target's: *Until*). *Recharge 5-6*: it is spent until a d6 at the start
+  turn, or the end of the target's: *Until*). What has no time lasts until it ends: a behir's coils or a giant spider's web
+  until the target escapes (the action *Escape* against its DC) or is out of reach, a harpy's song while she concentrates, an
+  aboleth's domination until a save made when hurt succeeds or the aboleth falls. Many make the target save again at the end
+  of each of its turns, and some have a second stage: a brass dragon's *Sleep Breath* incapacitates, then puts to sleep until
+  hurt, a silver dragon's *Paralyzing Breath* paralyzes, a gorgon's turns to stone; a homunculus's bite knocks out who fails
+  by 5 or more. After the fight all of it ends but being stone. *Recharge 5-6*: it is spent until a d6 at the start
   of the monster's turn shows 5 or 6 ("Fire Breath recharges (6)"); others have uses a day, and
   one without damage or recharge (Frightful Presence) once a fight.
 - **Legendary actions**: at the end of each other creature's turn a legendary monster takes one,

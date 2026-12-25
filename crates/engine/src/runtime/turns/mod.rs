@@ -322,6 +322,7 @@ impl Game {
             return;
         }
         // (The Sap and Slow it gave lapse.)
+        self.drop_unheld();
         self.mastery_turn_start(f.who);
         self.class_turn_start(f.who);
         // (A monster's recharge, legendary points, regeneration.)
@@ -385,10 +386,10 @@ impl Game {
         // A grapple ends when the grappler isn't next to its target any more.
         let grappled = conditions::has(self.who_conditions(me.who), Condition::Grappled);
         if grappled {
-            let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| g.grappling == Some(me.who) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= 1));
+            let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| g.grappling == Some(me.who) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= self.grapple_reach(g.who)));
             if !held {
                 if let Some(l) = self.who_conditions_mut(me.who) {
-                    conditions::remove(l, Condition::Grappled);
+                    conditions::end_grapple(l);
                 }
             }
         }
@@ -405,6 +406,10 @@ impl Game {
         if !act {
             let line = format!("{} {}", self.who_name(me.who), crate::lang::tr_ui("can't act"));
             self.fight_log(line);
+            // (Turned undead, one a harpy's song draws: incapacitated, it walks all the same.)
+            if speed > 0 {
+                self.compelled_turn(me.who);
+            }
             // (Incapacitated but able to move, a stunned one (SRD 5.2.1): a fighter the player plays may still walk;
             // no action, bonus action or reaction. The AI's stay where they are.)
             if speed > 0 && !me.ai {
@@ -502,6 +507,7 @@ impl Game {
             self.class_turn_end(ended);
             // (What it gave until the end of this turn.)
             self.rounds_run(ended, true);
+            self.areas_turn_over(ended);
             // (A Vex it gave lapses at the end of its next turn.)
             self.mastery_turn_end(ended);
         }

@@ -3,7 +3,7 @@
 //! `scripts/art/kit` builds. (Until 0.35 these were tests of the old editor: `library_ui.rs`,
 //! `library_update.rs`.)
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use rustpg_content::library::{self, kind_label, Bundle};
@@ -1428,6 +1428,33 @@ const MONSTERS_REMOVED: &[(&str, &str)] = &[
 /// own hit dice and challenge (a Tough made a little stronger). The example's characters are the library's (checked by
 /// `starter_library_has_every_example_asset`). No character of either has an id the SRD 5.2.1 renamed or removed, and
 /// nothing names one: definitions, the example's maps (placed characters, encounter zones, spawners) and scripts.
+/// A save action's condition without a time ("until it ends") has something that ends it, and those of the SRD's texts are
+/// what the text says: the breaths with a second stage, the coils and webs to escape from.
+#[test]
+fn a_monsters_condition_without_a_time_has_an_end() {
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, StatAction};
+    let b = starter();
+    let mut found: BTreeMap<String, StatAction> = BTreeMap::new();
+    for c in &b.db.characters {
+        for a in c.stats.iter().flat_map(|s| &s.actions) {
+            let ends = matches!(a.condition, None | Some(Prone | Petrified)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always;
+            assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, a.condition);
+            found.insert(format!("{} {}", c.id, a.name), a.clone());
+        }
+    }
+    let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    for (name, dc, also) in [("behir Constrict", 16, vec![Restrained]), ("constrictor-snake Constrict", 12, vec![]), ("giant-constrictor-snake Constrict", 14, vec![]), ("giant-spider Web", 10, vec![])] {
+        assert_eq!((of(name).escape_dc, &of(name).after.also), (dc, &also), "{name}");
+    }
+    for (kind, then, breath) in [("brass", Unconscious, "Sleep Breath"), ("silver", Paralyzed, "Paralyzing Breath")] {
+        for name in [format!("adult-{kind}-dragon {breath}"), format!("ancient-{kind}-dragon {breath}")] {
+            let a = of(&name);
+            assert!(a.condition == Some(Incapacitated) && a.after.repeat && a.after.then == Some(then) && a.after.hurt_ends == (kind == "brass"), "{name}: {a:?}");
+        }
+    }
+    assert!(of("aboleth Dominate Mind").after.repeat_hurt && of("harpy Luring Song").concentration && of("gorgon Petrifying Breath").after.then == Some(Petrified));
+}
+
 #[test]
 fn monsters_follow_the_srd() {
     const FORMS: &[&str] = &["vampire-bat", "vampire-mist", "werebear-bear", "wereboar-boar", "wererat-rat", "weretiger-tiger", "werewolf-wolf"];

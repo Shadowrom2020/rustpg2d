@@ -763,6 +763,9 @@ Frost), *Target start* and *Target end* go by the next turn of the one who has i
 are counted. The class actions and hits that give a condition (Turn Undead, Stunning Strike), a stat block's save actions and
 its attacks' effects have the same field.
 
+What a target that **makes** the save gets stands after an **On save** part (since 0.45: *Flesh to Stone*, *Ray of
+Enfeeblement*); an **Only** part's *Hp over* is for those with more hit points than that (*Power Word Stun*).
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a

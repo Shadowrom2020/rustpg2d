@@ -139,7 +139,7 @@ impl Game {
         let profs: std::collections::BTreeSet<String> = block.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect();
         let roller = crate::srd::check::Roller { abilities: &block.abilities, proficiencies: &profs, level: block.proficiency_level(), training: None };
         let r = conditions::rules(self.who_conditions(who));
-        let mode = if (save && r.save_disadvantage) || (!save && r.check_disadvantage) { class_mode.combine(Mode::Disadvantage) } else { class_mode };
+        let mode = if (save && r.save_disadvantage) || (!save && r.check_disadvantage) || conditions::check_banes(self.who_conditions(who), spec.ability, save) { class_mode.combine(Mode::Disadvantage) } else { class_mode };
         // (Guidance's die, Enhance Ability's and Beacon of Hope's advantage.)
         let (adv, dice, spent) = conditions::check_boons(self.who_conditions(who), spec.ability, &spec.proficiency, save);
         let mode = if adv { mode.combine(Mode::Advantage) } else { mode };
@@ -603,6 +603,7 @@ impl Game {
                 // The target's Strength or Dexterity saving throw (its better one) against 8 + STR + proficiency.
                 let dc = self.unarmed_dc(me.who);
                 let ability = self.better_save(target, &["str", "dex"]);
+                self.forces_save(me.who, target);
                 let saved = self.who_check(target, ability, dc, true).is_some_and(|r| r.success == Some(true));
                 let multi = self.multiattack_of(me.who);
                 let c = self.fight.as_mut().ok_or("No fight")?;
@@ -752,7 +753,7 @@ impl Game {
         let tag = self.who_tag(who);
         if let Some(l) = self.who_conditions_mut(held) {
             if conditions::origin_of(l, Condition::Grappled) == tag {
-                conditions::remove(l, Condition::Grappled);
+                conditions::end_grapple(l);
             }
         }
         let name = self.who_name(who);
@@ -780,7 +781,14 @@ impl Game {
         let ok = self.who_check(who, skill, dc, false).is_some_and(|r| r.success == Some(true));
         if ok {
             if let Some(l) = self.who_conditions_mut(who) {
-                conditions::remove(l, c);
+                // (Free of a grapple, of what held only as long too; out of what engulfed it, of all of it.)
+                if c == Condition::Grappled {
+                    conditions::end_grapple(l);
+                } else {
+                    let source = l.iter().find(|a| a.condition == Some(c)).map(|a| a.source.clone()).filter(|s| s.starts_with(conditions::ACTION));
+                    conditions::remove(l, c);
+                    conditions::remove_source(l, &source.unwrap_or_default());
+                }
             }
             if let Some(f) = holder.and_then(|h| self.fight.as_mut().and_then(|f| f.fighter_mut(h))) {
                 if f.grappling == Some(who) {

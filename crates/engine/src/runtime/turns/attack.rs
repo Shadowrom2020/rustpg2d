@@ -466,7 +466,7 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.grappled_elsewhere(who, target),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.grappled_elsewhere(who, target) || self.attack_baned(who, spec),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
@@ -479,6 +479,37 @@ impl Game {
             // (And Reckless Attack: the attacker's on its STR melee attacks, the target's on all.)
             // (Pack Tactics: an ally of the attacker's next to the target.)
             helped: c.is_some_and(|c| c.helped.contains(&target)) || (c.and_then(|c| c.fighter(who)).is_some_and(|f| f.grappling == Some(target)) && self.has_grapple_advantage(who)) || self.reckless_edge(who, target, spec) || self.pack_tactics(who, target),
+        }
+    }
+
+    /// Whether a bane on `who` gives this attack of its disadvantage (Heat Metal, Vicious Mockery's next one, Ray of
+    /// Enfeeblement on Strength's).
+    fn attack_baned(&self, who: Who, spec: &AttackSpec) -> bool {
+        conditions::buffs(self.who_conditions(who)).any(|b| conditions::attack_bane(b, spec.ability, !spec.ranged && !spec.spell))
+    }
+
+    /// The banes on `who`'s next attack roll alone (Vicious Mockery) are spent by this one.
+    fn spend_attack_banes(&mut self, who: Who, spec: &AttackSpec) {
+        let strength = !spec.ranged && !spec.spell;
+        if let Some(l) = self.who_conditions_mut(who) {
+            l.retain(|a| !a.buff.as_ref().is_some_and(|b| matches!(b, conditions::Buff::Disadvantage { once: true, .. }) && conditions::attack_bane(b, spec.ability, strength)));
+        }
+    }
+
+    /// Whether `who` could make an opportunity attack: it can act and nothing keeps it from it (Shocking Grasp).
+    pub(super) fn can_strike_leaving(&self, who: Who) -> bool {
+        let list = self.who_conditions(who);
+        conditions::can_act(list) && !conditions::buffs(list).any(|b| matches!(b, conditions::Buff::NoOpportunity))
+    }
+
+    /// `who` makes a foe roll a saving throw, or attacks it: a rage goes on (SRD 5.2.1, *Rage*).
+    pub(super) fn forces_save(&mut self, who: Who, target: Who) {
+        let side = |w: Who| self.fight.as_ref().and_then(|c| c.fighter(w)).map(|f| f.side);
+        if side(who) == side(target) {
+            return;
+        }
+        if let Some(fx) = self.fx_mut(who) {
+            fx.rage_kept = true;
         }
     }
 
@@ -533,6 +564,7 @@ impl Game {
         let spec = &spec;
         let sit = self.situation(who, target, spec);
         let mut odds = rules::odds(&sit);
+        self.spend_attack_banes(who, spec);
         // (A buff's advantage on the next attack, spent by it; attacks at an exposed target:
         // Guiding Bolt's once, Shining Smite's; Blur, Protection from Evil and Good.)
         odds.advantage |= self.take_next_attack(who, target);
@@ -586,11 +618,9 @@ impl Game {
         if let (true, Some(always)) = (party && roll.hit, self.juice.crit_mode) {
             roll.crit = always;
         }
-        // Bardic Inspiration; attacking keeps a rage going.
+        // Bardic Inspiration; attacking an enemy keeps a rage going.
         self.inspire_attack(who, &mut roll);
-        if let Some(fx) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)).map(|f| &mut f.fx) {
-            fx.rage_kept = true;
-        }
+        self.forces_save(who, target);
         // Attacking gives a hidden attacker away; Help is used up.
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
@@ -907,8 +937,9 @@ impl Game {
             self.damage_taken(target, taken);
             return;
         }
-        // (Asleep from a poison: the hit wakes it.)
+        // (Asleep from a poison: the hit wakes it; it ends what damage ends.)
         self.wake_poisoned(target);
+        self.hurt_ends(target);
         let kind = if party { NumberKind::Hurt } else if crit { NumberKind::Crit } else { NumberKind::Hit };
         self.damage_number(head, n, kind);
         self.show(Show::Sound(self.project.config.sfx.hit.clone()));

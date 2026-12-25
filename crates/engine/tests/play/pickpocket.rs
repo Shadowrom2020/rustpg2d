@@ -166,4 +166,9 @@ fn a_villager_likes_a_thief_less() {
     let tries = g.world.dice.rolls.len();
     run(&mut g, r#"pick_pocket("hen")"#, 5);
     assert_eq!((g.world.dice.rolls.len(), said(&g)), (tries + 1, String::new()), "{}", g.status());
+    // A friendship past five hearts by a script alone: a loss earns no reward, the next gain does.
+    run(&mut g, r#"set_var("friend_tomas", 60); set_var("lost", if friend_add("tomas", -8) { 1 } else { 0 })"#, 3);
+    assert_eq!((g.world.var("friend_tomas"), g.world.var("lost"), g.world.flag("friend_reward_tomas")), (52, 0, false), "{}", g.status());
+    run(&mut g, r#"set_var("won", if friend_add("tomas", 2) { 1 } else { 0 })"#, 3);
+    assert_eq!((g.world.var("friend_tomas"), g.world.var("won"), g.world.flag("friend_reward_tomas")), (54, 1, true), "{}", g.status());
 }

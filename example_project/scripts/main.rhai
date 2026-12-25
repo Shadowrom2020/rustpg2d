@@ -399,7 +399,8 @@ fn friend_add(name, points) {
     if v < 0 { v = 0; }
     if v > 100 { v = 100; }
     set_var(key, v);
-    if v >= 50 && !flag("friend_reward_" + name) {
+    // (Only a gain reaches five hearts: a friendship that falls, from a gift disliked, earns no reward.)
+    if points > 0 && v >= 50 && !flag("friend_reward_" + name) {
         set_flag("friend_reward_" + name, true);
         return true;
     }

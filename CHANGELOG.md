@@ -58,6 +58,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   themselves as before.
 
 ### Fixed
+- **A disliked gift no longer hands out the five-hearts reward** (the starter library's and the example's `friend_add()`: when a
+  script alone had raised a friendship past five hearts, the first gift, even a disliked one, gave the reward). Only a gain earns it now.
 - **Spells last as long as the SRD 5.2.1 says:** every spell with a duration held a round too long in fights: *Shield* was
   still up in the turn after, *Moonbeam* shone eleven rounds. Rounds are now counted on the caster's turns: *Shield* ends
   as the caster's next turn begins, a minute is ten rounds, and what holds *until the end of your next turn* (*Color

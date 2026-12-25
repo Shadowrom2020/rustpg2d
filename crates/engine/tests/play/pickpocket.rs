@@ -1,6 +1,7 @@
 //! A hand in somebody's pocket outside fights (0.45): `pick_pocket(NAME)` and, sneaking beside someone, E's question. All the
 //! coins first, then one thing at a time; the character's *Pocket picked* and *Pocket: caught* triggers; one who caught a hand
-//! is on guard; what is taken stays taken in a save. Fast Hands in a fight: `rogue.rs`.
+//! says so and is on guard; what is taken stays taken in a save. The example's villagers think less of the hero besides (the
+//! starter library's `pocket_caught()`). Fast Hands in a fight: `rogue.rs`.
 
 use rustpg_engine::entity::EntityKind;
 use rustpg_engine::events::{Action, Trigger, TriggerOn};
@@ -91,10 +92,83 @@ fn a_pocket_is_picked_or_the_hand_caught() {
     let mut g = room(&tmp, 1);
     run(&mut g, r#"give_item_to("Friend", "coin", 7)"#, 3);
     let money = g.world.money_cp();
+    let factions = field(&g, "factions");
     g.seed(39);
     run(&mut g, r#"pick_pocket("Friend")"#, 5);
     assert_eq!((g.world.var("caught"), g.world.var("picked"), g.world.money_cp()), (1, 0, money), "{:?}", g.world.dice.rolls);
     let rolls = g.world.dice.rolls.len();
     run(&mut g, r#"pick_pocket("Friend")"#, 5);
     assert_eq!((g.world.var("caught"), g.world.dice.rolls.len()), (1, rolls), "no second try");
+    // The friend says so over the head; no faction thinks otherwise of the hero for it.
+    assert_eq!(said(&g), format!("\"Friend:{HANDS_OFF}\""));
+    assert_eq!((field(&g, "factions"), g.world.story.standing.len()), (factions, 0));
+}
+
+/// The lines over people's heads, as `barks=` says them.
+fn said(g: &Game) -> String {
+    let status = g.status();
+    status.split(" barks=[").nth(1).expect("barks= in the status").split(']').next().unwrap().to_string()
+}
+
+const HANDS_OFF: &str = "Hey! Get your hand out of my pocket!";
+
+/// The example's villagers (definitions and scripts as they are): one who catches the hero's hand likes them less, by 15 points
+/// of friendship and not under 0; who looks on doesn't, and who knows no friendship only says the game's line.
+#[test]
+fn a_villager_likes_a_thief_less() {
+    if !start("pickpocket::a_villager_likes_a_thief_less", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("pickpocket_friends");
+    let mut g = open(
+        &tmp,
+        "street",
+        16,
+        (4, 6),
+        |m| {
+            for (def, name, x, y) in [("villager", "tomas", 5, 6), ("villager_f", "ida", 5, 5), ("villager", "stranger", 3, 6), ("chicken", "hen", 4, 4)] {
+                put(m, EntityKind::Character, def, name, x, y);
+            }
+        },
+        |p| {
+            let hero = p.config.player.clone();
+            for c in p.db.characters.iter_mut().filter(|c| c.id == hero || c.id.starts_with("villager") || c.id == "chicken") {
+                let abilities = if c.id == hero { [10, 1, 10, 10, 10, 10] } else { [10, 10, 10, 10, 60, 10] };
+                c.stats = Some(StatBlock { abilities: Abilities(abilities), hp: 100, creature_type: if c.id == "chicken" { "beast".into() } else { "humanoid".into() }, ..Default::default() });
+                c.behavior = rustpg_engine::defs::Behavior::Static;
+            }
+        },
+    );
+    run(&mut g, r#"set_var("friend_tomas", 40); set_var("friend_ida", 40); give_item_to("hen", "coin", 1)"#, 3);
+    let friends = |g: &Game| (g.world.var("friend_tomas"), g.world.var("friend_ida"), g.world.var("friend_stranger"));
+    run(&mut g, r#"pick_pocket("tomas")"#, 5);
+    assert_eq!(friends(&g), (25, 40, 0), "{}", g.status());
+    assert!(g.status().contains(r#"friends=["Ida:40", "Tomas:25"]"#), "the People page: {}", g.status());
+    assert_eq!(said(&g), format!("\"tomas:{HANDS_OFF}\""), "he alone");
+    assert!(text(&g, "dialog_text").contains("I thought better of you"), "{}", text(&g, "dialog_text"));
+    frames(&mut g, 60);
+    press(&mut g, KeyCode::E);
+    frames(&mut g, 5);
+    assert_eq!(text(&g, "dialog_text"), "", "said: {}", g.status());
+
+    // Never under 0.
+    run(&mut g, r#"set_var("friend_ida", 10); pick_pocket("ida")"#, 5);
+    assert_eq!(friends(&g), (25, 0, 0));
+    frames(&mut g, 60);
+    press(&mut g, KeyCode::E);
+    frames(&mut g, 200);
+    // Not in the list of friends: only the game's own line.
+    run(&mut g, r#"pick_pocket("stranger")"#, 5);
+    assert_eq!((friends(&g), said(&g)), ((25, 0, 0), format!("\"stranger:{HANDS_OFF}\"")), "{}", g.status());
+    assert!(!g.world.story.vars.contains_key("friend_stranger"));
+    // A hen with a coin has no words.
+    frames(&mut g, 200);
+    let tries = g.world.dice.rolls.len();
+    run(&mut g, r#"pick_pocket("hen")"#, 5);
+    assert_eq!((g.world.dice.rolls.len(), said(&g)), (tries + 1, String::new()), "{}", g.status());
+    // A friendship past five hearts by a script alone: a loss earns no reward, the next gain does.
+    run(&mut g, r#"set_var("friend_tomas", 60); set_var("lost", if friend_add("tomas", -8) { 1 } else { 0 })"#, 3);
+    assert_eq!((g.world.var("friend_tomas"), g.world.var("lost"), g.world.flag("friend_reward_tomas")), (52, 0, false), "{}", g.status());
+    run(&mut g, r#"set_var("won", if friend_add("tomas", 2) { 1 } else { 0 })"#, 3);
+    assert_eq!((g.world.var("friend_tomas"), g.world.var("won"), g.world.flag("friend_reward_tomas")), (54, 1, true), "{}", g.status());
 }

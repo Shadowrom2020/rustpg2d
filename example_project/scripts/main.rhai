@@ -399,7 +399,8 @@ fn friend_add(name, points) {
     if v < 0 { v = 0; }
     if v > 100 { v = 100; }
     set_var(key, v);
-    if v >= 50 && !flag("friend_reward_" + name) {
+    // (Only a gain reaches five hearts: a friendship that falls, from a gift disliked, earns no reward.)
+    if points > 0 && v >= 50 && !flag("friend_reward_" + name) {
         set_flag("friend_reward_" + name, true);
         return true;
     }
@@ -498,6 +499,18 @@ fn give_gift() {
         say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
         friend_reward(name);
     }
+}
+
+// A character definition's 'Pocket: caught' trigger: who feels a hand in their pocket likes the player less, as much as a
+// gift they love is worth, not under 0. Who looks on doesn't count; somebody outside friend_tastes() only says the
+// game's own line.
+fn pocket_caught() {
+    let name = self_name();
+    if !(name in friend_tastes()) { return; }
+    // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
+    let left = get_var("friend_" + name) - 15;
+    set_var("friend_" + name, if left < 0 { 0 } else { left });
+    say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");
 }
 
 // "A Home in Emberbrook": Halvar's old stone house becomes the player's home (furniture can be

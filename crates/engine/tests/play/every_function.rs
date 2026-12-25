@@ -99,8 +99,8 @@ fn the_functions_on_the_heros_sheet_answer_and_change_it() {
     let g = &mut game;
 
     // Who the hero is.
-    let version = env!("CARGO_PKG_VERSION").split('.').take(2).collect::<Vec<_>>().join(".");
-    say(g, &[("api_version()", &version), ("player_race()", "elf"), ("background()", "acolyte"), (r#"race_choice("elven-lineage")"#, r#"["drow"]"#), (r#"race_choice("t_none")"#, "[]")]);
+    let version = rustpg_engine::script_api::api_version();
+    say(g, &[("api_version()", version), ("player_race()", "elf"), ("background()", "acolyte"), (r#"race_choice("elven-lineage")"#, r#"["drow"]"#), (r#"race_choice("t_none")"#, "[]")]);
     say(g, &[(r#"knows_language("elvish")"#, "true"), (r#"knows_language("dwarvish")"#, "false"), (r#"has_resistance("poison")"#, "true"), (r#"has_resistance("fire")"#, "false")]);
     let sex = ask(g, "player_sex()");
     assert_eq!((ask(g, "is_male()"), ask(g, "is_female()")), ((sex == "male").to_string(), (sex == "female").to_string()), "{sex}");

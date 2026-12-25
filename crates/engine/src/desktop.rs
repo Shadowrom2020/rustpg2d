@@ -9,7 +9,8 @@
 //!   the editor draw with Vulkan there, and a software renderer isn't used for players), else the
 //!   error.
 //!
-//! Elsewhere [`startup`] does nothing.
+//! Elsewhere [`startup`] only tells the allocator to give back what is let go
+//! ([`crate::sys::keep_memory_together`]: Linux).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -27,6 +28,7 @@ pub fn catch_panic<R>(f: impl FnOnce() -> R) -> Result<R, String> {
 
 /// Call first thing in `window_conf`; `app` names the program in the message box.
 pub fn startup(app: &'static str) {
+    crate::sys::keep_memory_together();
     #[cfg(windows)]
     windows::startup(app);
     #[cfg(not(windows))]

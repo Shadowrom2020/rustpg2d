@@ -384,10 +384,23 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   and threads mostly 8 throughout, frame times not drifting. **Memory does not settle:** resident plus swapped grew by
   about 5 MB a minute (two-minute medians about 1.0 GB early, 1.2 to 1.3 GB late; on entering the forest 1358 MB in the first
   cycle, 1709 in the seventeenth), while what the game counts as held (textures, models, pictures) stayed the same from
-  the second cycle on; the cause is not found. The editor without a window, `mcp_smoke` three times on one project:
+  the second cycle on; the cause is found below. The editor without a window, `mcp_smoke` three times on one project:
   665 MB at the start, 2625 after the first pass, 1830 and 1850 after the others, 1.71 GB after 14 minutes idle (passes 2
   and 3 fail three checks each, expectedly: what pass 1 made is there already). Not found again: walking through a map's exit
   in the soak (maps were changed by the console).
+
+  **The growing memory (2026-12-25).** The game itself holds nothing more: counted by a scratch allocator, the bytes of its
+  own heap are the same at every visit of a map from the second cycle on (the village 600 MB, the shop 220), after 70 loads of the same
+  save too. Two things grew. (1) Freed memory glibc kept: map changes alone left 4 to 5 MB behind each round of five
+  maps, since glibc puts large blocks into its arenas after the first was freed, and had 30 arenas (one a loading
+  thread). Mended: `sys::keep_memory_together` (blocks from 256 KB on by themselves, four arenas). (2) The NVIDIA driver
+  (620.85.02) notes the time of every `vkQueueSubmit` and never lets go of it off screen: about 300 bytes a frame here, and 16 a submission in a
+  bare Vulkan loop without wgpu or the engine. Not ours to mend; whether it happens with a window, which presents its
+  frames, is not measured (`[perf] mem`'s new `heap_mb` would show it). The soak again, 40 minutes, the same script: on
+  entering the shop 773 MB in the second cycle and 891 in the fifteenth (before: 995 and 1216), the forest 1067 and 1189
+  (1469 and 1705), the village 920 and 1060 (1290 and 1519); what the driver and the game hold (`heap_mb`) taken off, the shop 270 and
+  271, the forest 225 and 231, the village 243 and 254.
+  The price (debug build, three starts of each in turn): the first frame 0.1 to 0.35 s later, a frame in the village 3.6 to 3.9 ms instead of 3.4 to 3.7.
 
 - [~] Weak spots — `feature/weak-spots`
 

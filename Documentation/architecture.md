@@ -3340,7 +3340,11 @@ go of the pictures of models without colour features once their textures are mad
 threads*), the village's models hold 370 MB at `game_made` instead of 484, still above it, so the
 example lets go on every map change as before; it was left at 192 MB. glibc keeps what the loading threads freed in their arenas; `malloc_trim`
 after a let-go (`sys::give_back_memory`) is what makes the resident size fall (without it the tour
-ended at 1,026 MB with 128 MB held). Live poses are bones, kept; pictures of poses stay until
+ended at 1,026 MB with 128 MB held). It was not enough for hours of play:
+glibc's limit for a block of its own rises with each large block let go, and each loading thread gets an arena of its own, so the
+models' pictures came to lie in 30 arenas between smaller things that outlive them, and the memory grew with every map change;
+since 0.45 `sys::keep_memory_together` (called by `desktop::startup`: the game and the editor) holds the limit at 256 KB and
+the arenas at four. Live poses are bones, kept; pictures of poses stay until
 they take `PICTURES_MB`. Not let go: the sheets' pictures (131 MB on the example,
 260 on the stress project, as image and texture: the UI, icons and effects draw from any of them,
 and which a map needs isn't known from its entities) and the ground materials (2 to 3 MB). Not

@@ -405,7 +405,12 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   the SRD 5.2.1 says, *Polymorph* gives temporary hit points, the rogue's *Steady Aim*, *Fast Hands* and *Second-Story Work*
   are played out (and events ask for a feature: *Has feature*, `has_feature`), what the title screen can't play is skipped
   with a message and listed in the manual, an hour's rest runs conditions and spells down, a script's `prepare_spell` doesn't
-  count the always prepared spells. Open, found since (the grouping is a proposal):
+  count the always prepared spells. Mended (2026-12-25): a scene's next line no longer waits for a route the scene doesn't wait for;
+  in a fight a move route's waits, jumps and clips take the rounds' time as its steps do; what a new game, a load and a map
+  change clear is one table (`Documentation/architecture.md`) with its faults mended (a load in a fight, areas and windows left open);
+  furniture facing up after a script's `place()`; every place that lets hours pass runs down what lasts (`Game::pass_hours`);
+  `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45.
+  Open, found since (the grouping is a proposal):
 
   *Plainly faults (to be fixed):*
   - A fall outside a fight hurts only the hero (Reverse Gravity with party members).
@@ -414,8 +419,6 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   *Choices for the maintainer:*
   - The figure cards of the character workshop show no ids.
   - A scroll hint touches the scroll bar (seen; not checked again).
-  - A scene's second line waits for the walk to end (seen; not checked again).
-  - In a fight a move route's waits and jumps run on real time (its steps and a patrol's pauses on the rounds' time).
   - The editor's map view draws with the device's default graphics options.
 
 - [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
@@ -449,7 +452,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   the screens have one order and four rules (A11). Open: A25
   and A26. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
-  `project_files_are_written_whole` with any test module. Also noted (the grouping is a proposal):
+  `project_files_are_written_whole` with any test module. Mended (2026-12-25): `execute` is split by the actions' groups
+  (`runtime/execute/`), `Blow::by_player` and `by_npc` are gone; `Game::new` and `Game::update` stay as long as they are (the maintainer's
+  decision). Also noted (the grouping is a proposal):
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
@@ -461,9 +466,7 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   - `food_tests` stands in `runtime/mod.rs`, away from what it tests.
   - The shaders repeat `VertexOutput`.
   - A15: `Models`' `loaded` and `items` maps are not private.
-  - `execute`, `Game::new` and `Game::update` are very long functions.
   - The ground materials' pictures are decoded at every start.
-  - `Blow::by_player` and `by_npc` are never set.
   - `StructureDef::capture` and `place` (`structure.rs`) and `plugins::install`, `install_from` and `remove` have no caller
     in the game (they could live in `crates/content`; A9 says why `structure.rs` stayed).
   - The character creator's rules have no unit tests.

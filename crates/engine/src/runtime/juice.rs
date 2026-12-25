@@ -35,7 +35,7 @@ pub(super) enum NumberKind {
 }
 
 /// A damage number floating up from a hit.
-struct Number {
+pub(super) struct Number {
     /// Where it was dealt (the feet) and how high over them it starts.
     pos: Vec2,
     lift: f32,
@@ -58,7 +58,7 @@ pub(super) struct Juice {
     strength: f32,
     /// Seconds of the red hurt flash left.
     flash: f32,
-    numbers: Vec<Number>,
+    pub(super) numbers: Vec<Number>,
     /// The last damage numbers, for `status`.
     recent: std::collections::VecDeque<String>,
     /// Draws a texture's frame as a white silhouette (the hit flash); made on first use.
@@ -71,6 +71,19 @@ pub(super) struct Juice {
 
 /// The texture's shape in white (the vertex color's alpha fades it).
 const WHITE_SHADER: &str = include_str!("../render/shaders/white.wgsl");
+
+impl Juice {
+    /// Another game takes this one's place: nothing shakes, flashes or rises any more.
+    pub(super) fn forget(&mut self) {
+        (self.shake, self.flash, self.screen_flash) = (0.0, 0.0, None);
+        self.forget_numbers();
+    }
+
+    /// The damage numbers stand where a map was hit: they stay behind with it.
+    pub(super) fn forget_numbers(&mut self) {
+        self.numbers.clear();
+    }
+}
 
 impl Game {
     /// Shakes the view for `seconds` (`strength` 1 = like a hit; a stronger shake replaces a

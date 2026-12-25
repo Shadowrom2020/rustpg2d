@@ -174,7 +174,7 @@ fn swap(g: &mut Game, k: &mut Kept, screen: &str) {
 }
 
 /// `screen` opened as the game opens it.
-fn open(g: &mut Game, screen: &str) {
+pub(super) fn open(g: &mut Game, screen: &str) {
     let at = |g: &Game, def: &str| g.loaded.entities.iter().position(|e| e.def == def).unwrap_or_else(|| panic!("no {def} in the room"));
     match screen {
         "console" => g.dev.open = true,
@@ -254,7 +254,7 @@ fn opened(g: &mut Game, every: &[&str]) -> Kept {
 }
 
 /// Whether `screen` is open now.
-fn is_open(g: &Game, screen: &str) -> bool {
+pub(super) fn is_open(g: &Game, screen: &str) -> bool {
     match screen {
         "console" => g.dev.open,
         "photo" => g.photo.on,
@@ -311,7 +311,7 @@ fn state(g: &Game, screen: &str) -> String {
 }
 
 /// An update of a twentieth of a second with `keys` pressed; nothing is saved (this is the repository's example).
-fn tick(g: &mut Game, keys: &[KeyCode]) {
+pub(super) fn tick(g: &mut Game, keys: &[KeyCode]) {
     g.saving.autosave_pending = false;
     inject(keys, keys);
     g.update(0.05);
@@ -327,8 +327,20 @@ fn drawn(g: &mut Game) -> Vec<String> {
     text::drawn()
 }
 
+/// Its map: a merchant, a locked chest and Kit on grass.
+pub(super) fn room_map() -> Map {
+    let mut m = Map::new("screensroom", 16, 12);
+    let grass = m.material_value("grass").unwrap();
+    m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
+    for (kind, def, x, y) in [(EntityKind::Character, "guard_f", 5.0, 6.0), (EntityKind::Character, "merchant_f", 9.0, 4.0), (EntityKind::Prop, "locked_chest", 4.0, 7.0)] {
+        let uid = m.alloc_uid();
+        m.entities.push(EntityInstance::new(uid, kind, def, x * 32.0 + 16.0, y * 32.0 + 31.0));
+    }
+    m
+}
+
 /// The room: a merchant, a locked chest and Kit, who is in the party; the hero a level 3 fighter.
-fn room() -> Game {
+pub(super) fn room() -> Game {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
     crate::srd::dice::seed(7);
     let mut project = Project::load(&root).expect("the example loads");
@@ -338,13 +350,7 @@ fn room() -> Game {
     }
     let start = StartOptions { map: Some("farmhouse_cellar".into()), dev: true, silent: true, ..Default::default() };
     let mut g = Game::new(project, start).expect("the game starts");
-    let mut m = Map::new("screensroom", 16, 12);
-    let grass = m.material_value("grass").unwrap();
-    m.ground.paint_rect((0.0, 0.0), (16.0 * 32.0, 12.0 * 32.0), grass);
-    for (kind, def, x, y) in [(EntityKind::Character, "guard_f", 5.0, 6.0), (EntityKind::Character, "merchant_f", 9.0, 4.0), (EntityKind::Prop, "locked_chest", 4.0, 7.0)] {
-        let uid = m.alloc_uid();
-        m.entities.push(EntityInstance::new(uid, kind, def, x * 32.0 + 16.0, y * 32.0 + 31.0));
-    }
+    let m = room_map();
     g.events.runner = Default::default();
     g.events.pending.clear();
     g.map_change.fade = Fade::None;

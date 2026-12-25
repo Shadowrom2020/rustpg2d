@@ -252,8 +252,7 @@ impl PlayerCombat {
         self.on
     }
     pub fn reset(&mut self) {
-        self.cooldown = 0.0;
-        self.swing = 0.0;
+        *self = PlayerCombat { on: self.on, ..PlayerCombat::new(None) };
     }
 }
 
@@ -294,8 +293,6 @@ impl Game {
         if self.hooked("new_game") {
             self.hook("new_game", hooks::map([]));
         }
-        self.hud.hidden = false;
-        self.reset_cutscene();
         let (map, spawn) = (self.project.config.start_map.clone(), self.project.config.start_spawn.clone());
         self.transition(&map, Arrival::Spawn(spawn));
     }
@@ -311,26 +308,10 @@ impl Game {
         if self.combat.enabled() {
             self.world.hero.hp = Some(self.player_max_hp());
         }
-        self.seen.clock = None;
         self.saving.slot = None;
-        self.mouse.order = None;
-        self.party.walking = super::walking::Walking::Party;
-        // (Members picked on *Your party* join the game being started, not one started later; a question to one who
-        // waited is of the game left.)
-        self.your_party.picked = None;
-        self.party.rejoin_ask = None;
-        self.game_over = None;
-        self.saving.autosave_pending = false;
         self.prepare_world();
-        self.inv = Default::default();
-        self.combat.reset();
-        self.loaded.entities.hero.fighter.invuln = 0.0;
-        self.fight = None;
-        self.events.runner.clear();
-        self.ui = super::Ui::default();
-        self.map_change.cache.clear();
-        self.loaded.map.name.clear();
-        self.windows.script = None;
+        self.forget_game_left();
+        self.player_mut().facing = crate::entity::Facing::Down;
     }
 
     pub(super) fn update_combat(&mut self, dt: f32, frozen: bool, key_consumed: bool) {

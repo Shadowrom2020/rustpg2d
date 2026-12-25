@@ -154,6 +154,8 @@ mod saves;
 use saves::AUTOSAVE;
 #[cfg(test)]
 mod screens_tests;
+#[cfg(test)]
+mod changes_tests;
 mod timing;
 use timing::Perf;
 
@@ -786,12 +788,12 @@ impl Game {
         } else {
             (dt, std::mem::take(&mut self.turns.clock.owed))
         };
-        if !stands {
-            self.update_timers(wdt + caught_up);
         if !stands || scene_talks {
             self.update_routes(dt, wdt, stands);
         }
         self.update_camera(dt);
+        if !stands {
+            self.update_timers(wdt + caught_up);
         }
         self.show_new_rolls();
         self.update_battle(dt);

@@ -508,6 +508,14 @@ impl Game {
         }
     }
 
+    /// The map is left: its lasting areas end, what they made of its tiles and decorations is as before.
+    pub(super) fn end_areas_here(&mut self) {
+        while let Some(k) = self.areas.iter().position(|a| a.map == self.loaded.map.name) {
+            self.end_area(k);
+        }
+        self.areas.clear();
+    }
+
     /// Draws the areas on the map (world space): fog grey, darkness black, walls stone, the
     /// others a tint by what they do.
     pub(super) fn draw_areas(&self) {

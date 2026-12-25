@@ -59,6 +59,7 @@ mod hero_from_definition;
 mod hp_max;
 mod hud_pointer;
 mod initiative;
+mod hunts;
 mod inner_walls;
 mod interior_clicks;
 mod intro;

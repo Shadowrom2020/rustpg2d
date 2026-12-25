@@ -63,6 +63,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -171,6 +181,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -924,6 +944,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: Some((
             title: "",
@@ -1047,6 +1077,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -1195,6 +1235,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -1383,6 +1433,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -1563,6 +1623,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: Some((
             title: "",
@@ -1703,6 +1773,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: Some((
             title: "",
@@ -1833,6 +1913,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -1936,6 +2026,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -2102,6 +2202,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -2208,6 +2318,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -2371,6 +2491,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -2471,6 +2601,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -39222,6 +39362,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,

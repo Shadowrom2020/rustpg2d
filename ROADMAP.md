@@ -509,7 +509,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   by the SRD, nothing given twice by class and background, picking pockets (Fast Hands, `runtime/pickpocket.rs`), the AI's thieves' tools,
   the tests of every action, function and field in CI. *The maintainer on them (2026-12-25):* the wizard's gold stays the whole kit
   plus 5 gp (or 55 gp alone); Polymorph's window stays the beasts the party knows; whoever catches the hero at their pocket reacts
-  and thinks less of the hero (the personal standing falls), witnesses don't count; foes with class features are an item of 0.46.0.
+  and thinks less of the hero (the personal standing falls), witnesses don't count (built 2026-12-25: the line over the head is the
+  engine's, the standing is content, `friend_<name>` -15 by the villagers' `pocket_caught()`); foes with class features are an item of 0.46.0.
   *Left open for picking pockets:* shops' goods.
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models

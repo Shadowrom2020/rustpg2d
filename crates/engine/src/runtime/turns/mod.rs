@@ -167,6 +167,9 @@ pub(super) struct Turn {
     /// The turn of one down in the party's turns without foes: its death save comes after a moment
     /// ([`Combat::ai_t`]), so that it is seen ([`Game::falls_outside_fight`]).
     pub save_due: bool,
+    /// The tiles walked one after the other since its last attack roll, the one it set out from first: a charge
+    /// ([`Game::run_ft`]).
+    pub run: Vec<TilePos>,
 }
 
 pub(super) struct Combat {
@@ -332,7 +335,7 @@ impl Game {
         if let Some((_, t)) = self.concentration_mut(f.who) {
             *t -= conditions::ROUND;
             if *t <= 0.0 {
-                self.end_concentration(f.who);
+                self.concentration_lasted(f.who);
             }
         }
         // (Shapes, summons and lasting areas: a round of their caster's; those it starts in act on it.)

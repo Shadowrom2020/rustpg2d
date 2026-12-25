@@ -218,6 +218,8 @@ impl Game {
             }
             // (Grapple and Shove are an Unarmed Strike's options: one of the Attack action's attacks, SRD 5.2.1.)
             TurnAct::Attack | TurnAct::Grapple | TurnAct::Shove if t.attacks_left > 0 && t.attacked => Ok(()),
+            // (Raging: none, whatever it knows; a spell cast before may still be used again.)
+            TurnAct::Magic if self.raging(c.current().who) && self.cast_options(c.current().who).is_empty() && !self.cast_rows(c.current().who).is_empty() => Err("No spells while raging"),
             TurnAct::Magic if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) => Err("No spells"),
             // (Fast Hands: a wand or a staff with the bonus action.)
             TurnAct::Magic if t.action && self.utilizes_with_bonus(c.current().who) && self.item_casts(c.current().who).iter().any(|x| x.1.is_none()) => Ok(()),

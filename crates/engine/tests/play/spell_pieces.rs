@@ -34,7 +34,7 @@ pub(crate) fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str],
 /// [`room_with`] and the hero made ready: `save` adds fields to the save it starts from (gear worn before the fight
 /// starts, which the foes in sight start at once), `prep` runs before `start_combat()`.
 #[allow(clippy::too_many_arguments)]
-fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project), save: &str, prep: impl FnOnce(&mut Game)) -> Game {
+pub(crate) fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project), save: &str, prep: impl FnOnce(&mut Game)) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(11);

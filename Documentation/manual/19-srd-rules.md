@@ -54,8 +54,8 @@ built into the engine; the editor shows them as hover texts.
   +3 at higher slots (+1), *Moonbeam*, *Cloudkill* and *Incendiary Cloud* moved on later turns, *Fear*'s
   dropped weapons and running away, *Befuddlement*'s ban on casting, *Harm*'s lower hit point maximum,
   *Regenerate*'s hit point a turn, *Prismatic Spray*'s seven rays (12d6 of one kind), *Contagion*'s chosen
-  ability and its save against a cure, *Heat Metal*'s object let go (nobody drops anything: the disadvantage
-  always comes, without the save), *Flaming Sphere* rolled over barriers and pits and what it sets alight, *Flesh to Stone* held to its end (stone for good), *Starry Wisp*'s and the light a smite or a
+  ability and its save against a cure, *Heat Metal*'s choice of the object (metal armor when the target wears it, else
+  the weapon in its hand), *Flaming Sphere* rolled over barriers and pits and what it sets alight, *Starry Wisp*'s and the light a smite or a
   sun spell sheds, choices of a damage type (*Resistance*, *Protection from Energy*, *Chromatic Orb*, *Sorcerous Burst*: the first of the
   list, fire for the last two), the pushes and the choice of a mode of the 36 spells added in part 10 (below), *Misty Step*'s range (Self in the text, 30 ft to the aimed tile here). The rituals of the SRD
   are all story spells. A cantrip on a scroll is cast, not learned.
@@ -77,10 +77,10 @@ built into the engine; the editor shows them as hover texts.
   actions and traits such as Pack Tactics or Regeneration. Since 0.42 their blocks are the SRD
   5.2.1's: what the stat block's fields hold acts (attacks with their riders, save actions,
   legendary actions, innate spells the library has, initiative); the rest of 5.2.1's traits and
-  actions (expertise, conditional extra damage and knocking down after a charge, a spell the library lacks)
+  actions (expertise, a spell the library lacks)
   is the block's text. Text too: what swallows, possesses or carries its victim along (a ghost, a gelatinous cube's victim moving
-  with it, a djinni's whirlwind), a cloaker's share of the damage, and the hit point maximum an otyugh's or a death dog's
-  poison takes (the poison itself stays until a save after a long rest). Large and bigger creatures take their
+  with it, a djinni's whirlwind), and the hit point maximum a wight, wraith, specter, vampire, mummy, succubus or clay golem takes (an
+  otyugh's and a death dog's poison takes it, at each long rest; the death dog's save every 24 hours is made then too). Large and bigger creatures take their
   space in fights (2 x 2 tiles for Large, 3 x 3 Huge, 4 x 4 Gargantuan).
   Every character that takes part in fights has a stat block (since 0.42 the values of the
   real-time fights are gone: hit points, damage, defense, a character's own weapon, touch effect,

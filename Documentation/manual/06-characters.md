@@ -611,7 +611,10 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   for a grapple or restraint (the target's *Escape* action rolls against it), what comes **After** (below), and a **disease** (a
   magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. Since 0.45 an
   effect can be **only** for a hit that drops the target to 0 hit points, which leaves it stable (a phase spider's venom),
-  for a target of at most a size (**Largest size**), or for an attack roll with advantage (a darkmantle). The SRD
+  for a target of at most a size (**Largest size**), for an attack roll with advantage (a darkmantle), or for a charge:
+  **After a straight move of** so many feet toward the target in the same turn (a boar: 20), and **Then makes the attack** names another of its
+  attacks it makes at once (an allosaurus's bite). Extra damage has the same *After a straight move of* and *Largest size*. The AI runs in a
+  straight line when that brings such a hit. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
@@ -631,7 +634,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   rounds; *Damage ends it*, *Another's action ends it* (an ally shakes the target awake or, with an escape DC, tears off what
   holds it) and *Lasts while* the one who did it is *Alive* or *Able* to act. *Damage on its own turns*: as the
   monster's turn begins, not the target's (a gelatinous cube). *Save after a long rest*: a Constitution save against this DC
-  after each long rest ends it; it outlasts the fight (an otyugh's bite).
+  after each long rest ends it; it outlasts the fight (an otyugh's bite). *Failed then: off its maximum HP*: these dice come off the maximum
+  each time that save fails, until the condition ends; at 0 the creature dies. *Shares its damage*: while it lasts the
+  attacker takes half of what hurts it, and the target as much (a cloaker).
 - **Resistant to**, **Immune to**, **Vulnerable to**: damage types it takes half, no or double
   damage from (an assassin shrugs off half of the poison);
   **Can't get**: conditions it is immune to (a grimlock can't be blinded). Saving throws against

@@ -235,6 +235,7 @@ impl Game {
                 c.log(l);
             }
         }
+        self.regain_rages();
     }
 
     /// Hostile characters near the player that aren't fighting yet join the fight going on (they

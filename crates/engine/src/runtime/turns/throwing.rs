@@ -23,6 +23,24 @@ pub(in crate::runtime) struct Thrown {
     pub drop: Option<u32>,
     /// Thrown from the left hand (two-weapon fighting): picked up, it goes back there.
     pub offhand: bool,
+    /// Let go of because it burned (Heat Metal): that spell's source; "" = thrown.
+    pub hot: String,
+}
+
+/// Whether item `d` is metal, as Heat Metal asks: Heavy or Medium armor but hide; a weapon but those of wood, leather and rope
+/// (by its SRD index).
+pub(super) fn is_metal(d: &ItemDef) -> bool {
+    use crate::defs::ArmorCategory::{Heavy, Medium};
+    let armor = d.armor.as_ref().is_some_and(|a| matches!(a.category, Some(Heavy | Medium)));
+    const OTHER: [&str; 14] = ["hide-armor", "club", "greatclub", "quarterstaff", "whip", "net", "sling", "blowgun", "shortbow", "longbow", "crossbow-light", "crossbow-hand", "crossbow-heavy", "hide"];
+    (armor || d.weapon.as_ref().is_some_and(|w| w.ranged.is_none())) && !OTHER.contains(&d.srd.as_str())
+}
+
+/// Whether `gear`, an entry of a stat block's Gear line ("Chain Mail"), is the SRD's Heavy or Medium armor of metal (the game may have no
+/// such item, or call it otherwise).
+fn metal_armor(gear: &str) -> bool {
+    let g = gear.to_ascii_lowercase();
+    ["mail", "plate", "splint", "chain shirt"].iter().any(|x| g.contains(x))
 }
 
 /// Whether item `d` is the weapon a stat block attack named `attack` uses (by name, id or SRD
@@ -94,6 +112,35 @@ impl Game {
     /// After a throw: the weapon leaves the hand and lands next to the target; the attack is gone
     /// until it is picked up again. A consumable one (a flask, a vial) shatters instead.
     pub(super) fn after_throw(&mut self, who: Who, target: Who, spec: &AttackSpec) {
+        self.leaves_hand(who, target, spec, "");
+    }
+
+    /// `who` burns itself on the metal of spell `source` (Heat Metal): it lets go of the metal weapon in its hand, which lands
+    /// beside it and is picked up again as a thrown one. False when it can't: it wears metal armor (then that is what glows),
+    /// or holds no weapon of metal.
+    pub(super) fn lets_go_of_metal(&mut self, who: Who, source: &str) -> bool {
+        if self.fight.is_none() || self.in_own_shape(who) || self.in_spell_shape(who) {
+            return false;
+        }
+        let db = &self.project.db;
+        let worn = self.worn(who, EquipSlot::Body).and_then(|id| db.item(id)).is_some_and(is_metal);
+        let gear = self.who_block(who).is_some_and(|b| b.gear.iter().any(|g| metal_armor(g)));
+        if worn || gear {
+            return false;
+        }
+        let held = self.attack_specs(who).into_iter().find(|s| !s.spell && self.thrown_item(who, s).and_then(|id| self.project.db.item(&id)).is_some_and(is_metal));
+        let Some(spec) = held else { return false };
+        self.leaves_hand(who, who, &spec, source);
+        true
+    }
+
+    /// Whether `who` let go of what spell `source` heats and hasn't taken it up again.
+    pub(super) fn let_go_of(&self, who: Who, source: &str) -> bool {
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.thrown.iter().any(|t| t.hot == source))
+    }
+
+    /// The weapon of `spec` leaves `who`'s hand: thrown at `target`, or (`hot`, the spell that heats it) dropped.
+    fn leaves_hand(&mut self, who: Who, target: Who, spec: &AttackSpec, hot: &str) {
         let item = self.thrown_item(who, spec);
         let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         // Out of the hand (seen there until the release, `shown.rs`: the rules have it gone now).
@@ -122,13 +169,13 @@ impl Game {
         }
         let name = self.who_name(who);
         let what = item.as_ref().and_then(|id| self.project.db.item(id)).map_or(spec.name.clone(), |d| crate::lang::tr(&d.name));
-        self.fight_log(crate::lang::tr_ui("{} throws the {}").replacen("{}", &name, 1).replacen("{}", &what, 1));
+        self.fight_log(crate::lang::tr_ui(if hot.is_empty() { "{} throws the {}" } else { "{} drops the {}" }).replacen("{}", &name, 1).replacen("{}", &what, 1));
         if shatters {
             return;
         }
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
             // (The hero has no stat block to lose an attack of, and the left hand's weapon is none of one's: the attacks stay.)
-            f.thrown.push(Thrown { attack: if who == Who::HERO || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand });
+            f.thrown.push(Thrown { attack: if who == Who::HERO || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand, hot: hot.to_string() });
         }
     }
 
@@ -271,5 +318,20 @@ mod tests {
         assert!(!item_for_attack(&spear, "Javelin") && !item_for_attack(&spear, ""));
         let rope = ItemDef { name: "Spear".into(), ..ItemDef::fresh("rope") };
         assert!(!item_for_attack(&rope, "Spear"), "only weapons");
+    }
+
+    #[test]
+    fn metal_is_told_from_wood_and_leather() {
+        use crate::defs::{ArmorCategory, Weapon};
+        let weapon = |srd: &str| ItemDef { srd: srd.into(), weapon: Some(Weapon::melee("1d6")), ..ItemDef::fresh("w") };
+        let armor = |srd: &str, c: ArmorCategory| ItemDef { srd: srd.into(), armor: Some(ron::from_str(&format!("(slot: Body, category: Some({c:?}))")).unwrap()), ..ItemDef::fresh("a") };
+        assert!(is_metal(&weapon("scimitar")) && is_metal(&weapon("dagger")));
+        assert!(!is_metal(&weapon("club")) && !is_metal(&weapon("quarterstaff")) && !is_metal(&ItemDef::fresh("bread")));
+        assert!(is_metal(&armor("chain-mail", ArmorCategory::Heavy)) && is_metal(&armor("breastplate", ArmorCategory::Medium)));
+        for gear in ["Chain Mail", "Chain Shirt", "Breastplate", "Half Plate Armor", "Splint Armor", "Scale Mail"] {
+            assert!(metal_armor(gear), "{gear}");
+        }
+        assert!(!["Hide Armor", "Studded Leather Armor", "Leather Armor", "Shield", "Scimitar"].iter().any(|g| metal_armor(g)));
+        assert!(!is_metal(&armor("hide-armor", ArmorCategory::Medium)) && !is_metal(&armor("leather-armor", ArmorCategory::Light)));
     }
 }

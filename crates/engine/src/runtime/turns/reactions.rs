@@ -381,6 +381,9 @@ impl Game {
     /// casting a spell, `ActEffect::Spell`, with a resource: Paladin's Smite, Magic Initiate),
     /// with the action's id.
     pub(super) fn free_casts(&self, who: Who) -> Vec<(String, String)> {
+        if self.raging(who) {
+            return Vec::new();
+        }
         self.who_traits(who)
             .map_or(Vec::new(), |t| t.acts)
             .into_iter()

@@ -211,7 +211,7 @@ round ([Time of day](#time-of-day)).
   damage that leaves at least the hit point maximum after dropping to 0 (a 12-HP hero at 6 HP taking
   18), or as much as the maximum while down. A **stable** creature (three successes, first aid, the
   cantrip *Spare the Dying*) rolls no more death saves; when the fight ends it **comes to after 1d4
-  hours** with 1 HP (SRD 5.2.1): for the hero the hours pass at once ("You come to after 3 hours."), a
+  hours** with 1 HP (SRD 5.2.1; when a friend still stood or no foe is left: see below for a lost fight): for the hero the hours pass at once ("You come to after 3 hours."), a
   companion lies there until the world's clock reaches them. Exhaustion lowers death saves too.
   **Outside a fight** the same rules hold (since 0.42; before, 0 HP from a trap was game over at
   once): a trap, a fall, a poison or a contagion, damage every round (a burn, a condition's; since
@@ -227,7 +227,8 @@ round ([Time of day](#time-of-day)).
   contagion that took the whole hit point maximum, a deadly chasm.) Foes that notice the party meanwhile join, and it is a
   fight. Enemies leave the unconscious
   alone, except those with Multiattack. When nobody of the party stands any more and those down are
-  stable (or dead), the fight is lost: the *defeated* menu. A party member that dies is dead by the
+  stable (or dead), the fight is lost: the *defeated* menu, also when a venom that leaves its victim stable dropped a lone hero
+  (a phase spider's, a vampire familiar's). A party member that dies is dead by the
   rules (since 0.44 the only way; the setting *Companions at 0 HP* is gone): see
   [Death in the party](#death-in-the-party).
 - **Conditions in full:** a frightened creature can't move closer to the source of its fear while
@@ -462,7 +463,10 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     until the end of the next turn, and goes on for another when in that turn the barbarian attacks a foe, makes one roll a
     saving throw (a shove, a grapple, *Topple*) or extends it with a bonus action: *Rage* used again, which spends none of its
     uses; party members played by the AI do that by themselves; it ends at once when the barbarian can't act (incapacitated) or
-    puts on heavy armor, in which no rage begins), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    puts on heavy armor, in which no rage begins; since 0.45 a rage ends the barbarian's concentration, and while it lasts there are no
+    spells, not from scrolls or items either: *Magic* is grey, *No spells while raging*; the Berserker's *Mindless Rage* ends charm and fear
+    as the rage begins and keeps them off while it lasts; *Persistent Rage* gives all uses back when initiative is rolled, once per
+    long rest: the game does it when half of them or more are spent), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
     reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
     *Intimidating Presence* (bonus action, once a long rest, then for a use of *Rage* each time: every foe within 30 ft is
     frightened for a minute on a failed WIS save, which it repeats at the end of each of its turns);
@@ -1191,7 +1195,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
     *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
     *Sunburst*, *Power Word Stun* and *Contagion* use it. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
-    made end them, three failed turn to stone (or let the contagion last without more saves), in any order.
+    made end them, three failed turn to stone (or let the contagion last without more saves), in any order. Concentrated on for
+    its whole minute, *Flesh to Stone* is for good: until *Greater Restoration* ends it.
   - **What ends it early** (since 0.45): *Sleep*, *Hypnotic Pattern* and *Eyebite*'s sleep are over for a target that takes
     damage or whom another creature shakes out of it with its action (*Help*). Who is held by the pattern has a speed of 0.
   - **On a successful save** (since 0.45): what follows this part is for those who made the save (*Flesh to Stone*: can't
@@ -1203,6 +1208,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     Cast window lists it as a row *again*. With **At once** it acts in the turn it is cast too (*Sunbeam*'s first beam, *Call
     Lightning*'s first bolt, *Heat Metal*'s first damage); without, casting only begins it (*Flame Blade*, *Dragon's Breath*,
     *Produce Flame*).
+    *Heat Metal*'s damage, each time, asks for a CON save (since 0.45): who fails drops the metal weapon in its hand, beside it, and fights on
+    without it until it steps there and picks it up; one in Medium or Heavy metal armor, or without such a weapon, has disadvantage on attacks and
+    ability checks until the caster's next turn. Who dropped it isn't burnt again (*It dropped the metal*).
   - **Drain**: the caster heals half the damage dealt (*Vampiric Touch*).
   - **After a melee hit**: a smite (*Divine Smite*, *Shining Smite*, which was *Branding Smite*) is cast
     as a bonus action right after the caster hits with a melee weapon: the Reaction window offers each
@@ -2070,9 +2078,15 @@ Special abilities*):
   aboleth's domination until a save made when hurt succeeds or the aboleth falls. Many make the target save again at the end
   of each of its turns, and some have a second stage: a brass dragon's *Sleep Breath* incapacitates, then puts to sleep until
   hurt, a silver dragon's *Paralyzing Breath* paralyzes, a gorgon's turns to stone; a homunculus's bite knocks out who fails
-  by 5 or more. After the fight all of it ends but being stone. *Recharge 5-6*: it is spent until a d6 at the start
+  by 5 or more. After the fight all of it ends but being stone, and a poison that a long rest decides (an otyugh's and a death dog's also
+  lower the hit point maximum by 1d10 at each long rest it lasts; the maximum comes back with its end). *Recharge 5-6*: it is spent until a d6 at the start
   of the monster's turn shows 5 or 6 ("Fire Breath recharges (6)"); others have uses a day, and
   one without damage or recharge (Frightful Presence) once a fight.
+- **Charges** (since 0.45): some hits do more after a straight run of 20 feet at the target in the same turn (10 for the Minotaur of
+  Baphomet, 30 for an allosaurus): the target falls prone, most deal more damage, an allosaurus bites as well. Straight means that
+  each step brings it nearer and none is more than a tile off the line. The AI charges when it has the room; standing next to such a
+  monster keeps it from it.
+- **A cloaker** attached to its victim takes half the damage dealt to it, and the victim the same amount: tear it off (*Escape*) first.
 - **Legendary actions**: at the end of each other creature's turn a legendary monster takes one,
   an attack in reach or a save action, while its points last (three a round, back at the start of
   its turn; a wing attack costs two).

@@ -439,7 +439,7 @@
                 id: "persistent-rage",
                 name: "Persistent Rage",
                 level: 15,
-                text: "When you roll Initiative, you can regain all expended uses of Rage (once per Long Rest; text). Your Rage lasts 10 minutes without your doing anything to keep it going.",
+                text: "When you roll Initiative, you can regain all expended uses of Rage, once per Long Rest (the game gives them back when half of them or more are spent). Your Rage lasts 10 minutes without your doing anything to keep it going.",
                 effects: [
                     PersistentRage,
                 ],
@@ -507,13 +507,14 @@
                 id: "mindless-rage",
                 name: "Mindless Rage",
                 level: 6,
-                text: "You have Immunity to the Charmed and Frightened conditions while your Rage is active. (Always, in the game.)",
+                text: "You have Immunity to the Charmed and Frightened conditions while your Rage is active. If you are Charmed or Frightened when you enter your Rage, the condition ends on you.",
                 effects: [
                     ConditionImmunity(
                         conditions: [
                             "charmed",
                             "frightened",
                         ],
+                        raging: true,
                     ),
                 ],
             ),

@@ -304,7 +304,7 @@ impl Game {
             let Some(d) = self.project.db.item(&id) else { continue };
             let Some(m) = &d.magic else { continue };
             let left = if m.charges == 0 { u32::MAX } else { self.charges_left(who, &id).unwrap_or(0) };
-            let why = (m.attunement && !attuned.contains(&id)).then_some("Not attuned");
+            let why = self.raging(who).then_some("No spells while raging").or((m.attunement && !attuned.contains(&id)).then_some("Not attuned"));
             // (Hat of Many Spells: a class list's spells the user doesn't know, each of a level it has a slot for.)
             let mut spells: Vec<ItemSpell> = Vec::new();
             for sp in &m.spells {

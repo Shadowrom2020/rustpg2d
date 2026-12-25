@@ -380,6 +380,8 @@ fn hostile_factions_lose_down_to_the_lowest_and_one_whose_kills_dont_matter_noth
         if from == -98 {
             assert!(first.contains("Standing with REDS: -2"), "what was really lost: {first}");
         }
+        // (One action a turn.)
+        g.turn_command("end");
         let second = finish_foe(g, "player", "V2", 0);
         assert!(field(g, "corpses").contains("V2"), "{}", field(g, "corpses"));
         assert!(!g.status().contains("\"Standing with"), "no message either: {}", g.status());

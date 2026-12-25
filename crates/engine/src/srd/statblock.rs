@@ -207,6 +207,10 @@ pub struct Aftermath {
     /// (an otyugh's bite: 15). It outlasts the fight. 0 = no such save.
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub rest_dc: u32,
+    /// With *Save after a long rest*: the dice a failed one takes off the target's hit point maximum (an otyugh's bite, a death
+    /// dog's: `1d10`), until the condition ends ("" = none).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub rest_max_hp: String,
     /// With *repeat*: the second failed save gives this condition instead of the others, for the same number of rounds from
     /// then on, and there are no more saves (Sleep Breath: unconscious; a gorgon's breath: petrified).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -231,6 +235,9 @@ pub struct Aftermath {
     /// Whether it ends with the one who did it: when it is defeated, or can't act any more.
     #[serde(skip_serializing_if = "super::conditions::LastsWhile::is_default")]
     pub lasts_while: super::conditions::LastsWhile,
+    /// While it lasts the creature takes only half of any damage, and the target takes as much (an attached cloaker).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shares_damage: bool,
 }
 
 impl Aftermath {
@@ -469,6 +476,13 @@ pub struct DamagePart {
     pub dice: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<super::DamageType>,
+    /// Only after the creature moved at least this far straight toward the target right before the attack (a boar's Gore:
+    /// 20 ft; 0 = without a charge).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub moved_ft: u32,
+    /// Only on a creature of this size or smaller; none = of any size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_size: Option<Size>,
 }
 
 /// What a monster's hit does besides its damage: a saving throw (or none) against a condition
@@ -493,6 +507,10 @@ pub struct HitRider {
     /// Only when the attack roll had advantage (a darkmantle covers the head of one it surprised).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub with_advantage: bool,
+    /// Only after the creature moved at least this far straight toward the target right before the attack (a gorgon's or a
+    /// boar's Gore: 20 ft; 0 = without a charge). The computer's creatures charge when the way is free.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub moved_ft: u32,
     /// The condition a failed save (or the hit) gives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<super::Condition>,
@@ -521,6 +539,10 @@ pub struct HitRider {
     /// "" = none): a diseased rat's bite.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub disease: String,
+    /// The name of another attack of the creature it makes against the target at once, after a failed save or a hit without
+    /// one ("" = none): an allosaurus's Bite after its charge.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub then_attack: String,
 }
 
 impl Default for StatBlock {

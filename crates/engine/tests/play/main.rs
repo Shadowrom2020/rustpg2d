@@ -26,6 +26,7 @@ mod bad_data;
 mod barks;
 mod bestiary;
 mod carried;
+mod charges_and_rages;
 mod chasms;
 mod classes;
 mod click_walk;

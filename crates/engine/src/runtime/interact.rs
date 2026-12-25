@@ -268,7 +268,7 @@ impl Game {
     }
 
     /// The tiles entity `i`'s hitbox covers.
-    fn entity_tiles(&self, i: usize) -> Vec<(i32, i32)> {
+    pub(super) fn entity_tiles(&self, i: usize) -> Vec<(i32, i32)> {
         let ts = self.ts();
         let r = self.loaded.entities[i].body.rect();
         ((r.y / ts).floor() as i32..=((r.y + r.h - 0.001) / ts).floor() as i32).flat_map(|ty| ((r.x / ts).floor() as i32..=((r.x + r.w - 0.001) / ts).floor() as i32).map(move |tx| (tx, ty))).collect()

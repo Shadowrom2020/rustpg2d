@@ -85,6 +85,20 @@ fn t_title_waits() {
     show_image("tilda_full");
     queue_set_var("t_step", 3);
 }
+fn t_title_skips() {
+    teleport("house", "start");
+    move_route("player", ["move up 2"]);
+    walk_to("player", 3, 3);
+    sleep(8);
+    start_combat();
+    open_shop("nobody");
+    queue_set_var("t_step", 5);
+    wait(0.3);
+    cutscene("t_title_scene");
+    queue_set_var("t_step", 9);
+}
+fn t_title_scene() { teleport("village", "start"); short_rest(); wait(0.2); }
+fn t_title_after() { queue_set_var("t_after", 1); }
 fn t_window() {
     window_open("t", "A window", [#{ button: "A number", run: "t_number" }, #{ button: "The credits", run: "t_credits" }, #{ button: "A picture", run: "t_picture" }]);
 }
@@ -409,6 +423,41 @@ fn an_event_on_the_title_goes_on_after_a_wait() {
     assert!(until(&mut game, 200, |g| field(g, "menu") == "-" && !g.fading()), "a new game: {}", game.status());
     frames(&mut game, 90);
     assert_eq!(step(&game), 0, "{}", game.status());
+}
+
+/// What the title screen can't play (a *Teleport*, a move route waited for, a night's sleep, a fight) is skipped and said, on
+/// its own, in a cut-scene and beside the event; the event goes on, and an entry chosen after it plays.
+#[test]
+fn an_event_on_the_title_goes_on_past_what_it_cant_play() {
+    if !crate::common::start("screens::an_event_on_the_title_goes_on_past_what_it_cant_play", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-title-skips");
+    drop(room(&tmp, false));
+    let mut project = Project::load(&tmp.join("proj")).expect("the example loads");
+    let entry = |label: &str, function: &str| MenuEntry::Custom { label: label.into(), function: function.into(), detail: String::new() };
+    project.config.title.entries = vec![entry("Skips", "t_title_skips"), entry("After", "t_title_after"), MenuEntry::NewGame];
+    let mut game = Game::new(project, StartOptions { title: true, dev: true, ..Default::default() }).expect("the game starts");
+    frames(&mut game, 30);
+    let (menu, map) = (field(&game, "menu"), field(&game, "map"));
+    let choose = |g: &mut Game, label: &str| {
+        for _ in 0..3 {
+            if !g.status().contains(&format!("\">{label}\"")) {
+                press(g, KeyCode::Down);
+            }
+        }
+        press(g, KeyCode::Enter);
+    };
+    choose(&mut game, "Skips");
+    assert!(until(&mut game, 240, |g| g.world.var("t_step") == 9), "it goes on to its end: {} {}", game.world.var("t_step"), game.status());
+    assert_eq!((field(&game, "menu"), field(&game, "map")), (menu, map), "the title stands");
+    let said: Vec<String> = game.said().into_iter().map(|l| l.text).filter(|t| t.contains("the title screen can't play")).collect();
+    for name in ["Teleport", "Move route", "Walk to tile", "Sleep", "Start fight", "Open shop", "Short rest"] {
+        assert!(said.iter().any(|t| t.starts_with(&format!("{name}: "))), "{name}: {said:?}");
+    }
+    choose(&mut game, "After");
+    frames(&mut game, 5);
+    assert_eq!(game.world.var("t_after"), 1, "the entry after it plays: {}", game.status());
 }
 
 /// The name a new save is offered is marked: what is typed takes its place, Backspace takes it away whole, Right keeps it.

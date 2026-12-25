@@ -264,7 +264,7 @@ impl Game {
         let e = &self.loaded.entities[i];
         let home = e.uid;
         let mut member = Companion { map: map.clone(), uid: placed, name: e.name.clone(), ..Default::default() };
-        // (Its hit points stand on its sheet from now on; polymorphed, its own ones, the beast's stay its entity's.)
+        // (Its hit points stand on its sheet from now on; in a shape with its own, those of before.)
         let own = e.shape.as_ref().filter(|s| !s.keep_hp).map_or(e, |s| &s.orig);
         member.sheet.hp = (own.own_hp < own.max_hp).then_some(own.own_hp);
         // (What it wears and carries goes with it into its sheet.)

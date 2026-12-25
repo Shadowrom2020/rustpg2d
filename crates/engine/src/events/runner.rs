@@ -87,6 +87,10 @@ pub trait ActionHost {
     fn member_condition(&mut self, _member: u32, _cond: &Cond) -> Option<bool> {
         None
     }
+    /// Whether the hero has a class feature or racial trait (*Has feature*).
+    fn hero_has_feature(&mut self, _feature: &str) -> bool {
+        false
+    }
     /// An event's *Ability check* (`save`: a saving throw) by whoever set it off: a member's by its own stat block, the
     /// hero's own, or for an event nobody set off the leader's check (a saving throw: the hero's). Whether it passed.
     fn event_check(&mut self, ctx: &ActionCtx, what: &str, save: bool, dc: i32, mode: crate::srd::Mode) -> bool {
@@ -238,6 +242,7 @@ pub fn conditions_met(host: &mut dyn ActionHost, conds: &[Condition], ctx: &Acti
         // (Set off by a party member: what it carries, knows and is, 0.44.)
         cond => match ctx.member().and_then(|m| host.member_condition(m, cond)) {
             Some(holds) => holds != c.negate,
+            None if matches!(cond, Cond::HasFeature { .. }) => matches!(cond, Cond::HasFeature { feature } if host.hero_has_feature(feature)) != c.negate,
             None => c.eval(host.world(), &mut |_| false),
         },
     })

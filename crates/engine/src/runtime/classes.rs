@@ -98,9 +98,15 @@ impl Game {
         Some(t)
     }
 
-    /// The hero's class feature ids at their levels (chosen options included; every class's).
-    pub(super) fn hero_features(&self) -> Vec<String> {
-        self.who_classes(Who::HERO).iter().filter_map(|(hc, l)| Some(self.project.db.class(&hc.class)?.feature_ids(*l, &hc.subclass, &hc.picks))).flatten().collect()
+    /// The ids of what `who` (the hero, a party member) has by class and race: each class's features at its level (chosen
+    /// options included), then its race's traits.
+    pub(super) fn who_features(&self, who: Who) -> Vec<String> {
+        let mut out: Vec<String> = self.who_classes(who).iter().filter_map(|(hc, l)| Some(self.project.db.class(&hc.class)?.feature_ids(*l, &hc.subclass, &hc.picks))).flatten().collect();
+        if let Some((race, choices)) = self.race_of(who) {
+            let level = if who.is_hero() { self.world.player_level() } else { self.who_class_level(who) };
+            out.extend(race.active_traits(&choices, level).map(|t| t.id.clone()));
+        }
+        out
     }
 
     /// Whether a combatant has advantage against the creature it grapples (the Grappler feat).
@@ -529,7 +535,7 @@ impl Game {
     pub(super) fn count_member_hp(&mut self, uid: u32) {
         let Some(b) = self.member_block(uid) else { return };
         let max = (b.hp - self.disease_hp_lost(Who::of(uid))).max(1);
-        // (A polymorphed member's entity is the beast's.)
+        // (A member's in another shape is the shape's.)
         if let Some(e) = self.loaded.entities.who_mut(Who::of(uid)).filter(|e| e.shape.is_none()) {
             e.max_hp = max;
         }

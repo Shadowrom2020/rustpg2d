@@ -24,8 +24,8 @@ pub struct CharacterState {
     pub inventory: Inventory,
     /// What it wears and holds (not part of the bag's slots).
     pub equipment: Equipment,
-    /// Its hit points (`None`: all of them); while a spell gave the hero a beast's hit points (*Polymorph*) those, its own waiting
-    /// in `shape`. A member's in such a shape stay here, the beast's run on its entity.
+    /// Its hit points (`None`: all of them), its own also in a beast's shape (Wild Shape, *Polymorph*); a member's in the shape
+    /// a *Change shape* gave hit points of its own stay here, the shape's run on its entity.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hp: Option<i32>,
     /// Its class (its subclass and choices): the first one, which has every level the classes taken later
@@ -233,7 +233,7 @@ mod tests {
             inspiration: true,
             tactical_mastery: Some(crate::defs::Mastery::Sap),
             inspiration_armed: true,
-            shape: Some(HeroShape { form: "wolf".into(), source: "wild-shape".into(), own_hp: true, ..Default::default() }),
+            shape: Some(HeroShape { form: "wolf".into(), source: "polymorph@player".into(), on_temp_hp: true, ..Default::default() }),
             attuned: vec!["ring-of-protection".into()],
             effects,
             coating: Some(crate::srd::poisons::Coating { poison: "poison-basic-vial".into(), on: "dagger".into(), left: Some(60.0), more: 0 }),

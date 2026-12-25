@@ -427,7 +427,7 @@ fight, event or dialog runs.
 A party member's state lives in its saved `Companion` (0.44, `runtime/hitpoints.rs`, `survival.rs`; its `CharacterState`, 0.45): its
 conditions and weapon's poison (`effects`, `coating`; everyone else's conditions are `RtEntity.person.own_effects`: ask
 `Game::effects_of`), hit points (`hp`), `temp_hp`, `hit_dice_spent` and its own `survival` day. Everyone else's hit points are
-`RtEntity::own_hp`, a member's in a beast's shape with hit points of its own (Polymorph) too: `runtime/hitpoints.rs` asks and
+`RtEntity::own_hp`, a member's in a shape with hit points of its own (*Change shape* without keeping them) too: `runtime/hitpoints.rs` asks and
 changes them by `Who` (`who_hp`, `set_hp`, `gain_hp`), and nothing is copied when a map is left or entered. (The fight's
 `ClassFx::temp_hp` serves characters who are no members.) Members don't regenerate: hit points come back by the short rest's
 hit dice (one row per member, `rest.rs`), the long rest (`long_rest_of`, for the hero as well) and healing.
@@ -898,7 +898,8 @@ derived block for characters without one) rolled by `srd/combat.rs` (pure: `odds
 `crit_dice`, `Cover::of_lines`, `DeathSaves`); `combat_damage` applies them through the target's
 defenses and the `damage` hook, and `strike_entity` / `hurt_player_by` route every other damage
 (scripts, spells, areas) there while a fight is on. All three end in `damage_taken` (Warding Bond's share, the
-concentration save), and `npc_shape_takes` gives a character in a beast's shape its own back at 0. Party members at 0 HP fall (unconscious, death
+concentration save), and `npc_shape_takes` gives a character in another shape its own back at 0; a spell's shape (Polymorph) lives on its
+temporary hit points and ends in `soak_temp_hp` when they are gone. Party members at 0 HP fall (unconscious, death
 saves), others die (`defeat`). `check_over` ends the fight when no enemy fights on, or loses it
 when nobody of the party stands and those down are stable. Movement reach is a Dijkstra over
 tiles (`reachable`: foes block, allies are passed, diagonals past free corners, difficult materials

@@ -139,6 +139,12 @@ pub(super) struct Turn {
     /// Feet moved and the speed (doubled by Dash).
     pub moved: u32,
     pub speed: u32,
+    /// The feet of `moved` that standing up cost: no moving from the place (Steady Aim).
+    pub stood: u32,
+    /// Steady Aim: its next attack roll this turn has advantage.
+    pub steady: bool,
+    /// Steady Aim was used: the speed is 0 until the turn ends, whatever would add to it.
+    pub rooted: bool,
     pub action: bool,
     pub bonus: bool,
     pub disengaged: bool,
@@ -241,6 +247,15 @@ pub(super) struct Combat {
 
 /// What a fight log keeps.
 const LOG_LEN: usize = 40;
+
+impl Turn {
+    /// The speed grows by `feet` (Dash); not while Steady Aim holds it at 0.
+    pub fn dash(&mut self, feet: u32) {
+        if !self.rooted {
+            self.speed += feet;
+        }
+    }
+}
 
 impl Combat {
     pub(super) fn current(&self) -> &Fighter {
@@ -405,7 +420,7 @@ impl Game {
             let speed = self.who_speed(me.who);
             let Some(c) = self.fight.as_mut() else { return };
             c.turn.speed = speed;
-            c.turn.moved = speed / 2;
+            (c.turn.moved, c.turn.stood) = (speed / 2, speed / 2);
         }
         // (At the bottom of a chasm: the climb out, its movement; `chasms.rs`.)
         self.chasm_turn(me.who, me.ai);

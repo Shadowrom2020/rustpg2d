@@ -536,7 +536,7 @@ impl Game {
         let is_drop = |t: TilePos| occ.has(t.0, t.1, OCC_DROP);
         let who = self.walked_who();
         let times = self.who_jump_times(who);
-        let reach_ft = (super::movement::long_jump_ft(self.who_abilities(who).score(crate::srd::Ability::Str), true) as f32 * times) as u32;
+        let reach_ft = (super::movement::long_jump_ft(self.who_jump_score(who), true) as f32 * times) as u32;
         // Where the hero can walk (breadth first, as far as clicks look): tile -> steps.
         let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);
         let mut queue = VecDeque::from([start]);
@@ -607,7 +607,7 @@ impl Game {
         // (By the Strength of the one walked: a member walked alone jumps by its own.)
         let who = self.walked_who();
         let times = self.who_jump_times(who);
-        let strength = self.who_abilities(who).score(crate::srd::Ability::Str);
+        let strength = self.who_jump_score(who);
         let reach = |run_up: bool| (super::movement::long_jump_ft(strength, run_up) as f32 * times) as u32;
         // Where the hero can walk: tile -> steps.
         let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);

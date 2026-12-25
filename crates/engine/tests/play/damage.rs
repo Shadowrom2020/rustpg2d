@@ -347,3 +347,172 @@ fn warding_bond_shares_damage_outside_a_fight() {
     assert_eq!(con_saves(&game, from), [(10, true)], "and keeps his spell with a save");
     assert_eq!(field(&game, "combat"), "off", "all of it outside a fight");
 }
+
+/// The bond's end (SRD 5.2.1): its caster and the one it protects more than 60 feet (12 tiles) apart, cast again on either of
+/// the two, or its caster at 0 hit points, each said; at 60 feet it holds.
+#[test]
+fn warding_bond_ends_apart_cast_again_or_with_its_caster_down() {
+    if !crate::common::start("damage::warding_bond_ends_apart_cast_again_or_with_its_caster_down", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_bond_ends");
+    let mut game = room(&tmp);
+    join(&mut game, "Brom");
+    join(&mut game, "fen");
+    let bound = |g: &Game, name: &str| g.world.party.members.iter().any(|c| c.name == name && c.sheet.effects.iter().any(|a| matches!(a.buff, Some(Buff::Bond { .. }))));
+    let bind = |game: &mut Game, name: &str| {
+        game.console_command(&format!(r#"cast_spell("warding-bond", "{name}", true)"#));
+        assert!(until(game, 100, |g| bound(g, name)), "the hero casts it on {name}: {}", game.status());
+    };
+    bind(&mut game, "Brom");
+    // (Fenwick bound to the hero as well: another creature, both bonds hold.)
+    bind(&mut game, "fen");
+    assert!(bound(&game, "Brom") && bound(&game, "fen"), "{}", list(&game, "npc_effects"));
+    // 12 tiles from the hero it holds, 13 are too far.
+    game.console_command(r#"order("Brom", "stay"); place("player", 1, 6); place("Brom", 13, 6)"#);
+    frames(&mut game, 3);
+    assert!(bound(&game, "Brom"), "60 feet apart: {}", game.status());
+    game.console_command(r#"place("Brom", 14, 6)"#);
+    frames(&mut game, 3);
+    assert!(!bound(&game, "Brom"), "65 feet apart: {}", game.status());
+    assert!(bound(&game, "fen"), "Fenwick is beside the hero: {}", list(&game, "npc_effects"));
+    assert!(game.status().contains("Warding Bond: ends"), "said: {}", game.status());
+    // Fenwick holds a bond on the hero (put on by hand); cast on Fenwick, one of its two, it ends and the new one stands.
+    let number = game.world.party.members.iter().find(|c| c.name == "fen").expect("Fenwick").sheet.effects.iter().find(|a| matches!(a.buff, Some(Buff::Bond { .. }))).cloned();
+    let mut back = number.expect("the hero's bond on him");
+    fen_casts(&mut game, "expeditious-retreat");
+    let uid = game.world.party.members.iter().find(|c| c.name == "fen").and_then(|c| c.sheet.effects.iter().find_map(|a| a.source.strip_prefix("expeditious-retreat@").map(str::to_string))).expect("Fenwick's uid");
+    (back.buff, back.source) = (Some(Buff::Bond { mark: uid.clone() }), format!("warding-bond@{uid}"));
+    game.world.hero.effects.push(back);
+    frames(&mut game, 2);
+    let mine = |g: &Game| g.world.hero.effects.iter().any(|a| matches!(a.buff, Some(Buff::Bond { .. })));
+    assert!(mine(&game) && bound(&game, "fen"), "both hold: {}", field(&game, "effects"));
+    game.console_command(r#"cast_spell("warding-bond", "fen", true)"#);
+    assert!(until(&mut game, 100, |g| !mine(g)), "cast again on one of the two: {}", field(&game, "effects"));
+    assert!(bound(&game, "fen"), "the new one stands");
+    game.console_command(r#"place("Brom", 4, 7)"#);
+    frames(&mut game, 3);
+    bind(&mut game, "Brom");
+    // At 0 hit points the hero holds no bond.
+    (game.world.hero.hp, game.world.hero.temp_hp) = (Some(5), 0);
+    game.console_command("heal(-6)");
+    frames(&mut game, 2);
+    assert_eq!(game.world.hero.hp, Some(0));
+    assert!(!bound(&game, "Brom") && !bound(&game, "fen"), "the caster is down: {}", list(&game, "npc_effects"));
+}
+
+/// Polymorph (SRD 5.2.1), outside a fight and in one: the target keeps its hit points and gains the beast's as temporary ones;
+/// when they are gone it is itself again and the rest of the damage is its own.
+#[test]
+fn polymorph_gives_the_beasts_hit_points_as_temporary_ones() {
+    if !crate::common::start("damage::polymorph_gives_the_beasts_hit_points_as_temporary_ones", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_polymorph");
+    let mut game = room(&tmp);
+    join(&mut game, "Brom");
+    let shape = |g: &Game| field(g, "shape").to_string();
+    // (A fellow of the party is willing: no save.)
+    game.console_command(r#"cast_spell("polymorph", "Brom", true)"#);
+    assert!(until(&mut game, 40, |g| shape(g).contains("guard>")), "Brom is a beast: {}", game.status());
+    let (whole, form) = (hp(&game, "Brom"), shape(&game));
+    assert!(form.starts_with("guard>"), "Brom is a beast: {form}");
+    assert_eq!(whole, 60, "his own hit points: {}", list(&game, "companions"));
+    let temp = |g: &Game| list(g, "companions").split(":temp=").nth(1).and_then(|t| t.split([':', '@']).next()?.parse::<i32>().ok()).unwrap_or(0);
+    let beast = temp(&game);
+    assert!(beast > 0, "the beast's as temporary ones: {}", list(&game, "companions"));
+    game.console_command(&format!(r#"heal_character("Brom", -{})"#, beast - 1));
+    frames(&mut game, 1);
+    assert_eq!((hp(&game, "Brom"), temp(&game)), (60, 1), "they take it first: {}", list(&game, "companions"));
+    assert_eq!(shape(&game), form, "still a beast");
+    game.console_command(r#"heal_character("Brom", -5)"#);
+    frames(&mut game, 1);
+    assert_eq!((hp(&game, "Brom"), temp(&game)), (56, 0), "the rest is his own: {}", list(&game, "companions"));
+    assert_eq!(shape(&game), "-", "himself again");
+    assert_eq!(field(&game, "concentration"), "-", "the spell is over");
+    // The hero in such a shape: the last temporary hit point ends it, their own untouched.
+    let own = game.world.person.abilities;
+    game.world.hero.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "polymorph@player".into(), abilities: own, seconds: 600.0, on_temp_hp: true });
+    (game.world.hero.temp_hp, game.world.hero.hp) = (11, Some(90));
+    frames(&mut game, 2);
+    assert_eq!(game.world.hero.hp, Some(90), "the hero's own in the shape: {}", game.status());
+    game.console_command("heal(-11)");
+    frames(&mut game, 1);
+    assert_eq!((game.world.hero.hp, game.world.hero.temp_hp, shape(&game).as_str()), (Some(90), 0, "-"), "themselves again");
+    // A foe in a fight. (Its Wisdom of 1 never meets the DC.)
+    game.console_command(r#"cast_spell("polymorph", "Gob", true)"#);
+    assert!(until(&mut game, 100, |g| shape(g).starts_with("goblin>")), "Gob is a beast: {}", game.status());
+    assert!(shape(&game).ends_with(":300/300"), "with its own hit points: {}", shape(&game));
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    game.console_command(r#"heal_character("Gob", -100)"#);
+    assert!(until(&mut game, 400, |g| shape(g) == "-"), "Gob is itself again: {}", shape(&game));
+    let left = hp(&game, "Gob");
+    assert!(left > 200 && left < 300, "the beast's took their part: {left}");
+}
+
+/// Seeds with which Brom's Wisdom save (+0 against 16) is a success and a failure: the first d20s are [19, 19, 19, 18] and [5, 5, 2, 4].
+const SAVES: u64 = 131;
+const FAILS: u64 = 39;
+
+/// The Wisdom saves made since roll `from`: whether each succeeded.
+fn wis_saves(game: &Game, from: usize) -> Vec<bool> {
+    game.world.dice.rolls.iter().skip(from).filter(|r| r.id == "save:wis").map(|r| r.success == Some(true)).collect()
+}
+
+/// Whoever is willing makes no save against *Polymorph* (SRD 5.2.1: a creature may choose to fail one): the caster
+/// themselves and a fellow of the party, outside a fight and in one. Anybody else does, and keeps their shape on a success.
+#[test]
+fn the_willing_make_no_save_against_polymorph() {
+    if !crate::common::start("damage::the_willing_make_no_save_against_polymorph", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_willing");
+    let mut game = room(&tmp);
+    let shape = |g: &Game| field(g, "shape").to_string();
+    // Brom, a bystander yet: one seed has him save, the other fail.
+    for (seed, saves) in [(SAVES, true), (FAILS, false)] {
+        let from = game.world.dice.rolls.len();
+        game.seed(seed);
+        game.console_command(r#"cast_spell("polymorph", "Brom", true)"#);
+        frames(&mut game, 40);
+        assert_eq!(wis_saves(&game, from), [saves], "one save, seed {seed}: {:?}", game.world.dice.rolls);
+        assert_eq!(shape(&game).contains("guard>"), !saves, "his shape after it, seed {seed}: {}", shape(&game));
+    }
+    game.console_command(r#"heal_character("Brom", -40)"#);
+    frames(&mut game, 2);
+    assert_eq!(shape(&game), "-", "himself again");
+    // The same Brom in the party: no save, with the seed that had him save.
+    join(&mut game, "Brom");
+    let from = game.world.dice.rolls.len();
+    game.seed(SAVES);
+    game.console_command(r#"cast_spell("polymorph", "Brom", true)"#);
+    assert!(until(&mut game, 40, |g| shape(g).contains("guard>")), "a beast at the first cast: {}", shape(&game));
+    assert!(wis_saves(&game, from).is_empty(), "no save: {:?}", game.world.dice.rolls);
+    game.console_command(r#"heal_character("Brom", -40)"#);
+    frames(&mut game, 2);
+    assert_eq!(shape(&game), "-", "himself again");
+    // The hero on themselves: the window with the beasts they know, no save.
+    game.world.story.bestiary.insert("wolf".into(), 1);
+    game.console_command(r#"cast_spell("polymorph", "player", true)"#);
+    frames(&mut game, 30);
+    inject(&[KeyCode::E], &[KeyCode::E]);
+    frames(&mut game, 1);
+    inject(&[], &[]);
+    assert!(until(&mut game, 20, |g| shape(g).starts_with("player>")), "the hero is a beast: {}", game.status());
+    assert!(wis_saves(&game, from).is_empty(), "no save: {:?}", game.world.dice.rolls);
+    game.console_command("heal(-60)");
+    frames(&mut game, 2);
+    assert_eq!(shape(&game), "-", "themselves again");
+    // In a fight, by the same side.
+    game.console_command(r#"heal_character("Brom", 60)"#);
+    game.console_command(r#"give_item("component-pouch", 1)"#);
+    game.world.hero.level = 7;
+    game.world.hero.spells.insert("polymorph".into());
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 20_000, |g| field(g, "combat").split(':').nth(1) == Some("player") && g.heros_turn()), "the hero's turn: {}", field(&game, "combat"));
+    let from = game.world.dice.rolls.len();
+    assert_eq!(game.turn_command("cast polymorph Brom"), "ok", "{}", game.status());
+    assert!(until(&mut game, 100, |g| shape(g).contains("guard>")), "a beast: {}", shape(&game));
+    assert!(wis_saves(&game, from).is_empty(), "no save: {:?}", game.world.dice.rolls);
+}

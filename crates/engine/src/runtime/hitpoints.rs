@@ -1,6 +1,6 @@
 //! Hit points: one place each. The hero's and a party member's stand on its sheet (`CharacterState::hp`, saved with it),
-//! everyone else's on its entity (`RtEntity::own_hp`); a member in a beast's shape with hit points of its own (Polymorph)
-//! uses the beast's meanwhile, which stand on its entity as any beast's. Everything asks and changes them here, by `Who`
+//! everyone else's on its entity (`RtEntity::own_hp`); a member in a shape with hit points of its own (*Change shape*
+//! without keeping them) uses the shape's meanwhile, which stand on its entity as any character's. Everything asks and changes them here, by `Who`
 //! or by the entity. The most a creature can have is worked out: the hero's each time (`player_max_hp`), an entity's
 //! `max_hp` when it is built and when its class, level or contagions change (`refresh_member`).
 
@@ -15,7 +15,7 @@ pub(super) fn record<'a>(world: &'a WorldState, e: &RtEntity) -> Option<&'a Comp
     world.party.members.iter().find(|c| c.number == n)
 }
 
-/// Whether `e` is in a shape with hit points of its own (Polymorph).
+/// Whether `e` is in a shape with hit points of its own (*Change shape* without keeping them).
 fn beast_hp(e: &RtEntity) -> bool {
     e.shape.as_ref().is_some_and(|s| !s.keep_hp)
 }
@@ -125,11 +125,11 @@ impl Game {
         format!("{left}/{all}:{}", pool.iter().zip(by_die).map(|((d, n), (_, left))| format!("d{d}:{left}/{n}")).collect::<Vec<_>>().join(","))
     }
 
-    /// Whether `who` can spend a hit die now: one left, hurt, not at 0 hit points, on its own hit points (Wild Shape keeps
-    /// them; Polymorph's are the beast's).
+    /// Whether `who` can spend a hit die now: one left, hurt, not at 0 hit points, on its own hit points (Wild Shape and
+    /// Polymorph keep them; *Change shape* may give the shape its own).
     pub(super) fn can_spend_hit_die(&self, who: Who) -> bool {
         let (hp, max) = self.who_hp(who);
-        let beast = self.sheet(who).and_then(|s| s.shape.as_ref()).is_some_and(|s| !s.own_hp) || self.loaded.entities.who(who).is_some_and(beast_hp);
+        let beast = self.loaded.entities.who(who).is_some_and(beast_hp);
         hp > 0 && hp < max && !beast && self.hit_dice_count(who).0 > 0
     }
 
@@ -164,6 +164,8 @@ impl Game {
         let (heal, food) = (self.combat.enabled() && !blocks, self.project.config.rules.food_water);
         let max = self.who_hp(who).1;
         self.end_concentration(who);
+        // (Its temporary hit points go, and a shape that lives on them with them.)
+        self.end_spell_shape(who);
         let Some(s) = self.sheet_mut(who) else { return };
         // (The march is over.)
         let fed = !food || s.survival.fed();

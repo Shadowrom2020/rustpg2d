@@ -155,7 +155,7 @@ pub struct PlayerInfo {
     pub members: Vec<MemberCarry>,
     /// The companions on the map who can act, with their stat blocks (`group_check()`).
     pub party: Vec<(String, crate::srd::StatBlock)>,
-    /// The hero's class features at their level (`has_feature()`), chosen options included.
+    /// The hero's class features at their level and racial traits (`has_feature()`), chosen options included.
     pub features: Vec<String>,
     /// The hero's class resources: id -> uses left (`resource()`).
     pub resources: Vec<(String, i64)>,
@@ -178,6 +178,8 @@ pub struct MemberCarry {
     /// Pounds carried and its carrying capacity.
     pub carried: f32,
     pub capacity: f32,
+    /// Its class features and racial traits (`has_feature(id, who)`).
+    pub features: Vec<String>,
 }
 
 impl Ctx {

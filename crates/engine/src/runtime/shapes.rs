@@ -3,8 +3,8 @@
 //! **Shapes.** The hero in a beast's shape (`CharacterState::shape`) plays with the beast's stat block:
 //! its AC, speeds, size, attacks and senses, its STR, DEX and CON (Polymorph: all six scores); no
 //! spells. In Wild Shape (SRD 5.2.1) the hero keeps their own hit points and gains temporary ones
-//! equal to the druid level; Polymorph gives the beast's hit points (the hero's own come back when
-//! the shape ends; a drop to 0 carries the rest of the damage over). Wild Shape is a class action (`ActEffect::Shape`), *Polymorph* a spell part
+//! equal to the druid level; so it is with Polymorph, whose temporary hit points are the beast's hit points: they are gone
+//! with the shape, and the shape ends when they are (the rest of the damage goes on to the own hit points). Wild Shape is a class action (`ActEffect::Shape`), *Polymorph* a spell part
 //! (`SpellPart::Shape`); the hero chooses among the beasts they know (defeated ones and those on
 //! this map) in a window. A character in a shape is a new runtime entity of the beast that keeps
 //! the old one (`RtEntity::shape`) until it ends. Shapes end with their time, the spell's
@@ -42,8 +42,10 @@ pub(super) struct NpcShape {
     pub source: String,
     /// Seconds left (0 = until it ends otherwise).
     pub left: f32,
-    /// Its hit points go with it ([`Game::change_shape`]); else the old ones come back.
+    /// Its hit points go with it ([`Game::change_shape`], a spell's shape); else the old ones come back.
     pub keep_hp: bool,
+    /// The temporary hit points a spell's shape lives on (Polymorph): it ends when none are left.
+    pub temp: Option<i32>,
 }
 
 impl NpcShape {
@@ -76,7 +78,7 @@ pub(super) struct ShapePick {
     /// The hero keeps INT, WIS and CHA (Wild Shape; Polymorph replaces all six).
     pub keep_mind: bool,
     /// Temporary hit points the shape gives, the hero keeping their own hit points (Wild Shape: the
-    /// class level); `None` = the beast's hit points stand in for the hero's (Polymorph).
+    /// class level); `None` = as many as the beast has hit points, the shape ending with them (Polymorph).
     pub temp_hp: Option<i32>,
     pub forms: Vec<String>,
     /// The list's title outside fights (the class action's or the spell's name).
@@ -150,8 +152,8 @@ impl Game {
         Some(b)
     }
 
-    /// The hero takes beast `form`'s shape: with `temp_hp` keeping their own hit points and gaining
-    /// that many temporary ones (Wild Shape), else with the beast's hit points (Polymorph).
+    /// The hero takes beast `form`'s shape, keeping their own hit points: with `temp_hp` gaining that many temporary ones
+    /// (Wild Shape), else as many as the beast has hit points, the shape ending when they are gone (Polymorph).
     pub(super) fn shape_hero(&mut self, form: &str, source: &str, seconds: f32, keep_mind: bool, temp_hp: Option<i32>) {
         let Some(b) = self.project.db.character(form).and_then(|c| c.stats.clone()) else { return };
         if self.world.hero.shape.is_some() {
@@ -164,14 +166,9 @@ impl Game {
                 scores.0[k] = own.0[k];
             }
         }
-        let hero_hp = self.hp();
         self.world.person.abilities = scores;
-        let own_hp = temp_hp.is_some();
-        self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp, abilities: own, seconds, own_hp });
-        match temp_hp {
-            Some(n) => self.gain_temp_hp(Who::HERO, n),
-            None => self.world.hero.hp = Some(b.hp.max(1)),
-        }
+        self.world.hero.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), abilities: own, seconds, on_temp_hp: temp_hp.is_none() });
+        self.gain_temp_hp(Who::HERO, temp_hp.unwrap_or(b.hp.max(1)));
         // (No spells in a beast's shape; concentration on one goes on.)
         self.cancel_aim();
         let name = self.who_name(Who::HERO);
@@ -180,39 +177,50 @@ impl Game {
         self.shape_puff(self.player().pos);
     }
 
-    /// The hero's own shape is back (its hit points and scores). Returns its hit points.
-    pub(super) fn revert_hero(&mut self) -> i32 {
-        let Some(s) = self.world.hero.shape.take() else { return self.hp() };
+    /// The hero's own shape is back, with its scores; the hit points stay as they are, a spell's temporary ones go.
+    pub(super) fn revert_hero(&mut self) {
+        let Some(s) = self.world.hero.shape.take() else { return };
         self.world.person.abilities = s.abilities;
-        // (Wild Shape kept the hero's own hit points: they stay as they are.)
-        let hp = if s.own_hp { self.hp().clamp(0, self.player_max_hp()) } else { s.hero_hp.clamp(0, self.player_max_hp()) };
-        self.world.hero.hp = Some(hp);
+        self.world.hero.hp = Some(self.hp().clamp(0, self.player_max_hp()));
+        if s.on_temp_hp {
+            self.world.hero.temp_hp = 0;
+        }
         let name = self.who_name(Who::HERO);
         self.shape_note(format!("{name} {}", tr_ui("is back in their own shape")));
         self.shape_puff(self.player().pos);
-        hp
     }
 
-    /// Damage `n` on the hero in a shape with the beast's hit points that drops it to 0: the shape
-    /// ends and the rest is what the hero's own hit points take. Returns (the HP before, the damage
-    /// left). A shape on the hero's own hit points (Wild Shape) ends when they drop to 0, the
-    /// damage unchanged.
-    pub(super) fn shape_takes(&mut self, before: i32, n: i32) -> (i32, i32) {
-        if self.world.hero.shape.is_none() || before - n > 0 {
-            return (before, n);
-        }
-        if self.world.hero.shape.as_ref().is_some_and(|s| s.own_hp) {
-            self.revert_hero();
-            return (before, n);
-        }
-        let over = n - before;
-        let source = self.world.hero.shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
-        let hp = self.revert_hero();
+    /// The hero drops to 0 hit points in a beast's shape: it is themselves who fall, a spell that gave the shape is over.
+    pub(super) fn hero_falls_as_self(&mut self) {
+        let Some(source) = self.world.hero.shape.as_ref().map(|s| s.source.clone()) else { return };
+        self.revert_hero();
         self.spell_over(&source);
-        (hp, over)
     }
 
-    /// A spell's shape dropped to 0 HP: its caster's concentration on it ends too.
+    /// Whether `who` is in a shape that lives on its temporary hit points (Polymorph, SRD 5.2.1).
+    pub(super) fn in_spell_shape(&self, who: Who) -> bool {
+        match who {
+            Who::HERO => self.world.hero.shape.as_ref().is_some_and(|s| s.on_temp_hp),
+            w => self.loaded.entities.who(w).and_then(|e| e.shape.as_ref()).is_some_and(|s| s.temp.is_some()),
+        }
+    }
+
+    /// The temporary hit points of `who`'s spell's shape are gone: it is itself again and the spell is over (SRD 5.2.1,
+    /// *Polymorph*).
+    pub(super) fn end_spell_shape(&mut self, who: Who) {
+        if !self.in_spell_shape(who) {
+            return;
+        }
+        if who.is_hero() {
+            self.hero_falls_as_self();
+        } else if let Some(i) = self.who_index(who) {
+            let source = self.loaded.entities[i].shape.as_ref().map(|s| s.source.clone()).unwrap_or_default();
+            self.revert_npc(i, 0);
+            self.spell_over(&source);
+        }
+    }
+
+    /// A spell's shape is over before its time: its caster's concentration on it ends too.
     pub(super) fn spell_over(&mut self, source: &str) {
         let Some((_, by)) = source.split_once('@') else { return };
         let who = if by == "player" { Who::HERO } else { match by.parse() { Ok(uid) => Who::of(uid), Err(_) => return } };
@@ -263,14 +271,15 @@ impl Game {
     /// place in the turns, its bag, gear and party row), played with the beast's stat block, its own hit points kept
     /// and `temp_hp` temporary ones gained (SRD 5.2.1), for `seconds`.
     pub(super) fn shape_member(&mut self, uid: u32, form: &str, source: &str, seconds: f32, temp_hp: i32) {
-        let Some(b) = self.project.db.character(form).and_then(|c| c.stats.clone()) else { return };
+        if self.project.db.character(form).is_none_or(|c| c.stats.is_none()) {
+            return;
+        }
         let who = Who::of(uid);
         if self.member_shape(who).is_some() {
             self.revert_member(uid);
         }
         let (Some(k), Some(i)) = (self.member_save_index(uid), self.who_index(who)) else { return };
-        let hp = self.hp_of(&self.loaded.entities[i]);
-        self.world.party.members[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), max_hp: b.hp.max(1), hero_hp: hp, abilities: Default::default(), seconds, own_hp: true });
+        self.world.party.members[k].sheet.shape = Some(HeroShape { form: form.to_string(), source: source.to_string(), abilities: Default::default(), seconds, on_temp_hp: false });
         if let Some(look) = self.project.db.character(form).map(|d| d.appearance.clone()) {
             put_on_look(&mut self.loaded.entities[i], look);
         }
@@ -326,7 +335,7 @@ impl Game {
         new.summon = old.summon.clone();
         let name = self.display_name(i);
         let orig = std::mem::replace(&mut self.loaded.entities[i], new);
-        self.loaded.entities[i].shape = Some(Box::new(NpcShape { orig, source: source.to_string(), left: seconds, keep_hp: false }));
+        self.loaded.entities[i].shape = Some(Box::new(NpcShape { orig, source: source.to_string(), left: seconds, keep_hp: false, temp: None }));
         self.occupy(i);
         let beast = self.project.db.character(form).map_or(form.to_string(), |c| crate::lang::tr(&c.name));
         self.shape_note(format!("{name} {} {beast}", tr_ui("takes the shape of")));
@@ -365,16 +374,16 @@ impl Game {
     }
 
     /// Damage `n` that took character `i`, with `before` hit points, to 0 in a beast's shape (in a fight and outside one): it is
-    /// itself again, the rest of the damage taken by its own hit points, and the spell is over; one that took its hit
-    /// points into the shape (*Change shape*) is itself on 0. Returns (the HP before, the damage left) as the hero's
-    /// [`Self::shape_takes`]; unchanged when it is in none or still stands.
+    /// itself again, the rest of the damage taken by its own hit points; one that took its hit points into the shape
+    /// (*Change shape*, Polymorph) is itself on 0. Returns (the HP before, the damage left), unchanged when it is in none or
+    /// still stands.
     pub(super) fn npc_shape_takes(&mut self, i: usize, before: i32, n: i32) -> (i32, i32) {
         let e = &self.loaded.entities[i];
         let Some(s) = e.shape.as_ref().filter(|_| self.hp_of(e) <= 0) else { return (before, n) };
         let (source, keeps) = (s.source.clone(), s.keep_hp);
         let own = self.sheet(e.who()).and_then(|m| m.hp).unwrap_or(s.orig.own_hp).min(s.orig.max_hp);
         let over = n - before;
-        self.revert_npc(i, over);
+        self.revert_npc(i, if keeps { 0 } else { over });
         self.spell_over(&source);
         if keeps {
             (before, n)
@@ -506,9 +515,31 @@ impl Game {
             Who::HERO => self.shape_hero(&form, source, seconds, false, None),
             _ => {
                 if let Some(i) = self.who_index(target) {
-                    self.shape_npc(i, &form, source, seconds);
+                    self.polymorph(i, &form, source, seconds);
                 }
             }
+        }
+    }
+
+    /// Character `i` takes beast `form`'s shape by a spell (SRD 5.2.1, *Polymorph*): its own hit points stay, and the shape
+    /// lives on temporary ones, as many as the beast has hit points (or those it had, when they are more).
+    fn polymorph(&mut self, i: usize, form: &str, source: &str, seconds: f32) {
+        // (Two shapes don't stack: the one before ends.)
+        if self.loaded.entities[i].shape.is_some() {
+            self.revert_npc(i, 0);
+        }
+        let who = self.loaded.entities[i].who();
+        let own_temp = self.temp_hp_of(who);
+        self.shape_npc(i, form, source, seconds);
+        let e = &mut self.loaded.entities[i];
+        let Some(s) = e.shape.as_mut() else { return };
+        s.temp = Some(own_temp.max(e.max_hp).max(1));
+        s.keep_hp = true;
+        (e.max_hp, e.own_hp) = (s.orig.max_hp, s.orig.own_hp);
+        if let Some(sheet) = self.sheet_mut(who) {
+            sheet.temp_hp = 0;
+        } else {
+            self.fx_mut(who).into_iter().for_each(|x| x.temp_hp = 0);
         }
     }
 
@@ -752,7 +783,7 @@ mod tests {
 
     #[test]
     fn a_shape_is_saved_and_old_saves_have_none() {
-        let w = WorldState { hero: crate::character::CharacterState { shape: Some(HeroShape { form: "wolf".into(), source: "wild-shape".into(), max_hp: 11, hero_hp: 30, seconds: 3600.0, ..Default::default() }), ..Default::default() }, ..Default::default() };
+        let w = WorldState { hero: crate::character::CharacterState { shape: Some(HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 3600.0, on_temp_hp: true, ..Default::default() }), ..Default::default() }, ..Default::default() };
         let text = w.to_ron().unwrap();
         let back = WorldState::from_ron(&text).unwrap();
         assert_eq!(back.hero.shape, w.hero.shape);

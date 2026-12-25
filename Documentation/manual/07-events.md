@@ -153,6 +153,7 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Has feat** | The speaker (*since 0.44*) has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
 | **Alignment is** | The speaker's (*since 0.44*) [alignment](09-gameplay.md#alignment-and-gods) passes a test: ticked law words (lawful, neutral, chaotic) and morality words (good, neutral, evil), none ticked on an axis = any. *Lawful* + *good* = lawful good; *good* alone = any good; *lawful* and *neutral* + *good* = lawful or neutral good; negated *evil* = not evil. A hero without an alignment passes none (nothing ticked: has one at all). `alignment_is("any good")` in scripts. *Since 0.42* |
 | **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (a party member who speaks worships none: false, *since 0.44*; *Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
+| **Has feature** | The speaker has a class feature or a racial trait at its level, by its id: *thieves-cant* (a rogue's), *second-wind*; a subclass's and chosen options count. `has_feature("thieves-cant")` in scripts. The way to give a line or an answer only to those who understand it. *Since 0.45* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
 | **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`; skills and tools outside fights: the party member who leads; a member who speaks: its own, *since 0.44*). Until 0.27 *Skill level* |
@@ -498,7 +499,7 @@ speed, attacks and triggers (the shape's definition's), the same name, side and 
 shape brings back its own. With **keeps its hit points** (the default) the hit points go with it
 into the shape and back, as with the SRD's shapechangers; dying in the shape, it dies in its own (its
 loot and *Defeat* triggers are its own definition's). Without it the shape has its own hit points
-and the old ones come back with its own shape, as with *Polymorph*. Shapes aren't kept in save games:
+and the old ones come back with its own shape. Shapes aren't kept in save games:
 a map loaded again shows everyone in their own shape, and their *Map enter* triggers set the shape
 again. `change_shape()` and `own_shape()` in scripts. *Since 0.35*
 

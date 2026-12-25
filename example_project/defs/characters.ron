@@ -4820,6 +4820,12 @@
                     price: 0,
                 ),
                 (
+                    item: "quiver",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
                     item: "component-pouch",
                     count: 1,
                     unlimited: true,
@@ -4887,6 +4893,12 @@
                 ),
                 (
                     item: "spellbook",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "book",
                     count: 1,
                     unlimited: true,
                     price: 0,
@@ -5049,6 +5061,12 @@
                 ),
                 (
                     item: "wool_hood",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "robes",
                     count: 1,
                     unlimited: true,
                     price: 0,

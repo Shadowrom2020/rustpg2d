@@ -555,6 +555,7 @@
                             single: false,
                             destroy: false,
                         ),
+                        instead: "rage",
                     ),
                 ],
             ),
@@ -4706,7 +4707,7 @@
                 id: "abjure-foes",
                 name: "Abjure Foes",
                 level: 9,
-                text: "As a Magic action you expend a use of Channel Divinity: as many creatures within 60 feet as your Charisma modifier (at least one) make a Wisdom saving throw or have the Frightened condition for 1 minute or until they take any damage. (In the game: the nearest foes; a target may still move and act on its turns.)",
+                text: "As a Magic action you expend a use of Channel Divinity: as many creatures within 60 feet as your Charisma modifier (at least one) make a Wisdom saving throw or have the Frightened condition for 1 minute or until they take any damage. On each of its turns a target so frightened can do only one of the following: move, take an action, or take a Bonus Action. (In the game: the nearest foes.)",
                 effects: [
                     Act(
                         id: "abjure-foes",
@@ -4720,6 +4721,7 @@
                             condition: Frightened,
                             rounds: 10,
                             after: (
+                                buff: Some(OneThing),
                                 hurt_ends: true,
                             ),
                             up_to: Some(Cha),

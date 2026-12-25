@@ -71,7 +71,7 @@ fn an_enemy_chases_round_a_wall_and_goes_home_when_its_prey_is_lost() {
     let mut way = Vec::new();
     let back = until_seen(g, 600, &mut way, |g| doing(g, FOE) == "returning");
     assert!(back, "it never gave up: {way:?}");
-    assert!(way.iter().any(|t| *t == (12, 8)) && !way.iter().any(|t| t.0 == 12 && t.1 < 8), "{way:?}");
+    assert!(way.contains(&(12, 8)) && !way.iter().any(|t| t.0 == 12 && t.1 < 8), "{way:?}");
     // Fourteen tiles from home it gives up, though its prey stands in the open, and walks the same way back to its post.
     let far = tile(g, "Foe");
     assert!((18..=20).contains(&far.0), "{far:?}");

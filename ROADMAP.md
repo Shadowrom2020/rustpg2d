@@ -467,8 +467,13 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   - `StructureDef::capture` and `place` (`structure.rs`) and `plugins::install`, `install_from` and `remove` have no caller
     in the game (they could live in `crates/content`; A9 says why `structure.rs` stayed).
   - The character creator's rules have no unit tests.
-  - The twenty tests `Documentation/dev/test-coverage.md` proposes, first: a fight through its menu, every unused action
-    from one test map, every uncalled script function.
+
+  *The first ten of the coverage map's twenty tests are written (2026-12-25;* `Documentation/dev/test-coverage.md` *names
+  them).* Nothing used, before and after: script functions 120 and 0 of 312, `status` fields 68 and 0 of 220, actions 37
+  and 0 of 120, conditions 13 (still) of 31, triggers 4 and 3 of 21; files of 200 and more lines nothing names 10 and 3.
+  Two tests are ignored, each for a fault they found: the quest marker of a step's target hangs beside it
+  (`runtime/markers.rs`), a spell of one round, such as Shield, holds a round too long (`runtime/turns/casting.rs`,
+  `spell_secs`).
 
 ## 0.46.0 — More beautiful
 
@@ -584,7 +589,7 @@ filled in from that choice, and only then is it built.
     made again when a material's file changes. Done together with whatever loading work the buildings' new materials
     bring (*Buildings revised* adds many).
   - **The other ten tests of the coverage map** (`Documentation/dev/test-coverage.md` proposes twenty, ordered by how
-    much untested code each reaches; 0.45.0 writes the first ten): written, and the map made again
+    much untested code each reaches; 0.45.0 wrote the first ten, 2026-12-25): numbers 11 to 20, and the map made again
     (`scripts/coverage/map.py`).
 
   **Engine.** The materials' cache (`render/`, approved with this item); the tests change nothing.

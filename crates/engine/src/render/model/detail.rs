@@ -93,7 +93,7 @@ impl Models {
     /// made for another detail than the one now (`:other=N`; `status`'s `texture_detail=`).
     pub fn detail_said(&self) -> String {
         let (mut n, mut other) = ([0usize; 4], 0);
-        for l in self.loaded.values().filter_map(|s| s.get().and_then(Option::as_ref)).filter(|l| !l.textures.borrow().is_empty()) {
+        for (_, l) in self.all_loaded_now().filter(|(_, l)| !l.textures.borrow().is_empty()) {
             n[l.detail_skip(1.0).min(3) as usize] += 1;
             other += l.recipes.borrow().values().filter(|r| !r.close && r.skip != l.skip_at(applied(), r.drawn)).count();
         }
@@ -167,8 +167,7 @@ impl Models {
     /// look's once; a picture let go of read again, but not a building's: its texture is whole).
     fn remake_jobs(&self, target: super::super::detail::Plan) -> Vec<Remake> {
         let mut out: Vec<Remake> = Vec::new();
-        for (id, slot) in &self.loaded {
-            let Some(Some(l)) = slot.get() else { continue };
+        for (id, l) in self.all_loaded_now() {
             let textures = l.textures.borrow();
             let recipes = l.recipes.borrow();
             let mut keys = std::collections::HashSet::new();
@@ -296,7 +295,7 @@ impl Models {
         c.forget(|k| k.detail != 1 && k.detail != now);
         self.old_poses_until.set(Some(c.frame + OLD_POSES_FRAMES));
         drop(c);
-        for l in self.loaded.values().filter_map(|s| s.get().and_then(Option::as_ref)) {
+        for (_, l) in self.all_loaded_now() {
             let gone: Vec<u64> = {
                 let textures = l.textures.borrow();
                 let recipes = l.recipes.borrow();

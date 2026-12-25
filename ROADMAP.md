@@ -401,25 +401,23 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   that couldn't be written (`sys::write`), the *Generate art* key's file is private from the start, *Keep* keeps every kind,
   typing a save's name replaces the one offered, a packed game's window title,
   the saves of play-tests kept outside the `.rpgproject` file (the maintainer's decision: a folder of the project's own in the user's data place, `playsaves.rs`), the title screen's events after a *Wait*, the
-  manual on a member's temporary hit points. The maintainer's choices of 2026-12-24, mended the same day: *Warding Bond* ends as
+  manual on a member's temporary hit points, the ids on the character workshop's figure cards, the scroll hint of an item's
+  description that lay on the scroll bar. The maintainer's choices of 2026-12-24, mended the same day: *Warding Bond* ends as
   the SRD 5.2.1 says, *Polymorph* gives temporary hit points, the rogue's *Steady Aim*, *Fast Hands* and *Second-Story Work*
   are played out (and events ask for a feature: *Has feature*, `has_feature`), what the title screen can't play is skipped
   with a message and listed in the manual, an hour's rest runs conditions and spells down, a script's `prepare_spell` doesn't
-  count the always prepared spells. Mended (2026-12-25): a scene's next line no longer waits for a route the scene doesn't wait for;
+  count the always prepared spells. Left as it is (the maintainer, 2026-12-24): the editor's map view draws with
+  the device's default graphics options, so a map looks the same for every creator. Mended (2026-12-25): a scene's next line no longer waits for a route the scene doesn't wait for;
   in a fight a move route's waits, jumps and clips take the rounds' time as its steps do; what a new game, a load and a map
   change clear is one table (`Documentation/architecture.md`) with its faults mended (a load in a fight, areas and windows left open);
   furniture facing up after a script's `place()`; every place that lets hours pass runs down what lasts (`Game::pass_hours`);
   `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45.
   Open, found since (the grouping is a proposal):
 
-  *Plainly faults (to be fixed):*
-  - A fall outside a fight hurts only the hero (Reverse Gravity with party members).
-  - Poison damage outside fights ignores a party member's resistances from buffs (`poison_damage`).
+  *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a
+  member's resistances once.
 
-  *Choices for the maintainer:*
-  - The figure cards of the character workshop show no ids.
-  - A scroll hint touches the scroll bar (seen; not checked again).
-  - The editor's map view draws with the device's default graphics options.
+  *Choices for the maintainer:* none left.
 
 - [~] Technical debt — `feature/tech-debt` (several branches: one per decided part)
 
@@ -452,9 +450,14 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   the screens have one order and four rules (A11). Open: A25
   and A26. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
-  `project_files_are_written_whole` with any test module. Mended (2026-12-25): `execute` is split by the actions' groups
+  `project_files_are_written_whole` with any test module, `Workspace::new_def` marks the project changed itself, `food_tests`
+  stands with what it tests, `Models`' maps are private to `loading.rs` (A15), `plugins::install`, `install_from` and `remove`
+  live in `crates/content`, the character creator's rules have unit tests (`runtime/creator/tests.rs`), the tests refuse a
+  save with fields nothing reads (`RUSTPG_STRICT_SAVES`), and `RUSTPG_OFFSCREEN` runs the editor without a window too. Mended (2026-12-25): `execute` is split by the actions' groups
   (`runtime/execute/`), `Blow::by_player` and `by_npc` are gone; `Game::new` and `Game::update` stay as long as they are (the maintainer's
-  decision). Also noted (the grouping is a proposal):
+  decision). Left as
+  they are (the maintainer, 2026-12-24): the shaders repeat `VertexOutput`; `StructureDef::capture` and `place` stay in the
+  engine. Also noted (the grouping is a proposal):
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
@@ -462,14 +465,7 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   build and is named, two holes in the manifest closed; a full build takes about 28 minutes).
 
   *Choices for the maintainer:*
-  - `Workspace::new_def` does not itself mark the project changed (the commands and the window do through the history).
-  - `food_tests` stands in `runtime/mod.rs`, away from what it tests.
-  - The shaders repeat `VertexOutput`.
-  - A15: `Models`' `loaded` and `items` maps are not private.
   - The ground materials' pictures are decoded at every start.
-  - `StructureDef::capture` and `place` (`structure.rs`) and `plugins::install`, `install_from` and `remove` have no caller
-    in the game (they could live in `crates/content`; A9 says why `structure.rs` stayed).
-  - The character creator's rules have no unit tests.
   - The twenty tests `Documentation/dev/test-coverage.md` proposes, first: a fight through its menu, every unused action
     from one test map, every uncalled script function.
 

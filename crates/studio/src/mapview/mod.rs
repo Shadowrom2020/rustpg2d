@@ -526,6 +526,12 @@ impl MapView {
         self.rect.min + egui::vec2(s.x, s.y) / self.ppp
     }
 
+    /// Whether the middle of tile `(x, y)` lies outside the canvas (under a panel, beyond the window): a
+    /// pointer there doesn't reach the map. A smaller window shows less of it.
+    pub fn outside(&self, ts: f32, x: f32, y: f32) -> bool {
+        !self.rect.contains(self.window_pos(ts, x, y))
+    }
+
     fn to_points(&self, px: Vec2) -> egui::Pos2 {
         self.rect.min + egui::vec2(px.x, px.y) / self.ppp
     }
@@ -755,6 +761,24 @@ mod ui_tests {
             },
             state,
         )
+    }
+
+    /// A tile the canvas shows in a large window lies outside it in a small one, where a script's click
+    /// never reaches the map (it says so).
+    #[test]
+    fn a_small_window_leaves_tiles_outside_the_canvas() {
+        let mut h = village("outside");
+        h.run_steps(3);
+        let ts = h.state().ws.ts();
+        h.state_mut().view.look_at(vec2(40.5 * ts, 30.5 * ts), 0.6);
+        h.run_steps(3);
+        let outside = |h: &Harness<State>, x: f32, y: f32| h.state().view.outside(ts, x, y);
+        assert!(!outside(&h, 40.0, 30.0) && !outside(&h, 30.0, 37.0));
+        h.set_size(egui::vec2(700.0, 1400.0));
+        h.run_steps(3);
+        assert!(!outside(&h, 40.0, 30.0), "the middle of the view stays");
+        assert!(outside(&h, 30.0, 37.0), "{:?} in {:?}", h.state().view.window_pos(ts, 30.0, 37.0), h.state().view.rect);
+        let _ = std::fs::remove_dir_all(&h.state().dir);
     }
 
     /// A transition drawn on another map waits for its other side: this map's Zones tool is

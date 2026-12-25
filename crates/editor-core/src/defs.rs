@@ -307,6 +307,39 @@ mod tests {
     }
 
     #[test]
+    fn a_new_definition_is_a_change_to_save_and_one_step() {
+        let dir = std::env::temp_dir().join(format!("rustpg-new-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        assert!(!ws.defs_dirty, "nothing to save in a project just made");
+        let steps = |ws: &mut crate::Workspace| {
+            ws.history_frame(None);
+            ws.timeline.done.iter().map(|c| c.label.clone()).collect::<Vec<_>>()
+        };
+        // Called directly: there is something to save at once, and one step says what was done.
+        ws.new_def(RefKind::Item, "lamp").unwrap();
+        assert!(ws.defs_dirty, "the project is changed before the history looks");
+        assert_eq!(steps(&mut ws), ["New item \"lamp\""]);
+        assert!(ws.new_def(RefKind::Item, "lamp").is_err(), "the id is taken");
+        assert_eq!(steps(&mut ws).len(), 1, "nothing was made: no step");
+        // Wrapped by a command or by `make_def`: one step again, with their name for it.
+        ws.run_line("defs.new item rope").unwrap();
+        assert_eq!(steps(&mut ws).len(), 2);
+        ws.make_def(RefKind::Item, "Silver Key", None).unwrap();
+        assert_eq!(steps(&mut ws)[2..], ["New item: Silver Key"]);
+        // Taken back one by one; saved, there is nothing left to save.
+        ws.undo().unwrap();
+        ws.undo().unwrap();
+        assert!(ws.project.db.item("rope").is_none() && ws.project.db.item("lamp").is_some());
+        ws.undo().unwrap();
+        assert!(ws.project.db.item("lamp").is_none() && !ws.defs_dirty, "as it was opened");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn definitions_are_put_into_categories_by_what_they_are() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
         let db = rustpg_engine::project::Project::load(&dir).unwrap().db;

@@ -39,6 +39,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     crash, begun anew at each start: the file to send along with a bug report. `RUSTPG_LOG=0` writes none, `RUSTPG_LOG=PATH`
     another file.
   - For automated runs: the autoplay's `said [KIND]` prints them, and `status` counts them (`said=events:2,travel:1`).
+- **Figure cards say their id:** in the character workshop (*Change…*, *Start from…* and the asset library's characters) the
+  id stands small under the name, as on the cards of a kind where several have one name: the bodies of the races are all called *Slim*, *Strong* or *Heavy*.
+- **The editor runs scripts without a window:** `RUSTPG_OFFSCREEN=WxH` with `RUSTPG_STUDIO_SCRIPT` draws it off screen at
+  that size, as the game has done since 0.37: no window opens and no display is needed.
 
 ### Fixed
 - **The starter store sells every class's kit:** the *Outfitter* (the example's and the starter library's) now sells
@@ -99,6 +103,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   beast with the beast's hit points died (a party member fell) as the beast when a trap, a burn or a script took them
   outside a fight. It is itself again now and takes the rest of the damage, as in a fight; only the
   damage left over counts as massive damage, in a fight too.
+- **The keys that scroll a long item description** (*Page Up / Page Down or wheel: scroll*) no longer lie on the scroll bar
+  and the panel's frame: the line ends where the description's lines do.
 - **The labels under the equipment slots stay inside their panel:** in a party member's window long ones (*Rechte Hand*,
   *Linke Hand*, *Werkzeug*, *Munition* in German) lay on the panel's frame. They start at their slot's edge now and go
   towards the figure, in both windows and every built-in language, and the hands' labels are no smaller than the others.

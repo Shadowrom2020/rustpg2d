@@ -898,3 +898,14 @@ mod crop_tests {
         assert_eq!(st.planted.unwrap().bonus, 0.0);
     }
 }
+
+#[cfg(test)]
+mod food_tests {
+    #[test]
+    fn recipes_and_items_from_before_cooking_load() {
+        let r: crate::crafting::RecipeDef = ron::from_str("(id: \"a\", result: \"b\")").unwrap();
+        assert_eq!(r.station_state, "");
+        let it: crate::defs::ItemDef = ron::from_str(r#"(id: "apple", name: "Apple", icon: "icons/items/items_3.png")"#).unwrap();
+        assert!(!it.food);
+    }
+}

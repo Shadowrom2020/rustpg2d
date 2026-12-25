@@ -41,6 +41,16 @@ pub(super) fn ready<T>(v: T) -> Slot<T> {
     s
 }
 
+/// Where the models of [`Models`] are kept: a slot each, empty until it is loaded, `None` in it when it failed.
+/// Only this file sees the maps, so a model is asked for through [`Models::get`] / [`Models::item`]
+/// (which load one that hasn't arrived) and never found missing by looking here.
+#[derive(Default)]
+pub(super) struct Store {
+    loaded: HashMap<String, Slot<Loaded>>,
+    /// Held items' models by file.
+    items: HashMap<String, Slot<ItemMesh>>,
+}
+
 /// Something of the project's 3D models to load: a model by its id, an item's model by its file.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Need {
@@ -113,13 +123,13 @@ impl Models {
             say_slowest(&mut times);
         }
         m.add_buildings(db, &crate::building::picture_reader(db, read));
-        watch.step("load", "buildings", &format!("n={}", m.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
+        watch.step("load", "buildings", &format!("n={}", m.store.loaded.keys().filter(|id| crate::building::prop_of(id).is_some()).count()));
         let files = item_files(db);
         let made = crate::threads::run_side_by_side(&files, crate::threads::threads_now(), &|n| make(n, &db.models, read, stamp));
         for (n, r) in files.iter().zip(made) {
             m.install_at_once(db, n, r);
         }
-        watch.step("load", "item_models", &format!("n={} items={}", m.items.values().filter(|s| s.get().is_some_and(Option::is_some)).count(), db.items.len()));
+        watch.step("load", "item_models", &format!("n={} items={}", m.store.items.values().filter(|s| s.get().is_some_and(Option::is_some)).count(), db.items.len()));
         m
     }
 
@@ -155,12 +165,12 @@ impl Models {
         let mut watch = crate::perf::Watch::start();
         m.add_mannequin(db);
         for d in &db.models {
-            m.loaded.entry(d.id.clone()).or_default();
+            m.store.loaded.entry(d.id.clone()).or_default();
         }
         m.on_demand = db.models.iter().map(|d| d.id.clone()).collect();
         let buildings = BuildingKit::of(db, read.clone());
         for id in buildings.ids() {
-            m.loaded.entry(id.clone()).or_default();
+            m.store.loaded.entry(id.clone()).or_default();
             m.on_demand.insert(id);
         }
         let buildings = std::sync::Arc::new(buildings);
@@ -169,7 +179,7 @@ impl Models {
         let files = item_files(db);
         for n in &files {
             if let Need::Item(f) = n {
-                m.items.entry(f.clone()).or_default();
+                m.store.items.entry(f.clone()).or_default();
             }
         }
         let defs: Defs = std::sync::Arc::new(std::sync::Mutex::new(std::sync::Arc::new(db.models.clone())));
@@ -256,8 +266,8 @@ impl Models {
     /// Whether `n` is one of the project's and not loaded (nor failed) yet.
     fn slot_empty(&self, n: &Need) -> bool {
         match n {
-            Need::Model(id) => self.loaded.get(id).is_some_and(|s| s.get().is_none()),
-            Need::Item(f) => self.items.get(f).is_some_and(|s| s.get().is_none()),
+            Need::Model(id) => self.store.loaded.get(id).is_some_and(|s| s.get().is_none()),
+            Need::Item(f) => self.store.items.get(f).is_some_and(|s| s.get().is_none()),
         }
     }
 
@@ -275,7 +285,7 @@ impl Models {
 
     /// What the CPU holds of every loaded model and item model (a shared picture once).
     pub(super) fn held_bytes(&self) -> usize {
-        self.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>()
+        self.store.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.store.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>()
     }
 
     fn item_bytes(m: &ItemMesh) -> usize {
@@ -290,12 +300,12 @@ impl Models {
     /// Whether model `id` is loaded now (not loaded yet, let go of, or failed: false). Asking
     /// [`Models::has`] would load it.
     pub fn is_loaded(&self, id: &str) -> bool {
-        self.loaded.get(id).is_some_and(|s| s.get().is_some_and(Option::is_some))
+        self.store.loaded.get(id).is_some_and(|s| s.get().is_some_and(Option::is_some))
     }
 
     /// Whether item model `file` is loaded now.
     pub fn item_is_loaded(&self, file: &str) -> bool {
-        self.items.get(file).is_some_and(|s| s.get().is_some_and(Option::is_some))
+        self.store.items.get(file).is_some_and(|s| s.get().is_some_and(Option::is_some))
     }
 
     /// A map was entered that needs `now` (the game: loaded on demand). When the loaded models
@@ -326,7 +336,7 @@ impl Models {
         }
         let keep: std::collections::HashSet<&Need> = now.iter().chain(&previous).collect();
         let mut gone = LetGo::default();
-        for (id, slot) in &mut self.loaded {
+        for (id, slot) in &mut self.store.loaded {
             // (A model that failed stays failed: said once.)
             if !self.on_demand.contains(id) || !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Model(id.clone())) {
                 continue;
@@ -335,7 +345,7 @@ impl Models {
                 gone.models += 1;
             }
         }
-        for (file, slot) in &mut self.items {
+        for (file, slot) in &mut self.store.items {
             if !slot.get().is_some_and(Option::is_some) || keep.contains(&Need::Item(file.clone())) {
                 continue;
             }
@@ -344,7 +354,7 @@ impl Models {
             }
         }
         // Items lying on the ground made from item models let go of.
-        let items = &self.items;
+        let items = &self.store.items;
         self.lying.borrow_mut().retain(|id, _| {
             let item = id.strip_prefix(LYING).and_then(|i| db.item(i)).and_then(|d| d.model.as_ref());
             item.is_some_and(|m| items.get(&m.file).is_some_and(|s| s.get().is_some_and(Option::is_some)))
@@ -367,13 +377,13 @@ impl Models {
         // the glow; a texture two owners hold once.)
         let mut seen = std::collections::HashSet::new();
         let mut on_card = |t: &Texture2D| if seen.insert(t.key()) { t.bytes() + t.emissive().map_or(0, Texture2D::bytes) } else { 0 };
-        for l in self.loaded.values().filter_map(|s| s.get()).flatten() {
+        for l in self.store.loaded.values().filter_map(|s| s.get()).flatten() {
             models += 1;
             cpu += Self::bytes_of(l);
             pictures += Self::picture_bytes(l);
             gpu += l.textures.borrow().values().map(&mut on_card).sum::<usize>();
         }
-        for m in self.items.values().filter_map(|s| s.get()).flatten() {
+        for m in self.store.items.values().filter_map(|s| s.get()).flatten() {
             items += 1;
             cpu += Self::item_bytes(m);
             gpu += m.texture.borrow().as_ref().map_or(0, &mut on_card);
@@ -389,7 +399,7 @@ impl Models {
 
     /// Models loaded so far (failed ones not counted).
     pub(super) fn loaded_count(&self) -> usize {
-        self.loaded.values().filter(|s| s.get().is_some_and(Option::is_some)).count()
+        self.store.loaded.values().filter(|s| s.get().is_some_and(Option::is_some)).count()
     }
 
     /// Errors and warnings of the models loaded on demand after the start (said when they were
@@ -420,8 +430,8 @@ impl Models {
     /// buildings, which are built from the definitions): what a set loaded again for the same
     /// project asks for first ([`Models::need`]), to keep what was shown.
     pub fn loaded_needs(&self) -> Vec<Need> {
-        let mut out: Vec<Need> = self.loaded.iter().filter(|(id, s)| id.as_str() != MANNEQUIN && crate::building::prop_of(id).is_none() && s.get().is_some_and(Option::is_some)).map(|(id, _)| Need::Model(id.clone())).collect();
-        out.extend(self.items.iter().filter(|(_, s)| s.get().is_some_and(Option::is_some)).map(|(f, _)| Need::Item(f.clone())));
+        let mut out: Vec<Need> = self.store.loaded.iter().filter(|(id, s)| id.as_str() != MANNEQUIN && crate::building::prop_of(id).is_none() && s.get().is_some_and(Option::is_some)).map(|(id, _)| Need::Model(id.clone())).collect();
+        out.extend(self.store.items.iter().filter(|(_, s)| s.get().is_some_and(Option::is_some)).map(|(f, _)| Need::Item(f.clone())));
         out.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));
         out
     }
@@ -462,7 +472,7 @@ impl Models {
         };
         match load_one(&def, &db.models, &builtin, &|_| Some((0, 0, 0, 0))) {
             Ok(core) => {
-                self.loaded.insert(MANNEQUIN.into(), ready(Loaded::of(core)));
+                self.store.loaded.insert(MANNEQUIN.into(), ready(Loaded::of(core)));
             }
             Err(e) => crate::say!(Models, "the built-in mannequin: {e:#}"),
         }
@@ -473,15 +483,15 @@ impl Models {
     fn install_at_once(&mut self, db: &Database, n: &Need, r: Result<(Made, f64), String>) {
         match (n, r) {
             (Need::Model(id), Ok((Made::Model(core), _))) => {
-                self.loaded.insert(id.clone(), ready(Loaded::of(core)));
+                self.store.loaded.insert(id.clone(), ready(Loaded::of(core)));
             }
             (Need::Model(id), Ok((Made::Building(core, levels), _))) => {
                 let l = Loaded::of(core);
                 *l.levels.borrow_mut() = levels;
-                self.loaded.insert(id.clone(), ready(l));
+                self.store.loaded.insert(id.clone(), ready(l));
             }
             (Need::Item(file), Ok((Made::Item(core), _))) => {
-                self.items.insert(file.clone(), ready(ItemMesh { core, texture: RefCell::new(None) }));
+                self.store.items.insert(file.clone(), ready(ItemMesh { core, texture: RefCell::new(None) }));
             }
             (Need::Model(id), r) => {
                 let e = r.err().unwrap_or_default();
@@ -489,7 +499,7 @@ impl Models {
                 self.errors.push(format!("model {id}: {e}"));
                 let slot = Slot::new();
                 let _ = slot.set(None);
-                self.loaded.insert(id.clone(), slot);
+                self.store.loaded.insert(id.clone(), slot);
             }
             (Need::Item(file), r) => {
                 let e = r.err().unwrap_or_default();
@@ -499,7 +509,7 @@ impl Models {
                 }
                 let slot = Slot::new();
                 let _ = slot.set(None);
-                self.items.insert(file.clone(), slot);
+                self.store.items.insert(file.clone(), slot);
             }
         }
     }
@@ -509,13 +519,13 @@ impl Models {
     fn install(&self, n: &Need, r: Result<(Made, f64), String>) {
         match n {
             Need::Model(id) => {
-                if let Some(slot) = self.loaded.get(id).filter(|s| s.get().is_none()) {
+                if let Some(slot) = self.store.loaded.get(id).filter(|s| s.get().is_none()) {
                     let _ = slot.set(self.made_model(id, r));
                 }
                 self.building_arrived(id);
             }
             Need::Item(file) => {
-                if let Some(slot) = self.items.get(file).filter(|s| s.get().is_none()) {
+                if let Some(slot) = self.store.items.get(file).filter(|s| s.get().is_none()) {
                     let _ = slot.set(self.made_item(file, r));
                 }
             }
@@ -583,7 +593,7 @@ impl Models {
 
     /// Loaded model `id` (loaded now when it is the project's and hasn't arrived yet).
     pub(super) fn get(&self, id: &str) -> Option<&Loaded> {
-        let slot = self.loaded.get(id)?;
+        let slot = self.store.loaded.get(id)?;
         slot.get_or_init(|| {
             let loader = self.loader.as_ref()?;
             // (`RUSTPG_PERF`: what a frame waited for here, a model asked for that hadn't arrived.)
@@ -599,7 +609,7 @@ impl Models {
 
     /// Item model `file` (loaded now when it hasn't arrived yet).
     pub(super) fn item(&self, file: &str) -> Option<&ItemMesh> {
-        let slot = self.items.get(file)?;
+        let slot = self.store.items.get(file)?;
         slot.get_or_init(|| {
             let loader = self.loader.as_ref()?;
             self.made_item(file, loader.take(&Need::Item(file.to_string())))
@@ -643,7 +653,30 @@ impl Models {
 
     /// Model `id` when it is loaded now (never loads it).
     pub(super) fn loaded_now(&self, id: &str) -> Option<&Loaded> {
-        self.loaded.get(id)?.get()?.as_ref()
+        self.store.loaded.get(id)?.get()?.as_ref()
+    }
+
+    /// Whether `id` is one of the models here that hasn't failed: loaded, or not asked for yet (never
+    /// loads it).
+    pub(super) fn loaded_or_awaited(&self, id: &str) -> bool {
+        self.store.loaded.get(id).is_some_and(|s| !matches!(s.get(), Some(None)))
+    }
+
+    /// Every model loaded now, with its id (never loads one): what a change of the texture detail goes
+    /// through, which only concerns textures already made.
+    pub(super) fn all_loaded_now(&self) -> impl Iterator<Item = (&String, &Loaded)> {
+        self.store.loaded.iter().filter_map(|(id, s)| Some((id, s.get()?.as_ref()?)))
+    }
+
+    /// Puts a building's model, just built, into its place (in the old one's).
+    pub(super) fn put_building(&mut self, l: Loaded) {
+        self.store.loaded.insert(l.def.id.clone(), ready(l));
+    }
+
+    /// Takes the models of the buildings away that `which` says, by model id (they are built again, or
+    /// their prop is no building any more).
+    pub(super) fn drop_buildings(&mut self, which: impl Fn(&str) -> bool) {
+        self.store.loaded.retain(|id, _| crate::building::prop_of(id).is_none() || !which(id));
     }
 
     /// Takes an edited definition (height, clips, colour features…) without reading the files
@@ -666,7 +699,7 @@ impl Models {
             },
             None => false,
         };
-        let Some(slot) = self.loaded.get_mut(&def.id) else { return false };
+        let Some(slot) = self.store.loaded.get_mut(&def.id) else { return false };
         let Some(l) = slot.get_mut() else { return known };
         let Some(l) = l.as_mut() else { return false };
         match redefine(l, def) {

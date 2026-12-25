@@ -134,7 +134,7 @@ impl Game {
     }
 
     /// The ability `points` would raise above 20 from the scores `before` (None: they fit).
-    fn passes_20(before: &Abilities, points: &[Ability]) -> Option<Ability> {
+    pub(super) fn passes_20(before: &Abilities, points: &[Ability]) -> Option<Ability> {
         let n = Self::increase_of(points);
         Ability::ALL.into_iter().find(|a| n[*a as usize] > 0 && before.score(*a) + n[*a as usize] > 20)
     }

@@ -45,6 +45,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   that size, as the game has done since 0.37: no window opens and no display is needed.
 
 ### Fixed
+- **Spells last as long as the SRD 5.2.1 says:** every spell with a duration held a round too long in fights: *Shield* was
+  still up in the turn after, *Moonbeam* shone eleven rounds. Rounds are now counted on the caster's turns: *Shield* ends
+  as the caster's next turn begins, a minute is ten rounds, and what holds *until the end of your next turn* (*Color
+  Spray*, *Guiding Bolt*) ends with that turn. Outside fights a minute was 65 seconds.
+- **Concentration ends when it should:** the hero passed out from a poison outside a fight, or stunned and well again within
+  one event, went on concentrating; casting a ritual didn't end the spell held before.
+- **A quest's marker hangs over its target:** over a character or prop named as a step's target it hung beside it.
+- **What is dropped lands in front:** looking up, it landed on the hero's own tile. When the tile in front is taken it lands
+  on a free one beside.
+- **Editor:** a definition copied or deleted is a change to save by itself, whatever part of the editor did it.
+- **Texts:** `damage_around` / `damage_area` and their actions hurt hostile characters only, and `walk_to` / *Walk to tile*
+  goes in a straight line, through walls: the manual, the script completion and the forms say so now.
+- **Editor scripts:** `windowshot` says that it found no window after five seconds; it waited for ever.
 - **The starter store sells every class's kit:** the *Outfitter* (the example's and the starter library's) now sells
   quivers, books and plain robes, so a ranger or rogue made in the character creator has the quiver, a warlock the
   book and a wizard the robes of the class's kit.

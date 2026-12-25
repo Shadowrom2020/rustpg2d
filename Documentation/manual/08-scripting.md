@@ -723,7 +723,7 @@ themselves, choices waiting.
 | Function | Description |
 |---|---|
 | `cutscene(function)` | Plays a cut-scene: the timeline of that id, else a script function of that name. *(queued)* |
-| `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y`. *(queued, blocks until it arrives)* |
+| `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y` in a straight line, through walls and whatever else stands in the way: one `walk_to` for each corner goes round them. *(queued, blocks until it arrives)* |
 | `approach(target, other)` | Walks a character up to another one, stopping a tile before it (along the longer axis); then both face each other. *(queued, blocks)* |
 | `place(target, x, y)` | Puts a character on tile `x`, `y` at once: `"player"`, `SELF`, a placed character's name, or a character definition's id (the first on the map of that definition: one placed without a name, as a spawner's, e.g. `place("giant-rat", 12, 8)`). Saved for NPCs. *(queued)* |
 | `camera_to(x, y)` | Pans the camera to tile `x`, `y` over a second (easing in and out) and waits. It stays there while the event or cut-scene runs, then glides back to the player; a map change returns it at once. *(queued)* |
@@ -1279,7 +1279,7 @@ Use these to build spells (and traps, cut-scenes, …) in scripts.
 | `fly(texture, x, y, function, options)` | Like above with [options](#options-maps): `speed`, `frames` or `tag`, `fps`, `scale`, `light`, `color`. *(queued)* |
 | `effect(texture, x, y)` | Plays the frames of a sprite sheet once, centered on `x, y` (explosions, sparkles); an [animation](05-database.md#animations)'s id plays the animation there. *(queued)* |
 | `effect(texture, x, y, options)` | Like above with options: `frames` or `tag` (a named animation, e.g. `#{ tag: "explode" }`), `fps`, `scale`, `light`, `color`, `shake` (seconds the screen shakes as it starts). *(queued)* |
-| `damage_area(x, y, radius, damage)` / `damage_area(x, y, radius, damage, damage_type)` | Damages every character within `radius` tiles of `x, y`, of a damage type when one is given (`"fire"`, `"cold"`…: resistances halve it, immunities stop it). Never hurts the player. *(queued; the damage type since 0.28)* |
+| `damage_area(x, y, radius, damage)` / `damage_area(x, y, radius, damage, damage_type)` | Damages every hostile character within `radius` tiles of `x, y`, of a damage type when one is given (`"fire"`, `"cold"`…: resistances halve it, immunities stop it). Never hurts the player, the party or peaceful characters. *(queued; the damage type since 0.28)* |
 | `damage_around(damage, radius)` / `damage_around(damage, radius, damage_type)` | The same around the player. *(queued; the damage type since 0.28)* |
 
 A spell's *Script* part calls its function with the caster (`"player"` or a name), the aimed tile

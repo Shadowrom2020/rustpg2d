@@ -639,6 +639,33 @@ filled in from that choice, and only then is it built.
   and warm; the new tests pass and the coverage map names what they reach; a fight against a foe with a class, played by the AI, in a play test (it uses
   its features, the log names them).
 
+- [ ] Everyone can fight or flee — `feature/commoners` (the maintainer, 2026-12-25)
+
+  **Goal.** Every person of the game is somebody by the rules: an average commoner with a stat block and hit points
+  unless their definition says more. Whoever turns hostile to the heroes (a faction's standing fallen, a pocket picked once
+  too often, a script) fights or flees, instead of standing there.
+
+  **Design.**
+  - **A stat block for everyone:** a character without one gets the SRD 5.2.1 *Commoner*'s (10 in every ability, 4 hit
+    points, a club), in the library and the example as content; the editor's check names a character that has none, and
+    a new character starts with the commoner's. Six of the example's 85 characters have none today (2026-12-25).
+  - **Fight or flee:** a person's definition says which (*Fights*, *Flees*, *Flees when hurt*; a commoner flees by
+    default, a guard fights). One who flees runs from the heroes by the fight's rules (Dash, Disengage when beside one),
+    leaves the map at an exit or its edge when it gets there, and is back later, still hostile or calmed down as the
+    standing says. One who fights uses what the stat block gives.
+  - **What follows it:** a killed villager stays dead (their shop, their quest: the editor's check warns about a quest
+    whose giver can die), the faction's standing falls as the kills rule of 0.45.0 says, and the watch comes when one of
+    its own faction calls.
+  - First: look what the fights' AI does today with a hostile character that has no stat block or no attack, and what
+    *Morale* / fleeing the engine already has.
+
+  **Engine.** The fleeing choice of the fights' AI and a definition's field for it (approved with this item); the stat
+  blocks are content.
+
+  **Verify.** A play test: a villager turned hostile flees to the map's edge and is gone, a guard fights, both have hit
+  points and can be killed; the library's and the example's check that every character has a stat block; a scripted run
+  in the village with a picture.
+
 ## 0.47.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

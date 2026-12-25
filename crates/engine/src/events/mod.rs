@@ -1162,8 +1162,9 @@ pub enum Action {
     Parallel { actions: Vec<Action> },
     /// The character `who` ("self" = the trigger's owner, else its name) takes the shape of the
     /// character definition `form` (a lycanthrope's animal), or its own again (`form` empty).
-    /// `keep_hp`: its hit points go with it (the SRD's shapechangers), else the shape has its own
-    /// and the old ones come back with its own shape.
+    /// `keep_hp`: its hit points go with it (the SRD's shapechangers), else the shape has hit points of its own
+    /// (its definition's, in full) and the old ones come back with its own shape: at 0 in the shape it is itself again,
+    /// the rest of the damage taken from the old ones.
     ChangeShape {
         who: TargetName,
         form: String,

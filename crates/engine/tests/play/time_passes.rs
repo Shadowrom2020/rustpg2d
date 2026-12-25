@@ -62,7 +62,7 @@ fn a_ritual_a_search_and_hours_let_pass_run_down_what_lasts() {
         frames(g, 2);
         let fen = g.world.party.members.iter_mut().find(|c| c.name == "fen").unwrap();
         fen.sheet.spells.insert("comprehend-languages".into());
-        let slots = fen.sheet.slots_spent.clone();
+        let slots = fen.sheet.slots_spent;
         assert_eq!(g.cast_out_of_fight("comprehend-languages", None, false), Ok(()));
         let fen = g.world.party.members.iter().find(|c| c.name == "fen").unwrap();
         assert_eq!(fen.sheet.slots_spent, slots, "as a ritual, without a slot");

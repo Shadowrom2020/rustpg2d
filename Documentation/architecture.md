@@ -3506,7 +3506,7 @@ Sorted by value for the price. Size: **S** under a day, **M** days, **L** a week
 | A23 | Old names inside the formats | S | low | now |
 | A24 | The example and the starter library are the same files twice | M | medium | now |
 | A25 | This document is history and description in one | M | none | |
-| A26 | The engine is one crate | L | medium | |
+| A26 | The engine is one crate | L | medium | measured: stays |
 
 **A1. A member's concentration is lost on loading, and its number changes between maps.**
 *What:* the hero's concentration is saved (`WorldState::concentration`), a member's is not: `Skills::npc_concentration`
@@ -4017,6 +4017,13 @@ gone ones quickly). *Risk:* none for the code.
 *Change:* after A9 and A19, measure with `cargo build --timings`. If it pays: `rules` (definitions, maps, saves, `srd`,
 events, scripts) under `engine` (`render`, `runtime`). *Risk:* medium: every `pub(crate)` between the halves becomes public; the gain is
 unknown. Not before the measurement.
+*Resolved (2026-12-25), by measurement: the engine stays one crate.* On the development machine (debug build, `-j 6`, 150,103 lines), after a touch of one
+engine file (`runtime/hitpoints.rs`, `render/iso.rs`, `defs/items.rs`: the same within a second) `cargo build --workspace --timings` takes 17 s: the
+engine 10 s (its metadata is there after 7 s, so what depends on it starts then), `editor-core` 5 s, the editor 4 s, the game 2 s, `content` under 1 s;
+the game alone (`-p rustpg-game`) 15 s, the editor alone 18 s, a touch of `gfx` 18 s, a touch of the editor's `shell.rs` 5 s. Split in two halves, a
+change to the upper half (`render`, `runtime`) would at best halve the engine's 10 s, and everything above is built again as today (the editor's Play
+tab holds a `Game`): 12 s of 17 at the very best (under a third less, and an estimate), nothing for a change to the lower half, against every
+`pub(crate)` between the halves made public. The rule was a third (the maintainer, 2026-12-23: split only if a one-line change builds a third faster).
 
 #### Decisions of the documents that no longer hold
 

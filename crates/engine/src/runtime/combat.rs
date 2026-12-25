@@ -958,9 +958,12 @@ impl Game {
             self.damage_taken(Who::HERO, whole);
             return;
         }
-        // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
-        let (before, taken) = self.shape_takes(self.hp(), taken);
+        let before = self.hp();
         let mut hp = (before - taken).max(0);
+        // (At 0 HP a beast's shape ends: the hero falls as themselves.)
+        if hp == 0 {
+            self.hero_falls_as_self();
+        }
         // (Death Ward, Relentless Endurance: 1 HP instead of 0, as in a fight.)
         if hp == 0 && (self.death_ward(Who::HERO) || self.relentless(Who::HERO)) {
             hp = 1;

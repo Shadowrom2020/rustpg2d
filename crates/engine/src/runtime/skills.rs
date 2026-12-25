@@ -117,6 +117,7 @@ impl Game {
             self.tick_areas(dt, None);
         }
         self.drop_concentration_when_incapacitated();
+        self.end_broken_bonds();
     }
 
     /// A new game or a loaded one: no glow, no aiming, no foe concentrating.

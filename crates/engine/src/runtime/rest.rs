@@ -11,6 +11,7 @@ use super::skin;
 use super::text::{draw_text, measure_text, role, Role};
 use super::who::Who;
 use super::Game;
+use crate::entity::EntityKind;
 
 /// The short rest's window.
 pub(super) struct ShortRest {
@@ -114,8 +115,41 @@ impl Game {
         self.windows.rest = None;
         self.rest_resources(false);
         self.rest_slots(false);
-        self.world.advance_hours(1.0);
+        self.pass_resting_hour();
         self.ui.toast("An hour passes.".into());
+    }
+
+    /// An hour goes by at once (a short rest, attuning to an item): on the clock, and for all that lasts: everyone's
+    /// conditions and spells on them, concentration, shapes and summons, poison on weapons, lasting areas, spells' lights.
+    pub(super) fn pass_resting_hour(&mut self) {
+        const HOUR: f32 = 3600.0;
+        self.world.advance_hours(1.0);
+        let mut all = vec![Who::HERO];
+        // (Party members on another map too.)
+        all.extend(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));
+        for w in self.loaded.entities.iter().filter(|e| e.kind == EntityKind::Character).map(|e| e.who()) {
+            if !all.contains(&w) {
+                all.push(w);
+            }
+        }
+        for w in all {
+            if self.who_conditions(w).is_empty() {
+                continue;
+            }
+            if let Some(list) = self.who_conditions_mut(w) {
+                crate::srd::conditions::pass_hours(list, 1.0);
+            }
+        }
+        self.tick_concentration(HOUR);
+        self.tick_shapes(HOUR, None);
+        self.tick_coatings(HOUR);
+        // (What has run out ends on the next frame; an area left over doesn't make up for 600 rounds.)
+        for a in &mut self.areas {
+            a.left -= HOUR;
+        }
+        for l in &mut self.effects.lights {
+            l.left -= HOUR;
+        }
     }
 
     /// The window's input; true while it is open (it pauses the game).

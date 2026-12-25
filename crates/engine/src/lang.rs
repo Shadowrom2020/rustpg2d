@@ -475,6 +475,17 @@ pub fn system_language() -> Option<String> {
     (code.len() >= 2).then_some(code)
 }
 
+/// The names of the actions among a feature's, a trait's, a feat's or an item's effects (the menu *Class*: "Cunning
+/// Action: Dash").
+fn act_names(effects: &[crate::classes::FeatureEffect]) -> impl Iterator<Item = &str> {
+    effects.iter().filter_map(|e| if let crate::classes::FeatureEffect::Act { name, .. } = e { Some(name.as_str()) } else { None }).filter(|n| !n.is_empty())
+}
+
+/// [`act_names`], to be changed.
+fn act_names_mut(effects: &mut [crate::classes::FeatureEffect]) -> impl Iterator<Item = &mut String> {
+    effects.iter_mut().filter_map(|e| if let crate::classes::FeatureEffect::Act { name, .. } = e { Some(name) } else { None })
+}
+
 /// The database with names and descriptions in the current language (the game keeps the
 /// original to switch back): items, props, characters, quests and their stages' texts, skills,
 /// spells, achievements, classes (their subclasses and features). Texts inside triggers, locks and containers are translated where they
@@ -492,6 +503,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for i in &mut d.items {
         t(&mut i.name);
         t(&mut i.description);
+        i.magic.iter_mut().flat_map(|m| act_names_mut(&mut m.effects)).for_each(t);
     }
     for p in &mut d.props {
         t(&mut p.name);
@@ -533,6 +545,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         for tr in &mut r.traits {
             t(&mut tr.name);
             t(&mut tr.description);
+            act_names_mut(&mut tr.effects).for_each(t);
         }
         for c in &mut r.choices {
             t(&mut c.label);
@@ -556,6 +569,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
         for f in &mut c.features {
             t(&mut f.name);
             t(&mut f.text);
+            act_names_mut(&mut f.effects).for_each(t);
         }
     }
     for x in &mut d.diseases {
@@ -584,6 +598,7 @@ pub fn translate_db(db: &crate::defs::Database) -> crate::defs::Database {
     for f in &mut d.feats {
         t(&mut f.name);
         t(&mut f.description);
+        act_names_mut(&mut f.effects).for_each(t);
     }
     for g in &mut d.gods {
         t(&mut g.name);
@@ -694,6 +709,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for m in i.magic.iter().flat_map(|m| &m.mishaps).filter(|m| !m.text.is_empty()) {
             add(&m.text);
         }
+        i.magic.iter().flat_map(|m| act_names(&m.effects)).for_each(&mut *add);
     }
     for p in &db.props {
         add(&p.name);
@@ -771,6 +787,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for tr in &r.traits {
             add(&tr.name);
             add(&tr.description);
+            act_names(&tr.effects).for_each(&mut *add);
         }
         for c in &r.choices {
             add(&c.label);
@@ -795,6 +812,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
         for f in &c.features {
             add(&f.name);
             add(&f.text);
+            act_names(&f.effects).for_each(&mut *add);
         }
     }
     for x in &db.diseases {
@@ -819,6 +837,7 @@ pub fn db_texts(db: &crate::defs::Database, add: &mut dyn FnMut(&str)) {
     for f in &db.feats {
         add(&f.name);
         add(&f.description);
+        act_names(&f.effects).for_each(&mut *add);
     }
     for g in &db.gods {
         add(&g.name);
@@ -1071,7 +1090,7 @@ mod tests {
         let texts = content_texts(&project);
         // Database (item, quest stage), a map's dialog, a script's say(), the game's name.
         // (And a spell's components and duration, from its header line.)
-        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG example", "V, S, M", "Instantaneous"] {
+        for t in ["Apple", "Return to Elder Rowan.", "Halt, traveller! ... {player}? Thank the stars, you came!", "Ta-da!", "R(ust)PG example", "V, S, M", "Instantaneous", "Cunning Action: Dash", "Breath Weapon (cone)"] {
             assert!(texts.contains(t), "{t}");
         }
         assert!(!texts.iter().any(|t| t.is_empty() || t == "{self}"));

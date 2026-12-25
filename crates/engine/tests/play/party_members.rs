@@ -328,7 +328,7 @@ fn a_druid_member_takes_a_beasts_shape() {
     game.console_command(r#"follow("dru")"#);
     assert!(until(&mut game, 100, |g| companions(g).contains("dru:")), "Dru follows again: {}", companions(&game));
     for c in game.world.party.members.iter_mut() {
-        c.sheet.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, own_hp: true, ..Default::default() });
+        c.sheet.shape = Some(rustpg_engine::state::HeroShape { form: "wolf".into(), source: "wild-shape".into(), seconds: 1.0, ..Default::default() });
     }
     frames(&mut game, 2);
     assert!(shapes(&game).contains("dru>wolf"), "a wolf for a second: {}", shapes(&game));

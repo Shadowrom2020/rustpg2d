@@ -498,7 +498,9 @@ impl Game {
     /// The chance (0-1) `spec` hits `target` (the UI).
     pub(in crate::runtime) fn hit_chance(&self, who: Who, target: Who, spec: &AttackSpec) -> f32 {
         let spec = &self.buffed(who, spec);
-        let mode = rules::odds(&self.situation(who, target, spec)).mode();
+        let mut odds = rules::odds(&self.situation(who, target, spec));
+        odds.advantage |= self.steady(who);
+        let mode = odds.mode();
         let ac = self.who_ac(target) + self.cover(who, target).ac_bonus();
         rules::AttackRoll::chance(spec.bonus, ac, mode)
     }
@@ -543,6 +545,13 @@ impl Game {
         // (Weapon mastery: its Vex on the target, a Sap on it; spent by this roll.)
         let (vex, sap) = self.mastery_odds(who, target);
         (odds.advantage, odds.disadvantage) = (odds.advantage || vex, odds.disadvantage || sap);
+        // (Steady Aim: this turn's next attack roll, whatever it is.)
+        if self.steady(who) {
+            odds.advantage = true;
+            if let Some(c) = &mut self.fight {
+                c.turn.steady = false;
+            }
+        }
         let mode = odds.mode();
         let cover = self.cover(who, target);
         let ac = self.who_ac(target) + cover.ac_bonus();
@@ -905,9 +914,12 @@ impl Game {
         self.show(Show::Sound(self.project.config.sfx.hit.clone()));
         match target {
             Who::HERO => {
-                // (A beast's shape takes it: at 0 HP the hero is back, the rest carries over.)
-                let (before, n) = self.shape_takes(self.hp(), n);
+                let before = self.hp();
                 let mut hp = (before - n).max(0);
+                // (At 0 HP a beast's shape ends: the hero falls as themselves.)
+                if hp == 0 {
+                    self.hero_falls_as_self();
+                }
                 if hp == 0 && (self.death_ward(target) || self.relentless(target)) {
                     hp = 1;
                 }

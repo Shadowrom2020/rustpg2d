@@ -88,7 +88,7 @@ runs see, or nothing names.
 
 | Crate | leans on |
 |---|---|
-| `engine` | unit tests of the rules and formats (769), 233 play tests, the playthrough. CI runs only the play tests of `scripts/ci/play-tests.txt`; all run in the checks before merging |
+| `engine` | unit tests of the rules and formats (772), 250 play tests, the playthrough. CI runs only the play tests of `scripts/ci/play-tests.txt`; all run in the checks before merging |
 | `content` | its unit tests (38) and editor-core's `content.rs` |
 | `editor-core` | unit tests (274), `every_command.rs` and `content.rs`, the walk and the agent clients for the tools |
 | `studio` | `egui_kittest` UI tests and screen snapshots (241), the walk for everything that needs the window; no play or integration test names it |
@@ -142,7 +142,7 @@ the sweep `every_command.rs` alone (it checks that they run and undo, not what t
 | `packaging` | 1 | 437 | 5 | 1 | 0 / 0 / 0 / 0 / 0 | 0 |
 | `xtask` | 2 | 679 | 8 | 2 | 0 / 0 / 0 / 0 / 0 | 0 |
 
-Read: 100 files of play tests (233 tests), 6 other integration test files, 65 playthrough stages, 12 editor-walk stages, 3 agent clients.
+Read: 101 files of play tests (250 tests), 6 other integration test files, 65 playthrough stages, 12 editor-walk stages, 3 agent clients.
 
 ## 1. Modules against tests
 

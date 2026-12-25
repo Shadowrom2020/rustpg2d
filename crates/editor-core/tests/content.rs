@@ -543,7 +543,7 @@ fn every_class_feature_acts_or_is_known_as_text() {
         // ranger
         "relentless-hunter", "natures-veil", "precise-hunter", "foe-slayer", "hunters-lore", "hunters-prey-horde-breaker", "defensive-tactics-multiattack-defense", "superior-hunters-prey",
         // rogue
-        "thieves-cant", "steady-aim", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "fast-hands", "second-story-work", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
+        "thieves-cant", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
         // sorcerer
         "innate-sorcery", "sorcerous-restoration", "sorcery-incarnate", "arcane-apotheosis", "dragon-wings", "dragon-companion", "metamagic-careful-spell", "metamagic-distant-spell", "metamagic-empowered-spell",
         "metamagic-extended-spell", "metamagic-heightened-spell", "metamagic-seeking-spell", "metamagic-subtle-spell", "metamagic-transmuted-spell", "metamagic-twinned-spell",

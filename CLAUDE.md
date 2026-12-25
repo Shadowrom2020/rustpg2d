@@ -363,7 +363,8 @@ itself is still built as content on top of it. The checklist below is for that c
 ### Where a new feature usually has to touch (approved engine changes)
 
 - **New `Action` / `Cond` variant:** `events/mod.rs` (variant at the end, `label()`,
-  `templates()`), the action's group in `editor-core/src/events.rs` (`ACTION_GROUPS`: a test fails
+  `templates()`; an action also in `plays_on_title()`, whose match names every one: one the title screen can't play is
+  skipped there, and `Documentation/manual/05-database.md` lists those), the action's group in `editor-core/src/events.rs` (`ACTION_GROUPS`: a test fails
   until it is in one) and, when it deserves words of its own, its line in `action_summary` /
   `condition_summary` there (the event sheet's rows), execution in `runtime/execute.rs` (`execute`) or `Condition::eval` /
   `runner::conditions_met`; its fields in the event sheet are a form made from the field schema

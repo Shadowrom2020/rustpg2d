@@ -49,6 +49,7 @@ impl Game {
             level: self.who_class_level(who),
             classes: self.who_classes(who),
             feats: self.who_feats(who).into_iter().map(|f| f.id).collect(),
+            features: self.who_features(who),
             alignment: self.companion_alignment(i).unwrap_or(crate::alignment::Alignment::Unaligned),
             hp,
             max_hp,

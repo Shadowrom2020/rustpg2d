@@ -38,6 +38,10 @@ pub(super) struct Resolving {
     pub(super) opportunity: bool,
     /// A disease's fit is hurting the hero (`diseases.rs`: no fit of the fit).
     pub(super) disease_fit: bool,
+    /// How the fight's log says the damage about to be dealt, once it is known what is taken of it (`turns/said.rs`).
+    pub(super) said: Option<super::turns::Said>,
+    /// What the target of the last hit took of it, by type (`land_attack`; for the parts of a spell that hits).
+    pub(super) taken: super::turns::Taken,
 }
 
 /// The SRD's component pouch and spellcasting foci (arcane, holy symbols, druidic): one in the
@@ -1212,7 +1216,7 @@ impl Game {
             B::Exposed { once } => crate::lang::tr_ui(if *once { "Advantage on the next attack against it" } else { "Attacks against it have advantage" }).into_owned(),
             B::DamageDie { dice, minus } => format!("{}{dice} {}", if *minus { "-" } else { "+" }, crate::lang::tr_ui("to damage rolls")),
             B::Again { .. } => crate::lang::tr_ui("Can be used again").into_owned(),
-            B::Curse { name } => format!("{}: {}", crate::lang::tr_ui("Curse"), crate::lang::tr(name)),
+            B::Curse { name, .. } => format!("{}: {}", crate::lang::tr_ui("Curse"), crate::lang::tr(name)),
             B::Compelled { toward, in_place, .. } => crate::lang::tr_ui(if *in_place { "Dances in place" } else if *toward { "Walks toward the caster" } else { "Walks away from the caster" }).into_owned(),
             B::Retaliate { dice, damage_type } => format!("{dice}{} {}", damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id()))), crate::lang::tr_ui("to melee attackers")),
             B::Lingers => crate::lang::tr_ui("The spell lingers").into_owned(),
@@ -1231,6 +1235,8 @@ impl Game {
             }
             B::NoOpportunity => crate::lang::tr_ui("No opportunity attacks").into_owned(),
             B::OneThing => crate::lang::tr_ui("Only one a turn: move, action or bonus action").into_owned(),
+            B::LessMaxHp { hp } => crate::lang::tr_ui("Hit point maximum -{}").replacen("{}", &hp.to_string(), 1),
+            B::MaxHpKept => crate::lang::tr_ui("Hit point maximum can't be lowered").into_owned(),
             B::Outlined => crate::lang::tr_ui("Glows: can't be invisible").into_owned(),
             B::Levitated { fall } if fall.is_empty() => crate::lang::tr_ui("Hangs in the air, out of melee reach").into_owned(),
             B::Levitated { fall } => format!("{}, {fall} {}", crate::lang::tr_ui("Hangs in the air, out of melee reach"), crate::lang::tr_ui("when it falls")),
@@ -1285,7 +1291,7 @@ impl Game {
                 P::Light { .. } => out.push(crate::lang::tr_ui("Light").into_owned()),
                 P::Unlock => out.push(crate::lang::tr_ui("Opens locks").into_owned()),
                 P::Stabilize => out.push(crate::lang::tr_ui("Stabilizes").into_owned()),
-                P::Cure { conditions, contagion, exhaustion, curse } => {
+                P::Cure { conditions, contagion, exhaustion, curse, max_hp } => {
                     let mut what: Vec<String> = conditions.iter().map(|c| crate::lang::tr_ui(c.name()).into_owned()).collect();
                     if *contagion {
                         what.push(crate::lang::tr_ui("a magical contagion").into_owned());
@@ -1295,6 +1301,9 @@ impl Game {
                     }
                     if *curse {
                         what.push(crate::lang::tr_ui("curses").into_owned());
+                    }
+                    if *max_hp {
+                        what.push(crate::lang::tr_ui("a lowered hit point maximum").into_owned());
                     }
                     out.push(format!("{} {}", crate::lang::tr_ui("Ends"), what.join(" / ")));
                 }
@@ -1329,6 +1338,7 @@ impl Game {
                 P::Ends { hurt, shaken } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
                 P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
                 P::ThenSave { ability, .. } => out.push(format!("{}: {}", crate::lang::tr_ui("Then a save"), ability.shown())),
+                P::LowerMaxHp { .. } => out.push(crate::lang::tr_ui("Lowers the hit point maximum").into_owned()),
                 P::OnSave => out.push(crate::lang::tr_ui("On a successful save").into_owned()),
                 P::Only { types, not, hp_at_most, hp_over } => {
                     let mut what: Vec<String> = Vec::new();

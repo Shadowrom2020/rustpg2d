@@ -457,6 +457,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   gazes of basilisk and medusa, hit effects with an end, a size or only at 0 hit points, one thing a turn after *Abjure Foes*).
   Mended (2026-12-25): charges that ask for their run, no spells while raging, *Mindless* and *Persistent Rage*, *Heat Metal*'s save and the
   weapon let go, the cloaker's shared damage, hit point maximum lost to a poison, *Flesh to Stone* for good.
+  Mended (2026-12-25): the hit point maximum that drained life, *Harm* and a mummy's curse take (`MaxHpLoss`, `runtime/max_hp.rs`), and
+  the fight log, which says the damage taken instead of the damage rolled.
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a

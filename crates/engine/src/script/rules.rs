@@ -138,11 +138,11 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("infect", with!(ctx, |c, d: &str| c.actions.push(Action::ExposeDisease { disease: d.into(), save: true })));
     engine.register_fn("cure_disease", with!(ctx, |c, d: &str| c.actions.push(Action::CureDisease { disease: d.into() })));
     engine.register_fn("has_disease", with!(ctx, |c, d: &str| c.sheet().is_some_and(|s| s.diseases.iter().any(|x| d.is_empty() || x.id == d))));
-    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, 0.0) })));
-    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into() }, num(&secs).max(0.0)) })));
+    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into(), does: Default::default() }, 0.0) })));
+    engine.register_fn("curse", with!(ctx, |c, t: &str, name: &str, secs: Dynamic| c.actions.push(Action::ApplyEffect { target: t.into(), effect: crate::srd::ConditionSpec::boon(crate::srd::conditions::Buff::Curse { name: name.into(), does: Default::default() }, num(&secs).max(0.0)) })));
     engine.register_fn("remove_curse", with!(ctx, |c, t: &str| c.actions.push(Action::LiftCurse { target: t.into() })));
     engine.register_fn("has_curse", with!(ctx, |c, name: &str| {
-        let cursed = c.sheet().is_some_and(|s| crate::srd::conditions::buffs(&s.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n } if name.is_empty() || n == name)));
+        let cursed = c.sheet().is_some_and(|s| crate::srd::conditions::buffs(&s.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Curse { name: n, .. } if name.is_empty() || n == name)));
         cursed
     }));
 }

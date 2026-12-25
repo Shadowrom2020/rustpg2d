@@ -85,8 +85,8 @@ impl Game {
             return;
         }
         let n = spec.ability_mod;
-        self.mastery_log(who, Mastery::Graze, &format!(" > {}: {n}", self.who_name(target)));
-        self.combat_damage_parts(target, &[(n, spec.damage_type)], false, Some(who), spec.hit);
+        let line = format!("{}: {} > {}: ", self.who_name(who), crate::runtime::mastery::mastery_name(Mastery::Graze), self.who_name(target));
+        self.damage_said_of(line, target, &[(n, spec.damage_type)], Some(who), spec.hit);
     }
 
     /// A hit of `who`'s on `target` that dealt `dealt` damage: the property of its weapon acts.

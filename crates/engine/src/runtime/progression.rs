@@ -41,11 +41,10 @@ impl Game {
     /// raise are raised first: a script that set a score put them back to the base until
     /// `update_skills`, and a Constitution an amulet gives counts.
     pub(super) fn keep_hp_within_max(&mut self) {
-        // (A party member's stands on its entity: counted again when what a bite takes off it changed, or it was cured.)
-        let changed: Vec<u32> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some() && e.summon.is_none() && e.shape.is_none() && conditions::max_hp_lost(self.effects_of(e)) != e.max_hp_lost).map(|e| e.uid).collect();
-        for uid in changed {
-            self.count_member_hp(uid);
-            self.gain_hp(super::who::Who::of(uid), 0);
+        // (Everyone else's stands on its entity: counted again when what a bite or a drained life took off it changed.)
+        let changed: Vec<Who> = self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0 && conditions::max_hp_lost(self.effects_of(e)) != e.max_hp_lost).map(|e| e.who()).collect();
+        for who in changed {
+            self.count_max_hp_lost(who);
         }
         let Some(hp) = self.world.hero.hp else { return };
         self.refresh_item_abilities();

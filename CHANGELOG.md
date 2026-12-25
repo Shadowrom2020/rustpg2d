@@ -127,6 +127,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For creators: *After a straight move of* and *Then makes the attack* of an attack's effects, *After a straight move of* and *Largest size* of its extra
     damage, *Failed then: off its maximum HP* and *Shares its damage* of **After**, the spell part **Then a save**, *Repeat*'s *Stays after
     the full duration*, a condition immunity *Only while raging*. A DC can be up to 99 in the forms (40 before).
+- **Hit point maximums drop** (SRD 5.2.1), and the log counts what was taken:
+  - A wraith's, a specter's and a wight's *Life Drain*, a vampire's and a vampire spawn's *Bite* (which also lacked its necrotic damage), a
+    succubus's *Draining Kiss*, a clay golem's *Slam* and the spell ***Harm*** take off the hit point maximum what the target took of their
+    damage; it was only told. It holds for everyone in the fight, is kept in a save, stands on the character sheet and beside the
+    portrait (*MAX-7*), and comes back with a long rest or *Greater Restoration*. Whose maximum reaches 0 dies.
+  - A mummy's and a mummy lord's *Rotting Fist* curses: no hit points come back, 3d6 come off the maximum every 24 hours, and a long
+    rest doesn't give it back (a lord's victim gains nothing from the rest). *Remove Curse* ends it.
+  - *Aura of Life* also keeps the maximum from being lowered. What can't regain hit points (*Chill Touch* too) regains none by rests and
+    hit dice either.
+  - The **fight log** says the damage that was taken, no longer what was rolled: after resistances and immunities, a cloaker's half (its
+    victim's part has its own line), a script's change; what temporary hit points took of it stands beside it.
+  - For creators: *Off the target's maximum HP* of a save action and of an attack's effect, the spell part **Lower max hp**, *Cure*'s *Gives
+    back lowered maximum HP*, the boon *Max hp kept*, and what a **Curse** does (*What it does*).
 - **`turn attack` says why not:** the autoplay's command answered `ok` when the action was used already.
 - **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
 - **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of

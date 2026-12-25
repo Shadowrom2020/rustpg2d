@@ -406,8 +406,7 @@ impl Game {
         }
         self.chasms.last = format!("fell:{}:{feet}ft:{dmg}", self.who_key(who));
         if dmg > 0 {
-            self.fight_log(format!("{name}: {dmg}"));
-            self.chasm_hurt(who, dmg, DamageType::Bludgeoning);
+            self.chasm_hurt(who, dmg, DamageType::Bludgeoning, format!("{name}: "));
         }
         // (Not on one the fall killed: it burns no more, and is defeated once.)
         if chasm.floor == ChasmFloor::Lava && self.who_hp(who).0 > 0 {
@@ -424,12 +423,17 @@ impl Game {
     }
 
     /// `n` damage of type `t` to `who` (a fight's damage in one, else the world's; none to a
-    /// bystander).
-    fn chasm_hurt(&mut self, who: Who, n: i32, t: DamageType) {
+    /// bystander); `line`: how the fight's log says it.
+    fn chasm_hurt(&mut self, who: Who, n: i32, t: DamageType, line: String) {
         if self.bystander(who) {
             return;
         }
+        if self.fight.is_some() {
+            self.resolving.said = Some(super::turns::Said::Line(line));
+        }
         self.hurt_who(who, n, Some(t));
+        // (One outside the fight that goes on took it: nothing was said.)
+        self.resolving.said = None;
     }
 
     /// Rolls `dice` for `who` (the hero's into the roll log).
@@ -444,9 +448,8 @@ impl Game {
     fn lava_burns(&mut self, who: Who) {
         let n = self.chasm_dice(who, LAVA_DICE);
         let name = self.who_name(who);
-        self.fight_log(format!("{name}: {} {n}", crate::lang::tr_ui("lava")));
         self.chasms.last = format!("lava:{}:{n}", self.who_key(who));
-        self.chasm_hurt(who, n, DamageType::Fire);
+        self.chasm_hurt(who, n, DamageType::Fire, format!("{name}: {} ", crate::lang::tr_ui("lava")));
     }
 
     /// `who` fell into a deadly chasm: dead, gone (no body, no loot). The hero's death is the

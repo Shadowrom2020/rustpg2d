@@ -77,6 +77,7 @@ mod long_fight;
 mod loose_ends;
 mod map_key;
 mod mastery;
+mod max_hp;
 mod minimap;
 mod mirrored_door;
 mod multiclass;

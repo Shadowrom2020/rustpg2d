@@ -12519,6 +12519,14 @@
                             damage_type: Some(Acid),
                         ),
                     ],
+                    on_hit: [
+                        (
+                            max_hp: (
+                                by_damage: true,
+                                damage_type: Some(Acid),
+                            ),
+                        ),
+                    ],
                 ),
             ],
             multiattack: 5,
@@ -24265,6 +24273,20 @@
                             damage_type: Some(Necrotic),
                         ),
                     ],
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Rotting Fist",
+                                    does: (
+                                        no_healing: true,
+                                        keeps_max_hp: true,
+                                        max_hp_dice: "3d6",
+                                    ),
+                                )),
+                            ),
+                        ),
+                    ],
                 ),
             ],
             multiattack: 2,
@@ -24366,6 +24388,20 @@
                         (
                             dice: "3d6",
                             damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Rotting Fist",
+                                    does: (
+                                        no_healing: true,
+                                        no_rest: true,
+                                        max_hp_dice: "3d6",
+                                    ),
+                                )),
+                            ),
                         ),
                     ],
                 ),
@@ -28829,6 +28865,13 @@
                     dice: "2d6",
                     damage_type: Some(Necrotic),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            max_hp: (
+                                by_damage: true,
+                            ),
+                        ),
+                    ],
                 ),
             ],
             creature_type: "undead",
@@ -29885,6 +29928,10 @@
                     dice: "3d8",
                     damage_type: Some(Psychic),
                     half: true,
+                    max_hp: (
+                        by_damage: true,
+                        on_save: true,
+                    ),
                 ),
             ],
             initiative: Some(3),
@@ -31285,6 +31332,16 @@
                     dc: 17,
                     dice: "1d4+4",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "3d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        damage_type: Some(Necrotic),
+                    ),
                 ),
             ],
             legendary: [
@@ -31426,6 +31483,16 @@
                     dc: 17,
                     dice: "1d4+4",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "3d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        damage_type: Some(Necrotic),
+                    ),
                 ),
             ],
             legendary_resistance: 3,
@@ -31677,6 +31744,16 @@
                     dc: 14,
                     dice: "1d4+3",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "3d6",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    max_hp: (
+                        by_damage: true,
+                        damage_type: Some(Necrotic),
+                    ),
                 ),
             ],
             initiative: Some(3),
@@ -33868,6 +33945,9 @@
                     dc: 13,
                     dice: "1d8+2",
                     damage_type: Some(Necrotic),
+                    max_hp: (
+                        by_damage: true,
+                    ),
                 ),
             ],
             initiative: Some(4),
@@ -34207,6 +34287,13 @@
                     dice: "4d8+3",
                     damage_type: Some(Necrotic),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            max_hp: (
+                                by_damage: true,
+                            ),
+                        ),
+                    ],
                 ),
             ],
             creature_type: "undead",

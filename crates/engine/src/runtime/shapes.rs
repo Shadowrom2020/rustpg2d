@@ -357,6 +357,8 @@ impl Game {
         orig.person.own_effects = std::mem::take(&mut cur.person.own_effects);
         let (now, pos) = (cur.own_hp, orig.body.pos);
         self.loaded.entities[i] = orig;
+        // (Life drained while it was the beast.)
+        self.count_max_hp_lost(self.loaded.entities[i].who());
         // (The hit points it kept, or its own of before: a party member's are its sheet's, others' stand on the entity.)
         let member = self.member_of_uid(self.loaded.entities[i].uid).is_some();
         if s.keep_hp && !member {
@@ -554,7 +556,7 @@ impl Game {
         let Some(s) = e.shape.as_mut() else { return };
         s.temp = Some(own_temp.max(e.max_hp).max(1));
         s.keep_hp = true;
-        (e.max_hp, e.own_hp) = (s.orig.max_hp, s.orig.own_hp);
+        (e.max_hp, e.max_hp_lost, e.own_hp) = (s.orig.max_hp, s.orig.max_hp_lost, s.orig.own_hp);
         if let Some(sheet) = self.sheet_mut(who) {
             sheet.temp_hp = 0;
         } else {

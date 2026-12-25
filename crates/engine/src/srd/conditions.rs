@@ -429,6 +429,9 @@ pub struct ActiveCondition {
     /// The one its `source` names takes half of any damage while it lasts, and its bearer as much (a cloaker's Attach).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shares: bool,
+    /// A curse that takes hit points off the maximum every 24 hours: when it last did, or was laid (game hours).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<f64>,
 }
 
 /// A spell's saving throw repeated at the end of each of the bearer's turns (an
@@ -601,8 +604,13 @@ pub enum Buff {
     /// A curse (SRD 5.2.1, *Curses*): it lasts its time or until magic that ends curses ends it
     /// (Remove Curse, Greater Restoration: a *Cure* part with *Curse*). `name` says which (a cursed
     /// magic item's id, a story's curse); what it does is the creator's (events and scripts test
-    /// it with `has_curse`).
-    Curse { name: String },
+    /// it with `has_curse`), besides what `does` says.
+    Curse {
+        name: String,
+        /// What it does by itself (a mummy's Rotting Fist).
+        #[serde(default, skip_serializing_if = "CurseDoes::is_none")]
+        does: CurseDoes,
+    },
     /// On each of its turns in a fight it first uses all its movement: walking straight away from the creature
     /// `mark` names (the caster, set when the spell lands: Compulsion, Eyebite's panic), toward it with `toward`,
     /// or dancing where it stands with `in_place` (Irresistible Dance).
@@ -666,6 +674,46 @@ pub enum Buff {
     Outlined,
     /// On each of its turns it can do only one of these: move, take an action, or take a bonus action (Abjure Foes).
     OneThing,
+    /// Its hit point maximum is `hp` lower (a wight's Life Drain, Harm): until it finishes a long rest or magic gives it back
+    /// (a *Cure* part with *Hit point maximum*); one a spell gives as its boon or bane, no longer than the spell.
+    LessMaxHp { hp: i32 },
+    /// Its hit point maximum can't be lowered (Aura of Life).
+    MaxHpKept,
+}
+
+/// What a curse does to whoever bears it, besides what events and scripts make of it (a mummy's Rotting Fist).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct CurseDoes {
+    /// The cursed can't regain hit points.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_healing: bool,
+    /// A long rest doesn't bring back its hit point maximum.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_max_hp: bool,
+    /// It gains nothing at all from a long rest (a mummy lord's).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_rest: bool,
+    /// These dice come off its hit point maximum every 24 hours (`3d6`; "" = nothing); at 0 it dies.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub max_hp_dice: String,
+}
+
+impl CurseDoes {
+    pub fn is_none(&self) -> bool {
+        *self == CurseDoes::default()
+    }
+
+    /// Both: the same curse laid again by another (a mummy's after its lord's).
+    fn with(&mut self, o: &CurseDoes) {
+        self.no_healing |= o.no_healing;
+        self.keeps_max_hp |= o.keeps_max_hp;
+        self.no_rest |= o.no_rest;
+        if self.max_hp_dice.is_empty() {
+            self.max_hp_dice = o.max_hp_dice.clone();
+        }
+    }
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -796,6 +844,8 @@ impl Buff {
             Buff::NoOpportunity => f("-OA"),
             Buff::Outlined => f("GLO"),
             Buff::OneThing => f("ONE"),
+            Buff::LessMaxHp { hp } => format!("{}-{hp}", f("MAX")),
+            Buff::MaxHpKept => f("MAX"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -813,6 +863,9 @@ pub const ACTION: &str = "action:";
 
 /// The source of a boon an effect gave (*Apply effect*: Antitoxin); its badge tells what it does.
 pub const BOON: &str = "boon";
+
+/// The source of what hits and spells took off a hit point maximum until a long rest ([`lower_max_hp`]).
+pub const MAX_HP: &str = "max-hp";
 
 /// The buffs running in `list`.
 pub fn buffs(list: &[ActiveCondition]) -> impl Iterator<Item = &Buff> {
@@ -862,15 +915,23 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
     // (A curse is kept by its name: several stand side by side, the same one is renewed.)
     let named;
+    let mut buff = buff;
     let source = match &buff {
-        Buff::Curse { name } => {
+        Buff::Curse { name, .. } => {
             named = format!("curse:{name}");
             named.as_str()
         }
         _ => source,
     };
-    list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false });
+    let same = |a: &ActiveCondition| a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff));
+    // (A curse laid again: all it does, and its days go on.)
+    let before = list.iter().find(|a| same(a)).cloned();
+    list.retain(|a| !same(a));
+    let since = before.as_ref().and_then(|a| a.since);
+    if let (Buff::Curse { does, .. }, Some(Buff::Curse { does: old, .. })) = (&mut buff, before.and_then(|a| a.buff)) {
+        does.with(&old);
+    }
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false, since });
 }
 
 /// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
@@ -920,7 +981,7 @@ impl ActiveCondition {
         let label = match (self.condition, &self.ongoing) {
             // (A magic item's boon: what it does, STR for a potion of giant strength.)
             // (… and a boon of an effect, Antitoxin's PSN.)
-            _ if (self.source.starts_with("item:") || self.source == BOON) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
+            _ if (self.source.starts_with("item:") || self.source == BOON || self.source == MAX_HP) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
             // (… and what a feature or a stat block's action or hit gave: they are no spells, whose names a badge is cut from.)
             _ if (self.source.starts_with("act:") || self.source.starts_with(ACTION)) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
             _ if self.buff.is_some() => cut(BadgeWord::Source, self.source.split('@').next().unwrap_or("")),
@@ -1017,6 +1078,7 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             shaken: false,
             on_source_turn: false,
             shares: false,
+            since: None,
         }),
     }
 }
@@ -1051,9 +1113,45 @@ pub fn origin_of(list: &[ActiveCondition], c: Condition) -> &str {
     list.iter().find(|a| a.condition == Some(c)).map_or("", |a| a.by.as_str())
 }
 
-/// What the conditions on it took off their bearer's hit point maximum (an otyugh's bite).
+/// What was taken off the hit point maximum of who has `list`: by the conditions on it (an otyugh's bite), by hits and spells
+/// ([`lower_max_hp`]).
 pub fn max_hp_lost(list: &[ActiveCondition]) -> i32 {
-    list.iter().filter_map(|a| a.repeat.as_ref()).map(|r| r.max_hp_lost).sum()
+    let bites: i32 = list.iter().filter_map(|a| a.repeat.as_ref()).map(|r| r.max_hp_lost).sum();
+    bites + buffs(list).map(|b| if let Buff::LessMaxHp { hp } = b { *hp } else { 0 }).sum::<i32>()
+}
+
+/// `n` more off the hit point maximum, until a long rest (SRD 5.2.1: a wight's Life Drain, Harm).
+pub fn lower_max_hp(list: &mut Vec<ActiveCondition>, n: i32) {
+    if let Some(Buff::LessMaxHp { hp }) = list.iter_mut().find(|a| a.source == MAX_HP).and_then(|a| a.buff.as_mut()) {
+        *hp += n;
+        return;
+    }
+    apply_buff(list, Buff::LessMaxHp { hp: n }, 0.0, MAX_HP);
+}
+
+/// A long rest is finished: what was taken off the hit point maximum is back, unless a curse (a mummy's) or a poison that takes
+/// it (an otyugh's, a death dog's) keeps it away.
+pub fn max_hp_rested(list: &mut Vec<ActiveCondition>) {
+    let kept = curses(list).any(|d| d.keeps_max_hp || d.no_rest) || list.iter().filter_map(|a| a.repeat.as_ref()).any(|r| r.rest && !r.max_hp_dice.is_empty());
+    if !kept {
+        list.retain(|a| a.source != MAX_HP);
+    }
+}
+
+/// Magic gives back all that was taken off the hit point maximum (Greater Restoration); what goes on taking it goes on.
+pub fn restore_max_hp(list: &mut Vec<ActiveCondition>) {
+    list.retain(|a| !matches!(a.buff, Some(Buff::LessMaxHp { .. })));
+    list.iter_mut().filter_map(|a| a.repeat.as_mut()).for_each(|r| r.max_hp_lost = 0);
+}
+
+/// What the curses in `list` do.
+pub fn curses(list: &[ActiveCondition]) -> impl Iterator<Item = &CurseDoes> {
+    buffs(list).filter_map(|b| if let Buff::Curse { does, .. } = b { Some(does) } else { None })
+}
+
+/// Whether who has `list` can't regain hit points (Chill Touch, a mummy's curse).
+pub fn no_healing(list: &[ActiveCondition]) -> bool {
+    buffs(list).any(|b| matches!(b, Buff::NoHealing)) || curses(list).any(|d| d.no_healing)
 }
 
 /// Ends the conditions `source` gave (a spell whose concentration ended). Returns how many.
@@ -1464,7 +1562,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, on_source_turn: false };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, since: None, on_source_turn: false };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

@@ -148,6 +148,15 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     victim's part has its own line), a script's change; what temporary hit points took of it stands beside it.
   - For creators: *Off the target's maximum HP* of a save action and of an attack's effect, the spell part **Lower max hp**, *Cure*'s *Gives
     back lowered maximum HP*, the boon *Max hp kept*, and what a **Curse** does (*What it does*).
+- **Bites, kisses and half a hit** (SRD 5.2.1):
+  - A vampire's and a vampire spawn's ***Bite*** takes only a target that is grappled, restrained, incapacitated or willing, and gives the
+    vampire the necrotic damage taken as hit points; it bit anyone and regained nothing. The AI's vampires grapple first.
+  - A succubus's ***Draining Kiss*** takes only whom she charmed herself, and she casts her *Charm* (*Dominate Person*, at will) for it.
+  - ***Uncanny Dodge*** halves the whole hit, not only the weapon's own damage, and works against a spell's attack roll too.
+  - A hit that does no damage to someone lying at 0 hit points (immune, resisted to nothing) is no failed death save. Temporary
+    hit points of someone lying there are lost first.
+  - The AI's monsters that concentrate on their only spell come near to fight instead of staying at its range.
+  - For creators: *Only on a target that is* and *Regains the damage taken of type* of a save action.
 - **`turn attack` says why not:** the autoplay's command answered `ok` when the action was used already.
 - **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
 - **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of

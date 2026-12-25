@@ -124,7 +124,11 @@ fn only_a_failed_save_against_a_wight_lowers_it_but_a_kiss_always_does() {
     }
     for (id, name, dc, lowers) in [("wight", "Life Drain", 99, true), ("wight", "Life Drain", -99, false), ("succubus", "Draining Kiss", 99, true), ("succubus", "Draining Kiss", -99, true), ("vampire", "Bite", 99, true), ("vampire-spawn", "Bite", 99, true)] {
         let tmp = Scratch::new("max_save");
-        let mut game = room_with(&tmp, "fighter", 5, &[], 300, acts(id, name, |a| a.dc = dc));
+        let mut game = room_with(&tmp, "fighter", 5, &[], 300, acts(id, name, |a| {
+            a.dc = dc;
+            // (On anyone: whom a bite and a kiss take is `bites`'.)
+            a.only_on.clear();
+        }));
         let g = &mut game;
         let (before, full) = hp(g);
         my_turn(g);

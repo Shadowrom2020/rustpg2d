@@ -163,9 +163,10 @@ pub struct StatAction {
     /// Only creatures of this size or smaller ("one Large or smaller creature"); none = of any size.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_size: Option<Size>,
-    /// Only creatures it grapples (a chuul's paralyzing tentacles).
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub grappled_only: bool,
+    /// Only a target that is one of these: grappled by it (a chuul's paralyzing tentacles), charmed by it (a succubus's
+    /// Draining Kiss), willing, grappled, incapacitated or restrained (a vampire's Bite). None listed = anyone.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub only_on: Vec<TargetState>,
     /// Only a legendary action (a dragon's wing attack), not one of its turn's actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub legendary_only: bool,
@@ -173,11 +174,33 @@ pub struct StatAction {
     /// Drain).
     #[serde(skip_serializing_if = "MaxHpLoss::is_none")]
     pub max_hp: MaxHpLoss,
+    /// The creature regains as many hit points as the target took damage of these types (a vampire's Bite: necrotic); none
+    /// listed = it regains nothing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub drains: Vec<super::DamageType>,
+}
+
+/// What a save action asks of its target before it can be used on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum TargetState {
+    /// It lets it happen: a creature of the same side.
+    Willing,
+    /// Grappled, by whomever.
+    Grappled,
+    /// Restrained (a net, a web, a constrictor's coils).
+    Restrained,
+    /// Incapacitated: also one that is paralyzed, petrified, stunned or unconscious.
+    Incapacitated,
+    /// Grappled by the creature itself.
+    GrappledByIt,
+    /// Charmed by the creature itself.
+    CharmedByIt,
 }
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, grappled_only: false, legendary_only: false, max_hp: MaxHpLoss::default() }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new() }
     }
 }
 

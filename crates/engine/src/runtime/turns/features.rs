@@ -1218,16 +1218,12 @@ impl Game {
     }
 
     /// The target's reaction to a hit's damage, `react` (chosen in `reactions.rs`): Deflect
-    /// Missiles against a ranged weapon, Uncanny Dodge against an attacker it sees. Returns the
-    /// damage left.
-    pub(super) fn react_to_hit(&mut self, attacker: Who, target: Who, spec: &AttackSpec, amount: i32, react: super::reactions::ReactChoice) -> i32 {
+    /// Missiles against a ranged weapon ([`Self::dodge_hit`] is Uncanny Dodge). Returns the damage left.
+    pub(super) fn react_to_hit(&mut self, target: Who, spec: &AttackSpec, amount: i32, react: super::reactions::ReactChoice) -> i32 {
         use super::reactions::ReactChoice;
         let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
-        if !free || spec.spell || amount <= 0 || !matches!(react, ReactChoice::Deflect | ReactChoice::UncannyDodge) {
-            return amount;
-        }
-        let tname = self.who_name(target);
-        if spec.ranged && react == ReactChoice::Deflect {
+        if free && !spec.spell && spec.ranged && amount > 0 && react == ReactChoice::Deflect {
+            let tname = self.who_name(target);
             if let Some(((dice, a, per), level)) = self.who_traits(target).and_then(|t| t.rider_at(|e| if let FeatureEffect::ReactionReduceRanged { dice, ability, per_level } = e { Some((dice.clone(), *ability, *per_level)) } else { None })) {
                 let level = level as i32;
                 let cut = roll_or_zero(&dice) + self.who_mod(target, a) + per * level;
@@ -1236,13 +1232,20 @@ impl Game {
                 return (amount - cut).max(0);
             }
         }
-        let seen = !self.fight.as_ref().and_then(|c| c.fighter(attacker)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(attacker)).invisible;
-        if seen && react == ReactChoice::UncannyDodge && self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_some() {
-            self.set_reacted(target);
-            self.fight_log(format!("{tname}: {}", crate::lang::tr_ui("uncanny dodge")));
-            return amount / 2;
-        }
         amount
+    }
+
+    /// Uncanny Dodge, the target's reaction `react` to a hit it sees coming: half of the whole attack's damage, rounded down
+    /// (SRD 5.2.1: "halve the attack's damage against you"), every part of it (a flame tongue's fire, Sneak Attack, a smite).
+    pub(super) fn dodge_hit(&mut self, attacker: Who, target: Who, parts: &mut [(i32, Option<DamageType>)], react: super::reactions::ReactChoice) {
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
+        let seen = !self.fight.as_ref().and_then(|c| c.fighter(attacker)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(attacker)).invisible;
+        if react != super::reactions::ReactChoice::UncannyDodge || !free || !seen || parts.iter().all(|p| p.0 <= 0) || self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_none() {
+            return;
+        }
+        self.set_reacted(target);
+        self.fight_log(format!("{}: {}", self.who_name(target), crate::lang::tr_ui("uncanny dodge")));
+        halve_whole(parts);
     }
 
     fn set_reacted(&mut self, who: Who) {
@@ -1755,9 +1758,33 @@ pub(super) fn roll_or_zero(dice: &str) -> i32 {
     crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32
 }
 
+/// Half of `parts` together, rounded down once (not each part by itself: 7 and 7 leave 7, the odd ones first in the list
+/// keep the point).
+fn halve_whole(parts: &mut [(i32, Option<DamageType>)]) {
+    let mut left = parts.iter().map(|p| p.0.max(0)).sum::<i32>() / 2 - parts.iter().map(|p| p.0.max(0) / 2).sum::<i32>();
+    for p in parts.iter_mut() {
+        let odd = p.0.max(0) % 2;
+        p.0 = p.0.max(0) / 2;
+        if odd == 1 && left > 0 {
+            (p.0, left) = (p.0 + 1, left - 1);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Uncanny Dodge halves an attack's damage as a whole, rounded down (SRD 5.2.1).
+    #[test]
+    fn a_dodged_hit_loses_half_of_all_its_damage() {
+        let half = |parts: &[i32]| {
+            let mut p: Vec<(i32, Option<DamageType>)> = parts.iter().map(|n| (*n, None)).collect();
+            halve_whole(&mut p);
+            p.iter().map(|x| x.0).collect::<Vec<_>>()
+        };
+        assert_eq!((half(&[7, 7]), half(&[7]), half(&[8, 5, 3]), half(&[1]), half(&[0, 9])), (vec![4, 3], vec![3], vec![4, 3, 1], vec![0], vec![0, 4]));
+    }
 
     #[test]
     fn healing_class_actions_work_outside_fights() {

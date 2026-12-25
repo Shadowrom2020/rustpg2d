@@ -25,6 +25,7 @@ mod attack_clips;
 mod bad_data;
 mod barks;
 mod bestiary;
+mod bites;
 mod carried;
 mod charges_and_rages;
 mod chasms;

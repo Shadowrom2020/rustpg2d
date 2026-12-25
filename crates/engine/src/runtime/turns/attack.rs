@@ -749,13 +749,13 @@ impl Game {
                 amount += roll_damage(&format!("{}d{sides}", spec.brutal), spec.reroll_low);
             }
         }
-        // The attacker's riders (Sneak Attack…), the target's reaction (Uncanny Dodge…).
+        // The attacker's riders (Sneak Attack…), the target's reaction (Deflect Attacks).
         amount += self.rider_damage(who, target, spec, mode, roll.crit);
         // (A die on its weapon's damage: Ray of Enfeeblement's 1d8 off.)
         if !spec.spell {
             amount = (amount + self.damage_die(who)).max(0);
         }
-        let amount = self.react_to_hit(who, target, spec, amount, react);
+        let amount = self.react_to_hit(target, spec, amount, react);
         // More damage of other types (a dragon's bite's fire), doubled on a critical hit.
         let mut parts = vec![(amount, spec.damage_type)];
         for x in spec.extra.iter().filter(|x| x.moved_ft <= spec.run_ft && x.max_size.is_none_or(|z| self.who_size(target) <= z)) {
@@ -778,6 +778,8 @@ impl Game {
                 parts.push((roll_damage(&dice, false), t.or(spec.damage_type)));
             }
         }
+        // (Uncanny Dodge: half of all of it.)
+        self.dodge_hit(who, target, &mut parts, react);
         let total: i32 = parts.iter().map(|p| p.0).sum();
         // The hit's animation on the target.
         if !spec.anim.is_empty() {
@@ -968,9 +970,9 @@ impl Game {
             each.iter_mut().for_each(|x| x.0 = (x.0 as i64 * n as i64 / whole.max(1) as i64) as i32);
         }
         let lying = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down);
-        self.log_taken(said, taken, if lying { 0 } else { self.temp_hp_of(target).clamp(0, taken.max(0)) });
-        // Temporary hit points (rage's resistance was counted per part).
-        if !self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down) {
+        self.log_taken(said, taken, self.temp_hp_of(target).clamp(0, taken.max(0)));
+        // Temporary hit points, also of one lying at 0 hit points (rage's resistance was counted per part).
+        if !lying || self.temp_hp_of(target) > 0 {
             n = self.class_absorb(target, n, None);
         }
         let party = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.side == Side::Party);
@@ -978,8 +980,12 @@ impl Game {
         let head = (self.who_pos(target), self.ts() * 1.1);
         if down {
             // Damage while down: a failed death save (a crit, two); as much as the maximum HP
-            // kills outright.
-            if n > 0 && rules::massive_damage(0, n, self.who_max_hp(target)) {
+            // kills outright. None taken (immune, resisted to nothing): nothing happens. What temporary
+            // hit points take of it is damage taken too (SRD 5.2.1).
+            if taken <= 0 {
+                return each;
+            }
+            if rules::massive_damage(0, taken, self.who_max_hp(target)) {
                 self.dies_instantly(target);
                 return each;
             }

@@ -79,8 +79,7 @@ built into the engine; the editor shows them as hover texts.
   legendary actions, innate spells the library has, initiative); the rest of 5.2.1's traits and
   actions (expertise, a spell the library lacks)
   is the block's text. Text too: what swallows, possesses or carries its victim along (a ghost, a gelatinous cube's victim moving
-  with it, a djinni's whirlwind), what rises from the drained (a wight's zombie, a vampire's spawn), the hit points a vampire's bite gives it
-  and whom it may bite, a mummy's victim turned to dust, and a night hag's *Nightmare Haunting* (the library has no *Dream*). An otyugh's and a death
+  with it, a djinni's whirlwind), what rises from the drained (a wight's zombie, a vampire's spawn), a vampire's *Charm*, a mummy's victim turned to dust, and a night hag's *Nightmare Haunting* (the library has no *Dream*). An otyugh's and a death
   dog's poison takes hit points off the maximum at each long rest; the death dog's save every 24 hours is made then too. Large and bigger creatures take their
   space in fights (2 x 2 tiles for Large, 3 x 3 Huge, 4 x 4 Gargantuan).
   Every character that takes part in fights has a stat block (since 0.42 the values of the

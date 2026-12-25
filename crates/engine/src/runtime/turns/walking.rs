@@ -283,7 +283,7 @@ impl Game {
                 let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
                 let mn = self.space_n(who);
                 let near = |t: TilePos| rules::space_dist(rules::space_anchor(t, mn), mn, fa, fnn) <= r;
-                if near(from) && !near(next) && conditions::can_act(self.who_conditions(foe)) && !self.chasm_apart(foe, who) {
+                if near(from) && !near(next) && self.can_strike_leaving(foe) && !self.chasm_apart(foe, who) {
                     if let Some(spec) = self.melee_spec(foe) {
                         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(foe)) {
                             f.reacted = true;

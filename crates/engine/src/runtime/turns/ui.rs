@@ -425,7 +425,7 @@ impl Game {
         c.order
             .iter()
             .filter(|f| f.side != me.side && !f.out && !f.down && !f.reacted)
-            .filter(|f| crate::srd::conditions::can_act(self.who_conditions(f.who)))
+            .filter(|f| self.can_strike_leaving(f.who))
             .filter_map(|f| Some((f.who, self.melee_spec(f.who)?.reach.max(1))))
             .filter(|(f, r)| self.who_dist(*f, who) <= *r)
             .map(|(f, r)| (self.space_anchor(f), self.space_n(f), r))

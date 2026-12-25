@@ -343,6 +343,10 @@ pub enum SpellPart {
         /// the caster's next turn; Divine Word: 600, an hour); 0 = the spell's duration.
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         rounds: u32,
+        /// One round: whether it ends as the caster's next turn begins (the SRD's "until the start of your next turn"), when
+        /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
     },
     /// How many creatures it affects (`count` + `per_slot` for each slot level above the
     /// spell's: Bless 3 + 1); for an attack without a save, separate hits (Magic Missile's darts).
@@ -354,6 +358,13 @@ pub enum SpellPart {
         /// senses what is around it; Conjure Minor Elementals' extra damage).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         on_caster: bool,
+        /// How many rounds it lasts when that isn't the spell's whole duration (Heat Metal: 1); 0 = the spell's duration.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        rounds: u32,
+        /// One round: whether it ends as the caster's next turn begins (the SRD's "until the start of your next turn"), when
+        /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
     },
     /// A light around the caster (or the target) for the duration (radius in tiles).
     Light { radius: f32 },
@@ -513,6 +524,9 @@ pub enum SpellPart {
         not: bool,
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         hp_at_most: u32,
+        /// Only on one with more than that many hit points now (Power Word Stun's other effect: 150; 0 = any).
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        hp_over: u32,
     },
     /// A target with `hp` hit points or fewer (its current ones) dies at once, with no saving throw of its own;
     /// the parts after it act only on those it didn't kill (Power Word Kill: 100, else 12d12 psychic). After a
@@ -553,6 +567,9 @@ pub enum SpellPart {
     /// else acts meanwhile, and no time passes for the others (their effects don't tick). They end early when the caster affects another
     /// creature: an attack at one, a spell that reaches one, damage to one.
     ExtraTurns { dice: String },
+    /// The parts after it, up to the next `Only` or `Mode`, act on a target that made the spell's saving throw, not on one that
+    /// failed it (Flesh to Stone: can't move until the start of the caster's next turn; Ray of Enfeeblement).
+    OnSave,
 }
 
 /// How a summoned creature's numbers grow with the slot a spell is cast at ([`SpellPart::Summon`]): each number is
@@ -967,6 +984,11 @@ impl SpellDef {
                     on = true;
                     false
                 }
+                // (A lasting area's later saves: nothing for those who make them.)
+                SpellPart::OnSave => {
+                    on = false;
+                    false
+                }
                 _ => on,
             })
             .collect()
@@ -977,9 +999,9 @@ impl SpellPart {
     /// An `Only` part: whether the parts after it act on a creature of type `kind` with `hp` hit points now
     /// (None: another part).
     pub fn admits(&self, kind: &str, hp: i32) -> Option<bool> {
-        let SpellPart::Only { types, not, hp_at_most } = self else { return None };
+        let SpellPart::Only { types, not, hp_at_most, hp_over } = self else { return None };
         let typed = types.is_empty() || type_matches(kind, types) != *not;
-        Some(typed && (*hp_at_most == 0 || hp <= *hp_at_most as i32))
+        Some(typed && (*hp_at_most == 0 || hp <= *hp_at_most as i32) && (*hp_over == 0 || hp > *hp_over as i32))
     }
 }
 
@@ -1012,7 +1034,7 @@ mod tests {
         d.parts = vec![SpellPart::WeaponAttack];
         // (True Strike: Self, but at a foe in the weapon's reach.)
         assert!(!d.self_only() && d.offensive());
-        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false }];
+        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false, rounds: 0, until: Default::default() }];
         assert!(d.self_only());
         assert_eq!(d.again(), None);
         d.parts.push(parts[4].clone());
@@ -1036,7 +1058,7 @@ mod tests {
         let cold = d.in_mode(1);
         assert_eq!(cold.parts.len(), 3);
         assert_eq!(cold.range, SpellRange::Touch);
-        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1 });
+        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1, until: Default::default() });
         assert_eq!(d.in_mode(7).parts, acid.parts, "a mode past the last: the first");
         let plain = SpellDef::fresh("plain");
         assert_eq!(plain.in_mode(1), plain, "no modes: the spell itself");
@@ -1054,7 +1076,7 @@ mod tests {
         let mut f = SpellDef::fresh("friend");
         f.parts = ron::from_str(r#"[Only(types: ["beast"]), Save(ability: Wis, half: false)]"#).unwrap();
         assert!(f.allows_type("Beast") && !f.allows_type("humanoid"));
-        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0 };
+        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0, hp_over: 0 };
         assert!(f.allows_type("beast") && !f.allows_type("undead"));
         let k: SpellPart = ron::from_str("Kill(hp: 100)").unwrap();
         assert_eq!(k, SpellPart::Kill { hp: 100 });
@@ -1180,7 +1202,7 @@ mod tests {
         assert_eq!(dice_at(&[], 3), None);
         // A new spell round-trips through its file.
         let mut d = SpellDef::fresh("x");
-        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0 }];
+        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0, until: Default::default() }];
         d.area = Some(Area { shape: Shape::Cone, feet: 30 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));

@@ -6246,6 +6246,7 @@
                             dc: 10,
                             condition: Some(Paralyzed),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),

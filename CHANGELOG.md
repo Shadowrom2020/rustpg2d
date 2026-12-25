@@ -49,6 +49,38 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   still up in the turn after, *Moonbeam* shone eleven rounds. Rounds are now counted on the caster's turns: *Shield* ends
   as the caster's next turn begins, a minute is ten rounds, and what holds *until the end of your next turn* (*Color
   Spray*, *Guiding Bolt*) ends with that turn. Outside fights a minute was 65 seconds.
+- **"Until the start" and "until the end" of a turn** (SRD 5.2.1): what a spell, a class feature or a monster does for one
+  round now ends on the turn its text names.
+  - *Ray of Frost*'s slowness, *Conjure Fey*'s fear and *Sunbeam*'s blindness (for a minute with a save each turn before) end
+    as the caster's next turn begins.
+  - *Stunning Strike* ends as the monk's next turn begins, and *Turn Undead* and *Abjure Foes* last ten of their user's turns;
+    all held a round too long. *Intimidating Presence* frightens for a minute with a save at the end of each of the
+    creature's turns, no longer for one turn, and frightens every foe within 30 feet instead of one.
+  - A **rage** lasts until the end of the next turn, also without an attack in the turn it began in, and an attack in that
+    turn keeps it going, and so do a saving throw it makes a foe roll and a bonus action (*Rage* used again, without spending
+    a use); a turn without any ends it at once, not a round later.
+  - The monsters' poisons, stuns and breaths (44 kinds: a ghoul's claw to the end of its victim's next turn, a wyvern's sting
+    to the start of its own) likewise, also when the monster is dead.
+  - *Ice Storm*'s hail is difficult terrain until the end of the caster's next turn.
+  - For creators: **Until** (*Source start*, *Source end*, *Target start*, *Target end*) on a spell's condition and boon
+    parts, a stat block's save actions and hit effects and the class effects *On hit save* and *Area save*. **Breaking:** a boon of one round on the caster itself now holds through its next turn unless it says *Source
+    start*, as *Shield* does.
+- **Failed saves do all they should, and end when they should** (SRD 5.2.1):
+  - What monsters do without a time ended after a round: a behir's or constrictor snake's coils and a giant spider's web now
+    hold until the target escapes, a harpy's song while she concentrates, an aboleth's domination until a save when hurt
+    succeeds. A chuul's tentacles, a vrock's spores, a gorgon's and a couatl's effects and others have their minute, their
+    repeated saves, their further conditions and their damage a turn.
+  - **Second stages**: *Sleep Breath* incapacitates, then puts to sleep; *Paralyzing Breath* paralyzes; a gorgon's breath and a
+    cockatrice's bite petrify; a homunculus's bite knocks out who fails by 5 or more.
+  - *Turn Undead* also incapacitates and makes the undead walk away; it and *Abjure Foes* end when the target takes damage, and
+    *Abjure Foes* reaches as many foes as the Charisma modifier. *Stunning Strike* slows who makes the save.
+- **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
+- **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of
+  stunned) and *Flesh to Stone* and *Ray of Enfeeblement* on a successful save, *Vicious Mockery*'s disadvantage on the next
+  attack only, *Shocking Grasp*'s ban on opportunity attacks, *Starry Wisp*, *Faerie Fire* and *Shining Smite* against the
+  invisible. For creators: the spell part **On save**, *Hp over* of **Only**, the boons *Speed times*, *Disadvantage*, *No
+  opportunity* and *Outlined*, and **After**, **Escape DC** and **Concentration** on save actions (**After** on attack effects
+  and *Area save* too).
 - **Concentration ends when it should:** the hero passed out from a poison outside a fight, or stunned and well again within
   one event, went on concentrating; casting a ritual didn't end the spell held before.
 - **A quest's marker hangs over its target:** over a character or prop named as a step's target it hung beside it.
@@ -56,7 +88,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   on a free one beside.
 - **Editor:** a definition copied or deleted is a change to save by itself, whatever part of the editor did it.
 - **Texts:** `damage_around` / `damage_area` and their actions hurt hostile characters only, and `walk_to` / *Walk to tile*
-  goes in a straight line, through walls: the manual, the script completion and the forms say so now.
+  and `approach` / *Walk up to character* go in a straight line, through walls: the manual, the script completion and the forms say so now.
 - **Editor scripts:** `windowshot` says that it found no window after five seconds; it waited for ever.
 - **The starter store sells every class's kit:** the *Outfitter* (the example's and the starter library's) now sells
   quivers, books and plain robes, so a ranger or rogue made in the character creator has the quiver, a warlock the

@@ -992,6 +992,8 @@ impl WorldState {
         let rules = crate::srd::conditions::rules(effects);
         let dex = spec.ability == crate::srd::Ability::Dex;
         let mut disadvantage = if save { rules.save_disadvantage || (dex && rules.dex_save_disadvantage) } else { rules.check_disadvantage };
+        // (Heat Metal, Ray of Enfeeblement.)
+        disadvantage |= crate::srd::conditions::check_banes(effects, spec.ability, save);
         // Armor: untrained gives disadvantage on STR and DEX; some armor on Stealth.
         let str_dex = dex || spec.ability == crate::srd::Ability::Str;
         disadvantage |= hero && ((self.person.training.armor_untrained && str_dex) || (!save && self.person.training.stealth_disadvantage && spec.proficiency == "stealth"));

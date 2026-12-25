@@ -40,8 +40,8 @@ impl Game {
         self.fight.as_mut().and_then(|c| c.fighter_mut(who)).map(|f| &mut f.mon)
     }
 
-    /// The spell a save action is made as: its area or target, the save, the damage, the
-    /// condition (the DC comes from `action_dc` while it resolves).
+    /// The spell a save action is made as: its area or target, the save, the damage (the DC comes from `action_dc` while it
+    /// resolves, the condition and what follows from `action`: `lay_effect`).
     fn action_spell(a: &StatAction) -> SpellDef {
         let mut d = SpellDef::fresh(&format!("action:{}", a.name));
         d.name = a.name.clone();
@@ -54,14 +54,13 @@ impl Game {
             Some(_) if a.around => SpellRange::Caster,
             _ => SpellRange::Feet(a.range_ft.max(5)),
         };
-        d.duration_rounds = a.rounds;
+        // (A concentration without an end of its own, a harpy's song: an hour of it.)
+        d.concentration = a.concentration;
+        d.duration_rounds = if a.concentration && a.rounds == 0 { 600 } else { a.rounds };
         d.duration = String::new();
         d.parts = vec![SpellPart::Save { ability: a.save, half: a.half }];
         if !a.dice.is_empty() {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
-        }
-        if let Some(c) = a.condition {
-            d.parts.push(SpellPart::Condition { condition: c, on_fail: true, rounds: 0 });
         }
         d
     }
@@ -110,8 +109,10 @@ impl Game {
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
         self.resolving.action_dc = Some(a.dc);
+        self.resolving.action = Some(a.clone());
         self.resolve_spell(who, &d, 0, &targets, Some(point));
         self.resolving.action_dc = None;
+        self.resolving.action = None;
         if let Some(m) = self.mon_mut(who) {
             if a.recharge > 0 {
                 m.spent.push(a.name.clone());

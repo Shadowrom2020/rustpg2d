@@ -40,6 +40,7 @@ impl Game {
     pub(super) fn throw_net(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
         use crate::srd::conditions::{self, Condition, ConditionSpec};
         let dc = 8 + self.who_mod(who, crate::srd::Ability::Dex) + self.who_prof(who);
+        self.forces_save(who, target);
         let caught = self.who_size(target) < crate::srd::Size::Huge && !self.who_check(target, "dex", dc, true).is_some_and(|r| r.success == Some(true));
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {

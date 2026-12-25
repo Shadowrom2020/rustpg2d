@@ -284,7 +284,7 @@
                 id: "rage",
                 name: "Rage",
                 level: 1,
-                text: "As a Bonus Action you enter a Rage while not wearing Heavy armor: Resistance to Bludgeoning, Piercing and Slashing damage, your Rage Damage bonus on Strength attacks, Advantage on Strength checks and saving throws, and no spellcasting or concentration. It lasts until the end of your next turn and goes on while you attack an enemy each turn, up to 10 minutes. Uses by the Barbarian table: one back after a Short Rest, all after a Long Rest.",
+                text: "As a Bonus Action you enter a Rage while not wearing Heavy armor: Resistance to Bludgeoning, Piercing and Slashing damage, your Rage Damage bonus on Strength attacks, Advantage on Strength checks and saving throws, and no spellcasting or concentration. It lasts until the end of your next turn and goes on for another round each turn you attack an enemy, make an enemy roll a saving throw or take a Bonus Action to extend it (Rage again, no use spent), up to 10 minutes. Uses by the Barbarian table: one back after a Short Rest, all after a Long Rest.",
                 effects: [
                     Resource(
                         id: "rage",
@@ -439,7 +439,7 @@
                 id: "persistent-rage",
                 name: "Persistent Rage",
                 level: 15,
-                text: "When you roll Initiative, you can regain all expended uses of Rage (once per Long Rest; text). Your Rage lasts 10 minutes without your attacking to keep it going.",
+                text: "When you roll Initiative, you can regain all expended uses of Rage (once per Long Rest; text). Your Rage lasts 10 minutes without your doing anything to keep it going.",
                 effects: [
                     PersistentRage,
                 ],
@@ -530,7 +530,7 @@
                 id: "intimidating-presence",
                 name: "Intimidating Presence",
                 level: 14,
-                text: "As a Bonus Action, a creature of your choice within 30 feet makes a Wisdom saving throw (DC 8 + Strength modifier + Proficiency Bonus) or has the Frightened condition. Once per Long Rest, or by spending a use of Rage. (In the game: one creature, for its next turn.)",
+                text: "As a Bonus Action, each creature of your choice within 30 feet makes a Wisdom saving throw (DC 8 + Strength modifier + Proficiency Bonus) or has the Frightened condition for 1 minute; it repeats the save at the end of each of its turns, ending the effect on a success. Once per Long Rest, or by spending a use of Rage. (In the game: every foe in range.)",
                 effects: [
                     Resource(
                         id: "intimidating-presence",
@@ -548,8 +548,11 @@
                             save: Wis,
                             ability: Str,
                             condition: Frightened,
-                            rounds: 1,
-                            single: true,
+                            rounds: 10,
+                            after: (
+                                repeat: true,
+                            ),
+                            single: false,
                             destroy: false,
                         ),
                     ),
@@ -1768,7 +1771,7 @@
                 id: "cleric-channel-divinity",
                 name: "Channel Divinity",
                 level: 2,
-                text: "You channel divine energy: two uses (three from level 6, four from level 18), one back after a Short Rest, all after a Long Rest. Divine Spark: a creature within 30 feet regains 1d8 + Wisdom modifier Hit Points, or makes a Constitution save against 1d8 + Wisdom modifier Radiant damage (half on a success); more dice at levels 7, 13 and 18. Turn Undead: Undead within 30 feet make a Wisdom save or are Frightened for 1 minute.",
+                text: "You channel divine energy: two uses (three from level 6, four from level 18), one back after a Short Rest, all after a Long Rest. Divine Spark: a creature within 30 feet regains 1d8 + Wisdom modifier Hit Points, or makes a Constitution save against 1d8 + Wisdom modifier Radiant damage (half on a success); more dice at levels 7, 13 and 18. Turn Undead: Undead within 30 feet make a Wisdom save or are Frightened and Incapacitated for 1 minute and move as far from you as they can on their turns; it ends early on one that takes any damage, or when you are Incapacitated or die.",
                 effects: [
                     Resource(
                         id: "channel-divinity",
@@ -1824,6 +1827,14 @@
                             ability: Wis,
                             condition: Frightened,
                             rounds: 10,
+                            after: (
+                                also: [
+                                    Incapacitated,
+                                ],
+                                buff: Some(Compelled()),
+                                hurt_ends: true,
+                                lasts_while: Able,
+                            ),
                             types: [
                                 "undead",
                             ],
@@ -3896,7 +3907,7 @@
                 id: "stunning-strike",
                 name: "Stunning Strike",
                 level: 5,
-                text: "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike, you can spend 1 Focus Point: it makes a Constitution saving throw or has the Stunned condition until the start of your next turn.",
+                text: "Once per turn when you hit a creature with a Monk weapon or an Unarmed Strike, you can spend 1 Focus Point: it makes a Constitution saving throw or has the Stunned condition until the start of your next turn. On a success its Speed is halved and the next attack roll against it has Advantage until then.",
                 effects: [
                     OnHitSave(
                         resource: "focus",
@@ -3904,8 +3915,17 @@
                         ability: Wis,
                         condition: Stunned,
                         rounds: 1,
+                        until: SourceStart,
                         melee: true,
                         flurry: false,
+                        saved: [
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                            Exposed(
+                                once: true,
+                            ),
+                        ],
                     ),
                 ],
             ),
@@ -4686,7 +4706,7 @@
                 id: "abjure-foes",
                 name: "Abjure Foes",
                 level: 9,
-                text: "As a Magic action you expend a use of Channel Divinity: a creature within 60 feet makes a Wisdom saving throw or has the Frightened condition for 1 minute. (The document lets you choose as many creatures as your Charisma modifier.)",
+                text: "As a Magic action you expend a use of Channel Divinity: as many creatures within 60 feet as your Charisma modifier (at least one) make a Wisdom saving throw or have the Frightened condition for 1 minute or until they take any damage. (In the game: the nearest foes; a target may still move and act on its turns.)",
                 effects: [
                     Act(
                         id: "abjure-foes",
@@ -4699,7 +4719,11 @@
                             ability: Cha,
                             condition: Frightened,
                             rounds: 10,
-                            single: true,
+                            after: (
+                                hurt_ends: true,
+                            ),
+                            up_to: Some(Cha),
+                            single: false,
                             destroy: false,
                         ),
                     ),

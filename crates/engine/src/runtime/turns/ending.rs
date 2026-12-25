@@ -95,7 +95,7 @@ impl Game {
         let held: Vec<String> = self.concentrating().into_iter().filter_map(|w| self.concentration_of(w)).collect();
         for f in &c.order {
             if let Some(list) = self.who_conditions_mut(f.who) {
-                list.retain(|a| a.remaining.is_none_or(|t| t > super::casting::THROUGH_NEXT_TURN) || held.contains(&a.source));
+                list.retain(|a| a.remaining.is_none_or(|t| t > conditions::THROUGH_NEXT_TURN) || held.contains(&a.source));
             }
             // (A knocked-out foe stays unconscious where it lies.)
             if self.who_index(f.who).is_some_and(|i| self.loaded.entities[i].lying.knocked_out) {
@@ -106,6 +106,9 @@ impl Game {
                 conditions::remove(list, Condition::Prone);
                 // (A spell's restraint, a web, keeps its own time.)
                 list.retain(|a| !(a.condition == Some(Condition::Grappled) || (a.condition == Some(Condition::Restrained) && a.remaining.is_none() && a.source.is_empty())));
+                // (What a monster's action gave until a save, an escape or its end, without a time: there are no more turns for them, nor
+                // for a save still to be repeated. Stone stays stone.)
+                list.retain(|a| (a.remaining.is_some() && a.repeat.is_none()) || !a.source.starts_with(conditions::ACTION) || a.condition == Some(Condition::Petrified));
             }
         }
         Some(c)

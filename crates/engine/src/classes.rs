@@ -348,10 +348,18 @@ pub enum FeatureEffect {
         ability: Ability,
         condition: Condition,
         rounds: u32,
+        /// One round: whether it ends as the next turn of the one who did it begins ("until the start of your next turn"),
+        /// when that turn is over, or on the target's own next turn.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
         #[serde(default)]
         melee: bool,
         #[serde(default)]
         flurry: bool,
+        /// What a target that made the save gets instead, for one round (Stunning Strike: half its speed, and the next attack
+        /// against it has advantage).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        saved: Vec<crate::srd::conditions::Buff>,
     },
     /// Bringing a foe to 0 HP gives temporary hit points: `ability`'s modifier + `per_level` × the
     /// level (Dark One's Blessing).
@@ -587,16 +595,27 @@ pub enum ActEffect {
     /// An ally within `feet` gets a die (the class number `number`: its sides) to add to its next
     /// attack roll or saving throw that would fail (Bardic Inspiration).
     GiveDie { feet: u32, number: String },
-    /// Creatures within `feet` (of the `types` when listed; `single`: one foe) save `save`
-    /// against 8 + proficiency + `ability`'s modifier or get `condition` for `rounds`; `destroy`:
-    /// undead up to Destroy Undead's challenge rating are destroyed instead (Turn Undead,
-    /// Turn the Unholy, Intimidating Presence).
+    /// The foes within `feet` (of the `types` when listed; `single`: one of them, chosen) save `save`
+    /// against 8 + proficiency + `ability`'s modifier or get `condition` for `rounds` (0 = until it
+    /// ends); `destroy`: undead up to Destroy Undead's challenge rating are destroyed instead (Turn
+    /// Undead, Turn the Unholy, Intimidating Presence).
     AreaSave {
         feet: u32,
         save: Ability,
         ability: Ability,
         condition: Condition,
         rounds: u32,
+        /// One round: whether it ends as the next turn of the one who did it begins ("until the start of your next turn"),
+        /// when that turn is over, or on the target's own next turn.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
+        /// What more the failed save does: the save repeated each turn (Intimidating Presence), what ends it (Turn Undead:
+        /// damage, or the cleric can't act any more), other conditions.
+        #[serde(default, skip_serializing_if = "crate::srd::Aftermath::is_none")]
+        after: Box<crate::srd::Aftermath>,
+        /// At most as many foes as this ability's modifier, at least one: the nearest (Abjure Foes: Charisma). None: all.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        up_to: Option<Ability>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         types: Vec<String>,
         #[serde(default)]

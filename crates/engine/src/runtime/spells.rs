@@ -26,6 +26,8 @@ pub(super) struct Resolving {
     pub(super) smite_rest: bool,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
     pub(super) action_dc: Option<i32>,
+    /// And the action itself, whose condition its targets get (`turns/features.rs` `lay_effect`).
+    pub(super) action: Option<crate::srd::StatAction>,
     /// The condition a saving throw being rolled is against (Brave, Fey Ancestry) and whether it
     /// is against magic (Gnome Cunning).
     pub(super) save_against: Option<crate::srd::Condition>,
@@ -1152,7 +1154,7 @@ impl Game {
     }
 
     /// A boon or bane in a few words ("+1d4 to attack rolls", "AC 16").
-    fn buff_summary(buff: &crate::srd::conditions::Buff) -> String {
+    pub(super) fn buff_summary(buff: &crate::srd::conditions::Buff) -> String {
         use crate::srd::conditions::Buff as B;
         // (Dice in the player's letters: "+1W4" in German.)
         let text = match buff {
@@ -1203,6 +1205,13 @@ impl Game {
                 }
             }
             B::Guarded => crate::lang::tr_ui("Attackers have disadvantage").into_owned(),
+            B::SpeedTimes { times } => format!("{} {}", crate::lang::tr_ui("Speed"), if *times <= 0.0 { "0".to_string() } else { format!("x{times}") }),
+            B::Disadvantage { saves, attacks, checks, once, ability } => {
+                let what: Vec<String> = [(*saves, "Disadvantage on saves"), (*attacks, "Disadvantage on attacks"), (*checks, "Disadvantage on checks"), (*once && !*attacks, "Disadvantage on the next attack")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned()).collect();
+                format!("{}{}", what.join(", "), ability.map_or(String::new(), |a| format!(" ({})", a.shown())))
+            }
+            B::NoOpportunity => crate::lang::tr_ui("No opportunity attacks").into_owned(),
+            B::Outlined => crate::lang::tr_ui("Glows: can't be invisible").into_owned(),
             B::Levitated { fall } if fall.is_empty() => crate::lang::tr_ui("Hangs in the air, out of melee reach").into_owned(),
             B::Levitated { fall } => format!("{}, {fall} {}", crate::lang::tr_ui("Hangs in the air, out of melee reach"), crate::lang::tr_ui("when it falls")),
         };
@@ -1297,13 +1306,17 @@ impl Game {
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
                 P::Push { feet, toward } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet(*feet as f32))),
                 P::Kill { hp } => out.push(format!("{} {hp} {}", crate::lang::tr_ui("Kills at"), crate::lang::tr_ui("HP"))),
-                P::Only { types, not, hp_at_most } => {
+                P::OnSave => out.push(crate::lang::tr_ui("On a successful save").into_owned()),
+                P::Only { types, not, hp_at_most, hp_over } => {
                     let mut what: Vec<String> = Vec::new();
                     if !types.is_empty() {
                         what.push(format!("{}{}", if *not { format!("{} ", crate::lang::tr_ui("not")) } else { String::new() }, types.join(", ")));
                     }
                     if *hp_at_most > 0 {
                         what.push(format!("{} {hp_at_most} {}", crate::lang::tr_ui("at most"), crate::lang::tr_ui("HP")));
+                    }
+                    if *hp_over > 0 {
+                        what.push(format!("{} {hp_over} {}", crate::lang::tr_ui("more than"), crate::lang::tr_ui("HP")));
                     }
                     out.push(format!("{}: {}", crate::lang::tr_ui("Only"), what.join(", ")));
                 }

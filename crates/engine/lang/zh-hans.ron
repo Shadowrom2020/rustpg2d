@@ -1584,6 +1584,17 @@
         "badge:RET": "反击",
         "badge:SPL": "持续",
         "badge:LEV": "空中",
+        "Disadvantage on saves": "豁免具有劣势",
+        "Disadvantage on attacks": "攻击具有劣势",
+        "Disadvantage on checks": "检定具有劣势",
+        "Disadvantage on the next attack": "下次攻击具有劣势",
+        "No opportunity attacks": "不能借机攻击",
+        "Glows: can't be invisible": "发光：无法隐形",
+        "On a successful save": "豁免成功时",
+        "more than": "超过",
+        "badge:DIS": "劣势",
+        "badge:-OA": "-借",
+        "badge:GLO": "发光",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`; metric in the Latin
         // abbreviations, which the built-in fonts have.)
         "unit:m": "m",

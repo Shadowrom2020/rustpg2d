@@ -97,11 +97,20 @@ impl Game {
             self.end_area(k);
         }
         let decor = self.place_area_object(&effect.prop, &tiles);
+        // (An instantaneous spell's: until the end of the caster's next turn, Ice Storm's hail; `areas_turn_over`.)
+        let left = if d.duration_rounds == 0 { crate::srd::conditions::THROUGH_NEXT_TURN } else { seconds };
         let from = self.who_tile(caster);
         let dir = ((at.0 - from.0).signum(), (at.1 - from.1).signum());
         let dir = if dir == (0, 0) { (1, 0) } else { dir };
         let only = d.only_for().map(|(t, n)| (t.to_vec(), n));
-        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left: seconds, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir });
+        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir });
+    }
+
+    /// `who`'s turn in a fight is over: its areas that lasted through that turn (less than a round left) are gone.
+    pub(super) fn areas_turn_over(&mut self, who: Who) {
+        while let Some(k) = self.areas.iter().position(|a| a.caster == who && a.left < crate::srd::conditions::ROUND - 1e-3) {
+            self.end_area(k);
+        }
     }
 
     /// Makes `tiles` stop walking and sight (a wall), walking alone (a cage), or nothing (a passable wall, any

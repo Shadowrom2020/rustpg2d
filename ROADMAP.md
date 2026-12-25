@@ -479,6 +479,12 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   they are (the maintainer, 2026-12-24): the shaders repeat `VertexOutput`; `StructureDef::capture` and `place` stay in the
   engine. Also noted (the grouping is a proposal):
 
+  *Decided by the maintainer and built (2026-12-26):* `pass_time(hours)`, the music in a save, no proficiencies every hero of the
+  example has, the creator's taken picks grey and its unspent points said, Polymorph's beast chosen by the caster, the wizard's gold
+  by the SRD, nothing given twice by class and background, picking pockets (Fast Hands, `runtime/pickpocket.rs`), the AI's thieves' tools,
+  the tests of every action, function and field in CI. *Left open for picking pockets:* witnesses who see it, what the watch does
+  about it in the example, and shops' goods.
+
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
   kit's build system was done in this release (2026-12-24: a report at a build's end, `--jobs`, a failing worker ends the

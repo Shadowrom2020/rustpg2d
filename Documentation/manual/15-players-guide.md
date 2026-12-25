@@ -388,7 +388,8 @@ You can't save during a fight; the game autosaves when it is over.
 shows under your HP bar. You walk at half speed and quietly and roll Stealth once: enemies in sight
 of you (less far in the dark: at night, in dark places, away from torches and lamps; your own
 lantern or light spell gives you away) notice you only when their passive Perception reaches your
-roll. One you bump into notices you anyway. Attack while sneaking: enemies whose passive Perception
+roll. One you bump into notices you anyway. E beside someone who means no harm asks whether you talk to them or pick their
+  pocket ([Picking pockets](09-gameplay.md#picking-pockets)). Attack while sneaking: enemies whose passive Perception
 is below your party's Stealth are **surprised** and roll their initiative with disadvantage, and if none noticed you,
 your first attack has advantage. A shot or a combat spell from where enemies haven't noticed you
 (far away, in the dark, around a corner) surprises them too. Starting a fight by an attack, a shot

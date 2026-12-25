@@ -577,6 +577,7 @@ fn shrine_blessing() {
 | `sleep(hours)` | The player sleeps (camping, an inn keeper's "Rest"): the screen fades, the clock moves on, HP and spell slots are restored, timed effects end, then *Woke up* triggers run. Refused with enemies nearby. *(queued, blocks)* |
 | `is_sitting()` / `is_sleeping()` | Whether the player sits on furniture / lies in a bed (or the night is passing). |
 | `lockpick(dc, var)` | Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable, e.g. `lockpick(15, "vault"); then_call("vault_result");`. Until 0.27 the lockpicking game. *(queued)* |
+| `pick_pocket(name)` | The one who acts tries the pocket of that character: a DEX (Sleight of Hand) check against its passive Perception ([Picking pockets](09-gameplay.md#picking-pockets)). Unnoticed they get all its coins, else one of the first thing it carries. Its *Pocket picked* or *Pocket: caught* triggers say how it went *(queued)* *(since 0.45)*. |
 | `unlock_achievement(id)` | Unlocks an achievement (*Story › Achievements*) for the player: a toast, kept across save games. *(queued)* |
 | `achievement_unlocked(id)` | Whether the player has unlocked an achievement (in any game). |
 | `open_crafting(station)` | Opens the crafting window with the recipes of a station (*Items › Recipes*), e.g. `open_crafting("alchemy")` on an alchemy table's trigger. *(queued)* |
@@ -1034,7 +1035,8 @@ one name space with the project's.
 | `hour()` | Time of day in hours, `0` to `24` (`13.5` = half past one in the afternoon). |
 | `is_night()` | Whether it is night (dark on outdoor maps). |
 | `is_sneaking()` | Whether the player is sneaking (the sneak key: Left Ctrl or V). |
-| `set_hour(hour)` | Sets the time of day, e.g. `set_hour(22)`. *(queued)* |
+| `set_hour(hour)` | Sets the time of day, e.g. `set_hour(22)`. No time goes by: nothing runs down. *(queued)* |
+| `pass_time(hours)` | Lets hours of the world's time go by at once, e.g. `pass_time(3)` or `pass_time(0.5)`, past midnight too: the clock moves on, crops grow, and conditions, spells, shapes and [everything else that lasts](09-gameplay.md#time-of-day) run down, as on a journey. Nobody rests. *(queued)* *since 0.45* |
 | `day()` | The in-game day: `0` on the first day; midnight and sleeping move it on. For things that happen once a day (see the recipe *A stall that sells what was made*). |
 
 ### Weather

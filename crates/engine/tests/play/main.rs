@@ -33,6 +33,7 @@ mod corpses;
 mod counters;
 mod cover;
 mod creator;
+mod creator_casters;
 mod curtains;
 mod cutscene_pointer;
 mod cutscene_wait;

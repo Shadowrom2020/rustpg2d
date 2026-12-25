@@ -66,13 +66,35 @@ fn strings(v: &[&str]) -> Vec<String> {
 
 // ---- scores
 
+/// The SRD 5.2.1's table *Standard Array by Class*, written out here (STR DEX CON INT WIS CHA), so the example's classes are
+/// checked against the rules and not against themselves.
+const STANDARD_ARRAY_BY_CLASS: [(&str, [i32; 6]); 12] = [
+    ("barbarian", [15, 13, 14, 10, 12, 8]),
+    ("bard", [8, 14, 12, 13, 10, 15]),
+    ("cleric", [14, 8, 13, 10, 15, 12]),
+    ("druid", [8, 12, 14, 13, 15, 10]),
+    ("fighter", [15, 14, 13, 8, 10, 12]),
+    ("monk", [12, 15, 13, 10, 14, 8]),
+    ("paladin", [15, 10, 13, 8, 12, 14]),
+    ("ranger", [12, 15, 13, 8, 14, 10]),
+    ("rogue", [12, 15, 13, 14, 10, 8]),
+    ("sorcerer", [10, 13, 14, 8, 12, 15]),
+    ("warlock", [8, 14, 13, 12, 10, 15]),
+    ("wizard", [8, 12, 13, 15, 14, 10]),
+];
+
+/// The SRD's array of a class.
+fn srd_array(class: &str) -> Abilities {
+    Abilities(STANDARD_ARRAY_BY_CLASS.iter().find(|(id, _)| *id == class).unwrap_or_else(|| panic!("no class {class} in the SRD's table")).1)
+}
+
 #[test]
 fn the_scores_start_placed_by_the_class() {
     let p = example();
-    let class = |id: &str| p.db.class(id).unwrap_or_else(|| panic!("no class {id}"));
-    // STR DEX CON INT WIS CHA: 15 on the first ability of the class's order, 8 on its last.
-    assert_eq!(Game::method_start(AbilityMethod::Standard, Some(class("fighter"))), Abilities([15, 13, 14, 8, 12, 10]));
-    assert_eq!(Game::method_start(AbilityMethod::Standard, Some(class("wizard"))), Abilities([8, 13, 14, 15, 12, 10]));
+    for (id, _) in STANDARD_ARRAY_BY_CLASS {
+        let cl = p.db.class(id).unwrap_or_else(|| panic!("no class {id}"));
+        assert_eq!(Game::method_start(AbilityMethod::Standard, Some(cl)), srd_array(id), "{id}: the SRD's array (STR DEX CON INT WIS CHA)");
+    }
     assert_eq!(Game::method_start(AbilityMethod::Standard, None), Abilities([15, 14, 13, 12, 10, 8]), "without a class: the usual order");
     crate::srd::dice::seed(3);
     for cl in &p.db.classes {
@@ -99,18 +121,19 @@ fn point_buy_keeps_its_27_points_and_the_array_its_values() {
     let _in = g.put_in_place();
     let spent = |g: &Game| abilities::point_buy_spent(&c(g).base);
     step_until(&mut g, Row::Method, |g| g.creator_method(c(g)) == Some(AbilityMethod::PointBuy));
-    let start = Abilities([15, 13, 14, 8, 12, 10]);
+    let start = Abilities([15, 14, 13, 8, 10, 12]);
+    assert_eq!(start, srd_array("fighter"));
     assert_eq!((c(&g).base, spent(&g)), (start, Some(27)), "the array costs the whole budget");
-    g.change_score(Dex as usize, 1);
-    assert_eq!(c(&g).base, start, "no point left for DEX 14");
+    g.change_score(Con as usize, 1);
+    assert_eq!(c(&g).base, start, "no point left for CON 14");
     g.change_score(Str as usize, 1);
     g.change_score(Int as usize, -1);
     assert_eq!(c(&g).base, start, "nothing above 15 or below 8");
-    // STR 15 -> 14 gives 2 points back (9 - 7), DEX 13 -> 14 costs 2 (7 - 5).
+    // STR 15 -> 14 gives 2 points back (9 - 7), CON 13 -> 14 costs 2 (7 - 5).
     g.change_score(Str as usize, -1);
     assert_eq!(spent(&g), Some(25));
-    g.change_score(Dex as usize, 1);
-    assert_eq!((c(&g).base, spent(&g)), (Abilities([14, 14, 14, 8, 12, 10]), Some(27)));
+    g.change_score(Con as usize, 1);
+    assert_eq!((c(&g).base, spent(&g)), (Abilities([14, 14, 14, 8, 10, 12]), Some(27)));
 
     // The array and the rolls only change places.
     step_until(&mut g, Row::Method, |g| g.creator_method(c(g)) == Some(AbilityMethod::Standard));
@@ -125,7 +148,7 @@ fn point_buy_keeps_its_27_points_and_the_array_its_values() {
     set(&mut g, |c| c.page = Page::Class);
     choose_class(&mut g, "wizard");
     g.creator_forward();
-    assert_eq!((c(&g).page, c(&g).base), (Page::Background, Abilities([8, 13, 14, 15, 12, 10])));
+    assert_eq!((c(&g).page, c(&g).base), (Page::Background, srd_array("wizard")));
 }
 
 #[test]
@@ -393,7 +416,7 @@ fn the_finished_character_is_what_the_steps_chose() {
     choose_background(&mut g, "soldier");
     step_until(&mut g, Row::BgIncrease, |g| g.creator_points(c(g)) == [Con, Con, Str]);
     g.change_row(Row::BgGold, 1);
-    g.change_row(Row::Ability(Cha as usize), 1);
+    g.change_row(Row::Ability(Wis as usize), 1);
     let choice = |g: &Game, id: &str| g.creator_choices(c(g)).get(id).cloned().unwrap_or_default();
     step_until(&mut g, Row::Choice(0, 0), |g| choice(g, "human-size") == ["Small"]);
     step_until(&mut g, Row::Choice(1, 0), |g| choice(g, "skillful") == ["arcana"]);
@@ -426,8 +449,8 @@ fn the_finished_character_is_what_the_steps_chose() {
     let (p, h) = (&g.world.person, &g.world.hero);
     assert_eq!((p.name.as_str(), p.race.as_str(), p.sex, p.background.as_str()), ("Ysolde", "human", Sex::Female, "soldier"));
     assert_eq!((p.alignment, p.god.as_str()), (crate::alignment::Alignment::ChaoticGood, god.as_str()));
-    // STR 15 + 1, DEX 13, CON 14 + 2, INT 8, WIS 10, CHA 12.
-    assert_eq!(p.abilities, Abilities([16, 13, 16, 8, 10, 12]));
+    // STR 15 + 1, DEX 14, CON 13 + 2, INT 8, WIS 12, CHA 10.
+    assert_eq!(p.abilities, Abilities([16, 14, 15, 8, 12, 10]));
     assert_eq!(p.languages.iter().map(String::as_str).collect::<Vec<_>>(), ["common", "elvish", "orc"]);
     for s in ["athletics", "intimidation", "dice-set", "arcana", "insight", "animal-handling", "save:str", "save:con", "all-armor", "martial-weapons"] {
         assert!(g.world.is_proficient(s), "{s}: {:?}", p.proficiencies);
@@ -440,7 +463,7 @@ fn the_finished_character_is_what_the_steps_chose() {
     assert_eq!(p.appearance.as_ref(), Some(&look));
     let class = h.class.as_ref().expect("a class");
     assert_eq!((class.class.as_str(), g.world.player_level()), ("fighter", 1));
-    assert_eq!(h.hp, Some(13), "a fighter's 10 and CON +3");
+    assert_eq!(h.hp, Some(12), "a fighter's 10 and CON +2");
     // The armor and the sword are worn, the rest is in the bag, the gold of both in the purse.
     use crate::defs::EquipSlot;
     assert_eq!((h.equipment.item(EquipSlot::Body), h.equipment.item(EquipSlot::Weapon)), (Some("chainmail"), Some("greatsword")));
@@ -452,7 +475,7 @@ fn the_finished_character_is_what_the_steps_chose() {
     let made = g.creator_member_def(&as_member);
     let (d, stats) = (&made.member.def, made.member.def.stats.as_ref().expect("a stat block"));
     assert_eq!((d.name.as_str(), d.race.as_str(), d.sex, d.level), ("Ysolde", "human", Some(Sex::Female), 1));
-    assert_eq!((stats.abilities, stats.hp, stats.alignment), (p.abilities, 13, p.alignment));
+    assert_eq!((stats.abilities, stats.hp, stats.alignment), (p.abilities, 12, p.alignment));
     assert_eq!((made.member.background.as_str(), made.member.god.as_str(), made.gold), ("soldier", god.as_str(), g.world.money_cp()));
     assert_eq!(stats.languages, "common, elvish, orc");
     for s in ["athletics", "intimidation", "dice-set", "arcana", "insight", "animal-handling"] {

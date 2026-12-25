@@ -500,6 +500,18 @@ fn give_gift() {
     }
 }
 
+// A character definition's 'Pocket: caught' trigger: who feels a hand in their pocket likes the player less, as much as a
+// gift they love is worth, not under 0. Who looks on doesn't count; somebody outside friend_tastes() only says the
+// game's own line.
+fn pocket_caught() {
+    let name = self_name();
+    if !(name in friend_tastes()) { return; }
+    // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
+    let left = get_var("friend_" + name) - 15;
+    set_var("friend_" + name, if left < 0 { 0 } else { left });
+    say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");
+}
+
 // "A Home in Emberbrook": Halvar's old stone house becomes the player's home (furniture can be
 // placed there from now on).
 fn own_stone_house() {

@@ -2263,14 +2263,17 @@ In the example, the **Locked Chest** by the river near the farm (DC 12) holds co
 *Since 0.45.* E beside someone while **sneaking** (Left Ctrl or V) asks: *Talk*, *Pick the pocket* or *Leave it*. The one who
 acts, the hero or the party member walked, makes a DEX (Sleight of Hand) check against the other's **passive Perception** (5
 less while it lies asleep). Unnoticed, the thief gets all the **coins** the character carries, else **one of the first
-thing**; what it wears or holds can't be taken, nor what it sells or would drop only as loot. Caught, nothing is taken, and
-the character is on guard against another try until the map is left. It can be tried on every character outside the party that
+thing**; what it wears or holds can't be taken, nor what it sells or would drop only as loot. Caught, nothing is taken: the
+character says so in a line over its head and is on guard against another try until the map is left. It can be tried on every character outside the party that
 is no foe (a beast, an ooze or a plant only when it carries something). In a fight a Thief's *Fast Hands* does it to a foe with the
 Bonus Action.
 
-By itself the game does nothing more: whether the watch comes is the project's. A character's (or its definition's) events
-**Pocket picked** and **Pocket: caught** run then, with the thief as the one who set them off: a line, *Change standing*, *Start
-fight*, a flag for the purse missed later. The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
+By itself the game does nothing more: no standing with a faction falls, who looks on doesn't count (a beast that carries
+something has no words either), and whether the watch comes is the project's. A character's (or its definition's) events
+**Pocket picked** and **Pocket: caught** run then, with the thief as the one who set them off: a line (a *Bark* there takes the
+place of the game's own), *Change standing*, *Start fight*, a flag for the purse missed later.
+The starter library's villagers (and the example's) come with such an event: the one who catches the hand
+[likes the player less](#friendship-and-gifts), 15 points of friendship. The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
 an event or a script, a dialog's choice for one, whether anybody sneaks or not.
 
 ### The lock menu (since 0.42)
@@ -2770,14 +2773,17 @@ The starter library's villagers (and the example's) come with friendship as cont
 - **Gifts**: use an item on them (the action bar's *Use* or the inventory while facing them): a gift they
   love +15, like +8, anything else +3, a gift they dislike -8, each with a reply and an emotion.
   One gift a day: a second one is handed back.
+- **A hand in their pocket** (since 0.45): who catches it ([Picking pockets](#picking-pockets)) likes the player less, -15 and
+  never under 0, and says so. Only the one whose pocket it was: who looks on doesn't count. A pocket picked unnoticed costs nothing.
 - **Five hearts**: they give the player something once ("You're a true friend...").
 - **Friends' prices** (the example only): merchants who count the player a friend sell 10 %
   cheaper and pay 10 % more, through the `buy` and `sell` [script hooks](08-scripting.md#script-hooks).
 
 What each villager loves, likes, dislikes and gives back is one list in the script function
 `friend_tastes()` (by their names on the map); the villager definitions' *Interact* and *Use item*
-triggers run `friend_chat()` and `give_gift()`. Characters not in the list take no gifts (their
-*Use item* trigger's condition, `friend_takes_gifts()`, says no, so the item isn't used up). The
+triggers run `friend_chat()` and `give_gift()`, their *Pocket: caught* trigger `pocket_caught()`. Characters not in the list take no gifts (their
+*Use item* trigger's condition, `friend_takes_gifts()`, says no, so the item isn't used up), and one of them who catches a hand
+only says the game's own line. The
 scripts use `used_item()`, `self_name()` and `is_consumable(item)`
 ([Scripting](08-scripting.md)).
 

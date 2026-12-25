@@ -47,7 +47,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   too: everything that lasts runs down, where `set_hour` only turns the clock. The journeys by signpost of the example and the
   starter library use it.
 - **Picking pockets:** E beside someone while sneaking asks whether to talk or to pick the pocket: Sleight of Hand against the
-  other's passive Perception, for its coins or one thing it carries. A Thief's *Fast Hands* does it in a fight with the bonus action. For
+  other's passive Perception, for its coins or one thing it carries. One who catches the hand says so and is on guard; a
+  villager of the starter library or the example likes the player less for it (15 points of friendship, the script function
+  `pocket_caught()`), witnesses don't count. A Thief's *Fast Hands* does it in a fight with the bonus action. For
   creators: the events **Pocket picked** and **Pocket: caught** of a character, the action **Pick a pocket**, `pick_pocket(name)` and
   the class action *Pick pocket*.
 - **The AI's rogues use thieves' tools:** a party member with Fast Hands disarms a found trap in reach, or picks the lock of the door

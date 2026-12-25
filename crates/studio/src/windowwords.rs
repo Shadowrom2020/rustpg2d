@@ -4,6 +4,25 @@
 
 use super::*;
 
+/// How long `windowshot` gives ImageMagick's `import` for its picture.
+const IMPORT_TIME: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// What `cmd` says when it is done, None when it isn't within `limit` (it is stopped then).
+fn output_within(cmd: &mut std::process::Command, limit: std::time::Duration) -> std::io::Result<Option<std::process::Output>> {
+    use std::process::Stdio;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?;
+    let end = std::time::Instant::now() + limit;
+    while child.try_wait()?.is_none() {
+        if std::time::Instant::now() >= end {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    child.wait_with_output().map(Some)
+}
+
 /// The words of a line by number, "" for one that isn't there (0 = the script word itself).
 fn args<'a>(cmd: &'a [String]) -> impl Fn(usize) -> &'a str + 'a {
     |i| cmd.get(i).map(String::as_str).unwrap_or("")
@@ -814,10 +833,31 @@ impl Studio {
     fn window_shot(&mut self, k: &str, path: &str) -> String {
         let Some(w) = k.parse::<u64>().ok().and_then(|k| self.shell.windows.by_id(k)) else { return format!("failed: there is no window {k}: {}", self.shell.windows.status()) };
         let title = format!("{} - R(ust)PG Studio", w.front().map_or_else(|| "Window".to_string(), |t| t.title(&self.shell.ws)));
-        match std::process::Command::new("import").args(["-window", &title, path]).output() {
-            Ok(out) if out.status.success() => path.to_string(),
-            Ok(out) => format!("failed: import: {}", String::from_utf8_lossy(&out.stderr).trim()),
+        // (`import` waits for a click when the X server knows no window of that name, one not on the screen yet or titled
+        // anew this frame, and this thread, which would draw that window, waits for it.)
+        match output_within(std::process::Command::new("import").args(["-window", &title, path]), IMPORT_TIME) {
+            Ok(Some(out)) if out.status.success() => path.to_string(),
+            Ok(Some(out)) => format!("failed: import: {}", String::from_utf8_lossy(&out.stderr).trim()),
+            Ok(None) => format!("failed: import found no window titled \"{title}\" in {} seconds (is it on the screen? `wait` after `tearoff`)", IMPORT_TIME.as_secs()),
             Err(e) => format!("failed: import (ImageMagick) can't be run: {e}"),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `windowshot` stood still for ever when `import` waited for a click: what takes too long is stopped.
+    #[cfg(unix)]
+    #[test]
+    fn a_program_that_waits_for_ever_is_stopped() {
+        use std::time::{Duration, Instant};
+        let began = Instant::now();
+        assert!(output_within(std::process::Command::new("sleep").arg("60"), Duration::from_millis(200)).unwrap().is_none());
+        assert!(began.elapsed() < Duration::from_secs(20));
+        let out = output_within(std::process::Command::new("sh").args(["-c", "echo no window >&2; exit 3"]), Duration::from_secs(20)).unwrap().expect("done in time");
+        assert_eq!((out.status.code(), String::from_utf8_lossy(&out.stderr).trim()), (Some(3), "no window"));
+        assert!(output_within(&mut std::process::Command::new("no-such-program-of-the-test"), Duration::from_secs(1)).is_err());
     }
 }

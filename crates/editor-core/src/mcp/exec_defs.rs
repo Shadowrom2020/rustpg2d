@@ -988,15 +988,21 @@ impl Workspace {
         on_defs_opt!(db, kind, upsert(value, false)).ok_or_else(|| format!("{} has no definitions", kind.name()))??;
         self.project.db.reindex();
         self.def_changed(kind, id, true);
-        self.begin_unnamed(&format!("New {} \"{id}\"", kind.label().to_lowercase()));
+        self.defs_step(&format!("New {} \"{id}\"", kind.label().to_lowercase()));
+        Ok(())
+    }
+
+    /// The definitions were changed by a direct call: there is something to save, the pages look again, and the step the
+    /// history finds next is `label` unless what called gave it a name (a command's).
+    fn defs_step(&mut self, label: &str) {
+        self.begin_unnamed(label);
         self.defs_dirty = true;
         self.stale = true;
         self.search_stale = true;
         self.problems.stale = true;
-        Ok(())
     }
 
-    /// Adds a copy of definition `id` as `new_id`.
+    /// Adds a copy of definition `id` as `new_id`: a change to save and one step, as [`Workspace::new_def`].
     pub fn duplicate_def(&mut self, kind: RefKind, id: &str, new_id: &str) -> Result<(), String> {
         if !crate::rename::valid_name(new_id) {
             return Err("ids use letters, digits, '_' and '-'".into());
@@ -1011,10 +1017,12 @@ impl Workspace {
         self.project.db.reindex();
         self.def_changed(kind, new_id, true);
         self.meta_copied(kind, id, new_id);
+        self.defs_step(&format!("New {} \"{new_id}\" from \"{id}\"", kind.label().to_lowercase()));
         Ok(())
     }
 
-    /// Removes definition `id`. Refused while something uses it, unless `force`.
+    /// Removes definition `id`: a change to save and one step, as [`Workspace::new_def`]. Refused while something uses it,
+    /// unless `force`.
     pub fn delete_def(&mut self, kind: RefKind, id: &str, force: bool) -> Result<(), String> {
         if !self.project.db.has(kind, id) {
             return Err(format!("there is no {} \"{id}\"", kind.name()));
@@ -1023,10 +1031,13 @@ impl Workspace {
         if !users.is_empty() && !force {
             return Err(format!("{} \"{id}\" is used by {}: its Delete… button lists where and deletes it anyway (for scripts and agents: the word force)", kind.name(), users.join(", ")));
         }
+        // (The step says which one it was: its name is asked for while it is there.)
+        let step = self.def_step_name(kind, id, Some("deleted"));
         let db = &mut self.project.db;
         on_defs_opt!(db, kind, remove(id));
         self.project.db.reindex();
         self.gone.push((kind, id.to_string(), None));
+        self.defs_step(&step);
         Ok(())
     }
 

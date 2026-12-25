@@ -340,6 +340,49 @@ mod tests {
     }
 
     #[test]
+    fn a_copied_and_a_deleted_definition_are_changes_to_save_and_a_step_each() {
+        let dir = std::env::temp_dir().join(format!("rustpg-copy-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.new_def(RefKind::Item, "lamp").unwrap();
+        let steps = |ws: &mut crate::Workspace| {
+            ws.history_frame(None);
+            ws.timeline.done.iter().map(|c| c.label.clone()).collect::<Vec<_>>()
+        };
+        let name = ws.def_step_name(RefKind::Item, "lamp", Some("deleted"));
+        assert_eq!(steps(&mut ws).len(), 1);
+        ws.save_all().unwrap();
+        assert!(!ws.defs_dirty);
+        // Called directly: something to save at once, one step that says what was done.
+        ws.duplicate_def(RefKind::Item, "lamp", "lantern").unwrap();
+        assert!(ws.defs_dirty, "a copy is a change");
+        assert_eq!(steps(&mut ws)[1..], ["New item \"lantern\" from \"lamp\""]);
+        ws.save_all().unwrap();
+        ws.delete_def(RefKind::Item, "lamp", false).unwrap();
+        assert!(ws.defs_dirty, "so is what is gone");
+        assert_eq!(steps(&mut ws)[2..], [name]);
+        assert!(ws.delete_def(RefKind::Item, "lamp", false).is_err() && ws.duplicate_def(RefKind::Item, "lamp", "x").is_err());
+        assert_eq!(steps(&mut ws).len(), 3, "nothing was done: no step");
+        // By a command: one step, its name.
+        ws.run_line("defs.duplicate item lantern torch2").unwrap();
+        assert_eq!(steps(&mut ws).len(), 4);
+        ws.run_line("defs.delete item torch2").unwrap();
+        assert_eq!(steps(&mut ws).len(), 5);
+        // Taken back one by one, and saved: the files say so.
+        for _ in 0..3 {
+            ws.undo().unwrap();
+        }
+        assert!(ws.project.db.item("lamp").is_some() && ws.project.db.item("lantern").is_some() && ws.project.db.item("torch2").is_none());
+        ws.save_all().unwrap();
+        let again = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        assert!(again.project.db.item("lamp").is_some() && again.project.db.item("lantern").is_some());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn definitions_are_put_into_categories_by_what_they_are() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");
         let db = rustpg_engine::project::Project::load(&dir).unwrap().db;

@@ -526,55 +526,6 @@ pub fn folder_files(root: &Path, id: &str) -> Result<Vec<String>> {
     Ok(out)
 }
 
-/// What installing a plugin did.
-#[derive(Debug, PartialEq)]
-pub struct Installed {
-    pub id: String,
-    pub name: String,
-    pub version: String,
-    /// The version it replaced (None: new).
-    pub replaced: Option<String>,
-}
-
-/// Puts a plugin's files into `root/plugins/<id>` (replacing the folder) and lists it in the
-/// project (keeping its order, on / off and parameter values when it was there).
-pub fn install(project: &mut Project, id: &str, def: &PluginDef, files: &[(String, Vec<u8>)]) -> Result<Installed> {
-    let dir = plugin_dir(&project.root, id);
-    let replaced = read_def(&project.root, id).ok().map(|d| d.version);
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).with_context(|| format!("removing {}", dir.display()))?;
-    }
-    for (rel, b) in files {
-        let p = dir.join(rel);
-        if let Some(parent) = p.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        crate::sys::write(&p, b).with_context(|| format!("writing {}", p.display()))?;
-    }
-    if !project.config.plugins.iter().any(|r| r.id == id) {
-        project.config.plugins.push(PluginRef::new(id));
-    }
-    Ok(Installed { id: id.to_string(), name: def.name.clone(), version: def.version.clone(), replaced })
-}
-
-/// Installs the plugin of another folder (the asset library's `plugins/<id>`).
-pub fn install_from(project: &mut Project, from_root: &Path, id: &str) -> Result<Installed> {
-    let def = read_def(from_root, id)?;
-    let files = crate::pack::read_dir_files(&plugin_dir(from_root, id))?;
-    install(project, id, &def, &files)
-}
-
-/// Removes a plugin: its folder and its entry.
-pub fn remove(project: &mut Project, id: &str) -> Result<()> {
-    let dir = plugin_dir(&project.root, id);
-    if dir.exists() {
-        std::fs::remove_dir_all(&dir).with_context(|| format!("removing {}", dir.display()))?;
-    }
-    project.config.plugins.retain(|r| r.id != id);
-    Ok(())
-}
-
-
 #[cfg(test)]
 mod tests {
     use super::*;

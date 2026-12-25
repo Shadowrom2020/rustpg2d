@@ -14,13 +14,16 @@ import importlib.util, os, re, shutil, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BIN = os.environ.get("BIN") or os.path.join(ROOT, "target", "debug")
+# The size the editor's window opens with (crates/studio/src/main.rs `window`): what the stages are written for.
+WINDOW = (1500, 800)
 
 
 class Display:
     """A compositor of the walk's own (mutter without a screen: a virtual 1920x1080 monitor), so
     the editor's windows draw at a steady rate and nobody's desktop or pointer is in the way. On a
     covered or blanked desktop the editor drew less than a frame a second. `WALK_DISPLAY=session`
-    (or no mutter on the machine) uses the display there is."""
+    (or no mutter on the machine) uses the display there is. With `RUSTPG_OFFSCREEN=WxH` set the editor
+    and the games open no window at all, so none is started."""
 
     name = f"rustpg-walk-{os.getpid()}"
     env = {}
@@ -28,6 +31,9 @@ class Display:
     def __enter__(self):
         self.process = None
         runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+        if os.environ.get("RUSTPG_OFFSCREEN"):
+            print(f"display: none, off screen at {os.environ['RUSTPG_OFFSCREEN']}")
+            return self
         if os.environ.get("WALK_DISPLAY") == "session" or not (runtime and shutil.which("mutter") and shutil.which("dbus-run-session")):
             print("display: the session's own")
             return self
@@ -267,6 +273,10 @@ def main(argv):
     if not argv:
         print(__doc__)
         return 2
+    # (The stages click tiles that a smaller canvas doesn't show: they would fail for no fault of the editor's.)
+    size = re.fullmatch(r"\s*(\d+)\s*x\s*(\d+)\s*", os.environ.get("RUSTPG_OFFSCREEN", ""))
+    if size and (int(size[1]) < WINDOW[0] or int(size[2]) < WINDOW[1]):
+        raise SystemExit(f"RUSTPG_OFFSCREEN={os.environ['RUSTPG_OFFSCREEN']}: the stages need {WINDOW[0]}x{WINDOW[1]} at least, the size of the editor's window")
     work = Work(argv[0])
     if not os.access(os.path.join(BIN, "rustpg-editor"), os.X_OK):
         raise SystemExit(f"no {BIN}/rustpg-editor: cargo build -p rustpg-editor -p rustpg-game")

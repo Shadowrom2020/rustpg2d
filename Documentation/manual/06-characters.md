@@ -473,7 +473,8 @@ A character's tab has the **character workshop** above its form. On the left the
 draws it, with what it wears and holds: seen from the *Front*, *Left*, *Back* or *Right*, or
 *Turning*, and *Walk*, *Idle*, *Attack*, *Hurt* or *Die* (its fall, then lying; a model without a die clip stands). On the right:
 
-- **Model**: its name, and *Change…* for cards of the project's figures (searched); another model
+- **Model**: its name, and *Change…* for cards of the project's figures (searched; the id small under the
+  name, since 0.45: many are called *Slim* or *Strong*); another model
   has other colours and pieces, so the ones chosen for the old one go. **Build** beside the search
   (since 0.42) shows the figures in a build of their race: *As made* (each as its model is), *Slim or
   sturdy* (the race's first body), *Strong*, *Heavy*. In a build a figure made on a race's body (the

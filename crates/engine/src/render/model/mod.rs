@@ -381,9 +381,8 @@ impl Cache {
 /// same answer: one not loaded yet is loaded then.
 #[derive(Default)]
 pub struct Models {
-    loaded: HashMap<String, Slot<Loaded>>,
-    /// Held items' models by file.
-    items: HashMap<String, Slot<ItemMesh>>,
+    /// The models by id and the held items' models by file ([`Models::get`] and [`Models::item`] ask it).
+    store: Store,
     /// Loading on demand and beside the frame ([`Models::lazy`]); None: everything was loaded at once.
     loader: Option<super::loading::Loader<Need, (Made, f64)>>,
     /// Items lying on the ground as still models ([`lying_id`]), made when first drawn.
@@ -467,9 +466,10 @@ impl Models {
     /// the project not loaded yet counts as its own (it is drawn once it has arrived; one that
     /// failed to load is the mannequin). Sizes by race need no more ([`Self::look_of`] loads it).
     pub fn look_model<'a>(&self, a: &'a Appearance) -> &'a str {
-        match self.loaded.get(&a.model).map(|s| s.get()) {
-            Some(None) | Some(Some(Some(_))) => &a.model,
-            None | Some(Some(None)) => MANNEQUIN,
+        if self.loaded_or_awaited(&a.model) {
+            &a.model
+        } else {
+            MANNEQUIN
         }
     }
 

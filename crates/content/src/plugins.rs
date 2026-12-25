@@ -1,11 +1,12 @@
 //! Plugins as files to share: a plugin of a project or a library as a pack of its own ([`pack`]), and the
-//! plugins of a pack someone shared ([`from_file`]). What a plugin is, installing it and adding it to a game is
-//! the engine's (`rustpg_engine::plugins`).
+//! plugins of a pack someone shared ([`from_file`]); a plugin put into a project ([`install`], [`install_from`])
+//! and taken out ([`remove`]). What a plugin is and adding it to a game is the engine's (`rustpg_engine::plugins`).
 
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
-use rustpg_engine::plugins::{plugin_dir, read_def, PluginDef, PLUGIN_FILE};
+use rustpg_engine::plugins::{plugin_dir, read_def, PluginDef, PluginRef, PLUGIN_FILE};
+use rustpg_engine::project::Project;
 
 /// The plugin `plugins/<id>` of `root` as the bytes of a pack of its own (`.rpgpack`,
 /// `crate::packs::Pack::of_plugin`): what a plugin is shared as.
@@ -38,12 +39,59 @@ pub fn from_file(bytes: &[u8]) -> Result<Vec<(String, PluginDef, Files)>> {
 /// Files with their paths relative to a folder.
 pub type Files = Vec<(String, Vec<u8>)>;
 
+/// What installing a plugin did.
+#[derive(Debug, PartialEq)]
+pub struct Installed {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    /// The version it replaced (None: new).
+    pub replaced: Option<String>,
+}
+
+/// Puts a plugin's files into `root/plugins/<id>` (replacing the folder) and lists it in the
+/// project (keeping its order, on / off and parameter values when it was there).
+pub fn install(project: &mut Project, id: &str, def: &PluginDef, files: &[(String, Vec<u8>)]) -> Result<Installed> {
+    let dir = plugin_dir(&project.root, id);
+    let replaced = read_def(&project.root, id).ok().map(|d| d.version);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).with_context(|| format!("removing {}", dir.display()))?;
+    }
+    for (rel, b) in files {
+        let p = dir.join(rel);
+        if let Some(parent) = p.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        rustpg_engine::sys::write(&p, b).with_context(|| format!("writing {}", p.display()))?;
+    }
+    if !project.config.plugins.iter().any(|r| r.id == id) {
+        project.config.plugins.push(PluginRef::new(id));
+    }
+    Ok(Installed { id: id.to_string(), name: def.name.clone(), version: def.version.clone(), replaced })
+}
+
+/// Installs the plugin of another folder (the asset library's `plugins/<id>`).
+pub fn install_from(project: &mut Project, from_root: &Path, id: &str) -> Result<Installed> {
+    let def = read_def(from_root, id)?;
+    let files = rustpg_engine::pack::read_dir_files(&plugin_dir(from_root, id))?;
+    install(project, id, &def, &files)
+}
+
+/// Removes a plugin: its folder and its entry.
+pub fn remove(project: &mut Project, id: &str) -> Result<()> {
+    let dir = plugin_dir(&project.root, id);
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).with_context(|| format!("removing {}", dir.display()))?;
+    }
+    project.config.plugins.retain(|r| r.id != id);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use rustpg_engine::hooks::HookDef;
-    use rustpg_engine::plugins::{apply, install, remove, write_def, ParamDef, ParamKind, ParamValue, PluginRef};
-    use rustpg_engine::project::Project;
+    use rustpg_engine::plugins::{apply, write_def, ParamDef, ParamKind, ParamValue};
 
     #[test]
     fn a_plugin_packs_installs_and_applies() {

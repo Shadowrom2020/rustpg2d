@@ -10,7 +10,8 @@
 # Needs target/debug/rustpg-game, rustpg-editor and examples/mcp_build:
 #   cargo build -p rustpg-game -p rustpg-editor -p xtask && cargo build -p rustpg-editor --example mcp_build
 #   scripts/ci/smoke.sh            # BIN=<dir> for other binaries, WORK=<dir> to keep the logs
-# Without a display (CI) every run goes through xvfb-run.
+# Without a display (CI) every run goes through xvfb-run. RUSTPG_OFFSCREEN=1280x720 in front of it opens
+# no window at all, neither the game's nor the editor's.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/target/debug}
@@ -23,6 +24,8 @@ mkdir -p "$WORK/proj" "$WORK/home" "$WORK/settings" "$WORK/cfg" "$WORK/lib"
 (cd "$ROOT/example_project" && find . -path ./saves -prune -o -type f -print | cpio -pdm "$WORK/proj" 2>/dev/null)
 # (RUSTPG_REPO=0: started in the checkout, the editor would otherwise be in repository mode.)
 export RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR=$WORK/settings RUSTPG_EDITOR_CONFIG=$WORK/cfg RUSTPG_LIBRARY=$WORK/lib HOME=$WORK/home XDG_CONFIG_HOME=$WORK/home/.config XDG_DATA_HOME=$WORK/home/.local/share XDG_CACHE_HOME=$WORK/home/.cache RUSTPG_REPO=0
+# (A field of the kept save that nothing reads any more is an error here, not passed over.)
+export RUSTPG_STRICT_SAVES=1
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
   X=(xvfb-run -a -s "-screen 0 1280x720x24")
   # No graphics card under Xvfb: the software renderer (lavapipe) is fine for a test.

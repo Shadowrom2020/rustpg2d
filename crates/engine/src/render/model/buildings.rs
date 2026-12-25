@@ -39,14 +39,14 @@ impl Models {
         for (core, levels) in cores.into_iter().flatten() {
             let l = Loaded::with_picture(std::sync::Arc::new(core), self.lets_go_of_pictures);
             *l.levels.borrow_mut() = levels;
-            self.loaded.insert(l.def.id.clone(), ready(l));
+            self.put_building(l);
         }
     }
 
     /// Builds the building props' models again (one changed in the editor), their pictures
     /// through `picture`: the old ones and their rendered poses go.
     pub fn rebuild_buildings(&mut self, db: &Database, picture: &dyn Fn(&crate::defs::TextureRef) -> Option<crate::building::Picture>) {
-        self.loaded.retain(|id, _| crate::building::prop_of(id).is_none());
+        self.drop_buildings(|_| true);
         self.cache.borrow_mut().forget(|k| crate::building::prop_of(&k.model).is_some());
         self.add_buildings(db, picture);
     }
@@ -59,12 +59,12 @@ impl Models {
         let partners: Vec<&crate::defs::PropDef> = db.props.iter().filter(|o| o.id != p.id && o.building.as_ref().is_some_and(|b| b.joins.iter().any(|j| j.prop == p.id))).collect();
         for q in std::iter::once(p).chain(partners) {
             let id = crate::building::model_id(&q.id);
-            self.loaded.remove(&id);
+            self.drop_buildings(|b| b == id);
             self.cache.borrow_mut().forget(|k| k.model == id);
             if let (Some(shape), true) = (&q.building, q.model.is_empty()) {
                 let built = crate::building::build_joined(shape, q.hitbox, picture, &others);
                 let def = building_def(&id, &q.name, built.height);
-                self.loaded.insert(id, ready(loaded(&def, &Database::default(), built.model, None)));
+                self.put_building(loaded(&def, &Database::default(), built.model, None));
             }
         }
     }

@@ -1,7 +1,7 @@
 //! A project's plugins as the editor works with them: what each is (its `plugin.ron`), on or
 //! off, its parameters' values, its place in the order; one added from the asset library or a
 //! plugin file, one taken out (its folder kept aside first). The engine's `plugins.rs` is the
-//! format and what the game does with them.
+//! format and what the game does with them, `rustpg-content`'s puts their files into a project and takes them out.
 
 use std::path::{Path, PathBuf};
 
@@ -100,7 +100,7 @@ impl Workspace {
         saved
     }
 
-    fn plugin_installed(&mut self, done: plugins::Installed) -> String {
+    fn plugin_installed(&mut self, done: rustpg_content::plugins::Installed) -> String {
         let saved = self.plugins_changed();
         let said = match done.replaced {
             Some(old) if old != done.version => format!("{} {} replaces {old}; its place, on or off and its values stay", done.name, done.version),
@@ -119,7 +119,7 @@ impl Workspace {
         }
         self.keep_plugin_aside(id)?;
         self.begin(&format!("Add the plugin {id}"));
-        let done = plugins::install_from(&mut self.project, &root, id).map_err(|e| format!("{e:#}"))?;
+        let done = rustpg_content::plugins::install_from(&mut self.project, &root, id).map_err(|e| format!("{e:#}"))?;
         Ok(self.plugin_installed(done))
     }
 
@@ -136,7 +136,7 @@ impl Workspace {
         let mut said = Vec::new();
         for (id, def, files) in &found {
             self.keep_plugin_aside(id)?;
-            let done = plugins::install(&mut self.project, id, def, files).map_err(|e| format!("{e:#}"))?;
+            let done = rustpg_content::plugins::install(&mut self.project, id, def, files).map_err(|e| format!("{e:#}"))?;
             said.push(self.plugin_installed(done));
         }
         Ok(said.join("; "))
@@ -166,7 +166,7 @@ impl Workspace {
         }
         let kept = self.keep_plugin_aside(id)?;
         self.begin(&format!("Remove the plugin {id}"));
-        plugins::remove(&mut self.project, id).map_err(|e| format!("{e:#}"))?;
+        rustpg_content::plugins::remove(&mut self.project, id).map_err(|e| format!("{e:#}"))?;
         let saved = self.plugins_changed();
         let said = match kept {
             Some(to) => format!("{id} is out of the project; its files are kept in {}", to.strip_prefix(&self.project.root).unwrap_or(&to).display().to_string().replace('\\', "/")),

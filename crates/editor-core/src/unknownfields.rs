@@ -505,7 +505,6 @@ mod tests {
         crate::files::create_project(&dir).unwrap();
         let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
         ws.new_def(RefKind::Item, "potion").unwrap();
-        ws.defs_dirty = true;
         ws.save_all().unwrap();
         (dir, ws)
     }

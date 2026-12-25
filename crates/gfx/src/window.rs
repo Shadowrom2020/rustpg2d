@@ -121,6 +121,14 @@ pub fn poll_once<F: Future<Output = ()> + ?Sized>(f: Pin<&mut F>) -> bool {
     f.poll(&mut TaskContext::from_waker(&waker)).is_ready()
 }
 
+/// `RUSTPG_OFFSCREEN=WxH`: the size in pixels a run without a window is drawn at (the game's and the
+/// editor's scripted runs). None: not set, or no size.
+pub fn off_screen_size() -> Option<(u32, u32)> {
+    let v = std::env::var("RUSTPG_OFFSCREEN").ok()?;
+    let (w, h) = v.split_once('x')?;
+    Some((w.trim().parse::<u32>().ok()?.max(1), h.trim().parse::<u32>().ok()?.max(1)))
+}
+
 /// Runs a program's future without a window: frames are drawn off screen, as fast as they come,
 /// until it finishes (tools that render pictures, tests).
 pub fn run_headless(width: u32, height: u32, main: impl Future<Output = ()>) -> Result<(), crate::Error> {

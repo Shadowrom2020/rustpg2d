@@ -63,6 +63,7 @@ mod modelshop;
 mod namespage;
 mod nav;
 mod nodesview;
+mod offscreen;
 mod overview;
 mod packspage;
 mod pagewords;
@@ -214,10 +215,10 @@ fn rgba_of(img: &egui::ColorImage) -> rustpg_engine::imageio::Rgba {
 }
 
 impl Studio {
-    fn new(cc: &eframe::CreationContext<'_>, project_dir: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Studio {
-        // The engine draws with eframe's device: what it draws is a texture egui can show.
-        let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
-        thumbs::set_window(&cc.egui_ctx);
+    /// The editor in a window (`ctx` and `rs`: eframe's) or off screen (`offscreen`'s).
+    fn new(ctx: &egui::Context, rs: &eframe::egui_wgpu::RenderState, project_dir: Option<PathBuf>, start: rustpg_engine::runtime::StartOptions) -> Studio {
+        // The engine draws with egui's device: what it draws is a texture egui can show.
+        thumbs::set_window(ctx);
         gfx::init(rs.device.clone(), rs.queue.clone(), 16, 16, &gfx::conf::Conf::default());
         // The 3D scene's pipelines (the map view's, its water's reflections) made on threads while
         // the project loads, not in the first frames that show a map.
@@ -237,7 +238,7 @@ impl Studio {
         let script = Script::from_env();
         // (A scripted run finds controls by their names: `clickon`, `where`, `labels`.)
         if !script.cmds.is_empty() {
-            labels::start(&cc.egui_ctx);
+            labels::start(ctx);
         }
         Studio { shell, script, frames: 0, fps_time: 0.0, fps: 0.0, perf_frames: 0, perf_time: 0.0, closing: false, window_shots: std::sync::mpsc::channel() }
     }
@@ -285,6 +286,22 @@ impl Studio {
 
 impl eframe::App for Studio {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        self.draw(ui, frame.wgpu_render_state());
+    }
+
+    fn on_exit(&mut self) {
+        self.finish();
+    }
+
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        self.take_script_input(raw);
+    }
+}
+
+/// What the window (`eframe::App`) and the run without one (`offscreen`) both do.
+impl Studio {
+    /// A frame: the script and the agents at work, then the shell.
+    fn draw(&mut self, ui: &mut egui::Ui, rs: Option<&eframe::egui_wgpu::RenderState>) {
         let ctx = ui.ctx().clone();
         gfx::begin_frame();
         let dt = gfx::time::get_frame_time();
@@ -312,7 +329,7 @@ impl eframe::App for Studio {
         if self.shell.ws.mcp.made.take().is_some() {
             self.shell.adopt_workspace();
         }
-        self.shell.ui(ui, frame.wgpu_render_state(), self.fps);
+        self.shell.ui(ui, rs, self.fps);
         // (`RUSTPG_PERF`: a frame over its budget says where its time went.)
         let ms = began.elapsed().as_secs_f64() * 1000.0;
         if ms > 1000.0 / 60.0 && rustpg_engine::perf::on() {
@@ -367,12 +384,12 @@ impl eframe::App for Studio {
 
     /// The project file gets what was saved last (it is otherwise written a little later, on a
     /// thread).
-    fn on_exit(&mut self) {
+    fn finish(&mut self) {
         self.shell.ws.finish_project_file();
     }
 
     /// The script's clicks and keys join what the window got.
-    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+    fn take_script_input(&mut self, raw: &mut egui::RawInput) {
         // A window a script drives has the keyboard, as a person's would: the system may give it
         // to another window, and egui keeps no widget's focus (the map view's Ctrl+C, a field
         // being written) in a window without it.
@@ -502,7 +519,7 @@ fn main() -> std::process::ExitCode {
     match shown {
         Ok(()) => std::process::ExitCode::SUCCESS,
         // (No graphics adapter, no display: said in a message box on Windows too.)
-        Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e.to_string()),
+        Err(e) => rustpg_engine::desktop::fatal("The R(ust)PG editor", &e),
     }
 }
 
@@ -513,7 +530,7 @@ fn help_or_version(args: impl Iterator<Item = String>) -> Option<String> {
         match a.as_str() {
             "-h" | "--help" => {
                 return Some(format!(
-                    "R(ust)PG Studio {}\n\nusage: rustpg-editor [PROJECT_DIR] [--map NAME [--spawn NAME]]\n       rustpg-editor --headless [PROJECT_DIR] [--mcp PORT] [--seconds N]\n       rustpg-editor --help | --version\n\nWithout a project: the example of the checkout it is started in (repository mode), else the home screen.\n--headless: no window; the agent server (MCP) on PORT works on the project. RUSTPG_STUDIO_SCRIPT drives the window for tests.",
+                    "R(ust)PG Studio {}\n\nusage: rustpg-editor [PROJECT_DIR] [--map NAME [--spawn NAME]]\n       rustpg-editor --headless [PROJECT_DIR] [--mcp PORT] [--seconds N]\n       rustpg-editor --help | --version\n\nWithout a project: the example of the checkout it is started in (repository mode), else the home screen.\n--headless: no window; the agent server (MCP) on PORT works on the project. RUSTPG_STUDIO_SCRIPT drives the window for tests, RUSTPG_OFFSCREEN=WxH runs it without opening one.",
                     env!("CARGO_PKG_VERSION")
                 ))
             }
@@ -530,11 +547,15 @@ fn window_icon() -> egui::IconData {
     egui::IconData { rgba: img.px, width: img.w, height: img.h }
 }
 
-fn window(args: &[String]) -> eframe::Result {
+/// The editor's window, or with `RUSTPG_OFFSCREEN=WxH` the same without one. Err: why it couldn't be shown.
+fn window(args: &[String]) -> Result<(), String> {
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     // The project named; without one the example of a checkout started in, else the home screen.
     let project_dir = editor_core::repo_mode::project_to_open(args.first().filter(|a| !a.starts_with("--")).map(PathBuf::from));
     let start = rustpg_engine::runtime::StartOptions { map: opt("--map"), spawn: opt("--spawn"), title: opt("--map").is_none(), dev: true, ..Default::default() };
+    if let Some(size) = gfx::window::off_screen_size() {
+        return offscreen::run(size, project_dir, start);
+    }
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default().with_title("R(ust)PG Studio").with_inner_size([1500.0, 800.0]).with_icon(window_icon()),
         renderer: eframe::Renderer::Wgpu,
@@ -574,7 +595,11 @@ fn window(args: &[String]) -> eframe::Result {
     // desktop entry is named (`rustpg-editor.desktop`), so the desktop groups the window with it.
     // (The Flatpak's entry is named by its id: its `StartupWMClass=rustpg-editor` ties the window
     // to it, as the AppImage's does; crates/packaging's desktop_entry.)
-    eframe::run_native("rustpg-editor", options, Box::new(move |cc| Ok(Box::new(Studio::new(cc, project_dir, start)))))
+    eframe::run_native("rustpg-editor", options, Box::new(move |cc| {
+        let rs = cc.wgpu_render_state.as_ref().expect("eframe was started with the wgpu renderer");
+        Ok(Box::new(Studio::new(&cc.egui_ctx, rs, project_dir, start)))
+    }))
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

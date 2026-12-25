@@ -89,6 +89,8 @@ fn start_with(name: &str, (width, height): (u32, u32), step: f32, load: &str) ->
             .args([name, "--exact", "--include-ignored", "--nocapture", "--test-threads", "1"])
             .env(OWN_PROCESS, name)
             .env("RUSTPG_MUTE", "1")
+            // (A save written here with a field nothing reads is a mistake of the test's: refused.)
+            .env("RUSTPG_STRICT_SAVES", "1")
             .env("RUSTPG_LOAD", load)
             .env("RUSTPG_SETTINGS_DIR", &settings)
             .output()

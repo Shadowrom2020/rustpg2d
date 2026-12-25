@@ -940,14 +940,16 @@ pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, st
             }
             let (_, bar) = scrolls.text("item", &def.id, d, d.x + pad, first, last, width, &text, size, size, desc);
             if bar {
-                // Its keys at the top right, when there is room beside the name and the numbers.
+                // Its keys at the top right, when there is room beside the name and the numbers: they end where the
+                // description's lines do, clear of the bar (which begins at their foot).
                 let size = (14.0 * s).round();
-                let free = d.right() - pad - used - 16.0;
+                let right = d.right() - pad - SCROLL_BAR_ROOM;
+                let free = right - used - 16.0;
                 let hs = super::hints::measure_hint(DESC_SCROLL_HINT, size);
                 let size = if hs <= free { size } else { (size * free / hs).floor() };
                 if size >= 11.0 {
                     let w = super::hints::measure_hint(DESC_SCROLL_HINT, size);
-                    super::hints::draw_hint_in(DESC_SCROLL_HINT, d.right() - pad - w, d.y + 23.0 * s, size, w + 1.0, super::skin::disabled());
+                    super::hints::draw_hint_in(DESC_SCROLL_HINT, right - w, d.y + 23.0 * s, size, w + 1.0, super::skin::disabled());
                 }
             }
         }

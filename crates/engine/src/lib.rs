@@ -81,6 +81,7 @@ pub mod settings;
 pub mod skills;
 pub mod srd;
 pub mod state;
+pub mod strict;
 pub mod sys;
 pub mod structure;
 pub mod threads;

@@ -852,10 +852,11 @@ impl Game {
         set_camera(&cam);
         // (Its parts timed one by one: `RUSTPG_PERF`'s `overlay_*`.)
         let part = crate::perf::span("overlay_combat");
-        self.draw_combat_world();
         self.draw_areas();
         self.draw_detected();
         self.draw_fight_world();
+        // (Over the fight's tinted squares: the bars and badges over the heads stay clear.)
+        self.draw_combat_world();
         drop(part);
         let part = crate::perf::span("overlay_emotes");
         self.draw_emotes();

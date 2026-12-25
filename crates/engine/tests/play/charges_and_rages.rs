@@ -233,6 +233,9 @@ fn a_cloaker_halves_its_damage_and_its_victim_takes_as_much() {
     let (taken, shared) = (gob - foe_hp(g), mine - g.world.hero.hp.unwrap());
     println!("taken {taken}, shared {shared}: {}", log(g));
     assert!(taken > 0 && taken == shared, "it takes {taken}, the hero {shared}: {}", log(g));
+    // The log says what each took, not what was rolled: a missile's half, then the hero's part of it.
+    let said = |g: &mut Game, who: &str| log(g).split(" | ").filter_map(|l| l.strip_prefix(who)?.strip_prefix(": ")?.parse::<i32>().ok()).sum::<i32>();
+    assert_eq!((said(g, "Goblin Archer"), said(g, "Alex")), (taken, shared), "{}", log(g));
 }
 
 /// The goblin's hit points.

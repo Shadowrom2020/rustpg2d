@@ -66,6 +66,9 @@ impl Game {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
         }
         d.parts.extend(a.extra.iter().map(|x| SpellPart::Damage { by_level: vec![(0, x.dice.clone())], damage_type: x.damage_type }));
+        if !a.max_hp.is_none() {
+            d.parts.push(SpellPart::LowerMaxHp { loss: a.max_hp.clone() });
+        }
         d
     }
 
@@ -208,8 +211,7 @@ impl Game {
             let due: Vec<(String, conditions::Ongoing)> = self.who_conditions(w).iter().filter(|a| a.on_source_turn && a.by == tag).filter_map(|a| Some((a.source.clone(), a.ongoing.clone()?))).collect();
             for (source, o) in due {
                 let n = super::roll_damage(&o.dice, false);
-                self.fight_log(format!("{}: {} {n}", self.who_name(w), self.source_name(&source)));
-                self.combat_damage(w, n, o.damage_type, false, Some(who));
+                self.damage_said_of(format!("{}: {} ", self.who_name(w), self.source_name(&source)), w, &[(n, o.damage_type)], Some(who), crate::srd::HitKind::Plain);
             }
         }
     }

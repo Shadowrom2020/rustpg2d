@@ -538,7 +538,7 @@ impl Game {
                         continue;
                     }
                     let missed_by = rec.map_or(0, |r| dc as i64 - r.total);
-                    let laid = self.lay_effect(me.who, w, &Laid { condition: *condition, rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
+                    let laid = self.lay_effect(me.who, w, &Laid { condition: Some(*condition), rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
                     self.fight_log(if laid { format!("{line}, {}", crate::lang::tr_ui(condition.name())) } else { line });
                 }
             }
@@ -631,8 +631,7 @@ impl Game {
                     }
                     let saved = save.is_some_and(|s| self.who_check(target, s.id(), dc, true).is_some_and(|r| r.success == Some(true)));
                     let n = if saved { n / 2 } else { n };
-                    self.fight_log(format!("{name}: {act_name} > {} {n}", self.who_name(target)));
-                    self.combat_damage_magic(target, n, *damage_type, Some(me.who));
+                    self.damage_said(format!("{name}: {act_name} > {} ", self.who_name(target)), target, n, *damage_type, Some(me.who));
                 }
             }
             ActEffect::Script { function } => {
@@ -1297,7 +1296,7 @@ impl Game {
     /// prone; a giant spider's: a CON save against poison damage, half on a success; a grapple
     /// with its escape DC).
     /// `dropped`: the hit's damage dropped the target to 0 hit points; `advantage`: the attack roll had it.
-    pub(super) fn hit_riders(&mut self, who: Who, target: Who, spec: &AttackSpec, dropped: bool, advantage: bool) {
+    pub(super) fn hit_riders(&mut self, who: Who, target: Who, spec: &AttackSpec, taken: &[(i32, Option<DamageType>)], dropped: bool, advantage: bool) {
         for r in spec.riders.iter().filter(|r| r.when_dropped == dropped && (advantage || !r.with_advantage)) {
             if self.fight.as_ref().and_then(|c| c.fighter(target)).is_none_or(|f| f.out || (f.down && !dropped)) {
                 return;
@@ -1311,6 +1310,7 @@ impl Game {
             }
             let tname = self.who_name(target);
             let mut missed_by = 0;
+            let mut more = super::Taken::new();
             let (saved, save_text) = match r.save {
                 Some(a) => {
                     self.forces_save(who, target);
@@ -1336,23 +1336,26 @@ impl Game {
             if !r.dice.is_empty() {
                 let full = super::roll_damage(&r.dice, false);
                 let n = if !saved { full } else if r.half { full / 2 } else { 0 };
-                self.fight_log(format!("{tname}: {save_text}{}{n}", if save_text.is_empty() { "" } else { ", " }));
-                if n > 0 {
-                    self.combat_damage_parts(target, &[(n, r.damage_type)], false, Some(who), spec.hit);
-                }
+                let line = format!("{tname}: {save_text}{}", if save_text.is_empty() { "" } else { ", " });
+                more = self.damage_said_of(line, target, &[(n, r.damage_type)], Some(who), spec.hit);
+            }
+            // (Life Drain with a save, or with damage of its own; a hit's alone: `hit_takes_max_hp`.)
+            if Self::max_hp_later(r) {
+                let all: super::Taken = taken.iter().copied().chain(more).collect();
+                self.lose_max_hp(target, &r.max_hp, &all, saved, &spec.name);
             }
             // (Another attack at once: an allosaurus's Bite after its charge.)
             let follows = if r.then_attack.is_empty() || saved { None } else { self.attack_specs(who).into_iter().find(|s| s.name.eq_ignore_ascii_case(&r.then_attack) && !s.ranged) };
-            let Some(c) = r.condition else {
+            if r.condition.is_none() && r.after.buff.is_none() {
                 if let Some(s) = follows {
                     self.make_attack(who, target, &s);
                 }
                 continue;
-            };
+            }
             let alive = self.fight.as_ref().and_then(|f| f.fighter(target)).is_some_and(|f| !f.out && (!f.down || dropped));
             // (What more it does is known by the attack's name, `action:Bite@130`; a plain condition by nothing.)
             let source = if r.after.is_none() && !r.when_dropped { String::new() } else { format!("{}{}", conditions::ACTION, spec.name) };
-            let laid = !saved && alive && self.lay_effect(who, target, &Laid { condition: c, rounds: r.rounds, until: r.until, escape_dc: r.escape_dc, after: &r.after, save: r.save, dc: r.dc, source: &source, missed_by });
+            let laid = !saved && alive && self.lay_effect(who, target, &Laid { condition: r.condition, rounds: r.rounds, until: r.until, escape_dc: r.escape_dc, after: &r.after, save: r.save, dc: r.dc, source: &source, missed_by });
             if !laid {
                 if saved && r.dice.is_empty() {
                     self.fight_log(format!("{tname}: {save_text}"));
@@ -1360,7 +1363,8 @@ impl Game {
                 continue;
             }
             let saved_text = if save_text.is_empty() || !r.dice.is_empty() { String::new() } else { format!("{save_text}, ") };
-            self.fight_log(format!("{tname}: {saved_text}{}", crate::lang::tr_ui(c.name())));
+            let what = r.condition.map(|c| crate::lang::tr_ui(c.name()).into_owned()).or_else(|| r.after.buff.as_ref().map(Self::buff_summary)).unwrap_or_default();
+            self.fight_log(format!("{tname}: {saved_text}{what}"));
             if let Some(s) = follows {
                 self.make_attack(who, target, &s);
             }
@@ -1376,7 +1380,7 @@ impl Game {
     /// Lays on `target` what a failed save against `who`'s action, hit or feature does: the condition and what comes with it
     /// ([`crate::srd::Aftermath`]). False when it is immune to the condition.
     pub(super) fn lay_effect(&mut self, who: Who, target: Who, e: &Laid) -> bool {
-        if self.immune_to_condition(target, e.condition) {
+        if e.condition.is_some_and(|c| self.immune_to_condition(target, c)) {
             return false;
         }
         let a = e.after;
@@ -1386,7 +1390,7 @@ impl Game {
         let rounds = if badly && a.worse_rounds > 0 { a.worse_rounds } else { e.rounds };
         let secs = if rounds == 0 { 0.0 } else { e.until.secs(rounds) };
         let source = if e.source.is_empty() { String::new() } else { format!("{}@{tag}", e.source) };
-        let mut list = vec![e.condition];
+        let mut list: Vec<Condition> = e.condition.into_iter().collect();
         for c in a.also.iter().chain(a.worse.iter().filter(|_| badly)) {
             if !list.contains(c) && !self.immune_to_condition(target, *c) {
                 list.push(*c);
@@ -1692,7 +1696,8 @@ impl Game {
 /// What [`Game::lay_effect`] lays on a target: the condition, how long, what more ([`crate::srd::Aftermath`]) and the save it
 /// failed by `missed_by`.
 pub(super) struct Laid<'a> {
-    pub condition: Condition,
+    /// None: only what comes with it (a mummy's curse).
+    pub condition: Option<Condition>,
     /// 0 = until it ends.
     pub rounds: u32,
     pub until: conditions::LastsUntil,

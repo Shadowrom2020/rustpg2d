@@ -314,7 +314,8 @@ round ([Time of day](#time-of-day)).
 - **Conditions** run by rounds in a fight: damage and healing per round fall on each fighter's
   turn ([Conditions and damage](#conditions-and-damage)).
 - **Feedback:** every roll goes into the **fight log** at the bottom left and the journal's
-  *Rolls* page. Damage numbers rise from those hit (white for the player's hits, big and yellow
+  *Rolls* page. The damage it names is what was taken (since 0.45): after resistances, a made save's half, *Uncanny Dodge* and a cloaker's half; what
+  temporary hit points took of it stands behind: `hit, 9 (temporary HP 4)`. Damage numbers rise from those hit (white for the player's hits, big and yellow
   for critical hits, red when the player or a companion is hurt, *miss* for a miss; *Options ›
   Gameplay › Damage numbers*); hit characters flash white and show a **health bar** for three
   seconds. When the player is hurt the screen shakes briefly and flashes red (*Options › Graphics
@@ -856,7 +857,8 @@ from a grapple.
 - A **long rest** is a night's sleep (a bed: 8 hours from lying down, since 0.40; the *Sleep* or *Long rest* action, `long_rest()`): full
   HP and spell slots, all the hit dice back and one level of exhaustion less, as the SRD 5.2.1 says (since 0.42;
   before, half the hit dice). Conditions with a duration run on through the hours rested: those shorter than
-  the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). With *Food and water* on, exhaustion goes down only when the
+  the rest are over, longer ones keep what is left (before 0.42 a long rest ended them all). A lowered hit point maximum is back,
+  unless a curse or a poison keeps it away (since 0.45). With *Food and water* on, exhaustion goes down only when the
   hero ate and drank something that day (or the day that just ended, for a sleep past midnight). Every **party
   member** rests the same way (since 0.44): full hit points, all its hit dice back, its temporary hit points gone, one
   level of exhaustion less (after its own food and water that day), its conditions' hours run on. A member down at 0 hit
@@ -1315,8 +1317,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   saves, resistance to all damage; the caster takes the same damage, outside fights too since 0.45; the bond ends when its caster is at 0 hit points, when the
   two are more than 60 ft apart, or when it is cast again on either of them), *Freedom of Movement* and
   *Mind Blank* (immunity to conditions: paralyzed and restrained, charmed).
-- **Ending spells**: *Greater Restoration* (charmed, petrified, a level of exhaustion; a *Cure*
-  part's new switch), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
+- **Ending spells**: *Greater Restoration* (charmed, petrified, a level of exhaustion, curses, what was taken off the hit point maximum; a *Cure*
+  part's switches), **Dispel** (*Dispel Magic*: the spells on the target, or a lasting area at
   the aimed tile, end; up to the slot's level at once, a higher one with a check of the caster's
   spellcasting ability against DC 10 + its level; a spell its caster concentrates on ends for
   everyone) and **Counter** (*Counterspell*, a reaction: when a foe within 60 ft casts a spell, the
@@ -2082,6 +2084,14 @@ Special abilities*):
   lower the hit point maximum by 1d10 at each long rest it lasts; the maximum comes back with its end). *Recharge 5-6*: it is spent until a d6 at the start
   of the monster's turn shows 5 or 6 ("Fire Breath recharges (6)"); others have uses a day, and
   one without damage or recharge (Frightful Presence) once a fight.
+- **Drained life** (since 0.45): a wraith's, a specter's and a wight's *Life Drain*, a vampire's *Bite*, a succubus's *Draining Kiss* and a clay
+  golem's *Slam* lower the target's **hit point maximum** by the damage it took (of the vampire's bite the necrotic part, of the golem's
+  fist the acid; what temporary hit points took counts), and so does the spell *Harm*, never below 1. The sheet and the
+  health bar show the lowered maximum, the badge *MAX-7* and the sheet's conditions how much is gone. A long rest brings it all back, *Greater
+  Restoration* at once; *Aura of Life* keeps it. Whose maximum reaches 0 dies, without death saves.
+- **A mummy's curse** (since 0.45): who is hit by its *Rotting Fist* regains no hit points, loses 3d6 of the maximum every 24 hours, and a
+  long rest doesn't bring the maximum back; the victim of a mummy lord gains nothing at all from a long rest. *Remove Curse* or
+  *Greater Restoration* ends it (after *Remove Curse* the next long rest brings the maximum back).
 - **Charges** (since 0.45): some hits do more after a straight run of 20 feet at the target in the same turn (10 for the Minotaur of
   Baphomet, 30 for an allosaurus): the target falls prone, most deal more damage, an allosaurus bites as well. Straight means that
   each step brings it nearer and none is more than a tile off the line. The AI charges when it has the room; standing next to such a

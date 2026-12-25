@@ -39,6 +39,10 @@ pub struct ClassDef {
     /// "" = the equipment, no store.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub starting_gold: String,
+    /// Gold pieces that come with the equipment (the SRD 5.2.1's option A: a wizard's 5 GP). Only needed where the equipment is
+    /// worth more than the starting gold: else what the starter store leaves of the starting gold is the same.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub equipment_gold: u32,
     /// The abilities in the order the creator places the standard array (15, 14, 13, 12, 10, 8)
     /// for the class (0.32: `str`, `con`, `dex`…); missing ones follow in the usual order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -321,6 +325,9 @@ pub enum FeatureEffect {
         /// The uses of `resource` it spends (0 = one: Quivering Palm's 4 Focus Points).
         #[serde(default, skip_serializing_if = "is_zero")]
         spend: u32,
+        /// With no use of `resource` left, a use of this one is spent instead (Intimidating Presence: of `rage`); "" = none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        instead: String,
     },
     /// Sneak Attack: once per turn the class's `sneak_attack.dice_count` d6 more on a hit with a
     /// finesse or ranged weapon, with advantage or an ally next to the target.
@@ -348,10 +355,18 @@ pub enum FeatureEffect {
         ability: Ability,
         condition: Condition,
         rounds: u32,
+        /// One round: whether it ends as the next turn of the one who did it begins ("until the start of your next turn"),
+        /// when that turn is over, or on the target's own next turn.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
         #[serde(default)]
         melee: bool,
         #[serde(default)]
         flurry: bool,
+        /// What a target that made the save gets instead, for one round (Stunning Strike: half its speed, and the next attack
+        /// against it has advantage).
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        saved: Vec<crate::srd::conditions::Buff>,
     },
     /// Bringing a foe to 0 HP gives temporary hit points: `ability`'s modifier + `per_level` × the
     /// level (Dark One's Blessing).
@@ -587,16 +602,27 @@ pub enum ActEffect {
     /// An ally within `feet` gets a die (the class number `number`: its sides) to add to its next
     /// attack roll or saving throw that would fail (Bardic Inspiration).
     GiveDie { feet: u32, number: String },
-    /// Creatures within `feet` (of the `types` when listed; `single`: one foe) save `save`
-    /// against 8 + proficiency + `ability`'s modifier or get `condition` for `rounds`; `destroy`:
-    /// undead up to Destroy Undead's challenge rating are destroyed instead (Turn Undead,
-    /// Turn the Unholy, Intimidating Presence).
+    /// The foes within `feet` (of the `types` when listed; `single`: one of them, chosen) save `save`
+    /// against 8 + proficiency + `ability`'s modifier or get `condition` for `rounds` (0 = until it
+    /// ends); `destroy`: undead up to Destroy Undead's challenge rating are destroyed instead (Turn
+    /// Undead, Turn the Unholy, Intimidating Presence).
     AreaSave {
         feet: u32,
         save: Ability,
         ability: Ability,
         condition: Condition,
         rounds: u32,
+        /// One round: whether it ends as the next turn of the one who did it begins ("until the start of your next turn"),
+        /// when that turn is over, or on the target's own next turn.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
+        /// What more the failed save does: the save repeated each turn (Intimidating Presence), what ends it (Turn Undead:
+        /// damage, or the cleric can't act any more), other conditions.
+        #[serde(default, skip_serializing_if = "crate::srd::Aftermath::is_none")]
+        after: Box<crate::srd::Aftermath>,
+        /// At most as many foes as this ability's modifier, at least one: the nearest (Abjure Foes: Charisma). None: all.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        up_to: Option<Ability>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         types: Vec<String>,
         #[serde(default)]
@@ -682,6 +708,9 @@ pub enum ActEffect {
     /// Picks a lock, or disarms a trap that was found, within 5 feet with thieves' tools: the check of one outside a fight
     /// (Fast Hands).
     Tools,
+    /// Picks the pocket of a foe within 5 feet: a Dexterity (Sleight of Hand) check against its passive Perception, for its
+    /// coins or one thing it carries (Fast Hands; 0.45).
+    PickPocket,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -705,7 +734,7 @@ impl ActEffect {
         match self {
             ActEffect::HealPool => ActTarget::Ally { tiles: 1, myself: true },
             ActEffect::GiveDie { feet, .. } => ActTarget::Ally { tiles: (*feet / 5).max(1) as i32, myself: false },
-            ActEffect::UnarmedStrikes { .. } | ActEffect::FrenzyAttack => ActTarget::Foe { tiles: 1 },
+            ActEffect::UnarmedStrikes { .. } | ActEffect::FrenzyAttack | ActEffect::PickPocket => ActTarget::Foe { tiles: 1 },
             ActEffect::AreaSave { feet, single: true, .. } => ActTarget::Foe { tiles: (*feet / 5).max(1) as i32 },
             ActEffect::Breath { .. } => ActTarget::Foe { tiles: 6 },
             ActEffect::Spell { .. } => ActTarget::Foe { tiles: 24 },
@@ -730,6 +759,8 @@ pub struct ClassAct {
     pub anim: String,
     /// The uses of its resource it spends (at least 1).
     pub spend: u32,
+    /// The resource a use of is spent when its own has none left ("" = none).
+    pub instead: String,
     /// The level of the class it comes from (its `per_level` counts it; a race's or feat's: the
     /// character level).
     pub level: u32,
@@ -1130,9 +1161,9 @@ impl ClassTraits {
                     t.resources.push(e.clone());
                     t.resource_from.push((c.map_or(String::new(), |c| c.id.clone()), level));
                 }
-                FeatureEffect::Act { id: aid, name, cost, resource, effect, anim, spend } => {
+                FeatureEffect::Act { id: aid, name, cost, resource, effect, anim, spend, instead } => {
                     t.acts.retain(|a| a.id != *aid);
-                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1), level });
+                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1), instead: instead.clone(), level });
                 }
                 FeatureEffect::Bonus { to, amount } => t.bonuses.push((*to, *amount)),
                 FeatureEffect::AbilityScore { ability, score } => t.ability_scores.push((*ability, *score)),
@@ -1331,7 +1362,7 @@ mod tests {
         c.levels[2].numbers.insert("die".into(), 6);
         let pool = |recharge| FeatureEffect::Resource { id: "insp".into(), count: 0, number: String::new(), ability: Some(Ability::Cha), per_level: 0, recharge, proficiency: false };
         c.features = vec![
-            ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new(), spend: 0 }], ..Default::default() },
+            ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new(), spend: 0, instead: String::new() }], ..Default::default() },
             // (Font of Inspiration: the same resource back after a short rest.)
             ClassFeature { id: "font".into(), level: 5, effects: vec![pool(Recharge::ShortRest)], ..Default::default() },
             ClassFeature { id: "strike".into(), level: 5, effects: vec![FeatureEffect::ExtraDamage { dice: vec![(5, "1d8".into()), (14, "2d8".into())], damage_type: None, hurt_target: true, reckless: false }], ..Default::default() },

@@ -166,6 +166,9 @@ impl Game {
         self.end_concentration(who);
         // (Its temporary hit points go, and a shape that lives on them with them.)
         self.end_spell_shape(who);
+        if self.sheet(who).is_some_and(|s| s.hp != Some(0)) {
+            self.rest_saves(who);
+        }
         let Some(s) = self.sheet_mut(who) else { return };
         // (The march is over.)
         let fed = !food || s.survival.fed();

@@ -206,12 +206,61 @@ impl Game {
     pub(super) fn creator_feat_rows(&self, c: &Creator, from: FeatFrom) -> Vec<ChoiceRow> {
         let Some((f, preset)) = self.creator_feat(c, from) else { return Vec::new() };
         let abilities = self.creator_hero(c).abilities;
-        let profs = self.creator_profs(c);
+        // (The race's feat comes after the background's: what that one gave isn't offered again.)
+        let mut profs = self.creator_profs(c);
+        let mut known = self.class_cantrips(c);
+        if from == FeatFrom::Race {
+            profs.extend(self.feat_profs(c));
+            known.extend(self.feat_cantrips(c, FeatFrom::Background));
+        }
         let picks = if from == FeatFrom::Background { &c.bg_feat } else { &c.race_feat };
         let pick = |rows: &[ChoiceRow], k: usize| Self::feat_pick(picks, rows, k);
         let mut rows = Vec::new();
         self.feat_rows(&f.id, &f, &abilities, &profs, &preset, &mut rows, &pick);
+        for r in rows.iter_mut().filter(|r| r.label == "Cantrip") {
+            r.options.retain(|(id, _)| !known.iter().any(|(k, _)| id.strip_prefix(crate::feats::SPELL_PICK) == Some(k)));
+        }
         rows
+    }
+
+    /// The skills and tools picked with the background's feat (Skilled).
+    fn feat_profs(&self, c: &Creator) -> Vec<String> {
+        let rows = self.creator_feat_rows(c, FeatFrom::Background);
+        rows.iter().enumerate().filter(|(_, r)| r.label == "Skill or tool").filter_map(|(k, r)| r.options.get(Self::feat_pick(&c.bg_feat, &rows, k)).map(|o| o.0.clone())).collect()
+    }
+
+    /// What the feat row `r` of `from` doesn't offer because the hero has it already: its name and where it is from.
+    pub(super) fn feat_row_held(&self, c: &Creator, from: FeatFrom, r: &ChoiceRow) -> Vec<(String, String)> {
+        let mut v: Vec<(String, String)> = Vec::new();
+        match r.label.as_str() {
+            "Skill or tool" => {
+                let mut held = self.held_for_class(c);
+                let class = self.creator_class(c).map(|cl| crate::lang::tr(&cl.name)).unwrap_or_default();
+                held.extend(self.creator_class_skills(c).iter().map(|s| (abilities::proficiency_id(s), class.clone())));
+                if from == FeatFrom::Race {
+                    let feat = self.creator_feat(c, FeatFrom::Background).map(|(f, _)| crate::lang::tr(&f.name)).unwrap_or_default();
+                    held.extend(self.feat_profs(c).into_iter().map(|s| (s, feat.clone())));
+                }
+                // (The race's own picks that nobody changed yet.)
+                let race = self.creator_race(c).map(|r| crate::lang::tr(&r.name)).unwrap_or_default();
+                held.extend(self.creator_hero(c).proficiencies.into_iter().map(|p| (p, race.clone())));
+                let offered = abilities::SKILLS.iter().map(|s| s.0).chain(abilities::TOOLS.iter().map(|t| t.0));
+                for id in offered {
+                    if let Some((_, whence)) = held.iter().find(|(h, _)| h == id) {
+                        v.push((crate::lang::tr_ui(&abilities::proficiency_name(id)).into_owned(), whence.clone()));
+                    }
+                }
+            }
+            "Cantrip" => {
+                let mut held = self.class_cantrips(c);
+                if from == FeatFrom::Race {
+                    held.extend(self.feat_cantrips(c, FeatFrom::Background));
+                }
+                v.extend(held.into_iter().map(|(id, whence)| (self.project.db.spell(&id).map_or(id.clone(), |s| crate::lang::tr(&s.name)), whence)));
+            }
+            _ => {}
+        }
+        v
     }
 
     /// The feats the hero starts with (the background's, the race's) with what was chosen.
@@ -254,7 +303,8 @@ impl Game {
         let abilities = self.creator_hero(c).abilities;
         let profs = self.creator_profs(c);
         let pick = |rows: &[ChoiceRow], k: usize| Self::level_pick(c, rows, k);
-        let r = super::levelup::Reaching { c: cl, hc: &hc, level: 1, abilities: &abilities, profs: &profs, known: &[], held: &[], given: &[] };
+        let known: Vec<String> = self.own_cantrips(c).into_iter().map(|(id, _)| id).collect();
+        let r = super::levelup::Reaching { c: cl, hc: &hc, level: 1, abilities: &abilities, profs: &profs, known: &known, held: &[], given: &[] };
         self.level_rows(&r, &pick).into_iter().filter(|r| r.feature != "cantrips" && r.feature != "spells").collect()
     }
 
@@ -263,7 +313,9 @@ impl Game {
         let Some(cl) = self.creator_class(c) else { return (0, 0, Vec::new(), Vec::new()) };
         let (cantrips, spells) = Self::spell_gains(cl, 1);
         let (co, so) = (self.spell_options(cl, 1, true, &[]), self.spell_options(cl, 1, false, &[]));
-        ((cantrips as usize).min(co.len()), (spells as usize).min(so.len()), co, so)
+        let held = self.held_cantrips(c);
+        let free = co.iter().filter(|(id, _)| !held.iter().any(|(h, _)| h == id)).count();
+        ((cantrips as usize).min(free), (spells as usize).min(so.len()), co, so)
     }
 
     /// The checklist: the cantrip options, then the spell options (id, is a cantrip).
@@ -279,11 +331,17 @@ impl Game {
         v
     }
 
+    /// The cantrips and spells picked (id, is a cantrip), without a cantrip the hero has from elsewhere by now.
+    pub(super) fn creator_spells_picked(&self, c: &Creator) -> Vec<(String, bool)> {
+        let held = self.held_cantrips(c);
+        self.creator_spell_list(c).into_iter().filter(|(id, cantrip)| c.spells.contains(id) && !(*cantrip && held.iter().any(|(h, _)| h == id))).collect()
+    }
+
     /// How many cantrips and spells are picked.
     pub(super) fn creator_spell_counts(&self, c: &Creator) -> (usize, usize) {
-        let list = self.creator_spell_list(c);
-        let picked = |cantrip: bool| list.iter().filter(|(id, k)| *k == cantrip && c.spells.contains(id)).count();
-        (picked(true), picked(false))
+        let picked = self.creator_spells_picked(c);
+        let n = picked.iter().filter(|(_, cantrip)| *cantrip).count();
+        (n, picked.len() - n)
     }
 
     /// The starter store's stock: item id and price in copper pieces (the shop's price, else

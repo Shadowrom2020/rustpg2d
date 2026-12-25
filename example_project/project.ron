@@ -202,12 +202,6 @@
     ),
     rules: (
         abilities: (15, 14, 13, 10, 12, 8),
-        proficiencies: [
-            "athletics",
-            "perception",
-            "persuasion",
-            "thieves-tools",
-        ],
         show_checks: true,
         food_water: false,
         forced_march: false,

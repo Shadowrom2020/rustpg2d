@@ -114,6 +114,7 @@ impl Game {
         let pos = self.furniture.seat.as_ref().map_or(self.player().pos, |s| s.back);
         self.world.place.pos = (pos.x, pos.y);
         self.world.place.facing = self.player().facing;
+        self.world.place.music = Some(&self.battle.peace).filter(|m| **m != self.loaded.map.music).cloned();
         self.sync_spawners();
         self.road_sync();
     }

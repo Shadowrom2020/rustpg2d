@@ -282,7 +282,66 @@ fn picks_are_as_many_as_asked_and_all_different() {
     assert_eq!(Game::picked(c, 1, 2, 5), [1, 0], "one choice fewer than was picked");
     assert_eq!(Game::picked(c, 7, 4, 2), [0, 1], "only two to choose from");
     assert_eq!(Game::bg_picked(c, 2, 9), [1, 0]);
-    assert_eq!(Game::class_skills_picked(c, 4, 9), [1, 0, 2, 3]);
+    assert_eq!(Game::picks_beside(&[1, 0, 2], 4, 9, &[]), [1, 0, 2, 3]);
+    // One held from elsewhere is passed over, picked or not, until nothing else is left.
+    assert_eq!(Game::picks_beside(&[1, 4, 2], 3, 9, &[0, 1]), [4, 2, 3]);
+    assert_eq!(Game::picks_beside(&[], 2, 3, &[0, 1]), [2, 0]);
+}
+
+#[test]
+fn a_skill_the_hero_has_already_cant_be_picked_again() {
+    let Some(mut g) = opened() else { return };
+    let _in = g.put_in_place();
+    choose_class(&mut g, "fighter");
+    step_until(&mut g, Row::Race, |g| g.creator_race(c(g)).is_some_and(|r| r.id == "human"));
+    step_until(&mut g, Row::ClassSkill(0), |g| g.creator_class_skills(c(g))[0] == "athletics");
+    step_until(&mut g, Row::ClassSkill(1), |g| g.creator_class_skills(c(g))[1] == "perception");
+    // The background's page: a soldier has Athletics and Intimidation; the class gives another skill, and that is said.
+    set(&mut g, |c| (c.page, c.background_seen) = (Page::Background, true));
+    choose_background(&mut g, "soldier");
+    let skills = g.creator_class_skills(c(&g));
+    assert_eq!(skills.len(), 2);
+    assert!(skills.contains(&"perception".to_string()) && !skills.contains(&"athletics".to_string()), "{skills:?}");
+    assert!(said(&mut g).starts_with("Athletics is the background's now, the class gives "));
+    // Stepping through never reaches one of the background's, and the human's own pick none of all these.
+    for _ in 0..12 {
+        g.change_row(Row::ClassSkill(0), 1);
+        g.change_row(Row::Choice(1, 0), 1);
+        let skills = g.creator_class_skills(c(&g));
+        let own = g.creator_choices(c(&g))["skillful"].clone();
+        for s in ["athletics", "intimidation"] {
+            assert!(!skills.iter().chain(&own).any(|x| x == s), "{s} twice: {skills:?} {own:?}");
+        }
+        assert!(!skills.contains(&own[0]), "{own:?} twice: {skills:?}");
+    }
+    let held = g.held_for_class(c(&g));
+    assert!(held.contains(&("athletics".to_string(), "Soldier".to_string())), "said where it is from: {held:?}");
+}
+
+#[test]
+fn a_cantrip_the_hero_has_already_cant_be_picked_again() {
+    let Some(mut g) = opened() else { return };
+    let _in = g.put_in_place();
+    // An elf's lineage gives a cantrip, a sage's Magic Initiate two of the wizard's list.
+    choose_class(&mut g, "wizard");
+    step_until(&mut g, Row::Race, |g| g.creator_race(c(g)).is_some_and(|r| r.id == "high-elf" || r.id == "elf"));
+    choose_background(&mut g, "sage");
+    set(&mut g, |c| c.page = Page::Spells);
+    let held = g.held_cantrips(c(&g));
+    let feat = g.feat_cantrips(c(&g), FeatFrom::Background);
+    let race = g.own_cantrips(c(&g));
+    assert!(!race.is_empty() && feat.len() == 2, "the race's {race:?}, the feat's {feat:?}");
+    assert!(feat.iter().all(|(id, _)| !race.iter().any(|(r, _)| r == id)), "the feat offers none of the race's");
+    let list = g.creator_spell_list(c(&g));
+    let mut tried = 0;
+    for (k, (id, _)) in list.iter().enumerate().filter(|(_, (_, cantrip))| *cantrip) {
+        let Some((_, whence)) = held.iter().find(|(h, _)| h == id) else { continue };
+        g.toggle_spell(k);
+        assert!(c(&g).spells.is_empty(), "{id} was picked twice");
+        assert!(said(&mut g).ends_with(&format!(": already yours ({whence})")));
+        tried += 1;
+    }
+    assert!(tried >= 2, "the feat's cantrips are in the class's list too");
 }
 
 // ---- the starting equipment and gold
@@ -304,8 +363,22 @@ fn the_kit_always_fits_the_purse() {
         let want: BTreeMap<String, u32> = cl.equipment.iter().filter(|s| sold.iter().any(|(i, _)| *i == s.item)).map(|s| (s.item.clone(), s.count)).collect();
         assert_eq!(kit, want, "{id}: its starting equipment as far as the store sells it");
         set(&mut g, |c| c.cart = kit);
-        assert_eq!(g.creator_purse(c(&g)), (value.max(gp * 100), value), "{id}: the gold or the kit's price, whichever is more");
+        // (The SRD's gold beside the equipment: the kit's price and it are the gold alone, but for the wizard, whose kit is dearer.)
+        assert_eq!(g.creator_purse(c(&g)), ((value + cl.equipment_gold * 100).max(gp * 100), value), "{id}: the equipment with its gold, or the gold alone");
     }
+    // The wizard: the equipment and 5 GP, or 55 GP.
+    choose_class(&mut g, "wizard");
+    set(&mut g, |c| c.page = Page::Store);
+    let kit = g.creator_kit(c(&g)).0;
+    set(&mut g, |c| c.cart = kit);
+    let (budget, spent) = g.creator_purse(c(&g));
+    assert_eq!(budget - spent, 500, "5 GP beside the whole equipment");
+    let robe = g.creator_store(c(&g)).iter().position(|(id, _)| id == "robes").expect("the store sells robes");
+    g.change_cart(robe, false);
+    assert_eq!(g.creator_purse(c(&g)).0, 5_500, "a part put back: the gold alone");
+    assert!(g.creator_page_missing(c(&g)).is_some_and(|t| t.ends_with("too much: put something back.")));
+    g.change_cart(robe, true);
+    assert_eq!((g.creator_purse(c(&g)), g.creator_page_missing(c(&g))), ((budget, spent), None), "bought again: the equipment with its gold");
     // Dice are their average, a number is itself, nothing is no gold.
     let of = |s: &str| ClassDef { starting_gold: s.into(), ..Default::default() }.starting_gold_cp();
     assert_eq!((of("5d4x10"), of("5d4"), of("155"), of("")), (12_500, 1_250, 15_500, 0));
@@ -362,21 +435,30 @@ fn a_page_isnt_left_before_it_is_done() {
     let (nc, ns, _, _) = g.creator_spell_choices(c(&g));
     assert_eq!((nc, ns), (3, 6));
     g.creator_forward();
-    assert_eq!((c(&g).page, said(&mut g).as_str()), (Page::Spells, "Choose 3 more cantrips."));
-    let of = |cantrip: bool| (0..list.len()).filter(|k| list[*k].1 == cantrip).collect::<Vec<_>>();
+    assert_eq!((c(&g).page, said(&mut g).as_str()), (Page::Spells, "Still to choose: Cantrips: 3, Spells: 6. Go on again to leave it so."));
+    // (Those the background's feat gives can't be picked: `a_cantrip_the_hero_has_already_cant_be_picked_again`.)
+    let held = g.held_cantrips(c(&g));
+    let of = |cantrip: bool| (0..list.len()).filter(|k| list[*k].1 == cantrip && !held.iter().any(|(h, _)| *h == list[*k].0)).collect::<Vec<_>>();
     let (cantrips, spells) = (of(true), of(false));
     cantrips[..3].iter().for_each(|k| g.toggle_spell(*k));
     g.toggle_spell(cantrips[3]);
     assert_eq!((g.creator_spell_counts(c(&g)), said(&mut g).as_str()), ((3, 0), "You know 3 cantrips: drop one first."));
     spells[..5].iter().for_each(|k| g.toggle_spell(*k));
     g.creator_forward();
-    assert_eq!((c(&g).page, said(&mut g).as_str()), (Page::Spells, "Choose 1 more spells."));
+    assert_eq!((c(&g).page, said(&mut g).as_str()), (Page::Spells, "Still to choose: Spells: 1. Go on again to leave it so."));
     g.toggle_spell(spells[5]);
     g.toggle_spell(spells[6]);
     assert_eq!((g.creator_spell_counts(c(&g)), said(&mut g).as_str()), ((3, 6), "You know 6 spells: drop one first."));
     g.toggle_spell(spells[0]);
     g.toggle_spell(spells[6]);
     assert_eq!(g.creator_spell_counts(c(&g)), (3, 6), "one dropped, another picked");
+    g.creator_forward();
+    assert_eq!(c(&g).page, Page::Beliefs);
+    // One left out: said once, and the next press goes on.
+    set(&mut g, |c| c.page = Page::Spells);
+    g.toggle_spell(spells[6]);
+    g.creator_forward();
+    assert_eq!((c(&g).page, said(&mut g).as_str()), (Page::Spells, "Still to choose: Spells: 1. Go on again to leave it so."));
     g.creator_forward();
     assert_eq!(c(&g).page, Page::Beliefs);
 
@@ -392,6 +474,64 @@ fn a_page_isnt_left_before_it_is_done() {
     choose_class(&mut g, "fighter");
     set(&mut g, |c| (c.page, c.god) = (Page::Beliefs, 0));
     assert_eq!(g.creator_page_missing(c(&g)), None);
+}
+
+#[test]
+fn points_not_spent_are_said_before_the_end() {
+    let Some(mut g) = opened() else { return };
+    let _in = g.put_in_place();
+    choose_class(&mut g, "fighter");
+    step_until(&mut g, Row::Method, |g| g.creator_method(c(g)) == Some(AbilityMethod::PointBuy));
+    // STR 15 -> 13: four points free.
+    g.change_score(Str as usize, -1);
+    g.change_score(Str as usize, -1);
+    assert_eq!(g.points_left(c(&g)), 4);
+    set(&mut g, |c| c.page = Page::Store);
+    g.creator_forward();
+    assert!(g.creator.is_some(), "asked first");
+    assert_eq!(said(&mut g), "Still to choose: Ability points: 4. Go on again to leave it so.");
+    // Something changed: asked again.
+    g.change_row(Row::Ability(Con as usize), 1);
+    g.creator_forward();
+    assert_eq!(said(&mut g), "Still to choose: Ability points: 2. Go on again to leave it so.");
+    g.creator_forward();
+    assert!(g.creator.is_none(), "the next press makes the hero, without a name too");
+    assert!(!g.world.person.name.is_empty());
+}
+
+#[test]
+fn what_class_and_background_both_give_is_given_once() {
+    let Some(g) = opened() else { return };
+    let _in = g.put_in_place();
+    let bag = |g: &Game, class: &str, back: &str, item: &str| {
+        let mut hero = c(g).clone();
+        hero.class = g.project.db.classes.iter().position(|x| x.id == class).unwrap();
+        hero.background = g.project.db.backgrounds.iter().position(|x| x.id == back).unwrap();
+        hero.cart = g.creator_kit(&hero).0;
+        let d = g.creator_member_def(&hero).member.def;
+        let worn = crate::defs::EquipSlot::ALL.iter().filter(|s| d.equipment.item(**s) == Some(item)).count() as u32;
+        worn + d.inventory.iter().filter(|s| s.item == item).map(|s| s.count).sum::<u32>()
+    };
+    for (class, back, item, n) in [
+        ("wizard", "sage", "robes", 1),
+        ("wizard", "sage", "quarterstaff", 1),
+        ("warlock", "sage", "book", 1),
+        ("rogue", "criminal", "thieves-tools", 1),
+        // By number: a wizard's two daggers and a criminal's two.
+        ("wizard", "criminal", "dagger", 4),
+    ] {
+        assert_eq!(bag(&g, class, back, item), n, "{class} and {back}: {item}");
+    }
+    // Bought twice in the store: meant, and the background's stays too.
+    let mut second = g.project.db.background("sage").unwrap().equipment.clone();
+    let wizard = g.project.db.class("wizard").unwrap().clone();
+    let has = |v: &[crate::inventory::ItemStack]| v.iter().any(|s| s.item == "robes");
+    crate::runtime::races::give_once(&g.project.db, &wizard, Some(&[("robes".into(), 2)]), &mut second);
+    assert!(has(&second));
+    crate::runtime::races::give_once(&g.project.db, &wizard, Some(&[]), &mut second);
+    assert!(has(&second), "the class's robe wasn't bought: the background's is the only one");
+    crate::runtime::races::give_once(&g.project.db, &wizard, None, &mut second);
+    assert!(!has(&second));
 }
 
 // ---- the finished character

@@ -139,7 +139,7 @@ impl Game {
         let profs: std::collections::BTreeSet<String> = block.proficiencies.iter().map(|p| crate::srd::abilities::proficiency_id(p)).collect();
         let roller = crate::srd::check::Roller { abilities: &block.abilities, proficiencies: &profs, level: block.proficiency_level(), training: None };
         let r = conditions::rules(self.who_conditions(who));
-        let mode = if (save && r.save_disadvantage) || (!save && r.check_disadvantage) { class_mode.combine(Mode::Disadvantage) } else { class_mode };
+        let mode = if (save && r.save_disadvantage) || (!save && r.check_disadvantage) || conditions::check_banes(self.who_conditions(who), spec.ability, save) { class_mode.combine(Mode::Disadvantage) } else { class_mode };
         // (Guidance's die, Enhance Ability's and Beacon of Hope's advantage.)
         let (adv, dice, spent) = conditions::check_boons(self.who_conditions(who), spec.ability, &spec.proficiency, save);
         let mode = if adv { mode.combine(Mode::Advantage) } else { mode };
@@ -482,6 +482,9 @@ impl Game {
             return;
         }
         let near = self.fight.as_ref().and_then(|c| c.order.iter().filter(|f| !f.out && f.who != who && (f.side == side) == allies).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1))));
+        // (Help: an ally next to it who needs it, down or to be shaken awake, before a foe.)
+        let needs = |f: &&super::Fighter| f.side == side && f.who != who && !f.out && self.who_dist(who, f.who) <= 1 && ((f.down && !f.saves.stable) || self.shakeable(f.who).is_some());
+        let near = if aim == Aim::Help { self.fight.as_ref().and_then(|c| c.order.iter().find(needs)).map(|f| self.who_tile(f.who)).or(near) } else { near };
         let Some(c) = self.fight.as_mut() else { return };
         c.aim = aim;
         if let Some(t) = near {
@@ -567,6 +570,12 @@ impl Game {
                     self.fight.as_mut().ok_or("No fight")?.turn.action = true;
                     return Ok(());
                 }
+                // (An ally asleep or spellbound next to it: shaken out of it; SRD 5.2.1, Sleep, Hypnotic Pattern.)
+                if let Some(a) = self.shakeable(target).filter(|_| !foe && dist <= 1 && target != me.who) {
+                    self.fight.as_mut().ok_or("No fight")?.turn.action = true;
+                    self.shake(me.who, target, &a);
+                    return Ok(());
+                }
                 if !foe || dist > 1 {
                     return Err("Help against a foe next to you");
                 }
@@ -603,6 +612,7 @@ impl Game {
                 // The target's Strength or Dexterity saving throw (its better one) against 8 + STR + proficiency.
                 let dc = self.unarmed_dc(me.who);
                 let ability = self.better_save(target, &["str", "dex"]);
+                self.forces_save(me.who, target);
                 let saved = self.who_check(target, ability, dc, true).is_some_and(|r| r.success == Some(true));
                 let multi = self.multiattack_of(me.who);
                 let c = self.fight.as_mut().ok_or("No fight")?;
@@ -728,13 +738,13 @@ impl Game {
         crate::srd::Spec::parse(what, false).map_or(0, |s| self.modifier_of(who, &s))
     }
 
-    /// What holds `who`: a grapple or restraint with an escape DC (a monster's hit, a net, an Unarmed Strike's
-    /// grapple), or an older grapple by a fighter without one (DC 0: its grappler's DC is worked out); the condition,
+    /// What holds `who`: a grapple, a restraint or whatever else has an escape DC (a monster's hit, a net, an Unarmed Strike's
+    /// grapple, a cloaker over its head), or an older grapple by a fighter without one (DC 0: its grappler's DC is worked out); the condition,
     /// the DC and who holds it.
     pub(super) fn escape_dc(&self, who: Who) -> Option<(Condition, i32, String)> {
         self.who_conditions(who)
             .iter()
-            .find(|a| matches!(a.condition, Some(Condition::Grappled | Condition::Restrained)) && (a.escape > 0 || (a.condition == Some(Condition::Grappled) && !a.by.is_empty())))
+            .find(|a| a.condition.is_some() && (a.escape > 0 || (a.condition == Some(Condition::Grappled) && !a.by.is_empty())))
             .map(|a| (a.condition.unwrap(), a.escape, a.by.clone()))
     }
 
@@ -752,7 +762,7 @@ impl Game {
         let tag = self.who_tag(who);
         if let Some(l) = self.who_conditions_mut(held) {
             if conditions::origin_of(l, Condition::Grappled) == tag {
-                conditions::remove(l, Condition::Grappled);
+                conditions::end_grapple(l);
             }
         }
         let name = self.who_name(who);
@@ -772,7 +782,9 @@ impl Game {
     /// grapple or restraint ends on a success.
     pub(super) fn escape(&mut self, who: Who) {
         let Some((c, dc, by)) = self.escape_dc(who) else { return };
-        let skill = if self.check_bonus(who, "acrobatics") > self.check_bonus(who, "athletics") { "acrobatics" } else { "athletics" };
+        // (A cloaker is torn off by strength alone; from a grapple one may slip too.)
+        let slips = matches!(c, Condition::Grappled | Condition::Restrained);
+        let skill = if slips && self.check_bonus(who, "acrobatics") > self.check_bonus(who, "athletics") { "acrobatics" } else { "athletics" };
         let name = self.who_name(who);
         let holder = self.who_of_tag(&by);
         // (No DC kept: the grappler's Unarmed Strike DC, SRD 5.2.1.)
@@ -780,7 +792,14 @@ impl Game {
         let ok = self.who_check(who, skill, dc, false).is_some_and(|r| r.success == Some(true));
         if ok {
             if let Some(l) = self.who_conditions_mut(who) {
-                conditions::remove(l, c);
+                // (Free of a grapple, of what held only as long too; out of what engulfed it, of all of it.)
+                if c == Condition::Grappled {
+                    conditions::end_grapple(l);
+                } else {
+                    let source = l.iter().find(|a| a.condition == Some(c)).map(|a| a.source.clone()).filter(|s| s.starts_with(conditions::ACTION));
+                    conditions::remove(l, c);
+                    conditions::remove_source(l, &source.unwrap_or_default());
+                }
             }
             if let Some(f) = holder.and_then(|h| self.fight.as_mut().and_then(|f| f.fighter_mut(h))) {
                 if f.grappling == Some(who) {
@@ -791,6 +810,61 @@ impl Game {
         } else {
             self.fight_log(format!("{name} {}", crate::lang::tr_ui("can't escape")));
         }
+    }
+
+    /// What another creature's action next to `target` can end on it (`ActiveCondition::shaken`): one it can't act for first.
+    pub(super) fn shakeable(&self, target: Who) -> Option<conditions::ActiveCondition> {
+        let list = self.who_conditions(target);
+        let idle = |a: &conditions::ActiveCondition| !conditions::can_act(std::slice::from_ref(a));
+        list.iter().filter(|a| a.shaken && a.condition.is_some()).max_by_key(|a| idle(a)).cloned()
+    }
+
+    /// The AI's `who` shakes an ally out of what keeps it from acting: one next to it, else it walks to one it reaches this
+    /// turn (its action must be free; a beast wouldn't think of it). True when it did something.
+    pub(super) fn ai_shake_step(&mut self, who: Who, side: super::Side) -> bool {
+        let Some(c) = &self.fight else { return false };
+        if c.turn.action || c.turn.attacked || self.who_abilities(who).score(crate::srd::Ability::Int) < 4 {
+            return false;
+        }
+        let walked = c.turn.ai_walked;
+        let held: Vec<Who> = c.order.iter().filter(|f| f.side == side && f.who != who && !f.out && !f.down).map(|f| f.who).filter(|w| !conditions::can_act(self.who_conditions(*w)) && self.shakeable(*w).is_some()).collect();
+        let Some(ally) = held.into_iter().min_by_key(|w| self.who_dist(who, *w)) else { return false };
+        if self.who_dist(who, ally) <= 1 {
+            return self.act_on(&Aim::Help, ally).is_ok();
+        }
+        if walked {
+            return false;
+        }
+        let (reach, here) = (self.reachable(who), self.who_tile(who));
+        let at = self.who_space(ally);
+        let next = |t: &TilePos| at.iter().any(|p| p.0.abs_diff(t.0).max(p.1.abs_diff(t.1)) <= 1);
+        let Some(goal) = reach.keys().copied().filter(next).min_by_key(|t| reach[t].0) else { return false };
+        let path = Self::path_to(&reach, here, goal);
+        if path.is_empty() {
+            return false;
+        }
+        if let Some(c) = &mut self.fight {
+            c.turn.ai_walked = true;
+        }
+        self.walk(path);
+        true
+    }
+
+    /// `who` shakes `target` out of what holds its mind or its sleep (Sleep, Hypnotic Pattern), or tears off what clings to it
+    /// (a cloaker: a Strength (Athletics) check against the escape DC).
+    fn shake(&mut self, who: Who, target: Who, a: &conditions::ActiveCondition) {
+        let (name, tname) = (self.who_name(who), self.who_name(target));
+        let say = |s: &str| crate::lang::tr_ui(s).replacen("{}", &name, 1).replacen("{}", &tname, 1);
+        if a.escape > 0 && !self.who_check(who, "athletics", a.escape, false).is_some_and(|r| r.success == Some(true)) {
+            self.fight_log(say("{} can't free {}"));
+            return;
+        }
+        // (A sleeper is woken, still poisoned by what put it to sleep.)
+        let sleeps = a.condition == Some(Condition::Unconscious);
+        if let Some(l) = self.who_conditions_mut(target) {
+            l.retain(|x| x.source != a.source || (sleeps && x.condition != Some(Condition::Unconscious)));
+        }
+        self.fight_log(if a.escape > 0 { say("{} frees {}") } else if sleeps { say("{} shakes {} awake") } else { say("{} shakes {} out of it") });
     }
 
     /// First aid for a fighter at 0 HP: a healer's kit the helper carries (the hero's inventory, a party member's own

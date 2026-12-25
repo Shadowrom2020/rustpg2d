@@ -7,7 +7,8 @@
 //! - **difficult** tiles cost double (`difficult_for`), for the caster's foes only with
 //!   `foes_only`;
 //! - **repeat**: the spell's save, damage and condition act again on a creature that starts its
-//!   turn inside or enters (once a turn), with `per_tile` on every tile it moves in it;
+//!   turn inside or enters (once a turn), with `per_tile` on every tile it moves in it; **turn end** (Flaming
+//!   Sphere): on one that ends its turn there, and it **rolls** into a creature with the caster's bonus action;
 //! - **silence**: no spell with a verbal component is cast inside;
 //! - **walls** stop walking and sight (the tiles become solid while it stands);
 //! - a **ward** (Globe of Invulnerability) keeps spells up to its level cast from outside from having an effect
@@ -70,6 +71,13 @@ impl Game {
             let (dx, dy) = f.dir();
             (t.0 + dx.round() as i32 * 2, t.1 + dy.round() as i32 * 2)
         });
+        // (Flaming Sphere: in an unoccupied space; aimed at a creature, the free one beside it nearest the caster.)
+        let at = if effect.rolls > 0 && !self.hop_free(at) {
+            let from = self.who_tile(caster);
+            self.circle_tiles(at, 1).into_iter().filter(|t| self.hop_free(*t)).min_by_key(|t| (t.0 - from.0).pow(2) + (t.1 - from.1).pow(2)).unwrap_or(at)
+        } else {
+            at
+        };
         let radius = (effect.feet / 5) as i32;
         let mut tiles = if effect.cage {
             // (Forcecage: the bars round the aimed tile; whoever stands where they come down is pushed out.)
@@ -97,11 +105,71 @@ impl Game {
             self.end_area(k);
         }
         let decor = self.place_area_object(&effect.prop, &tiles);
+        // (An instantaneous spell's: until the end of the caster's next turn, Ice Storm's hail; `areas_turn_over`.)
+        let left = if d.duration_rounds == 0 { crate::srd::conditions::THROUGH_NEXT_TURN } else { seconds };
         let from = self.who_tile(caster);
         let dir = ((at.0 - from.0).signum(), (at.1 - from.1).signum());
         let dir = if dir == (0, 0) { (1, 0) } else { dir };
         let only = d.only_for().map(|(t, n)| (t.to_vec(), n));
-        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left: seconds, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir });
+        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir });
+    }
+
+    /// `who`'s turn in a fight is over: its areas that lasted through that turn (less than a round left) are gone.
+    pub(super) fn areas_turn_over(&mut self, who: Who) {
+        while let Some(k) = self.areas.iter().position(|a| a.caster == who && a.left < crate::srd::conditions::ROUND - 1e-3) {
+            self.end_area(k);
+        }
+    }
+
+    /// `who` ends its turn (in a fight): the areas that act then (`Lasting::turn_end`: Flaming Sphere) on whom they reach.
+    pub(super) fn areas_turn_end(&mut self, who: Who) {
+        let space = self.who_space(who);
+        for k in 0..self.areas.len() {
+            if k < self.areas.len() && self.areas[k].effect.turn_end && self.areas[k].map == self.loaded.map.name && self.area_touches(k, who) && self.area_now(k).iter().any(|t| space.contains(t)) {
+                self.area_acts(k, who);
+            }
+        }
+    }
+
+    /// Where the rolling area of `source` goes when it is moved towards `to` (`Lasting::rolls`: Flaming Sphere): the tile it
+    /// stops on, before a wall or in the space of the first creature in its way, and that creature.
+    pub(super) fn roll_way(&self, source: &str, to: TilePos) -> Result<(TilePos, Option<Who>), &'static str> {
+        let a = self.areas.iter().find(|a| a.source == source && a.effect.rolls > 0 && a.map == self.loaded.map.name).ok_or("It is gone")?;
+        let from = a.center;
+        let d = (to.0 - from.0, to.1 - from.1);
+        let n = d.0.abs().max(d.1.abs());
+        if n == 0 {
+            return Err("It is there already");
+        }
+        if n > (a.effect.rolls / 5) as i32 {
+            return Err("Out of range");
+        }
+        let mut at = from;
+        for k in 1..=n {
+            let step = |v: i32| (v as f32 * k as f32 / n as f32).round() as i32;
+            let t = (from.0 + step(d.0), from.1 + step(d.1));
+            if let Some(w) = self.who_at(t) {
+                return Ok((t, Some(w)));
+            }
+            if !self.hop_free(t) {
+                break;
+            }
+            at = t;
+        }
+        if at == from { Err("Something is in its way") } else { Ok((at, None)) }
+    }
+
+    /// The rolling area of `source` is moved to tile `to`.
+    pub(super) fn roll_area(&mut self, source: &str, to: TilePos) {
+        let Some(k) = self.areas.iter().position(|a| a.source == source && a.effect.rolls > 0) else { return };
+        let tiles = self.circle_tiles(to, self.areas[k].radius.max(1));
+        let a = &mut self.areas[k];
+        (a.center, a.tiles) = (to, tiles);
+    }
+
+    /// The rolling areas on this map (a ball of fire): the tile each is on and its picture (its spell's bolt).
+    pub(super) fn rolling_areas(&self) -> impl Iterator<Item = (TilePos, Option<crate::defs::TextureRef>)> + '_ {
+        self.areas.iter().filter(|a| a.effect.rolls > 0 && a.map == self.loaded.map.name).map(|a| (a.center, self.project.db.spell(&a.spell).and_then(|d| d.visual.projectile.clone())))
     }
 
     /// Makes `tiles` stop walking and sight (a wall), walking alone (a cage), or nothing (a passable wall, any
@@ -465,7 +533,7 @@ impl Game {
             a.tick -= dt;
             if a.tick <= 0.0 {
                 a.tick += crate::srd::conditions::ROUND;
-                if a.effect.repeat {
+                if a.effect.repeat || a.effect.turn_end {
                     due.push(k);
                 }
                 // (A moving wall moves every six seconds while exploring, as on its caster's turns in a fight.)

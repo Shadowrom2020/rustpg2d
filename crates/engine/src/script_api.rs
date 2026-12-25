@@ -290,7 +290,8 @@ pub const API: &[ApiFn] = api! {
     "day"() -> Num "The in-game day (0 on the first day; sleeping and midnight move it on), e.g. for things that happen once a day";
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
     "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl or V)";
-    "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22) (queued)";
+    "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22); no time goes by: nothing runs down (pass_time() lets it pass) (queued)";
+    [since "0.45"] "pass_time"(hours: Num) "Lets hours of the world's time go by at once (0.5 = half an hour), past midnight too: the clock moves on, crops grow, and conditions, spells, shapes and everything else that lasts run down, as on a journey; nobody rests (queued)";
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
@@ -529,7 +530,7 @@ pub const API: &[ApiFn] = api! {
     "then_call"(function: Func) "Calls another script function after the queued actions";
     "cutscene"(function: Func) "Plays a script function as a cut-scene: HUD hidden, black bars, everyone else waits until its actions are done (queued)";
     "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y in a straight line, through walls and whatever else stands in the way: go round with one walk_to() for each corner (queued, blocks until it arrives)";
-    "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it; then both face each other (queued, blocks)";
+    "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it, in a straight line, through walls and whatever else stands in the way; then both face each other (queued, blocks)";
     "place"(target: Target, x: Num, y: Num) "Puts a character (by its name, else the first of that character definition; or the player) on tile x, y at once (queued)";
     "dim"(amount: Num, seconds: Num) "Darkens the scene to amount (0 = normal, 1 = deep night) over seconds, so lights show by day; a cut-scene's end brightens it again (queued)";
     "disable_spawners"(map: Map) "Switches off every enemy spawner of a map (\"\" = this one); their characters here vanish. Saved (queued)";
@@ -578,6 +579,7 @@ pub const API: &[ApiFn] = api! {
     "is_sitting"() -> Bool "Whether the player sits on a chair or bench";
     "is_sleeping"() -> Bool "Whether the player lies in a bed or the night is passing";
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";
+    [since "0.45"] "pick_pocket"(target: Target) "The one who acts tries a character's pocket: a DEX (Sleight of Hand) check against its passive Perception; unnoticed they get all its coins, else one of the first thing it carries. Its Pocket picked or Pocket: caught triggers say how it went (queued)";
     "unlock_achievement"(id: Achievement) "Unlocks an achievement for the player (queued; kept across save games)";
     "achievement_unlocked"(id: Achievement) -> Bool "Whether the player has unlocked an achievement";
     "open_crafting"(station: Station) "Opens the crafting window with the station's recipes (queued)";

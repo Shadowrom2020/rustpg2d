@@ -42,7 +42,9 @@ impl Game {
         let here = self.who_tile(me.who);
         // Running away: Dash once, as far from the foes as it gets.
         if self.ai_flees(me.who) {
-            if !turn.action {
+            // (Abjure Foes: only one of them, so it moves.)
+            let one = conditions::buffs(self.who_conditions(me.who)).any(|b| matches!(b, conditions::Buff::OneThing));
+            if !turn.action && !one {
                 let speed = self.who_speed_now(me.who);
                 let Some(c) = self.fight.as_mut() else { return };
                 c.turn.action = true;
@@ -103,6 +105,10 @@ impl Game {
                     return;
                 }
             }
+        }
+        // An ally asleep or spellbound that a shake wakes (Sleep, Hypnotic Pattern): done, or walked to.
+        if self.ai_shake_step(me.who, me.side) {
+            return;
         }
         // A party member's class actions (Rage, Second Wind, Action Surge, bonus strikes).
         if self.ai_class_step(me.who, me.side) {
@@ -287,6 +293,10 @@ impl Game {
                     return;
                 }
             }
+        }
+        // The bonus action still left: thieves' tools (Fast Hands).
+        if self.ai_tools_step(me.who, me.side) {
+            return;
         }
         // Nothing in reach after walking: Dodge (the action) rather than nothing.
         if !turn.action && turn.ai_walked {

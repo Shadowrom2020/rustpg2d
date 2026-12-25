@@ -70,6 +70,15 @@ fn a_ritual_a_search_and_hours_let_pass_run_down_what_lasts() {
     });
     // (What autoplay's `settime +H` calls, and coming to after a fight.)
     passes(&mut game, "hours let pass", 2.0, |g| g.advance_time(2.0));
+    // A script's or an event's `pass_time`, half an hour too, and past midnight.
+    passes(&mut game, "pass_time(0.5)", 0.5, |g| {
+        g.console_command("pass_time(0.5)");
+        frames(g, 3);
+    });
+    let (hour, day) = (game.world.clock.hour, game.world.clock.day);
+    game.console_command("pass_time(-1); pass_time(0)");
+    frames(&mut game, 3);
+    assert!((game.world.clock.hour - hour).abs() < 0.01 && game.world.clock.day == day, "no hours back: {}", game.status());
     // More than the spell had left: it is over.
     game.advance_time(3.0);
     frames(&mut game, 3);
@@ -131,4 +140,27 @@ fn hours_slept_off_after_a_poison_run_down_what_lasts() {
     assert!((DAY - day - took).abs() < 30.0, "the day's condition ran down by {} s", DAY - day);
     // (Unconscious is incapacitated, SRD 5.2.1: the spell of ten hours is over all the same.)
     assert!(game.world.hero.concentration.is_none() && !game.world.hero.effects.iter().any(|a| a.source == "blur@player"), "passed out, still concentrating: {}", game.status());
+}
+
+/// The example's journeys by signpost are journeys (0.45): what lasts runs down by the hours of the way, where until then only
+/// the clock was turned.
+#[test]
+fn a_journey_by_signpost_runs_down_what_lasts() {
+    if !crate::common::start("time_passes::a_journey_by_signpost_runs_down_what_lasts", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("time_passes_signpost");
+    let mut game = room(&tmp);
+    lasting(&mut game, 23.0 * 3600.0);
+    game.console_command("set_hour(6)");
+    frames(&mut game, 3);
+    let hours: f64 = crate::testroom::ask(&mut game, "signpost_hours(signposts()[0], signposts()[1])").parse().expect("the hours of the way");
+    assert!(hours > 0.5 && hours < 17.0, "{hours} hours");
+    let to = crate::testroom::ask(&mut game, "signposts()[1].map").trim_matches('"').to_string();
+    passes(&mut game, "a journey by signpost", hours, |g| {
+        g.console_command(r#"set_var("signpost_from", 0); set_var("signpost_options", 1); set_var("signpost_option_0", 1); set_var("signpost_pick", 0)"#);
+        frames(g, 3);
+        g.console_command("signpost_travel()");
+        assert!(until(g, 400, |g| field(g, "map") == to && !g.fading()), "there: {}", g.status());
+    });
 }

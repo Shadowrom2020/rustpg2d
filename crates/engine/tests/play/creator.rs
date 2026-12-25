@@ -180,17 +180,23 @@ fn the_background_and_the_scores_are_one_step() {
     totals_are_the_truth(&c, [0; 6]);
     let total = after(&c, " total ");
 
-    // The rest of the creator: the feats, the store (to its Start button), and the hero.
+    // The rest of the creator: the feats, the store (to its Start button; the points left are said once, Start again leaves
+    // them), and the hero.
+    let mut warned = false;
     for _ in 0..7 {
         let c = creator(&game);
         if c.is_empty() {
             break;
         }
-        if c.contains(" store ") {
+        if c.contains("Go on again to leave it so.") {
+            assert!(c.contains(" store ") && c.contains("msg:Still to choose: Ability points: "), "{c}");
+            warned = true;
+        } else if c.contains(" store ") {
             presses(&mut game, "up", 2);
         }
         press(&mut game, "enter");
     }
+    assert!(warned, "the points not spent are said before the hero is made");
     assert!(creator(&game).is_empty(), "the hero is made: {}", creator(&game));
     let ready = until(&mut game, 600, |g| !g.fading() && g.status().contains(" abilities="));
     assert!(ready, "{}", game.status());

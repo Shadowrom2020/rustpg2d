@@ -3750,6 +3750,7 @@
                     damage_type: Some(Psychic),
                     condition: Some(Frightened),
                     rounds: 1,
+                    until: SourceStart,
                 ),
                 (
                     name: "Possession",
@@ -3757,6 +3758,7 @@
                     save: Cha,
                     dc: 13,
                     condition: Some(Incapacitated),
+                    rounds: 1,
                     recharge: 6,
                 ),
             ],
@@ -3824,6 +3826,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -4811,6 +4814,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -5027,6 +5031,7 @@
                     reach_ft: 15,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -5113,6 +5118,10 @@
                     save: Wis,
                     dc: 16,
                     condition: Some(Charmed),
+                    after: (
+                        repeat_hurt: true,
+                        lasts_while: Alive,
+                    ),
                     per_day: 2,
                 ),
             ],
@@ -5705,7 +5714,13 @@
                     save: Con,
                     dc: 18,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Unconscious),
+                        hurt_ends: true,
+                        shaken: true,
+                    ),
                 ),
                 (
                     name: "Scorching Sands",
@@ -5906,6 +5921,7 @@
                     damage_type: Some(Thunder),
                     condition: Some(Deafened),
                     rounds: 1,
+                    until: TargetEnd,
                     legendary_only: true,
                 ),
             ],
@@ -6270,6 +6286,7 @@
                     damage_type: Some(Force),
                     condition: Some(Incapacitated),
                     rounds: 1,
+                    until: SourceStart,
                     legendary_only: true,
                 ),
             ],
@@ -6804,7 +6821,12 @@
                     save: Con,
                     dc: 20,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Paralyzed),
+                        then_repeats: true,
+                    ),
                 ),
                 (
                     name: "Cold Gale",
@@ -7099,6 +7121,7 @@
                     half: true,
                     condition: Some(Prone),
                     recharge: 4,
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(5),
@@ -7591,7 +7614,13 @@
                     save: Con,
                     dc: 21,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Unconscious),
+                        hurt_ends: true,
+                        shaken: true,
+                    ),
                 ),
                 (
                     name: "Scorching Sands",
@@ -7796,6 +7825,7 @@
                     damage_type: Some(Thunder),
                     condition: Some(Deafened),
                     rounds: 1,
+                    until: TargetEnd,
                     legendary_only: true,
                 ),
             ],
@@ -8155,6 +8185,7 @@
                     damage_type: Some(Force),
                     condition: Some(Incapacitated),
                     rounds: 1,
+                    until: SourceStart,
                     legendary_only: true,
                 ),
             ],
@@ -8684,7 +8715,12 @@
                     save: Con,
                     dc: 24,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Paralyzed),
+                        then_repeats: true,
+                    ),
                 ),
                 (
                     name: "Cold Gale",
@@ -9050,6 +9086,10 @@
                     save: Wis,
                     dc: 20,
                     condition: Some(Paralyzed),
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                    ),
                 ),
                 (
                     name: "Third Roar",
@@ -9202,6 +9242,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -9557,6 +9598,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -10079,6 +10121,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -10298,6 +10341,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -10428,6 +10472,25 @@
                     text: "Constitution Saving Throw: DC 12, each creature in a 30-foot Cone. If the basilisk sees its reflection in the Cone, the basilisk must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
                 ),
             ],
+            actions: [
+                (
+                    name: "Petrifying Gaze",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Con,
+                    dc: 12,
+                    condition: Some(Restrained),
+                    after: (
+                        repeat: true,
+                        then: Some(Petrified),
+                    ),
+                    recharge: 4,
+                    bonus: true,
+                ),
+            ],
             initiative: Some(-1),
         )),
     ),
@@ -10492,6 +10555,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -10630,6 +10694,13 @@
                     dice: "5d8+6",
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
+                    escape_dc: 16,
+                    after: (
+                        also: [
+                            Restrained,
+                        ],
+                    ),
+                    max_size: Some(Large),
                 ),
                 (
                     name: "Lightning Breath",
@@ -11241,6 +11312,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -11340,6 +11412,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -11477,7 +11550,13 @@
                     save: Con,
                     dc: 11,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Unconscious),
+                        hurt_ends: true,
+                        shaken: true,
+                    ),
                 ),
             ],
             initiative: Some(2),
@@ -11648,6 +11727,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -11727,6 +11807,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -12067,11 +12148,14 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -12187,6 +12271,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -12298,6 +12383,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -12345,6 +12431,14 @@
                     save: Con,
                     dc: 13,
                     condition: Some(Poisoned),
+                    rounds: 10,
+                    after: (
+                        also: [
+                            Paralyzed,
+                        ],
+                        repeat: true,
+                    ),
+                    grappled_only: true,
                 ),
             ],
             initiative: Some(0),
@@ -12512,7 +12606,13 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Blinded),
+                            escape_dc: 14,
+                            after: (
+                                shaken: true,
+                                lasts_while: Alive,
+                            ),
                         ),
                     ],
                 ),
@@ -12632,6 +12732,7 @@
                         (
                             condition: Some(Incapacitated),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),
@@ -12745,6 +12846,11 @@
                             save: Some(Con),
                             dc: 11,
                             condition: Some(Restrained),
+                            rounds: 14400,
+                            after: (
+                                repeat: true,
+                                then: Some(Petrified),
+                            ),
                         ),
                     ],
                 ),
@@ -12898,6 +13004,8 @@
                     dice: "3d4",
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
+                    escape_dc: 12,
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(2),
@@ -13120,6 +13228,13 @@
                     dice: "1d6+5",
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
+                    escape_dc: 13,
+                    after: (
+                        also: [
+                            Restrained,
+                        ],
+                    ),
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(5),
@@ -13239,11 +13354,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -13489,7 +13607,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
+                            with_advantage: true,
                             condition: Some(Blinded),
+                            escape_dc: 13,
+                            after: (
+                                shaken: true,
+                                lasts_while: Alive,
+                            ),
                         ),
                     ],
                 ),
@@ -13573,6 +13698,9 @@
                             save: Some(Con),
                             dc: 12,
                             condition: Some(Poisoned),
+                            after: (
+                                rest_dc: 12,
+                            ),
                         ),
                     ],
                 ),
@@ -13821,6 +13949,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -13909,6 +14038,7 @@
                     damage_type: Some(Thunder),
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -13990,6 +14120,14 @@
                     dice: "6d6",
                     damage_type: Some(Thunder),
                     condition: Some(Restrained),
+                    after: (
+                        ongoing: Some((
+                            dice: "6d6",
+                            damage_type: Some(Thunder),
+                        )),
+                        repeat: true,
+                    ),
+                    concentration: true,
                 ),
             ],
             initiative: Some(2),
@@ -14086,6 +14224,10 @@
                     save: Wis,
                     dc: 12,
                     condition: Some(Frightened),
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                    ),
                     recharge: 6,
                 ),
             ],
@@ -14213,6 +14355,7 @@
                     reach_ft: 15,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -14354,6 +14497,7 @@
                     dc: 11,
                     condition: Some(Poisoned),
                     rounds: 1,
+                    until: TargetEnd,
                     per_day: 1,
                 ),
             ],
@@ -14940,6 +15084,7 @@
                     long_ft: 60,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15168,6 +15313,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15243,6 +15389,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -15379,6 +15526,10 @@
                     dice: "4d6",
                     damage_type: Some(Force),
                     condition: Some(Restrained),
+                    escape_dc: 16,
+                    after: (
+                        lasts_while: Alive,
+                    ),
                 ),
             ],
             initiative: Some(7),
@@ -15440,6 +15591,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -15501,7 +15653,9 @@
                     save: Dex,
                     dc: 12,
                     condition: Some(Restrained),
+                    escape_dc: 10,
                     recharge: 5,
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -15562,6 +15716,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -16396,6 +16551,15 @@
                     damage_type: Some(Acid),
                     half: true,
                     condition: Some(Restrained),
+                    escape_dc: 12,
+                    after: (
+                        ongoing: Some((
+                            dice: "3d6",
+                            damage_type: Some(Acid),
+                        )),
+                        on_own_turn: true,
+                        lasts_while: Alive,
+                    ),
                 ),
             ],
             initiative: Some(-4),
@@ -16475,6 +16639,7 @@
                             dc: 10,
                             condition: Some(Paralyzed),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),
@@ -16570,6 +16735,7 @@
                             dc: 10,
                             condition: Some(Paralyzed),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),
@@ -16863,6 +17029,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -16932,6 +17099,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -17030,6 +17198,8 @@
                     dice: "2d8+4",
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
+                    escape_dc: 14,
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -17080,6 +17250,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 11,
                         ),
@@ -17152,11 +17323,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 15,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -17168,6 +17342,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -17343,6 +17518,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -17475,6 +17651,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 11,
                         ),
@@ -17558,6 +17735,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -17982,6 +18160,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -18113,6 +18292,7 @@
                     save: Dex,
                     dc: 13,
                     condition: Some(Restrained),
+                    escape_dc: 10,
                     recharge: 5,
                 ),
             ],
@@ -18169,6 +18349,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -18258,6 +18439,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),
@@ -18554,6 +18736,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -18669,6 +18852,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 15,
                         ),
@@ -18760,6 +18944,7 @@
                     dice: "3d6+5",
                     damage_type: Some(Bludgeoning),
                     half: true,
+                    grappled_only: true,
                 ),
             ],
             initiative: Some(6),
@@ -19147,6 +19332,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -19183,6 +19369,10 @@
                     save: Con,
                     dc: 15,
                     condition: Some(Restrained),
+                    after: (
+                        repeat: true,
+                        then: Some(Petrified),
+                    ),
                     recharge: 5,
                 ),
             ],
@@ -19553,6 +19743,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -19631,6 +19822,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -19871,6 +20063,7 @@
                     half: true,
                     condition: Some(Blinded),
                     rounds: 1,
+                    until: SourceStart,
                 ),
             ],
             initiative: Some(4),
@@ -20018,6 +20211,7 @@
                     damage_type: Some(Psychic),
                     condition: Some(Incapacitated),
                     rounds: 1,
+                    until: SourceStart,
                     recharge: 5,
                 ),
             ],
@@ -20186,6 +20380,17 @@
                     save: Wis,
                     dc: 11,
                     condition: Some(Charmed),
+                    after: (
+                        also: [
+                            Incapacitated,
+                        ],
+                        buff: Some(Compelled(
+                            toward: true,
+                        )),
+                        repeat: true,
+                        repeat_hurt: true,
+                    ),
+                    concentration: true,
                 ),
             ],
             initiative: Some(1),
@@ -20505,6 +20710,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -20520,6 +20726,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),
@@ -20767,6 +20974,13 @@
                             dc: 12,
                             condition: Some(Poisoned),
                             rounds: 1,
+                            after: (
+                                worse: [
+                                    Poisoned,
+                                    Unconscious,
+                                ],
+                                worse_rounds: 10,
+                            ),
                         ),
                     ],
                 ),
@@ -21509,6 +21723,15 @@
                     dice: "1d8+3",
                     damage_type: Some(Thunder),
                     condition: Some(Grappled),
+                    escape_dc: 13,
+                    after: (
+                        ongoing: Some((
+                            dice: "2d6",
+                            damage_type: Some(Thunder),
+                        )),
+                        on_own_turn: true,
+                    ),
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(7),
@@ -21941,9 +22164,11 @@
                         (
                             condition: Some(Grappled),
                             escape_dc: 20,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -22035,6 +22260,8 @@
                     dice: "3d8+10",
                     damage_type: Some(Piercing),
                     condition: Some(Restrained),
+                    rounds: 1,
+                    grappled_only: true,
                 ),
             ],
             legendary_resistance: 4,
@@ -22292,6 +22519,7 @@
                         (
                             condition: Some(Paralyzed),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -22518,6 +22746,7 @@
                     dc: 11,
                     condition: Some(Frightened),
                     rounds: 1,
+                    until: SourceStart,
                 ),
             ],
             pack_tactics: true,
@@ -22956,6 +23185,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -23191,6 +23421,13 @@
                     dice: "2d10+4",
                     damage_type: Some(Bludgeoning),
                     condition: Some(Grappled),
+                    escape_dc: 14,
+                    after: (
+                        also: [
+                            Restrained,
+                        ],
+                    ),
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(10),
@@ -23242,6 +23479,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -23357,6 +23595,25 @@
                     kind: BonusAction,
                     name: "Petrifying Gaze (Recharge 5–6)",
                     text: "Constitution Saving Throw: DC 13, each creature in a 30-foot Cone. If the medusa sees its reflection in the Cone, the medusa must make this save. First Failure: The target has the Restrained condition and repeats the save at the end of its next turn if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified condition instead of the Restrained condition.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Petrifying Gaze",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Con,
+                    dc: 13,
+                    condition: Some(Restrained),
+                    after: (
+                        repeat: true,
+                        then: Some(Petrified),
+                    ),
+                    recharge: 5,
+                    bonus: true,
                 ),
             ],
             initiative: Some(6),
@@ -23604,6 +23861,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -23698,6 +23956,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -23776,6 +24035,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -24787,6 +25047,7 @@
                         (
                             condition: Some(Frightened),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -24914,6 +25175,9 @@
                     on_hit: [
                         (
                             condition: Some(Poisoned),
+                            after: (
+                                rest_dc: 15,
+                            ),
                         ),
                     ],
                 ),
@@ -24925,6 +25189,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -24968,6 +25233,8 @@
                     half: true,
                     condition: Some(Stunned),
                     rounds: 1,
+                    until: SourceStart,
+                    grappled_only: true,
                 ),
             ],
             initiative: Some(0),
@@ -25300,10 +25567,14 @@
                     ],
                     on_hit: [
                         (
+                            when_dropped: true,
                             condition: Some(Poisoned),
-                        ),
-                        (
-                            condition: Some(Paralyzed),
+                            rounds: 600,
+                            after: (
+                                also: [
+                                    Paralyzed,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -25413,8 +25684,15 @@
                             save: Some(Con),
                             dc: 21,
                             condition: Some(Poisoned),
-                            dice: "6d6",
-                            damage_type: Some(Poison),
+                            rounds: 10,
+                            after: (
+                                buff: Some(NoHealing),
+                                ongoing: Some((
+                                    dice: "6d6",
+                                    damage_type: Some(Poison),
+                                )),
+                                repeat: true,
+                            ),
                         ),
                     ],
                 ),
@@ -25979,6 +26257,12 @@
                     damage_type: Some(Poison),
                     condition: Some(Poisoned),
                     rounds: 600,
+                    after: (
+                        worse: [
+                            Unconscious,
+                        ],
+                        shaken: true,
+                    ),
                 ),
             ],
             initiative: Some(2),
@@ -26031,11 +26315,14 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 19,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -26150,6 +26437,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -26191,6 +26479,10 @@
                     save: Wis,
                     dc: 10,
                     condition: Some(Frightened),
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                    ),
                     per_day: 1,
                 ),
             ],
@@ -26624,11 +26916,14 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 17,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -26833,11 +27128,14 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Grappled),
                             escape_dc: 19,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -27369,7 +27667,20 @@
                     dc: 15,
                     dice: "2d6+4",
                     damage_type: Some(Bludgeoning),
+                    extra: [
+                        (
+                            dice: "2d6",
+                            damage_type: Some(Fire),
+                        ),
+                    ],
                     condition: Some(Grappled),
+                    escape_dc: 14,
+                    after: (
+                        also: [
+                            Restrained,
+                        ],
+                    ),
+                    max_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -27892,6 +28203,18 @@
                     dice: "3d6",
                     damage_type: Some(Lightning),
                     condition: Some(Grappled),
+                    escape_dc: 14,
+                    after: (
+                        also: [
+                            Blinded,
+                            Restrained,
+                        ],
+                        ongoing: Some((
+                            dice: "3d6",
+                            damage_type: Some(Lightning),
+                        )),
+                    ),
+                    max_size: Some(Medium),
                 ),
             ],
             initiative: Some(-1),
@@ -28152,7 +28475,12 @@
                     save: Con,
                     dc: 13,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Paralyzed),
+                        then_repeats: true,
+                    ),
                 ),
             ],
             initiative: Some(2),
@@ -28715,6 +29043,7 @@
                         (
                             condition: Some(Charmed),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -29075,6 +29404,7 @@
                     long_ft: 240,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -29893,6 +30223,7 @@
                     dc: 10,
                     condition: Some(Deafened),
                     rounds: 1,
+                    until: SourceStart,
                     recharge: 6,
                 ),
             ],
@@ -29967,9 +30298,11 @@
                         (
                             condition: Some(Grappled),
                             escape_dc: 20,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -29988,6 +30321,7 @@
                     reach_ft: 30,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30205,6 +30539,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30429,6 +30764,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30501,11 +30837,14 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 17,
-                        ),
-                        (
-                            condition: Some(Restrained),
+                            after: (
+                                also: [
+                                    Restrained,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -30517,6 +30856,7 @@
                     reach_ft: 15,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -30754,6 +31094,7 @@
                     ],
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
                         ),
@@ -31173,6 +31514,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 13,
                         ),
@@ -31515,6 +31857,13 @@
                     dice: "1d10",
                     damage_type: Some(Poison),
                     condition: Some(Poisoned),
+                    after: (
+                        ongoing: Some((
+                            dice: "1d10",
+                            damage_type: Some(Poison),
+                        )),
+                        repeat: true,
+                    ),
                     recharge: 6,
                 ),
                 (
@@ -31648,6 +31997,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -31721,6 +32071,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -31801,6 +32152,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -31850,6 +32202,17 @@
                     damage_type: Some(Bludgeoning),
                     half: true,
                     condition: Some(Grappled),
+                    escape_dc: 14,
+                    after: (
+                        also: [
+                            Restrained,
+                        ],
+                        ongoing: Some((
+                            dice: "2d8",
+                            damage_type: Some(Bludgeoning),
+                        )),
+                        on_own_turn: true,
+                    ),
                     recharge: 4,
                 ),
             ],
@@ -32241,6 +32604,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -33560,6 +33924,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -33823,6 +34188,7 @@
                         (
                             condition: Some(Poisoned),
                             rounds: 1,
+                            until: SourceStart,
                         ),
                     ],
                 ),
@@ -34265,7 +34631,13 @@
                     save: Con,
                     dc: 14,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Unconscious),
+                        hurt_ends: true,
+                        shaken: true,
+                    ),
                 ),
             ],
             initiative: Some(3),
@@ -34917,7 +35289,12 @@
                     save: Con,
                     dc: 17,
                     condition: Some(Incapacitated),
-                    rounds: 1,
+                    rounds: 10,
+                    after: (
+                        repeat: true,
+                        then: Some(Paralyzed),
+                        then_repeats: true,
+                    ),
                 ),
             ],
             initiative: Some(4),
@@ -37040,6 +37417,7 @@
                     dc: 12,
                     condition: Some(Charmed),
                     rounds: 1,
+                    until: SourceStart,
                 ),
             ],
             initiative: Some(5),
@@ -37465,13 +37843,14 @@
                     ],
                     on_hit: [
                         (
+                            when_dropped: true,
                             condition: Some(Poisoned),
-                        ),
-                        (
-                            condition: Some(Poisoned),
-                        ),
-                        (
-                            condition: Some(Paralyzed),
+                            rounds: 600,
+                            after: (
+                                also: [
+                                    Paralyzed,
+                                ],
+                            ),
                         ),
                     ],
                 ),
@@ -37563,6 +37942,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -37632,6 +38012,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Huge),
                             condition: Some(Prone),
                         ),
                     ],
@@ -37935,6 +38316,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],

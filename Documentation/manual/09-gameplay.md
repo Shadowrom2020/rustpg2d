@@ -110,7 +110,9 @@ round ([Time of day](#time-of-day)).
   at half speed unless the creature is two or more sizes smaller; *Grapple* on the creature you hold
   lets it go (free). *Help* aimed at an
   ally at 0 HP next to you is **first aid**: a healer's kit in the bag makes it stable at once (one
-  of the kit's ten uses), else a Medicine check against DC 10 does. While a monster's hit holds you
+  of the kit's ten uses), else a Medicine check against DC 10 does. Aimed at an ally whom *Sleep*, *Hypnotic Pattern* or a
+  dragon's Sleep Breath holds, it **shakes** them awake or out of it (since 0.45); an ally with a cloaker over its head is
+  freed by a Strength (Athletics) check. Allies the AI plays, and foes with some wits, do it by themselves. While a monster's hit holds you
   (grappled or restrained, with an escape DC), or any grapple holds you, *Grapple* becomes
   **Escape** (the action): Athletics or Acrobatics (the better one) against the escape DC, which for
   a grapple by a creature is its grapple DC; held characters the AI plays try it when no foe is in reach. Drawing or
@@ -452,11 +454,14 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   rest** and all after a long one; *Action Surge* and the monk's **Focus Points** all after a short
   rest; *Bardic Inspiration* after a long rest (a short one from *Font of Inspiration*):
   - barbarian: *Rage* (bonus action: resistance to bludgeoning, piercing and slashing damage, the
-    rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes, over
-    after a turn without attacking), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes; it lasts
+    until the end of the next turn, and goes on for another when in that turn the barbarian attacks a foe, makes one roll a
+    saving throw (a shove, a grapple, *Topple*) or extends it with a bonus action: *Rage* used again, which spends none of its
+    uses; party members played by the AI do that by themselves; it ends at once when the barbarian can't act (incapacitated) or
+    puts on heavy armor, in which no rage begins), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
     reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
-    *Intimidating Presence* (bonus action, once a long rest: a creature within 30 ft is
-    frightened on a failed WIS save);
+    *Intimidating Presence* (bonus action, once a long rest, then for a use of *Rage* each time: every foe within 30 ft is
+    frightened for a minute on a failed WIS save, which it repeats at the end of each of its turns);
   - fighter: *Second Wind* (bonus action: 1d10 + level hit points; 2 to 4 uses), *Action Surge*;
   - monk: *Martial Arts*' bonus strike, *Flurry of Blows* (1 Focus Point, two unarmed strikes),
     *Patient Defense* (Disengage free, or Disengage and Dodge for 1 point), *Step of the Wind* (Dash
@@ -466,15 +471,20 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     the next attack roll of the turn; only before moving, and the speed is 0 until the turn ends; party members played by
     the AI take it when they attack from where they stand), and the Thief's *Fast Hands*
     (since 0.45, bonus action): *Fast Hands: Thieves' Tools* disarms a found trap or picks a lock within 5 ft (aimed at its
-    square, a trap first; the check of outside a fight, with thieves' tools), and **using an item** or casting from a wand or
-    staff takes the bonus action while it is free, else the action (a scroll takes the action; picking pockets is no part of
-    the game);
+    square, a trap first; the check of outside a fight, with thieves' tools), *Fast Hands: Pick a pocket* tries the pocket of a foe
+    beside the thief ([Picking pockets](#picking-pockets)), and **using an item** or casting from a wand or
+    staff takes the bonus action while it is free, else the action (a scroll takes the action). A party member the AI plays
+    takes out the thieves' tools with a bonus action it has left at the end of its turn, when its average roll does it: for a
+    found trap in reach, or, when it could attack nobody, for the lock of a door or gate beside it;
   - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
-    *Abjure Foes* (Channel Divinity), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
+    *Abjure Foes* (Channel Divinity: the nearest foes within 60 ft, as many as the Charisma modifier, at least one,
+    are frightened for a minute or until they take damage, and do only one thing on each of their turns: move, act or take a
+    bonus action; badge `ONE`), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
   - ranger: *Favored Enemy* (Hunter's Mark without a slot, 2 to 6 times a long rest), *Tireless*
     (temporary hit points);
   - cleric: *Divine Spark* (Channel Divinity: 1d8 to 4d8 + WIS healing for an ally, or radiant
-    damage a CON save halves), *Turn Undead*, the Life domain's *Preserve Life*;
+    damage a CON save halves), *Turn Undead* (the undead within 30 ft are frightened and incapacitated for a minute
+    and walk away; it ends when one takes damage, or for all when the cleric is incapacitated or falls), the Life domain's *Preserve Life*;
   - druid: *Wild Shape* (bonus action, 2 to 4 uses: see *Shapes and summons*), the Land circle's
     *Land's Aid* (a use of Wild Shape: necrotic damage a CON save halves);
   - bard: *Bardic Inspiration* (an ally within 60 ft gets the die for an attack roll or save that
@@ -502,7 +512,8 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   level, back after a short rest.
 - **Riders and reactions** work by themselves: *Sneak Attack*, *Colossus Slayer*, *Divine Strike*
   and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
-  save or stunned), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
+  save or stunned until the monk's next turn begins; one that makes it has half its speed until then, and the next attack
+  against it advantage), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
   *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves a hit's damage), *Deflect
   Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
   Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
@@ -1174,12 +1185,20 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     the end of each of its turns and is free on a success; *then*, a condition that follows a second
     failure (*Sleep*: incapacitated, then unconscious, a WIS save; elves and those immune to
     exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
-    *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*, *Sunbeam*,
-    *Sunburst*, *Power Word Stun* and *Contagion* use it.
+    *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
+    *Sunburst*, *Power Word Stun* and *Contagion* use it. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
+    made end them, three failed turn to stone (or let the contagion last without more saves), in any order.
+  - **What ends it early** (since 0.45): *Sleep*, *Hypnotic Pattern* and *Eyebite*'s sleep are over for a target that takes
+    damage or whom another creature shakes out of it with its action (*Help*). Who is held by the pattern has a speed of 0.
+  - **On a successful save** (since 0.45): what follows this part is for those who made the save (*Flesh to Stone*: can't
+    move for a round; *Ray of Enfeeblement*: disadvantage on the next attack). **Only** with *more than* so many hit points
+    is the same for the healthy (*Power Word Stun*: above 150 it only stops them for a round).
   - **Again on later turns** (*Again*): while the spell lasts, the caster uses it again without a
     slot, as an action or a bonus action (*Spiritual Weapon*, *Flaming Sphere*, *Call Lightning*,
     *Heat Metal*, *Arcane Sword*, *Sunbeam*, *Vampiric Touch*, *Produce Flame*'s thrown flame): the
-    Cast window lists it as a row *again*.
+    Cast window lists it as a row *again*. With **At once** it acts in the turn it is cast too (*Sunbeam*'s first beam, *Call
+    Lightning*'s first bolt, *Heat Metal*'s first damage); without, casting only begins it (*Flame Blade*, *Dragon's Breath*,
+    *Produce Flame*).
   - **Drain**: the caster heals half the damage dealt (*Vampiric Touch*).
   - **After a melee hit**: a smite (*Divine Smite*, *Shining Smite*, which was *Branding Smite*) is cast
     as a bonus action right after the caster hits with a melee weapon: the Reaction window offers each
@@ -1190,6 +1209,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     the caster's next turn), **Exposed** (*Guiding Bolt*: the next attack against the target has
     advantage; *Shining Smite*: every attack against it while the spell lasts), **a die to damage
     rolls** (*Ray of Enfeeblement*: 1d8 less on the target's weapon damage).
+    Since 0.45: **a speed times a number** (0: it can't move), **disadvantage** on attacks, ability checks or saves, all of
+    them, those with one ability or only the next one (*Vicious Mockery*: the next attack; *Heat Metal*: attacks and checks
+    until the caster's next turn), **no opportunity attacks** (*Shocking Grasp*), **glowing** (*Faerie Fire*, *Starry Wisp*,
+    *Shining Smite*: neither invisible nor hidden by darkness).
   - **A choice when cast** (*Mode*, since 0.42): a spell with modes asks which after it is picked: the
     Cast window shows a window *Which way?* with a row a mode and what it does, the action bar's list
     the same (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
@@ -1330,6 +1353,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   - **moves with the caster** and a radius in feet (*Spirit Guardians*: 15 ft around the cleric,
     3d8 radiant, WIS save for half, foes only, their speed halved);
   - **silence**: no spell with a verbal component is cast inside (*Silence*);
+  - **acts at the end of a turn** and **rolls** (since 0.45): *Flaming Sphere* appears on a free tile you aim at, burns
+    whoever ends its turn within 5 ft of it, and sheds light. Its row *again* (a bonus action) rolls it up to 30 ft: into a
+    creature's space, which makes the save, and there it stops;
   - **wall**: a wall across the aimed tile, its length in feet, stops walking and sight (*Wall of
     Stone*, *Wall of Force*; cast outside a fight two tiles ahead).
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
@@ -1340,9 +1366,14 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   if only for a moment (stunned, or passed out from a poison), ends what the spell gave everyone. Casting for a minute
   or longer, as a ritual is, takes concentration too: it ends the spell held before.
 - **How long a spell lasts** (SRD 5.2.1): in a fight its rounds are counted as its caster's turns begin, whoever has the
-  effect: *Shield* ends as the caster's next turn begins, a minute is ten rounds. What an instantaneous or one-round
-  spell does to somebody else (*Color Spray*, *Guiding Bolt*) holds through the caster's next turn and ends with it.
-  Outside fights a round is six seconds.
+  effect: a minute is ten rounds. What lasts one round ends as its text says: *until the start of your next turn* (*Shield*,
+  *Ray of Frost*'s slowness, *Sunbeam*'s blindness, *Conjure Fey*'s fear) as the caster's next turn begins, *until the end of
+  your next turn* (*Color Spray*, *Guiding Bolt*, *Chill Touch*, *Ray of Sickness*) when that turn is over. The same holds for
+  class features (*Stunning Strike* ends as the monk's next turn begins, *Turn Undead*'s minute is ten of the cleric's turns)
+  and for what monsters do, where the text may name the target's own next turn instead (a ghoul's claw). What a spell of an
+  instant leaves on the ground (*Ice Storm*'s hail: difficult terrain) lies until the end of the caster's next turn. It lasts its time
+  also when the one who did it is dead. For creators: **Until** beside a part's rounds
+  ([Database › Spells](05-database.md#spells-recipes-and-achievements)). Outside fights a round is six seconds.
 - **Outside fights** the **Spells** tab (L) is the spellbook: the known and preparable spells by
   level, the slots, the DC, P prepares or unprepares, ←/→ choose the slot, Enter casts (healing,
   boons, light, Knock; spells that attack wait for a fight). A heal
@@ -2029,7 +2060,13 @@ Special abilities*):
 - **Save actions**: a dragon's breath, a wing beat, a gaze. The monster uses one when it catches a
   foe and none of its own side: everyone in the area (a cone or line from it, a sphere at a point
   or around itself) rolls the saving throw against its DC, and takes the damage (half on a success
-  when the action says so) and the condition. *Recharge 5-6*: it is spent until a d6 at the start
+  when the action says so) and the condition, for as long as the SRD says (until the start or the end of the monster's next
+  turn, or the end of the target's: *Until*). What has no time lasts until it ends: a behir's coils or a giant spider's web
+  until the target escapes (the action *Escape* against its DC) or is out of reach, a harpy's song while she concentrates, an
+  aboleth's domination until a save made when hurt succeeds or the aboleth falls. Many make the target save again at the end
+  of each of its turns, and some have a second stage: a brass dragon's *Sleep Breath* incapacitates, then puts to sleep until
+  hurt, a silver dragon's *Paralyzing Breath* paralyzes, a gorgon's turns to stone; a homunculus's bite knocks out who fails
+  by 5 or more. After the fight all of it ends but being stone. *Recharge 5-6*: it is spent until a d6 at the start
   of the monster's turn shows 5 or 6 ("Fire Breath recharges (6)"); others have uses a day, and
   one without damage or recharge (Frightful Presence) once a fight.
 - **Legendary actions**: at the end of each other creature's turn a legendary monster takes one,
@@ -2123,9 +2160,11 @@ hero keeps theirs between fights (saved with the game); the HUD shows them after
 
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
 or CR): the caster themselves, whoever is on their side in a fight and, outside one, a fellow of the party are willing and
-make no saving throw. On the hero cast by themselves the same window opens (all six scores are the beast's); a
-foe that fails its WIS save becomes the weakest beast it may (an orc warrior an owl), an ally the
-strongest. By the SRD 5.2.1 the creature keeps its own hit points and gets **temporary hit points**, as many
+make no saving throw. The caster the player plays chooses the beast in the same window, for themselves, an ally or a foe that
+failed its WIS save (since 0.45; before, only for themselves), among the beasts the party knows within the limit; on the hero all six
+scores are the beast's. Closed without a choice, the spell on someone else takes the weakest of them for a foe, the strongest for an ally. A
+caster the AI plays chooses by itself among all the project's beasts: a foe becomes the weakest it may (an orc warrior an owl), an
+ally the strongest (so does the player's spell on someone else while the party knows no beast that fits). By the SRD 5.2.1 the creature keeps its own hit points and gets **temporary hit points**, as many
 as the beast has (since 0.45; before, the beast's hit points stood in for its own). The shape lasts while the caster
 concentrates and ends early when those temporary hit points are gone: the creature is itself again, the rest of the
 damage goes to its own hit points, and the spell is over, in a fight and outside one. A long rest ends it too.
@@ -2228,6 +2267,21 @@ The **Pick a lock (DEX check)** action and `lockpick(dc, var)` roll it for any p
 became DCs.
 
 In the example, the **Locked Chest** by the river near the farm (DC 12) holds coins and a potion.
+
+### Picking pockets
+
+*Since 0.45.* E beside someone while **sneaking** (Left Ctrl or V) asks: *Talk*, *Pick the pocket* or *Leave it*. The one who
+acts, the hero or the party member walked, makes a DEX (Sleight of Hand) check against the other's **passive Perception** (5
+less while it lies asleep). Unnoticed, the thief gets all the **coins** the character carries, else **one of the first
+thing**; what it wears or holds can't be taken, nor what it sells or would drop only as loot. Caught, nothing is taken, and
+the character is on guard against another try until the map is left. It can be tried on every character outside the party that
+is no foe (a beast, an ooze or a plant only when it carries something). In a fight a Thief's *Fast Hands* does it to a foe with the
+Bonus Action.
+
+By itself the game does nothing more: whether the watch comes is the project's. A character's (or its definition's) events
+**Pocket picked** and **Pocket: caught** run then, with the thief as the one who set them off: a line, *Change standing*, *Start
+fight*, a flag for the purse missed later. The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
+an event or a script, a dialog's choice for one, whether anybody sneaks or not.
 
 ### The lock menu (since 0.42)
 
@@ -2369,7 +2423,9 @@ An event begun from a window (a thing used there) plays with the clock running, 
 ritual's ten minutes, a search's minute, each stretch of a journey, the hours until the hero comes to after a fight or a
 poison. The clock moves on, crops grow, and the conditions of the whole party, the spells concentrated on, shapes, summoned creatures,
 poison on weapons, lasting areas and a spell's light run down by the same time. Damage or healing every round isn't
-dealt for such hours. Setting the clock (*Set time of day*, `set_hour(h)`) passes no time: nothing runs down.
+dealt for such hours. Events let hours go by the same way with *Let time pass*, scripts with `pass_time(hours)` (since
+0.45): the example's signposts do for the way walked. Setting the clock (*Set time of day*, `set_hour(h)`) passes no
+time: nothing runs down.
 
 **In a fight the clock follows the rounds**, as the SRD counts them: while a turn-based fight
 runs, the clock stands still however long a turn is thought about, and every round that ends

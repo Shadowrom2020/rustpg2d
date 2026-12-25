@@ -606,18 +606,32 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   Each attack's
   **on a hit** section adds **Damage** of other types (a dragon's bite: plus 2d6 fire) and
   **Effects**: a saving throw (or none) with its DC against a condition for some rounds (0 = until
-  it ends), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
-  for a grapple or restraint (the target's *Escape* action rolls against it), and a **disease** (a
-  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. The SRD
+  it ends; one round ends when its **Until** says: as the monster's next turn begins, when that turn is over, or on the
+  target's next turn), and / or damage on a failed save (half on a success when ticked), and an **escape DC**
+  for a grapple or restraint (the target's *Escape* action rolls against it), what comes **After** (below), and a **disease** (a
+  magical contagion's id, *Rules › Contagions*) a failed save, or the hit without a save, gives the hero. Since 0.45 an
+  effect can be **only** for a hit that drops the target to 0 hit points, which leaves it stable (a phase spider's venom),
+  for a target of at most a size (**Largest size**), or for an attack roll with advantage (a darkmantle). The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
 - **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
   creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
-  rounds, *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*), **legendary actions** (an
+  rounds and *until* when (as above; 0 rounds = until it ends: the target stands up, escapes (**Escape DC**), makes a save
+  it repeats, or the fight is over), what comes **After** (since 0.45), **Concentration** (it ends with the creature's), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*; since 0.45
+  also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Largest size**
+  and **Only whom it grapples** (a chuul's tentacles)), **legendary actions** (an
   attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's
   breath, a troll's regeneration, a wolf's Pack Tactics ([Gameplay › Monster abilities](09-gameplay.md#monster-abilities)).
+  **After** (a save action's, an attack's effect's, a class action's *Area save*) says what more the failed save does: *Also gives*
+  other conditions that come and go with the first, a *Buff* (a bane), *Damage each turn*; *Save again each turn* (at the
+  end of each of its turns) or *Save again when hurt*, a success ending it all; *Second failure gives* another condition,
+  and *Saves go on after it*; *Failed by 5 also gives*, what failing by 5 or more adds, and for how many
+  rounds; *Damage ends it*, *Another's action ends it* (an ally shakes the target awake or, with an escape DC, tears off what
+  holds it) and *Lasts while* the one who did it is *Alive* or *Able* to act. *Damage on its own turns*: as the
+  monster's turn begins, not the target's (a gelatinous cube). *Save after a long rest*: a Constitution save against this DC
+  after each long rest ends it; it outlasts the fight (an otyugh's bite).
 - **Resistant to**, **Immune to**, **Vulnerable to**: damage types it takes half, no or double
   damage from (an assassin shrugs off half of the poison);
   **Can't get**: conditions it is immune to (a grimlock can't be blinded). Saving throws against
@@ -1023,6 +1037,11 @@ where the player picks ready-made characters and may run the creator again for m
    and the languages. A project without backgrounds gets the scores alone (*Ability scores*), one
    without methods the background with the project's scores.
 
+   **Nothing is picked twice** (since 0.45): a skill, tool or cantrip the hero has already is left out of the other choices. The
+   class's step lists its skills with the taken ones grey and where they are from (*Athletics: already yours (Soldier)*); picking a background that
+   gives a skill the class had picked moves the class's pick to another one and says so. A feat's cantrips and skills stand
+   under its rows as *Already yours* when the hero has them.
+
 ![The creator's background and ability scores: the standard array placed for a wizard, the Acolyte's increase (+2 INT, +1 WIS) beside the scores](../images/game-creator-abilities.webp)
 
 4. **Feats**, when a feat asks for choices: the background's feat (*Magic Initiate*'s spellcasting
@@ -1035,7 +1054,8 @@ where the player picks ready-made characters and may run the creator again for m
    1st-level spells, with the selected spell's level, school, casting time, range and text on the
    right. The counts on top say how many are picked: a wizard's three cantrips and six spells for
    the **spellbook**, a sorcerer's four cantrips and two known spells, a bard's, a warlock's. Enter
-   or a click picks or drops a spell, and *Next* waits until all are picked. Clerics and druids
+   or a click picks or drops a spell. A cantrip the hero has already (an elf's lineage, the background's *Magic Initiate*, a
+   feature) stands grey with where it is from and can't be picked again. Clerics and druids
    pick their cantrips here and prepare their spells in the game.
 
 ![The creator's spells step: a wizard's cantrips and spellbook](../images/game-creator-spells.webp)
@@ -1060,7 +1080,7 @@ where the player picks ready-made characters and may run the creator again for m
    and the class has **starting gold** (the class's *Starting gold*: the SRD 5.2.1's fixed amount,
    below; dice and a multiplier such as `5d4x10` give their average). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
-   that equipment's price, whichever is more, so the kit always fits: a player who is happy with
+   that equipment's price with the gold that comes with it, whichever is more, so the kit always fits: a player who is happy with
    it just starts, and anyone can swap parts of it. Right, Enter or *+* buys one, Left or *−* puts
    one back (its price is free again); picking another class fills the cart with that class's
    kit. The
@@ -1071,6 +1091,15 @@ where the player picks ready-made characters and may run the creator again for m
    purse. Without a store (or without starting gold) the hero gets the class's starting equipment as
    before.
 
+   **What isn't used up is said once** (since 0.45): cantrips and spells not picked when leaving their step, and points of the
+   point buy left before the end: "Still to choose: Ability points: 4. Go on again to leave it so." The next press goes on. The
+   name may stay empty (the hero gets the project's).
+
+   **Things both sets give are given once** (since 0.45): of gear the class's equipment and the background's each hold one of (a
+   wizard and sage's robes, staff; a warlock and sage's book; a rogue and criminal's thieves' tools) the hero gets one. What is
+   used up (food, packs, ammunition, coins) and what either set gives several of (daggers) stays, and so does a second one
+   bought in the store.
+
    The starting gold of the example's and the starter library's classes:
 
    | Class | Gold | Class | Gold | Class | Gold |
@@ -1080,10 +1109,12 @@ where the player picks ready-made characters and may run the creator again for m
    | Cleric | 110 gp | Paladin | 150 gp | Warlock | 100 gp |
    | Druid | 50 gp | Ranger | 150 gp | Wizard | 55 gp |
 
-   A wizard's kit costs more than that in the store (95 gp 2 sp: the spellbook alone is 50 gp), so
-   a wizard's budget is the kit's price.
+   The SRD's choice is the class's equipment with a little gold, or this gold alone. For all classes but one that comes to the
+   same sum. A wizard's equipment is dearer (95 gp 2 sp: the spellbook alone is 50 gp) and comes with 5 gp: as long as all of
+   it is in the cart the budget is its price and those 5 gp; with a part put back it is the 55 gp, and the page can't be left
+   while the cart costs more. (*Class › Equipment gold* is that gold in a project of your own.)
 
-![The creator's starter store: a fighter's starting equipment already in the cart (chain mail, sword, shield, crossbow, bolts, dungeoneer's pack)](../images/game-creator-store.webp)
+![The creator's starter store: a fighter's starting equipment already in the cart (Chainmail, Dungeoneer's Pack, Flail, Greatsword, Javelin x8)](../images/game-creator-store.webp)
 
 *Start adventure* makes the hero: the scores with the background's increase (stopping at 20), the
 project's, the race's, the chosen, the background's, the feats' and the class's proficiencies, the

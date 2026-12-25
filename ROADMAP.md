@@ -441,10 +441,20 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   furniture facing up after a script's `place()`; every place that lets hours pass runs down what lasts (`Game::pass_hours`);
   `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45;
   a quest's marker hangs over its target (`runtime/markers.rs`); a spell's rounds are counted on its caster's turns
-  (`spells_run`: Shield ends as the next turn begins, a minute is ten rounds, *until the end of your next turn* through that
+  (`rounds_run`: Shield ends as the next turn begins, a minute is ten rounds, *until the end of your next turn* through that
   turn); a moment's incapacity, passing out from a poison and a ritual end a concentration; what is dropped lands in front, or
   on a free tile beside; `duplicate_def` and `delete_def` mark the project changed; the texts of `damage_around`,
   `damage_area` and `walk_to`; the editor script's `windowshot` gives up after five seconds instead of waiting for ever.
+  Mended (2026-12-25): what lasts a round says whether it ends at the start or the end of the turn of the one who did it, or of
+  the one who has it (`LastsUntil`: spell parts, stat blocks, class effects), class features and monsters' actions count their
+  rounds as spells do, *Intimidating Presence* and a rage last as the SRD 5.2.1 says, and `approach` says that it goes through walls.
+  Mended (2026-12-26): what a failed save does and what ends it (`Aftermath`: repeated and second saves, escapes, damage, the end
+  of the one who did it) for monsters and class features, a rage kept by a foe's save or a bonus action, the spells that act as
+  they are cast, the one-round effects of nine spells and *Stunning Strike*. Left (each needs a system of its own): a ghost's
+  possession, a kraken's swallowing, an aboleth's command over the charmed, webs and ropes that can be cut, whirlwinds that carry
+  their victims (and a gelatinous cube that carries its own). Mended (2026-12-26): what ends an effect and whom it takes by the
+  SRD 5.2.1 (*Help* shakes a sleeper awake, *Flaming Sphere* rolls, three of a kind for *Flesh to Stone*, what ends a rage, the
+  gazes of basilisk and medusa, hit effects with an end, a size or only at 0 hit points, one thing a turn after *Abjure Foes*).
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a
@@ -491,6 +501,14 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   decision). Left as
   they are (the maintainer, 2026-12-24): the shaders repeat `VertexOutput`; `StructureDef::capture` and `place` stay in the
   engine. Also noted (the grouping is a proposal):
+
+  *Decided by the maintainer and built (2026-12-26):* `pass_time(hours)`, the music in a save, no proficiencies every hero of the
+  example has, the creator's taken picks grey and its unspent points said, Polymorph's beast chosen by the caster, the wizard's gold
+  by the SRD, nothing given twice by class and background, picking pockets (Fast Hands, `runtime/pickpocket.rs`), the AI's thieves' tools,
+  the tests of every action, function and field in CI. *The maintainer on them (2026-12-25):* the wizard's gold stays the whole kit
+  plus 5 gp (or 55 gp alone); Polymorph's window stays the beasts the party knows; whoever catches the hero at their pocket reacts
+  and thinks less of the hero (the personal standing falls), witnesses don't count; foes with class features are an item of 0.46.0.
+  *Left open for picking pockets:* shops' goods.
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
@@ -612,7 +630,7 @@ filled in from that choice, and only then is it built.
 
 - [ ] Left from *A firm base* — `feature/firm-base-rest` (the maintainer, 2026-12-24: into this version, not the backlog)
 
-  **Goal.** The two things 0.45.0 decided but did not build.
+  **Goal.** The things 0.45.0 decided but did not build.
 
   **Design.**
   - **The ground materials' pictures are decoded once, not at every start** (about 125 ms of the 1.9 s to the first
@@ -622,11 +640,17 @@ filled in from that choice, and only then is it built.
   - **The other ten tests of the coverage map** (`Documentation/dev/test-coverage.md` proposes twenty, ordered by how
     much untested code each reaches; 0.45.0 wrote the first ten, 2026-12-25): numbers 11 to 20, and the map made again
     (`scripts/coverage/map.py`).
+  - **Foes with class features** (the maintainer, 2026-12-25): a character who is no party member can be given a
+    class's features (a bandit rogue with Cunning Action and Fast Hands, a hostile cleric who turns undead), and the
+    fights' AI uses them as it uses a monster's actions. Today only party members have a class's features; a monster's
+    stat block names its own actions. The difficulty the editor says for an encounter counts them.
 
-  **Engine.** The materials' cache (`render/`, approved with this item); the tests change nothing.
+  **Engine.** The materials' cache (`render/`, approved with this item); the class features of a character outside the
+  party (`runtime/turns/features.rs`, the AI's choice of them; approved with this item); the tests change nothing.
 
   **Verify.** Loading times before and after with `scripts/perf/measure.sh` on the example and the stress project, cold
-  and warm; the new tests pass and the coverage map names what they reach.
+  and warm; the new tests pass and the coverage map names what they reach; a fight against a foe with a class, played by the AI, in a play test (it uses
+  its features, the log names them).
 
 ## 0.47.0 — Learning
 

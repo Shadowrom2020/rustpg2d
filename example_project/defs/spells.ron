@@ -487,6 +487,10 @@
             Repeat(
                 then: Some(Unconscious),
             ),
+            Ends(
+                hurt: true,
+                shaken: true,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1435,6 +1439,7 @@
                 buff: Speed(
                     feet: -10,
                 ),
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -1561,6 +1566,7 @@
                 buff: Ac(
                     bonus: 5,
                 ),
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -1600,6 +1606,10 @@
                     (17, "4d8"),
                 ],
                 damage_type: Some(Lightning),
+            ),
+            Buff(
+                buff: NoOpportunity,
+                until: TargetStart,
             ),
         ],
         story_only: false,
@@ -1720,6 +1730,12 @@
                     (17, "4d6"),
                 ],
                 damage_type: Some(Psychic),
+            ),
+            Buff(
+                buff: Disadvantage(
+                    once: true,
+                ),
+                until: TargetEnd,
             ),
         ],
         story_only: false,
@@ -2019,6 +2035,9 @@
             Buff(
                 buff: Exposed(),
             ),
+            Buff(
+                buff: Outlined,
+            ),
         ],
         story_only: false,
         visual: (
@@ -2309,6 +2328,14 @@
             Again(
                 casting: Bonus,
             ),
+            Lasting(
+                effect: (
+                    later: true,
+                    feet: 5,
+                    turn_end: true,
+                    rolls: 30,
+                ),
+            ),
         ],
         story_only: false,
         visual: (
@@ -2341,10 +2368,6 @@
             "druid",
         ],
         parts: [
-            Save(
-                ability: Con,
-                half: false,
-            ),
             Damage(
                 by_level: [
                     (2, "2d8"),
@@ -2358,8 +2381,17 @@
                 ],
                 damage_type: Some(Fire),
             ),
+            Buff(
+                buff: Disadvantage(
+                    attacks: true,
+                    checks: true,
+                ),
+                rounds: 1,
+                until: SourceStart,
+            ),
             Again(
                 casting: Bonus,
+                at_once: true,
             ),
         ],
         story_only: false,
@@ -2993,7 +3025,23 @@
                     minus: true,
                 ),
             ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    attacks: true,
+                    checks: true,
+                    ability: Some(Str),
+                ),
+            ),
             Repeat(),
+            OnSave,
+            Buff(
+                buff: Disadvantage(
+                    once: true,
+                ),
+                rounds: 1,
+                until: SourceStart,
+            ),
         ],
         story_only: false,
         visual: (
@@ -3625,6 +3673,7 @@
             ),
             Again(
                 casting: Action,
+                at_once: true,
             ),
         ],
         story_only: false,
@@ -4004,6 +4053,15 @@
             Condition(
                 condition: Incapacitated,
                 on_fail: true,
+            ),
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
             ),
         ],
         story_only: false,
@@ -4970,6 +5028,11 @@
                 ],
                 damage_type: Some(Cold),
             ),
+            Lasting(
+                effect: (
+                    difficult: true,
+                ),
+            ),
         ],
         story_only: false,
         visual: (
@@ -5280,7 +5343,9 @@
                 condition: Poisoned,
                 on_fail: true,
             ),
-            Repeat(),
+            Repeat(
+                of: 3,
+            ),
         ],
         story_only: false,
         visual: (
@@ -6053,10 +6118,12 @@
             Condition(
                 condition: Blinded,
                 on_fail: true,
+                rounds: 1,
+                until: SourceStart,
             ),
-            Repeat(),
             Again(
                 casting: Action,
+                at_once: true,
             ),
         ],
         story_only: false,
@@ -6761,12 +6828,25 @@
             "wizard",
         ],
         parts: [
+            Only(
+                hp_at_most: 150,
+            ),
             Condition(
                 condition: Stunned,
                 on_fail: false,
             ),
             Repeat(
                 ability: Some(Con),
+            ),
+            Only(
+                hp_over: 150,
+            ),
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+                rounds: 1,
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -7057,6 +7137,9 @@
                     (17, "4d8"),
                 ],
                 damage_type: Some(Radiant),
+            ),
+            Buff(
+                buff: Outlined,
             ),
         ],
         story_only: false,
@@ -7400,6 +7483,9 @@
             ),
             Buff(
                 buff: Exposed(),
+            ),
+            Buff(
+                buff: Outlined,
             ),
         ],
         story_only: false,
@@ -8055,6 +8141,11 @@
             "wizard",
         ],
         parts: [
+            Spares(
+                types: [
+                    "construct",
+                ],
+            ),
             Save(
                 ability: Con,
                 half: false,
@@ -8065,6 +8156,15 @@
             ),
             Repeat(
                 then: Some(Petrified),
+                of: 3,
+            ),
+            OnSave,
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+                rounds: 1,
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -8840,6 +8940,10 @@
             Condition(
                 condition: Unconscious,
                 on_fail: true,
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
             ),
             Mode(
                 name: "Panicked",
@@ -9804,6 +9908,7 @@
                 condition: Frightened,
                 on_fail: true,
                 rounds: 1,
+                until: SourceStart,
             ),
             Again(
                 casting: Bonus,

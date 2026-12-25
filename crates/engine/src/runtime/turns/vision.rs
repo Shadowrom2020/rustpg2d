@@ -151,13 +151,16 @@ impl Game {
             return Sight::Unseen("blind");
         }
         // (See Invisibility: the invisible are seen like anyone else.)
-        if conditions::has(self.who_conditions(target), Condition::Invisible) && !within(Sense::SeeInvisible) {
+        // (Starry Wisp, Faerie Fire: what glows can't be invisible, and the dark doesn't hide it.)
+        let glows = conditions::buffs(self.who_conditions(target)).any(|b| matches!(b, conditions::Buff::Outlined));
+        if conditions::has(self.who_conditions(target), Condition::Invisible) && !within(Sense::SeeInvisible) && !glows {
             return Sight::Unseen("invisible");
         }
         let best = self.who_space(target).into_iter().map(|t| self.tile_obscured(viewer, t)).min_by_key(|o| o.0).unwrap_or((Obscured::None, ""));
         match best.0 {
             Obscured::None => Sight::Clear,
             Obscured::Light => Sight::Dim(best.1),
+            Obscured::Heavy if glows && best.1 == "dark" => Sight::Dim("dim"),
             Obscured::Heavy => Sight::Unseen(best.1),
         }
     }

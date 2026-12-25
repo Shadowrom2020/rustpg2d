@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use super::{AttackSpec, Side, Who};
 use crate::classes::{ActCost, ActEffect, ActTarget, ClassAct, ClassTraits, FeatureEffect, Recharge};
+use crate::runtime::traps::ToolsJob;
 use crate::runtime::Game;
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Ability, DamageType, Mode};
@@ -21,7 +22,7 @@ const RAGE_ROUNDS: u32 = 100;
 pub(in crate::runtime) struct ClassFx {
     /// Rounds of rage left (0 = not raging).
     pub rage: u32,
-    /// It attacked or was hurt since its last turn (the rage goes on).
+    /// It attacked this turn, or began to rage in it: the rage goes on until the end of its next turn.
     pub rage_kept: bool,
     /// It made a Frenzy attack in this rage (exhaustion when it ends).
     pub frenzied: bool,
@@ -34,12 +35,6 @@ pub(in crate::runtime) struct ClassFx {
     /// Sacred Weapon: the attack bonus and the rounds left.
     pub weapon_buff: (i32, u32),
     pub temp_hp: i32,
-}
-
-/// Rounds as condition seconds: a condition given on someone's turn lasts through `rounds` of
-/// the target's turns (they tick at the start of each).
-fn rounds_secs(rounds: u32) -> f32 {
-    (rounds.max(1) + 1) as f32 * conditions::ROUND - 0.5
 }
 
 impl Game {
@@ -284,12 +279,17 @@ impl Game {
             ActCost::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
             _ => {}
         }
-        if !a.resource.is_empty() && self.uses(who, &a.resource).is_none_or(|(left, _)| left < a.spend.max(1) as i32) {
+        // (A rage that would end with this turn: the Bonus Action extends it and costs no use.)
+        if a.effect == ActEffect::Rage && self.rage_ends_now(who) {
+            return Ok(());
+        }
+        if !self.has_uses(who, a) {
             return Err("No uses left");
         }
         let fx = self.fx(who);
         match &a.effect {
             ActEffect::Rage if fx.rage > 0 => Err("Already raging"),
+            ActEffect::Rage if self.in_heavy_armor(who) => Err("Not in heavy armor"),
             ActEffect::FrenzyAttack if fx.rage == 0 => Err("Only while raging"),
             ActEffect::UnarmedStrikes { .. } if !t.attacked => Err("Attack first"),
             ActEffect::Reckless if fx.reckless => Err("Already reckless"),
@@ -426,9 +426,19 @@ impl Game {
                 self.use_tools(me.who, job);
                 return Ok(());
             }
+            ActEffect::PickPocket => {
+                let i = self.who_index(target).ok_or("Not a foe")?;
+                let went = self.pick_pocket(i)?;
+                self.fight_log(format!("{name}: {act_name} > {} {}", self.who_name(target), crate::lang::tr_ui(if went { "unnoticed" } else { "caught" })));
+            }
+            // (Raging already: a Bonus Action extends the rage, no use spent; SRD 5.2.1.)
+            ActEffect::Rage if self.fx(me.who).rage > 0 => {
+                self.extend_rage(me.who, &act_name);
+                return Ok(());
+            }
             ActEffect::Rage => {
                 if let Some(fx) = self.fx_mut(me.who) {
-                    (fx.rage, fx.rage_kept, fx.frenzied) = (RAGE_ROUNDS, false, false);
+                    (fx.rage, fx.rage_kept, fx.frenzied) = (RAGE_ROUNDS, true, false);
                 }
                 self.fight_log(format!("{name}: {act_name}"));
             }
@@ -482,7 +492,7 @@ impl Game {
                 }
                 self.fight_log(format!("{name}: {act_name} > {} (d{die})", self.who_name(target)));
             }
-            ActEffect::AreaSave { feet, save, ability, condition, rounds, types, single, destroy } => {
+            ActEffect::AreaSave { feet, save, ability, condition, rounds, types, single, destroy, until, after, up_to } => {
                 let dc = self.feature_dc(me.who, *ability);
                 let tiles = (*feet / 5) as i32;
                 let foes: Vec<Who> = if *single {
@@ -490,12 +500,20 @@ impl Game {
                 } else {
                     self.fight.as_ref().ok_or("No fight")?.order.iter().filter(|f| f.side != me.side && !f.out && !f.down).map(|f| f.who).filter(|w| self.tiles_between(me.who, *w) <= tiles).collect()
                 };
-                let foes: Vec<Who> = foes.into_iter().filter(|w| types.is_empty() || self.who_block(*w).is_some_and(|b| types.iter().any(|t| b.creature_type.to_ascii_lowercase().contains(t.as_str())))).collect();
+                let mut foes: Vec<Who> = foes.into_iter().filter(|w| types.is_empty() || self.who_block(*w).is_some_and(|b| types.iter().any(|t| b.creature_type.to_ascii_lowercase().contains(t.as_str())))).collect();
+                // (Abjure Foes: as many as the Charisma modifier, the nearest.)
+                if let Some(a) = up_to {
+                    foes.sort_by_key(|w| self.tiles_between(me.who, *w));
+                    foes.truncate(self.who_mod(me.who, *a).max(1) as usize);
+                }
                 self.fight_log(format!("{name}: {act_name} (DC {dc})"));
                 let destroy_cr = if *destroy { self.who_traits(me.who).and_then(|t| t.riders.iter().filter_map(|e| if let FeatureEffect::DestroyUndead { cr } = e { Some(*cr) } else { None }).reduce(f32::max)) } else { None };
                 for w in foes {
-                    let ok = self.who_check(w, save.id(), dc, true).is_some_and(|r| r.success == Some(true));
-                    if ok {
+                    self.forces_save(me.who, w);
+                    self.resolving.save_against = Some(*condition);
+                    let rec = self.who_check(w, save.id(), dc, true);
+                    self.resolving.save_against = None;
+                    if rec.as_ref().is_some_and(|r| r.success == Some(true)) {
                         continue;
                     }
                     let cr = self.who_block(w).and_then(|b| crate::srd::encounter::parse_cr(&b.cr)).unwrap_or(99.0);
@@ -505,9 +523,8 @@ impl Game {
                         self.dies(w);
                         continue;
                     }
-                    if let Some(l) = self.who_conditions_mut(w) {
-                        conditions::apply(l, &ConditionSpec::new(*condition, rounds_secs(*rounds)));
-                    }
+                    let missed_by = rec.map_or(0, |r| dc as i64 - r.total);
+                    self.lay_effect(me.who, w, &Laid { condition: *condition, rounds: *rounds, until: *until, escape_dc: 0, after, save: Some(*save), dc, source: &format!("act:{}", a.name), missed_by });
                 }
             }
             ActEffect::WeaponBuff { ability, rounds } => {
@@ -594,6 +611,9 @@ impl Game {
                 } else {
                     let n = n.max(0);
                     let dc = self.feature_dc(me.who, ability.unwrap_or(Ability::Wis));
+                    if save.is_some() {
+                        self.forces_save(me.who, target);
+                    }
                     let saved = save.is_some_and(|s| self.who_check(target, s.id(), dc, true).is_some_and(|r| r.success == Some(true)));
                     let n = if saved { n / 2 } else { n };
                     self.fight_log(format!("{name}: {act_name} > {} {n}", self.who_name(target)));
@@ -610,9 +630,7 @@ impl Game {
                 self.fight_log(format!("{name}: {act_name}"));
             }
         }
-        if !a.resource.is_empty() {
-            self.spend(me.who, &a.resource, a.spend.max(1) as i32);
-        }
+        self.pay_uses(me.who, &a);
         if let Some(c) = &mut self.fight {
             match a.cost {
                 ActCost::Action => c.turn.action = true,
@@ -661,9 +679,7 @@ impl Game {
     /// Spends class action `id`'s use and its cost of the turn (in a fight).
     pub(in crate::runtime) fn pay_class_act(&mut self, who: Who, id: &str) {
         let Some(a) = self.class_acts(who).into_iter().find(|a| a.id == id) else { return };
-        if !a.resource.is_empty() {
-            self.spend(who, &a.resource, a.spend.max(1) as i32);
-        }
+        self.pay_uses(who, &a);
         if let Some(c) = &mut self.fight {
             match a.cost {
                 ActCost::Action => c.turn.action = true,
@@ -727,7 +743,20 @@ impl Game {
 
     /// Whether a use of class action `a`'s resource is left (true for one without a resource).
     pub(in crate::runtime) fn has_uses(&self, who: Who, a: &ClassAct) -> bool {
-        a.resource.is_empty() || self.uses(who, &a.resource).is_some_and(|(left, _)| left >= a.spend.max(1) as i32)
+        a.resource.is_empty() || self.paid_by(who, a).is_some()
+    }
+
+    /// What pays for class action `a` now: uses of its own resource, or with too few left one of what it takes `instead`
+    /// (Intimidating Presence: of Rage).
+    pub(super) fn paid_by<'a>(&self, who: Who, a: &'a ClassAct) -> Option<(&'a str, i32)> {
+        let n = a.spend.max(1) as i32;
+        [(a.resource.as_str(), n), (a.instead.as_str(), 1)].into_iter().find(|(id, n)| !id.is_empty() && self.uses(who, id).is_some_and(|(left, _)| left >= *n))
+    }
+
+    fn pay_uses(&mut self, who: Who, a: &ClassAct) {
+        if let Some((id, n)) = self.paid_by(who, a) {
+            self.spend(who, id, n);
+        }
     }
 
     /// `who` uses its class action `id` outside a fight (the action bar, a favorite): a use of its resource, no
@@ -807,9 +836,7 @@ impl Game {
             }
             _ => return Err("Only in a fight"),
         }
-        if !a.resource.is_empty() {
-            self.spend(who, &a.resource, a.spend.max(1) as i32);
-        }
+        self.pay_uses(who, &a);
         Ok(())
     }
 
@@ -913,10 +940,8 @@ impl Game {
         }
         let fx = self.fx(who);
         if fx.rage > 0 {
-            // (SRD 5.2.1: kept by attacking or forcing a save; Persistent Rage keeps it anyway.)
-            let persistent = self.who_traits(who).is_some_and(|t| t.riders.contains(&FeatureEffect::PersistentRage));
-            let over = (!fx.rage_kept && !persistent) || fx.rage <= 1;
-            if over {
+            // (Ten minutes at most; a turn without an attack ends it earlier: `class_turn_end`.)
+            if fx.rage <= 1 {
                 self.end_rage(who);
             } else if let Some(x) = self.fx_mut(who) {
                 x.rage -= 1;
@@ -938,6 +963,54 @@ impl Game {
                 self.fight_log(format!("{}: {} +{n}", self.who_name(who), crate::lang::tr_ui("recovers")));
             }
         }
+    }
+
+    /// A fighter's turn is over: a rage lasts until the end of the turn after the one it was begun or kept in (SRD 5.2.1:
+    /// by attacking an enemy, making one roll a saving throw, or a Bonus Action; Persistent Rage keeps it anyway).
+    pub(super) fn class_turn_end(&mut self, who: Who) {
+        // (The AI's: a Bonus Action it has left keeps it.)
+        let spare = self.fight.as_ref().is_some_and(|c| c.current().who == who && c.current().ai && !c.turn.bonus) && conditions::can_act(self.who_conditions(who));
+        if spare && self.rage_ends_now(who) {
+            let name = self.class_acts(who).into_iter().find(|a| a.effect == ActEffect::Rage).map(|a| crate::lang::tr(&a.name).to_string()).unwrap_or_default();
+            self.extend_rage(who, &name);
+        }
+        if self.rage_ends_now(who) {
+            self.end_rage(who);
+        }
+    }
+
+    /// Whether `who` rages and nothing has kept the rage going since its turn began: it ends with the turn.
+    fn rage_ends_now(&self, who: Who) -> bool {
+        let fx = self.fx(who);
+        fx.rage > 0 && !fx.rage_kept && !self.who_traits(who).is_some_and(|t| t.riders.contains(&FeatureEffect::PersistentRage))
+    }
+
+    /// Rages that are over at once (SRD 5.2.1): the one raging is incapacitated, or puts on heavy armor; a Persistent Rage only
+    /// when it is unconscious, or for the armor.
+    pub(in crate::runtime) fn drop_rages(&mut self) {
+        let Some(c) = &self.fight else { return };
+        for who in c.order.iter().filter(|f| f.fx.rage > 0).map(|f| f.who).collect::<Vec<_>>() {
+            let list = self.who_conditions(who);
+            let out = if self.who_traits(who).is_some_and(|t| t.riders.contains(&FeatureEffect::PersistentRage)) { conditions::has(list, Condition::Unconscious) } else { !conditions::can_act(list) };
+            if out || self.in_heavy_armor(who) {
+                self.end_rage(who);
+            }
+        }
+    }
+
+    fn in_heavy_armor(&self, who: Who) -> bool {
+        self.worn(who, crate::defs::EquipSlot::Body).and_then(|id| self.project.db.item(id)?.armor.as_ref()?.category) == Some(crate::defs::ArmorCategory::Heavy)
+    }
+
+    /// `who` takes a Bonus Action to extend its rage (called `rage`), until the end of its next turn.
+    fn extend_rage(&mut self, who: Who, rage: &str) {
+        if let Some(x) = self.fx_mut(who) {
+            x.rage_kept = true;
+        }
+        if let Some(c) = &mut self.fight {
+            c.turn.bonus = true;
+        }
+        self.fight_log(format!("{}: {rage} {}", self.who_name(who), crate::lang::tr_ui("holds")));
     }
 
     /// A rage ends (time, a turn without fighting, the fight's end): a frenzy leaves exhaustion.
@@ -1132,7 +1205,7 @@ impl Game {
         }
         let Some(t) = self.who_traits(who) else { return };
         for r in &t.riders {
-            let FeatureEffect::OnHitSave { resource, save, ability, condition, rounds, melee, flurry } = r else { continue };
+            let FeatureEffect::OnHitSave { resource, save, ability, condition, rounds, until, melee, flurry, saved } = r else { continue };
             if (*melee && spec.ranged) || (*flurry && !spec.flurry) || conditions::has(self.who_conditions(target), *condition) {
                 continue;
             }
@@ -1143,10 +1216,23 @@ impl Game {
                 self.spend(who, resource, 1);
             }
             let dc = self.feature_dc(who, *ability);
+            self.forces_save(who, target);
             let ok = self.who_check(target, save.id(), dc, true).is_some_and(|r| r.success == Some(true));
-            if !ok {
+            let turns_of = self.who_tag(if until.on_target() { target } else { who });
+            if ok {
+                // (Stunning Strike: slowed, and open to the next attack.)
+                for b in saved {
+                    if let Some(l) = self.who_conditions_mut(target) {
+                        conditions::apply_counted(l, &ConditionSpec::boon(b.clone(), until.secs(1)), "", &turns_of);
+                    }
+                }
+                if !saved.is_empty() {
+                    let what: Vec<String> = saved.iter().map(Game::buff_summary).collect();
+                    self.fight_log(format!("{}: {}, {}", self.who_name(target), crate::lang::tr_ui("saved"), what.join(", ")));
+                }
+            } else {
                 if let Some(l) = self.who_conditions_mut(target) {
-                    conditions::apply(l, &ConditionSpec::new(*condition, if *rounds == 0 { 0.0 } else { rounds_secs(*rounds) }));
+                    conditions::apply_counted(l, &ConditionSpec::new(*condition, if *rounds == 0 { 0.0 } else { until.secs(*rounds) }), "", &turns_of);
                 }
                 self.fight_log(format!("{}: {}", self.who_name(target), crate::lang::tr_ui(condition.name())));
             }
@@ -1156,19 +1242,30 @@ impl Game {
     /// After a monster's hit: what its attack does besides damage (a wolf's bite: a STR save or
     /// prone; a giant spider's: a CON save against poison damage, half on a success; a grapple
     /// with its escape DC).
-    pub(super) fn hit_riders(&mut self, who: Who, target: Who, spec: &AttackSpec) {
-        for r in &spec.riders {
-            if self.fight.as_ref().and_then(|c| c.fighter(target)).is_none_or(|f| f.out || f.down) {
+    /// `dropped`: the hit's damage dropped the target to 0 hit points; `advantage`: the attack roll had it.
+    pub(super) fn hit_riders(&mut self, who: Who, target: Who, spec: &AttackSpec, dropped: bool, advantage: bool) {
+        for r in spec.riders.iter().filter(|r| r.when_dropped == dropped && (advantage || !r.with_advantage)) {
+            if self.fight.as_ref().and_then(|c| c.fighter(target)).is_none_or(|f| f.out || (f.down && !dropped)) {
                 return;
             }
+            if r.max_size.is_some_and(|z| self.who_size(target) > z) {
+                continue;
+            }
+            // (A phase spider's bite: the one it drops becomes stable, and lies there poisoned.)
+            if dropped && self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.saves.stable) {
+                self.stabilize(target, "");
+            }
             let tname = self.who_name(target);
+            let mut missed_by = 0;
             let (saved, save_text) = match r.save {
                 Some(a) => {
+                    self.forces_save(who, target);
                     // (A poisonous bite or sting: advantages against poison count.)
                     self.resolving.poison_save = r.damage_type == Some(DamageType::Poison) || r.condition == Some(conditions::Condition::Poisoned);
                     let rec = self.who_check(target, a.id(), r.dc, true);
                     self.resolving.poison_save = false;
                     let ok = rec.as_ref().is_some_and(|x| x.success == Some(true));
+                    missed_by = rec.as_ref().map_or(0, |x| r.dc as i64 - x.total);
                     (ok, format!("{} {}/{} {}", a.shown(), rec.as_ref().map_or(0, |x| x.total), r.dc, crate::lang::tr_ui(if ok { "saved" } else { "failed" })))
                 }
                 None => (false, String::new()),
@@ -1193,28 +1290,162 @@ impl Game {
             let Some(c) = r.condition else {
                 continue;
             };
-            let alive = self.fight.as_ref().and_then(|f| f.fighter(target)).is_some_and(|f| !f.out && !f.down);
-            let immune = self.who_block(target).is_some_and(|b| b.immune_to(c));
-            if saved || !alive || immune {
+            let alive = self.fight.as_ref().and_then(|f| f.fighter(target)).is_some_and(|f| !f.out && (!f.down || dropped));
+            // (What more it does is known by the attack's name, `action:Bite@130`; a plain condition by nothing.)
+            let source = if r.after.is_none() && !r.when_dropped { String::new() } else { format!("{}{}", conditions::ACTION, spec.name) };
+            let laid = !saved && alive && self.lay_effect(who, target, &Laid { condition: c, rounds: r.rounds, until: r.until, escape_dc: r.escape_dc, after: &r.after, save: r.save, dc: r.dc, source: &source, missed_by });
+            if !laid {
                 if saved && r.dice.is_empty() {
                     self.fight_log(format!("{tname}: {save_text}"));
                 }
                 continue;
             }
-            let tag = self.who_tag(who);
-            if let Some(l) = self.who_conditions_mut(target) {
-                conditions::apply(l, &ConditionSpec::new(c, if r.rounds == 0 { 0.0 } else { rounds_secs(r.rounds) }));
-                conditions::set_origin(l, c, &tag, r.escape_dc);
-            }
-            // (A grapple: the grappler holds it; it ends when they part.)
-            if c == conditions::Condition::Grappled {
-                if let Some(f) = self.fight.as_mut().and_then(|f| f.fighter_mut(who)) {
-                    f.grappling = Some(target);
-                }
-            }
             let saved_text = if save_text.is_empty() || !r.dice.is_empty() { String::new() } else { format!("{save_text}, ") };
             self.fight_log(format!("{tname}: {saved_text}{}", crate::lang::tr_ui(c.name())));
         }
+    }
+
+    /// Lays on `target` what a failed save against `who`'s action, hit or feature does: the condition and what comes with it
+    /// ([`crate::srd::Aftermath`]). False when it is immune to the condition.
+    pub(super) fn lay_effect(&mut self, who: Who, target: Who, e: &Laid) -> bool {
+        if self.immune_to_condition(target, e.condition) {
+            return false;
+        }
+        let a = e.after;
+        let tag = self.who_tag(who);
+        let turns_of = if e.until.on_target() { self.who_tag(target) } else { tag.clone() };
+        let badly = !a.worse.is_empty() && e.missed_by >= 5;
+        let rounds = if badly && a.worse_rounds > 0 { a.worse_rounds } else { e.rounds };
+        let secs = if rounds == 0 { 0.0 } else { e.until.secs(rounds) };
+        let source = if e.source.is_empty() { String::new() } else { format!("{}@{tag}", e.source) };
+        let mut list = vec![e.condition];
+        for c in a.also.iter().chain(a.worse.iter().filter(|_| badly)) {
+            if !list.contains(c) && !self.immune_to_condition(target, *c) {
+                list.push(*c);
+            }
+        }
+        let repeat = e.save.filter(|_| a.repeat || a.repeat_hurt).map(|s| conditions::RepeatSave { ability: s.id().into(), dc: e.dc, then: a.then, then_repeats: a.then_repeats, then_secs: secs, hurt: a.repeat_hurt, no_turns: !a.repeat, ..Default::default() });
+        // (An otyugh's bite, a death dog's: a save after each long rest.)
+        let repeat = if a.rest_dc > 0 { Some(conditions::RepeatSave { ability: "con".into(), dc: a.rest_dc as i32, no_turns: true, rest: true, ..Default::default() }) } else { repeat };
+        let mut buff = a.buff.clone();
+        if let Some(conditions::Buff::Compelled { mark, .. }) = &mut buff {
+            *mark = tag.clone();
+        }
+        let Some(l) = self.who_conditions_mut(target) else { return false };
+        for (k, c) in list.iter().enumerate() {
+            let spec = ConditionSpec { ongoing: a.ongoing.clone().filter(|_| k == 0), ..ConditionSpec::new(*c, secs) };
+            conditions::apply_counted(l, &spec, &source, &turns_of);
+            conditions::set_origin(l, *c, &tag, if k == 0 { e.escape_dc } else { 0 });
+        }
+        if let Some(b) = buff {
+            conditions::apply_counted(l, &ConditionSpec::boon(b, secs), &source, &turns_of);
+        }
+        if !source.is_empty() {
+            for x in l.iter_mut().filter(|x| x.source == source) {
+                x.repeat = repeat.clone();
+                x.hurt_ends = a.hurt_ends || x.condition == Some(Condition::Unconscious);
+                x.lasts_while = a.lasts_while;
+                // (Where only the worse failure puts to sleep, a pseudodragon's sting: only the sleeper can be woken.)
+                x.shaken = a.shaken && (x.condition == Some(Condition::Unconscious) || !a.worse.contains(&Condition::Unconscious));
+                x.on_source_turn = a.on_own_turn && x.ongoing.is_some();
+            }
+        }
+        // (A grapple: the grappler holds it; it ends when they part.)
+        if list.contains(&Condition::Grappled) {
+            if let Some(f) = self.fight.as_mut().and_then(|f| f.fighter_mut(who)) {
+                f.grappling = Some(target);
+            }
+        }
+        true
+    }
+
+    /// What `source` (`act:Turn Undead@player`, `bless@130`) is called, translated.
+    pub(super) fn source_name(&self, source: &str) -> String {
+        let id = source.rsplit_once('@').map_or(source, |(id, _)| id);
+        match id.strip_prefix("act:").or_else(|| id.strip_prefix(conditions::ACTION)) {
+            Some(name) => crate::lang::tr(name).to_string(),
+            None => self.project.db.spell(id).map(|d| crate::lang::tr(&d.name).to_string()).unwrap_or_default(),
+        }
+    }
+
+    /// `who` took damage: what damage ends is over (Turn Undead, a sleeping breath), and the saves it makes when hurt are made.
+    pub(in crate::runtime) fn hurt_ends(&mut self, who: Who) {
+        let list = self.who_conditions(who);
+        if !list.iter().any(|a| a.hurt_ends || a.repeat.as_ref().is_some_and(|r| r.hurt)) {
+            return;
+        }
+        // (A poison's sleep alone: it wakes, still poisoned.)
+        let mut over: Vec<String> = list.iter().filter(|a| a.hurt_ends && a.condition != Some(Condition::Unconscious)).map(|a| a.source.clone()).collect();
+        over.sort();
+        over.dedup();
+        let wakes = list.iter().any(|a| a.hurt_ends && a.condition == Some(Condition::Unconscious));
+        if let Some(l) = self.who_conditions_mut(who) {
+            l.retain(|a| !(a.hurt_ends && (a.condition == Some(Condition::Unconscious) || over.contains(&a.source))) && !over.contains(&a.source));
+        }
+        if self.fight.is_some() {
+            let name = self.who_name(who);
+            for s in &over {
+                self.fight_log(format!("{name}: {} {}", self.source_name(s), crate::lang::tr_ui("ends")));
+            }
+            if wakes {
+                self.fight_log(format!("{name} {}", crate::lang::tr_ui("wakes up")));
+            }
+            self.repeat_when_hurt(who);
+        }
+    }
+
+    /// What lasts only while the one who did it stands (or can act: a cleric's Turn Undead) is over when that one doesn't.
+    pub(super) fn drop_unheld(&mut self) {
+        let Some(c) = &self.fight else { return };
+        for who in c.order.iter().filter(|f| !f.out).map(|f| f.who).collect::<Vec<_>>() {
+            let mut over: Vec<String> = Vec::new();
+            for a in self.who_conditions(who).iter().filter(|a| !a.lasts_while.is_default()) {
+                let by = self.caster_in_fight(&a.source);
+                let gone = by.and_then(|b| self.fight.as_ref().and_then(|c| c.fighter(b))).is_some_and(|f| f.out || f.down);
+                let idle = a.lasts_while == conditions::LastsWhile::Able && by.is_some_and(|b| !conditions::can_act(self.who_conditions(b)));
+                if (gone || idle) && !over.contains(&a.source) {
+                    over.push(a.source.clone());
+                }
+            }
+            for s in over {
+                if let Some(l) = self.who_conditions_mut(who) {
+                    conditions::remove_source(l, &s);
+                }
+                self.fight_log(format!("{}: {} {}", self.who_name(who), self.source_name(&s), crate::lang::tr_ui("ends")));
+            }
+        }
+    }
+
+    /// One who can do only one thing on its turn (`Buff::OneThing`: Abjure Foes) has begun to move, to act or taken a Bonus
+    /// Action: the other two are gone for this turn. Asked whenever the turn goes on.
+    pub(super) fn one_thing(&mut self) {
+        let Some(who) = self.fight.as_ref().map(|c| c.current().who) else { return };
+        if !conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::OneThing)) {
+            return;
+        }
+        let Some(t) = self.fight.as_mut().map(|c| &mut c.turn) else { return };
+        let (moved, acted) = (t.moved > t.stood, t.action || t.attacked);
+        if !moved && !acted && !t.bonus {
+            return;
+        }
+        if moved {
+            (t.action, t.bonus, t.attacks_left) = (true, true, 0);
+        } else {
+            // (An Attack action's other attacks are part of it.)
+            if !acted {
+                (t.action, t.attacks_left) = (true, 0);
+            }
+            (t.bonus, t.rooted, t.speed) = (true, true, t.moved);
+        }
+    }
+
+    /// How far (tiles) a creature may stand from `who` and still be grappled by it: next to it, or the reach of its grappling
+    /// attack or action (a giant constrictor's 10 ft).
+    pub(super) fn grapple_reach(&self, who: Who) -> i32 {
+        let Some(b) = self.who_block(who) else { return 1 };
+        let hits = b.attacks.iter().filter(|a| a.on_hit.iter().any(|r| r.condition == Some(Condition::Grappled))).map(|a| a.reach_ft);
+        let acts = b.actions.iter().filter(|a| a.condition == Some(Condition::Grappled)).map(|a| a.range_ft);
+        hits.chain(acts).max().map_or(1, |ft| (ft / 5) as i32).max(1)
     }
 
     // ---------------------------------------------------------------------------- damage
@@ -1389,7 +1620,43 @@ impl Game {
     }
 }
 
+/// What [`Game::lay_effect`] lays on a target: the condition, how long, what more ([`crate::srd::Aftermath`]) and the save it
+/// failed by `missed_by`.
+pub(super) struct Laid<'a> {
+    pub condition: Condition,
+    /// 0 = until it ends.
+    pub rounds: u32,
+    pub until: conditions::LastsUntil,
+    pub escape_dc: i32,
+    pub after: &'a crate::srd::Aftermath,
+    pub save: Option<Ability>,
+    pub dc: i32,
+    /// What it is known by (`action:Constrict`, `act:Turn Undead`); "" = by nothing (then only the conditions are laid).
+    pub source: &'a str,
+    pub missed_by: i64,
+}
+
 impl Game {
+    /// The last of an AI turn, its attacks made or nobody in reach: thieves' tools with the bonus action still left (Fast
+    /// Hands) on a found trap, for the party's side, or, when it could attack nobody, on the lock of a door or gate in its way
+    /// (no chest). Only where its average roll does it. True when it tried.
+    pub(super) fn ai_tools_step(&mut self, who: Who, side: Side) -> bool {
+        let Some(act) = self.class_acts(who).into_iter().find(|a| a.effect == ActEffect::Tools && self.class_act_ready(who, a).is_ok()) else { return false };
+        let attacked = self.fight.as_ref().is_some_and(|c| c.turn.attacked);
+        let average = 10 + self.check_bonus(who, "dex:thieves-tools") as i32;
+        let tile = self.tools_jobs(who).into_iter().find_map(|(job, tiles)| {
+            let worth = match &job {
+                ToolsJob::Trap(_, spec) => side == Side::Party && average >= spec.disarm_dc,
+                ToolsJob::Lock(uid) => {
+                    let i = self.uid_index(*uid)?;
+                    !attacked && self.loaded.entities[i].solid && !self.is_container(i) && self.active_lock(i).is_some_and(|l| average >= l.pick_dc as i32 && l.on_unlock != crate::defs::OnUnlock::Nothing)
+                }
+            };
+            tiles.first().copied().filter(|_| worth)
+        });
+        tile.is_some_and(|t| self.use_class_act_at(&act.id, who, Some(t)).is_ok())
+    }
+
     /// Whether the AI's Steady Aim costs `who` nothing: its attack is still to come and it would make it from where it
     /// stands (a throw it may leave for a blow, a shooter with a foe beside it steps away, two weapons want the bonus action).
     fn ai_aims(&self, who: Who, foes: &[Who]) -> bool {

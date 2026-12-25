@@ -313,8 +313,8 @@ impl Game {
         }
         // (Before this turn takes a stun away: the concentration it broke is over.)
         self.drop_concentration_when_incapacitated();
-        // (Its spells' rounds on whoever has them, also when it is dead: they last their time.)
-        self.spells_run(f.who, false);
+        // (The rounds of what it gave, on whoever has it, also when it is dead: a spell, a stun, a poison last their time.)
+        self.rounds_run(f.who, false);
         if f.out {
             self.tick_shapes(conditions::ROUND, Some(f.who));
             self.tick_areas(conditions::ROUND, Some(f.who));
@@ -322,10 +322,12 @@ impl Game {
             return;
         }
         // (The Sap and Slow it gave lapse.)
+        self.drop_unheld();
         self.mastery_turn_start(f.who);
         self.class_turn_start(f.who);
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
+        self.damage_on_own_turn(f.who);
         // (Concentration's time: a round of the caster's.)
         if let Some((_, t)) = self.concentration_mut(f.who) {
             *t -= conditions::ROUND;
@@ -342,9 +344,9 @@ impl Game {
         self.areas_turn(f.who);
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
-        // (A spell's effect counts its rounds on its caster's turns, `spells_run`, while the caster is in the fight.)
-        let others: Vec<String> = self.who_conditions(f.who).iter().map(|a| &a.source).filter(|s| self.caster_in_fight(s).is_some()).cloned().collect();
-        let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick_where(l, conditions::ROUND, |a| !others.contains(&a.source))).unwrap_or_default();
+        // (What somebody in the fight gave counts its rounds on that one's turns, `rounds_run`.)
+        let others: Vec<(String, String)> = self.who_conditions(f.who).iter().filter(|a| self.counter_in_fight(a).is_some()).map(|a| (a.source.clone(), a.turns_of.clone())).collect();
+        let ticks = self.who_conditions_mut(f.who).map(|l| conditions::tick_where(l, conditions::ROUND, |a| !others.iter().any(|(s, t)| *s == a.source && *t == a.turns_of))).unwrap_or_default();
         self.tick_coating(f.who, conditions::ROUND);
         for (amount, t) in ticks {
             match t {
@@ -385,10 +387,10 @@ impl Game {
         // A grapple ends when the grappler isn't next to its target any more.
         let grappled = conditions::has(self.who_conditions(me.who), Condition::Grappled);
         if grappled {
-            let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| g.grappling == Some(me.who) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= 1));
+            let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| g.grappling == Some(me.who) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= self.grapple_reach(g.who)));
             if !held {
                 if let Some(l) = self.who_conditions_mut(me.who) {
-                    conditions::remove(l, Condition::Grappled);
+                    conditions::end_grapple(l);
                 }
             }
         }
@@ -405,6 +407,10 @@ impl Game {
         if !act {
             let line = format!("{} {}", self.who_name(me.who), crate::lang::tr_ui("can't act"));
             self.fight_log(line);
+            // (Turned undead, one a harpy's song draws: incapacitated, it walks all the same.)
+            if speed > 0 {
+                self.compelled_turn(me.who);
+            }
             // (Incapacitated but able to move, a stunned one (SRD 5.2.1): a fighter the player plays may still walk;
             // no action, bonus action or reaction. The AI's stay where they are.)
             if speed > 0 && !me.ai {
@@ -497,10 +503,15 @@ impl Game {
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out && !f.down).map(|f| f.who) {
             self.repeat_saves(ended);
         }
+        if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out).map(|f| f.who) {
+            self.areas_turn_end(ended);
+        }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
-            // (What its spells gave until the end of this turn.)
-            self.spells_run(ended, true);
+            self.class_turn_end(ended);
+            // (What it gave until the end of this turn.)
+            self.rounds_run(ended, true);
+            self.areas_turn_over(ended);
             // (A Vex it gave lapses at the end of its next turn.)
             self.mastery_turn_end(ended);
         }
@@ -590,6 +601,7 @@ impl Game {
         if self.update_walk(dt) {
             return;
         }
+        self.one_thing();
         // Foes that made peace (spared, a new faction, charmed out of it) or are gone (defeated by
         // a script or event, removed) leave the fight.
         self.drop_peaceful();

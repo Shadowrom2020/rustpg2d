@@ -43,6 +43,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   id stands small under the name, as on the cards of a kind where several have one name: the bodies of the races are all called *Slim*, *Strong* or *Heavy*.
 - **The editor runs scripts without a window:** `RUSTPG_OFFSCREEN=WxH` with `RUSTPG_STUDIO_SCRIPT` draws it off screen at
   that size, as the game has done since 0.37: no window opens and no display is needed.
+- **Hours go by for a script:** `pass_time(hours)` and the action **Let time pass** let the world's time go by at once, half an hour
+  too: everything that lasts runs down, where `set_hour` only turns the clock. The journeys by signpost of the example and the
+  starter library use it.
+- **Picking pockets:** E beside someone while sneaking asks whether to talk or to pick the pocket: Sleight of Hand against the
+  other's passive Perception, for its coins or one thing it carries. A Thief's *Fast Hands* does it in a fight with the bonus action. For
+  creators: the events **Pocket picked** and **Pocket: caught** of a character, the action **Pick a pocket**, `pick_pocket(name)` and
+  the class action *Pick pocket*.
+- **The AI's rogues use thieves' tools:** a party member with Fast Hands disarms a found trap in reach, or picks the lock of the door
+  that shuts it off from its foes, with a bonus action left at the end of its turn.
+- **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
+  themselves as before.
 
 ### Fixed
 - **A long game takes less memory** (Linux): what a map's models and pictures had taken was not given back to the system
@@ -52,14 +63,68 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   still up in the turn after, *Moonbeam* shone eleven rounds. Rounds are now counted on the caster's turns: *Shield* ends
   as the caster's next turn begins, a minute is ten rounds, and what holds *until the end of your next turn* (*Color
   Spray*, *Guiding Bolt*) ends with that turn. Outside fights a minute was 65 seconds.
+- **"Until the start" and "until the end" of a turn** (SRD 5.2.1): what a spell, a class feature or a monster does for one
+  round now ends on the turn its text names.
+  - *Ray of Frost*'s slowness, *Conjure Fey*'s fear and *Sunbeam*'s blindness (for a minute with a save each turn before) end
+    as the caster's next turn begins.
+  - *Stunning Strike* ends as the monk's next turn begins, and *Turn Undead* and *Abjure Foes* last ten of their user's turns;
+    all held a round too long. *Intimidating Presence* frightens for a minute with a save at the end of each of the
+    creature's turns, no longer for one turn, and frightens every foe within 30 feet instead of one.
+  - A **rage** lasts until the end of the next turn, also without an attack in the turn it began in, and an attack in that
+    turn keeps it going, and so do a saving throw it makes a foe roll and a bonus action (*Rage* used again, without spending
+    a use); a turn without any ends it at once, not a round later.
+  - The monsters' poisons, stuns and breaths (44 kinds: a ghoul's claw to the end of its victim's next turn, a wyvern's sting
+    to the start of its own) likewise, also when the monster is dead.
+  - *Ice Storm*'s hail is difficult terrain until the end of the caster's next turn.
+  - For creators: **Until** (*Source start*, *Source end*, *Target start*, *Target end*) on a spell's condition and boon
+    parts, a stat block's save actions and hit effects and the class effects *On hit save* and *Area save*. **Breaking:** a boon of one round on the caster itself now holds through its next turn unless it says *Source
+    start*, as *Shield* does.
+- **Failed saves do all they should, and end when they should** (SRD 5.2.1):
+  - What monsters do without a time ended after a round: a behir's or constrictor snake's coils and a giant spider's web now
+    hold until the target escapes, a harpy's song while she concentrates, an aboleth's domination until a save when hurt
+    succeeds. A chuul's tentacles, a vrock's spores, a gorgon's and a couatl's effects and others have their minute, their
+    repeated saves, their further conditions and their damage a turn.
+  - **Second stages**: *Sleep Breath* incapacitates, then puts to sleep; *Paralyzing Breath* paralyzes; a gorgon's breath and a
+    cockatrice's bite petrify; a homunculus's bite knocks out who fails by 5 or more.
+  - *Turn Undead* also incapacitates and makes the undead walk away; it and *Abjure Foes* end when the target takes damage, and
+    *Abjure Foes* reaches as many foes as the Charisma modifier. *Stunning Strike* slows who makes the save.
+- **What ends an effect, and whom it takes** (SRD 5.2.1):
+  - *Sleep* (from its first stage), *Hypnotic Pattern* and *Eyebite*'s sleep end when the target takes damage; another
+    creature's action ends them too, a brass dragon's breath, a pseudodragon's sting, *Essence of Ether* and *Spider's Sting*
+    as well: ***Help* on an ally shakes it awake**. Allies played by the AI and foes with some wits do it by themselves.
+    *Hypnotic Pattern* also takes the speed.
+  - *Flaming Sphere* lies on a tile, sheds light and burns who ends a turn within 5 feet of it; the bonus action rolls it up
+    to 30 feet, into a creature's space. It was a bolt thrown again each turn.
+  - *Flesh to Stone* and *Contagion* count three saves made or three failed; constructs always succeed against *Flesh to Stone*.
+  - A **rage** ends at once when the barbarian is incapacitated or puts on heavy armor, and none begins in it. *Intimidating
+    Presence* comes back for a use of *Rage*. Who is frightened by *Abjure Foes* does only one thing a turn: move, act or take a
+    bonus action.
+  - A basilisk's and a medusa's **Petrifying Gaze** (a bonus action) turns to stone; it was only told. A cloaker and a
+    darkmantle blind until they are torn off; an otyugh's and a death dog's poison lasts beyond the fight until a save after a
+    long rest; a phase spider's and a vampire familiar's venom paralyzes only whom the hit drops to 0 hit points, who is
+    stable. They blinded, poisoned and paralyzed on every hit for a round or for good.
+  - A salamander's coils burn too; what a water elemental, an invisible stalker or a gelatinous cube holds is hurt as the
+    monster's turn begins. 74 monsters' grapples, holds and knock-downs take only creatures of the size their text names, and
+    the chuul's, otyugh's, glabrezu's and kraken's further attacks only whom they grapple.
+  - For creators: the spell parts **Ends** and **Spares**, *Repeat*'s count, a lasting area's *Acts at the end of a turn* and
+    *Rolls*, the bane **One thing**, new fields of save actions, attack effects and **After**, and a class action's *Used up:
+    paid from*.
+- **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
+- **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of
+  stunned) and *Flesh to Stone* and *Ray of Enfeeblement* on a successful save, *Vicious Mockery*'s disadvantage on the next
+  attack only, *Shocking Grasp*'s ban on opportunity attacks, *Starry Wisp*, *Faerie Fire* and *Shining Smite* against the
+  invisible. For creators: the spell part **On save**, *Hp over* of **Only**, the boons *Speed times*, *Disadvantage*, *No
+  opportunity* and *Outlined*, and **After**, **Escape DC** and **Concentration** on save actions (**After** on attack effects
+  and *Area save* too).
 - **Concentration ends when it should:** the hero passed out from a poison outside a fight, or stunned and well again within
   one event, went on concentrating; casting a ritual didn't end the spell held before.
 - **A quest's marker hangs over its target:** over a character or prop named as a step's target it hung beside it.
 - **What is dropped lands in front:** looking up, it landed on the hero's own tile. When the tile in front is taken it lands
   on a free one beside.
 - **Editor:** a definition copied or deleted is a change to save by itself, whatever part of the editor did it.
+- **The badges and bars over the heads in a fight** were dulled by the colours of the squares in reach, which lay over them.
 - **Texts:** `damage_around` / `damage_area` and their actions hurt hostile characters only, and `walk_to` / *Walk to tile*
-  goes in a straight line, through walls: the manual, the script completion and the forms say so now.
+  and `approach` / *Walk up to character* go in a straight line, through walls: the manual, the script completion and the forms say so now.
 - **Editor scripts:** `windowshot` says that it found no window after five seconds; it waited for ever.
 - **The starter store sells every class's kit:** the *Outfitter* (the example's and the starter library's) now sells
   quivers, books and plain robes, so a ranger or rogue made in the character creator has the quiver, a warlock the
@@ -299,8 +364,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Leaving a map** leaves its open shop, workbench and lock, damage numbers and an unfinished leap behind; a wall made by a spell
   no longer stands there on coming back.
 - **Furniture** can be placed facing up right after a script's `place()`; it said "There's no room there."
+- **A saved game remembers the music:** a track an event started plays again after loading, silence stays silent. On a map without
+  music of its own a load kept whatever had played before it: the title's music, or the other game's.
+- **The quarterstaff's icon** is drawn as strongly as the other weapons': in the lists it was a thin dark line.
+- **`scripts/perf/measure.sh`** (developers): the row *map entered* is the whole of it, not the median of its parts, a fight that was
+  lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **The character creator gives nothing twice and says what is left:** skills and cantrips the hero has from elsewhere are grey, with
+  where they are from, and can't be picked; points and picks not used are said once before going on (missing cantrips and spells were
+  refused until now). Of gear the class and the background both give one of (robes, a staff, a book, thieves' tools), the hero gets one.
+- **A wizard's starting gold follows the SRD 5.2.1:** the whole equipment and 5 GP, or 55 GP; new for creators: **Equipment gold** of a
+  class. A cart that costs more than the gold can't leave the store.
+- **The example's heroes** no longer all know Athletics, Perception, Persuasion and Thieves' Tools: class and background give their skills.
 - **The script API is version 0.45** (`api_version()`): a plugin that uses a function new in this release can ask for it; until now
   it still said 0.44.
 - **The figure kit's build** (developers only): a full build ends with a table of its parts and the files that differ from the

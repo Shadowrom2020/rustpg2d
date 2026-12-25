@@ -3,7 +3,7 @@
 //! `scripts/art/kit` builds. (Until 0.35 these were tests of the old editor: `library_ui.rs`,
 //! `library_update.rs`.)
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use rustpg_content::library::{self, kind_label, Bundle};
@@ -1428,6 +1428,76 @@ const MONSTERS_REMOVED: &[(&str, &str)] = &[
 /// own hit dice and challenge (a Tough made a little stronger). The example's characters are the library's (checked by
 /// `starter_library_has_every_example_asset`). No character of either has an id the SRD 5.2.1 renamed or removed, and
 /// nothing names one: definitions, the example's maps (placed characters, encounter zones, spawners) and scripts.
+/// A save action's condition without a time ("until it ends") has something that ends it, and those of the SRD's texts are
+/// what the text says: the breaths with a second stage, the coils and webs to escape from.
+#[test]
+fn a_monsters_condition_without_a_time_has_an_end() {
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, StatAction};
+    let b = starter();
+    let mut found: BTreeMap<String, StatAction> = BTreeMap::new();
+    for c in &b.db.characters {
+        for a in c.stats.iter().flat_map(|s| &s.actions) {
+            let ends = matches!(a.condition, None | Some(Prone | Petrified)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always;
+            assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, a.condition);
+            found.insert(format!("{} {}", c.id, a.name), a.clone());
+        }
+    }
+    let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    for (name, dc, also) in [("behir Constrict", 16, vec![Restrained]), ("constrictor-snake Constrict", 12, vec![]), ("giant-constrictor-snake Constrict", 14, vec![]), ("giant-spider Web", 10, vec![])] {
+        assert_eq!((of(name).escape_dc, &of(name).after.also), (dc, &also), "{name}");
+    }
+    for (kind, then, breath) in [("brass", Unconscious, "Sleep Breath"), ("silver", Paralyzed, "Paralyzing Breath")] {
+        for name in [format!("adult-{kind}-dragon {breath}"), format!("ancient-{kind}-dragon {breath}")] {
+            let a = of(&name);
+            assert!(a.condition == Some(Incapacitated) && a.after.repeat && a.after.then == Some(then) && a.after.hurt_ends == (kind == "brass"), "{name}: {a:?}");
+        }
+    }
+    assert!(of("aboleth Dominate Mind").after.repeat_hurt && of("harpy Luring Song").concentration && of("gorgon Petrifying Breath").after.then == Some(Petrified));
+}
+
+/// A hit's condition without a time ("until it ends") has something that ends it too: a grapple or a hold to escape from, a
+/// save that is repeated or made after a long rest, its owner's end. What a hit or an action does "if the target is a Large or
+/// smaller creature", or to a creature the monster grapples, says so.
+#[test]
+fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, HitRider};
+    let b = starter();
+    let size = size_before(" or smaller");
+    let mut found: BTreeMap<String, HitRider> = BTreeMap::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        let text = |name: &str| s.features.iter().find(|f| f.name.split(" (").next() == Some(name)).map(|f| f.text.clone()).unwrap_or_default();
+        for a in &s.attacks {
+            for r in &a.on_hit {
+                let ends = matches!(r.condition, None | Some(Prone | Petrified)) || r.rounds > 0 || r.escape_dc > 0 || r.after.repeat || r.after.repeat_hurt || r.after.hurt_ends || r.after.rest_dc > 0 || r.after.lasts_while != LastsWhile::Always;
+                assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, r.condition);
+                if r.condition.is_some_and(|x| text(&a.name).split_once("If the target is").is_some_and(|(_, t)| t.contains(&format!("{x:?} condition")))) {
+                    assert_eq!(r.max_size.map(|m| format!("{m:?}")), size(&text(&a.name)), "{} {}: {}", c.id, a.name, text(&a.name));
+                }
+                found.insert(format!("{} {}", c.id, a.name), r.clone());
+            }
+        }
+        for a in &s.actions {
+            let t = text(&a.name);
+            if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
+                assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.grappled_only.then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
+            }
+            assert_eq!(a.grappled_only, t.contains("reature Grappled by the ") && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+        }
+    }
+    let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    assert_eq!((of("cloaker Attach").escape_dc, of("darkmantle Crush").escape_dc, of("otyugh Bite").after.rest_dc, of("death-dog Bite").after.rest_dc), (14, 13, 15, 12));
+    assert!(of("darkmantle Crush").with_advantage && of("cloaker Attach").after.shaken);
+    for name in ["phase-spider Bite", "vampire-familiar Umbral Dagger"] {
+        assert!(of(name).when_dropped && of(name).rounds == 600 && of(name).after.also == [Paralyzed], "{name}");
+    }
+}
+
+/// The size before `mark` in a text ("a Large or smaller creature": `Large`).
+fn size_before(mark: &'static str) -> impl Fn(&str) -> Option<String> {
+    move |t| t.split_once(mark).and_then(|(before, _)| before.rsplit(' ').next()).map(str::to_string)
+}
+
 #[test]
 fn monsters_follow_the_srd() {
     const FORMS: &[&str] = &["vampire-bat", "vampire-mist", "werebear-bear", "wereboar-boar", "wererat-rat", "weretiger-tiger", "werewolf-wolf"];

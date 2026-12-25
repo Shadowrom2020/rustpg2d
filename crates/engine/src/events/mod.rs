@@ -58,6 +58,9 @@ pub enum GameEvent {
     /// Someone fell into a chasm (map triggers: anyone, the hero too; a character's own when it
     /// fell).
     Fell,
+    /// Someone of the party picked a character's pocket unnoticed / was caught trying (its triggers).
+    PocketPicked,
+    PocketNoticed,
 }
 
 /// Which events a trigger reacts to.
@@ -115,6 +118,12 @@ pub enum TriggerOn {
     /// before *Defeated*. `in_chasm("player")` in a script says whether the hero lies down there.
     /// Since 0.43.
     Fell,
+    /// Someone of the party picked the owning character's pocket and it noticed nothing (even when nothing was in it): the
+    /// Sleight of Hand check reached its passive Perception. Good for a purse missed later. Since 0.45.
+    PocketPicked,
+    /// The owning character caught a hand in its pocket: what it says, whom it calls, what its faction thinks of the hero
+    /// now. By itself it only stays on guard against a second try. Since 0.45.
+    PocketNoticed,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -144,7 +153,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd | T::Fell) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell | T::PocketPicked | T::PocketNoticed) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -209,7 +218,9 @@ impl TriggerOn {
             | (TriggerOn::Looted, GameEvent::Looted)
             | (TriggerOn::JoinedParty, GameEvent::JoinedParty)
             | (TriggerOn::LeftParty, GameEvent::LeftParty)
-            | (TriggerOn::Fell, GameEvent::Fell) => true,
+            | (TriggerOn::Fell, GameEvent::Fell)
+            | (TriggerOn::PocketPicked, GameEvent::PocketPicked)
+            | (TriggerOn::PocketNoticed, GameEvent::PocketNoticed) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -255,6 +266,8 @@ impl TriggerOn {
             TriggerOn::JoinedParty => "Joined the party",
             TriggerOn::LeftParty => "Left the party",
             TriggerOn::Fell => "Fell into a chasm",
+            TriggerOn::PocketPicked => "Pocket picked",
+            TriggerOn::PocketNoticed => "Pocket: caught",
         }
     }
 
@@ -281,6 +294,8 @@ impl TriggerOn {
             TriggerOn::JoinedParty,
             TriggerOn::LeftParty,
             TriggerOn::Fell,
+            TriggerOn::PocketPicked,
+            TriggerOn::PocketNoticed,
         ]
     }
 }
@@ -770,8 +785,8 @@ pub enum Action {
     /// Walks a character (or the player) to the middle of tile (`x`, `y`) in a straight line, through walls and whatever else
     /// stands in the way (one *Walk to tile* for each corner goes round); blocks until it arrives.
     WalkTo { target: TargetName, x: i32, y: i32 },
-    /// Walks a character (or the player) up to another one (`to`), stopping a tile before it;
-    /// then both face each other. Blocks until it arrives.
+    /// Walks a character (or the player) up to another one (`to`) in a straight line, through walls and whatever else
+    /// stands in the way, stopping a tile before it; then both face each other. Blocks until it arrives.
     Approach { target: TargetName, to: TargetName },
     /// Puts a character (or the player) on tile (`x`, `y`) at once (no walking).
     Place { target: TargetName, x: i32, y: i32 },
@@ -1243,6 +1258,15 @@ pub enum Action {
     /// climber or a flier needs none); in a fight only on its turn, and it takes its movement.
     /// Nothing when it lies in none.
     ClimbOut { #[serde(default = "player_target")] target: TargetName },
+    /// Lets this many hours of the world's time go by at once (0.45; `0.5` = half an hour), as a rest or a journey does: the
+    /// clock moves on, past midnight too, crops grow, and everything that lasts (conditions, spells, contagions) runs down.
+    /// Nobody rests. (*Set time of day* only turns the clock: nothing runs down.)
+    PassTime { hours: f32 },
+    /// The one who acts (the hero, or the party member walked or on its turn) tries to pick the pocket of character `target`
+    /// (0.45): a Dexterity (Sleight of Hand) check against its passive Perception, 5 less asleep. Unnoticed they get all the
+    /// coins it carries, else one of the first thing (never what it wears or holds). Then the character's *Pocket picked* or
+    /// *Pocket: caught* triggers run. Only characters outside the party (a beast only when it carries something); one who caught a hand is on guard until the map is left.
+    PickPocket { target: TargetName },
 }
 
 fn player_target() -> TargetName {
@@ -1515,6 +1539,8 @@ impl Action {
             Action::SetGod { .. } => "Set god",
             Action::SetWind { .. } => "Set wind",
             Action::ClimbOut { .. } => "Climb out",
+            Action::PassTime { .. } => "Let time pass",
+            Action::PickPocket { .. } => "Pick a pocket (DEX check)",
         }
     }
 
@@ -1525,7 +1551,7 @@ impl Action {
     pub fn plays_on_title(&self) -> bool {
         match self {
             Action::Teleport { .. } | Action::Move { .. } | Action::MoveRoute { .. } | Action::WalkTo { .. } | Action::Approach { .. }
-            | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::ShortRest
+            | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::ShortRest
             | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
             | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
             | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
@@ -1687,6 +1713,8 @@ impl Action {
             Action::SetGod { god: String::new() },
             Action::SetWind { map: s(), wind: Some(crate::map::Wind { toward: 90.0, strength: 0.8 }) },
             Action::ClimbOut { target: "player".into() },
+            Action::PassTime { hours: 1.0 },
+            Action::PickPocket { target: String::new() },
         ]
     }
 }

@@ -294,6 +294,10 @@ impl Game {
                 }
             }
         }
+        // The bonus action still left: thieves' tools (Fast Hands).
+        if self.ai_tools_step(me.who, me.side) {
+            return;
+        }
         // Nothing in reach after walking: Dodge (the action) rather than nothing.
         if !turn.action && turn.ai_walked {
             if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {

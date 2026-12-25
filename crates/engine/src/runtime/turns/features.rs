@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use super::{AttackSpec, Side, Who};
 use crate::classes::{ActCost, ActEffect, ActTarget, ClassAct, ClassTraits, FeatureEffect, Recharge};
+use crate::runtime::traps::ToolsJob;
 use crate::runtime::Game;
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Ability, DamageType, Mode};
@@ -424,6 +425,11 @@ impl Game {
                 self.pay_class_act(me.who, id);
                 self.use_tools(me.who, job);
                 return Ok(());
+            }
+            ActEffect::PickPocket => {
+                let i = self.who_index(target).ok_or("Not a foe")?;
+                let went = self.pick_pocket(i)?;
+                self.fight_log(format!("{name}: {act_name} > {} {}", self.who_name(target), crate::lang::tr_ui(if went { "unnoticed" } else { "caught" })));
             }
             // (Raging already: a Bonus Action extends the rage, no use spent; SRD 5.2.1.)
             ActEffect::Rage if self.fx(me.who).rage > 0 => {
@@ -1631,6 +1637,26 @@ pub(super) struct Laid<'a> {
 }
 
 impl Game {
+    /// The last of an AI turn, its attacks made or nobody in reach: thieves' tools with the bonus action still left (Fast
+    /// Hands) on a found trap, for the party's side, or, when it could attack nobody, on the lock of a door or gate in its way
+    /// (no chest). Only where its average roll does it. True when it tried.
+    pub(super) fn ai_tools_step(&mut self, who: Who, side: Side) -> bool {
+        let Some(act) = self.class_acts(who).into_iter().find(|a| a.effect == ActEffect::Tools && self.class_act_ready(who, a).is_ok()) else { return false };
+        let attacked = self.fight.as_ref().is_some_and(|c| c.turn.attacked);
+        let average = 10 + self.check_bonus(who, "dex:thieves-tools") as i32;
+        let tile = self.tools_jobs(who).into_iter().find_map(|(job, tiles)| {
+            let worth = match &job {
+                ToolsJob::Trap(_, spec) => side == Side::Party && average >= spec.disarm_dc,
+                ToolsJob::Lock(uid) => {
+                    let i = self.uid_index(*uid)?;
+                    !attacked && self.loaded.entities[i].solid && !self.is_container(i) && self.active_lock(i).is_some_and(|l| average >= l.pick_dc as i32 && l.on_unlock != crate::defs::OnUnlock::Nothing)
+                }
+            };
+            tiles.first().copied().filter(|_| worth)
+        });
+        tile.is_some_and(|t| self.use_class_act_at(&act.id, who, Some(t)).is_ok())
+    }
+
     /// Whether the AI's Steady Aim costs `who` nothing: its attack is still to come and it would make it from where it
     /// stands (a throw it may leave for a blow, a shooter with a foe beside it steps away, two weapons want the bonus action).
     fn ai_aims(&self, who: Who, foes: &[Who]) -> bool {

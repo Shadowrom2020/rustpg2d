@@ -77,6 +77,7 @@ mod corpses;
 mod dead_members;
 mod parchment;
 mod photo;
+mod pickpocket;
 mod writer;
 mod mapread;
 mod minipre;
@@ -311,6 +312,7 @@ pub struct Game {
     furniture: furniture::InUse,
     gathering: gather::Gathering,
     locks: locks::Locks,
+    pockets: pickpocket::Pockets,
     /// Seconds to the next passive look for traps (`traps.rs`).
     trap_look: f32,
     /// Doors characters opened on their way (closed again behind them).
@@ -515,6 +517,7 @@ impl Game {
             lang,
             plugins: plugin_keys::Plugins { ids: plugins.ids.clone(), hud: plugins.hud.clone(), ..Default::default() },
             locks: Default::default(),
+            pockets: Default::default(),
             races: Default::default(),
             seen: Default::default(),
             saving: Default::default(),
@@ -975,6 +978,7 @@ impl Game {
         drop(t);
         self.take_window_request();
         self.furniture_answered();
+        self.pocket_answered();
         if !self.on_title() {
             let _t = crate::perf::span("quests");
             self.check_quest_steps(dt);

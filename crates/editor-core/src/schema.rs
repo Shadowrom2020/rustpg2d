@@ -1000,7 +1000,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Basics", "id name description hit_die ability_order build"),
             ("Training", "saves proficiencies skill_choices skill_options"),
             ("Multiclassing", "multiclass multiclass_any multiclass_proficiencies multiclass_skills"),
-            ("Starting gear", "equipment starting_gold"),
+            ("Starting gear", "equipment starting_gold equipment_gold"),
             ("Levels", "levels features spellcasting"),
             ("Subclasses", "subclass_level subclass_title subclasses"),
         ],

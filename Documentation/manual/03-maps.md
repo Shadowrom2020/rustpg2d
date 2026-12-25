@@ -18,7 +18,7 @@ collision overrides, route planning, zones and positions in events and scripts.
   left where it is; one step, undone as one) and its settings: the **Title** (the name players see
   on the map screen, at its exits and in the save list; empty = the map's name with a capital,
   e.g. *Tavern*), the **Background** colour shown outside the map and where no ground is painted,
-  the light and weather, the map's **Music** (a looping sound; empty keeps whatever is playing),
+  the light and weather, the map's **Music** (a looping sound; empty keeps whatever is playing; a saved game remembers the track, since 0.45),
   its **Battle music** (*Project's*: the one on the *Sound* page; *None*: the map's music plays on
   in fights; or a track of its own), what lies beyond its edges and its events. **Rename** a map
   with *Edit › Rename*, or *Rename…* in its menu in the Project browser (a right click on it under

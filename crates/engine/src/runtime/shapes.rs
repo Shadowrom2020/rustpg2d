@@ -69,7 +69,8 @@ pub(super) struct Summoned {
 /// A shape waiting for the hero's choice of beast (the window's rows).
 #[derive(Clone, Debug)]
 pub(super) struct ShapePick {
-    /// Who takes the shape: the hero, or a party member by its Wild Shape on its turn (0.44).
+    /// Who takes the shape: the hero, a party member by its Wild Shape on its turn (0.44), or whom a spell was cast on
+    /// (Polymorph, `act` None).
     pub who: Who,
     /// The class action it uses (Wild Shape: its resource and cost are spent on the choice).
     pub act: Option<String>,
@@ -462,6 +463,11 @@ impl Game {
         }
         // (The hero's shape is on his record alone, a member's changes its entity too.)
         match p.who.npc() {
+            Some(uid) if p.act.is_none() => {
+                if let Some(i) = self.uid_index(uid) {
+                    self.polymorph(i, form, &p.source, p.seconds);
+                }
+            }
             Some(uid) => self.shape_member(uid, form, &p.source, p.seconds, p.temp_hp.unwrap_or(0)),
             None => self.shape_hero(form, &p.source, p.seconds, p.keep_mind, p.temp_hp),
         }
@@ -493,16 +499,29 @@ impl Game {
         self.ask_shape(ShapePick { who, act: Some(act.id.clone()), source: act.id.clone(), seconds: hours * HOUR, keep_mind: true, temp_hp: Some(level as i32), forms, title: act.name.clone() })
     }
 
-    /// A spell's *Shape* part on `target` by `caster` (Polymorph): the hero casting it on
-    /// themselves chooses; a foe becomes the weakest beast it may, an ally the strongest.
+    /// The window closed without a choice: a spell on someone else (Polymorph) is cast and takes the beast the AI would, one
+    /// on the hero and Wild Shape are left.
+    pub(super) fn leave_shape_pick(&mut self) {
+        let Some(p) = self.windows.shape_pick.take().filter(|p| p.act.is_none() && !p.who.is_hero()) else { return };
+        // (Those offered are listed the strongest first.)
+        let foe = self.fight.as_ref().is_some_and(|c| c.fighter(p.who).is_some_and(|f| f.side != Side::Party));
+        if let (Some(form), Some(i)) = (if foe { p.forms.last() } else { p.forms.first() }, self.who_index(p.who)) {
+            self.polymorph(i, form, &p.source, p.seconds);
+        }
+    }
+
+    /// A spell's *Shape* part on `target` by `caster` (Polymorph): a caster the player plays chooses among the beasts the
+    /// party knows, whoever the target is (0.45); the AI's makes a foe the weakest beast it may, an ally the strongest (so
+    /// does the player's as long as the party knows none).
     pub(super) fn spell_shape(&mut self, caster: Who, target: Who, max_cr: &str, source: &str, seconds: f32) {
         let cr = crate::srd::encounter::parse_cr(max_cr).unwrap_or_else(|| self.level_or_cr(target));
         let foe = self.fight.as_ref().is_some_and(|c| c.fighter(caster).map(|f| f.side) != c.fighter(target).map(|f| f.side));
         let mut forms = self.all_beasts(cr);
-        if target == Who::HERO && caster == Who::HERO {
-            let known = self.known_beasts(cr, true, true);
+        let played = self.in_party(caster) && self.fight.as_ref().and_then(|c| c.fighter(caster)).is_none_or(|f| !f.ai);
+        let known = if played { self.known_beasts(cr, true, true) } else { Vec::new() };
+        if played && (target == Who::HERO || !known.is_empty()) {
             let title = self.project.db.spell(source.split('@').next().unwrap_or("")).map_or(String::new(), |d| d.name.clone());
-            if let Err(why) = self.ask_shape(ShapePick { who: Who::HERO, act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
+            if let Err(why) = self.ask_shape(ShapePick { who: target, act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {
                 self.shape_note(tr_ui(why).into_owned());
             }
             return;

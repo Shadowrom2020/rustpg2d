@@ -39,6 +39,10 @@ pub struct ClassDef {
     /// "" = the equipment, no store.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub starting_gold: String,
+    /// Gold pieces that come with the equipment (the SRD 5.2.1's option A: a wizard's 5 GP). Only needed where the equipment is
+    /// worth more than the starting gold: else what the starter store leaves of the starting gold is the same.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub equipment_gold: u32,
     /// The abilities in the order the creator places the standard array (15, 14, 13, 12, 10, 8)
     /// for the class (0.32: `str`, `con`, `dex`…); missing ones follow in the usual order.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -704,6 +708,9 @@ pub enum ActEffect {
     /// Picks a lock, or disarms a trap that was found, within 5 feet with thieves' tools: the check of one outside a fight
     /// (Fast Hands).
     Tools,
+    /// Picks the pocket of a foe within 5 feet: a Dexterity (Sleight of Hand) check against its passive Perception, for its
+    /// coins or one thing it carries (Fast Hands; 0.45).
+    PickPocket,
 }
 
 fn is_zero(n: &u32) -> bool {
@@ -727,7 +734,7 @@ impl ActEffect {
         match self {
             ActEffect::HealPool => ActTarget::Ally { tiles: 1, myself: true },
             ActEffect::GiveDie { feet, .. } => ActTarget::Ally { tiles: (*feet / 5).max(1) as i32, myself: false },
-            ActEffect::UnarmedStrikes { .. } | ActEffect::FrenzyAttack => ActTarget::Foe { tiles: 1 },
+            ActEffect::UnarmedStrikes { .. } | ActEffect::FrenzyAttack | ActEffect::PickPocket => ActTarget::Foe { tiles: 1 },
             ActEffect::AreaSave { feet, single: true, .. } => ActTarget::Foe { tiles: (*feet / 5).max(1) as i32 },
             ActEffect::Breath { .. } => ActTarget::Foe { tiles: 6 },
             ActEffect::Spell { .. } => ActTarget::Foe { tiles: 24 },

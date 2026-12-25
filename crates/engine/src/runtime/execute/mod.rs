@@ -34,7 +34,7 @@ impl ActionHost for Game {
             | Action::SetAlignment { .. } | Action::SetGod { .. } | Action::UnlockAchievement { .. } | Action::Emit { .. } | Action::RunScript { .. } => self.execute_state(action, ctx),
             Action::Teleport { .. } | Action::CompanionOrder { .. } | Action::RushTo { .. } | Action::ShopStock { .. } | Action::OpenCompanion { .. }
             | Action::SetLocked { .. } | Action::SetActive { .. } | Action::SetState { .. } | Action::Patrol { .. } | Action::Companion { .. }
-            | Action::Schedule { .. } | Action::SetTime { .. } | Action::PlayerLight { .. } | Action::LightAt { .. } | Action::Equip { .. }
+            | Action::Schedule { .. } | Action::SetTime { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::PlayerLight { .. } | Action::LightAt { .. } | Action::Equip { .. }
             | Action::Unequip { .. } | Action::GiveItemTo { .. } | Action::TakeItemFrom { .. } | Action::Place { .. } | Action::SetSpawners { .. }
             | Action::DefeatEnemies | Action::SetWeather { .. } | Action::SetWind { .. } | Action::OpenWorldMap { .. }
             | Action::GiveVehicle { .. } | Action::TakeVehicle { .. } | Action::ChangeShape { .. } | Action::Lockpick { .. }

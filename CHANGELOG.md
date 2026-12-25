@@ -43,6 +43,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   id stands small under the name, as on the cards of a kind where several have one name: the bodies of the races are all called *Slim*, *Strong* or *Heavy*.
 - **The editor runs scripts without a window:** `RUSTPG_OFFSCREEN=WxH` with `RUSTPG_STUDIO_SCRIPT` draws it off screen at
   that size, as the game has done since 0.37: no window opens and no display is needed.
+- **Hours go by for a script:** `pass_time(hours)` and the action **Let time pass** let the world's time go by at once, half an hour
+  too: everything that lasts runs down, where `set_hour` only turns the clock. The journeys by signpost of the example and the
+  starter library use it.
+- **Picking pockets:** E beside someone while sneaking asks whether to talk or to pick the pocket: Sleight of Hand against the
+  other's passive Perception, for its coins or one thing it carries. A Thief's *Fast Hands* does it in a fight with the bonus action. For
+  creators: the events **Pocket picked** and **Pocket: caught** of a character, the action **Pick a pocket**, `pick_pocket(name)` and
+  the class action *Pick pocket*.
+- **The AI's rogues use thieves' tools:** a party member with Fast Hands disarms a found trap in reach, or picks the lock of the door
+  that shuts it off from its foes, with a bonus action left at the end of its turn.
+- **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
+  themselves as before.
 
 ### Fixed
 - **Spells last as long as the SRD 5.2.1 says:** every spell with a duration held a round too long in fights: *Shield* was
@@ -350,8 +361,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Leaving a map** leaves its open shop, workbench and lock, damage numbers and an unfinished leap behind; a wall made by a spell
   no longer stands there on coming back.
 - **Furniture** can be placed facing up right after a script's `place()`; it said "There's no room there."
+- **A saved game remembers the music:** a track an event started plays again after loading, silence stays silent. On a map without
+  music of its own a load kept whatever had played before it: the title's music, or the other game's.
+- **The quarterstaff's icon** is drawn as strongly as the other weapons': in the lists it was a thin dark line.
+- **`scripts/perf/measure.sh`** (developers): the row *map entered* is the whole of it, not the median of its parts, a fight that was
+  lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **The character creator gives nothing twice and says what is left:** skills and cantrips the hero has from elsewhere are grey, with
+  where they are from, and can't be picked; points and picks not used are said once before going on (missing cantrips and spells were
+  refused until now). Of gear the class and the background both give one of (robes, a staff, a book, thieves' tools), the hero gets one.
+- **A wizard's starting gold follows the SRD 5.2.1:** the whole equipment and 5 GP, or 55 GP; new for creators: **Equipment gold** of a
+  class. A cart that costs more than the gold can't leave the store.
+- **The example's heroes** no longer all know Athletics, Perception, Persuasion and Thieves' Tools: class and background give their skills.
 - **The script API is version 0.45** (`api_version()`): a plugin that uses a function new in this release can ask for it; until now
   it still said 0.44.
 - **The figure kit's build** (developers only): a full build ends with a table of its parts and the files that differ from the

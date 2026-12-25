@@ -582,6 +582,10 @@ impl Game {
             self.ui.toast(crate::lang::tr_ui("{} is out cold. Heal them to get them back up.").replacen("{}", &name, 1));
             return;
         }
+        // (Sneaking beside someone: talk, or a hand in the pocket? `pickpocket.rs`.)
+        if self.ask_pocket(i) {
+            return;
+        }
         {
             let uid = self.loaded.entities[i].uid;
             match self.loaded.entities[i].kind {

@@ -54,3 +54,18 @@ save_while_loading::a_save_during_the_fade_after_loading_waits_for_the_map
 party_state::a_member_eats_and_drinks_from_its_own_bag
 party_lead::the_leader_makes_the_partys_checks
 party_death::revivify_in_a_fight_at_the_square_of_the_body
+# Every action, every script function and the status fields (2026-12-25): what an event does, what a script reads and what every
+# other scripted check looks at, each in small rooms of its own; nothing else here names most of them.
+every_action::the_actions_on_the_hero_change_the_sheet
+every_action::the_actions_on_characters_and_things_move_heal_and_break_them
+every_action::the_actions_on_the_screen_show_move_and_take_away
+every_function::the_functions_on_the_heros_sheet_answer_and_change_it
+every_function::the_functions_of_magic_rolls_and_rests_answer_and_do_as_they_say
+every_function::the_functions_on_characters_and_things_answer_and_move_them
+every_function::a_chief_calls_a_fighter_who_runs_to_him
+every_function::the_functions_of_the_screen_the_weather_and_the_story_show_what_they_say
+every_field::the_people_and_the_place_are_told
+every_field::the_story_is_told
+every_field::what_the_hero_carries_and_is_under_is_told
+every_field::the_settings_the_sound_and_the_screen_are_told
+every_field::the_console_and_the_scripts_read_again_are_told

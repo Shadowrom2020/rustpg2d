@@ -270,7 +270,7 @@ impl Game {
     pub(super) fn tools_ready(&self, who: Who) -> Result<(), &'static str> {
         if self.tools_jobs(who).is_empty() {
             Err("No lock or trap in reach")
-        } else if !self.has_lock_tools() {
+        } else if !self.has_tools(who) {
             Err("You need thieves' tools")
         } else {
             Ok(())
@@ -280,6 +280,13 @@ impl Game {
     /// `who`, whose turn it is, picks the lock or disarms the trap of `job`. (A trap nobody found on the thing whose lock it
     /// picks springs first, as outside a fight.)
     pub(super) fn use_tools(&mut self, who: Who, job: ToolsJob) {
+        // (One the AI plays: its own check, its own fingers in the trap.)
+        self.locks.hands = (self.actor() != who).then_some(who);
+        self.tools_try(who, job);
+        self.locks.hands = None;
+    }
+
+    fn tools_try(&mut self, who: Who, job: ToolsJob) {
         match job {
             ToolsJob::Trap(at, spec) => {
                 self.disarm_trap(at, &spec);

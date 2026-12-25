@@ -471,9 +471,11 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     the next attack roll of the turn; only before moving, and the speed is 0 until the turn ends; party members played by
     the AI take it when they attack from where they stand), and the Thief's *Fast Hands*
     (since 0.45, bonus action): *Fast Hands: Thieves' Tools* disarms a found trap or picks a lock within 5 ft (aimed at its
-    square, a trap first; the check of outside a fight, with thieves' tools), and **using an item** or casting from a wand or
-    staff takes the bonus action while it is free, else the action (a scroll takes the action; picking pockets is no part of
-    the game);
+    square, a trap first; the check of outside a fight, with thieves' tools), *Fast Hands: Pick a pocket* tries the pocket of a foe
+    beside the thief ([Picking pockets](#picking-pockets)), and **using an item** or casting from a wand or
+    staff takes the bonus action while it is free, else the action (a scroll takes the action). A party member the AI plays
+    takes out the thieves' tools with a bonus action it has left at the end of its turn, when its average roll does it: for a
+    found trap in reach, or, when it could attack nobody, for the lock of a door or gate beside it;
   - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
     *Abjure Foes* (Channel Divinity: the nearest foes within 60 ft, as many as the Charisma modifier, at least one,
     are frightened for a minute or until they take damage, and do only one thing on each of their turns: move, act or take a
@@ -2158,9 +2160,11 @@ hero keeps theirs between fights (saved with the game); the HUD shows them after
 
 **Polymorph** (a spell part *Shape*: a beast up to a challenge rating, empty = the target's level
 or CR): the caster themselves, whoever is on their side in a fight and, outside one, a fellow of the party are willing and
-make no saving throw. On the hero cast by themselves the same window opens (all six scores are the beast's); a
-foe that fails its WIS save becomes the weakest beast it may (an orc warrior an owl), an ally the
-strongest. By the SRD 5.2.1 the creature keeps its own hit points and gets **temporary hit points**, as many
+make no saving throw. The caster the player plays chooses the beast in the same window, for themselves, an ally or a foe that
+failed its WIS save (since 0.45; before, only for themselves), among the beasts the party knows within the limit; on the hero all six
+scores are the beast's. Closed without a choice, the spell on someone else takes the weakest of them for a foe, the strongest for an ally. A
+caster the AI plays chooses by itself among all the project's beasts: a foe becomes the weakest it may (an orc warrior an owl), an
+ally the strongest (so does the player's spell on someone else while the party knows no beast that fits). By the SRD 5.2.1 the creature keeps its own hit points and gets **temporary hit points**, as many
 as the beast has (since 0.45; before, the beast's hit points stood in for its own). The shape lasts while the caster
 concentrates and ends early when those temporary hit points are gone: the creature is itself again, the rest of the
 damage goes to its own hit points, and the spell is over, in a fight and outside one. A long rest ends it too.
@@ -2263,6 +2267,21 @@ The **Pick a lock (DEX check)** action and `lockpick(dc, var)` roll it for any p
 became DCs.
 
 In the example, the **Locked Chest** by the river near the farm (DC 12) holds coins and a potion.
+
+### Picking pockets
+
+*Since 0.45.* E beside someone while **sneaking** (Left Ctrl or V) asks: *Talk*, *Pick the pocket* or *Leave it*. The one who
+acts, the hero or the party member walked, makes a DEX (Sleight of Hand) check against the other's **passive Perception** (5
+less while it lies asleep). Unnoticed, the thief gets all the **coins** the character carries, else **one of the first
+thing**; what it wears or holds can't be taken, nor what it sells or would drop only as loot. Caught, nothing is taken, and
+the character is on guard against another try until the map is left. It can be tried on every character outside the party that
+is no foe (a beast, an ooze or a plant only when it carries something). In a fight a Thief's *Fast Hands* does it to a foe with the
+Bonus Action.
+
+By itself the game does nothing more: whether the watch comes is the project's. A character's (or its definition's) events
+**Pocket picked** and **Pocket: caught** run then, with the thief as the one who set them off: a line, *Change standing*, *Start
+fight*, a flag for the purse missed later. The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
+an event or a script, a dialog's choice for one, whether anybody sneaks or not.
 
 ### The lock menu (since 0.42)
 
@@ -2404,7 +2423,9 @@ An event begun from a window (a thing used there) plays with the clock running, 
 ritual's ten minutes, a search's minute, each stretch of a journey, the hours until the hero comes to after a fight or a
 poison. The clock moves on, crops grow, and the conditions of the whole party, the spells concentrated on, shapes, summoned creatures,
 poison on weapons, lasting areas and a spell's light run down by the same time. Damage or healing every round isn't
-dealt for such hours. Setting the clock (*Set time of day*, `set_hour(h)`) passes no time: nothing runs down.
+dealt for such hours. Events let hours go by the same way with *Let time pass*, scripts with `pass_time(hours)` (since
+0.45): the example's signposts do for the way walked. Setting the clock (*Set time of day*, `set_hour(h)`) passes no
+time: nothing runs down.
 
 **In a fight the clock follows the rounds**, as the SRD counts them: while a turn-based fight
 runs, the clock stands still however long a turn is thought about, and every round that ends

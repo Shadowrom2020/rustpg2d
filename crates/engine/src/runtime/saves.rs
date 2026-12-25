@@ -80,6 +80,8 @@ impl Game {
             self.begin_as_player_definition();
         }
         self.refresh_player_size();
+        // (The rolls the world brings along were shown when they were made.)
+        self.seen.rolls = self.world.dice.roll_count;
     }
 
     /// The player definition's equipment and carried items: a new game starts with them; a save
@@ -265,6 +267,71 @@ impl Game {
         }
     }
 
+    /// A new game or a loaded one took the place of the one played: what the runtime kept of that one goes: its events and
+    /// questions, its fight (not wound down: its rounds and falls are not the new world's), its windows, what was
+    /// under way. Called once the new [`WorldState`] is in place; the map is entered afterwards ([`Game::enter_map`],
+    /// which clears what goes with a map). What stays, and why: the table in `Documentation/architecture.md`,
+    /// *What a new game, a load and a map change clear*. New state of the game that isn't saved gets its line here and there.
+    pub(super) fn forget_game_left(&mut self) {
+        // (Events queued for the game left, a new game's map enter, its intro, don't run on the other one: entering its
+        // map queues its own.)
+        self.events.runner.clear();
+        self.events.pending.clear();
+        self.reset_common_events();
+        self.clear_routes();
+        self.reset_cutscene();
+        self.quest_watch = Default::default();
+        self.reset_roadside();
+        self.fight = None;
+        self.turns.opening = None;
+        self.turns.clock = Default::default();
+        self.resolving = Default::default();
+        self.cancel_aim();
+        self.skills = Default::default();
+        self.areas.clear();
+        (self.battle.threat_t, self.battle.threatened, self.battle.won) = (0.0, false, 0);
+        self.item_use = Default::default();
+        self.combat.reset();
+        self.game_over = None;
+        // (Members picked on *Your party* are given to the new game after this: `party_builder.rs`.)
+        self.party = Default::default();
+        self.your_party.picked = None;
+        self.moves = Default::default();
+        self.chasms = Default::default();
+        self.furniture = Default::default();
+        self.gathering = Default::default();
+        self.locks = Default::default();
+        self.npc_doors.clear();
+        self.speaking = Default::default();
+        self.ui = Ui::default();
+        self.windows = Default::default();
+        self.inv = Default::default();
+        self.shop = Default::default();
+        self.crafting = Default::default();
+        self.journal = Default::default();
+        self.worldmap_close();
+        self.bar = Default::default();
+        (self.hud.hidden, self.hud.hidden_by_key) = (false, false);
+        self.mouse.order = None;
+        self.reset_camera();
+        self.effects.entering_map();
+        self.forget_shown();
+        self.juice.forget();
+        // The hero's entity goes from game to game: who it is stands in the world, what it was just doing goes.
+        let hero = &mut self.loaded.entities.hero;
+        (hero.emote, hero.bark) = (None, None);
+        hero.follow = Default::default();
+        hero.fighter = Default::default();
+        hero.lying = Default::default();
+        hero.body.move_target = None;
+        // (The hour and the worn magic are looked at afresh.)
+        self.seen.magic = 0;
+        self.seen.clock = None;
+        self.saving.autosave_pending = false;
+        self.map_change.cache.clear();
+        self.loaded.map.name.clear();
+    }
+
     pub fn load_game(&mut self, slot: &str) -> Result<()> {
         let _in = self.put_in_place();
         self.finish_writes();
@@ -273,37 +340,14 @@ impl Game {
         // The save's map first: if it can't be read, the running game stays as it is.
         let fresh = self.project.load_map(&world.place.map).with_context(|| format!("loading the save's map '{}'", world.place.map))?;
         self.saving.slot = Some(slot.to_string());
-        self.hud.hidden = false;
-        self.reset_cutscene();
         let map = world.place.map.clone();
         let pos = vec2(world.place.pos.0, world.place.pos.1);
         self.adopt_world(world);
-        self.events.runner.clear();
-        // Events queued for the game left (a new game's map enter, its intro) don't run on the
-        // loaded one: entering the save's map queues its own.
-        self.events.pending.clear();
-        self.reset_common_events();
-        self.reset_roadside();
-        self.reset_camera();
-        self.windows.scroll = None;
-        self.windows.travel = None;
-        self.ui = Ui::default();
-        self.inv = Default::default();
-        // (A chasm's menu, a leap, a climb of the game left: the save's own come with its world.)
-        self.chasms = Default::default();
-        self.game_over = None;
-        self.saving.autosave_pending = false;
-        self.seen.clock = None;
-        self.combat.reset();
-        self.loaded.entities.hero.fighter.invuln = 0.0;
+        self.forget_game_left();
         // Rebuild the map from scratch so entity states from the save apply.
-        self.map_change.cache.clear();
         self.map_change.cache.push_back(fresh);
-        self.loaded.map.name.clear();
         self.saving.resuming = true;
-        // Loading wins over a fade-out or a "leave them behind?" question already running.
-        self.party.leaving = None;
-        self.party.leave_hold = 0.0;
+        // (Loading wins over a fade-out already running.)
         self.start_arrival(&map, &Arrival::Pos(pos));
         self.map_change.fade = Fade::Out { t: 0.0, map, arrival: Arrival::Pos(pos) };
         self.ui.toast("Game loaded".into());

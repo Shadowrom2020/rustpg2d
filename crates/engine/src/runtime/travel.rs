@@ -549,8 +549,7 @@ impl Game {
             }
             // (Carried by a vehicle, the party doesn't march.)
             let walked = if waiting || j.vehicle.is_some() { 0.0 } else { route.walked_between(done, done + step) };
-            self.world.advance_hours(step);
-            self.water_crops(step);
+            self.pass_hours(step);
             left -= step;
             let now = if waiting { done } else { done + step };
             if let Some(jj) = &mut self.world.travel.journey {

@@ -979,7 +979,7 @@ impl Game {
             s
         };
         if ritual {
-            self.world.advance_hours(10.0 / 60.0);
+            self.pass_hours(10.0 / 60.0);
         }
         if !free {
             self.use_costly(who, &d);

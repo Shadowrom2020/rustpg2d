@@ -19,6 +19,7 @@
 mod common;
 
 mod aim_escape;
+mod another_game;
 mod asked_only;
 mod attack_clips;
 mod bad_data;
@@ -118,6 +119,7 @@ mod spells;
 mod starter_clothes;
 mod tab_keys;
 mod testroom;
+mod time_passes;
 mod traps;
 mod travel;
 mod twins;

@@ -839,7 +839,7 @@ fn meet_tilda() {
 Options `#{ repeat: true` (again and again; the event doesn't wait) `, skip: false` (wait until a
 taken tile is free instead of leaving the step out) `, wait: false }`. *(queued)*
 A route stands while any window, menu or dialog is open, and goes on after it; only the routes the running event itself
-started go on under its dialogs (`wait: false`, then `say(…)`: someone walks while the line is read).
+started go on under its dialogs (`wait: false`, then `say(…)`: someone walks while the line is read, and the next line too).
 
 ```rust
 fn guard_greets() {
@@ -1113,7 +1113,7 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `trap_state(name)` | The state of the trap of the zone or prop of that name on this map: `"armed"`, `"found"` (noticed, still armed), `"disarmed"`, `"sprung"`; `""` without such a trap. *(since 0.32)* |
 | `disarm_trap(name)` | Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch): it no longer springs. *(since 0.32)* |
 | `change_shape(who, form)` | The character `who` (its name or `"self"`) takes the shape of the character definition `form` and keeps its hit points ([Events › Shapes](07-events.md#shapes)): a lycanthrope's animal. `""` as the form brings back its own. *(queued, since 0.35)* |
-| `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape its own hit points and brings the old ones back with its own shape. *(queued, since 0.35)* |
+| `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape hit points of its own (its definition's, in full) and brings the old ones back with its own shape; at 0 in the shape it is itself again, the rest of the damage taken from the old ones. *(queued, since 0.35)* |
 | `own_shape(who)` | The character `who` in another shape is itself again. *(queued, since 0.35)* |
 | `poison(target, item)` | Exposes the hero (`"player"`), the script's owner (`"self"`) or a character to the poison of an item: its Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)); a bystander is left alone. A drugged ale, a gas trap. *(since 0.32)* |
 | `infect(disease)` | Exposes the speaker (*since 0.44*; else the hero) to a magical contagion (*Rules › Contagions*): its saving throw, then its onset ([Gameplay › Magical contagions](09-gameplay.md#magical-contagions)); nothing while that one is immune to it after an earlier one. A dirty well, a sick villager's cough. *(since 0.32)* |

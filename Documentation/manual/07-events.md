@@ -272,7 +272,10 @@ across map changes and in save games.
   route **stands** (since 0.45): whoever is in the middle of a step or a jump ends it under a dialog or a window like the
   inventory, and the route goes on when it is closed. One exception: **while a dialog of a scene is read, the routes that
   scene started go on**, so someone can walk off or hop while a line is on the screen: *Move route* with *Wait* off, then
-  *Dialog*. Patrols, schedules and routes other events began stand meanwhile, and so does the scene's own once the scene is over.
+  *Dialog*. The scene's next line comes when the last one is read, also while they still walk; with *Wait* on it comes when they
+  are there. Patrols, schedules and routes other events began stand meanwhile, and so does the scene's own once the scene is over.
+  **In a fight** the whole route of someone who doesn't fight, its waits and jumps as its steps, goes on in the six seconds
+  a round gives the world (since 0.45); only while an event runs does it go on at once, for the fight waits for the event.
 - **Camera**: the camera pans to **a tile**, to **a character** it then follows (*self* or a name),
   or back to **the player**, over some seconds with an easing, and can **zoom** (1 = usual, 2 =
   twice as close); **Wait** holds the event until it is there. It stays where the event put it
@@ -498,8 +501,10 @@ its name) the shape of a character definition until it is changed back: a new lo
 speed, attacks and triggers (the shape's definition's), the same name, side and conditions. An empty
 shape brings back its own. With **keeps its hit points** (the default) the hit points go with it
 into the shape and back, as with the SRD's shapechangers; dying in the shape, it dies in its own (its
-loot and *Defeat* triggers are its own definition's). Without it the shape has its own hit points
-and the old ones come back with its own shape. Shapes aren't kept in save games:
+loot and *Defeat* triggers are its own definition's). Without it the shape has hit points of its own, its
+definition's in full, and the old ones come back with its own shape; at 0 in the shape it is itself again, and what is left
+of the damage is taken from the old ones: for a story's transformation that is to be beaten twice. (Neither is the SRD
+5.2.1's *Wild Shape* or *Polymorph*, which give temporary hit points: they are class actions and spells.) Shapes aren't kept in save games:
 a map loaded again shows everyone in their own shape, and their *Map enter* triggers set the shape
 again. `change_shape()` and `own_shape()` in scripts. *Since 0.35*
 

@@ -23,6 +23,13 @@ pub(super) struct Locks {
     pub(super) knock_target: Option<u32>,
 }
 
+impl Locks {
+    /// The map is left: what names a thing of it is over (the jams name their map and stay).
+    pub(super) fn leave_map(&mut self) {
+        *self = Locks { jams: std::mem::take(&mut self.jams), ..Default::default() };
+    }
+}
+
 impl Game {
     /// The lock of entity `i` if it is still locked.
     pub(super) fn active_lock(&self, i: usize) -> Option<LockSpec> {

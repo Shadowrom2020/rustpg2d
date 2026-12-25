@@ -1999,7 +1999,7 @@ library has the SRD 5.2.1's fifteen and the Potion of Poison (prices in gold pie
   `poison()`): a drugged ale, a gas trap. The Potion of Poison poisons whoever drinks it.
 - **Asleep**: a creature a poison made unconscious wakes when it takes damage. The hero who passes
   out outside a fight sleeps it off: the hours go by at once ("You pass out and wake 8 hours
-  later.").
+  later."), for conditions and spells too ([Time of day](#time-of-day)).
 - **Advantage against poison**: Antitoxin (an hour), *Protection from Poison* and a race that
   resists poison (a dwarf's resilience) give advantage on saving throws against
   poison: coatings, *Expose to poison*, monsters' poisonous bites and arrows, poisoned traps.
@@ -2312,7 +2312,7 @@ A map can be one of the player's **homes**: a quest, a trigger or a script makes
 the game.
 
 Items with **Places prop** set (an item's *Furniture*) are furniture. Used from the
-inventory in a home, the item becomes its prop on the free tile in front of the player: not on
+inventory in a home, the item becomes its prop on the free tile next to the player's, the way they face: not on
 walls, doors (portals, transitions) or arrival points, not over another entity, the player or a
 solid decoration. Props wider or deeper than a tile reach away from the player. Elsewhere the game
 says "Furniture goes in your home."
@@ -2358,6 +2358,12 @@ shop, a workbench, a dialog, a menu or any other window is open, the clock stand
 on it (hunger, respawns, crops, contagions), the timers of events, the characters' move routes, and the minute of play in
 which *Revivify* works. Music, captions and pictures go on. What passes time by itself (sleeping, a journey) still does.
 An event begun from a window (a thing used there) plays with the clock running, and the window waits for it.
+
+**Hours that go by at once go by for all that lasts** (since 0.45): a short rest, a night's sleep, attuning to an item, a
+ritual's ten minutes, a search's minute, each stretch of a journey, the hours until the hero comes to after a fight or a
+poison. The clock moves on, crops grow, and the conditions of the whole party, the spells concentrated on, shapes, summoned creatures,
+poison on weapons, lasting areas and a spell's light run down by the same time. Damage or healing every round isn't
+dealt for such hours. Setting the clock (*Set time of day*, `set_hour(h)`) passes no time: nothing runs down.
 
 **In a fight the clock follows the rounds**, as the SRD counts them: while a turn-based fight
 runs, the clock stands still however long a turn is thought about, and every round that ends

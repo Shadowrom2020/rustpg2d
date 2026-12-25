@@ -154,7 +154,7 @@ impl Game {
         let by = self.attuner(who);
         by.attune(self.sheet_mut(who).ok_or("Only party members attune")?, item, d.magic.as_ref().filter(|m| m.attunement).map(|m| m.attune_by.as_slice()))?;
         // (The SRD: a short rest focused on the item.)
-        self.pass_resting_hour();
+        self.pass_hours(1.0);
         self.refresh_training();
         let name = crate::lang::tr(&d.name);
         self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));

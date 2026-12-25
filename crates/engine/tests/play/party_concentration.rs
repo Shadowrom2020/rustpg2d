@@ -16,7 +16,7 @@ use crate::common::{field, frames, until, Scratch};
 
 /// The test rooms: the hero at 3,6 of `concroom`, Kit (`guard_f`, no class) and Fenwick (`party_wizard`) joined in that
 /// order; the empty `concfar` beside it. The clock stands still.
-fn room(tmp: &Scratch) -> Game {
+pub(crate) fn room(tmp: &Scratch) -> Game {
     let root = tmp.join("proj");
     crate::common::example_copy(&root);
     rustpg_engine::srd::dice::seed(5);

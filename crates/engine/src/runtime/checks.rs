@@ -230,7 +230,7 @@ impl Game {
         }
         let total = self.actor_roll_check("perception").map_or(0, |r| r.total);
         self.world.person.last_search = Some(total);
-        self.world.advance_hours(1.0 / 60.0);
+        self.pass_hours(1.0 / 60.0);
         let (ts, at) = (self.ts(), self.walked_body().pos);
         let mut zones: Vec<u32> = self.events.zones_inside.iter().copied().collect();
         zones.sort();

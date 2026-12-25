@@ -109,6 +109,7 @@ mod spell_pieces;
 mod spells;
 mod starter_clothes;
 mod tab_keys;
+mod time_passes;
 mod traps;
 mod travel;
 mod twins;

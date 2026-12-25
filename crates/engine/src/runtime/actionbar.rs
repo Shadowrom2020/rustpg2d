@@ -344,6 +344,8 @@ impl Game {
             self.pick_bar_row(sel);
         } else if input::act_pressed(Act::Cancel) || input::mouse_pressed(MouseButton::Right) || (input::mouse_pressed(MouseButton::Left) && hovered.is_none()) {
             self.bar.list = None;
+            // (Polymorph on someone else is cast already: a beast is picked for the caster.)
+            self.leave_shape_pick();
         }
     }
 

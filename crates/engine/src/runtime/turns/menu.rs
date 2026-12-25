@@ -440,7 +440,7 @@ impl Game {
                 self.resume_reaction(super::reactions::ReactChoice::Pass);
             }
             if menu.kind == MenuKind::Shape {
-                self.windows.shape_pick = None;
+                self.leave_shape_pick();
             }
             if menu.kind == MenuKind::Place {
                 self.windows.spell_places = None;

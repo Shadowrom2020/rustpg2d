@@ -6092,6 +6092,12 @@
                         cost: Bonus,
                         effect: Tools,
                     ),
+                    Act(
+                        id: "fast-hands-pocket",
+                        name: "Fast Hands: Pick a pocket",
+                        cost: Bonus,
+                        effect: PickPocket,
+                    ),
                     BonusUtilize,
                 ],
             ),
@@ -8299,6 +8305,7 @@
             ),
         ],
         starting_gold: "55",
+        equipment_gold: 5,
         ability_order: [
             "int",
             "wis",

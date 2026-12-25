@@ -51,6 +51,9 @@ impl Game {
     /// features and bag are the action bar's Cast, Class and Use lists and the character window's Sheet and Spells tabs
     /// (0.44: every member is a character of its own; the hero leads). A member's own window uses that member's items.
     pub(super) fn actor(&self) -> Who {
+        if let Some(who) = self.locks.hands {
+            return who;
+        }
         if self.fight.is_some() {
             return self.acting();
         }

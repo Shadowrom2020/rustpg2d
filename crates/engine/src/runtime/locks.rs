@@ -21,6 +21,9 @@ pub(super) struct Locks {
     pub(super) just_unlocked: Option<u32>,
     /// What Knock cast from the lock menu opens (else the nearest lock).
     pub(super) knock_target: Option<u32>,
+    /// Who handles the thieves' tools right now when nobody plays it (the AI's Fast Hands): the one who acts
+    /// ([`Game::actor`]) as long as the try lasts.
+    pub(super) hands: Option<super::who::Who>,
 }
 
 impl Locks {
@@ -148,8 +151,13 @@ impl Game {
     /// Whether the one who acts carries thieves' tools for picking a lock or disarming a trap (the SRD's; a project
     /// without them needs none): the hero's, or the member's own (0.44).
     pub(super) fn has_lock_tools(&self) -> bool {
+        self.has_tools(self.actor())
+    }
+
+    /// [`Self::has_lock_tools`] for `who`.
+    pub(super) fn has_tools(&self, who: super::who::Who) -> bool {
         let tools = |d: &crate::defs::ItemDef| d.srd == "thieves-tools";
-        !self.project.db.items.iter().any(tools) || self.carried_all(self.actor()).iter().any(|id| self.project.db.item(id).is_some_and(tools))
+        !self.project.db.items.iter().any(tools) || self.carried_all(who).iter().any(|id| self.project.db.item(id).is_some_and(tools))
     }
 
     /// Whether a failed try at the lock of entity `i` still holds it shut (picking or forcing waits

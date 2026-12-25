@@ -18,6 +18,7 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("wind_toward", with!(ctx, |c| c.player.wind.toward as f64));
     engine.register_fn("wind_strength", with!(ctx, |c| c.player.wind.strength as f64));
     engine.register_fn("is_night", with!(ctx, |c| crate::light::is_night(c.world.clock.hour)));
+    engine.register_fn("pass_time", with!(ctx, |c, hours: Dynamic| c.actions.push(Action::PassTime { hours: num(&hours) })));
     engine.register_fn("set_hour", with!(ctx, |c, h: f64| c.actions.push(Action::SetTime { hour: h as f32 })));
     engine.register_fn("set_hour", with!(ctx, |c, h: i64| c.actions.push(Action::SetTime { hour: h as f32 })));
 }

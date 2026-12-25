@@ -20,7 +20,7 @@ impl Game {
     pub(super) fn event_subject(&self, ev: &GameEvent) -> Option<Who> {
         match ev {
             GameEvent::UseItem { .. } => Some(self.item_use.user.unwrap_or(Who::HERO)),
-            GameEvent::Interact | GameEvent::Enter | GameEvent::Leave | GameEvent::Unlock | GameEvent::Lock | GameEvent::Search | GameEvent::TrapSprung | GameEvent::TrapDisarmed | GameEvent::Looted => Some(self.subject_who(self.actor())),
+            GameEvent::Interact | GameEvent::Enter | GameEvent::Leave | GameEvent::Unlock | GameEvent::Lock | GameEvent::Search | GameEvent::TrapSprung | GameEvent::TrapDisarmed | GameEvent::Looted | GameEvent::PocketPicked | GameEvent::PocketNoticed => Some(self.subject_who(self.actor())),
             _ => None,
         }
     }

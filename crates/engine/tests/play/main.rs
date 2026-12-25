@@ -99,6 +99,7 @@ mod party_walk;
 mod party_world;
 mod playthrough_finds;
 mod plugin_keys;
+mod quest_story;
 mod respawn;
 mod round_buildings;
 mod roadside;

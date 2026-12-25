@@ -406,8 +406,8 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   picked in the creator and its starting equipment (the SRD's option A, mapped to the library's
   items: a fighter's greatsword, chain mail, flail, javelins and dungeoneer's pack). Armor, a
   weapon and a shield beside a one-handed weapon are put on at once, also what was bought in the
-  creator's store. With a starter store, the class's **starting gold** (the SRD's option B: 155 gp
-  for a fighter) or the equipment's price, whichever is more, is the budget there: the cart starts
+  creator's store. With a starter store, the class's **starting gold** (the SRD's option of gold instead of
+  equipment: 155 gp for a fighter) or the equipment's price, whichever is more, is the budget there: the cart starts
   with option A, the player swaps what they like, and the rest stays in the purse; level 1's
   choices and spells are picked in the creator too.
 - **Levelling**: every level the hit die adds hit points. When a level brings **choices**, the

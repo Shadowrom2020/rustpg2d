@@ -384,10 +384,23 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   and threads mostly 8 throughout, frame times not drifting. **Memory does not settle:** resident plus swapped grew by
   about 5 MB a minute (two-minute medians about 1.0 GB early, 1.2 to 1.3 GB late; on entering the forest 1358 MB in the first
   cycle, 1709 in the seventeenth), while what the game counts as held (textures, models, pictures) stayed the same from
-  the second cycle on; the cause is not found. The editor without a window, `mcp_smoke` three times on one project:
+  the second cycle on; the cause is found below. The editor without a window, `mcp_smoke` three times on one project:
   665 MB at the start, 2625 after the first pass, 1830 and 1850 after the others, 1.71 GB after 14 minutes idle (passes 2
   and 3 fail three checks each, expectedly: what pass 1 made is there already). Not found again: walking through a map's exit
   in the soak (maps were changed by the console).
+
+  **The growing memory (2026-12-25).** The game itself holds nothing more: counted by a scratch allocator, the bytes of its
+  own heap are the same at every visit of a map from the second cycle on (the village 600 MB, the shop 220), after 70 loads of the same
+  save too. Two things grew. (1) Freed memory glibc kept: map changes alone left 4 to 5 MB behind each round of five
+  maps, since glibc puts large blocks into its arenas after the first was freed, and had 30 arenas (one a loading
+  thread). Mended: `sys::keep_memory_together` (blocks from 256 KB on by themselves, four arenas). (2) The NVIDIA driver
+  (620.85.02) notes the time of every `vkQueueSubmit` and never lets go of it off screen: about 300 bytes a frame here, and 16 a submission in a
+  bare Vulkan loop without wgpu or the engine. Not ours to mend; whether it happens with a window, which presents its
+  frames, is not measured (`[perf] mem`'s new `heap_mb` would show it). The soak again, 40 minutes, the same script: on
+  entering the shop 773 MB in the second cycle and 891 in the fifteenth (before: 995 and 1216), the forest 1067 and 1189
+  (1469 and 1705), the village 920 and 1060 (1290 and 1519); what the driver and the game hold (`heap_mb`) taken off, the shop 270 and
+  271, the forest 225 and 231, the village 243 and 254.
+  The price (debug build, three starts of each in turn): the first frame 0.1 to 0.35 s later, a frame in the village 3.6 to 3.9 ms instead of 3.4 to 3.7.
 
 - [~] Weak spots — `feature/weak-spots`
 
@@ -640,6 +653,41 @@ filled in from that choice, and only then is it built.
   **Verify.** Loading times before and after with `scripts/perf/measure.sh` on the example and the stress project, cold
   and warm; the new tests pass and the coverage map names what they reach; a fight against a foe with a class, played by the AI, in a play test (it uses
   its features, the log names them).
+
+- [ ] Everyone can fight or flee — `feature/commoners` (the maintainer, 2026-12-25)
+
+  **Goal.** Every person of the game is somebody by the rules: an average commoner with a stat block and hit points
+  unless their definition says more. Whoever turns hostile to the heroes (a faction's standing fallen, a pocket picked once
+  too often, a script) fights or flees, instead of standing there.
+
+  **Design.**
+  - **A stat block for everyone:** a character without one gets the SRD 5.2.1 *Commoner*'s (10 in every ability, 4 hit
+    points, a club), in the library and the example as content; the editor's check names a character that has none, and
+    a new character starts with the commoner's. Six of the example's 85 characters have none today (2026-12-25).
+  - **Fight or flee:** a person's definition says which (*Fights*, *Flees*, *Flees when hurt*; a commoner flees by
+    default, a guard fights). One who flees runs from the heroes by the fight's rules (Dash, Disengage when beside one),
+    leaves the map at an exit or its edge when it gets there, and is back later, still hostile or calmed down as the
+    standing says. One who fights uses what the stat block gives.
+  - **Never by accident** (the maintainer, 2026-12-25): a friendly being is attacked only when the player chooses it
+    on purpose (an attack of its own in the right-click menu, or a held key, with a question the first time: *Attack
+    Tomas? The village will not forgive it.*), never by a plain click, a spell's area laid over friends without a
+    warning, or a companion's AI. The other way is the being's own: it attacks by itself when the standing has fallen far
+    enough, or a script says so.
+  - **What follows it:** a killed villager stays dead (their shop closes), the faction's standing falls as the kills
+    rule of 0.45.0 says, and the watch comes when one of its own faction calls. **A quest whose giver dies is
+    cancelled** (the maintainer, 2026-12-25): it leaves the journal's open quests with a line saying why, its steps no
+    longer count, and a quest that needs it cannot be begun; the editor's check tells a creator which quests hang on
+    someone who can die (a quest may be marked to go on without its giver).
+  - First: look what the fights' AI does today with a hostile character that has no stat block or no attack, and what
+    *Morale* / fleeing the engine already has.
+
+  **Engine.** The fleeing choice of the fights' AI and a definition's field for it (approved with this item); the stat
+  blocks are content.
+
+  **Verify.** A play test: a villager turned hostile flees to the map's edge and is gone, a guard fights, both have hit
+  points and can be killed; a plain click on a friend never attacks, the chosen attack asks first; a quest is cancelled
+  when its giver dies and the journal says so; the library's and the example's check that every character has a stat block; a scripted run
+  in the village with a picture.
 
 ## 0.47.0 — Learning
 

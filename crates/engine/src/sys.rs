@@ -167,6 +167,71 @@ pub fn give_back_memory() {
     }
 }
 
+/// The smallest block of memory that is given back to the system the moment it is let go ([`keep_memory_together`]).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const APART: usize = 256 << 10;
+
+/// Tells the allocator to give back what a map leaves behind. Left to itself, glibc
+/// - takes a large block (a model's picture, its mipmaps, a map's ground) from the system by itself only at first: each one
+///   let go raises its limit (to 32 MB), and from then on they lie in its arenas among small things that outlive them and
+///   keep their pages. The limit is held at 256 KB (`APART`; free room in an arena is still used first);
+/// - gives each thread working at the same time an arena of its own (30 with the models' loading), and what one keeps free
+///   the others can't use. Four are enough.
+///
+/// Without this every map change left some megabytes behind, for as long as the game ran, more than [`give_back_memory`]
+/// could find (0.45). Called once, as the program starts ([`crate::desktop::startup`]). Nothing elsewhere.
+pub fn keep_memory_together() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn mallopt(param: i32, value: i32) -> i32;
+        }
+        const M_TRIM_THRESHOLD: i32 = -1;
+        const M_MMAP_THRESHOLD: i32 = -3;
+        const M_ARENA_MAX: i32 = -8;
+        // SAFETY: glibc's mallopt takes numbers only and may be called at any time.
+        unsafe {
+            mallopt(M_MMAP_THRESHOLD, APART as i32);
+            // (A fixed limit fixes this one too, at 128 KB: the heap's end would go back and forth with each frame.)
+            mallopt(M_TRIM_THRESHOLD, 32 << 20);
+            mallopt(M_ARENA_MAX, 4);
+        }
+    }
+}
+
+/// What the allocator has handed out and not got back, in MB: the game's own and what the graphics driver asked it for
+/// (Linux with glibc; None elsewhere). Beside [`resident_mb`] it tells memory that is held from memory that was let go
+/// and is still resident.
+pub fn heap_mb() -> Option<f64> {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        /// glibc's `struct mallinfo2`: `hblkhd` the bytes in blocks of their own, `uordblks` those handed out of the arenas.
+        #[repr(C)]
+        struct Mallinfo2 {
+            arena: usize,
+            ordblks: usize,
+            smblks: usize,
+            hblks: usize,
+            hblkhd: usize,
+            usmblks: usize,
+            fsmblks: usize,
+            uordblks: usize,
+            fordblks: usize,
+            keepcost: usize,
+        }
+        extern "C" {
+            fn mallinfo2() -> Mallinfo2;
+        }
+        // SAFETY: glibc's mallinfo2 takes nothing and returns its numbers by value.
+        let m = unsafe { mallinfo2() };
+        Some((m.hblkhd + m.uordblks) as f64 / (1024.0 * 1024.0))
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    {
+        None
+    }
+}
+
 /// The process's resident memory in MB, its peak and what of it the system swapped out (Linux:
 /// `/proc/self/status`; a machine short of memory swaps, compressed, what wasn't used lately, and
 /// the resident size falls though nothing was let go); None elsewhere.
@@ -186,6 +251,36 @@ pub fn resident_mb() -> Option<(f64, f64, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A large block is given back to the system when it is let go, however many were let go before it: glibc raises its
+    /// limit with each one, unless told not to, and the next block of that size then lies in an arena (the memory of a
+    /// long run grew with every map change). In a process of its own: a block goes into an arena all the same where one
+    /// has room for it, and the other tests leave some.
+    #[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
+    #[test]
+    fn large_blocks_stay_apart() {
+        const ALONE: &str = "RUSTPG_TEST_BLOCKS_ALONE";
+        if std::env::var_os(ALONE).is_none() {
+            let me = std::env::current_exe().unwrap();
+            let out = std::process::Command::new(me).args(["--exact", "sys::tests::large_blocks_stay_apart", "--test-threads", "1"]).env(ALONE, "1").output().unwrap();
+            let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
+        // (glibc's mark of a block of its own, in the word before what it hands out.)
+        // SAFETY: that word is the allocator's, readable while the block is held.
+        let apart = |v: &Vec<u8>| unsafe { v.as_ptr().cast::<usize>().sub(1).read() } & 2 != 0;
+        keep_memory_together();
+        for _ in 0..3 {
+            let v = std::hint::black_box(vec![1u8; 96 * APART]);
+            assert!(apart(&v), "24 MB");
+            drop(v);
+            let v = std::hint::black_box(vec![1u8; 4 * APART]);
+            assert!(apart(&v), "1 MB after 24 MB were let go");
+        }
+        assert!(!apart(&std::hint::black_box(vec![1u8; APART / 2])), "a smaller one comes from an arena");
+        assert!(heap_mb().is_some_and(|mb| mb > 0.0));
+    }
 
     #[test]
     fn native_files() {

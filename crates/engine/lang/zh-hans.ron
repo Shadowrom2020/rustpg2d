@@ -1232,6 +1232,7 @@
         "massive damage": "巨量伤害，当场死亡",
         "Escape": "挣脱",
         "Recovered {} {}": "回收了 {} {}",
+        "Standing with {}: {}": "{}的声望：{}",
         "You fall {}.": "你跌落了 {}。",
         "You find no hold.": "你找不到抓握点。",
         "You carry too much to move.": "你背负太重，无法移动。",

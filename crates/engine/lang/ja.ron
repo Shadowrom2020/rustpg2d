@@ -1232,6 +1232,7 @@
         "massive damage": "大ダメージで即死",
         "Escape": "脱出",
         "Recovered {} {}": "{} {}を回収した",
+        "Standing with {}: {}": "{}との友好度：{}",
         "You fall {}.": "{}落下した。",
         "You find no hold.": "手がかりが見つからない。",
         "You carry too much to move.": "荷物が重すぎて動けない。",

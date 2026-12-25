@@ -260,7 +260,9 @@ impl Game {
             return;
         }
         self.chasms.last = format!("failed:{}:dc{dc}", self.who_key(who));
-        self.fall_into_chasm(who, rim, at, chasm);
+        // (Its death down there is the pusher's: the one whose spell it was, else whose turn it is.)
+        let pusher = self.resolving.killer.or_else(|| self.fight.as_ref().map(|c| c.current().who).filter(|w| *w != who));
+        self.blamed(pusher, |g| g.fall_into_chasm(who, rim, at, chasm));
     }
 
     /// A check or saving throw of `who`'s (`dex`, `athletics`) against `dc`: through the fight's

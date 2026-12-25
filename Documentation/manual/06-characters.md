@@ -1450,6 +1450,23 @@ pair of factions is *hostile*, *neutral* (the default) or *friendly*, both ways.
 - The **Change standing** action and `change_standing(faction, amount)` raise or lower a standing
   (the faction's characters turn hostile or calm down at once); the **Faction standing** condition,
   `standing(faction)` and `player_faction()` read it. Standings are kept in the save game.
+- **Killing one of a faction costs standing with it** (0.45): when the hero, a party member or a creature
+  the party summoned kills a character of a faction, the standing falls by 1, or by 5 (instead, not on top) when a
+  **witness** saw it. A witness is another living character of the victim's faction, conscious and awake, not of the party,
+  within 12 tiles of the victim, that sees both the victim and the killer: not blind, no wall
+  between, the killer neither invisible nor striking from hiding. One that dies later in the same fight has still seen it.
+  - The party's areas, burns and poisons count too, and so do a creature pushed to its death in a chasm and one
+    that dies of its failed death saves after the party brought it down.
+  - Knocking somebody out costs nothing. Neither does a kill by anyone outside the party, a script's damage or
+    *Defeat all enemies*, the death of a character without a faction, or one of the party's own.
+  - It holds for hostile factions as well, down to -100: there nothing more is lost, and nothing is said. A standing that
+    falls to -20 makes the faction hostile at once, as *Change standing* does.
+  - **Kills don't matter**, a tick in the last column of the factions' table: killing its characters never costs standing,
+    and nothing is said. The example has it on its wild beasts and monsters.
+  - The fight log says it: *Standing with Bandits: -5*;
+    for the last foe, whose death ends the fight, a message says it too.
+  - Both numbers are on the *World* page: **Standing lost for an unseen kill** and **Standing lost for a witnessed
+    kill**; 0 = none.
 - **Changing sides in play:** the **Set faction** action and `set_faction(target, faction)` move a
   character on the map, or the player, into another faction (a deserter, a converted cultist, the
   player joining the thieves); an empty faction puts it back into its own. Who attacks whom changes

@@ -127,6 +127,9 @@ fn attitude_words(a: Attitude) -> String {
     format!("{} {:+}", a.label(), a.standing())
 }
 
+/// What the column *Kills don't matter* of the factions' table says.
+const KILLS_DONT_MATTER: &str = "Killing one of its characters never costs the player standing with it, seen or not (wild beasts, mindless monsters)";
+
 /// *Factions*: a row and a column a faction, each cell how the two stand to each other; the
 /// player's faction marked, with the standing the player starts at with each.
 pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
@@ -146,6 +149,7 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
                     ui.label(RichText::new(format!("{}{mark}", f.name)).strong()).on_hover_text(format!("id {}", f.id));
                 }
                 ui.label(RichText::new("The player starts at").strong()).on_hover_text("The player's standing with each faction when a game begins (from the player's faction and this table)");
+                ui.label(RichText::new("Kills don't matter").strong()).on_hover_text(KILLS_DONT_MATTER);
                 ui.end_row();
                 for a in &list {
                     // The row's faction: its name, and a menu for its name, id and removal.
@@ -203,6 +207,12 @@ pub fn factions(ui: &mut egui::Ui, ws: &mut Workspace) {
                     }
                     let start = ws.project.config.factions.base_standing(&player, &a.id);
                     ui.label(if a.id == player { format!("{start:+} (their own)") } else { format!("{start:+}") });
+                    let mut free = a.kills_dont_matter;
+                    let c = ui.checkbox(&mut free, "").on_hover_text(KILLS_DONT_MATTER);
+                    c.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, free, format!("Kills of {} don't matter", a.id)));
+                    if c.changed() {
+                        r = Some(ws.faction_set_kills_dont_matter(&a.id, free).map(|()| String::new()));
+                    }
                     ui.end_row();
                 }
             });
@@ -338,7 +348,9 @@ pub fn factions_word(ws: &mut Workspace, args: &[String]) -> String {
             Some(a) => ws.faction_set_attitude(arg(1), arg(2), a).map(|()| String::new()),
             None => Err("set A B hostile|neutral|friendly".into()),
         },
-        other => Err(format!("factions {other}: add, name, id, remove, set")),
+        "kills_dont_matter" if ["on", "off"].contains(&arg(2)) => ws.faction_set_kills_dont_matter(arg(1), arg(2) == "on").map(|()| String::new()),
+        "kills_dont_matter" => Err("kills_dont_matter ID on|off".into()),
+        other => Err(format!("factions {other}: add, name, id, remove, set, kills_dont_matter")),
     };
     word_line(ws.factions_status(), r)
 }
@@ -418,6 +430,9 @@ mod ui_tests {
         h.run_steps(2);
         assert_eq!(h.state().project.config.factions.attitude("bandits", "forest_folk"), Attitude::Hostile, "one cell sets both");
         assert!(h.state().factions_status().contains("forest_folk/bandits:hostile"), "{}", h.state().factions_status());
+        h.get_by_label("Kills of bandits don't matter").click();
+        h.run_steps(2);
+        assert!(h.state().factions_status().ends_with("kills_dont_matter=[bandits]"), "{}", h.state().factions_status());
         drop(h);
         let _ = std::fs::remove_dir_all(&dir);
     }

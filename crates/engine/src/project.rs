@@ -53,6 +53,14 @@ pub struct ProjectConfig {
     /// Factions and their attitudes (who fights whom); empty = only `hostile` decides.
     #[serde(default, skip_serializing_if = "crate::factions::Factions::is_empty")]
     pub factions: crate::factions::Factions,
+    /// How much the player's standing with a faction falls when the player or the party kills one of its characters and
+    /// nobody of that faction sees it. Knocking one out costs nothing. 0 = a kill nobody saw changes nothing.
+    #[serde(default = "default_kill_standing")]
+    pub kill_standing: u32,
+    /// How much it falls instead when another character of that faction is near (within 12 tiles) and sees who did it.
+    /// 0 = a kill that was seen changes nothing.
+    #[serde(default = "default_kill_standing_seen")]
+    pub kill_standing_seen: u32,
     /// Script hooks: script functions that change what the engine does (`hooks.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hooks: Vec<crate::hooks::HookDef>,
@@ -450,6 +458,8 @@ impl ProjectConfig {
             day_minutes: default_day_minutes(),
             start_hour: default_start_hour(),
             factions: Default::default(),
+            kill_standing: default_kill_standing(),
+            kill_standing_seen: default_kill_standing_seen(),
             hooks: Vec::new(),
             plugins: Vec::new(),
             skills: Default::default(),
@@ -490,6 +500,14 @@ impl ProjectConfig {
         let mut c = s.chars();
         c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
     }
+}
+
+fn default_kill_standing() -> u32 {
+    1
+}
+
+fn default_kill_standing_seen() -> u32 {
+    5
 }
 
 fn default_inventory_size() -> u32 {

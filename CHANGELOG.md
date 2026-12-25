@@ -47,15 +47,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   too: everything that lasts runs down, where `set_hour` only turns the clock. The journeys by signpost of the example and the
   starter library use it.
 - **Picking pockets:** E beside someone while sneaking asks whether to talk or to pick the pocket: Sleight of Hand against the
-  other's passive Perception, for its coins or one thing it carries. A Thief's *Fast Hands* does it in a fight with the bonus action. For
+  other's passive Perception, for its coins or one thing it carries. One who catches the hand says so and is on guard; a
+  villager of the starter library or the example likes the player less for it (15 points of friendship, the script function
+  `pocket_caught()`), witnesses don't count. A Thief's *Fast Hands* does it in a fight with the bonus action. For
   creators: the events **Pocket picked** and **Pocket: caught** of a character, the action **Pick a pocket**, `pick_pocket(name)` and
   the class action *Pick pocket*.
 - **The AI's rogues use thieves' tools:** a party member with Fast Hands disarms a found trap in reach, or picks the lock of the door
   that shuts it off from its foes, with a bonus action left at the end of its turn.
+- **Killing costs standing:** when the party kills a character of a faction, the standing with that faction falls by 1, or by
+  5 when another of the faction is near (12 tiles) and sees who did it; the fight log says so. Knocking out costs nothing. For
+  creators: *Standing lost for an unseen kill* and *Standing lost for a witnessed kill* on the *World* page (0 = none).
+  A faction with **Kills don't matter** (a tick in the factions' table; the example's wild beasts and monsters) loses none.
 - **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
   themselves as before.
 
 ### Fixed
+- **A disliked gift no longer hands out the five-hearts reward** (the starter library's and the example's `friend_add()`: when a
+  script alone had raised a friendship past five hearts, the first gift, even a disliked one, gave the reward). Only a gain earns it now.
 - **A long game takes less memory** (Linux): what a map's models and pictures had taken was not given back to the system
   whole when the map was left, so the game grew with every map change; in the example it now holds 300 to 500 MB less
   after half an hour. The editor gives such memory back the same way.

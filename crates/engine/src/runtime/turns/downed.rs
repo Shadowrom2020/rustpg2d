@@ -35,6 +35,7 @@ impl Game {
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
                 f.down = true;
+                f.mon.felled_by = self.resolving.killer;
                 f.saves = DeathSaves::default();
             }
             c.log(format!("{name} {}", crate::lang::tr_ui("falls unconscious")));
@@ -50,6 +51,7 @@ impl Game {
         self.set_hp(who, self.who_hp(who).0.max(hp));
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
             f.down = false;
+            f.mon.felled_by = None;
             f.saves = DeathSaves::default();
         }
     }

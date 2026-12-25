@@ -29,6 +29,9 @@ pub(in crate::runtime) struct MonsterFx {
     pub regen_blocked: bool,
     /// At 0 hit points, waiting to regenerate at the start of its turn (a troll).
     pub regen_down: bool,
+    /// Who brought it to 0 hit points: a death that comes later (a failed death save, fire on a troll that lies there)
+    /// counts as that one's kill (`factions.rs`).
+    pub felled_by: Option<Who>,
 }
 
 impl Game {
@@ -233,6 +236,7 @@ impl Game {
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
             f.down = true;
             f.mon.regen_down = true;
+            f.mon.felled_by = self.resolving.killer;
         }
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("falls, still twitching")));
         true

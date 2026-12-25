@@ -42,6 +42,8 @@ pub(super) struct Resolving {
     pub(super) said: Option<super::turns::Said>,
     /// What the target of the last hit took of it, by type (`land_attack`; for the parts of a spell that hits).
     pub(super) taken: super::turns::Taken,
+    /// Whose doing what happens now is ([`Game::blamed`]): who a death counts for (`factions.rs`).
+    pub(super) killer: Option<Who>,
 }
 
 /// The SRD's component pouch and spellcasting foci (arcane, holy symbols, druidic): one in the

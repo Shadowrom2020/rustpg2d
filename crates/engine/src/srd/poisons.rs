@@ -67,6 +67,10 @@ pub struct PoisonDef {
     /// More conditions when the save fails by 5 or more (Spider's Sting: unconscious).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub worse: Vec<ConditionSpec>,
+    /// Another creature can shake awake whom it put to sleep, with an action (Essence of Ether, Spider's Sting; not Oil of
+    /// Taggit). Damage always wakes a sleeper.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shaken: bool,
     /// How long a coating stays potent, in minutes (0 = until a hit delivers it).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub minutes: f32,
@@ -78,7 +82,7 @@ pub struct PoisonDef {
 
 impl Default for PoisonDef {
     fn default() -> Self {
-        PoisonDef { preset: String::new(), kind: PoisonKind::Injury, dc: 10, damage: String::new(), half: false, always: false, effects: Vec::new(), worse: Vec::new(), minutes: 0.0, ammunition: 0 }
+        PoisonDef { preset: String::new(), kind: PoisonKind::Injury, dc: 10, damage: String::new(), half: false, always: false, effects: Vec::new(), worse: Vec::new(), shaken: false, minutes: 0.0, ammunition: 0 }
     }
 }
 
@@ -123,14 +127,14 @@ impl PoisonDef {
                 PoisonDef { kind: Inhaled, dc: 13, damage: "3d6".into(), effects: vec![burn], ..base }
             }
             "crawler-mucus" => PoisonDef { kind: Contact, dc: 13, effects: vec![poisoned(2.0 * super::conditions::ROUND), ConditionSpec::new(Condition::Paralyzed, 2.0 * super::conditions::ROUND)], ..base },
-            "essence-of-ether" => PoisonDef { kind: Inhaled, dc: 15, effects: vec![poisoned(8.0 * HOUR), ConditionSpec::new(Condition::Unconscious, 8.0 * HOUR)], ..base },
+            "essence-of-ether" => PoisonDef { kind: Inhaled, dc: 15, effects: vec![poisoned(8.0 * HOUR), ConditionSpec::new(Condition::Unconscious, 8.0 * HOUR)], shaken: true, ..base },
             "malice" => PoisonDef { kind: Inhaled, dc: 15, effects: vec![poisoned(HOUR), ConditionSpec::new(Condition::Blinded, HOUR)], ..base },
             "midnight-tears" => PoisonDef { kind: Ingested, dc: 17, damage: "9d6".into(), half: true, ..base },
             "oil-of-taggit" => PoisonDef { kind: Contact, dc: 13, effects: vec![poisoned(24.0 * HOUR), ConditionSpec::new(Condition::Unconscious, 24.0 * HOUR)], ..base },
             "pale-tincture" => PoisonDef { kind: Ingested, dc: 16, damage: "1d6".into(), effects: vec![poisoned(24.0 * HOUR)], ..base },
             "purple-worm-poison" => PoisonDef { kind: Injury, dc: 21, damage: "10d6".into(), half: true, ..base },
             "serpent-venom" => PoisonDef { kind: Injury, dc: 11, damage: "3d6".into(), half: true, ..base },
-            "spiders-sting" => PoisonDef { kind: Injury, dc: 13, effects: vec![poisoned(HOUR)], worse: vec![ConditionSpec::new(Condition::Unconscious, HOUR)], ..base },
+            "spiders-sting" => PoisonDef { kind: Injury, dc: 13, effects: vec![poisoned(HOUR)], worse: vec![ConditionSpec::new(Condition::Unconscious, HOUR)], shaken: true, ..base },
             "torpor" => PoisonDef { kind: Ingested, dc: 15, effects: vec![poisoned(14.0 * HOUR), ConditionSpec::boon(super::conditions::Buff::Speed { feet: -15 }, 14.0 * HOUR)], ..base },
             "truth-serum" => PoisonDef { kind: Ingested, dc: 11, effects: vec![poisoned(HOUR)], ..base },
             "wyvern-poison" => PoisonDef { kind: Injury, dc: 14, damage: "7d6".into(), half: true, ..base },

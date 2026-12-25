@@ -423,7 +423,7 @@ pub fn spell_effects(db: &crate::defs::Database, d: &FeatDef, taken: &TakenFeat)
             prepared.push(s.id.clone());
             act.clone()
         };
-        out.push(FeatureEffect::Act { id: act, name: s.name.clone(), cost, resource, effect: ActEffect::Spell { spell: s.id.clone(), level: s.level, ability }, anim: String::new(), spend: 0 });
+        out.push(FeatureEffect::Act { id: act, name: s.name.clone(), cost, resource, effect: ActEffect::Spell { spell: s.id.clone(), level: s.level, ability }, anim: String::new(), spend: 0, instead: String::new() });
     }
     if !prepared.is_empty() {
         out.push(FeatureEffect::AlwaysPrepared { spells: prepared });

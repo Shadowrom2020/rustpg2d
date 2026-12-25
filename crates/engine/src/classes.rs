@@ -325,6 +325,9 @@ pub enum FeatureEffect {
         /// The uses of `resource` it spends (0 = one: Quivering Palm's 4 Focus Points).
         #[serde(default, skip_serializing_if = "is_zero")]
         spend: u32,
+        /// With no use of `resource` left, a use of this one is spent instead (Intimidating Presence: of `rage`); "" = none.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        instead: String,
     },
     /// Sneak Attack: once per turn the class's `sneak_attack.dice_count` d6 more on a hit with a
     /// finesse or ranged weapon, with advantage or an ally next to the target.
@@ -756,6 +759,8 @@ pub struct ClassAct {
     pub anim: String,
     /// The uses of its resource it spends (at least 1).
     pub spend: u32,
+    /// The resource a use of is spent when its own has none left ("" = none).
+    pub instead: String,
     /// The level of the class it comes from (its `per_level` counts it; a race's or feat's: the
     /// character level).
     pub level: u32,
@@ -1156,9 +1161,9 @@ impl ClassTraits {
                     t.resources.push(e.clone());
                     t.resource_from.push((c.map_or(String::new(), |c| c.id.clone()), level));
                 }
-                FeatureEffect::Act { id: aid, name, cost, resource, effect, anim, spend } => {
+                FeatureEffect::Act { id: aid, name, cost, resource, effect, anim, spend, instead } => {
                     t.acts.retain(|a| a.id != *aid);
-                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1), level });
+                    t.acts.push(ClassAct { id: aid.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: effect.clone(), feature: feature.to_string(), anim: anim.clone(), spend: (*spend).max(1), instead: instead.clone(), level });
                 }
                 FeatureEffect::Bonus { to, amount } => t.bonuses.push((*to, *amount)),
                 FeatureEffect::AbilityScore { ability, score } => t.ability_scores.push((*ability, *score)),
@@ -1357,7 +1362,7 @@ mod tests {
         c.levels[2].numbers.insert("die".into(), 6);
         let pool = |recharge| FeatureEffect::Resource { id: "insp".into(), count: 0, number: String::new(), ability: Some(Ability::Cha), per_level: 0, recharge, proficiency: false };
         c.features = vec![
-            ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new(), spend: 0 }], ..Default::default() },
+            ClassFeature { id: "inspiration".into(), level: 1, effects: vec![pool(Recharge::LongRest), FeatureEffect::Act { id: "insp".into(), name: "Inspire".into(), cost: ActCost::Bonus, resource: "insp".into(), effect: ActEffect::GiveDie { feet: 60, number: "die".into() }, anim: String::new(), spend: 0, instead: String::new() }], ..Default::default() },
             // (Font of Inspiration: the same resource back after a short rest.)
             ClassFeature { id: "font".into(), level: 5, effects: vec![pool(Recharge::ShortRest)], ..Default::default() },
             ClassFeature { id: "strike".into(), level: 5, effects: vec![FeatureEffect::ExtraDamage { dice: vec![(5, "1d8".into()), (14, "2d8".into())], damage_type: None, hurt_target: true, reckless: false }], ..Default::default() },

@@ -2974,6 +2974,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -4021,6 +4022,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -6001,6 +6003,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],

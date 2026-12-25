@@ -327,6 +327,7 @@ impl Game {
         self.class_turn_start(f.who);
         // (A monster's recharge, legendary points, regeneration.)
         self.monster_turn_start(f.who);
+        self.damage_on_own_turn(f.who);
         // (Concentration's time: a round of the caster's.)
         if let Some((_, t)) = self.concentration_mut(f.who) {
             *t -= conditions::ROUND;
@@ -502,6 +503,9 @@ impl Game {
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out && !f.down).map(|f| f.who) {
             self.repeat_saves(ended);
         }
+        if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out).map(|f| f.who) {
+            self.areas_turn_end(ended);
+        }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
             self.class_turn_end(ended);
@@ -597,6 +601,7 @@ impl Game {
         if self.update_walk(dt) {
             return;
         }
+        self.one_thing();
         // Foes that made peace (spared, a new faction, charmed out of it) or are gone (defeated by
         // a script or event, removed) leave the fight.
         self.drop_peaceful();

@@ -107,9 +107,16 @@ impl Game {
                 // (A spell's restraint, a web, keeps its own time.)
                 list.retain(|a| !(a.condition == Some(Condition::Grappled) || (a.condition == Some(Condition::Restrained) && a.remaining.is_none() && a.source.is_empty())));
                 // (What a monster's action gave until a save, an escape or its end, without a time: there are no more turns for them, nor
-                // for a save still to be repeated. Stone stays stone.)
-                list.retain(|a| (a.remaining.is_some() && a.repeat.is_none()) || !a.source.starts_with(conditions::ACTION) || a.condition == Some(Condition::Petrified));
+                // for a save still to be repeated, but the one after a long rest. Stone stays stone.)
+                list.retain(|a| (a.remaining.is_some() && a.repeat.is_none()) || a.repeat.as_ref().is_some_and(|r| r.rest) || !a.source.starts_with(conditions::ACTION) || a.condition == Some(Condition::Petrified));
             }
+        }
+        // (The hero lies paralyzed long after the fight, a phase spider's hour: the time passes at once, as when it comes to.)
+        let numb = |a: &conditions::ActiveCondition| a.source.starts_with(conditions::ACTION) && a.condition != Some(Condition::Petrified) && !conditions::can_act(std::slice::from_ref(a));
+        let hours = self.who_conditions(Who::HERO).iter().filter(|a| numb(a)).filter_map(|a| a.remaining).fold(0.0, f32::max) / 3600.0;
+        if hours > 1.0 / 60.0 + 1e-3 && self.world.hero.hp != Some(0) {
+            self.advance_time(hours);
+            self.ui.toast(crate::lang::tr_ui("You can move again after a while.").into_owned());
         }
         Some(c)
     }

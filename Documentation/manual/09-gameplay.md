@@ -110,7 +110,9 @@ round ([Time of day](#time-of-day)).
   at half speed unless the creature is two or more sizes smaller; *Grapple* on the creature you hold
   lets it go (free). *Help* aimed at an
   ally at 0 HP next to you is **first aid**: a healer's kit in the bag makes it stable at once (one
-  of the kit's ten uses), else a Medicine check against DC 10 does. While a monster's hit holds you
+  of the kit's ten uses), else a Medicine check against DC 10 does. Aimed at an ally whom *Sleep*, *Hypnotic Pattern* or a
+  dragon's Sleep Breath holds, it **shakes** them awake or out of it (since 0.45); an ally with a cloaker over its head is
+  freed by a Strength (Athletics) check. Allies the AI plays, and foes with some wits, do it by themselves. While a monster's hit holds you
   (grappled or restrained, with an escape DC), or any grapple holds you, *Grapple* becomes
   **Escape** (the action): Athletics or Acrobatics (the better one) against the escape DC, which for
   a grapple by a creature is its grapple DC; held characters the AI plays try it when no foe is in reach. Drawing or
@@ -455,9 +457,10 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     rage damage on Strength hits, advantage on Strength checks and saves; up to ten minutes; it lasts
     until the end of the next turn, and goes on for another when in that turn the barbarian attacks a foe, makes one roll a
     saving throw (a shove, a grapple, *Topple*) or extends it with a bonus action: *Rage* used again, which spends none of its
-    uses; party members played by the AI do that by themselves), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
+    uses; party members played by the AI do that by themselves; it ends at once when the barbarian can't act (incapacitated) or
+    puts on heavy armor, in which no rage begins), *Reckless Attack*, the Berserker's *Frenzy* (while raging and
     reckless, the first Strength hit of a turn deals as many d6 more as the rage damage), and
-    *Intimidating Presence* (bonus action, once a long rest: every foe within 30 ft is
+    *Intimidating Presence* (bonus action, once a long rest, then for a use of *Rage* each time: every foe within 30 ft is
     frightened for a minute on a failed WIS save, which it repeats at the end of each of its turns);
   - fighter: *Second Wind* (bonus action: 1d10 + level hit points; 2 to 4 uses), *Action Surge*;
   - monk: *Martial Arts*' bonus strike, *Flurry of Blows* (1 Focus Point, two unarmed strikes),
@@ -475,7 +478,8 @@ level-up window and the sheet say of each *Not played out by the game: for the s
     found trap in reach, or, when it could attack nobody, for the lock of a door or gate beside it;
   - paladin: *Lay On Hands* (bonus action: heals from a pool of 5 × level), *Divine Sense* and
     *Abjure Foes* (Channel Divinity: the nearest foes within 60 ft, as many as the Charisma modifier, at least one,
-    are frightened for a minute or until they take damage), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
+    are frightened for a minute or until they take damage, and do only one thing on each of their turns: move, act or take a
+    bonus action; badge `ONE`), Devotion's *Sacred Weapon* (CHA to attack rolls, 10 minutes);
   - ranger: *Favored Enemy* (Hunter's Mark without a slot, 2 to 6 times a long rest), *Tireless*
     (temporary hit points);
   - cleric: *Divine Spark* (Channel Divinity: 1d8 to 4d8 + WIS healing for an ally, or radiant
@@ -1182,7 +1186,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     failure (*Sleep*: incapacitated, then unconscious, a WIS save; elves and those immune to
     exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
     *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
-    *Sunburst*, *Power Word Stun* and *Contagion* use it.
+    *Sunburst*, *Power Word Stun* and *Contagion* use it. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
+    made end them, three failed turn to stone (or let the contagion last without more saves), in any order.
+  - **What ends it early** (since 0.45): *Sleep*, *Hypnotic Pattern* and *Eyebite*'s sleep are over for a target that takes
+    damage or whom another creature shakes out of it with its action (*Help*). Who is held by the pattern has a speed of 0.
   - **On a successful save** (since 0.45): what follows this part is for those who made the save (*Flesh to Stone*: can't
     move for a round; *Ray of Enfeeblement*: disadvantage on the next attack). **Only** with *more than* so many hit points
     is the same for the healthy (*Power Word Stun*: above 150 it only stops them for a round).
@@ -1346,6 +1353,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   - **moves with the caster** and a radius in feet (*Spirit Guardians*: 15 ft around the cleric,
     3d8 radiant, WIS save for half, foes only, their speed halved);
   - **silence**: no spell with a verbal component is cast inside (*Silence*);
+  - **acts at the end of a turn** and **rolls** (since 0.45): *Flaming Sphere* appears on a free tile you aim at, burns
+    whoever ends its turn within 5 ft of it, and sheds light. Its row *again* (a bonus action) rolls it up to 30 ft: into a
+    creature's space, which makes the save, and there it stops;
   - **wall**: a wall across the aimed tile, its length in feet, stops walking and sight (*Wall of
     Stone*, *Wall of Force*; cast outside a fight two tiles ahead).
   The areas end with the spell's duration or concentration and when the hero leaves the map; they

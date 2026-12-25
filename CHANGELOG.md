@@ -85,6 +85,27 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     cockatrice's bite petrify; a homunculus's bite knocks out who fails by 5 or more.
   - *Turn Undead* also incapacitates and makes the undead walk away; it and *Abjure Foes* end when the target takes damage, and
     *Abjure Foes* reaches as many foes as the Charisma modifier. *Stunning Strike* slows who makes the save.
+- **What ends an effect, and whom it takes** (SRD 5.2.1):
+  - *Sleep* (from its first stage), *Hypnotic Pattern* and *Eyebite*'s sleep end when the target takes damage; another
+    creature's action ends them too, a brass dragon's breath, a pseudodragon's sting, *Essence of Ether* and *Spider's Sting*
+    as well: ***Help* on an ally shakes it awake**. Allies played by the AI and foes with some wits do it by themselves.
+    *Hypnotic Pattern* also takes the speed.
+  - *Flaming Sphere* lies on a tile, sheds light and burns who ends a turn within 5 feet of it; the bonus action rolls it up
+    to 30 feet, into a creature's space. It was a bolt thrown again each turn.
+  - *Flesh to Stone* and *Contagion* count three saves made or three failed; constructs always succeed against *Flesh to Stone*.
+  - A **rage** ends at once when the barbarian is incapacitated or puts on heavy armor, and none begins in it. *Intimidating
+    Presence* comes back for a use of *Rage*. Who is frightened by *Abjure Foes* does only one thing a turn: move, act or take a
+    bonus action.
+  - A basilisk's and a medusa's **Petrifying Gaze** (a bonus action) turns to stone; it was only told. A cloaker and a
+    darkmantle blind until they are torn off; an otyugh's and a death dog's poison lasts beyond the fight until a save after a
+    long rest; a phase spider's and a vampire familiar's venom paralyzes only whom the hit drops to 0 hit points, who is
+    stable. They blinded, poisoned and paralyzed on every hit for a round or for good.
+  - A salamander's coils burn too; what a water elemental, an invisible stalker or a gelatinous cube holds is hurt as the
+    monster's turn begins. 74 monsters' grapples, holds and knock-downs take only creatures of the size their text names, and
+    the chuul's, otyugh's, glabrezu's and kraken's further attacks only whom they grapple.
+  - For creators: the spell parts **Ends** and **Spares**, *Repeat*'s count, a lasting area's *Acts at the end of a turn* and
+    *Rolls*, the bane **One thing**, new fields of save actions, attack effects and **After**, and a class action's *Used up:
+    paid from*.
 - **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
 - **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of
   stunned) and *Flesh to Stone* and *Ray of Enfeeblement* on a successful save, *Vicious Mockery*'s disadvantage on the next
@@ -98,6 +119,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **What is dropped lands in front:** looking up, it landed on the hero's own tile. When the tile in front is taken it lands
   on a free one beside.
 - **Editor:** a definition copied or deleted is a change to save by itself, whatever part of the editor did it.
+- **The badges and bars over the heads in a fight** were dulled by the colours of the squares in reach, which lay over them.
 - **Texts:** `damage_around` / `damage_area` and their actions hurt hostile characters only, and `walk_to` / *Walk to tile*
   and `approach` / *Walk up to character* go in a straight line, through walls: the manual, the script completion and the forms say so now.
 - **Editor scripts:** `windowshot` says that it found no window after five seconds; it waited for ever.

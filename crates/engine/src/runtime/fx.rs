@@ -41,6 +41,9 @@ pub(super) struct Fx {
     kind: FxKind,
 }
 
+/// How far (tiles) the ball of a rolling area shines (Flaming Sphere: bright 20 ft, dim 20 ft more).
+const BALL_LIGHT: f32 = 6.0;
+
 /// A light at a point for a while (`light_at`).
 pub(super) struct TimedLight {
     pos: Vec2,
@@ -249,6 +252,14 @@ impl Game {
                 self.upright(f.pos, || self.draw_one_fx(k));
             }
         }
+        // (Flaming Sphere: the ball lies where it is.)
+        for (t, look) in self.rolling_areas() {
+            let Some(look) = look else { continue };
+            let pos = crate::grid::feet_spot(t, self.ts());
+            self.upright(pos, || {
+                self.assets.draw_frame_scaled(&look.texture, look.frame, pos - vec2(0.0, self.ts() * 0.4), 0.0, 1.0, WHITE);
+            });
+        }
     }
 
     /// Flying sprites: index and position (their height in the air is added by the caller).
@@ -295,6 +306,7 @@ impl Game {
                 Light::new(f.pos, &spec)
             })
             .chain(timed)
+            .chain(self.rolling_areas().map(|(t, _)| Light::new(crate::grid::feet_spot(t, self.ts()), &LightSpec::new(BALL_LIGHT, [255, 150, 60], true))))
             .collect()
     }
 

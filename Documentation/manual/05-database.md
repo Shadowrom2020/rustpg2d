@@ -766,6 +766,13 @@ its attacks' effects have the same field.
 What a target that **makes** the save gets stands after an **On save** part (since 0.45: *Flesh to Stone*, *Ray of
 Enfeeblement*); an **Only** part's *Hp over* is for those with more hit points than that (*Power Word Stun*).
 
+More parts and fields since 0.45: **Ends** says what ends the spell on a target before its time, *damage* or *another's action*
+(*Sleep*, *Hypnotic Pattern*); **Spares** names the creature types that always make its saves (*Flesh to Stone*: constructs);
+**Repeat**'s *Saves that decide* asks for so many of a kind (*Flesh to Stone*, *Contagion*: 3); a **Lasting**
+area *Acts at the end of a turn* instead of at its start, and with *Rolls* the spell's later uses move it (*Flaming Sphere*).
+A poison's *An action wakes a sleeper* is for *Essence of Ether* and *Spider's Sting*. A class action may name what pays
+for it when its own uses are gone (*Used up: paid from*: Intimidating Presence from *Rage*).
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a

@@ -62,6 +62,7 @@ impl Game {
         if !a.dice.is_empty() {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
         }
+        d.parts.extend(a.extra.iter().map(|x| SpellPart::Damage { by_level: vec![(0, x.dice.clone())], damage_type: x.damage_type }));
         d
     }
 
@@ -82,6 +83,11 @@ impl Game {
         true
     }
 
+    /// Whether save action `a` of `who` can be used on `target`: its size, held in `who`'s grapple where the action asks for it.
+    fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
+        a.max_size.is_none_or(|z| self.who_size(target) <= z) && (!a.grappled_only || conditions::origin_of(self.who_conditions(target), conditions::Condition::Grappled) == self.who_tag(who))
+    }
+
     /// The point a save action aims at that catches the most foes and none of `who`'s side
     /// (`None` when it catches no foe).
     fn action_aim(&self, who: Who, side: Side, a: &StatAction) -> Option<(CastAt, usize)> {
@@ -91,7 +97,8 @@ impl Game {
         let points: Vec<CastAt> = if a.around { vec![CastAt::Tile(self.who_tile(who))] } else { order.iter().filter(|(w, s, down)| *s != side && !*down && self.can_see(who, *w)).map(|(w, _, _)| CastAt::On(*w)).collect() };
         let mut best: Option<(CastAt, usize)> = None;
         for at in points {
-            let Ok((hit, _)) = self.spell_targets(who, &d, 0, at) else { continue };
+            let Ok((mut hit, _)) = self.spell_targets(who, &d, 0, at) else { continue };
+            hit.retain(|w| self.action_takes(who, a, *w));
             let foes = hit.iter().filter(|w| order.iter().any(|(o, s, down)| o == *w && *s != side && !*down)).count();
             let allies = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s == side)).count();
             if foes > 0 && allies == 0 && best.as_ref().is_none_or(|b| foes > b.1) {
@@ -105,7 +112,8 @@ impl Game {
     /// action is spent (recharge) or counted (uses).
     pub(super) fn use_action(&mut self, who: Who, a: &StatAction, at: CastAt) {
         let d = Self::action_spell(a);
-        let Ok((targets, point)) = self.spell_targets(who, &d, 0, at) else { return };
+        let Ok((mut targets, point)) = self.spell_targets(who, &d, 0, at) else { return };
+        targets.retain(|w| self.action_takes(who, a, *w));
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
         self.resolving.action_dc = Some(a.dc);
@@ -121,15 +129,16 @@ impl Game {
         }
     }
 
-    /// The AI's save action this turn (its action): the best ready one that catches a foe and no
-    /// ally, the one catching the most foes first. True when it used one.
+    /// The AI's save action this turn (its action, or its Bonus Action: a basilisk's gaze): the best ready one that catches a
+    /// foe and no ally, the one catching the most foes first. True when it used one.
     pub(super) fn ai_action_step(&mut self, me: Who, side: Side) -> bool {
-        if self.fight.as_ref().is_none_or(|c| c.turn.action) {
+        let Some((action, bonus)) = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus)) else { return false };
+        if action && bonus {
             return false;
         }
         let Some(b) = self.who_block(me) else { return false };
         let mut best: Option<(StatAction, CastAt, usize)> = None;
-        for a in b.actions.iter().filter(|a| !a.legendary_only && self.action_ready(me, a)) {
+        for a in b.actions.iter().filter(|a| !a.legendary_only && !(if a.bonus { bonus } else { action }) && self.action_ready(me, a)) {
             if let Some((at, n)) = self.action_aim(me, side, a) {
                 if best.as_ref().is_none_or(|x| n > x.2) {
                     best = Some((a.clone(), at, n));
@@ -138,7 +147,7 @@ impl Game {
         }
         let Some((a, at, _)) = best else { return false };
         if let Some(c) = &mut self.fight {
-            c.turn.action = true;
+            *(if a.bonus { &mut c.turn.bonus } else { &mut c.turn.action }) = true;
         }
         self.use_action(me, &a, at);
         true
@@ -183,6 +192,21 @@ impl Game {
             if hp > 0 && hp < max {
                 self.combat_heal(who, r.hp);
                 self.fight_log(format!("{name} {} {}", crate::lang::tr_ui("regenerates"), r.hp.min(max - hp)));
+            }
+        }
+    }
+
+    /// The start of `who`'s turn: the damage it deals to those it holds, engulfed or keeps in its vortex (`ActiveCondition::on_source_turn`;
+    /// a gelatinous cube: "takes 10 (3d6) Acid damage at the start of each of the cube's turns").
+    pub(super) fn damage_on_own_turn(&mut self, who: Who) {
+        let tag = self.who_tag(who);
+        let Some(c) = &self.fight else { return };
+        for w in c.order.iter().filter(|f| !f.out).map(|f| f.who).collect::<Vec<_>>() {
+            let due: Vec<(String, conditions::Ongoing)> = self.who_conditions(w).iter().filter(|a| a.on_source_turn && a.by == tag).filter_map(|a| Some((a.source.clone(), a.ongoing.clone()?))).collect();
+            for (source, o) in due {
+                let n = super::roll_damage(&o.dice, false);
+                self.fight_log(format!("{}: {} {n}", self.who_name(w), self.source_name(&source)));
+                self.combat_damage(w, n, o.damage_type, false, Some(who));
             }
         }
     }

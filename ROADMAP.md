@@ -490,8 +490,10 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   *Decided by the maintainer and built (2026-12-26):* `pass_time(hours)`, the music in a save, no proficiencies every hero of the
   example has, the creator's taken picks grey and its unspent points said, Polymorph's beast chosen by the caster, the wizard's gold
   by the SRD, nothing given twice by class and background, picking pockets (Fast Hands, `runtime/pickpocket.rs`), the AI's thieves' tools,
-  the tests of every action, function and field in CI. *Left open for picking pockets:* witnesses who see it, what the watch does
-  about it in the example, and shops' goods.
+  the tests of every action, function and field in CI. *The maintainer on them (2026-12-25):* the wizard's gold stays the whole kit
+  plus 5 gp (or 55 gp alone); Polymorph's window stays the beasts the party knows; whoever catches the hero at their pocket reacts
+  and thinks less of the hero (the personal standing falls), witnesses don't count; foes with class features are an item of 0.46.0.
+  *Left open for picking pockets:* shops' goods.
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the
@@ -613,7 +615,7 @@ filled in from that choice, and only then is it built.
 
 - [ ] Left from *A firm base* — `feature/firm-base-rest` (the maintainer, 2026-12-24: into this version, not the backlog)
 
-  **Goal.** The two things 0.45.0 decided but did not build.
+  **Goal.** The things 0.45.0 decided but did not build.
 
   **Design.**
   - **The ground materials' pictures are decoded once, not at every start** (about 125 ms of the 1.9 s to the first
@@ -623,11 +625,17 @@ filled in from that choice, and only then is it built.
   - **The other ten tests of the coverage map** (`Documentation/dev/test-coverage.md` proposes twenty, ordered by how
     much untested code each reaches; 0.45.0 wrote the first ten, 2026-12-25): numbers 11 to 20, and the map made again
     (`scripts/coverage/map.py`).
+  - **Foes with class features** (the maintainer, 2026-12-25): a character who is no party member can be given a
+    class's features (a bandit rogue with Cunning Action and Fast Hands, a hostile cleric who turns undead), and the
+    fights' AI uses them as it uses a monster's actions. Today only party members have a class's features; a monster's
+    stat block names its own actions. The difficulty the editor says for an encounter counts them.
 
-  **Engine.** The materials' cache (`render/`, approved with this item); the tests change nothing.
+  **Engine.** The materials' cache (`render/`, approved with this item); the class features of a character outside the
+  party (`runtime/turns/features.rs`, the AI's choice of them; approved with this item); the tests change nothing.
 
   **Verify.** Loading times before and after with `scripts/perf/measure.sh` on the example and the stress project, cold
-  and warm; the new tests pass and the coverage map names what they reach.
+  and warm; the new tests pass and the coverage map names what they reach; a fight against a foe with a class, played by the AI, in a play test (it uses
+  its features, the log names them).
 
 ## 0.47.0 — Learning
 

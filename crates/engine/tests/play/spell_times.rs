@@ -287,7 +287,12 @@ fn a_spells_shape_and_its_creatures_count_on_the_casters_turns() {
     let g = &mut game;
     my_turn(g);
     assert_eq!(g.turn_command("cast polymorph Gob"), "ok");
-    frames(g, 4);
+    // (The player chooses the beast when the party knows any: the first of the window.)
+    frames(g, 60);
+    if field(g, "shape") == "-" {
+        assert_eq!(g.turn_command("pick 0"), "ok", "{}", g.turn_command("menu"));
+        frames(g, 5);
+    }
     assert!(field(g, "shape").starts_with("goblin>"), "{}", field(g, "shape"));
     next_turn(g);
     assert!(field(g, "shape").starts_with("goblin>"), "the second turn: {}", field(g, "shape"));

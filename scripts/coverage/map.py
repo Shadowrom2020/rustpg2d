@@ -565,8 +565,13 @@ class Map:
         return out
 
     def action_arms(self):
-        """Action variant -> the files its arm of `runtime/execute.rs` calls into."""
-        s = self.files["crates/engine/src/runtime/execute.rs"]
+        """Action variant -> the files its arm of `runtime/execute/` (a file a group) calls into."""
+        out = {}
+        for path in sorted(p for p in self.files if p.startswith("crates/engine/src/runtime/execute/") and not p.endswith("/mod.rs")):
+            out.update(self.group_arms(self.files[path]))
+        return out
+
+    def group_arms(self, s):
         code = self.index.code[s.path][0]
         found = list(re.finditer(r"^(\s+)Action::(\w+)[^\n]*=>", code, re.M))
         least = min((len(m.group(1).strip("\n")) for m in found), default=0)

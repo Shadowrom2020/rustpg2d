@@ -40,7 +40,7 @@ What a test can name:
 - **`mcp_smoke` / `mcp_build`** (the *agent* column): the tools they name.
 
 A script function is followed one step, to the file that registers it, what that calls, and the
-`runtime/execute.rs` arm of each action it queues. Nothing is followed further. A test only
+`runtime/execute/` arm of each action it queues. Nothing is followed further. A test only
 reaches its own crate and the crates it depends on.
 
 **Names that are not used** (the rule for common names): a public function name counts only when
@@ -302,7 +302,7 @@ Read: 101 files of play tests (250 tests), 6 other integration test files, 65 pl
 | `src/runtime/entermap.rs` | 422 |  | 13 | aim_escape attack_clips bad_data +61 |  | 03 04 05 06 07 08 +31 |  |  |
 | `src/runtime/entity.rs` | 857 |  | 23 | carried cutscene_wait damage +25 |  | 35 52 56 |  | mcp_build |
 | `src/runtime/equipment.rs` | 523 |  | 2 | equip_slot outside_fights party_carry +11 |  | 52 56 |  |  |
-| `src/runtime/execute.rs` | 817 |  | 29 | aim_escape attack_clips barks +56 | editor-core/workspace | 03 04 05 06 07 08 +33 |  | mcp_build |
+| `src/runtime/execute/` | 970 |  | 29 | aim_escape attack_clips barks +56 | editor-core/workspace | 03 04 05 06 07 08 +33 |  | mcp_build |
 | `src/runtime/factions.rs` | 142 |  | 3 | death outside_fights |  |  |  |  |
 | `src/runtime/faith.rs` | 100 |  |  | faith party_builder |  |  |  |  |
 | `src/runtime/farm.rs` | 147 |  |  | long_fight party_world |  |  |  |  |

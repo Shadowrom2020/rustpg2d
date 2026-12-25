@@ -993,8 +993,7 @@ where the player picks ready-made characters and may run the creator again for m
    - the **method** the project allows (*Character creator › Ability scores*; *Scores: Point buy
      (27)*). The **standard array** (15 14 13 12 10 8) starts **placed for the class**: its
      highest scores on the class's best abilities (the class's *Ability order*, for the twelve
-     classes after the SRD 5.2.1's *Standard Array by Class*, but that the fighter's CON comes
-     before DEX: a wizard's INT, WIS, CON). Left / Right on an ability swaps its value with another. **Point buy** starts from
+     classes the SRD 5.2.1's *Standard Array by Class*: a wizard's INT, WIS, CON). Left / Right on an ability swaps its value with another. **Point buy** starts from
      the same placed array (it costs all 27 points) and changes every score between 8 and 15: 13
      costs 5, 14 costs 7, 15 costs 9; the points left show beside the method. With **4d6**, each
      score is the best three of four dice, placed the same way; *Roll again* rolls again;

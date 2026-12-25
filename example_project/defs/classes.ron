@@ -2894,8 +2894,8 @@
         starting_gold: "155",
         ability_order: [
             "str",
-            "con",
             "dex",
+            "con",
             "cha",
             "wis",
             "int",

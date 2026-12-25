@@ -32,8 +32,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   quivers, books and plain robes, so a ranger or rogue made in the character creator has the quiver, a warlock the
   book and a wizard the robes of the class's kit.
 - **Standard array by class:** ten of the twelve classes placed it differently from the SRD 5.2.1's *Standard Array by
-  Class*; they now follow it (content: the classes' *Ability order*), but for the fighter's Dexterity and Constitution
-  (still 13 and 14, the SRD's 14 and 13).
+  Class*; all twelve now follow it (content: the classes' *Ability order*).
 - **Manual:** the starting gold of each class is listed (a fighter's is 155 gp, not 125).
 - **An event of the title screen goes on after a *Wait*:** what a title entry's function had after a *Wait*, a picture or
   *Scroll text* never came, nor did anything another entry asked for later.

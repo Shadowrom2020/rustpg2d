@@ -374,6 +374,21 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   (`Documentation/dev/test-coverage.md`). Left: the long runs (`RUSTPG_PERF`, the stress project), and the exports for
   Windows and macOS run on their platforms (`Documentation/dev/complete-test-editor.md`, *Exports*).
 
+  **The long runs (2026-12-25).** Debug build, RTX 4060 (Vulkan), off screen at 1280 x 720, without vsync, the machine
+  shared (load 1 to 10). `scripts/perf/measure.sh` on the example, medians of three runs: first frame 2171 ms after the start
+  (best 1589), idle 2.2 ms a frame, walking 2.0, a fight 3.9, the map change's worst frame 41.2 ms (2026-12-24: 1948 and
+  1903, 2.1, 2.0 to 2.2, 3.3 to 3.5, 37 to 41). The stress project: first frame 3098 ms, idle 16.4, walking 17.4 (best runs 8.7
+  and 8.5), a fight's first round 2.4 s for 30 fighters, map change worst 21.5 ms there and 64.3 back; its fight frame
+  times are worth nothing, since the rats defeat the level 1 hero before the script's turn. Soak of the game (saves loaded,
+  maps changed by the console, three fights a cycle): 22 and 44 minutes, no crash and no `error:` line, file handles 36
+  and threads mostly 8 throughout, frame times not drifting. **Memory does not settle:** resident plus swapped grew by
+  about 5 MB a minute (two-minute medians about 1.0 GB early, 1.2 to 1.3 GB late; on entering the forest 1358 MB in the first
+  cycle, 1709 in the seventeenth), while what the game counts as held (textures, models, pictures) stayed the same from
+  the second cycle on; the cause is not found. The editor without a window, `mcp_smoke` three times on one project:
+  665 MB at the start, 2625 after the first pass, 1830 and 1850 after the others, 1.71 GB after 14 minutes idle (passes 2
+  and 3 fail three checks each, expectedly: what pass 1 made is there already). Not found again: walking through a map's exit
+  in the soak (maps were changed by the console).
+
 - [~] Weak spots — `feature/weak-spots`
 
   **Goal.** Find where the game or the editor breaks, hangs, loses data or says nothing when something is wrong.

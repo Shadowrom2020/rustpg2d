@@ -11,12 +11,12 @@ use crate::common::{field, frames, until, Scratch};
 use crate::spell_pieces::{my_turn, next_turn, npc_effects, room, room_with};
 
 /// The fighters of definition `id`, their stat block changed.
-fn stats(p: &mut Project, id: &str, change: impl Fn(&mut StatBlock)) {
+pub(crate) fn stats(p: &mut Project, id: &str, change: impl Fn(&mut StatBlock)) {
     p.db.characters.iter_mut().filter(|c| c.id == id).for_each(|c| change(c.stats.as_mut().unwrap()));
 }
 
 /// The goblin first in the order with one save action (`text`: its fields), the rats last.
-fn goblin_with(text: &str) -> impl Fn(&mut Project) {
+pub(crate) fn goblin_with(text: &str) -> impl Fn(&mut Project) {
     let action: rustpg_engine::srd::StatAction = ron::from_str(&format!("(name: \"Trick\", range_ft: 30, save: Con, dc: 99, {text})")).unwrap();
     move |p: &mut Project| {
         stats(p, "goblin", |s| (s.initiative, s.actions) = (Some(60), vec![action.clone()]));
@@ -26,7 +26,7 @@ fn goblin_with(text: &str) -> impl Fn(&mut Project) {
 
 /// The goblin fights hand to hand only (a bow shot at arm's length has disadvantage by itself), with 299 hit points; the rats
 /// stay where they are.
-fn alone(p: &mut Project) {
+pub(crate) fn alone(p: &mut Project) {
     stats(p, "goblin", |s| {
         s.attacks.retain(|a| a.range_ft == 0);
         s.hp = 299;
@@ -45,16 +45,16 @@ fn two_dice(line: &str) -> bool {
 }
 
 /// The hero's conditions, in the order they came.
-fn hero(g: &Game) -> Vec<&'static str> {
+pub(crate) fn hero(g: &Game) -> Vec<&'static str> {
     g.world.hero.effects.iter().filter_map(|a| a.condition.map(|c| c.id())).collect()
 }
 
-fn log(g: &mut Game) -> String {
+pub(crate) fn log(g: &mut Game) -> String {
     g.turn_command("log 400")
 }
 
 /// The effects of the goblin alone.
-fn on_gob(g: &Game) -> String {
+pub(crate) fn on_gob(g: &Game) -> String {
     npc_effects(g).split('"').filter(|x| x.starts_with("Gob:")).collect()
 }
 

@@ -14,8 +14,8 @@ use super::Game;
 fn with_casting(e: &crate::classes::FeatureEffect, casting: Option<Ability>) -> crate::classes::FeatureEffect {
     use crate::classes::{ActEffect, FeatureEffect};
     match e {
-        FeatureEffect::Act { id, name, cost, resource, effect: ActEffect::Spell { spell, level, ability: None }, anim, spend } if casting.is_some() => {
-            FeatureEffect::Act { id: id.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: ActEffect::Spell { spell: spell.clone(), level: *level, ability: casting }, anim: anim.clone(), spend: *spend }
+        FeatureEffect::Act { id, name, cost, resource, effect: ActEffect::Spell { spell, level, ability: None }, anim, spend, instead } if casting.is_some() => {
+            FeatureEffect::Act { id: id.clone(), name: name.clone(), cost: *cost, resource: resource.clone(), effect: ActEffect::Spell { spell: spell.clone(), level: *level, ability: casting }, anim: anim.clone(), spend: *spend, instead: instead.clone() }
         }
         other => other.clone(),
     }

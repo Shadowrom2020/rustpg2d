@@ -216,6 +216,11 @@ impl Game {
                 if let Some((left, max)) = (!a.resource.is_empty()).then(|| self.uses(who, &a.resource)).flatten() {
                     detail += &format!("  {left}/{max}");
                 }
+                // (None left: a use of another resource pays, Intimidating Presence's of Rage.)
+                if let Some((id, _)) = self.paid_by(who, &a).filter(|(id, _)| *id == a.instead) {
+                    let name = self.class_acts(who).iter().find(|x| x.resource == id).map_or(id.to_string(), |x| crate::lang::tr(&x.name));
+                    detail += &self.uses(who, id).map_or(String::new(), |(left, max)| format!("  {name} {left}/{max}"));
+                }
                 MenuRow { label: crate::lang::tr(&a.name), detail, why: self.class_act_ready(who, &a).err(), pick: MenuPick::Class(a.id.clone()) }
             })
             .collect();

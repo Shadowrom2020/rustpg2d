@@ -785,7 +785,10 @@ impl Game {
             self.open_fight_menu(menu::MenuKind::Finish, menu::finish_rows());
             return true;
         }
+        let lies = |g: &Game| g.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.down && !f.out);
+        let lay = lies(self);
         self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
+        let dropped = !lay && lies(self);
         if let Some((id, slot)) = &smite_spell {
             self.smite_spell_rest(who, target, id, *slot);
         }
@@ -794,7 +797,7 @@ impl Game {
             self.retaliate(who, target);
         }
         self.on_hit_saves(who, target, spec);
-        self.hit_riders(who, target, spec);
+        self.hit_riders(who, target, spec, dropped, mode == Mode::Advantage);
         // The weapon's mastery (Cleave, Push, Sap, Slow, Topple, Vex).
         self.mastery_hit(who, target, spec, total);
         // A coated weapon or arrow: the poison's dose.

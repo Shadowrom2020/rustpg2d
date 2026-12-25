@@ -198,7 +198,7 @@ impl Game {
             // (A poison's sleep: damage wakes it, `wake_poisoned`.)
             if spec.condition == Some(Condition::Unconscious) {
                 if let Some(a) = self.who_conditions_mut(target).and_then(|l| l.iter_mut().find(|a| a.condition == Some(Condition::Unconscious) && a.source.is_empty())) {
-                    a.source = POISON_SLEEP.into();
+                    (a.source, a.shaken) = (POISON_SLEEP.into(), p.shaken);
                 }
             }
         }

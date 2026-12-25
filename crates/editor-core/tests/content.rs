@@ -1455,6 +1455,49 @@ fn a_monsters_condition_without_a_time_has_an_end() {
     assert!(of("aboleth Dominate Mind").after.repeat_hurt && of("harpy Luring Song").concentration && of("gorgon Petrifying Breath").after.then == Some(Petrified));
 }
 
+/// A hit's condition without a time ("until it ends") has something that ends it too: a grapple or a hold to escape from, a
+/// save that is repeated or made after a long rest, its owner's end. What a hit or an action does "if the target is a Large or
+/// smaller creature", or to a creature the monster grapples, says so.
+#[test]
+fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, HitRider};
+    let b = starter();
+    let size = size_before(" or smaller");
+    let mut found: BTreeMap<String, HitRider> = BTreeMap::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        let text = |name: &str| s.features.iter().find(|f| f.name.split(" (").next() == Some(name)).map(|f| f.text.clone()).unwrap_or_default();
+        for a in &s.attacks {
+            for r in &a.on_hit {
+                let ends = matches!(r.condition, None | Some(Prone | Petrified)) || r.rounds > 0 || r.escape_dc > 0 || r.after.repeat || r.after.repeat_hurt || r.after.hurt_ends || r.after.rest_dc > 0 || r.after.lasts_while != LastsWhile::Always;
+                assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, r.condition);
+                if r.condition.is_some_and(|x| text(&a.name).split_once("If the target is").is_some_and(|(_, t)| t.contains(&format!("{x:?} condition")))) {
+                    assert_eq!(r.max_size.map(|m| format!("{m:?}")), size(&text(&a.name)), "{} {}: {}", c.id, a.name, text(&a.name));
+                }
+                found.insert(format!("{} {}", c.id, a.name), r.clone());
+            }
+        }
+        for a in &s.actions {
+            let t = text(&a.name);
+            if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
+                assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.grappled_only.then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
+            }
+            assert_eq!(a.grappled_only, t.contains("reature Grappled by the ") && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+        }
+    }
+    let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    assert_eq!((of("cloaker Attach").escape_dc, of("darkmantle Crush").escape_dc, of("otyugh Bite").after.rest_dc, of("death-dog Bite").after.rest_dc), (14, 13, 15, 12));
+    assert!(of("darkmantle Crush").with_advantage && of("cloaker Attach").after.shaken);
+    for name in ["phase-spider Bite", "vampire-familiar Umbral Dagger"] {
+        assert!(of(name).when_dropped && of(name).rounds == 600 && of(name).after.also == [Paralyzed], "{name}");
+    }
+}
+
+/// The size before `mark` in a text ("a Large or smaller creature": `Large`).
+fn size_before(mark: &'static str) -> impl Fn(&str) -> Option<String> {
+    move |t| t.split_once(mark).and_then(|(before, _)| before.rsplit(' ').next()).map(str::to_string)
+}
+
 #[test]
 fn monsters_follow_the_srd() {
     const FORMS: &[&str] = &["vampire-bat", "vampire-mist", "werebear-bear", "wereboar-boar", "wererat-rat", "weretiger-tiger", "werewolf-wolf"];

@@ -220,7 +220,23 @@ impl Game {
         }
         // (A spell whose casting only begins it, Produce Flame's flame: on the caster; its attack comes later.)
         let begins = again.is_none() && d.again().is_some_and(|a| !a.1);
-        let (targets, point) = if begins { (Vec::new(), self.who_tile(who)) } else { self.spell_targets(who, &d, slot, at)? };
+        // (Flaming Sphere: it appears where it is aimed, and used again it rolls from there.)
+        let rolls = d.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.rolls > 0));
+        let aimed = match at {
+            CastAt::On(w) => self.who_tile(w),
+            CastAt::Tile(t) => t,
+        };
+        let source = self.spell_source(who, &d);
+        let (targets, point) = match (rolls, begins) {
+            (true, true) if self.dist_to(who, aimed) > self.spell_reach(who, &d) => return Err("Out of range"),
+            (true, true) => (Vec::new(), aimed),
+            (true, false) => {
+                let (to, hit) = self.roll_way(&source, aimed)?;
+                (hit.into_iter().collect(), to)
+            }
+            (false, true) => (Vec::new(), self.who_tile(who)),
+            _ => self.spell_targets(who, &d, slot, at)?,
+        };
         // (Misty Step, Teleport in a fight: the square must be free, walkable and unoccupied, or nothing is paid.)
         if again.is_none() && d.hops() && !self.hop_free(point) {
             return Err("Not a free square");
@@ -274,7 +290,7 @@ impl Game {
         let attack = d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. }));
         // (The impact shows when the bolt gets there: this one, or a spell attack's below.)
         let shots = self.effects.projectiles.len();
-        if let (Some(p), false) = (&d.visual.projectile, attack) {
+        if let (Some(p), false) = (&d.visual.projectile, attack || (rolls && !begins)) {
             let (hand, _) = self.body_points(who, false);
             let to = match targets.first().filter(|t| d.area.is_none() && **t != who) {
                 Some(&t) => self.body_points(t, false).1,
@@ -287,6 +303,9 @@ impl Game {
         }
         if !scroll && again.is_none() {
             self.use_costly(who, &d);
+        }
+        if rolls && again.is_some() {
+            self.roll_area(&source, point);
         }
         if again.is_some() {
             // (Used again: no casting to counter; only the parts that act on targets.)
@@ -381,7 +400,7 @@ impl Game {
             })
             .collect();
         let weapon = d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack));
-        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, start } = p { Some((*ability, *then, *damage, *start)) } else { None });
+        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start } = p { Some((*ability, *then, *damage, *of, *start)) } else { None });
         let drain = d.parts.iter().any(|p| matches!(p, SpellPart::Drain));
         // (Sleep: a creature that doesn't sleep succeeds on every save against it.)
         let sleep = repeat.is_some_and(|r| r.1 == Some(Condition::Unconscious));
@@ -475,6 +494,10 @@ impl Game {
                 if sleep && self.sleepless(t) {
                     saved = true;
                     save_text = crate::lang::tr_ui("doesn't sleep").into_owned();
+                } else if d.parts.iter().any(|p| matches!(p, SpellPart::Spares { types } if crate::skills::type_matches(&self.who_kind(t), types))) {
+                    // (Flesh to Stone: Constructs automatically succeed.)
+                    saved = true;
+                    save_text = format!("{} {}", ability.shown(), crate::lang::tr_ui("saved"));
                 } else {
                     let rec = self.who_check(t, ability.id(), dc - cover.ac_bonus(), true);
                     saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
@@ -705,6 +728,11 @@ impl Game {
             }
             // (Hold Person: the save again at the end of each of its turns; Searing Smite's burning at the start.)
             let alive = !self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out);
+            // (Sleep, Hypnotic Pattern: over when it is hurt, or an ally shakes it out of it.)
+            if let Some((hurt, shaken)) = d.parts.iter().find_map(|p| if let SpellPart::Ends { hurt, shaken } = p { Some((*hurt, *shaken)) } else { None }).filter(|_| landed || hit) {
+                let l = self.who_conditions_mut(t).into_iter().flatten().filter(|a| a.source == source);
+                l.for_each(|a| (a.hurt_ends, a.shaken) = (hurt, shaken));
+            }
             // (A stat block's save action: its condition and what comes with it.)
             if let Some(a) = self.resolving.action.clone().filter(|a| alive && a.condition.is_some()) {
                 let c = a.condition.unwrap_or(Condition::Prone);
@@ -716,13 +744,13 @@ impl Game {
                     self.fight_log(format!("{tname}: {text}"));
                 }
             }
-            if let (Some((ability, then, dmg, start)), true, true) = (repeat, repeats, alive) {
+            if let (Some((ability, then, dmg, of, start)), true, true) = (repeat, repeats, alive) {
                 if let Some(ability) = ability.or(save.map(|s| s.0)) {
                     let (dice, damage_type) = match (dmg, &damage) {
                         (true, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
                         _ => (String::new(), None),
                     };
-                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, start, ..Default::default() };
+                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, ..Default::default() };
                     let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
                     if let Some(l) = self.who_conditions_mut(t) {
                         let mut held = false;
@@ -955,6 +983,22 @@ impl Game {
         self.repeat_saves_at(who, SaveWhen::Hurt);
     }
 
+    /// `who` has finished a long rest: the saves it makes again then (`RepeatSave::rest`: an otyugh's bite); a success ends
+    /// what they are for.
+    pub(in crate::runtime) fn rest_saves(&mut self, who: Who) {
+        let due: Vec<(String, conditions::RepeatSave)> = self.who_conditions(who).iter().filter_map(|a| Some((a.source.clone(), a.repeat.clone().filter(|r| r.rest)?))).collect();
+        for (source, r) in due {
+            self.resolving.poison_save = conditions::has(self.who_conditions(who), Condition::Poisoned);
+            let ok = self.who_check(who, &r.ability, r.dc, true).is_some_and(|x| x.success == Some(true));
+            self.resolving.poison_save = false;
+            if ok {
+                if let Some(l) = self.who_conditions_mut(who) {
+                    conditions::remove_source(l, &source);
+                }
+            }
+        }
+    }
+
     /// The saves `who` makes again now.
     fn repeat_saves_at(&mut self, who: Who, when: SaveWhen) {
         let start = when == SaveWhen::TurnStart;
@@ -996,6 +1040,23 @@ impl Game {
                 rec.is_some_and(|x| x.success == Some(true))
             };
             let woken = format!("{wake}{source}");
+            // (Flesh to Stone: three saves made or three failed, in any order, decide.)
+            if r.of > 1 {
+                let (made, failed) = (r.made + ok as u32, r.failed + !ok as u32);
+                if made.max(failed) < r.of {
+                    for a in self.who_conditions_mut(who).into_iter().flatten().filter(|a| a.source == source || a.source == woken) {
+                        if let Some(x) = &mut a.repeat {
+                            (x.made, x.failed) = (made, failed);
+                        }
+                    }
+                    self.fight_log(format!("{name}: {spell} {} ({made} {}, {failed} {})", crate::lang::tr_ui("holds"), crate::lang::tr_ui("saved"), crate::lang::tr_ui("failed")));
+                    continue;
+                }
+            }
+            // (Contagion's third failure: no more saves.)
+            if r.of > 1 && !ok && r.then.is_none() {
+                self.who_conditions_mut(who).into_iter().flatten().filter(|a| a.source == source || a.source == woken).for_each(|a| a.repeat = None);
+            }
             if ok {
                 if let Some(l) = self.who_conditions_mut(who) {
                     conditions::remove_source(l, &source);
@@ -1009,7 +1070,7 @@ impl Game {
                 // (Without an end, a gorgon's stone: neither has what it turns into.)
                 let endless = old.clone().any(|a| a.remaining.is_none());
                 let secs = if endless { 0.0 } else if r.then_secs > 0.0 { r.then_secs } else { old.clone().filter_map(|a| a.remaining).fold(conditions::ROUND, f32::max) };
-                let (turns_of, hurt_ends, lasts_while) = old.clone().next().map_or(Default::default(), |a| (a.turns_of.clone(), a.hurt_ends, a.lasts_while));
+                let (turns_of, hurt_ends, lasts_while, shaken) = old.clone().next().map_or(Default::default(), |a| (a.turns_of.clone(), a.hurt_ends, a.lasts_while, a.shaken));
                 let src = if next == Condition::Unconscious { woken.clone() } else { source.clone() };
                 let tag = by.map(|b| self.who_tag(b)).unwrap_or_default();
                 if let Some(l) = self.who_conditions_mut(who) {
@@ -1017,7 +1078,7 @@ impl Game {
                     conditions::apply_counted(l, &ConditionSpec::new(next, secs), &src, &turns_of);
                     conditions::set_origin(l, next, &tag, 0);
                     if let Some(a) = l.iter_mut().find(|a| a.condition == Some(next) && a.source == src) {
-                        (a.hurt_ends, a.lasts_while) = (hurt_ends, lasts_while);
+                        (a.hurt_ends, a.lasts_while, a.shaken) = (hurt_ends, lasts_while, shaken);
                         a.repeat = r.then_repeats.then(|| conditions::RepeatSave { then: None, then_repeats: false, ..r.clone() });
                     }
                 }
@@ -1131,7 +1192,7 @@ impl Game {
         let here = self.who_tile(me.who);
         let d = self.project.db.spell(id).cloned();
         let again = slot == 0 && d.as_ref().is_some_and(|d| d.level > 0);
-        let selfish = d.as_ref().is_some_and(|d| d.self_only() || (!again && d.again().is_some_and(|a| !a.1)));
+        let selfish = d.as_ref().is_some_and(|d| d.self_only() || (!again && !d.aims_at_tile() && d.again().is_some_and(|a| !a.1)));
         let friendly = d.as_ref().is_some_and(|d| d.heals() || (!d.offensive() && d.parts.iter().any(|p| matches!(p, SpellPart::Buff { .. } | SpellPart::TempHp { .. }))));
         let near = c.order.iter().filter(|f| !f.out && (friendly || f.who != me.who) && ((f.side == me.side) == friendly)).map(|f| self.who_tile(f.who)).min_by_key(|t| t.0.abs_diff(here.0).max(t.1.abs_diff(here.1)));
         let Some(c) = self.fight.as_mut() else { return };

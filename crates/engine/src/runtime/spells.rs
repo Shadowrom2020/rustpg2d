@@ -867,8 +867,10 @@ impl Game {
 
     /// A caster that can't act (incapacitated, stunned, unconscious at 0 HP…) loses its concentration. The one place for
     /// it, however the condition came: once a frame (`update_skills`), as a turn begins, and at once when an event, a poison
-    /// or a disease gives it (`give_condition`). Who passes out without having the condition: `expose_to_poison`.
+    /// or a disease gives it (`give_condition`). Who passes out without having the condition: `expose_to_poison`. A rage ends in
+    /// the same moments (`drop_rages`).
     pub(super) fn drop_concentration_when_incapacitated(&mut self) {
+        self.drop_rages();
         let mut out = self.concentrating();
         out.retain(|who| !crate::srd::conditions::can_act(self.who_conditions(*who)));
         for who in out {
@@ -1211,6 +1213,7 @@ impl Game {
                 format!("{}{}", what.join(", "), ability.map_or(String::new(), |a| format!(" ({})", a.shown())))
             }
             B::NoOpportunity => crate::lang::tr_ui("No opportunity attacks").into_owned(),
+            B::OneThing => crate::lang::tr_ui("Only one a turn: move, action or bonus action").into_owned(),
             B::Outlined => crate::lang::tr_ui("Glows: can't be invisible").into_owned(),
             B::Levitated { fall } if fall.is_empty() => crate::lang::tr_ui("Hangs in the air, out of melee reach").into_owned(),
             B::Levitated { fall } => format!("{}, {fall} {}", crate::lang::tr_ui("Hangs in the air, out of melee reach"), crate::lang::tr_ui("when it falls")),
@@ -1306,6 +1309,8 @@ impl Game {
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
                 P::Push { feet, toward } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet(*feet as f32))),
                 P::Kill { hp } => out.push(format!("{} {hp} {}", crate::lang::tr_ui("Kills at"), crate::lang::tr_ui("HP"))),
+                P::Ends { hurt, shaken } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
+                P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
                 P::OnSave => out.push(crate::lang::tr_ui("On a successful save").into_owned()),
                 P::Only { types, not, hp_at_most, hp_over } => {
                     let mut what: Vec<String> = Vec::new();

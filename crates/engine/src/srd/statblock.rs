@@ -125,6 +125,9 @@ pub struct StatAction {
     pub dice: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub damage_type: Option<super::DamageType>,
+    /// More damage of other types with it (a salamander's coils: "plus 7 (2d6) Fire damage").
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub extra: Vec<DamagePart>,
     /// Half the damage on a successful save.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub half: bool,
@@ -154,6 +157,15 @@ pub struct StatAction {
     /// Uses a day (0 = unlimited unless it recharges).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub per_day: u32,
+    /// It takes its Bonus Action, not its action (a basilisk's gaze).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub bonus: bool,
+    /// Only creatures of this size or smaller ("one Large or smaller creature"); none = of any size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_size: Option<Size>,
+    /// Only creatures it grapples (a chuul's paralyzing tentacles).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub grappled_only: bool,
     /// Only a legendary action (a dragon's wing attack), not one of its turn's actions.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub legendary_only: bool,
@@ -161,7 +173,7 @@ pub struct StatAction {
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, legendary_only: false }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, grappled_only: false, legendary_only: false }
     }
 }
 
@@ -182,12 +194,19 @@ pub struct Aftermath {
     /// Damage at the start of each of the target's turns while it lasts (a vrock's spores: 1d10 poison).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ongoing: Option<super::conditions::Ongoing>,
+    /// That damage comes at the start of each of its own turns instead of the target's (a gelatinous cube's acid).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_own_turn: bool,
     /// The target makes the save again at the end of each of its turns; a success ends it all.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub repeat: bool,
     /// The target makes the save again whenever it takes damage; a success ends it all (an aboleth's Dominate Mind).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub repeat_hurt: bool,
+    /// The target makes a Constitution saving throw against this DC whenever it finishes a long rest; a success ends it all
+    /// (an otyugh's bite: 15). It outlasts the fight. 0 = no such save.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub rest_dc: u32,
     /// With *repeat*: the second failed save gives this condition instead of the others, for the same number of rounds from
     /// then on, and there are no more saves (Sleep Breath: unconscious; a gorgon's breath: petrified).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -204,6 +223,11 @@ pub struct Aftermath {
     /// Damage ends it (Turn Undead, Sleep Breath). An unconscious target always wakes when hurt.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub hurt_ends: bool,
+    /// Another creature next to the target can end it with its action (*Help* on it): it shakes a sleeper awake (Sleep Breath),
+    /// or tears off what holds it with a Strength (Athletics) check against the escape DC (a cloaker). An unconscious target
+    /// is only woken.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub shaken: bool,
     /// Whether it ends with the one who did it: when it is defeated, or can't act any more.
     #[serde(skip_serializing_if = "super::conditions::LastsWhile::is_default")]
     pub lasts_while: super::conditions::LastsWhile,
@@ -460,6 +484,15 @@ pub struct HitRider {
     pub save: Option<super::Ability>,
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub dc: i32,
+    /// Only when the attack's damage drops the target to 0 hit points, which leaves it stable (a phase spider's bite).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub when_dropped: bool,
+    /// Only on a creature of this size or smaller ("If the target is a Large or smaller creature"); none = of any size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_size: Option<Size>,
+    /// Only when the attack roll had advantage (a darkmantle covers the head of one it surprised).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub with_advantage: bool,
     /// The condition a failed save (or the hit) gives.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub condition: Option<super::Condition>,

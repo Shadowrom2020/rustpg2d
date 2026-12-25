@@ -366,7 +366,7 @@ itself is still built as content on top of it. The checklist below is for that c
   `templates()`; an action also in `plays_on_title()`, whose match names every one: one the title screen can't play is
   skipped there, and `Documentation/manual/05-database.md` lists those), the action's group in `editor-core/src/events.rs` (`ACTION_GROUPS`: a test fails
   until it is in one) and, when it deserves words of its own, its line in `action_summary` /
-  `condition_summary` there (the event sheet's rows), execution in `runtime/execute.rs` (`execute`) or `Condition::eval` /
+  `condition_summary` there (the event sheet's rows), execution in `runtime/execute/` (its name in the group's line of `execute` in `mod.rs`, its arm in the group's file: a test) or `Condition::eval` /
   `runner::conditions_met`; its fields in the event sheet are a form made from the field schema
   (`studio/src/sheet.rs` over `studio/src/form/`: doc comments on the variant's fields are its help, a field
   holding an id needs its line in `schema.rs`'s `REFERENCES`, a flag or variable its line in

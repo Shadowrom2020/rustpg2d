@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Fell into a chasm*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Pocket picked*, *Pocket: caught*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -125,6 +125,7 @@ and the placeholders in their texts, as one step.
 | **Woke up** | The player woke up after sleeping: the map's triggers (anywhere on it) and the bed's own. |
 | **Searched** | The player used *Search* on the [action bar](09-gameplay.md#the-action-bar): a Perception roll, then the *Searched* triggers of the zones they stand in and of the props and characters within 2 tiles. Pair it with *Search found* (the roll against a DC); "You find nothing." when none runs. *Since 0.32* |
 | **Trap sprung** / **Trap disarmed** | The [trap](09-gameplay.md#traps) of the zone or prop sprang on the hero (walked in, used, a disarming failed by 5 or more) / was disarmed (by the hero, or by *Disarm trap*). An alarm bell, guards coming, a hidden door opening once the plate is safe. *Since 0.32* |
+| **Pocket picked** / **Pocket: caught** | Someone of the party tried the character's [pocket](09-gameplay.md#picking-pockets): it noticed nothing (also when nothing was in it), or it caught the hand. The one who tried is the one who set it off. *Since 0.45* |
 | **Time reached** | The clock reached that hour (12.0 = noon, 5.5 = 5:30) while the player is on the map, every day; also when time jumps past it by sleeping or *Set time*. The map's triggers, and since 0.35 those of the characters on it (a lycanthrope at dusk). |
 | **Fight starts** / **Fight ends** | A [turn-based fight](09-gameplay.md#health-and-combat) started on the map / is over (won or fled; not when lost: the *defeated* menu comes). The map's triggers, and a character's own when it takes part (a boss's words when its fight starts; one that joins later fires *Fight starts* as it joins). |
 | **Fell into a chasm** | Someone fell into a [chasm](09-gameplay.md#chasms-and-ravines) (pushed, shoved, swept in by a spell, or no longer flying over one): the map's triggers for anyone who falls, a character's own when it is the one falling. It runs as the fall begins, before the damage, and also for a fall into a deadly chasm (the character is lost right after, and still counts as defeated for quests). `in_chasm("player")` / `in_chasm(SELF)` tell who lies at the bottom afterwards. *Since 0.43* |
@@ -254,8 +255,10 @@ across map changes and in save games.
   example the bandit chief's *Lads, to me!* brings his two men out of the trees to him.
 - **Open shop**, **Shop stock** (add to or set a merchant's stock), **Open crafting**,
   **Pick a lock (DEX check)** (a DEX (Thieves' Tools) check against a DC; 1 or 0 into a variable),
+  **Pick a pocket (DEX check)** (since 0.45: the one who acts tries the pocket of a character, DEX (Sleight of Hand) against its passive
+  Perception; its *Pocket picked* or *Pocket: caught* events say how it went),
   **Sleep** (hours).
-- **Set time of day**, **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
+- **Let time pass** (*since 0.45*: hours of the world's time go by at once, half an hour too: the clock moves on, past midnight as well, and everything that lasts runs down, as on a journey; nobody rests; `pass_time(hours)` in scripts), **Set time of day** (turns the clock only: nothing runs down), **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
 
 **Cut-scenes and effects**
 - **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile** (in a straight line, through walls and whatever else stands in the way: one for each corner goes round), **Walk up to character** (the same), **Place at tile**, **Dim the

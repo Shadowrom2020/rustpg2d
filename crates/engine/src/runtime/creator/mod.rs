@@ -211,6 +211,8 @@ pub(super) struct Creator {
     picks: BTreeMap<usize, Vec<usize>>,
     /// Index into the backgrounds (= their number: none).
     background: usize,
+    /// The background's page was reached: until then nobody chose it (what it gives doesn't hold a class's skill back).
+    background_seen: bool,
     /// Picked languages (indices into `bg_language_options`).
     bg_langs: Vec<usize>,
     /// How the background's increase is placed (index into its `increases`).
@@ -242,6 +244,8 @@ pub(super) struct Creator {
     scroll: usize,
     /// A line under the page (a pick that isn't possible) and how long it stays.
     message: Option<(String, f32)>,
+    /// What is still to pick or to spend was said: the next press goes on without it.
+    go_anyway: bool,
     /// Run again on the step *Your party* for a member the player makes (0.44, `party_builder.rs`): the hero's pages
     /// (its store fills the member's bag), a name of its own, and its end adds the member.
     for_member: bool,
@@ -328,6 +332,7 @@ impl Game {
             placed_for: Some(class),
             picks: BTreeMap::new(),
             background: 0,
+            background_seen: false,
             bg_langs: Vec::new(),
             bg_increase: 0,
             bg_gold: false,
@@ -345,6 +350,7 @@ impl Game {
             store_tab: StoreTab::All,
             scroll: 0,
             message: None,
+            go_anyway: false,
             for_member: false,
         });
         self.suggest_build();
@@ -390,18 +396,75 @@ impl Game {
 
     /// Steps the choice of a row.
     fn change_row(&mut self, row: Row, step: i32) {
+        // (What was still to choose is asked again after a change.)
+        if let Some(c) = self.creator.as_mut().filter(|c| c.go_anyway) {
+            (c.message, c.go_anyway) = (None, false);
+        }
         match row {
             Row::Ability(i) => return self.change_score(i, step),
             Row::BgIncrease => return self.step_increase(step),
             _ => {}
         }
+        let feats = self.feats_picked(row);
+        let skills = self.creator.as_ref().map(|c| self.creator_class_skills(c)).unwrap_or_default();
         self.change_row_only(row, step);
+        self.keep_feats_picked(feats);
+        if row == Row::Background {
+            // (What was said of the background before it no longer holds.)
+            self.creator.as_mut().unwrap().message = None;
+            self.say_skills_moved(&skills);
+        }
         // (Another class or race: the class's build, unless a body was chosen by hand.)
         if matches!(row, Row::Class | Row::Race) {
             self.suggest_build();
         }
         // (Other scores, a race's +1 or another background: the increase kept within 20.)
         self.fit_increase();
+    }
+
+    /// What was picked by hand for the feats (background's, race's) but the one `row` belongs to: the label and id of each
+    /// row. What a feat offers follows what the hero has from elsewhere, and its picks are places in that list.
+    fn feats_picked(&self, row: Row) -> [Vec<Option<(String, String)>>; 2] {
+        let Some(c) = &self.creator else { return Default::default() };
+        [FeatFrom::Background, FeatFrom::Race].map(|from| {
+            if matches!((from, row), (FeatFrom::Background, Row::BgFeat(_)) | (FeatFrom::Race, Row::RaceFeat(_))) {
+                return Vec::new();
+            }
+            let rows = self.creator_feat_rows(c, from);
+            let picks = if from == FeatFrom::Background { &c.bg_feat } else { &c.race_feat };
+            rows.iter().enumerate().map(|(k, r)| picks.get(k).copied().flatten().and_then(|p| r.options.get(p)).map(|(id, _)| (r.label.clone(), id.clone()))).collect()
+        })
+    }
+
+    /// The feats' picks found again in what is offered now ([`Game::feats_picked`]); one no longer offered is its default.
+    fn keep_feats_picked(&mut self, was: [Vec<Option<(String, String)>>; 2]) {
+        for (from, was) in [FeatFrom::Background, FeatFrom::Race].into_iter().zip(was) {
+            for (k, picked) in was.iter().enumerate() {
+                let (Some((label, id)), Some(c)) = (picked, &self.creator) else { continue };
+                let rows = self.creator_feat_rows(c, from);
+                let now = rows.get(k).filter(|r| r.label == *label).and_then(|r| r.options.iter().position(|(o, _)| o == id));
+                let c = self.creator.as_mut().unwrap();
+                let picks = if from == FeatFrom::Background { &mut c.bg_feat } else { &mut c.race_feat };
+                // (Cleared by the change itself: another class, another background.)
+                if let Some(p) = picks.get_mut(k).filter(|p| p.is_some()) {
+                    *p = now;
+                }
+            }
+        }
+    }
+
+    /// Says which of the class's skills (`was` before) the background gives now, and what is picked in its place.
+    fn say_skills_moved(&mut self, was: &[String]) {
+        let Some(c) = &self.creator else { return };
+        let now = self.creator_class_skills(c);
+        let named = |l: Vec<&String>| l.iter().map(|s| crate::lang::tr_ui(&abilities::proficiency_name(&abilities::proficiency_id(s))).into_owned()).collect::<Vec<_>>().join(", ");
+        let gone = named(was.iter().filter(|s| !now.contains(s)).collect());
+        let new = named(now.iter().filter(|s| !was.contains(s)).collect());
+        if !gone.is_empty() && !new.is_empty() {
+            let text = crate::lang::tr_ui("{} is the background's now, the class gives {}.").replacen("{}", &gone, 1).replacen("{}", &new, 1);
+            self.creator_say(text);
+            self.creator.as_mut().unwrap().message.as_mut().unwrap().1 = 8.0;
+        }
     }
 
     fn change_row_only(&mut self, row: Row, step: i32) {
@@ -426,7 +489,18 @@ impl Game {
             Row::Choice(ci, _) => race.as_ref().and_then(|r| r.choices.get(ci).cloned()),
             _ => None,
         };
-        let choice_n = choice.as_ref().map_or(0, |ch| self.choice_options(c, ch).len());
+        let choice_opts = choice.as_ref().map_or(Vec::new(), |ch| self.choice_options(c, ch));
+        let choice_picks = match (row, &choice) {
+            (Row::Choice(ci, _), Some(ch)) => self.race_picked(c, ci, ch, &choice_opts),
+            _ => Vec::new(),
+        };
+        // (What a skill's row passes over: the hero has it from elsewhere.)
+        let held = match (row, &choice) {
+            (Row::ClassSkill(_), _) => self.creator_class(c).map_or(Vec::new(), |cl| Self::held_at(&cl.skill_options, &self.held_for_class(c))),
+            (Row::Choice(ci, _), Some(ch)) if matches!(ch.kind, ChoiceKind::Skill | ChoiceKind::Tool) => Self::held_at(&choice_opts, &self.held_for_race(c, ci)),
+            _ => Vec::new(),
+        };
+        let class_picks = self.class_skills_picked(c);
         let bg_opts = self.bg_language_options(c, race.as_ref()).len();
         let bg_choose = self.language_count(c);
         // (A feat's rows: their picks so far, distinct among rows of the same kind.)
@@ -436,7 +510,7 @@ impl Game {
             _ => Vec::new(),
         };
         let feat_picks: Vec<usize> = (0..feat_rows.len()).map(|k| Self::feat_pick(if matches!(row, Row::BgFeat(_)) { &c.bg_feat } else { &c.race_feat }, &feat_rows, k)).collect();
-        let (cl_choose, cl_n) = self.creator_class(c).map_or((0, 0), |cl| (cl.skill_choices as usize, cl.skill_options.len()));
+        let cl_n = self.creator_class(c).map_or(0, |cl| cl.skill_options.len());
         let level = self.creator_level_rows(c);
         let level_picks: Vec<usize> = (0..level.len()).map(|k| Self::level_pick(c, &level, k)).collect();
         let fixed = self.project.config.creation.sex.fixed().is_some();
@@ -451,15 +525,16 @@ impl Game {
         };
         let c = self.creator.as_mut().unwrap();
         let cycle = |v: &mut usize| *v = (*v as i32 + step).rem_euclid(n) as usize;
-        // The next option no other slot of a choice holds.
+        // The next option no other slot of a choice holds, nor the hero from elsewhere (its own when there is none).
         let next_free = |picks: &[usize], slot: usize, n: usize| {
             let mut k = picks[slot];
-            loop {
+            for _ in 0..n {
                 k = (k as i32 + step).rem_euclid(n as i32) as usize;
-                if !picks.iter().enumerate().any(|(s, p)| s != slot && *p == k) {
+                if !held.contains(&k) && !picks.iter().enumerate().any(|(s, p)| s != slot && *p == k) {
                     return k;
                 }
             }
+            picks[slot]
         };
         match row {
             Row::Race => {
@@ -497,8 +572,8 @@ impl Game {
             Row::Reroll => c.base = Self::method_start(AbilityMethod::Roll, classes.get(c.class)),
             Row::Choice(ci, slot) => {
                 let Some(ch) = choice else { return };
-                let n = choice_n;
-                let mut picks = Self::picked(c, ci, ch.choose as usize, n);
+                let n = choice_opts.len();
+                let mut picks = choice_picks;
                 if n > picks.len() {
                     picks[slot] = next_free(&picks, slot, n);
                 }
@@ -562,7 +637,7 @@ impl Game {
                 c.race_feat.clear();
             }
             Row::ClassSkill(slot) => {
-                let mut picks = Self::class_skills_picked(c, cl_choose, cl_n);
+                let mut picks = class_picks;
                 if cl_n > picks.len() && slot < picks.len() {
                     picks[slot] = next_free(&picks, slot, cl_n);
                 }
@@ -601,11 +676,17 @@ impl Game {
         let Some(c) = &self.creator else { return };
         let list = self.creator_spell_list(c);
         let Some((id, cantrip)) = list.get(k).cloned() else { return };
+        if let Some((_, whence)) = self.held_cantrips(c).into_iter().find(|(h, _)| cantrip && *h == id) {
+            let name = self.project.db.spell(&id).map_or(id.clone(), |s| crate::lang::tr(&s.name));
+            self.creator_say(format!("{name}: {}", crate::lang::tr_ui("already yours ({})").replacen("{}", &whence, 1)));
+            return;
+        }
         let (nc, ns, _, _) = self.creator_spell_choices(c);
         let (pc, ps) = self.creator_spell_counts(c);
         let c = self.creator.as_mut().unwrap();
         if let Some(at) = c.spells.iter().position(|s| *s == id) {
             c.spells.remove(at);
+            (c.message, c.go_anyway) = (None, false);
             return;
         }
         let (have, most) = if cantrip { (pc, nc) } else { (ps, ns) };
@@ -616,16 +697,21 @@ impl Game {
             return;
         }
         c.spells.push(id);
+        (c.message, c.go_anyway) = (None, false);
     }
 
     /// Buys one more of store item `k` (`more`) or puts one back.
     fn change_cart(&mut self, k: usize, more: bool) {
         let Some(c) = &self.creator else { return };
         let Some((id, price)) = self.creator_store(c).get(k).cloned() else { return };
-        let (gold, spent) = self.creator_purse(c);
+        // (With the item in the cart: it may make the class's equipment whole.)
+        let mut with = c.clone();
+        *with.cart.entry(id.clone()).or_insert(0) += 1;
+        let (gold, spent) = self.creator_purse(&with);
+        debug_assert!(!more || spent >= price);
         let c = self.creator.as_mut().unwrap();
         if more {
-            if spent + price > gold {
+            if spent > gold {
                 self.creator_say(crate::lang::tr_ui("Not enough money.").into_owned());
                 return;
             }
@@ -647,6 +733,14 @@ impl Game {
         }
         let pages = self.creator_pages(c);
         let at = pages.iter().position(|p| *p == c.page).unwrap_or(0);
+        // Points not spent and picks not made are said once, then the next press goes on without them.
+        let left = self.creator_left(c, at + 1 >= pages.len());
+        if !left.is_empty() && !c.go_anyway {
+            let text = crate::lang::tr_ui("Still to choose: {}. Go on again to leave it so.").replacen("{}", &left, 1);
+            let c = self.creator.as_mut().unwrap();
+            (c.message, c.go_anyway) = (Some((text, f32::INFINITY)), true);
+            return;
+        }
         let Some(next) = pages.get(at + 1).copied() else {
             // (A member made on *Your party* joins the list there; the hero goes on to *Your party* when the game has
             // the step, else into the game.)
@@ -664,6 +758,7 @@ impl Game {
         let cl = self.project.db.classes.get(class).cloned();
         let method = self.creator_method(c);
         let kit = (next == Page::Store && c.kit_for != Some(class)).then(|| self.creator_kit(c).0);
+        let (skills, feats) = (self.creator_class_skills(c), self.feats_picked(Row::Start));
         let c = self.creator.as_mut().unwrap();
         // The store's cart starts with the class's equipment (again for a class picked since);
         // the player swaps what they like.
@@ -679,10 +774,16 @@ impl Game {
             c.placed_for = Some(class);
         }
         c.page = next;
+        c.background_seen |= next == Page::Background;
         c.row = 0;
         c.scroll = 0;
-        c.message = None;
+        (c.message, c.go_anyway) = (None, false);
         self.fit_increase();
+        // (The background counts from its page on.)
+        if next == Page::Background {
+            self.keep_feats_picked(feats);
+            self.say_skills_moved(&skills);
+        }
     }
 
     /// Back (the first page: to the title screen).
@@ -696,7 +797,7 @@ impl Game {
                 c.page = prev;
                 c.row = 0;
                 c.scroll = 0;
-                c.message = None;
+                (c.message, c.go_anyway) = (None, false);
             }
             // (The first page: a member's creator goes back to *Your party*, the hero's to the title screen.)
             None => self.creator = None,
@@ -712,10 +813,8 @@ impl Game {
                 out.entry(r.feature.clone()).or_default().push(id.clone());
             }
         }
-        for (id, cantrip) in self.creator_spell_list(c) {
-            if c.spells.contains(&id) {
-                out.entry(if cantrip { "cantrips" } else { "spells" }.to_string()).or_default().push(id);
-            }
+        for (id, cantrip) in self.creator_spells_picked(c) {
+            out.entry(if cantrip { "cantrips" } else { "spells" }.to_string()).or_default().push(id);
         }
         out
     }
@@ -799,8 +898,13 @@ impl Game {
                 add(&s.item, s.count);
             }
         }
+        let mut gifts = background.map(|b| b.equipment.clone()).unwrap_or_default();
+        if let Some(cl) = cl {
+            let bought: Vec<(String, u32)> = c.cart.iter().map(|(i, n)| (i.clone(), *n)).collect();
+            super::races::give_once(db, cl, store.then_some(&bought[..]), &mut gifts);
+        }
         if !background_gold {
-            for s in background.into_iter().flat_map(|b| b.equipment.iter()).filter(|s| !s.item.is_empty() && s.count > 0) {
+            for s in gifts.iter().filter(|s| !s.item.is_empty() && s.count > 0) {
                 add(&s.item, s.count);
             }
         }
@@ -808,7 +912,7 @@ impl Game {
             let (budget, spent) = self.creator_purse(c);
             budget.saturating_sub(spent)
         } else {
-            0
+            cl.map_or(0, |cl| cl.equipment_gold * 100)
         };
         if background_gold {
             gold += background.map_or(0, |b| b.gold * 100);

@@ -372,6 +372,7 @@ impl Game {
                 | Action::CompanionOrder { .. }
                 | Action::GiveXp { .. }
                 | Action::SetTime { .. }
+                | Action::PassTime { .. }
                 | Action::Quest { .. }
                 | Action::ApplyEffect { .. }
                 | Action::CureEffect { .. }

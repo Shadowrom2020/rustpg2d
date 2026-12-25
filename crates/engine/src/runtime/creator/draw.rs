@@ -296,7 +296,13 @@ impl Game {
         button(l.start, go, sel == Some(Row::Start), false, l.start.contains(m));
         button(l.back, "Back", sel == Some(Row::Back), false, l.back.contains(m));
         if let Some((msg, _)) = &c.message {
-            draw_plain(&fit_plain(msg, 18.0, p.right() - l.back.right() - 40.0), l.back.right() + 20.0, l.back.y + 27.0, 18.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.5, 0.5, 1.0)));
+            // (Beside the buttons: in one line, a longer one in up to three.)
+            let (x, w, color) = (l.back.right() + 20.0, p.right() - l.back.right() - 40.0, skin::text(skin::Text::Negative, Color::new(1.0, 0.5, 0.5, 1.0)));
+            if measure_plain(msg, 18.0).width <= w {
+                draw_plain(msg, x, l.back.y + 27.0, 18.0, color);
+            } else {
+                wrapped(msg, x, l.back.y + 9.0, w, 15.0, color, 3);
+            }
         }
         let hint = match c.page {
             Page::Who => "Type a name  -  {key:up}/{key:down}: select  -  {key:left}/{key:right}: change  -  Enter: next  -  {key:cancel}: back",
@@ -532,7 +538,7 @@ impl Game {
     fn draw_creator_class(&self, c: &Creator, choice_rows: &[Row], l: &Layout, sel: Option<Row>, m: Vec2) {
         let p = l.panel;
         let Some(cl) = self.creator_class(c) else { return };
-        let picks = Self::class_skills_picked(c, cl.skill_choices as usize, cl.skill_options.len());
+        let picks = self.class_skills_picked(c);
         let level = self.creator_level_rows(c);
         for (k, row) in choice_rows.iter().enumerate() {
             let r = l.rows[k];
@@ -548,9 +554,12 @@ impl Game {
             }
         }
         let room = |y: f32, size: f32| (((l.start.y - 8.0) - y) / (size + 2.0)).max(0.0) as usize;
-        // Under the rows: the selected level choice's option and what it does.
+        // Under the rows: the selected level choice's option and what it does, a skill's options.
+        let below = l.rows.iter().map(|r| r.bottom()).fold(p.y + 80.0, f32::max) + 24.0;
+        if let Some(Row::ClassSkill(_)) = sel {
+            Self::draw_skill_options(&cl.skill_options, &picks, &self.held_for_class(c), p.x + 430.0, below, 400.0, l.start.y - 8.0);
+        }
         if let Some(Row::Level(k)) = sel {
-            let below = l.rows.iter().map(|r| r.bottom()).fold(p.y + 80.0, f32::max) + 24.0;
             self.draw_level_option(cl, &level, c, k, p.x + 430.0, below, 400.0, &room);
         }
         let (x, w) = (p.x + 30.0, 380.0);
@@ -574,6 +583,39 @@ impl Game {
             y = wrapped(&crate::lang::tr(&f.name), x, y, w, 17.0, skin::normal(), 1);
             y = scrolled(&self.windows.scrolls, boxed, &super::levelup::told(f.text_only, crate::lang::tr(&f.text)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(3)) + 6.0;
         }
+    }
+
+    /// The options of a skill's row in two columns down to `bottom`: the picked ones lit, those the hero has already greyed
+    /// with where from.
+    fn draw_skill_options(options: &[String], picks: &[usize], held: &[(String, String)], x: f32, y: f32, w: f32, bottom: f32) {
+        const LINE: f32 = 20.0;
+        let half = options.len().div_ceil(2).max(1);
+        for (k, o) in options.iter().enumerate() {
+            let id = abilities::proficiency_id(o);
+            let (left, top) = (x + (k / half) as f32 * (w / 2.0), y + (k % half) as f32 * LINE);
+            if top > bottom {
+                continue;
+            }
+            let name = crate::lang::tr_ui(&abilities::proficiency_name(&id)).into_owned();
+            let (text, color) = match held.iter().find(|(h, _)| *h == id).filter(|_| !picks.contains(&k)) {
+                Some((_, whence)) => (format!("{name}: {}", crate::lang::tr_ui("already yours ({})").replacen("{}", whence, 1)), skin::disabled()),
+                None => (name, if picks.contains(&k) { skin::highlight() } else { skin::normal() }),
+            };
+            let room = w / 2.0 - 8.0;
+            let size = fit_size(&text, 15.0, room, 11.0);
+            draw_plain(&fit_plain(&text, size, room), left, top, size, color);
+        }
+    }
+
+    /// What a feat's row leaves out because the hero has it already (`Fire Bolt (Wizard)`), greyed, from `y` down: the next
+    /// line's y.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_held(&self, held: &[(String, String)], x: f32, y: f32, w: f32, lines: usize) -> f32 {
+        if held.is_empty() || lines == 0 {
+            return y;
+        }
+        let list: Vec<String> = held.iter().map(|(name, whence)| format!("{name} ({whence})")).collect();
+        scrolled(&self.windows.scrolls, "held", &format!("{} {}", crate::lang::tr_ui("Already yours:"), list.join(", ")), x, y, w, 15.0, skin::disabled(), lines) + 6.0
     }
 
     /// A level choice row: "Label: Option".
@@ -745,6 +787,11 @@ impl Game {
                     if let Some(t) = option.or_else(|| race.as_ref().and_then(|r| r.traits.iter().find(|t| t.id == ch.id))) {
                         y = scrolled(&self.windows.scrolls, "trait", &super::levelup::told(t.text_only, crate::lang::tr(&t.description)), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(8)) + 6.0;
                     }
+                    if matches!(ch.kind, ChoiceKind::Skill | ChoiceKind::Tool) {
+                        let opts = self.choice_options(c, ch);
+                        Self::draw_skill_options(&opts, &self.race_picked(c, ci, ch, &opts), &self.held_for_race(c, ci), x, y + 6.0, w, l.start.y - 8.0);
+                        return;
+                    }
                 }
                 languages(y);
             }
@@ -829,7 +876,13 @@ impl Game {
             let boxed = if from == FeatFrom::Background { "feat-background" } else { "feat-species" };
             y = scrolled(&self.windows.scrolls, boxed, &crate::lang::tr(&f.description), x, y, w, 15.0, skin::dim(), room(y, 15.0).min(7)) + 10.0;
         }
-        // Under the rows: the selected option's text (a spell's).
+        // Under the rows: what the row leaves out, the selected option's text (a spell's).
+        let held = match sel {
+            Some(Row::BgFeat(i)) => bg_rows.get(i).map(|r| self.feat_row_held(c, FeatFrom::Background, r)),
+            Some(Row::RaceFeat(i)) => race_rows.get(i).map(|r| self.feat_row_held(c, FeatFrom::Race, r)),
+            _ => None,
+        }
+        .unwrap_or_default();
         let pick = match sel {
             Some(Row::BgFeat(i)) => bg_rows.get(i).and_then(|r| r.options.get(Self::feat_pick(&c.bg_feat, &bg_rows, i))).cloned(),
             Some(Row::RaceFeat(i)) => race_rows.get(i).and_then(|r| r.options.get(Self::feat_pick(&c.race_feat, &race_rows, i))).cloned(),
@@ -845,6 +898,7 @@ impl Game {
                 .or_else(|| self.feat_text(&id))
                 .unwrap_or_default();
             let name = self.project.db.feat(id.strip_prefix(crate::feats::PICK).unwrap_or("")).map_or_else(|| super::levelup::tr_any(&name), |f| crate::lang::tr(&f.name));
+            let below = self.draw_held(&held, p.x + 430.0, below, 400.0, room(below, 15.0).min(3));
             let yy = wrapped(&name, p.x + 430.0, below, 400.0, 17.0, skin::highlight(), room(below, 17.0).min(1));
             if !text.is_empty() {
                 scrolled(&self.windows.scrolls, "pick", &text, p.x + 430.0, yy, 400.0, 15.0, skin::dim(), room(yy, 15.0).min(8));
@@ -866,6 +920,7 @@ impl Game {
             let what = if self.creator_class(c).is_some_and(|cl| cl.id == "wizard") { "Spellbook: {} of {}" } else { "Spells: {} of {}" };
             counts.push(crate::lang::tr_ui(what).replacen("{}", &ps.to_string(), 1).replacen("{}", &ns.to_string(), 1));
         }
+        let held = self.held_cantrips(c);
         draw_plain(&fit_plain(&counts.join("   "), 18.0, 400.0), p.x + 30.0, p.y + 100.0, 18.0, skin::highlight());
         for (k, row) in choice_rows.iter().enumerate() {
             let r = l.rows[k];
@@ -875,7 +930,9 @@ impl Game {
             }
             let Some((id, cantrip)) = list.get(*i) else { continue };
             let active = sel == Some(*row);
-            let on = c.spells.contains(id);
+            // (A cantrip the hero has from elsewhere can't be picked: greyed, with where from.)
+            let whence = held.iter().find(|(h, _)| *cantrip && h == id).map(|(_, w)| w);
+            let on = c.spells.contains(id) && whence.is_none();
             if active {
                 skin::cursor(r, Color::new(1.0, 0.86, 0.45, 1.0));
             } else if r.contains(m) {
@@ -883,16 +940,16 @@ impl Game {
             }
             // The check box, the name and its level.
             let b = Rect::new(r.x + 6.0, r.y + 6.0, r.h - 12.0, r.h - 12.0);
-            draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.5, skin::line(0.9));
+            draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.5, skin::line(if whence.is_some() { 0.3 } else { 0.9 }));
             if on {
                 draw_rectangle(b.x + 3.0, b.y + 3.0, b.w - 6.0, b.h - 6.0, skin::highlight());
             }
             let d = self.project.db.spell(id);
             let name = d.map_or(id.clone(), |d| d.name.clone());
-            let tail = if *cantrip { crate::lang::tr_ui("cantrip").into_owned() } else { crate::lang::tr_ui("level {}").replacen("{}", &d.map_or(1, |d| d.level).to_string(), 1) };
+            let tail = if let Some(w) = whence { crate::lang::tr_ui("already yours ({})").replacen("{}", w, 1) } else if *cantrip { crate::lang::tr_ui("cantrip").into_owned() } else { crate::lang::tr_ui("level {}").replacen("{}", &d.map_or(1, |d| d.level).to_string(), 1) };
             let tw = measure_plain(&tail, 15.0).width;
-            draw_plain(&fit_plain(&name, 19.0, r.w - b.w - tw - 30.0), b.right() + 10.0, r.y + 20.0, 19.0, if on { skin::highlight() } else { skin::normal() });
-            draw_plain(&tail, r.right() - tw - 8.0, r.y + 19.0, 15.0, skin::dim());
+            draw_plain(&fit_plain(&name, 19.0, r.w - b.w - tw - 30.0), b.right() + 10.0, r.y + 20.0, 19.0, if whence.is_some() { skin::disabled() } else if on { skin::highlight() } else { skin::normal() });
+            draw_plain(&tail, r.right() - tw - 8.0, r.y + 19.0, 15.0, if whence.is_some() { skin::disabled() } else { skin::dim() });
         }
         // A list longer than the page: which rows show.
         let shown = Self::creator_list_shown(c.page);
@@ -938,7 +995,9 @@ impl Game {
             let armor = d.armor.as_ref().and_then(|a| a.category).is_none_or(|cat| crate::srd::equipment::armor_proficient(has, cat));
             weapon && armor
         };
-        let line = crate::lang::tr_ui("Gold left: {} of {}").replacen("{}", &Self::format_cp(gold.saturating_sub(spent)), 1).replacen("{}", &Self::format_cp(gold), 1);
+        // (Dearer than the gold alone, the class's whole equipment is the SRD's option A: said, for a part put back ends it.)
+        let kit = gold > self.creator_class(c).map_or(0, |cl| cl.starting_gold_cp());
+        let line = crate::lang::tr_ui(if kit { "Class equipment and gold, {} left of {}" } else { "Gold left: {} of {}" }).replacen("{}", &Self::format_cp(gold.saturating_sub(spent)), 1).replacen("{}", &Self::format_cp(gold), 1);
         draw_plain(&fit_plain(&line, 18.0, 470.0), p.x + 30.0, p.y + 100.0, 18.0, skin::highlight());
         super::shop_ui::draw_tabs(&self.creator_store_tab_rects(c), c.store_tab, m);
         if stock.is_empty() {

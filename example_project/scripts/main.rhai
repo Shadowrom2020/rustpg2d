@@ -357,12 +357,12 @@ fn signpost_travel() {
     let list = signposts();
     let from = list[get_var("signpost_from")];
     let to = list[get_var("signpost_option_" + k)];
-    let arrive = hour() + signpost_hours(from, to);
-    if arrive >= 24.0 {
+    let hours = signpost_hours(from, to);
+    if hour() + hours >= 24.0 {
         say(from.name, "You wouldn't get there before midnight. Better rest first.");
         return;
     }
-    set_hour(arrive);
+    pass_time(hours);
     teleport(to.map, to.arrive_at);
 }
 

@@ -113,6 +113,26 @@ impl Game {
                 self.world.clock.hour = hour.rem_euclid(24.0);
                 Step::Continue
             }
+            Action::PassTime { hours } => {
+                // (A number no clock can take, of a script's division by zero, would spoil it.)
+                if hours.is_finite() && *hours >= 0.0 {
+                    self.advance_time(*hours);
+                } else {
+                    crate::say!(Events, "Let time pass: {hours} hours can't go by");
+                }
+                Step::Continue
+            }
+            Action::PickPocket { target } => {
+                match self.entity_index(target, ctx.owner) {
+                    Some(i) => {
+                        if let Err(why) = self.pick_pocket(i) {
+                            self.ui.toast(crate::lang::tr_ui(why).into_owned());
+                        }
+                    }
+                    None => crate::say!(Events, "Pick a pocket: no character '{target}' on this map"),
+                }
+                Step::Continue
+            }
             Action::PlayerLight { radius, seconds, color, flicker } => {
                 self.player_light_for(*radius, *seconds, *color, *flicker);
                 Step::Continue

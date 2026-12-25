@@ -516,3 +516,56 @@ fn the_willing_make_no_save_against_polymorph() {
     assert!(until(&mut game, 100, |g| shape(g).contains("guard>")), "a beast: {}", shape(&game));
     assert!(wis_saves(&game, from).is_empty(), "no save: {:?}", game.world.dice.rolls);
 }
+
+/// The caster the player plays chooses the beast for whomever *Polymorph* takes, a foe too, among those the party knows (0.45);
+/// closed without a choice it is one of them all the same, and the AI's caster chooses by itself.
+#[test]
+fn the_player_chooses_the_beast_of_a_polymorphed_foe() {
+    if !crate::common::start("damage::the_player_chooses_the_beast_of_a_polymorphed_foe", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_beast");
+    let mut game = room(&tmp);
+    let shape = |g: &Game| field(g, "shape").to_string();
+    // (Goblins of challenge rating 1: a wolf, 1/4, a giant rat, 1/8, are within it.)
+    for foe in ["wolf", "giant-rat"] {
+        game.world.story.bestiary.insert(foe.into(), 1);
+    }
+    game.console_command(r#"give_item("component-pouch", 1)"#);
+    game.world.hero.level = 11;
+    game.world.hero.spells.insert("polymorph".into());
+    let my_turn = |g: &mut Game| {
+        if g.heros_turn() {
+            g.turn_command("end");
+            frames(g, 2);
+        }
+        assert!(until(g, 20_000, |g| field(g, "combat").split(':').nth(1) == Some("player") && g.heros_turn()), "the hero's turn: {}", field(g, "combat"));
+    };
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    my_turn(&mut game);
+    assert_eq!(game.turn_command("cast polymorph Gob"), "ok", "{}", game.status());
+    assert!({ frames(&mut game, 60); game.turn_command("menu").contains("Wolf") }, "the window with the beasts: {} {}", shape(&game), game.turn_command("menu"));
+    assert_eq!(shape(&game), "-", "nothing before the choice");
+    let menu = game.turn_command("menu");
+    assert!(menu.contains("Wolf") && menu.contains("Giant Rat"), "{menu}");
+    assert_eq!(game.turn_command("pick 0"), "ok");
+    frames(&mut game, 5);
+    assert!(shape(&game).starts_with("goblin>wolf"), "the wolf chosen: {}", shape(&game));
+    // Closed with Esc: the weakest of them.
+    my_turn(&mut game);
+    game.world.hero.slots_spent = Default::default();
+    assert_eq!(game.turn_command("cast polymorph Nab"), "ok", "{}", game.status());
+    frames(&mut game, 60);
+    assert_eq!(shape(&game), "-", "the first spell is over, the second waits");
+    inject(&[KeyCode::Escape], &[KeyCode::Escape]);
+    frames(&mut game, 1);
+    inject(&[], &[]);
+    frames(&mut game, 5);
+    assert!(shape(&game).starts_with("goblin>giant-rat"), "the weakest known: {}", shape(&game));
+    // The hero played by the AI: no window.
+    my_turn(&mut game);
+    game.turn_command("ai player on");
+    game.console_command(r#"cast_spell("polymorph", "Gob", true)"#);
+    assert!(until(&mut game, 100, |g| shape(g).contains("goblin>") && !shape(g).contains("goblin>giant-rat")), "by itself: {}", shape(&game));
+}

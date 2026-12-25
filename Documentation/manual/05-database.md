@@ -637,7 +637,7 @@ running in the Play tab too: each has its own look, fonts and language.
   a picture or *Scroll text* it opens lies over the title and is read and answered there. When it is closed, and after a
   *Wait*, the function's next action follows. Some actions need a game that runs and are **skipped** on the title screen: the
   log (and the Play tab) says which, and the function goes on with its next action. They are what walks somebody (*Move*, *Move
-  route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Short rest* and
+  route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Short rest* and
   *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Expose to
   poison*, *Start timer*, *Autosave*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
   map*). A cut-scene plays without its skipped actions. The example's title screen has a custom *Credits* entry that runs

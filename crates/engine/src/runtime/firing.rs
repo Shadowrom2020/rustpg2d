@@ -296,6 +296,8 @@ impl Game {
             T::JoinedParty => GameEvent::JoinedParty,
             T::LeftParty => GameEvent::LeftParty,
             T::Fell => GameEvent::Fell,
+            T::PocketPicked => GameEvent::PocketPicked,
+            T::PocketNoticed => GameEvent::PocketNoticed,
         }
     }
 

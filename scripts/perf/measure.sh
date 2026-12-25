@@ -131,6 +131,7 @@ def put(metric, v):
     rows.setdefault(metric, []).append(v)
 
 slow, systems_idle, systems_walk, systems_fight, adapter = {}, {}, {}, {}, ''
+no_fight = []  # why a run measured no fight, or only a part of it
 for r in range(1, runs + 1):
     ls = lines(f'idle-{r}.log')
     for l in ls:
@@ -190,10 +191,16 @@ for r in range(1, runs + 1):
     ls = lines(f'fight-{r}.log')
     w, st = windows(ls)
     rounds = [kv(l) for l in ls if l.startswith('[perf] fight round=')]
+    # The three seconds after the hero's turn count only while the fight goes on.
+    seen = [l for l in ls if l.startswith('[autoplay] ') and ' map=' in l]
+    lost = [w for w in ('the first round never ended' if not rounds else '', 'the hero was defeated' if any(' menu=defeated' in l for l in seen) else '',
+                        'no fight was going on after the first round' if len(seen) < 2 or ' combat=off' in seen[1] else '') if w]
+    if ls and lost:
+        no_fight.append(f'run {r}: ' + ', '.join(lost))
     if rounds:
         put('fight: fighters', num(rounds[0]['fighters']))
         put("fight: the first round, the AI's turns without pauses (ms)", num(rounds[0]['ms']))
-    if len(st) >= 2:
+    if not lost and len(st) >= 2:
         put('fight: frame avg (ms)', num(st[1].get('frame_ms')))
         put('fight: frame worst (ms)', num(st[1]['frame_ms'].split('/')[1]) if 'frame_ms' in st[1] else None)
         put('fight: update (ms)', num(st[1].get('update_ms')))
@@ -210,9 +217,10 @@ for r in range(1, runs + 1):
         if len(w) > k:
             for l in w[k]:
                 d = kv(l)
+                # (`enter` is the whole of it: `enter_solid`, `enter_entities`… are its parts.)
                 if l.startswith('map step=read'):
                     put(f'map change {tag}: map read (ms)', num(d['ms']))
-                elif l.startswith('map step=enter'):
+                elif l.startswith('map ') and d.get('step') == 'enter':
                     put(f'map change {tag}: map entered (ms)', num(d['ms']))
                 elif l.startswith('save step='):
                     put(f"map change {tag}: autosave {d['step']} (ms)", num(d['ms']))
@@ -242,6 +250,8 @@ with open(out, 'w') as f:
     for k, v in rows.items():
         best = min((x for x in v if x is not None), default=None)
         f.write(f"| {k} | {fmt(med(v))} | {fmt(best)} | {' / '.join(fmt(x) for x in v)} |\n")
+    if no_fight:
+        f.write('\n**Not measured, the fight:** ' + '; '.join(no_fight) + '. (The logs `fight-N.log` say what happened.)\n')
     if slow:
         f.write('\nThe slowest models to load (median ms):\n\n')
         for k, v in sorted(slow.items(), key=lambda kv: -med(kv[1]))[:10]:

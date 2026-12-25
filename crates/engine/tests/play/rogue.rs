@@ -197,6 +197,155 @@ fn a_thiefs_bonus_actions() {
     assert!(game.turn_command("log 400").matches("Steady Aim").count() > before, "{}", game.turn_command("log 40"));
 }
 
+/// Fast Hands in a pocket (0.45): the bonus action for a try at what a foe beside the thief carries, its coins first; one who
+/// catches the hand is on guard, one who carries nothing and wears no clothes has no pocket.
+#[test]
+fn fast_hands_pick_a_pocket() {
+    if !crate::common::start("rogue::fast_hands_pick_a_pocket", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("rogue_pocket");
+    let mut game = room(&tmp, true);
+    // (Rat A, a purse about its neck.)
+    game.console_command(r#"give_item_to("A", "coin", 7)"#);
+    game.console_command(r#"place("A", 4, 6)"#);
+    game.console_command(r#"place("B", 4, 7)"#);
+    frames(&mut game, 30);
+    game.turn_command("start");
+    my_turn(&mut game);
+    let (money, action) = (game.world.money_cp(), turn(&game).2);
+    assert_eq!(action, "AB");
+    game.world.dice.rolls.clear();
+    let said = act(&mut game, "class fast-hands-pocket A");
+    assert!(game.world.dice.rolls.iter().any(|r| r.label.contains("Sleight of Hand") && r.success == Some(true)), "{:?}", game.world.dice.rolls);
+    assert!(said.contains("Pick a pocket > Giant Rat unnoticed"), "{said}");
+    assert_eq!(turn(&game).2, "A-", "the bonus action: {}", field(&game, "combat"));
+    assert!(game.world.money_cp() > money, "its coins: {} after {money}", game.world.money_cp());
+    next_turn(&mut game);
+    assert_eq!(game.turn_command("class fast-hands-pocket B"), "No pocket to pick", "a rat with nothing");
+}
+
+/// A cell of two tiles, 2,6 and 3,6, whose only way out is a gate at 4,6 locked at DC 12; a rat outside.
+fn cell(m: &mut Map, trap: bool) {
+    use crate::testroom::put;
+    for (x, y) in [(1, 5), (2, 5), (3, 5), (4, 5), (1, 6), (1, 7), (2, 7), (3, 7), (4, 7)] {
+        put(m, EntityKind::Prop, "t_wall", "", x, y);
+    }
+    let gate = put(m, EntityKind::Prop, "t_gate", "gate", 4, 6);
+    assert!(m.entities.iter().any(|e| e.uid == gate));
+    if trap {
+        let uid = m.alloc_uid();
+        let trap = TrapSpec { detect_dc: 1, disarm_dc: 12, damage: "1d4".into(), ..Default::default() };
+        m.zones.push(Zone { uid, name: "pit".into(), x: 2, y: 6, w: 1, h: 1, kind: ZoneKind::Trap { trap }, triggers: vec![], loot: None, shape: ZoneShape::default() });
+    }
+}
+
+/// The gate of [`cell`], and the thief: a rogue of level 3 with Dexterity 30.
+fn gate_and_thief(p: &mut Project, thief: &str) {
+    use rustpg_engine::defs::{LockSpec, OnUnlock, PropDef};
+    let gate = PropDef { id: "t_gate".into(), name: "Gate".into(), solid: true, hitbox: [30.0, 30.0], lock: Some(LockSpec { pick_dc: 12, on_unlock: OnUnlock::Disappear, ..Default::default() }), ..Default::default() };
+    p.db.props.push(PropDef { id: "t_wall".into(), lock: None, ..gate.clone() });
+    p.db.props.push(gate);
+    p.config.creation.enabled = false;
+    let c = p.db.characters.iter_mut().find(|c| c.id == thief).expect("the thief");
+    c.class = Some(HeroClass { class: "rogue".into(), subclass: "thief".into(), ..Default::default() });
+    c.level = 3;
+    c.stats = Some(StatBlock { abilities: Abilities([8, 30, 14, 10, 12, 10]), hp: 1000, ac: 30, speed_ft: 30, ..Default::default() });
+    c.inventory.push(rustpg_engine::inventory::ItemStack::new("thieves-tools", 1));
+}
+
+/// A thief the AI plays uses thieves' tools with the bonus action it has left (0.45): shut in with a foe outside, the found trap
+/// is disarmed and the gate's lock picked; so does a party member, with her own tools and check.
+#[test]
+fn the_ai_uses_thieves_tools() {
+    if !crate::common::start("rogue::the_ai_uses_thieves_tools", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("rogue_ai");
+    let mut game = crate::testroom::open(
+        &tmp,
+        "cell",
+        20,
+        (3, 6),
+        |m| {
+            cell(m, true);
+            crate::testroom::put(m, EntityKind::Character, crate::testroom::FOE, "Foe", 8, 6);
+        },
+        |p| {
+            let hero = p.config.player.clone();
+            gate_and_thief(p, &hero);
+            // (His levels after the start: their window would stand over the map's fade.)
+            let c = p.db.characters.iter_mut().find(|c| c.id == hero).unwrap();
+            (c.class, c.level) = (None, 1);
+        },
+    );
+    game.console_command(r#"set_class("player", "rogue", 3)"#);
+    frames(&mut game, 5);
+    crate::testroom::take_levels(&mut game);
+    game.world.hero.class.as_mut().unwrap().subclass = "thief".into();
+    game.console_command("give thieves-tools");
+    frames(&mut game, 30);
+    assert!(field(&game, "traps").contains("pit:found"), "{}", field(&game, "traps"));
+    game.turn_command("ai player on");
+    game.turn_command("start");
+    game.turn_command("fast");
+    let gone = |g: &mut Game| crate::testroom::ask(g, r#"if is_locked("gate") { "shut" } else { "open" }"#) == "open";
+    assert!(!gone(&mut game));
+    let mut open = false;
+    for _ in 0..300 {
+        frames(&mut game, 20);
+        open = open || gone(&mut game);
+        if open {
+            break;
+        }
+    }
+    let log = game.turn_command("log 60");
+    assert!(field(&game, "traps").contains("pit:disarmed"), "{} {log}", field(&game, "traps"));
+    assert!(open, "the gate is open: {log}");
+
+    // A party member the AI plays in the cell, the hero and the foe outside: her tools, her check.
+    let tmp = Scratch::new("rogue_ai_member");
+    let mut game = crate::testroom::open(
+        &tmp,
+        "cell2",
+        20,
+        (8, 6),
+        |m| {
+            cell(m, false);
+            crate::testroom::put(m, EntityKind::Character, crate::testroom::FRIEND, "Friend", 3, 6);
+            crate::testroom::put(m, EntityKind::Character, crate::testroom::FOE, "Foe", 11, 6);
+        },
+        |p| {
+            gate_and_thief(p, crate::testroom::FRIEND);
+            // (No spear to throw over the wall: then she would rather attack.)
+            let c = p.db.characters.iter_mut().find(|c| c.id == crate::testroom::FRIEND).unwrap();
+            *c.equipment.slot_mut(rustpg_engine::defs::EquipSlot::Weapon) = Some(rustpg_engine::inventory::ItemStack::new("club", 1));
+        },
+    );
+    crate::testroom::hit_points(&mut game, 1000, 1000);
+    game.console_command(r#"join_party("Friend")"#);
+    frames(&mut game, 5);
+    crate::testroom::take_levels(&mut game);
+    assert!(!game.world.hero.inventory.slots.iter().flatten().any(|s| s.item == "thieves-tools"), "the hero has none");
+    game.turn_command("start");
+    game.turn_command("fast");
+    game.turn_command("ai Friend on");
+    let mut open = false;
+    for _ in 0..4000 {
+        if game.heros_turn() {
+            game.turn_command("end");
+        }
+        frames(&mut game, 1);
+        open = open || gone(&mut game);
+        if open {
+            break;
+        }
+    }
+    let rolled: Vec<String> = game.world.dice.rolls.iter().map(|r| r.label.clone()).collect();
+    let log = game.turn_command("log 60");
+    assert!(open && rolled.iter().any(|l| l.contains("Thieves' Tools") && l.contains("Friend")), "she opened the gate herself: {rolled:?} {log}");
+}
+
 /// The aimed spell cast with Enter, on the foe the cursor is on.
 fn press_enter(game: &mut Game) {
     for _ in 0..4 {

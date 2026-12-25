@@ -15,6 +15,10 @@ pub struct Place {
     /// fell from, where they climb out to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_chasm: Option<(i32, i32)>,
+    /// The music that plays outside fights when it isn't the map's own (since 0.45): a *Play music*'s, or the last map's on a
+    /// map without music; `""` = silence. Unset: the map's own. It plays again when the game is loaded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub music: Option<String>,
 }
 
 /// The world's time, and what was settled at which.

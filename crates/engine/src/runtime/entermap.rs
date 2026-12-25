@@ -167,6 +167,7 @@ impl Game {
         self.shop = Default::default();
         self.crafting = Default::default();
         self.locks.leave_map();
+        self.pockets = Default::default();
         self.skills.npc_concentration.clear();
         // (Lasting areas end with the map: a wall's tiles and pieces are taken off it, or it comes back from the cache with them.)
         self.end_areas_here();
@@ -325,7 +326,12 @@ impl Game {
         self.update_regrow();
         part(&mut watch, "enter_arrive");
         let music = self.loaded.map.music.clone();
-        if !music.is_empty() {
+        if self.saving.resuming {
+            // (What played when the game was saved; else the map's own. What played before loading, the title's music or
+            // another game's, ends: also when that is silence.)
+            let saved = self.world.place.music.take().filter(|m| m.is_empty() || self.project.db.sound(m).is_some());
+            self.set_peace_music(&saved.unwrap_or(music));
+        } else if !music.is_empty() {
             self.set_peace_music(&music);
         }
         part(&mut watch, "enter_music");

@@ -735,7 +735,8 @@ impl ActionHost for Game {
 
     fn blocked(&mut self) -> bool {
         // (Only those that really move: a stale target of one away or inactive would hold it for ever.)
-        let walking = self.player().move_target.is_some() || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some());
+        // (Nor those on a move route the event doesn't wait for: a scene's next line is said while they walk.)
+        let walking = self.player().move_target.is_some_and(|to| !self.strolls(Who::HERO, to)) || self.loaded.entities.iter().any(|e| e.walks() && e.body.move_target.is_some_and(|to| !self.strolls(e.who(), to)));
         if !walking {
             // Characters that walked up to someone turn to face them.
             self.apply_face_after();

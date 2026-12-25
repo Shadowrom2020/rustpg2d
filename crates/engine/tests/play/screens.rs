@@ -16,7 +16,7 @@ use crate::common::{example_copy, field, frames, until, Scratch};
 
 /// The test room `scroom` (20 x 16 tiles of grass): the hero at 4,8, Kit standing at 4,4, Ansa at 4,12; with `goblin` one at 9,8 that
 /// can't hurt anyone much and takes long to fall.
-fn room(tmp: &Scratch, goblin: bool) -> Game {
+pub(crate) fn room(tmp: &Scratch, goblin: bool) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(5);
@@ -68,6 +68,18 @@ fn t_scene() {
     say("Kit", "I'll be over there.");
     say("Kit", "Here I am.");
 }
+fn t_strolls() {
+    move_route("kit", ["move right 8"], #{ wait: false });
+    say("Kit", "I'm off to the well.");
+    say("Kit", "Don't wait for me.");
+    queue_set_var("t_said", 2);
+}
+fn t_waits() {
+    say("Kit", "One moment.");
+    move_route("kit", ["move left 3"]);
+    say("Kit", "Back again.");
+}
+fn t_round() { move_route("mira", ["wait 4", "jump 0,2", "move right 1"], #{ wait: false }); }
 fn t_sent() { move_route("mira", ["move right 2"]); say("Mira", "There."); }
 fn t_talk_window() { window_open("t", "A window", [#{ button: "A line", run: "t_line" }]); }
 fn t_line() { say("Kit", "A line of talk."); }
@@ -107,7 +119,7 @@ fn t_credits() { scroll_text("# The credits\nA line\nAnother line", #{ speed: 10
 fn t_picture() { show_image("tilda_full"); }
 "##;
 
-fn press(game: &mut Game, key: KeyCode) {
+pub(crate) fn press(game: &mut Game, key: KeyCode) {
     inject(&[key], &[key]);
     frames(game, 1);
     inject(&[], &[]);
@@ -306,6 +318,109 @@ fn whom_a_scene_sends_walks_on_while_its_line_is_read_and_a_patrol_stands() {
         press(&mut game, KeyCode::E);
     }
     assert!(until(&mut game, 120, |g| ansa(g) != stood), "Ansa walks on after it: {}", game.status());
+}
+
+/// The screen into `RUSTPG_SCENE_SHOT` as `name.png`, when it is set.
+fn shot(name: &str) {
+    if let Some(dir) = std::env::var_os("RUSTPG_SCENE_SHOT") {
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::common::picture().export_png(&std::path::Path::new(&dir).join(format!("{name}.png")).to_string_lossy());
+    }
+}
+
+/// A scene sends Kit on a route it doesn't wait for and says two lines: both are read while she walks, the clock stands. (Until
+/// 0.45 the second line waited for the end of her walk.)
+#[test]
+fn a_scenes_next_line_doesnt_wait_for_a_route_it_doesnt_wait_for() {
+    if !crate::common::start("screens::a_scenes_next_line_doesnt_wait_for_a_route_it_doesnt_wait_for", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-strolls");
+    let mut game = room(&tmp, false);
+    let (from, clock) = (kit(&game), field(&game, "clock"));
+    let line = |g: &Game, text: &str| g.status().contains(&format!("dialog_text=\"{text}"));
+    game.console_command("call t_strolls");
+    assert!(until(&mut game, 90, |g| kit(g).x > from.x + 1.0 && line(g, "I'm off")), "she walks under the first line: {}", game.status());
+    shot("scene-route-line1");
+    press(&mut game, KeyCode::E); // (the whole line)
+    press(&mut game, KeyCode::E);
+    frames(&mut game, 20);
+    let at = kit(&game);
+    assert!(line(&game, "Don't wait") && at.x < from.x + 7.0, "the second line while she still walks: {at:?} from {from:?}, {}", game.status());
+    frames(&mut game, 30);
+    assert!(kit(&game).x > at.x + 0.3, "and she walks on under it: {:?}", kit(&game));
+    shot("scene-route-line2");
+    assert_eq!(field(&game, "clock"), clock, "the clock stands");
+    press(&mut game, KeyCode::E);
+    press(&mut game, KeyCode::E);
+    assert!(until(&mut game, 10, |g| g.world.var("t_said") == 2) && kit(&game).x < from.x + 7.9, "the scene is over before she is there: {:?}", kit(&game));
+    assert!(until(&mut game, 400, |g| kit(g).x > from.x + 7.99), "she gets there: {:?}", kit(&game));
+}
+
+/// The scene that does wait: its second line comes when she has arrived.
+#[test]
+fn a_scenes_next_line_waits_for_a_route_it_waits_for() {
+    if !crate::common::start("screens::a_scenes_next_line_waits_for_a_route_it_waits_for", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-waits");
+    let mut game = room(&tmp, false);
+    let from = kit(&game);
+    game.console_command("call t_waits");
+    assert!(until(&mut game, 30, |g| field(g, "dialog") == "true"), "the first line: {}", game.status());
+    press(&mut game, KeyCode::E);
+    press(&mut game, KeyCode::E);
+    assert!(until(&mut game, 60, |g| kit(g).x < from.x - 0.5), "she walks: {:?}", kit(&game));
+    shot("scene-waiting-walk");
+    let mut walked = 0;
+    while kit(&game).x > from.x - 2.9 && walked < 400 {
+        assert_eq!(field(&game, "dialog"), "false", "no line while she walks: {:?}", kit(&game));
+        frames(&mut game, 1);
+        walked += 1;
+    }
+    assert!(until(&mut game, 60, |g| g.status().contains("dialog_text=\"Back again")), "the second line once she is there: {}", game.status());
+    assert!((from.x - kit(&game).x - 3.0).abs() < 0.05, "{:?} from {from:?}", kit(&game));
+    shot("scene-waiting-line2");
+}
+
+/// In a fight a route's waits and jumps are played in the time the rounds give the world, as its steps are: in a turn that takes
+/// the player long nothing of it goes on. (Until 0.45 the waits ran and the jumps were made in the frame's time.)
+#[test]
+fn a_routes_waits_and_jumps_take_the_rounds_time_in_a_fight() {
+    if !crate::common::start("screens::a_routes_waits_and_jumps_take_the_rounds_time_in_a_fight", 640, 360, 1.0 / 60.0) {
+        return;
+    }
+    let tmp = Scratch::new("screens-fight-route");
+    let mut game = room(&tmp, true);
+    let mira = |g: &Game| g.named_entity_feet("mira").expect("Mira");
+    let from = mira(&game);
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 400, |g| g.heros_turn()), "the hero's turn: {}", field(&game, "combat"));
+    let _ = game.turn_command("fast on");
+    game.console_command("call t_round");
+    frames(&mut game, 10);
+    assert!(game.status().contains("mira:1/3:wait"), "she waits: {}", field(&game, "routes"));
+    // Ten seconds of thinking about the turn: more than her wait.
+    frames(&mut game, 600);
+    assert!(game.status().contains("mira:1/3:wait") && mira(&game) == from, "her wait stands with the world: {} {:?}", field(&game, "routes"), mira(&game));
+    shot("fight-route-waits");
+    // The round over, its six seconds go by: four of waiting, the jump, the step.
+    game.turn_command("end");
+    let hour = game.world.clock.hour;
+    assert!(until(&mut game, 1500, |g| mira(g).y > from.y + 1.9), "she jumps in the round's time: {} {:?}", field(&game, "routes"), mira(&game));
+    let secs = (game.world.clock.hour - hour) * 3600.0;
+    assert!(secs > 3.9, "after her wait: {secs} s of the world");
+    shot("fight-route-jumped");
+    // (Her step ends within these six seconds, or in the next round's.)
+    for _ in 0..3 {
+        if (mira(&game).x - from.x - 1.0).abs() < 0.05 {
+            break;
+        }
+        until(&mut game, 1500, |g| g.heros_turn());
+        game.turn_command("end");
+        frames(&mut game, 400);
+    }
+    assert!((mira(&game) - from - Vec2::new(1.0, 2.0)).length() < 0.1, "and steps on: {:?} from {from:?}", mira(&game));
 }
 
 #[test]

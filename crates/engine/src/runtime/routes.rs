@@ -47,6 +47,8 @@ pub(super) struct RouteRun {
     base_speed: f32,
     /// Tiles left of the current walking step (None = the step hasn't started).
     tiles_left: Option<u32>,
+    /// Where the route sent it last: a walk to another place is an event's own (*Move*, *Walk to*).
+    sent: Option<Vec2>,
     timer: f32,
     /// A jump in progress: from, to, seconds so far.
     jump: Option<(Vec2, Vec2, f32)>,
@@ -79,7 +81,7 @@ impl Game {
         let base_speed = self.body_mut(who).map_or(70.0, |b| b.speed);
         // (A repeating route never ends: the event doesn't wait for it.)
         let waiting = wait && !repeat;
-        self.events.routes.push(RouteRun { who, steps: steps.to_vec(), idx: 0, repeat, skip_blocked, waiting, scene: self.events.scene_acts, through: false, base_speed, tiles_left: None, timer: 0.0, jump: None, anim: None });
+        self.events.routes.push(RouteRun { who, steps: steps.to_vec(), idx: 0, repeat, skip_blocked, waiting, scene: self.events.scene_acts, through: false, base_speed, tiles_left: None, sent: None, timer: 0.0, jump: None, anim: None });
         waiting
     }
 
@@ -98,6 +100,11 @@ impl Game {
         self.events.routes.iter().any(|r| r.waiting)
     }
 
+    /// Whether `who`, walking to `target`, is on a route no event waits for: the event goes on meanwhile (`blocked`).
+    pub(super) fn strolls(&self, who: Who, target: Vec2) -> bool {
+        self.events.routes.iter().any(|r| r.who == who && !r.waiting && r.sent == Some(target))
+    }
+
     /// Routes end with the map.
     pub(super) fn clear_routes(&mut self) {
         let who: Vec<Who> = self.events.routes.iter().map(|r| r.who).collect();
@@ -112,10 +119,23 @@ impl Game {
     }
 
     /// Advances every route (`of_scene`: only those the running scene started, while one of its lines is read).
-    pub(super) fn update_routes(&mut self, dt: f32, of_scene: bool) {
+    /// The whole route, its waits, jumps and clips too, goes in the time its walker walks in ([`Game::update_entities`]):
+    /// `dt`, the frame's; outside a running fight `wdt`, what its rounds give the world. An event holds the fight
+    /// up: meanwhile the routes go on in the frame's time. While the rounds give nothing, who is in the air lands.
+    pub(super) fn update_routes(&mut self, dt: f32, wdt: f32, of_scene: bool) {
         let mut k = 0;
         while k < self.events.routes.len() {
-            if (of_scene && !self.events.routes[k].scene) || self.advance_route(k, dt) {
+            let on_rounds = self.fight.is_some() && !self.events.runner.busy() && !self.fighting(self.events.routes[k].who.uid());
+            let time = if on_rounds { wdt } else { dt };
+            let goes_on = if of_scene && !self.events.routes[k].scene {
+                true
+            } else if time <= 0.0 {
+                self.fly_jump(k, dt);
+                true
+            } else {
+                self.advance_route(k, time)
+            };
+            if goes_on {
                 k += 1;
             } else {
                 let who = self.events.routes[k].who;
@@ -242,9 +262,11 @@ impl Game {
                     }
                     return true;
                 }
+                let to = Some(feet_spot(next, ts));
                 if let Some(b) = self.body_mut(who) {
-                    b.move_target = Some(feet_spot(next, ts));
+                    b.move_target = to;
                 }
+                self.events.routes[k].sent = to;
                 self.events.routes[k].tiles_left = Some(left - 1);
             }
             RouteStep::Turn { dir } => {

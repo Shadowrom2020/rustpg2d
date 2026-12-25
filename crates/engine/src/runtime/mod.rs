@@ -772,10 +772,6 @@ impl Game {
         let stands = self.time_stands();
         // (While a scene's line is read, the routes that scene started go on.)
         let scene_talks = self.scene_talks();
-        if !stands || scene_talks {
-            self.update_routes(dt, stands);
-        }
-        self.update_camera(dt);
         // The world outside a fight runs on the fight's clock while one runs: what the rounds'
         // ends gave it (six seconds each, `srd::combat::RoundClock`), a frame at a time; else the
         // frame's time. (Animations, the fight's own walks and the windows run on the frame's.)
@@ -792,6 +788,10 @@ impl Game {
         };
         if !stands {
             self.update_timers(wdt + caught_up);
+        if !stands || scene_talks {
+            self.update_routes(dt, wdt, stands);
+        }
+        self.update_camera(dt);
         }
         self.show_new_rolls();
         self.update_battle(dt);

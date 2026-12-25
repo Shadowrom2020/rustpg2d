@@ -1450,10 +1450,13 @@ pair of factions is *hostile*, *neutral* (the default) or *friendly*, both ways.
     that dies of its failed death saves after the party brought it down.
   - Knocking somebody out costs nothing. Neither does a kill by anyone outside the party, a script's damage or
     *Defeat all enemies*, the death of a character without a faction, or one of the party's own.
-  - It holds for hostile factions as well (never below -100). A standing that falls to -20 makes the
-    faction hostile at once, as *Change standing* does. The fight log says it: *Standing with Bandits: -5*;
+  - It holds for hostile factions as well, down to -100: there nothing more is lost, and nothing is said. A standing that
+    falls to -20 makes the faction hostile at once, as *Change standing* does.
+  - **Kills don't matter**, a tick in the last column of the factions' table: killing its characters never costs standing,
+    and nothing is said. The example has it on its wild beasts and monsters.
+  - The fight log says it: *Standing with Bandits: -5*;
     for the last foe, whose death ends the fight, a message says it too.
-  - Both numbers are on the *World* page: **Standing lost for a kill nobody saw** and **Standing lost for a witnessed
+  - Both numbers are on the *World* page: **Standing lost for an unseen kill** and **Standing lost for a witnessed
     kill**; 0 = none.
 - **Changing sides in play:** the **Set faction** action and `set_faction(target, faction)` move a
   character on the map, or the player, into another faction (a deserter, a converted cultist, the

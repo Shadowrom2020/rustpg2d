@@ -1,6 +1,6 @@
 //! What killing a faction's character costs the party (0.45): the standing with that faction falls by the project's *Standing
 //! lost for a kill nobody saw* (1), by *Standing lost for a witnessed kill* (5) when another of the faction, awake and near, sees
-//! who did it. Each case is a room of its own with a hero who hits hard and `V`, who dies of any hit; `W` watches, or can't.
+//! who did it; one whose kills don't matter loses nothing, and at -100 nothing is said. Each case is a room of its own with a hero who hits hard and `V`, who dies of any hit; `W` watches, or can't.
 
 use rustpg_engine::defs::Behavior;
 use rustpg_engine::entity::EntityKind;
@@ -33,7 +33,7 @@ fn room(tmp: &Scratch, victim: &str, map: impl FnOnce(&mut Map), project: impl F
         },
         |p| {
             for id in [REDS, BLUES] {
-                p.config.factions.list.push(Faction { id: id.into(), name: id.trim_start_matches("t_").to_uppercase() });
+                p.config.factions.list.push(Faction { id: id.into(), name: id.trim_start_matches("t_").to_uppercase(), ..Default::default() });
             }
             let foe = p.db.characters.iter().find(|c| c.id == FOE).unwrap().clone();
             for (id, faction, hp) in [("t_victim", REDS, 1), ("t_red", REDS, 5000), ("t_blue", BLUES, 5000), ("t_loner", "", 1)] {
@@ -92,9 +92,13 @@ fn log(g: &mut Game) -> String {
 
 /// `who` hits V on its turns until the player is asked how the last blow falls, and answers with row `answer` (0 = kill, 1 = knock out).
 fn finish(g: &mut Game, who: &str, answer: usize) -> String {
+    finish_foe(g, who, "V", answer)
+}
+
+fn finish_foe(g: &mut Game, who: &str, foe: &str, answer: usize) -> String {
     for _ in 0..12 {
         turn_of(g, who);
-        assert_eq!(g.turn_command("attack V"), "ok", "{}", g.status());
+        assert_eq!(g.turn_command(&format!("attack {foe}")), "ok", "{}", g.status());
         frames(g, 5);
         if g.turn_command("menu").starts_with("finish[") {
             g.turn_command(&format!("pick {answer}"));
@@ -343,8 +347,45 @@ fn settings_a_knock_out_hostility_and_no_faction() {
     frames(g, 40);
     assert!(field(g, "foes").contains("W:"), "hostile now: {}", field(g, "foes"));
 
-    // And at the bottom it stays.
-    run(g, &format!("change_standing(\"{REDS}\", -200)"), 5);
-    assert_eq!(standing(g, REDS), -100);
     press(g, KeyCode::Escape);
+}
+
+#[test]
+fn hostile_factions_lose_down_to_the_lowest_and_one_whose_kills_dont_matter_nothing() {
+    if !start("faction_kills::hostile_factions_lose_down_to_the_lowest_and_one_whose_kills_dont_matter_nothing", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    // The faction's own switch: nothing lost, nothing said (`killed` looks).
+    let free = |p: &mut Project| p.config.factions.list.iter_mut().find(|f| f.id == REDS).unwrap().kills_dont_matter = true;
+    assert_eq!(killed("free", watcher("t_red", 9, 6), free, ""), 0, "kills don't matter");
+
+    // Two witnessed kills one after the other, from a standing: what each leaves, and the lines the log has by then.
+    let two = |from: i32| {
+        let tmp = Scratch::new(&format!("faction_kills_from{from}"));
+        let mut game = room(
+            &tmp,
+            "t_victim",
+            |m| {
+                put(m, EntityKind::Character, "t_red", "W", 9, 6);
+                put(m, EntityKind::Character, "t_victim", "V2", 4, 5);
+            },
+            |_| {},
+        );
+        let g = &mut game;
+        run(g, &format!("change_standing(\"{REDS}\", {from})"), 5);
+        fight(g);
+        let said = |l: &str| l.matches("Standing with REDS: ").count();
+        let first = finish(g, "player", 0);
+        let a = (standing(g, REDS), said(&first));
+        if from == -98 {
+            assert!(first.contains("Standing with REDS: -2"), "what was really lost: {first}");
+        }
+        let second = finish_foe(g, "player", "V2", 0);
+        assert!(field(g, "corpses").contains("V2"), "{}", field(g, "corpses"));
+        assert!(!g.status().contains("\"Standing with"), "no message either: {}", g.status());
+        [a, (standing(g, REDS), said(&second))]
+    };
+    assert_eq!(two(-50), [(-55, 1), (-60, 2)], "hostile already: it counts all the same");
+    assert_eq!(two(-98), [(-100, 1), (-100, 1)], "to the bottom, then nothing more and no line");
+    assert_eq!(two(-100), [(-100, 0), (-100, 0)], "at the bottom");
 }

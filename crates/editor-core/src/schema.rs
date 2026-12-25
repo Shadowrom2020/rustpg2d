@@ -740,7 +740,7 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.day_minutes", "A day lasts (minutes)"),
     ("ProjectConfig.start_hour", "The game starts at (hour)"),
     ("ProjectConfig.corpse_minutes", "Corpses lie for (minutes)"),
-    ("ProjectConfig.kill_standing", "Standing lost for a kill nobody saw"),
+    ("ProjectConfig.kill_standing", "Standing lost for an unseen kill"),
     ("ProjectConfig.kill_standing_seen", "Standing lost for a witnessed kill"),
     ("ProjectConfig.ground_loot_hours", "Loot on the ground lasts (hours)"),
     ("ProjectConfig.map_titles", "Maps' titles"),

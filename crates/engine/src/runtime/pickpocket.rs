@@ -2,7 +2,7 @@
 //! Perception of a character (no beast, ooze or plant, unless it carries something). What it carries can be taken, never what it wears or holds: all its coins, else one of the first
 //! thing. Beside someone while sneaking, E asks whether to talk or to try it; scripts and events try it with
 //! `pick_pocket(NAME)`; in a fight Fast Hands does with a Bonus Action (`ActEffect::PickPocket`). The character's own
-//! *Pocket picked* and *Pocket: caught* triggers say how it went; one who caught a hand is on guard until the map is left.
+//! *Pocket picked* and *Pocket: caught* triggers say how it went; one who caught a hand says so and is on guard until the map is left.
 
 use super::who::Who;
 use super::{Game, Source};
@@ -36,8 +36,7 @@ impl Game {
         if !e.active || e.kind != EntityKind::Character || e.lying.corpse.is_some() || self.in_party(who) {
             return Some("No pocket to pick");
         }
-        let kind = self.who_kind(who).to_lowercase();
-        if NO_CLOTHES.iter().any(|k| kind.starts_with(k)) && e.person.things.inventory.is_empty() {
+        if self.wears_nothing(who) && e.person.things.inventory.is_empty() {
             return Some("No pocket to pick");
         }
         self.pockets.guard.contains(&e.uid).then_some("On guard against a second try")
@@ -108,9 +107,21 @@ impl Game {
         } else {
             self.pockets.guard.push(uid);
             self.ui.toast(tr_ui("{} catches the hand in the pocket.").replacen("{}", &name, 1));
+            // (Only the one whose pocket it was minds, and what has no words says nothing. What else it costs is content: the
+            // starter library's `pocket_caught()`.)
+            let who = Who::of(uid);
+            if !self.wears_nothing(who) {
+                self.start_bark(who, &[tr_ui("Hey! Get your hand out of my pocket!").into_owned()], 0.0);
+            }
             self.fire(GameEvent::PocketNoticed, Source::Entity(uid));
         }
         Ok(went)
+    }
+
+    /// Whether `who` is of a kind that wears nothing with a pocket (and has no words either).
+    fn wears_nothing(&self, who: Who) -> bool {
+        let kind = self.who_kind(who).to_lowercase();
+        NO_CLOTHES.iter().any(|k| kind.starts_with(k))
     }
 
     /// Takes all coins character `i` carries, else one of the first thing, for the one who acts (what doesn't fit into its bag

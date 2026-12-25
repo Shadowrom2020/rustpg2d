@@ -419,8 +419,9 @@ player's faction marked, and the standing the player starts at with each (their 
 read), **Change the id** (every character, race, placed character, event and script that names it
 follows, one step) and **Remove** (says what still names it). A race, a character definition or a placed character joins
 one by its *Faction* field (a placed one's in the map's Inspector), which offers the factions in
-use. Below the table, **Standing lost for a kill nobody saw** (1) and **Standing lost for a witnessed kill** (5) say what
-it costs the player when the party kills one of a faction's characters; 0 = nothing. See
+use. Below the table, **Standing lost for an unseen kill** (1) and **Standing lost for a witnessed kill** (5) say what
+it costs the player when the party kills one of a faction's characters; 0 = nothing. The table's last column, **Kills don't
+matter**, is for a faction that nobody holds a kill against (wild beasts, monsters): no standing is lost for it. See
 [Characters › Factions](06-characters.md#factions).
 
 ## Materials

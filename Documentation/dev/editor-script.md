@@ -328,8 +328,8 @@ with the tab not shown these say so and do nothing.
   the history, *Scale encounter ZONE*), *Cancel*; prints `encounter zone=Z@MAP difficulty= size= level=
   xp= rating=low|moderate|high|deadly budgets=L/M/H group=[…] list=[id:XPxN …] aim= proposal=-|id:OLD>NEW,…
   xp=A>B rating=… said="…"`.
-- `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly]`
-  prints `factions=[id:name …] player=ID table=[a/b:attitude …]`.
+- `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly|kills_dont_matter ID on|off]`
+  prints `factions=[id:name …] player=ID table=[a/b:attitude …] kills_dont_matter=[id …]`.
 - `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]` (K = the
   entry's place in the settings' list, from 0; `new` refuses, as *+ New function* does in a toast,
   while a tab of `hooks.rhai` has changes not saved: `Shell::unsaved_scripts`) prints

@@ -1,7 +1,8 @@
 //! Factions at runtime: the player's faction and standings, which characters are hostile to the
 //! player (`RtEntity::hostile`: the definition's *Hostile*, or a faction the player's standing is
 //! hostile with) and which characters are each other's foes (hostile factions). A kill by the party costs standing
-//! with the victim's faction, more when one of it saw who did it (`ProjectConfig::kill_standing`, `kill_standing_seen`).
+//! with the victim's faction, more when one of it saw who did it (`ProjectConfig::kill_standing`, `kill_standing_seen`), unless the
+//! faction's kills don't matter (`Faction::kills_dont_matter`).
 
 use super::who::Who;
 use super::Game;
@@ -86,19 +87,22 @@ impl Game {
     }
 
     /// Character `i` was killed: when it was the party's doing, the standing with its faction falls, by more when one of
-    /// the faction saw it.
+    /// the faction saw it. Nothing is lost or said for a faction whose kills don't matter, or at the lowest standing already.
     pub(super) fn kill_costs_standing(&mut self, i: usize) {
         let e = &self.loaded.entities[i];
         let felled = self.fight.as_ref().and_then(|c| c.fighter(e.who())).and_then(|f| f.mon.felled_by);
         let Some(killer) = self.resolving.killer.or(felled).filter(|w| self.in_party(*w)) else { return };
         let id = self.faction_id(e);
-        if e.kind != crate::entity::EntityKind::Character || self.project.config.factions.get(&id).is_none() {
+        if e.kind != crate::entity::EntityKind::Character || self.project.config.factions.get(&id).is_none_or(|f| f.kills_dont_matter) {
+            return;
+        }
+        let before = self.standing(&id);
+        if before <= -100 {
             return;
         }
         let config = &self.project.config;
         let loss = if self.kill_witnessed(i, &id, killer) { config.kill_standing_seen } else { config.kill_standing };
-        let before = self.standing(&id);
-        if loss == 0 || before <= -100 {
+        if loss == 0 {
             return;
         }
         self.change_standing(&id, -(loss.min(200) as i32));

@@ -24,7 +24,7 @@ pub use conditions::{ActiveCondition, Condition, ConditionSpec};
 pub use damage::{DamageType, Defenses, HitKind};
 pub use dice::{Expr, Mode};
 pub use rules::{ATTRIBUTION, ATTRIBUTION_FILE};
-pub use statblock::{commoner, Aftermath, npc_template, npc_templates, DamagePart, FeatureKind, HitRider, MaxHpLoss, Regeneration, Size, Speeds, StatAction, StatAttack, StatBlock, StatFeature, StatLegendary, StatSpell, StatSpellcasting};
+pub use statblock::{commoner, Aftermath, npc_template, npc_templates, DamagePart, FeatureKind, HitRider, MaxHpLoss, Regeneration, Size, Speeds, StatAction, StatAttack, StatBlock, StatFeature, StatLegendary, StatSpell, StatSpellcasting, TargetState};
 
 /// Settings of the rules (`project.ron` `rules`): what a new game's hero starts with until the
 /// character creator sets it.

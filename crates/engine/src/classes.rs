@@ -383,7 +383,7 @@ pub enum FeatureEffect {
     /// At the start of its turn, at half its hit points or fewer (but above 0): `base` + `ability`'s
     /// modifier back (Survivor).
     StartOfTurnHeal { base: i32, ability: Ability },
-    /// Its reaction halves an attack's damage (Uncanny Dodge).
+    /// Its reaction halves all the damage of an attack that hit it, whatever its types (Uncanny Dodge).
     ReactionHalveDamage,
     /// Its reaction lowers a ranged weapon attack's damage by `dice` + `ability`'s modifier +
     /// `per_level` × the level (Deflect Missiles).

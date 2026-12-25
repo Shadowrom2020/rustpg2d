@@ -238,6 +238,8 @@ const VARIANT_LABELS: &[(&str, &str)] = &[
     ("StepGoal.Conditions", "These conditions hold"),
     ("StepGoal.Talk", "The player talks to…"),
     ("StepGoal.Reach", "The player reaches the marker target"),
+    ("TargetState.GrappledByIt", "Grappled by it"),
+    ("TargetState.CharmedByIt", "Charmed by it"),
 ];
 
 impl Variant<'_> {
@@ -621,7 +623,8 @@ const LABELS: &[(&str, &str)] = &[
     ("*.escape_dc", "Escape DC"),
     ("StatAction.bonus", "Takes its Bonus Action"),
     ("*.max_size", "Largest size"),
-    ("StatAction.grappled_only", "Only whom it grapples"),
+    ("StatAction.only_on", "Only on a target that is"),
+    ("StatAction.drains", "Regains the damage taken of type"),
     ("HitRider.when_dropped", "Only at 0 hit points"),
     ("HitRider.with_advantage", "Only with advantage"),
     ("HitRider.then_attack", "Then makes the attack"),

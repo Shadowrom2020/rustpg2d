@@ -1460,7 +1460,7 @@ fn a_monsters_condition_without_a_time_has_an_end() {
 /// smaller creature", or to a creature the monster grapples, says so.
 #[test]
 fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
-    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, HitRider};
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, HitRider, TargetState};
     let b = starter();
     let size = size_before(" or smaller");
     // ("… moved 20+ feet straight toward it immediately before the hit".)
@@ -1494,9 +1494,9 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
         for a in &s.actions {
             let t = text(&a.name);
             if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
-                assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.grappled_only.then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
+                assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.only_on.contains(&TargetState::GrappledByIt).then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
             }
-            assert_eq!(a.grappled_only, t.contains("reature Grappled by the ") && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), t.contains("reature Grappled by the ") && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
         }
     }
     let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
@@ -1560,6 +1560,52 @@ fn what_lowers_a_hit_point_maximum_does() {
     let has = |id: &str, f: fn(&SpellPart) -> bool| b.db.spell(id).unwrap().parts.iter().any(f);
     assert!(has("harm", |p| matches!(p, SpellPart::LowerMaxHp { loss } if loss.by_damage && loss.least == 1 && !loss.on_save)));
     assert!(has("greater-restoration", |p| matches!(p, SpellPart::Cure { max_hp: true, .. })) && has("aura-of-life", |p| matches!(p, SpellPart::Buff { buff: Buff::MaxHpKept, .. })));
+}
+
+/// What a save action's text asks of its target ("one creature … that is willing or that has the Grappled, Incapacitated, or
+/// Restrained condition", "one creature Charmed by the succubus") its field *Only on a target that is* asks too, and who "regains
+/// Hit Points equal to that amount" does. A succubus can charm whom she kisses.
+#[test]
+fn a_bite_and_a_kiss_ask_what_their_texts_do() {
+    use rustpg_engine::srd::{DamageType, TargetState};
+    let b = starter();
+    let mut found = Vec::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for f in &s.features {
+            let name = f.name.split(" (").next().unwrap();
+            let t = &f.text;
+            // (What the action asks, before what it does; a vampire's Charm makes its target willing.)
+            let asks = t.split("Failure:").next().unwrap();
+            let mut want = Vec::new();
+            if asks.contains("that is willing or that has the ") {
+                want.push(TargetState::Willing);
+                let list = asks.split("that has the ").nth(1).unwrap();
+                want.extend([("Grappled", TargetState::Grappled), ("Incapacitated", TargetState::Incapacitated), ("Restrained", TargetState::Restrained)].iter().filter(|x| list.contains(x.0)).map(|x| x.1));
+                if s.features.iter().any(|x| x.text.contains("The Charmed target is a willing recipient of the vampire's Bite")) {
+                    want.push(TargetState::CharmedByIt);
+                }
+            }
+            if asks.contains("creature Charmed by the ") {
+                want.push(TargetState::CharmedByIt);
+            }
+            let action = s.actions.iter().find(|a| a.name == name);
+            let has: Vec<TargetState> = action.map(|a| a.only_on.iter().copied().filter(|x| *x != TargetState::GrappledByIt).collect()).unwrap_or_default();
+            let who = format!("{} {name}", c.id);
+            assert!(want.len() == has.len() && want.iter().all(|x| has.contains(x)), "{who}: {has:?}, {t}");
+            // (`the Necrotic damage taken, and the vampire regains Hit Points equal to that amount`.)
+            let back = t.contains("regains Hit Points equal to that amount").then(|| t.split("equal to the ").nth(1).and_then(|x| x.split(' ').next()).and_then(DamageType::parse).unwrap());
+            assert_eq!(action.map(|a| a.drains.clone()).unwrap_or_default(), back.into_iter().collect::<Vec<_>>(), "{who}: {t}");
+            if !want.is_empty() {
+                found.push(who);
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["succubus Draining Kiss", "vampire Bite", "vampire-bat Bite", "vampire-spawn Bite"]);
+    let she = b.db.character("succubus").unwrap().stats.as_ref().unwrap().spellcasting.as_ref().unwrap();
+    let charm = she.spells.iter().find(|x| x.spell == "dominate-person").expect("her Charm");
+    assert_eq!((charm.level, charm.innate, charm.per_day, she.dc), (8, true, 0, 15));
 }
 
 /// The size before `mark` in a text ("a Large or smaller creature": `Large`).

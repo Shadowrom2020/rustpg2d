@@ -625,8 +625,10 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
   rounds and *until* when (as above; 0 rounds = until it ends: the target stands up, escapes (**Escape DC**), makes a save
   it repeats, or the fight is over), what comes **After** (since 0.45), **Concentration** (it ends with the creature's), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*; since 0.45
-  also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Off the target's maximum HP** (as an attack's effect; a wight's *Life Drain*), **Largest size**
-  and **Only whom it grapples** (a chuul's tentacles)), **legendary actions** (an
+  also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Off the target's maximum HP** (as an attack's effect; a wight's *Life Drain*), **Largest size**,
+  **Only on a target that is** one of those listed (*Grappled by it*: a chuul's tentacles; *Charmed by it*: a succubus's kiss; *Willing*, *Grappled*,
+  *Restrained*, *Incapacitated*: a vampire's bite; an empty list: anyone) and **Regains the damage taken of type** (the creature's own hit points,
+  by as much as the target took of those types: a vampire's bite, necrotic)), **legendary actions** (an
   attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

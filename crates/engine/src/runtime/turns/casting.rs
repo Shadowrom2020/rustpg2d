@@ -372,7 +372,7 @@ impl Game {
 
     /// Whether `t` lets a spell of `caster`'s take effect: the caster, whoever is on its side in the fight, a fellow of the
     /// party outside one.
-    fn willing(&self, caster: Who, t: Who) -> bool {
+    pub(super) fn willing(&self, caster: Who, t: Who) -> bool {
         let sides = self.fight.as_ref().and_then(|c| Some((c.fighter(caster)?.side, c.fighter(t)?.side)));
         t == caster || sides.map_or_else(|| self.in_party(caster) && self.in_party(t), |(a, b)| a == b)
     }
@@ -770,6 +770,10 @@ impl Game {
             if let Some((hurt, shaken)) = d.parts.iter().find_map(|p| if let SpellPart::Ends { hurt, shaken } = p { Some((*hurt, *shaken)) } else { None }).filter(|_| landed || hit) {
                 let l = self.who_conditions_mut(t).into_iter().flatten().filter(|a| a.source == source);
                 l.for_each(|a| (a.hurt_ends, a.shaken) = (hurt, shaken));
+            }
+            // (A vampire's Bite: the creature regains what the target took of that damage.)
+            if let Some(types) = self.resolving.action.as_ref().map(|a| a.drains.clone()).filter(|t| !t.is_empty()) {
+                self.regains_taken(caster, &types, &taken);
             }
             // (A stat block's save action: its condition and what comes with it.)
             if let Some((a, c)) = self.resolving.action.clone().filter(|_| alive).and_then(|a| a.condition.map(|c| (a, c))) {

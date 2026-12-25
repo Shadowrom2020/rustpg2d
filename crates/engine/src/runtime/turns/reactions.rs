@@ -224,12 +224,13 @@ impl Game {
         if parry > 0 && !spec.ranged && !spec.spell && !natural && roll.total < roll.ac + parry && self.can_see(target, who) {
             options.push(ReactChoice::Parry);
         }
-        if !spec.spell {
+        if !spec.spell && spec.ranged && self.who_rider(target, |e| matches!(e, FeatureEffect::ReactionReduceRanged { .. }).then_some(())).is_some() {
+            options.push(ReactChoice::Deflect);
+        }
+        // (Any attack roll that hits, a spell's too.)
+        if self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_some() {
             let seen = !self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(who)).invisible;
-            if spec.ranged && self.who_rider(target, |e| matches!(e, FeatureEffect::ReactionReduceRanged { .. }).then_some(())).is_some() {
-                options.push(ReactChoice::Deflect);
-            }
-            if seen && self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_some() {
+            if seen {
                 options.push(ReactChoice::UncannyDodge);
             }
         }

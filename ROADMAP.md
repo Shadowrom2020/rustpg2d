@@ -459,6 +459,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   weapon let go, the cloaker's shared damage, hit point maximum lost to a poison, *Flesh to Stone* for good.
   Mended (2026-12-25): the hit point maximum that drained life, *Harm* and a mummy's curse take (`MaxHpLoss`, `runtime/max_hp.rs`), and
   the fight log, which says the damage taken instead of the damage rolled.
+  Mended (2026-12-25): whom a vampire's *Bite* and a succubus's *Draining Kiss* take and what the bite gives back (`TargetState`,
+  `StatAction.drains`), *Uncanny Dodge* on the whole hit, no failed death save without damage.
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a

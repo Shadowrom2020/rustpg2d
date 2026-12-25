@@ -182,6 +182,7 @@ impl Game {
         if !turn.action && turn.attacks_left > 0 && !retreating {
             // (Foes down at 0 HP are left alone, except by those with Multiattack: they focus.)
             let focus = turn.attacks_left > 1 || self.who_block(me.who).is_some_and(|b| b.multiattack > 1);
+            let needs_hold = self.ai_needs_hold(me.who);
             let mut options: Vec<(Who, AttackSpec, i32)> = Vec::new();
             for f in &foes {
                 // Down party members are left alone unless the attacker focuses.
@@ -194,10 +195,14 @@ impl Game {
                 let mut best: Option<AttackSpec> = None;
                 // (One that charges: the attack its run serves, else its hardest.)
                 let charger = specs.iter().any(|s| s.charge_ft() > 0);
+                // (One whose bite needs a held target: the attack that grapples.)
+                let hold = needs_hold && !conditions::has(self.who_conditions(*f), conditions::Condition::Grappled);
+                let grips = |g: &Game, s: &AttackSpec| hold && !s.ranged && s.riders.iter().any(|r| r.condition == Some(conditions::Condition::Grappled) && r.max_size.is_none_or(|z| g.who_size(*f) <= z));
                 let worth = |g: &Game, s: &AttackSpec| (g.charges(me.who, *f, s), super::ai_cast::average(&s.dice) + s.extra.iter().filter(|x| x.moved_ft == 0).map(|x| super::ai_cast::average(&x.dice)).sum::<i32>());
                 for s in &specs {
                     let better = match &best {
                         None => true,
+                        Some(b) if grips(self, b) != grips(self, s) => grips(self, s),
                         Some(b) if charger && !b.ranged && !s.ranged => worth(self, s) > worth(self, b),
                         Some(_) => d <= 1 && !s.ranged,
                     };
@@ -248,16 +253,19 @@ impl Game {
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
         if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged) {
             let reach = self.reachable(me.who);
+            // (Whom its bite or kiss can take now, held or charmed: up to them, before any other foe.)
+            let (prey, prey_r) = if turn.action { (Vec::new(), 0) } else { self.ai_prey(me.who, &foes) };
+            let foes = if prey.is_empty() { foes } else { prey.clone() };
             // (A caster keeps its distance like a shooter, within its spells' range.)
-            let spell_r = self.ai_spell_range(me.who);
-            let ranged = specs.iter().all(|s| s.ranged) || spell_r >= 3;
+            let spell_r = if prey.is_empty() { self.ai_spell_range(me.who) } else { 0 };
+            let ranged = prey.is_empty() && (specs.iter().all(|s| s.ranged) || spell_r >= 3);
             // (Every tile of the foes' spaces; from the square a big mover would take.)
             let foe_tiles: Vec<TilePos> = foes.iter().flat_map(|w| self.who_space(*w)).collect();
             let nearest = foes.iter().copied().min_by_key(|w| self.who_dist(me.who, *w));
             let mn = self.space_n(me.who);
             let from_space = |t: TilePos, f: TilePos| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(t, mn), mn, f, 1);
             // (A charge at one of them, where the way is free: a boar's, a gorgon's.)
-            if let Some(path) = self.charge_way(me.who, &specs, &foes, &reach) {
+            if let Some(path) = self.charge_way(me.who, &specs, &foes, &reach).filter(|_| prey.is_empty()) {
                 if let Some(c) = &mut self.fight {
                     c.turn.ai_walked = true;
                 }
@@ -287,7 +295,7 @@ impl Game {
                         1000 + (way(t) - r).max(0) * 10 + if line { 0 } else { 50 } + *cost as i32
                     }
                 } else {
-                    let r = specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1);
+                    let r = if prey.is_empty() { specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1) } else { prey_r };
                     if near <= r {
                         *cost as i32
                     } else {

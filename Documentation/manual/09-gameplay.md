@@ -207,7 +207,7 @@ round ([Time of day](#time-of-day)).
   fall **unconscious** and roll a **death saving throw** on each of
   their turns: 10 or more is a success, three successes and they are stable, three failures and
   they die; a natural 20 brings them back with 1 HP, a natural 1 counts twice. Damage while down is
-  a failure (a critical hit two); any healing brings them back up. **Massive damage** kills at once:
+  a failure (a critical hit two; since 0.45 only when damage is taken: not from a miss, nor from a hit they are immune to); any healing brings them back up. **Massive damage** kills at once:
   damage that leaves at least the hit point maximum after dropping to 0 (a 12-HP hero at 6 HP taking
   18), or as much as the maximum while down. A **stable** creature (three successes, first aid, the
   cantrip *Spare the Dying*) rolls no more death saves; when the fight ends it **comes to after 1d4
@@ -523,7 +523,7 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
   save or stunned until the monk's next turn begins; one that makes it has half its speed until then, and the next attack
   against it advantage), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
-  *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves a hit's damage), *Deflect
+  *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves all of a hit's damage), *Deflect
   Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
   Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
 - Party members with a class use theirs on their AI turns: *Rage* when foes are near, *Second
@@ -2089,6 +2089,10 @@ Special abilities*):
   fist the acid; what temporary hit points took counts), and so does the spell *Harm*, never below 1. The sheet and the
   health bar show the lowered maximum, the badge *MAX-7* and the sheet's conditions how much is gone. A long rest brings it all back, *Greater
   Restoration* at once; *Aura of Life* keeps it. Whose maximum reaches 0 dies, without death saves.
+- **Bites and kisses** (since 0.45): a vampire bites only one that is grappled, restrained or incapacitated (paralyzed, stunned, asleep…), by
+  whomever, or willing (its own side, or charmed by it), and regains as many hit points as the target took necrotic damage ("Vampire: +13 HP"). It
+  strikes until something holds its target (its own claws grapple), then bites, in the same turn when it can: who gets free (*Escape*) isn't bitten. A succubus kisses only whom she
+  charmed herself: she casts *Dominate Person* from afar, then comes near.
 - **A mummy's curse** (since 0.45): who is hit by its *Rotting Fist* regains no hit points, loses 3d6 of the maximum every 24 hours, and a
   long rest doesn't bring the maximum back; the victim of a mummy lord gains nothing at all from a long rest. *Remove Curse* or
   *Greater Restoration* ends it (after *Remove Curse* the next long rest brings the maximum back).
@@ -2135,7 +2139,7 @@ opportunity attacks and readied actions, these reactions act in fights:
 |---|---|---|---|
 | *Shield* (spell, 1st level) | casters who know or prepared it (wizards, sorcerers, monsters with it in their spells) | an attack hits them, and +5 AC would make it miss | +5 AC until the start of its next turn (a round) or the fight's end: the hit misses; spends a slot |
 | *Parry* | monsters whose stat block has the *Parry* reaction (the bandit captain, knight, noble, gladiator, erinyes, marilith) | a melee attack it sees would hit by less than the bonus | +2 (or the text's bonus) AC: the hit misses |
-| *Uncanny Dodge* | rogues from level 5 | an attacker it sees hits it | half the damage |
+| *Uncanny Dodge* | rogues from level 5 | an attacker it sees hits it with an attack roll, a spell's too | half of the whole hit's damage (since 0.45 also of its fire, poison, sneak attack…), rounded down |
 | *Deflect Missiles* | monks from level 3 | a ranged weapon hits it | the damage drops by 1d10 + DEX + level |
 | *Counterspell* (spell, 3rd level) | casters who know or prepared it | a foe within 60 ft that it sees casts a spell | the spell stops (up to the slot's level, a higher one with a check); spends a slot |
 | *Hellish Rebuke* (spell, 1st level) | casters who know it (warlocks) | a creature within 60 ft that it sees hurts it | 2d10 fire (one more d10 per slot level above 1st), DEX save for half; spends a slot |

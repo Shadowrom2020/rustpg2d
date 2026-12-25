@@ -269,9 +269,15 @@ impl Game {
         let ally_next = c.order.iter().any(|a| a.side == side && a.who != me && !a.out && !a.down && self.who_dist(a.who, target) <= 1);
         let free_hand = self.worn(me, crate::defs::EquipSlot::Offhand).is_none();
         let caster_or_shooter = !self.cast_options(target).is_empty() || self.attack_specs(target).iter().all(|s| s.ranged);
-        let aim = if ally_next && !crate::srd::conditions::has(conds, crate::srd::Condition::Prone) {
+        // (Its bite needs a held target and no attack of its own grapples: it takes hold with its hands.)
+        let grips = |s: &super::AttackSpec| s.riders.iter().any(|r| r.condition == Some(crate::srd::Condition::Grappled));
+        let must_hold = self.ai_needs_hold(me) && !self.attack_specs(me).iter().any(grips);
+        let holdable = free_hand && !crate::srd::conditions::has(conds, crate::srd::Condition::Grappled) && c.fighter(me).is_some_and(|f| f.grappling.is_none());
+        let aim = if must_hold && holdable {
+            super::Aim::Grapple
+        } else if ally_next && !crate::srd::conditions::has(conds, crate::srd::Condition::Prone) {
             super::Aim::Shove
-        } else if free_hand && caster_or_shooter && !crate::srd::conditions::has(conds, crate::srd::Condition::Grappled) && c.fighter(me).is_some_and(|f| f.grappling.is_none()) {
+        } else if holdable && caster_or_shooter {
             super::Aim::Grapple
         } else {
             return false;
@@ -298,9 +304,11 @@ impl Game {
         self.fight_log(format!("{name}: {}", crate::lang::tr_ui(if ok { "hides" } else { "fails to hide" })));
     }
 
-    /// Whether the AI's offensive spells reach `tiles` away (a caster keeps its distance).
+    /// Whether the AI's offensive spells reach `tiles` away (a caster keeps its distance). One it can't cast now because it
+    /// concentrates on another doesn't count (a succubus that charmed someone comes near).
     pub(super) fn ai_spell_range(&self, who: Who) -> i32 {
-        self.cast_options(who).iter().filter_map(|(id, _)| self.project.db.spell(id)).filter(|d| d.offensive() && d.range != SpellRange::Caster).map(|d| d.range.tiles()).max().unwrap_or(0)
+        let held = self.concentration_of(who).is_some();
+        self.cast_options(who).iter().filter_map(|(id, slot)| self.project.db.spell(id).filter(|d| !(held && d.concentration && (*slot > 0 || d.level == 0)))).filter(|d| d.offensive() && d.range != SpellRange::Caster).map(|d| d.range.tiles()).max().unwrap_or(0)
     }
 }
 

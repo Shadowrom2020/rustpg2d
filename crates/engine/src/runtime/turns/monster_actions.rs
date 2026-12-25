@@ -10,8 +10,8 @@ use std::collections::BTreeMap;
 
 use super::{CastAt, Game, Side, Who};
 use crate::skills::{Shape, SpellCast, SpellDef, SpellPart, SpellRange};
-use crate::srd::conditions;
-use crate::srd::StatAction;
+use crate::srd::conditions::{self, Condition};
+use crate::srd::{StatAction, TargetState};
 
 /// A monster's fight state: spent recharge actions, uses, legendary points, Legendary
 /// Resistance used, regeneration.
@@ -89,9 +89,38 @@ impl Game {
         true
     }
 
-    /// Whether save action `a` of `who` can be used on `target`: its size, held in `who`'s grapple where the action asks for it.
+    /// Whether save action `a` of `who` can be used on `target`: its size, and what the action asks of it (held in `who`'s
+    /// grapple, charmed by it).
     fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
-        a.max_size.is_none_or(|z| self.who_size(target) <= z) && (!a.grappled_only || conditions::origin_of(self.who_conditions(target), conditions::Condition::Grappled) == self.who_tag(who))
+        a.max_size.is_none_or(|z| self.who_size(target) <= z) && (a.only_on.is_empty() || a.only_on.iter().any(|s| self.is_in_state(who, *s, target)))
+    }
+
+    /// Whether `target` is what an action of `who`'s asks for.
+    fn is_in_state(&self, who: Who, state: TargetState, target: Who) -> bool {
+        let list = self.who_conditions(target);
+        match state {
+            TargetState::Willing => self.willing(who, target),
+            TargetState::Grappled => conditions::has(list, Condition::Grappled),
+            TargetState::Restrained => conditions::has(list, Condition::Restrained),
+            TargetState::Incapacitated => !conditions::can_act(list),
+            TargetState::GrappledByIt => conditions::has(list, Condition::Grappled) && conditions::origin_of(list, Condition::Grappled) == self.who_tag(who),
+            TargetState::CharmedByIt => self.charmed_by(target) == Some(who),
+        }
+    }
+
+    /// Whether `who` has a ready save action for which it must hold its target first (a vampire's Bite): the AI grapples then.
+    pub(super) fn ai_needs_hold(&self, who: Who) -> bool {
+        let holds = |a: &StatAction| a.only_on.iter().any(|s| matches!(s, TargetState::Grappled | TargetState::GrappledByIt));
+        self.who_block(who).is_some_and(|b| b.actions.iter().any(|a| holds(a) && !a.legendary_only && self.action_ready(who, a)))
+    }
+
+    /// Whom of `foes` a ready save action of `who`'s that asks something of its target can take now, wherever they stand, and how
+    /// near it must be (tiles): whom a succubus has charmed. The AI walks up to them.
+    pub(super) fn ai_prey(&self, who: Who, foes: &[Who]) -> (Vec<Who>, i32) {
+        let Some(b) = self.who_block(who) else { return (Vec::new(), 0) };
+        let up = |w: Who| self.fight.as_ref().and_then(|c| c.fighter(w)).is_some_and(|f| !f.down && !f.out);
+        let ready = b.actions.iter().filter(|a| !a.only_on.is_empty() && a.area.is_none() && !a.legendary_only && self.action_ready(who, a));
+        ready.map(|a| (foes.iter().copied().filter(|w| up(*w) && self.action_takes(who, a, *w)).collect::<Vec<_>>(), (a.range_ft / 5).max(1) as i32)).find(|x| !x.0.is_empty()).unwrap_or_default()
     }
 
     /// The point a save action aims at that catches the most foes and none of `who`'s side
@@ -132,6 +161,19 @@ impl Game {
                 m.spent.push(a.name.clone());
             }
             *m.used.entry(a.name.clone()).or_default() += 1;
+        }
+    }
+
+    /// `who` regains as many hit points as its action's target took (`taken`) damage of `types` (a vampire's Bite).
+    pub(super) fn regains_taken(&mut self, who: Who, types: &[crate::srd::DamageType], taken: &super::Taken) {
+        let n: i32 = taken.iter().filter(|x| x.1.is_some_and(|t| types.contains(&t))).map(|x| x.0).sum();
+        let (hp, max) = self.who_hp(who);
+        if n > 0 && hp > 0 && hp < max {
+            self.combat_heal(who, n);
+            let got = self.who_hp(who).0 - hp;
+            if got > 0 {
+                self.fight_log(format!("{}: +{got} HP", self.who_name(who)));
+            }
         }
     }
 

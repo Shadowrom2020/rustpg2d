@@ -653,9 +653,16 @@ filled in from that choice, and only then is it built.
     default, a guard fights). One who flees runs from the heroes by the fight's rules (Dash, Disengage when beside one),
     leaves the map at an exit or its edge when it gets there, and is back later, still hostile or calmed down as the
     standing says. One who fights uses what the stat block gives.
-  - **What follows it:** a killed villager stays dead (their shop, their quest: the editor's check warns about a quest
-    whose giver can die), the faction's standing falls as the kills rule of 0.45.0 says, and the watch comes when one of
-    its own faction calls.
+  - **Never by accident** (the maintainer, 2026-12-25): a friendly being is attacked only when the player chooses it
+    on purpose (an attack of its own in the right-click menu, or a held key, with a question the first time: *Attack
+    Tomas? The village will not forgive it.*), never by a plain click, a spell's area laid over friends without a
+    warning, or a companion's AI. The other way is the being's own: it attacks by itself when the standing has fallen far
+    enough, or a script says so.
+  - **What follows it:** a killed villager stays dead (their shop closes), the faction's standing falls as the kills
+    rule of 0.45.0 says, and the watch comes when one of its own faction calls. **A quest whose giver dies is
+    cancelled** (the maintainer, 2026-12-25): it leaves the journal's open quests with a line saying why, its steps no
+    longer count, and a quest that needs it cannot be begun; the editor's check tells a creator which quests hang on
+    someone who can die (a quest may be marked to go on without its giver).
   - First: look what the fights' AI does today with a hostile character that has no stat block or no attack, and what
     *Morale* / fleeing the engine already has.
 
@@ -663,7 +670,8 @@ filled in from that choice, and only then is it built.
   blocks are content.
 
   **Verify.** A play test: a villager turned hostile flees to the map's edge and is gone, a guard fights, both have hit
-  points and can be killed; the library's and the example's check that every character has a stat block; a scripted run
+  points and can be killed; a plain click on a friend never attacks, the chosen attack asks first; a quest is cancelled
+  when its giver dies and the journal says so; the library's and the example's check that every character has a stat block; a scripted run
   in the village with a picture.
 
 ## 0.47.0 — Learning

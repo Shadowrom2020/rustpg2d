@@ -47,6 +47,7 @@ mod equip_slot;
 mod every_action;
 mod every_field;
 mod every_function;
+mod faction_kills;
 mod failed_saves;
 mod faith;
 mod feats;

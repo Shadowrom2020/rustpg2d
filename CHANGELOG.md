@@ -52,6 +52,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   the class action *Pick pocket*.
 - **The AI's rogues use thieves' tools:** a party member with Fast Hands disarms a found trap in reach, or picks the lock of the door
   that shuts it off from its foes, with a bonus action left at the end of its turn.
+- **Killing costs standing:** when the party kills a character of a faction, the standing with that faction falls by 1, or by
+  5 when another of the faction is near (12 tiles) and sees who did it; the fight log says so. Knocking out costs nothing. For
+  creators: *Standing lost for a kill nobody saw* and *Standing lost for a witnessed kill* on the *World* page (0 = none).
 - **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
   themselves as before.
 

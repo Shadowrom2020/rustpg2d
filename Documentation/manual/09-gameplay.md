@@ -306,6 +306,9 @@ round ([Time of day](#time-of-day)).
   friendly faction with *Set faction*, like the example's deserter) leaves the fight at once. Companions still down get up with 1 HP, the
   experience of the defeated is gained, the game autosaves. Saving is refused during a fight (the
   autosave waits). Leaving the map ends a fight.
+- **Kills and factions** (0.45): a kill by the party lowers the standing with the victim's faction by 1, or by 5 when
+  another of that faction sees who did it; the fight log says so. Knocking out costs nothing
+  ([Characters › Factions](06-characters.md#factions)).
 - **Conditions** run by rounds in a fight: damage and healing per round fall on each fighter's
   turn ([Conditions and damage](#conditions-and-damage)).
 - **Feedback:** every roll goes into the **fight log** at the bottom left and the journal's

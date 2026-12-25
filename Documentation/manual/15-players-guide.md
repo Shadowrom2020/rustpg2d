@@ -354,6 +354,8 @@ drawn faded with a "?" over them: your attacks at them have disadvantage, theirs
 **Kill or knock out?** When your melee hit would drop an enemy to 0 hit points, a window asks:
 *Kill*, or *Knock out* (it lies unconscious and stays alive; you still get its experience and
 loot; after an hour it comes to, on 1 hit point). ↑/↓ and E / Enter or a click choose; the window waits for your answer.
+A kill is remembered: your standing with the dead one's faction falls a little, and more when one of its friends sees who did it.
+Knocking out costs you nothing.
 
 **At 0 hit points** you fall unconscious and roll a **death saving throw** at the start of each of
 your turns: 10 or more is a success. Three successes and you are stable, three failures and you

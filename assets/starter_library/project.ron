@@ -39,6 +39,8 @@
     ),
     day_minutes: 24.0,
     start_hour: 8.0,
+    kill_standing: 1,
+    kill_standing_seen: 5,
     skills: (
         magic: false,
     ),

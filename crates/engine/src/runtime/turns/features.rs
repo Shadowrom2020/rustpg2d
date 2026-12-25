@@ -520,7 +520,7 @@ impl Game {
                     if destroy_cr.is_some_and(|d| cr <= d + 1e-6) {
                         let wname = self.who_name(w);
                         self.fight_log(format!("{wname} {}", crate::lang::tr_ui("is destroyed")));
-                        self.dies(w);
+                        self.blamed(Some(me.who), |g| g.dies(w));
                         continue;
                     }
                     let missed_by = rec.map_or(0, |r| dc as i64 - r.total);

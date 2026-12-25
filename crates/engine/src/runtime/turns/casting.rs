@@ -357,7 +357,7 @@ impl Game {
         if set {
             self.resolving.ability.set(self.spell_class_ability(caster, &d.id));
         }
-        self.spell_parts_on(caster, d, slot, targets, point, again);
+        self.blamed(Some(caster), |g| g.spell_parts_on(caster, d, slot, targets, point, again));
         if set {
             self.resolving.ability.set(None);
         }

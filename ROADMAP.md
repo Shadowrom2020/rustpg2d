@@ -496,6 +496,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   plus 5 gp (or 55 gp alone); Polymorph's window stays the beasts the party knows; whoever catches the hero at their pocket reacts
   and thinks less of the hero (the personal standing falls), witnesses don't count; foes with class features are an item of 0.46.0.
   *Left open for picking pockets:* shops' goods.
+  *Built on the maintainer's request of 2026-12-25:* a kill by the party lowers the standing with the victim's faction by 1, by 5 with a
+  witness (`Game::kill_costs_standing`, `ProjectConfig::kill_standing` and `kill_standing_seen`).
 
   *Moved (the maintainer, 2026-12-24):* `scripts/art/kit/kitlib.py` still says "rustpg2d figure kit", and 853 built models
   carry it: the name changes with the kit's full build, which is an item of 0.46.0 (after the cloth). The review of the

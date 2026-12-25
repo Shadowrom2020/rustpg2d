@@ -350,7 +350,7 @@ impl Game {
         self.tick_coating(f.who, conditions::ROUND);
         for (amount, t) in ticks {
             match t {
-                Some(t) => self.combat_damage(f.who, amount, Some(t), false, None),
+                Some(t) => self.blamed(self.ongoing_giver(f.who, t), |g| g.combat_damage(f.who, amount, Some(t), false, None)),
                 None => self.combat_heal(f.who, amount),
             }
         }

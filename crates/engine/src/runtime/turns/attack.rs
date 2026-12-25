@@ -621,6 +621,7 @@ impl Game {
         // Bardic Inspiration; attacking an enemy keeps a rage going.
         self.inspire_attack(who, &mut roll);
         self.forces_save(who, target);
+        self.note_unseen_blow(who, target);
         // Attacking gives a hidden attacker away; Help is used up.
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
@@ -805,7 +806,7 @@ impl Game {
             self.deliver_coating(who, target, &spec.poison);
         }
         if let Some(fx) = &spec.effect {
-            self.give_condition(target, fx);
+            self.blamed(Some(who), |g| g.give_condition(target, fx));
         }
         // Hurt: the hero's Hellish Rebuke at the attacker.
         if total > 0 {
@@ -876,6 +877,10 @@ impl Game {
     /// through the target's defenses (`hit`: a magic weapon gets through resistance to
     /// nonmagical attacks), one hit of the sum.
     pub(in crate::runtime) fn combat_damage_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
+        self.blamed(by, |g| g.deal_parts(target, parts, crit, by, hit));
+    }
+
+    fn deal_parts(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind) {
         if let Some(by) = by {
             self.time_stop_broken(by, target);
         }

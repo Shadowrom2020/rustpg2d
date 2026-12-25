@@ -221,6 +221,8 @@ pub(super) struct PlayerCombat {
     /// Perception has to reach it).
     pub sneak: bool,
     pub sneak_roll: i32,
+    /// The last attack made hidden or invisible, and who saw it (`factions.rs`: a kill's witnesses).
+    pub(super) unseen_blow: Option<super::factions::UnseenBlow>,
     /// The attack animation (`RtEntity.fighter.strike` of the hero's entity) is a fight's: its whole clip plays (`Anim::Blow`), not hurried to its blow (`Anim::Strike`).
     pub strike_whole: bool,
     /// Whether the timers ran this frame (the world wasn't held by a menu): the hero blinks after a
@@ -241,6 +243,7 @@ impl PlayerCombat {
             hold_e: 0.0,
             sneak: false,
             sneak_roll: 0,
+            unseen_blow: None,
             strike_whole: false,
             ran: false,
             swing_dir: vec2(0.0, 1.0),
@@ -845,6 +848,9 @@ impl Game {
         }
         let (defeat, at) = (self.project.config.sfx.defeat.clone(), self.loaded.entities[i].body.pos);
         self.show(super::shown::Show::SoundAt(defeat, at));
+        if !knocked {
+            self.kill_costs_standing(i);
+        }
         self.fire(GameEvent::Defeat, Source::Entity(uid));
     }
 

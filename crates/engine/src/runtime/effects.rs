@@ -53,8 +53,13 @@ impl Game {
         if immune(self, &spec) {
             spec.condition = None;
         }
+        // (Whose damage per round it is: a death by it counts for that one.)
+        let giver = self.resolving.killer.filter(|_| spec.ongoing.is_some()).map(|w| self.who_tag(w));
         let Some(list) = self.who_conditions_mut(who) else { return };
         conditions::apply(list, &spec);
+        if let Some(tag) = giver {
+            list.iter_mut().filter(|a| a.by.is_empty() && a.ongoing == spec.ongoing).for_each(|a| a.by = tag.clone());
+        }
         if conditions::rules(list).dead {
             self.dies_of_exhaustion(who);
         }
@@ -155,7 +160,8 @@ impl Game {
                     continue;
                 };
                 // (As any other damage outside a fight: a party member at 0 HP falls and rolls its death saves.)
-                self.strike_entity(i, amount, super::combat::Blow { damage_type: Some(t), ongoing: true, ..Default::default() });
+                let giver = self.ongoing_giver(self.loaded.entities[i].who(), t);
+                self.blamed(giver, |g| g.strike_entity(i, amount, super::combat::Blow { damage_type: Some(t), ongoing: true, ..Default::default() }));
             }
         }
     }

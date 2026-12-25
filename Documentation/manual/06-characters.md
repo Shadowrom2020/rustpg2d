@@ -992,8 +992,8 @@ where the player picks ready-made characters and may run the creator again for m
    - the **background** (*Background: Soldier*);
    - the **method** the project allows (*Character creator › Ability scores*; *Scores: Point buy
      (27)*). The **standard array** (15 14 13 12 10 8) starts **placed for the class**: its
-     highest scores on the class's best abilities (the class's *Ability order*: a wizard's INT,
-     CON, DEX). Left / Right on an ability swaps its value with another. **Point buy** starts from
+     highest scores on the class's best abilities (the class's *Ability order*, for the twelve
+     classes the SRD 5.2.1's *Standard Array by Class*: a wizard's INT, WIS, CON). Left / Right on an ability swaps its value with another. **Point buy** starts from
      the same placed array (it costs all 27 points) and changes every score between 8 and 15: 13
      costs 5, 14 costs 7, 15 costs 9; the points left show beside the method. With **4d6**, each
      score is the best three of four dice, placed the same way; *Roll again* rolls again;
@@ -1055,8 +1055,9 @@ where the player picks ready-made characters and may run the creator again for m
 7. **Starting equipment**, when the project has a **starter store** (*Character creator › Starter
    store*: a character whose shop stock is sold, the example's and the starter library's
    **Outfitter** with the SRD's weapons, armour, ammunition, spellcasting focuses, tools, packs
-   and gear, and the library's plain *Wool Cloak* and *Wool Hood*) and the class has **starting gold** (the class's *Starting gold*, e.g.
-   `5d4x10`; the hero gets the average, 125 gp for a fighter). The cart starts with the class's
+   and gear, a quiver, a book, plain robes and the library's plain *Wool Cloak* and *Wool Hood*)
+   and the class has **starting gold** (the class's *Starting gold*: the SRD 5.2.1's fixed amount,
+   below; dice and a multiplier such as `5d4x10` give their average). The cart starts with the class's
    **starting equipment** (as far as the store sells it), and the budget is the starting gold or
    that equipment's price, whichever is more, so the kit always fits: a player who is happy with
    it just starts, and anyone can swap parts of it. Right, Enter or *+* buys one, Left or *−* puts
@@ -1068,6 +1069,18 @@ where the player picks ready-made characters and may run the creator again for m
    class isn't trained with a weapon or armour) show on the right. What isn't spent stays in the
    purse. Without a store (or without starting gold) the hero gets the class's starting equipment as
    before.
+
+   The starting gold of the example's and the starter library's classes:
+
+   | Class | Gold | Class | Gold | Class | Gold |
+   |---|---|---|---|---|---|
+   | Barbarian | 75 gp | Fighter | 155 gp | Rogue | 100 gp |
+   | Bard | 90 gp | Monk | 50 gp | Sorcerer | 50 gp |
+   | Cleric | 110 gp | Paladin | 150 gp | Warlock | 100 gp |
+   | Druid | 50 gp | Ranger | 150 gp | Wizard | 55 gp |
+
+   A wizard's kit costs more than that in the store (95 gp 2 sp: the spellbook alone is 50 gp), so
+   a wizard's budget is the kit's price.
 
 ![The creator's starter store: a fighter's starting equipment already in the cart (chain mail, sword, shield, crossbow, bolts, dungeoneer's pack)](../images/game-creator-store.webp)
 

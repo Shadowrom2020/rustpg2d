@@ -359,6 +359,10 @@ impl Studio {
                     println!("[script] the map {on} isn't shown: show its tab first (tab map:{on}), then wait a moment");
                     return;
                 }
+                // (It goes there all the same, as a person's hand would: onto a panel, or nowhere.)
+                if view.outside(ts, num(1), num(2)) {
+                    println!("[script] {}: tile {}, {} of the map {on} is outside what the map view shows: a larger window, or `mapview X Y [ZOOM]` first", arg(0), arg(1), arg(2));
+                }
                 // (`mapclick X Y ctrl|shift|ctrlshift|right|double`, `mapdrag X1 Y1 X2 Y2 alt` = a region of tiles; `ctrl`, `shift`, `ctrlshift` snap a dragged thing.)
                 let how = match arg(0) {
                     "mapclick" => arg(3),

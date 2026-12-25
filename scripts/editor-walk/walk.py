@@ -14,6 +14,8 @@ import importlib.util, os, re, shutil, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 BIN = os.environ.get("BIN") or os.path.join(ROOT, "target", "debug")
+# The size the editor's window opens with (crates/studio/src/main.rs `window`): what the stages are written for.
+WINDOW = (1500, 800)
 
 
 class Display:
@@ -271,6 +273,10 @@ def main(argv):
     if not argv:
         print(__doc__)
         return 2
+    # (The stages click tiles that a smaller canvas doesn't show: they would fail for no fault of the editor's.)
+    size = re.fullmatch(r"\s*(\d+)\s*x\s*(\d+)\s*", os.environ.get("RUSTPG_OFFSCREEN", ""))
+    if size and (int(size[1]) < WINDOW[0] or int(size[2]) < WINDOW[1]):
+        raise SystemExit(f"RUSTPG_OFFSCREEN={os.environ['RUSTPG_OFFSCREEN']}: the stages need {WINDOW[0]}x{WINDOW[1]} at least, the size of the editor's window")
     work = Work(argv[0])
     if not os.access(os.path.join(BIN, "rustpg-editor"), os.X_OK):
         raise SystemExit(f"no {BIN}/rustpg-editor: cargo build -p rustpg-editor -p rustpg-game")

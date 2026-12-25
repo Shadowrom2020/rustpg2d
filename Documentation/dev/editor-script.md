@@ -194,6 +194,7 @@ By tiles: a whole number is a tile's middle. With the map's tab not shown these 
 nothing.
 
 - `mapclick X Y [ctrl|shift|ctrlshift|right|double]` a click on the map (fractions of a tile allowed).
+  A tile outside the map view (a small window, a panel over it) isn't reached: `mapclick` and `mapdrag` say so.
 - `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift|ctrlshift] [hold]` a drag held with that key (`hold`: the button stays down at
   the end, for a `shot` of what is being dragged, e.g. the pieces of *Along a line*; `maprelease` lets go) (alt with the Select tool: a region of tiles, copied and pasted
   with its ground). Dragging or placing a thing: none = its own way (a prop that turns freely and

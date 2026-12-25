@@ -44,6 +44,7 @@ mod desc_scroll;
 mod doors;
 mod equip_slot;
 mod every_action;
+mod every_field;
 mod every_function;
 mod faith;
 mod feats;

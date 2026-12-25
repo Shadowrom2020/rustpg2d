@@ -75,7 +75,7 @@ impl Game {
         if let Some(r) = &race {
             for (ci, ch) in r.choices.iter().enumerate() {
                 let opts = self.choice_options(c, ch);
-                let picks = Self::picked(c, ci, ch.choose as usize, opts.len());
+                let picks = self.race_picked(c, ci, ch, &opts);
                 let entry: &mut Vec<String> = out.entry(ch.id.clone()).or_default();
                 entry.extend(picks.iter().filter_map(|k| opts.get(*k).cloned()));
             }
@@ -269,23 +269,178 @@ impl Game {
         self.project.db.classes.get(c.class)
     }
 
-    /// The class's skills the creator picked (distinct, as many as the class lets choose).
-    pub(super) fn class_skills_picked(c: &Creator, choose: usize, n: usize) -> Vec<usize> {
-        let mut picks = c.class_skills.clone();
-        picks.truncate(choose.min(n));
-        let mut next = 0;
-        while picks.len() < choose.min(n) {
-            while picks.contains(&next) {
-                next += 1;
+    /// `choose` distinct picks of `n` options: the `picked` ones that aren't `held` (the hero has them from elsewhere),
+    /// then the first others; one held only when nothing else is left.
+    pub(super) fn picks_beside(picked: &[usize], choose: usize, n: usize, held: &[usize]) -> Vec<usize> {
+        let mut picks: Vec<usize> = Vec::new();
+        let free = (0..n).filter(|k| !held.contains(k));
+        for k in picked.iter().copied().filter(|k| *k < n && !held.contains(k)).take(choose).chain(free).chain(0..n) {
+            if picks.len() < choose.min(n) && !picks.contains(&k) {
+                picks.push(k);
             }
-            picks.push(next);
         }
         picks
     }
 
+    /// The skills and tools the hero has whatever is picked, and where each comes from (in the player's language): the
+    /// project's rules, the race, the class and, once its page was seen, the background.
+    fn fixed_profs(&self, c: &Creator) -> Vec<(String, String)> {
+        let id = |p: &String| abilities::proficiency_id(p);
+        let mut v: Vec<(String, String)> = Vec::new();
+        if let Some(r) = self.creator_race(c) {
+            v.extend(r.skills.iter().filter(|s| s.level > 0).map(|s| (id(&s.skill), crate::lang::tr(&r.name))));
+        }
+        // (Before its page the background is only the first of the list: nobody chose it.)
+        if let Some(b) = self.creator_background(c).filter(|_| c.background_seen) {
+            v.extend(b.proficiencies.iter().map(|p| (id(p), crate::lang::tr(&b.name))));
+        }
+        if let Some(cl) = self.creator_class(c) {
+            v.extend(cl.proficiencies.iter().map(|p| (id(p), crate::lang::tr(&cl.name))));
+        }
+        v.extend(self.project.config.rules.proficiencies.iter().map(|p| (id(p), crate::lang::tr_ui("every hero").into_owned())));
+        v
+    }
+
+    /// What the class's skill picks can't be, and where the hero has it from: what is fixed, and what the player chose for
+    /// the race's choices (a human's Skillful).
+    pub(super) fn held_for_class(&self, c: &Creator) -> Vec<(String, String)> {
+        let mut v = self.fixed_profs(c);
+        if let Some(r) = self.creator_race(c) {
+            for (ci, ch) in r.choices.iter().enumerate().filter(|(_, ch)| matches!(ch.kind, ChoiceKind::Skill | ChoiceKind::Tool)) {
+                v.extend(c.picks.get(&ci).into_iter().flatten().filter_map(|k| ch.options.get(*k)).map(|o| (abilities::proficiency_id(o), crate::lang::tr(&r.name))));
+            }
+        }
+        v
+    }
+
+    /// What a race's choice `ci` of a skill or a tool can't be: what is fixed, the class's picks and the race's other choices.
+    pub(super) fn held_for_race(&self, c: &Creator, ci: usize) -> Vec<(String, String)> {
+        let mut v = self.fixed_profs(c);
+        let class = self.creator_class(c).map(|cl| crate::lang::tr(&cl.name)).unwrap_or_default();
+        v.extend(self.creator_class_skills(c).iter().map(|s| (abilities::proficiency_id(s), class.clone())));
+        if let Some(r) = self.creator_race(c) {
+            for (i, ch) in r.choices.iter().enumerate().filter(|(i, ch)| *i != ci && matches!(ch.kind, ChoiceKind::Skill | ChoiceKind::Tool)) {
+                v.extend(c.picks.get(&i).into_iter().flatten().filter_map(|k| ch.options.get(*k)).map(|o| (abilities::proficiency_id(o), crate::lang::tr(&r.name))));
+            }
+        }
+        v
+    }
+
+    /// The indices of the `options` that are `held`.
+    pub(super) fn held_at(options: &[String], held: &[(String, String)]) -> Vec<usize> {
+        (0..options.len()).filter(|k| held.iter().any(|(h, _)| *h == abilities::proficiency_id(&options[*k]))).collect()
+    }
+
+    /// The picked options of the race's choice `ci` (indices into `opts`): a skill or a tool never one the hero has already.
+    pub(super) fn race_picked(&self, c: &Creator, ci: usize, ch: &crate::races::RaceChoice, opts: &[String]) -> Vec<usize> {
+        if !matches!(ch.kind, ChoiceKind::Skill | ChoiceKind::Tool) {
+            return Self::picked(c, ci, ch.choose as usize, opts.len());
+        }
+        let held = Self::held_at(opts, &self.held_for_race(c, ci));
+        Self::picks_beside(c.picks.get(&ci).map_or(&[], |v| &v[..]), ch.choose as usize, opts.len(), &held)
+    }
+
+    /// The class's skills the creator picked (distinct, as many as the class lets choose, none the hero has already), as
+    /// indices into the class's options.
+    pub(super) fn class_skills_picked(&self, c: &Creator) -> Vec<usize> {
+        self.creator_class(c).map_or(Vec::new(), |cl| Self::picks_beside(&c.class_skills, cl.skill_choices as usize, cl.skill_options.len(), &Self::held_at(&cl.skill_options, &self.held_for_class(c))))
+    }
+
     /// The class skills picked (ids).
     pub(super) fn creator_class_skills(&self, c: &Creator) -> Vec<String> {
-        self.creator_class(c).map(|cl| Self::class_skills_picked(c, cl.skill_choices as usize, cl.skill_options.len()).iter().filter_map(|k| cl.skill_options.get(*k).cloned()).collect()).unwrap_or_default()
+        self.creator_class(c).map(|cl| self.class_skills_picked(c).iter().filter_map(|k| cl.skill_options.get(*k).cloned()).collect()).unwrap_or_default()
+    }
+
+    /// The cantrips the hero has before the class's own list and where each comes from (in the player's language): the
+    /// race's (a lineage's) and those the class's features give.
+    pub(super) fn own_cantrips(&self, c: &Creator) -> Vec<(String, String)> {
+        use crate::classes::{ActEffect, FeatureEffect};
+        let cantrip = |id: &str| self.project.db.spell(id).is_some_and(|s| s.level == 0);
+        let mut v: Vec<(String, String)> = Vec::new();
+        let mut add = |effects: &[FeatureEffect], whence: &str| {
+            for e in effects {
+                match e {
+                    FeatureEffect::Act { effect: ActEffect::Spell { spell, .. }, .. } if cantrip(spell) => v.push((spell.clone(), whence.to_string())),
+                    FeatureEffect::AlwaysPrepared { spells } => v.extend(spells.iter().filter(|s| cantrip(s)).map(|s| (s.clone(), whence.to_string()))),
+                    _ => {}
+                }
+            }
+        };
+        if let Some(r) = self.creator_race(c) {
+            let name = crate::lang::tr(&r.name);
+            for t in r.traits.iter().filter(|t| t.level <= 1) {
+                // ("elven-lineage:drow": only with that pick. Not `creator_choices`: that asks for the feats, which ask here.)
+                let picked = t.choice.split_once(':').is_none_or(|(id, o)| {
+                    r.choices.iter().enumerate().find(|(_, ch)| ch.id == id).is_none_or(|(ci, ch)| Self::picked(c, ci, ch.choose as usize, ch.options.len()).iter().any(|k| ch.options.get(*k).is_some_and(|x| x == o)))
+                });
+                if picked {
+                    add(&t.effects, &name);
+                }
+            }
+        }
+        if let Some(cl) = self.creator_class(c) {
+            for id in cl.feature_ids(1, "", &Default::default()) {
+                if let Some(f) = cl.feature(&id) {
+                    add(&f.effects, &crate::lang::tr(&f.name));
+                }
+            }
+        }
+        v
+    }
+
+    /// [`Game::own_cantrips`] and those picked with the class's features (a cleric's Thaumaturge).
+    pub(super) fn class_cantrips(&self, c: &Creator) -> Vec<(String, String)> {
+        let mut v = self.own_cantrips(c);
+        let cantrip = |id: &str| self.project.db.spell(id).is_some_and(|s| s.level == 0);
+        let level = self.creator_level_rows(c);
+        for (k, r) in level.iter().enumerate() {
+            if let Some((id, _)) = r.options.get(Self::level_pick(c, &level, k)).filter(|(id, _)| cantrip(id)) {
+                v.push((id.clone(), levelup::tr_any(&r.label)));
+            }
+        }
+        v
+    }
+
+    /// Every cantrip the hero has from elsewhere than the class's own list (its picks on the spells page can't be them): the
+    /// race's, the class's features', their choices' and the feats'.
+    pub(super) fn held_cantrips(&self, c: &Creator) -> Vec<(String, String)> {
+        let mut v = self.class_cantrips(c);
+        for from in [FeatFrom::Background, FeatFrom::Race] {
+            v.extend(self.feat_cantrips(c, from));
+        }
+        v
+    }
+
+    /// The cantrips picked with the feat of `from` (Magic Initiate), with its name.
+    pub(super) fn feat_cantrips(&self, c: &Creator, from: FeatFrom) -> Vec<(String, String)> {
+        let Some((f, _)) = self.creator_feat(c, from) else { return Vec::new() };
+        let rows = self.creator_feat_rows(c, from);
+        let picks = if from == FeatFrom::Background { &c.bg_feat } else { &c.race_feat };
+        let of = |k: usize| rows[k].options.get(Self::feat_pick(picks, &rows, k)).and_then(|(id, _)| id.strip_prefix(crate::feats::SPELL_PICK));
+        (0..rows.len()).filter_map(of).filter(|id| self.project.db.spell(id).is_some_and(|s| s.level == 0)).map(|id| (id.to_string(), crate::lang::tr(&f.name))).collect()
+    }
+
+    /// The point buy's points not spent (0 with another method).
+    pub(super) fn points_left(&self, c: &Creator) -> i32 {
+        if self.creator_method(c) != Some(AbilityMethod::PointBuy) {
+            return 0;
+        }
+        (abilities::POINT_BUY_BUDGET - abilities::point_buy_spent(&c.base).unwrap_or(abilities::POINT_BUY_BUDGET)).max(0)
+    }
+
+    /// What isn't used up yet, in the player's language ("Ability points: 3, Cantrips: 1"): said once before the page (the
+    /// spells) or the creator (`all`) is left; empty when nothing is left.
+    pub(super) fn creator_left(&self, c: &Creator, all: bool) -> String {
+        let mut left: Vec<(&str, i32)> = Vec::new();
+        if all {
+            left.push(("Ability points", self.points_left(c)));
+        }
+        if all || c.page == Page::Spells {
+            let (nc, ns, _, _) = self.creator_spell_choices(c);
+            let (pc, ps) = self.creator_spell_counts(c);
+            left.extend([("Cantrips", nc.saturating_sub(pc) as i32), ("Spells", ns.saturating_sub(ps) as i32)]);
+        }
+        left.iter().filter(|(_, n)| *n > 0).map(|(what, n)| format!("{}: {n}", crate::lang::tr_ui(what))).collect::<Vec<_>>().join(", ")
     }
 
     /// Every proficiency the hero has so far: race, background and rules (the hero), the class's
@@ -331,17 +486,22 @@ impl Game {
         (kit, value)
     }
 
-    /// The budget (cp: the starting gold or the class's equipment's price, whichever is more)
-    /// and what the cart costs.
+    /// The budget and what the cart costs (cp). The SRD offers a class its equipment with some gold (A) or gold alone (B):
+    /// the budget is the starting gold (B), and as long as the cart has the class's whole equipment (A) at least that
+    /// equipment's price with the gold that comes with it (`ClassDef::equipment_gold`: a wizard's is worth more than its 55 GP).
     pub(super) fn creator_purse(&self, c: &Creator) -> (u32, u32) {
-        let gold = self.creator_class(c).map_or(0, |cl| cl.starting_gold_cp()).max(self.creator_kit(c).1);
+        let mut gold = self.creator_class(c).map_or(0, |cl| cl.starting_gold_cp());
+        let (kit, value) = self.creator_kit(c);
+        if kit.iter().all(|(id, n)| c.cart.get(id).is_some_and(|k| k >= n)) {
+            gold = gold.max(value + self.creator_class(c).map_or(0, |cl| cl.equipment_gold * 100));
+        }
         let prices: BTreeMap<String, u32> = self.creator_store_all(c).into_iter().collect();
         let spent = c.cart.iter().map(|(id, n)| prices.get(id).copied().unwrap_or(0) * n).sum();
         (gold, spent)
     }
 
-    /// Why the page can't be left forward yet (the spells not all picked, no god for a class
-    /// that must have one).
+    /// Why the page can't be left forward yet (no god for a class that must have one, a cart dearer than the gold). Picks
+    /// not made and points not spent are no reason: they are said once ([`Game::creator_left`]).
     pub(super) fn creator_page_missing(&self, c: &Creator) -> Option<String> {
         // A member needs a name of its own: scripts and the party's windows know it by it.
         if c.for_member && c.page == Page::Who {
@@ -357,16 +517,10 @@ impl Game {
             let must = self.creator_class(c).is_some_and(|cl| self.must_have_god(&cl.id));
             return (must && self.creator_god(c).is_none()).then(|| crate::lang::tr_ui("Your class needs a god: choose one.").into_owned());
         }
-        if c.page != Page::Spells {
-            return None;
-        }
-        let (nc, ns, _, _) = self.creator_spell_choices(c);
-        let (pc, ps) = self.creator_spell_counts(c);
-        if pc < nc {
-            return Some(crate::lang::tr_ui("Choose {} more cantrips.").replacen("{}", &(nc - pc).to_string(), 1));
-        }
-        if ps < ns {
-            return Some(crate::lang::tr_ui("Choose {} more spells.").replacen("{}", &(ns - ps).to_string(), 1));
+        if c.page == Page::Store {
+            // (A part of the wizard's equipment put back: the rest may cost more than the gold alone.)
+            let (gold, spent) = self.creator_purse(c);
+            return (spent > gold).then(|| crate::lang::tr_ui("{} too much: put something back.").replacen("{}", &Self::format_cp(spent - gold), 1));
         }
         None
     }

@@ -46,6 +46,17 @@ pub(super) struct HeroChoices {
     pub feats: Vec<crate::feats::TakenFeat>,
 }
 
+/// Takes out of a background's starting equipment (`second`) what the class's gives too, one each: a wizard and sage needs no
+/// second robe, staff or book. Only gear: food, packs, ammunition and coins are used up, and a thing either set gives several
+/// of (daggers to throw) is meant by number. `bought`: what the creator's store sold instead of the class's equipment; only what
+/// is of that equipment counts (a second thing bought on purpose stays).
+pub(super) fn give_once(db: &crate::defs::Database, class: &crate::classes::ClassDef, bought: Option<&[(String, u32)]>, second: &mut Vec<crate::inventory::ItemStack>) {
+    let ammo = crate::item_category::ammo_of(db);
+    let one = |item: &str| class.equipment.iter().filter(|s| s.item == item).map(|s| s.count).sum::<u32>() == 1 && bought.is_none_or(|b| b.iter().any(|(i, n)| i == item && *n == 1));
+    let used_up = |item: &str| db.item(item).is_none_or(|d| d.consumable || d.coin_cp > 0 || ammo.contains(item));
+    second.retain(|s| !(s.count == 1 && one(&s.item) && !used_up(&s.item)));
+}
+
 impl Game {
     /// The player's race, merged with its parent race (cached until the race changes).
     pub(super) fn player_race(&self) -> Option<Rc<RaceDef>> {
@@ -71,7 +82,10 @@ impl Game {
         self.world.person.race = c.race.clone();
         self.world.person.race_parent = self.project.db.race(&c.race).map(|r| r.parent.clone()).unwrap_or_default();
         let race = self.player_race();
-        let background = self.project.db.background(&c.background).cloned();
+        let mut background = self.project.db.background(&c.background).cloned();
+        if let (Some(b), Some(cl)) = (&mut background, self.project.db.class(&c.class)) {
+            give_once(&self.project.db, cl, c.store.as_ref().map(|(bought, _)| &bought[..]), &mut b.equipment);
+        }
         let hero = crate::races::build_hero(race.as_deref(), &self.project.config.rules, c.base, &c.choices, background.as_ref(), Some(&self.project.config.creation));
         *self.world.base_abilities_mut() = hero.abilities;
         self.world.person.proficiencies = hero.proficiencies;
@@ -115,8 +129,10 @@ impl Game {
                 self.world.give_item(item, *n);
             }
             self.wear_starting_gear(gear.iter().map(|(i, _)| i.as_str()));
-            if let Some((_, gold)) = &c.store {
-                self.give_cp(*gold);
+            // (Without a store: the gold that comes with the class's equipment.)
+            let gold = c.store.as_ref().map_or_else(|| self.project.db.class(&c.class).map_or(0, |cl| cl.equipment_gold * 100), |(_, gold)| *gold);
+            if gold > 0 {
+                self.give_cp(gold);
             }
             // Level 1's choices made in the creator: no level-up window for them.
             if !c.level_picks.is_empty() {

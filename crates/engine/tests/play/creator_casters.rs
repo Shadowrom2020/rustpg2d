@@ -195,7 +195,7 @@ fn an_elf_wizard_bought_by_points_is_what_the_pages_showed() {
         presses(g, "down", row + 2);
     };
     back_and_on(g, list.row("ray-of-frost"));
-    assert!(creator(g).contains(" spells Point buy ") && creator(g).contains("msg:Choose 1 more cantrips."), "{}", creator(g));
+    assert!(creator(g).contains(" spells Point buy ") && creator(g).contains("msg:Still to choose: Cantrips: 1, Spells: 6. Go on again to leave it so."), "{}", creator(g));
     tick(g, "true-strike");
     tick(g, "chill-touch");
     assert!(creator(g).contains("msg:You know 3 cantrips: drop one first."), "{}", creator(g));
@@ -204,7 +204,7 @@ fn an_elf_wizard_bought_by_points_is_what_the_pages_showed() {
         tick(g, id);
     }
     back_and_on(g, list.row("detect-magic"));
-    assert!(creator(g).contains("msg:Choose 1 more spells."), "{}", creator(g));
+    assert!(creator(g).contains("msg:Still to choose: Spells: 1. Go on again to leave it so."), "{}", creator(g));
     tick(g, "find-familiar");
     tick(g, "jump");
     assert!(creator(g).contains("msg:You know 6 spells: drop one first."), "{}", creator(g));
@@ -221,18 +221,22 @@ fn an_elf_wizard_bought_by_points_is_what_the_pages_showed() {
     on_to(g, "beliefs");
     turn_to(g, "align:chaotic-good");
     on_to(g, "store");
-    // The cart begins with the class's things, for all its money: nothing more, until something is given back.
+    // The cart begins with the class's things and the 5 GP that come with them (SRD 5.2.1); a part given back, the choice is
+    // the 55 GP alone, which the rest is too dear for.
     let cart = |g: &Game| (listed(g, "cart").join(","), after(&creator(g), "gold:"));
-    assert_eq!(cart(g), ("dagger:2 quarterstaff:1 robes:1 scholars-pack:1 spellbook:1".into(), "0/9520".into()));
-    press(g, "right");
-    assert!(creator(g).contains("msg:Not enough money.") && cart(g).1 == "0/9520", "{}", creator(g));
+    assert_eq!(cart(g), ("dagger:2 quarterstaff:1 robes:1 scholars-pack:1 spellbook:1".into(), "500/10020".into()));
     let (dagger, torch) = (list.goods("dagger"), list.goods("torch"));
     presses(g, "down", dagger);
     press(g, "left");
-    assert_eq!(cart(g), ("dagger:1 quarterstaff:1 robes:1 scholars-pack:1 spellbook:1".into(), "200/9520".into()), "2 GP back");
+    assert_eq!(cart(g), ("dagger:1 quarterstaff:1 robes:1 scholars-pack:1 spellbook:1".into(), "0/5500".into()), "the gold alone");
+    // (Start: two rows up from the first.)
+    back_and_on(g, dagger);
+    assert!(creator(g).contains(" store ") && creator(g).contains("too much: put something back."), "{}", creator(g));
+    press(g, "right");
+    assert_eq!(cart(g).1, "500/10020", "bought again");
     presses(g, if torch > dagger { "down" } else { "up" }, torch.abs_diff(dagger));
     press(g, "right");
-    assert_eq!(cart(g), ("dagger:1 quarterstaff:1 robes:1 scholars-pack:1 spellbook:1 torch:1".into(), "199/9520".into()), "a copper piece's torch");
+    assert_eq!(cart(g), ("dagger:2 quarterstaff:1 robes:1 scholars-pack:1 spellbook:1 torch:1".into(), "499/10020".into()), "a copper piece's torch");
     presses(g, "up", torch);
     into_the_game(g);
 
@@ -256,9 +260,9 @@ fn an_elf_wizard_bought_by_points_is_what_the_pages_showed() {
     let book = book.split(" spellbook=player[").nth(1).and_then(|b| b.split(']').next()).expect("spellbook=").split(',').map(str::to_string).collect::<Vec<_>>();
     assert!(["acid-splash", "fire-bolt", "magic-missile"].iter().all(|s| book.iter().any(|b| b == s)), "the feat's: {book:?}");
     assert_eq!(field(g, "resources"), "player:arcane-recovery:1/1,player:magic-initiate:magic-missile:1/1");
-    assert_eq!(field(g, "money"), (5000 + 199).to_string(), "the background's 50 GP and what the store left");
+    assert_eq!(field(g, "money"), (5000 + 499).to_string(), "the background's 50 GP and what the store left of the 5 GP");
     let has = |i: &str| g.world.item_count(i);
-    assert_eq!((has("dagger"), has("spellbook"), has("torch"), has("scholars-pack")), (1, 1, 1, 1));
+    assert_eq!((has("dagger"), has("spellbook"), has("torch"), has("scholars-pack")), (2, 1, 1, 1));
 }
 
 #[test]
@@ -332,14 +336,22 @@ fn a_human_cleric_rolled_needs_a_god() {
     picked.dedup();
     assert_eq!(picked.len(), 3, "never one twice: {three}");
 
-    // The cleric's cantrips; its spells are prepared from its whole list, none learned here.
+    // The cleric's cantrips; its spells are prepared from its whole list, none learned here. What the acolyte's feat gave
+    // already can't be learned again.
+    let of_feat = listed(g, "feats").join(",");
     on_to(g, "spells");
-    for _ in 0..3 {
+    let (had, free): (Vec<String>, Vec<String>) = list.cantrips.iter().cloned().partition(|s| of_feat.contains(&format!("spell:{s}")));
+    assert_eq!(had.len(), 2, "Magic Initiate's: {of_feat}");
+    let rows = list.row(&free[2]) + 1;
+    for cantrip in &list.cantrips[..rows] {
         press(g, "right");
+        if had.contains(cantrip) {
+            assert!(creator(g).contains("already") && creator(g).contains("(Magic Initiate)"), "{cantrip}: {}", creator(g));
+        }
         press(g, "down");
     }
-    assert_eq!(listed(g, "spells"), list.cantrips[..3]);
-    presses(g, "up", 5);
+    assert_eq!(listed(g, "spells"), free[..3]);
+    presses(g, "up", rows + 2);
 
     // A cleric worships someone: without a god the page stays.
     on_to(g, "beliefs");
@@ -369,7 +381,7 @@ fn a_human_cleric_rolled_needs_a_god() {
     assert_eq!((field(g, "class"), field(g, "feats")), ("cleric:1".into(), "magic-initiate,skilled".into()));
     assert!(field(g, "god").starts_with(&format!("{god}:")), "{}", field(g, "god"));
     assert!(field(g, "sheet").contains("human-size=Small") && field(g, "sheet").contains("|ac:"), "{}", field(g, "sheet"));
-    let mut own = list.cantrips[..3].to_vec();
+    let mut own = free[..3].to_vec();
     own.sort();
     assert_eq!(g.world.hero.spells.iter().cloned().collect::<Vec<_>>(), own);
     assert_eq!(field(g, "armor"), "medium-armor+shield");

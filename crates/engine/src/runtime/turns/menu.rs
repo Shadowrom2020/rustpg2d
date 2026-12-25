@@ -483,6 +483,16 @@ impl Game {
         (panel, rows)
     }
 
+    /// Where row `k` of the open choice window is on the screen (its middle; for tests). None when no window is
+    /// open or the row is scrolled out of it.
+    pub fn fight_menu_row_pos(&self, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
+        let menu = self.fight.as_ref()?.menu.as_ref()?;
+        let (_, rects) = self.fight_menu_layout(menu);
+        let first = menu.scroll.min(menu.rows.len().saturating_sub(rects.len()));
+        rects.get(k.checked_sub(first)?).map(|r| r.center())
+    }
+
     /// The window's title: the Reaction window's names the party member asked (0.44).
     fn fight_menu_title(&self, kind: MenuKind) -> String {
         match kind {

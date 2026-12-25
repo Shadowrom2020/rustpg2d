@@ -85,7 +85,8 @@ fn start_with(name: &str, (width, height): (u32, u32), step: f32, load: &str) ->
         let _ = std::fs::remove_dir_all(&settings);
         let began = std::time::Instant::now();
         let out = std::process::Command::new(std::env::current_exe().expect("this test binary"))
-            .args([name, "--exact", "--nocapture", "--test-threads", "1"])
+            // (An ignored test asked for with `-- --ignored` is ignored in its own process otherwise.)
+            .args([name, "--exact", "--include-ignored", "--nocapture", "--test-threads", "1"])
             .env(OWN_PROCESS, name)
             .env("RUSTPG_MUTE", "1")
             // (A save written here with a field nothing reads is a mistake of the test's: refused.)

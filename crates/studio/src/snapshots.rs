@@ -48,11 +48,11 @@ const PICTURE: Tolerance = Tolerance { channel: 24, percent: 0.5 };
 
 /// The graphics device of a test: made as the engine makes one (`gfx::gpu::headless_parts`), given
 /// to `gfx` on this thread and to each harness's egui renderer.
-struct Graphics(wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue);
+pub(crate) struct Graphics(wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue);
 
 impl Graphics {
     /// `None` (the test is skipped) without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
-    fn start() -> Option<Graphics> {
+    pub(crate) fn start() -> Option<Graphics> {
         match gfx::gpu::headless_parts() {
             Ok((instance, adapter, device, queue)) => {
                 eprintln!("[snapshots] drawn on {:?} ({:?})", adapter.get_info().name, adapter.get_info().backend);
@@ -76,12 +76,12 @@ impl Graphics {
 }
 
 /// What the harness draws: the window's shell with its renderer.
-struct Window {
-    shell: Shell,
+pub(crate) struct Window {
+    pub(crate) shell: Shell,
     rs: RenderState,
 }
 
-fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
+pub(crate) fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
     let rs = g.render_state();
     Harness::builder()
         .with_size(egui::vec2(SIZE.0, SIZE.1))
@@ -105,7 +105,7 @@ fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
 /// frame: what moves on a screen is where it is after that many). After each, what the window
 /// asked for beside its frames (the models of figures' pictures, `Thumbs::figure`) is waited for,
 /// in time and not in frames: the next frame takes it, however fast the machine.
-fn settle(h: &mut Harness<'static, Window>) {
+pub(crate) fn settle(h: &mut Harness<'static, Window>) {
     for _ in 0..8 {
         h.run_steps(1);
         let start = std::time::Instant::now();

@@ -310,6 +310,16 @@ impl Game {
         out
     }
 
+    /// Where a button of the fight's action bar is on the screen (its middle; for tests), by its id as
+    /// `turn action ID` has it (`attack`, `magic`, `offhand`, `end`…). None outside a fight.
+    pub fn fight_button_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
+        self.fight.as_ref()?;
+        let act = TurnAct::parse(id)?;
+        let k = TurnAct::BAR.iter().position(|a| *a == act)?;
+        self.bar_layout().get(k).map(|r| r.center())
+    }
+
     fn bar_text(&self, k: usize, a: TurnAct) -> String {
         // (Held by a grapple or a restraint with an escape DC: Grapple is Escape.)
         let escape = a == TurnAct::Grapple && self.fight.as_ref().is_some_and(|c| self.escape_dc(c.current().who).is_some());

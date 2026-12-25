@@ -1,0 +1,211 @@
+//! Fights left to the AI from the first turn to the last (`runtime/turns/ai.rs`, `ai_cast.rs`, `monster_actions.rs`): the
+//! hero and a companion against monsters of the test's own whose stat blocks have what the SRD's have: a breath that
+//! recharges, legendary actions, a spell list, a bite that knocks down, a regeneration only fire stops. Read from
+//! `monster_fx=`, `areas=`, the conditions and the fight's log.
+
+use rustpg_engine::classes::HeroClass;
+use rustpg_engine::defs::{Behavior, CharacterDef, EquipSlot};
+use rustpg_engine::entity::EntityKind;
+use rustpg_engine::inventory::ItemStack;
+use rustpg_engine::project::Project;
+use rustpg_engine::runtime::Game;
+use rustpg_engine::skills::{Area, Shape};
+use rustpg_engine::srd::statblock::{HitRider, Regeneration, StatAction, StatAttack, StatBlock, StatLegendary, StatSpell, StatSpellcasting};
+use rustpg_engine::srd::{Abilities, Ability, Condition, DamageType};
+
+use crate::common::{field, frames, Scratch};
+use crate::testroom::{self, list, put, run, FRIEND};
+
+/// A monster of the test's own: the guard's body, the stat block `s`.
+fn monster(p: &mut Project, id: &str, name: &str, s: StatBlock) {
+    let mut c: CharacterDef = p.db.character(testroom::FOE).expect("the room's foe").clone();
+    (c.id, c.name) = (id.into(), name.into());
+    c.behavior = Behavior::chase(20.0);
+    c.stats = Some(s);
+    p.db.characters.push(c);
+}
+
+fn bite(name: &str, dice: &str, on_hit: Vec<HitRider>) -> StatAttack {
+    StatAttack { name: name.into(), bonus: 8, dice: dice.into(), damage_type: Some(DamageType::Piercing), reach_ft: 5, on_hit, ..Default::default() }
+}
+
+/// What the fight showed, each value of a field once, in the order seen.
+#[derive(Default)]
+struct Seen {
+    fx: Vec<String>,
+    areas: Vec<String>,
+    effects: Vec<String>,
+    /// The fight's whole log (the game keeps only its last lines).
+    log: Vec<String>,
+}
+
+impl Seen {
+    /// What the fight shows now.
+    fn look(&mut self, game: &mut Game) {
+        for (v, s) in [(&mut self.fx, field(game, "monster_fx")), (&mut self.areas, field(game, "areas")), (&mut self.effects, list(game, "effects").join(" "))] {
+            if v.last() != Some(&s) {
+                v.push(s);
+            }
+        }
+        if field(game, "combat") != "off" {
+            let now: Vec<String> = game.turn_command("log 1000").split(" | ").map(Into::into).collect();
+            let known = (0..=now.len().min(self.log.len())).rev().find(|k| self.log.ends_with(&now[..*k])).unwrap_or(0);
+            self.log.extend_from_slice(&now[known..]);
+        }
+    }
+
+    /// How many lines of the log hold `what`.
+    fn said(&self, what: &str) -> usize {
+        self.log.iter().filter(|l| l.contains(what)).count()
+    }
+}
+
+/// The fight goes on by itself until `done` (at most `n` frames).
+fn watch(game: &mut Game, seen: &mut Seen, n: usize, done: impl Fn(&Game, &Seen) -> bool) {
+    for _ in 0..n {
+        frames(game, 1);
+        seen.look(game);
+        if done(game, seen) {
+            return;
+        }
+    }
+    panic!("the fight never came to that: {:#?}", seen.log);
+}
+
+fn over(game: &Game, _: &Seen) -> bool {
+    field(game, "combat") == "off"
+}
+
+#[test]
+fn a_breath_recharges_and_a_witch_casts_while_the_ai_fights_for_everyone() {
+    if !crate::common::start("fight_by_ai::a_breath_recharges_and_a_witch_casts_while_the_ai_fights_for_everyone", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("fight_by_ai");
+    let mut game = testroom::open(
+        &tmp,
+        "lair",
+        20,
+        (4, 6),
+        |m| {
+            put(m, EntityKind::Character, FRIEND, "Anna", 5, 6);
+            put(m, EntityKind::Character, "t_drake", "Drake", 9, 6);
+            put(m, EntityKind::Character, "t_witch", "Witch", 13, 4);
+        },
+        |p| {
+            let breath = StatAction { name: "Fire Breath".into(), area: Some(Area { shape: Shape::Cone, feet: 30 }), save: Ability::Dex, dc: 13, dice: "4d6".into(), damage_type: Some(DamageType::Fire), half: true, recharge: 4, ..Default::default() };
+            let prone = HitRider { save: Some(Ability::Str), dc: 30, condition: Some(Condition::Prone), ..Default::default() };
+            monster(
+                p,
+                "t_drake",
+                "Drake",
+                StatBlock {
+                    abilities: Abilities([18, 10, 16, 6, 10, 8]),
+                    ac: 12,
+                    hp: 90,
+                    attacks: vec![bite("Bite", "1d10+4", vec![prone])],
+                    actions: vec![breath],
+                    legendary: vec![StatLegendary { name: "Snap".into(), attack: "Bite".into(), cost: 1, ..Default::default() }],
+                    legendary_points: 2,
+                    legendary_resistance: 1,
+                    ..Default::default()
+                },
+            );
+            let spell = |id: &str, level| StatSpell { spell: id.into(), level, ..Default::default() };
+            monster(
+                p,
+                "t_witch",
+                "Witch",
+                StatBlock {
+                    abilities: Abilities([8, 14, 12, 16, 12, 10]),
+                    ac: 12,
+                    hp: 40,
+                    attacks: vec![bite("Claw", "1d4", vec![])],
+                    spellcasting: Some(StatSpellcasting { level: 5, ability: Ability::Int, dc: 14, attack: 6, slots: vec![2, 1], spells: vec![spell("fire-bolt", 0), spell("magic-missile", 1), spell("moonbeam", 2)] }),
+                    ..Default::default()
+                },
+            );
+        },
+    );
+    let g = &mut game;
+    g.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    g.world.person.abilities = Abilities([18, 10, 14, 10, 10, 10]);
+    *g.world.hero.equipment.slot_mut(EquipSlot::Weapon) = Some(ItemStack::new("sword", 1));
+    testroom::hit_points(g, 2000, 2000);
+    run(g, r#"follow("Anna")"#, 5);
+    g.turn_command("fast on");
+    g.turn_command("start");
+    g.turn_command("ai player on");
+    g.turn_command("ai Anna on");
+    let mut seen = Seen::default();
+    watch(g, &mut seen, 6000, over);
+    // (The breath: used, charged again by its roll, used again; the legendary points: spent on others' turns, back on its own.)
+    let breaths = seen.said("Drake: Fire Breath");
+    let charged = seen.fx.iter().position(|f| f.contains("spent(Fire_Breath)")).is_some_and(|k| seen.fx[k..].iter().any(|f| f.starts_with("Drake:legendary")));
+    assert!(breaths >= 2 && charged, "{breaths} breaths: {:?}", seen.fx);
+    assert!(seen.log.iter().any(|l| l.contains(": DEX") && l.contains("failed")) && seen.log.iter().any(|l| l.contains(": DEX") && l.contains("saved")), "{:#?}", seen.log);
+    let points = |n: i32| seen.fx.iter().filter(|f| f.contains(&format!(":legendary{n}:"))).count();
+    assert!(points(2) >= 2 && points(1) >= 1 && points(0) >= 1, "{:?}", seen.fx);
+    assert!(seen.said("Drake: Snap (legendary action)") >= 3, "{:#?}", seen.log);
+    // (The witch's best first: her one lasting area on the two who stand together, and it runs out; then her bolts.)
+    assert_eq!(seen.areas[..2], ["-".to_string(), "moonbeam:5:66s@4,6".into()], "{:?}", seen.areas);
+    assert!(seen.areas.iter().skip(2).any(|a| a.starts_with("moonbeam:5:") && !a.contains("66s")) && seen.areas.last().is_some_and(|a| a == "-"), "{:?}", seen.areas);
+    assert_eq!(seen.said("Witch: Moonbeam"), 1, "one slot of the second level: {:#?}", seen.log);
+    assert_eq!(seen.said("Witch: Magic Missile"), 2, "two of the first: {:#?}", seen.log);
+    assert!(seen.said("Witch: Fire Bolt") > 0 || seen.said("Witch >") > 0, "{:#?}", seen.log);
+    // (The bite throws the hero down, who gets up on the next turn.)
+    assert!(seen.said("STR 20/30 failed, Prone") > 0 && seen.effects.iter().any(|e| e.contains("prone")) && seen.effects.iter().filter(|e| e.is_empty()).count() >= 2, "{:?}", seen.effects);
+    // (Won: the monsters are dead, both of the party stand and paid for it.)
+    assert_eq!((g.named_entity_tile("Drake"), g.named_entity_tile("Witch")), (None, None));
+    let hp = |f: String| f.trim_start_matches("Some(").trim_end_matches(')').parse::<i32>().unwrap_or(-1);
+    let hero = hp(field(g, "hp"));
+    assert!((1..2000).contains(&hero), "{hero}");
+    assert!(field(g, "companions").starts_with(r#"["Anna:4"#), "{}", field(g, "companions"));
+}
+
+#[test]
+fn a_regenerating_beast_gets_up_until_fire_stops_it() {
+    if !crate::common::start("fight_by_ai::a_regenerating_beast_gets_up_until_fire_stops_it", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("fight_regenerate");
+    let mut game = testroom::open(
+        &tmp,
+        "swamp",
+        20,
+        (4, 6),
+        |m| {
+            put(m, EntityKind::Character, "t_torch", "Torch", 14, 6);
+            put(m, EntityKind::Character, "t_troll", "Troll", 6, 6);
+        },
+        |p| {
+            let claw = StatBlock { abilities: Abilities([14, 8, 16, 6, 8, 6]), ac: 5, hp: 12, attacks: vec![bite("Claw", "1d4", vec![])], ..Default::default() };
+            monster(p, "t_troll", "Troll", StatBlock { regeneration: Some(Regeneration { hp: 10, stopped_by: vec![DamageType::Fire], revives: true }), ..claw.clone() });
+            // (The friend who carries the fire, held back until the sword has shown that it does not end this.)
+            let brand = StatAttack { damage_type: Some(DamageType::Fire), ..bite("Brand", "2d6+6", vec![]) };
+            let mut c = p.db.character(FRIEND).expect("the room's friend").clone();
+            (c.id, c.name) = ("t_torch".into(), "Torch".into());
+            c.stats = Some(StatBlock { hp: 500, attacks: vec![brand], ..claw });
+            p.db.characters.push(c);
+        },
+    );
+    let g = &mut game;
+    g.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    g.world.person.abilities = Abilities([18, 10, 14, 10, 10, 10]);
+    *g.world.hero.equipment.slot_mut(EquipSlot::Weapon) = Some(ItemStack::new("sword", 1));
+    testroom::hit_points(g, 500, 500);
+    run(g, r#"follow("Torch"); order("Torch", "passive")"#, 5);
+    g.turn_command("fast on");
+    g.turn_command("start");
+    g.turn_command("ai player on");
+    g.turn_command("ai Torch on");
+    let mut seen = Seen::default();
+    watch(g, &mut seen, 4000, |_, s| s.said("Troll regenerates and gets up") == 3);
+    assert!(seen.fx.iter().any(|f| f == "Troll:regen:down") && !seen.fx.iter().any(|f| f.contains("stopped")), "{:?}", seen.fx);
+    assert!(seen.said("Troll falls, still twitching") >= 3, "{:#?}", seen.log);
+    // (Told to fight: one blow of the brand and it lies for good.)
+    run(g, r#"order("Torch", "attack")"#, 2);
+    watch(g, &mut seen, 4000, over);
+    assert!(seen.fx.iter().any(|f| f == "Troll:regen:stopped" || f == "Troll:regen:down:stopped"), "{:?}", seen.fx);
+    assert_eq!(g.named_entity_tile("Troll"), None);
+}

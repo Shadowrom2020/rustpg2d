@@ -544,7 +544,7 @@ mod tests {
     fn steps_run_their_actions_and_completion_gives_the_rewards() {
         let d = designed();
         let texts = |acts: Vec<Action>| acts.iter().map(|a| match a { Action::Dialog { text, .. } => text.clone(), other => other.label().to_string() }).collect::<Vec<_>>();
-        let p = |stage, status| QuestProgress { stage, status, order: 0 };
+        let p = |stage, status| QuestProgress { stage, status, order: 0, died: String::new() };
         // Started: the first step's start actions.
         assert_eq!(texts(d.follow_up(None, &p(0, QuestStatus::Active))), ["start 0"]);
         // On to stage 1: the first step's done actions.

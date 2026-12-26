@@ -789,6 +789,11 @@ hold only *Only while raging* (Mindless Rage).
 target dies). It comes back with a long rest, or through a **Cure** part with *Gives back lowered maximum HP* (*Greater
 Restoration*); the buff **Max hp kept** keeps it from being lowered (*Aura of Life*).
 
+**Targets** with a count of 0 takes any number (*Mass Heal*); with an **area** it takes so many in it of the caster's choice: foes for a spell
+that harms, else friends (*Slow*: 6; *Weird*: 0). **Heal**'s *Divided among them* makes its dice one amount for all of them (*Mass Heal*). A **line**'s
+*Width* is 5 feet when 0. New buffs: **Save bonus** (a number on saves, all or one ability's), **One attack** (the Attack action
+gives one) and **Somatic fails** (a chance that a spell with gestures fails), all three *Slow*'s (since 0.45).
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a

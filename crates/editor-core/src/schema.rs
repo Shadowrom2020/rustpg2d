@@ -626,6 +626,7 @@ const LABELS: &[(&str, &str)] = &[
     ("SpellPart.Ends.shaken", "Another's action ends it"),
     ("SpellPart.Ends.by_caster", "Only from the caster's side"),
     ("SpellPart.Repeat.hurt", "Save again when hurt"),
+    ("SpellPart.Heal.divided", "Divided among them"),
     ("SpellPart.Repeat.no_turns", "Not at its turns"),
     ("SpellPart.Save.fought", "Advantage in a fight with the caster"),
     ("SpellPart.Repeat.of", "Saves that decide"),
@@ -1366,7 +1367,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // Distances of the SRD's rules, in feet.
     ("*.speed_ft", "ft", 0.0, f64::NAN), ("*.walk_ft", "ft", 0.0, f64::NAN), ("*.darkvision_ft", "ft", 0.0, f64::NAN),
     ("*.reach_ft", "ft", 0.0, f64::NAN), ("StatAction.pull_ft", "ft", 0.0, f64::NAN), ("*.range_ft", "ft", 0.0, f64::NAN), ("*.long_ft", "ft", 0.0, f64::NAN),
-    ("*.feet", "ft", 0.0, f64::NAN), ("*.height_ft", "ft", 0.0, f64::NAN), ("Lasting.rolls", "ft", 0.0, f64::NAN), ("*.fall_ft", "ft", 0.0, f64::NAN), ("*.moved_ft", "ft", 0.0, f64::NAN),
+    ("*.feet", "ft", 0.0, f64::NAN), ("Area.width", "ft", 0.0, 100.0), ("Buff.SomaticFails.percent", "%", 0.0, 100.0), ("*.height_ft", "ft", 0.0, f64::NAN), ("Lasting.rolls", "ft", 0.0, f64::NAN), ("*.fall_ft", "ft", 0.0, f64::NAN), ("*.moved_ft", "ft", 0.0, f64::NAN),
     ("Weapon.thrown_ft", "ft", 0.0, f64::NAN),
     ("Speeds.fly", "ft", 0.0, f64::NAN), ("Speeds.swim", "ft", 0.0, f64::NAN), ("Speeds.climb", "ft", 0.0, f64::NAN), ("Speeds.burrow", "ft", 0.0, f64::NAN),
     // Money and weight.

@@ -192,7 +192,7 @@ mod tests {
     fn spell(range: SpellRange, shape: Shape, feet: u32) -> SpellDef {
         let mut d = SpellDef::new("s", "S", "", Default::default());
         d.range = range;
-        d.area = Some(Area { shape, feet });
+        d.area = Some(Area { shape, feet, width: 0 });
         d
     }
 

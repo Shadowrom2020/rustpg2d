@@ -94,7 +94,8 @@ impl Game {
         // (Bless / Bane on saves: a die, counted like the aura.)
         // (A party member's magic items on saves: the hero's are in its training.)
         let items = if save && who != Who::HERO { self.bonus_of(who, crate::classes::BonusTo::Saves) } else { 0 };
-        let aura = if save { self.aura_bonus(who) + self.buff_roll(who, false) + items } else { 0 };
+        // (Slow: -2 on Dexterity's.)
+        let aura = if save { self.aura_bonus(who) + self.buff_roll(who, false) + conditions::save_bonus(self.who_conditions(who), what) + items } else { 0 };
         let mut rec = self.who_check_once(who, what, dc, save, aura, extra)?;
         // (A party member's Heroic Inspiration: its failed check or save is rolled again, 0.44; the hero's is in
         // `WorldState::check`.)

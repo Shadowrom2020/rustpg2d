@@ -60,11 +60,15 @@ pub(crate) fn uses(b: &StatBlock, lines: &[String]) -> Vec<String> {
 
 /// Plays the goblin's next turn; the lines it added to the log.
 pub(crate) fn its_turn(g: &mut Game) -> Vec<String> {
-    let before = log(g).split(" | ").count();
+    let lines = |g: &mut Game| log(g).split(" | ").map(str::to_string).collect::<Vec<_>>();
+    let before = lines(g);
     assert_eq!(g.turn_command("end"), "ok");
     frames(g, 2);
     my_turn(g);
-    log(g).split(" | ").skip(before).map(str::to_string).collect()
+    // (The log keeps its last 40 lines: the new ones follow the longest end of the old ones it begins with.)
+    let now = lines(g);
+    let kept = (0..=before.len().min(now.len())).rev().find(|n| before[before.len() - n..] == now[..*n]).unwrap_or(0);
+    now[kept..].to_vec()
 }
 
 #[test]

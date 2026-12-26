@@ -20,6 +20,7 @@ mod common;
 
 mod aim_escape;
 mod another_game;
+mod areas_and_counts;
 mod asked_only;
 mod attack_clips;
 mod bad_data;

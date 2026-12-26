@@ -48,6 +48,8 @@ fn room(tmp: &Scratch, class: &str, spells: &[&str]) -> Game {
         s.abilities = Abilities([1; 6]);
         s.ac = 1;
         s.hp = 300;
+        // (Hold Person takes Humanoids alone, and the SRD's goblins are Fey.)
+        s.creature_type = "humanoid".into();
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "spellroom" && !g.fading()), "the test room: {}", game.status());

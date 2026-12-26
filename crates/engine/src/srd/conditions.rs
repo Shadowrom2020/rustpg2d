@@ -686,6 +686,18 @@ pub enum Buff {
     NoReactions,
     /// On each of its turns it takes either an action or a bonus action, not both (a copper dragon's Slowing Breath).
     OneAction,
+    /// `bonus` on its saving throws, below 0 a penalty; with `ability` only on those made with that ability (Slow: -2 on
+    /// Dexterity).
+    SaveBonus {
+        bonus: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ability: Option<crate::srd::Ability>,
+    },
+    /// The Attack action gives it one attack only, whatever Extra Attack it has (Slow). A monster's Multiattack is an action of
+    /// its own and stays.
+    OneAttack,
+    /// So many of a hundred of its spells with a Somatic component come to nothing: the action and the slot are gone (Slow: 25).
+    SomaticFails { percent: u32 },
 }
 
 /// What a curse does to whoever bears it, besides what events and scripts make of it (a mummy's Rotting Fist).
@@ -855,6 +867,9 @@ impl Buff {
             Buff::MaxHpKept => f("MAX"),
             Buff::NoReactions => f("-RE"),
             Buff::OneAction => f("ONE"),
+            Buff::SaveBonus { bonus, .. } => f(if *bonus < 0 { "-SAV" } else { "SAV" }),
+            Buff::OneAttack => f("ONE"),
+            Buff::SomaticFails { .. } => f("-SP"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -900,6 +915,12 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
     }
     let spent = buffs(list).any(|b| matches!(b, Buff::CheckDie { .. })) && !save;
     (adv, dice, spent)
+}
+
+/// The fixed bonus the boons and banes in `list` give a saving throw `what` (`dex`, `save:dex`): Slow's -2.
+pub fn save_bonus(list: &[ActiveCondition], what: &str) -> i32 {
+    let what = what.trim_start_matches("save:");
+    buffs(list).map(|b| if let Buff::SaveBonus { bonus, ability } = b { if ability.is_none_or(|a| a.id().eq_ignore_ascii_case(what)) { *bonus } else { 0 } } else { 0 }).sum()
 }
 
 /// Whether the banes in `list` give disadvantage on an ability check (`save` = false) or a saving throw made with `ability`

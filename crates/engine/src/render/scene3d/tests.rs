@@ -654,6 +654,34 @@ fn a_card_seen_edge_on_leaves_no_line() {
     });
 }
 
+/// A building changed in the editor is drawn as it is now on a map that showed it before: the scene keeps no mesh and no
+/// shape of the old one (the agent server's pictures showed it until the server was started again).
+#[test]
+fn a_building_built_again_is_drawn_anew() {
+    on_gpu(|_| {
+        use crate::defs::{BuildingShape, Database, PropDef};
+        let house = |height: f32| PropDef { building: Some(BuildingShape { height, ..Default::default() }), hitbox: [96.0, 64.0], ..PropDef::fresh("house") };
+        let (low, high) = (house(40.0), house(120.0));
+        let mut db = Database::default();
+        db.props.push(low.clone());
+        db.reindex();
+        let mut assets = super::super::Assets::empty(32.0);
+        assets.rebuild_building(&low, &db);
+        let id = crate::building::model_id("house");
+        let tall = |a: &super::super::Assets| {
+            prepare_models(&a.models, a.generation, std::slice::from_ref(&id));
+            drawn_rect(&a.models, a.generation, &id, Vec2::ZERO, 0.0, false, Vec2::ZERO).expect("the house has a mesh").h
+        };
+        let was = tall(&assets);
+        assert!(models_unprepared(assets.generation, std::slice::from_ref(&id)).is_empty());
+        db.props[0] = high.clone();
+        assets.rebuild_building(&high, &db);
+        assert_eq!(models_unprepared(assets.generation, std::slice::from_ref(&id)), std::slice::from_ref(&id), "its mesh is to be made again");
+        let now = tall(&assets);
+        assert!(now > was + 30.0, "{was} -> {now}");
+    });
+}
+
 /// A prop in the wind ([`prop_in_wind`]) sways with the frame's clock: its top moves to and fro,
 /// its foot stays; a still prop, and one inside a building, don't move.
 #[test]

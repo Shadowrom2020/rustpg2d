@@ -89,7 +89,13 @@ impl Game {
             }
             ring.into_iter().filter(|t| self.who_at(*t).is_none() && !self.tile_solid(t.0, t.1)).collect()
         } else if effect.wall {
-            self.wall_tiles(caster, at, (effect.feet / 5).max(2) as i32)
+            let len = (effect.feet / 5).max(2) as i32;
+            if effect.passable && !effect.later {
+                // (Blades, fire, thorns: also where somebody stands.)
+                self.wall_line(caster, at, len).into_iter().filter(|t| !self.tile_solid(t.0, t.1)).collect()
+            } else {
+                self.wall_tiles(caster, at, len)
+            }
         } else if d.area.is_some() && !effect.follows {
             self.area_tiles(caster, d, at)
         } else {
@@ -349,7 +355,7 @@ impl Game {
     }
 
     /// Tiles within `r` of `c` (the grid's distance).
-    fn circle_tiles(&self, c: TilePos, r: i32) -> Vec<TilePos> {
+    pub(in crate::runtime) fn circle_tiles(&self, c: TilePos, r: i32) -> Vec<TilePos> {
         let mut out = Vec::new();
         for dy in -r..=r {
             for dx in -r..=r {
@@ -604,7 +610,7 @@ impl Game {
             }
             let col = if e.dark {
                 Color::new(0.0, 0.0, 0.02, 0.85)
-            } else if e.wall {
+            } else if e.wall && !e.passable {
                 Color::new(0.45, 0.43, 0.4, 0.95)
             } else if e.obscures {
                 Color::new(0.78, 0.8, 0.82, 0.6)

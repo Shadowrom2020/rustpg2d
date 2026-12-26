@@ -253,7 +253,13 @@ pub(super) struct Combat {
     /// The spell of a minute or more the hero opened the fight with from the action bar (Tsunami): cast on the
     /// hero's first turn, before the foes act, as the casting began before they noticed. Gone after that turn.
     pub long_cast: Option<String>,
+    /// The tiles a creature's save action (a breath) or a spell of the AI's has just covered, drawn for the seconds left: what
+    /// a line or a cone caught is seen.
+    pub covered: (Vec<TilePos>, f32),
 }
+
+/// How long the tiles of a breath stay marked (seconds).
+const COVERED: f32 = 1.4;
 
 /// What a fight log keeps.
 const LOG_LEN: usize = 40;
@@ -598,6 +604,9 @@ impl Game {
     pub(super) fn update_turns(&mut self, dt: f32, key_consumed: bool) {
         if self.fight.is_none() {
             return;
+        }
+        if let Some(c) = self.fight.as_mut().filter(|c| c.covered.1 > 0.0) {
+            c.covered.1 -= dt;
         }
         // A reaction asked: the fight waits for the hero's answer (its window takes the input).
         if self.fight.as_ref().is_some_and(|c| c.pending_react.is_some()) {

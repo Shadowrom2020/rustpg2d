@@ -165,9 +165,12 @@ pub enum Shape {
     Cube,
     /// From the caster toward the point: as long as the size, as wide at its end.
     Cone,
-    /// From the caster toward the point, 5 ft wide.
+    /// From the caster toward the point, 5 ft wide unless the area says another width.
     Line,
 }
+
+/// The target count of a spell for any number of creatures ([`SpellDef::target_count`]).
+pub const ANY_NUMBER: u32 = 9999;
 
 /// A spell's area: its shape and size in feet (a sphere's radius, a cube's side, a cone's or
 /// line's length).
@@ -176,6 +179,9 @@ pub enum Shape {
 pub struct Area {
     pub shape: Shape,
     pub feet: u32,
+    /// How wide a line is, in feet (an ancient black dragon's breath: 10); 0 = 5 ft, as most are. Nothing to the other shapes.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub width: u32,
 }
 
 impl Area {
@@ -205,7 +211,7 @@ impl Area {
             Shape::Cone | Shape::Line => {
                 let (dx, dy) = (point.0 - origin.0, point.1 - origin.1);
                 let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
-                let tiles = if self.shape == Shape::Cone { cone_tiles(n, dx, dy) } else { line_tiles(n, dx, dy) };
+                let tiles = if self.shape == Shape::Cone { cone_tiles(n, dx, dy) } else { line_tiles(n, (self.width / 5).max(1) as i32, dx, dy) };
                 out.extend(tiles.into_iter().map(|(x, y)| (origin.0 + x, origin.1 + y)));
             }
         }
@@ -220,8 +226,9 @@ impl Area {
             Shape::Cone => "cone",
             Shape::Line => "line",
         };
-        // (In the player's units and language: `6 m Radius`.)
-        format!("{} {}", crate::lang::feet(self.feet as f32), crate::lang::tr_ui(shape))
+        // (In the player's units and language: `6 m Radius`, `27 m x 3 m Linie`.)
+        let wide = if self.shape == Shape::Line && self.width > 5 { format!(" x {}", crate::lang::feet(self.width as f32)) } else { String::new() };
+        format!("{}{wide} {}", crate::lang::feet(self.feet as f32), crate::lang::tr_ui(shape))
     }
 }
 
@@ -295,19 +302,22 @@ fn covered_part(polygon: &[(f64, f64)], x: f64, y: f64) -> f64 {
     twice.abs() / 2.0
 }
 
-/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): one tile wide and `n`
+/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): `wide` tiles wide and `n`
 /// tiles in every direction (the maintainer's choice, 2026-11-30: a 15 ft line is 3 tiles
 /// straight ahead and 3 along a diagonal, each touching the one before at a side or a corner).
-fn line_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
+/// Each step's tiles lie side by side across the aim; of an even width the odd one is to the south (or
+/// the east, of a line that runs up or down).
+fn line_tiles(n: i32, wide: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
     // One tile wide and as many tiles as straight ahead (a diagonal step is a tile, as the grid
     // counts distance): a tile a step along the longer side of the aim, the other side following
     // it (a half rounds away from the caster's row, so mirrored aims give mirrored lines).
     let (ax, ay) = (dx.abs(), dy.abs());
     let long = ax.max(ay) as f64;
     (1..=n)
-        .map(|i| {
+        .flat_map(|i| {
             let along = |d: i32| (i as f64 * d as f64 / long).abs().round() as i32 * d.signum();
-            (along(dx), along(dy))
+            let (x, y) = (along(dx), along(dy));
+            (0..wide).map(move |k| k - (wide - 1) / 2).map(move |k| if ax >= ay { (x, y + k) } else { (x + k, y) })
         })
         .collect()
 }
@@ -336,7 +346,13 @@ pub enum SpellPart {
         damage_type: Option<crate::srd::DamageType>,
     },
     /// Healing by slot level (`1d8 + MOD`).
-    Heal { by_level: Vec<(u32, String)> },
+    Heal {
+        by_level: Vec<(u32, String)>,
+        /// It is one amount for all the targets together, divided among them: each as much as it lacks, the one who lacks the
+        /// most first, until it is used up (Mass Heal's 700). Off: each target regains it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        divided: bool,
+    },
     /// Temporary hit points by slot level.
     TempHp { by_level: Vec<(u32, String)> },
     /// A condition for the spell's duration (with concentration: until it ends); `on_fail`:
@@ -355,7 +371,9 @@ pub enum SpellPart {
         until: crate::srd::conditions::LastsUntil,
     },
     /// How many creatures it affects (`count` + `per_slot` for each slot level above the
-    /// spell's: Bless 3 + 1); for an attack without a save, separate hits (Magic Missile's darts).
+    /// spell's: Bless 3 + 1); 0 = any number (Mass Heal). For an attack without a save, separate hits (Magic Missile's
+    /// darts). With an area: so many of those in it, of the caster's choice (Slow's six): foes for a spell that harms, its
+    /// own side for any other; without this part an area takes everyone in it.
     Targets { count: u32, #[serde(default)] per_slot: u32 },
     /// A boon or bane for the duration (Bless, Bane, Shield of Faith, Mage Armor, Longstrider).
     Buff {
@@ -862,19 +880,56 @@ impl SpellDef {
     /// cube of one in front of it, cones and lines from it toward the point; without an area the
     /// point alone. (The fights and the editor's preview of a spell both ask this.)
     pub fn area_tiles(&self, origin: (i32, i32), point: (i32, i32)) -> Vec<(i32, i32)> {
+        self.area_tiles_from(origin, 1, point)
+    }
+
+    /// [`Self::area_tiles`] of a caster whose space is `size` tiles across, `anchor` its top-left tile (a dragon's three or
+    /// four): what starts at the caster starts at the edge of its space, on the side of the point, and an area around it
+    /// extends from its whole space (SRD 5.2.1, *Emanation*: "extends in straight lines from a creature … in all
+    /// directions"); none of it is in the space itself but for one tile's sphere, whose middle that is.
+    pub fn area_tiles_from(&self, anchor: (i32, i32), size: i32, point: (i32, i32)) -> Vec<(i32, i32)> {
         let Some(area) = self.area else { return vec![point] };
+        if self.range != SpellRange::Caster {
+            return area.tiles(anchor, point);
+        }
         let n = (area.feet / 5).max(1) as i32;
-        let point = match (self.range, area.shape) {
-            (SpellRange::Caster, Shape::Sphere | Shape::Cylinder) => origin,
-            (SpellRange::Caster, Shape::Cube) => {
-                // (A cube from the caster: its near side next to it, toward the point.)
-                let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
-                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
-                (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
-            }
-            _ => point,
+        let last = (anchor.0 + size - 1, anchor.1 + size - 1);
+        let inside = |t: (i32, i32)| t.0 >= anchor.0 && t.1 >= anchor.1 && t.0 <= last.0 && t.1 <= last.1;
+        if matches!(area.shape, Shape::Sphere | Shape::Cylinder) {
+            let gap = |v: i32, lo: i32, hi: i32| (lo - v).max(v - hi).max(0);
+            let row = |y: i32| (anchor.0 - n..=last.0 + n).map(move |x| (x, y));
+            return (anchor.1 - n..=last.1 + n)
+                .flat_map(row)
+                .filter(|t| {
+                    let (dx, dy) = (gap(t.0, anchor.0, last.0), gap(t.1, anchor.1, last.1));
+                    dx * dx + dy * dy <= n * n + n / 2 && (size == 1 || !inside(*t))
+                })
+                .collect();
+        }
+        // (The tile of its space nearest the point.)
+        // (Somebody standing in its space, a small one between a giant's feet: caught too when aimed at.)
+        let between = (size > 1 && inside(point)).then_some(point);
+        let origin = (point.0.clamp(anchor.0, last.0), point.1.clamp(anchor.1, last.1));
+        // (Aimed into its own space: outwards from the middle there, from the middle itself to the east.)
+        let out = ((2 * point.0 - anchor.0 - last.0).signum(), (2 * point.1 - anchor.1 - last.1).signum());
+        let point = if !inside(point) {
+            point
+        } else if out == (0, 0) {
+            (point.0 + 1, point.1)
+        } else {
+            (point.0 + out.0, point.1 + out.1)
         };
-        area.tiles(origin, point)
+        let point = if area.shape == Shape::Cube {
+            // (A cube from the caster: its near side next to it, toward the point.)
+            let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
+            (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
+        } else {
+            point
+        };
+        let mut tiles = area.tiles(origin, point);
+        tiles.retain(|t| size == 1 || !inside(*t));
+        tiles.extend(between);
+        tiles
     }
 
     pub fn new(id: &str, name: &str, description: &str, icon: &str) -> Self {
@@ -951,10 +1006,24 @@ impl SpellDef {
         matches!(self.range, SpellRange::Caster | SpellRange::Sight) && self.parts.iter().any(|p| matches!(p, SpellPart::Travel { mark: false, .. }))
     }
 
-    /// Whether it may be aimed at an empty tile (a summons, a teleport, Dispel Magic on an area, a wall or a cage).
+    /// Whether it may be aimed at an empty tile: a summons, a teleport, Dispel Magic on an area, whatever stays where it is
+    /// cast (a web, a fog, a wall, a cage), a light at a distance.
     pub fn aims_at_tile(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. }))
-            || self.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.wall || effect.cage || effect.rolls > 0))
+        self.parts.iter().any(|p| {
+            matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. } | SpellPart::Lasting { .. })
+                || (matches!(p, SpellPart::Light { .. }) && !matches!(self.range, SpellRange::Caster | SpellRange::Touch))
+        })
+    }
+
+    /// A wall whose parts act on those in its line when it appears (Tsunami, Blade Barrier): its length in feet.
+    pub fn wall_acts(&self) -> Option<u32> {
+        let acts = self.area.is_none() && self.parts.iter().any(|p| matches!(p, SpellPart::Save { .. } | SpellPart::Damage { .. }));
+        self.parts.iter().find_map(|p| if let SpellPart::Lasting { effect } = p { (acts && effect.wall && !effect.later).then_some(effect.feet) } else { None })
+    }
+
+    /// Whether it has a somatic component (a slowed caster may fail its gestures).
+    pub fn somatic(&self) -> bool {
+        self.components.split(',').any(|c| c.trim() == "S")
     }
 
     /// Whether it is cast at foes (an attack, a save, damage).
@@ -1021,9 +1090,13 @@ impl SpellDef {
     }
 
     /// How many creatures (darts, rays) it takes cast at slot level `slot` (`SpellPart::Targets`: one more a slot level above its
-    /// own where it says so); None: it says nothing of it.
+    /// own where it says so), [`ANY_NUMBER`] where it takes as many as there are; None: it says nothing of it.
     pub fn target_count(&self, slot: u32) -> Option<u32> {
-        self.parts.iter().find_map(|p| if let SpellPart::Targets { count, per_slot } = p { Some(count + per_slot * slot.saturating_sub(self.level.max(1))) } else { None })
+        self.parts.iter().find_map(|p| match p {
+            SpellPart::Targets { count: 0, .. } => Some(ANY_NUMBER),
+            SpellPart::Targets { count, per_slot } => Some(count + per_slot * slot.saturating_sub(self.level.max(1))),
+            _ => None,
+        })
     }
 
     /// Whether it may be cast at a creature of type `kind` (`only_for`).
@@ -1162,17 +1235,17 @@ mod tests {
     fn areas_cover_their_tiles() {
         let caster = (0, 0);
         // A 20 ft sphere: 4 tiles around the point, round.
-        let sphere = Area { shape: Shape::Sphere, feet: 20 }.tiles(caster, (10, 10));
+        let sphere = Area { shape: Shape::Sphere, feet: 20, width: 0 }.tiles(caster, (10, 10));
         assert!(sphere.contains(&(10, 10)) && sphere.contains(&(14, 10)) && sphere.contains(&(10, 6)) && !sphere.contains(&(14, 14)) && !sphere.contains(&(15, 10)));
         // A 15 ft cube: 3 x 3 tiles on the point.
-        let cube = Area { shape: Shape::Cube, feet: 15 }.tiles(caster, (5, 5));
+        let cube = Area { shape: Shape::Cube, feet: 15, width: 0 }.tiles(caster, (5, 5));
         assert_eq!(cube.len(), 9);
         assert!(cube.contains(&(4, 4)) && cube.contains(&(6, 6)));
         // A 15 ft cone toward the east: 3 tiles long, widening, not behind the caster.
-        let cone = Area { shape: Shape::Cone, feet: 15 }.tiles(caster, (5, 0));
+        let cone = Area { shape: Shape::Cone, feet: 15, width: 0 }.tiles(caster, (5, 0));
         assert!(cone.contains(&(1, 0)) && cone.contains(&(3, 1)) && cone.contains(&(3, -1)) && !cone.contains(&(-1, 0)) && !cone.contains(&(4, 0)) && !cone.contains(&(1, 2)));
         // A 30 ft line toward the south: 6 tiles, one wide.
-        let line = Area { shape: Shape::Line, feet: 30 }.tiles(caster, (0, 3));
+        let line = Area { shape: Shape::Line, feet: 30, width: 0 }.tiles(caster, (0, 3));
         assert_eq!(line.len(), 6);
         assert!(line.iter().all(|t| t.0 == 0 && t.1 > 0));
     }
@@ -1195,11 +1268,50 @@ mod tests {
         seen.len() == set.len() + 1
     }
 
+    /// A line of 10 feet is two tiles wide all along, straight, turned and across a corner; one without a width is one.
+    #[test]
+    fn a_wide_line_is_two_tiles_wide() {
+        for (dx, dy) in EIGHT.into_iter().chain([(7, 3), (-2, 9)]) {
+            let tiles = |width: u32| Area { shape: Shape::Line, feet: 60, width }.tiles((0, 0), (dx, dy));
+            let (one, two) = (tiles(0), tiles(10));
+            assert_eq!((one.len(), tiles(5).len(), two.len()), (12, 12, 24), "{dx},{dy}");
+            let all: std::collections::HashSet<_> = two.iter().collect();
+            assert!(all.len() == 24 && one.iter().all(|t| all.contains(t)) && !all.contains(&(0, 0)), "{dx},{dy}: {two:?}");
+        }
+    }
+
+    /// What a big creature breathes starts at the edge of its space, on the side it breathes to, and holds none of the space;
+    /// what lies around it reaches as far from every side.
+    #[test]
+    fn a_big_casters_area_starts_at_the_edge_of_its_space() {
+        let spell = |shape: Shape, feet: u32| SpellDef { area: Some(Area { shape, feet, width: 0 }), range: SpellRange::Caster, ..SpellDef::fresh("breath") };
+        // (A dragon three tiles across, its space 10..=12.)
+        let inside = |t: &(i32, i32)| (10..=12).contains(&t.0) && (10..=12).contains(&t.1);
+        let line = spell(Shape::Line, 60);
+        assert_eq!(line.area_tiles_from((10, 10), 3, (0, 11)), (1..=12).map(|i| (10 - i, 11)).collect::<Vec<_>>());
+        assert_eq!(line.area_tiles_from((10, 10), 3, (20, 12)), (1..=12).map(|i| (12 + i, 12)).collect::<Vec<_>>());
+        for d in [&line, &spell(Shape::Cone, 60), &spell(Shape::Sphere, 10), &spell(Shape::Cube, 15)] {
+            for at in [(0, 0), (11, 0), (30, 13), (12, 25), (9, 11)] {
+                let tiles = d.area_tiles_from((10, 10), 3, at);
+                assert!(!tiles.is_empty() && !tiles.iter().any(inside), "{:?} at {at:?}: {tiles:?}", d.area);
+            }
+        }
+        let around = spell(Shape::Sphere, 10).area_tiles_from((10, 10), 3, (11, 11));
+        assert!([(8, 11), (14, 11), (11, 8), (11, 14)].iter().all(|t| around.contains(t)) && !around.contains(&(7, 11)) && !around.contains(&(15, 11)), "{around:?}");
+        // (Somebody who stands between its feet is caught when it is aimed at, and what lies beyond.)
+        let under = line.area_tiles_from((10, 10), 3, (10, 11));
+        assert!(under.contains(&(10, 11)) && under.contains(&(9, 11)), "{under:?}");
+        // (For a caster of one tile nothing changes.)
+        for d in [&line, &spell(Shape::Sphere, 10)] {
+            assert_eq!(d.area_tiles_from((3, 3), 1, (9, 5)), d.area_tiles((3, 3), (9, 5)));
+        }
+    }
+
     #[test]
     fn cones_are_solid_and_as_large_in_every_direction() {
         for feet in [15, 30, 60] {
             let n = (feet / 5) as i32;
-            let cone = Area { shape: Shape::Cone, feet };
+            let cone = Area { shape: Shape::Cone, feet, width: 0 };
             let straight = cone.tiles((0, 0), (1, 0));
             // Straight ahead: the tiles whose middle lies in the cone, as before 0.36.
             let by_middle: Vec<(i32, i32)> = (1..=n).flat_map(|x| (-n..=n).map(move |y| (x, y))).filter(|&(x, y)| y.abs() as f32 <= x as f32 * 0.5 + 0.5).collect();
@@ -1238,14 +1350,14 @@ mod tests {
             }
         }
         // Burning Hands along a diagonal: 11 or 12 tiles where the old shape gave 8.
-        assert!(Area { shape: Shape::Cone, feet: 15 }.tiles((4, 4), (5, 5)).len() >= 11);
+        assert!(Area { shape: Shape::Cone, feet: 15, width: 0 }.tiles((4, 4), (5, 5)).len() >= 11);
     }
 
     #[test]
     fn lines_have_no_gaps_in_any_direction() {
         for feet in [15, 30, 100] {
             let n = (feet / 5) as i32;
-            let line = Area { shape: Shape::Line, feet };
+            let line = Area { shape: Shape::Line, feet, width: 0 };
             assert_eq!(line.tiles((0, 0), (1, 0)), (1..=n).map(|x| (x, 0)).collect::<Vec<_>>());
             for aim in EIGHT.into_iter().chain([(2, 1), (3, 1), (-1, 3), (4, -3)]) {
                 let hit = line.tiles((0, 0), aim);
@@ -1263,7 +1375,7 @@ mod tests {
             }
         }
         // Along a diagonal: the diagonal's tiles alone.
-        assert_eq!(Area { shape: Shape::Line, feet: 15 }.tiles((0, 0), (1, 1)), vec![(1, 1), (2, 2), (3, 3)]);
+        assert_eq!(Area { shape: Shape::Line, feet: 15, width: 0 }.tiles((0, 0), (1, 1)), vec![(1, 1), (2, 2), (3, 3)]);
     }
 
     #[test]
@@ -1275,7 +1387,7 @@ mod tests {
         // A new spell round-trips through its file.
         let mut d = SpellDef::fresh("x");
         d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false, fought: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0, until: Default::default() }];
-        d.area = Some(Area { shape: Shape::Cone, feet: 30 });
+        d.area = Some(Area { shape: Shape::Cone, feet: 30, width: 0 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));
     }

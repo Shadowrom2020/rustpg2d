@@ -93,7 +93,7 @@ fn a_breath_recharges_and_a_witch_casts_while_the_ai_fights_for_everyone() {
             put(m, EntityKind::Character, "t_witch", "Witch", 13, 4);
         },
         |p| {
-            let breath = StatAction { name: "Fire Breath".into(), area: Some(Area { shape: Shape::Cone, feet: 30 }), save: Ability::Dex, dc: 13, dice: "4d6".into(), damage_type: Some(DamageType::Fire), half: true, recharge: 4, ..Default::default() };
+            let breath = StatAction { name: "Fire Breath".into(), area: Some(Area { shape: Shape::Cone, feet: 30, width: 0 }), save: Ability::Dex, dc: 13, dice: "4d6".into(), damage_type: Some(DamageType::Fire), half: true, recharge: 4, ..Default::default() };
             let prone = HitRider { save: Some(Ability::Str), dc: 30, condition: Some(Condition::Prone), ..Default::default() };
             monster(
                 p,

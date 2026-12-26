@@ -25,7 +25,7 @@ fn foes(p: &mut Project) {
     let base = p.db.character(FOE).unwrap().clone();
     let claw = |bonus| StatAttack { name: "Claw".into(), bonus, dice: "1d1+4".into(), damage_type: Some(DamageType::Slashing), reach_ft: 5, ..Default::default() };
     let body = StatBlock { abilities: Abilities([10; 6]), ac: 1, hp: 500, ..Default::default() };
-    let gas = StatAction { name: "Gas".into(), area: Some(Area { shape: Shape::Cone, feet: 30 }), save: Ability::Con, dc: 21, dice: "1d1".into(), damage_type: Some(DamageType::Poison), recharge: 2, ..Default::default() };
+    let gas = StatAction { name: "Gas".into(), area: Some(Area { shape: Shape::Cone, feet: 30, width: 0 }), save: Ability::Con, dc: 21, dice: "1d1".into(), damage_type: Some(DamageType::Poison), recharge: 2, ..Default::default() };
     for (id, s) in [
         ("t_brute", StatBlock { attacks: vec![claw(7)], ..body.clone() }),
         ("t_gas", StatBlock { actions: vec![gas], attacks: vec![claw(7)], ..body.clone() }),

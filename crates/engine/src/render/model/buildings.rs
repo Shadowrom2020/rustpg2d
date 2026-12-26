@@ -53,8 +53,9 @@ impl Models {
 
     /// Builds building prop `p`'s model again (its shape is being edited: `db` may still hold the
     /// old one), and those of the buildings joined to it, their pictures through `picture`; a
-    /// prop that is no building loses it.
-    pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &Database, picture: &dyn Fn(&crate::defs::TextureRef) -> Option<crate::building::Picture>) {
+    /// prop that is no building loses it. The ids of the models built again or gone.
+    pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &Database, picture: &dyn Fn(&crate::defs::TextureRef) -> Option<crate::building::Picture>) -> Vec<String> {
+        let mut changed = Vec::new();
         let others = neighbours(db, Some(p));
         let partners: Vec<&crate::defs::PropDef> = db.props.iter().filter(|o| o.id != p.id && o.building.as_ref().is_some_and(|b| b.joins.iter().any(|j| j.prop == p.id))).collect();
         for q in std::iter::once(p).chain(partners) {
@@ -66,7 +67,9 @@ impl Models {
                 let def = building_def(&id, &q.name, built.height);
                 self.put_building(loaded(&def, &Database::default(), built.model, None));
             }
+            changed.push(id);
         }
+        changed
     }
 }
 

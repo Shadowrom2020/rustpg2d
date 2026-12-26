@@ -369,15 +369,28 @@ fn a_vampire_beguiles_once_a_round() {
         });
         let g = &mut game;
         my_turn(g);
-        for _ in 0..4 {
+        // (The log keeps its newest lines only: each round is counted while it is there. The hero may get no turn to end: told to
+        // grovel round after round, theirs ends as it begins.)
+        let mut rounds = std::collections::BTreeMap::new();
+        for _ in 0..4000 {
+            if rounds.len() >= 5 {
+                break;
+            }
             g.world.hero.hp = Some(1000);
-            its_turn(g);
+            if field(g, "combat").split(':').nth(1) == Some("player") && field(g, "react") == "-" {
+                g.turn_command("end");
+            }
+            frames(g, 2);
+            for r in log(g).split("Round ").skip(1) {
+                let n = rounds.entry(r.split(' ').next().unwrap_or_default().to_string()).or_insert(0);
+                *n = r.matches("Goblin Archer: Beguile").count().max(*n);
+            }
         }
         let l = log(g);
         // (Between its turns there are three others': one Beguile, whatever points are left.)
-        let rounds: Vec<usize> = l.split("Round ").map(|r| r.matches("Goblin Archer: Beguile").count()).collect();
-        assert!(rounds.iter().sum::<usize>() >= 3 && rounds.iter().all(|n| *n <= 1), "{id}: {rounds:?} {l}");
-        assert!(l.contains("Alex: prone") || hero(g).contains(&"prone") || l.to_lowercase().contains("prone"), "{id}: {l}");
+        assert!(rounds.values().sum::<usize>() >= 3 && rounds.values().all(|n| *n <= 1), "{id}: {rounds:?} {l}");
+        // (The word that serves it: on its knees whom the vampire holds, standing still whom the bat flits away from.)
+        assert!(l.contains(if id == "vampire" { "Alex: Grovel" } else { "Alex: Halt" }), "{id}: {l}");
         assert_eq!(l.contains("(Grave Strike)"), id == "vampire", "{id}: {l}");
     }
 }

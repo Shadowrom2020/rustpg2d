@@ -49,9 +49,14 @@ impl Game {
 
     /// The spell a save action is made as: its area or target, the save, the damage (the DC comes from `action_dc` while it
     /// resolves, the condition and what follows from `action`: `lay_effect`).
-    pub(super) fn action_spell(&self, a: &StatAction) -> SpellDef {
+    pub(in crate::runtime) fn action_spell(&self, a: &StatAction) -> SpellDef {
+        self.action_spell_in(a, 0)
+    }
+
+    /// [`Self::action_spell`], a spell it casts in mode `k` (a Command's word).
+    fn action_spell_in(&self, a: &StatAction, k: usize) -> SpellDef {
         // (One that casts a spell, a vampire's Charm: the spell itself, against the action's DC, as long as it says.)
-        if let Some(mut d) = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).map(|d| d.in_mode(0)) {
+        if let Some(mut d) = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).map(|d| d.in_mode(k)) {
             d.components = String::new();
             if a.rounds > 0 {
                 (d.duration_rounds, d.duration) = (a.rounds, String::new());
@@ -85,15 +90,20 @@ impl Game {
             d.parts.push(SpellPart::LowerMaxHp { loss: a.max_hp.clone() });
         }
         if a.pull_ft > 0 {
-            d.parts.push(SpellPart::Push { feet: a.pull_ft, toward: true });
+            d.parts.push(SpellPart::Push { feet: a.pull_ft, toward: true, per_mod: 0 });
         }
         if a.push_on_save {
             d.parts.push(SpellPart::OnSave);
         }
         if a.push_ft > 0 {
-            d.parts.push(SpellPart::Push { feet: a.push_ft, toward: false });
+            d.parts.push(SpellPart::Push { feet: a.push_ft, toward: false, per_mod: 0 });
         }
         d
+    }
+
+    /// The slot level the spell of action `a` is cast at (0: it casts none).
+    fn action_slot(&self, a: &StatAction) -> u32 {
+        self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).map_or(0, |d| if d.level == 0 { 0 } else { a.spell_level.max(d.level) })
     }
 
     /// Whether `who` can use save action `a` now: recharged, uses left (a condition-only one
@@ -102,6 +112,18 @@ impl Game {
         let Some(m) = self.mon(who) else { return false };
         // (One that casts a spell the project hasn't got does nothing.)
         if m.spent.contains(&a.name) || (!a.spell.is_empty() && self.project.db.spell(&a.spell).is_none()) {
+            return false;
+        }
+        // (Concentrating on another spell, it keeps that one; and it isn't cast twice on itself.)
+        let holds = self.concentration_of(who).is_some();
+        if self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).is_some_and(|d| (d.concentration && holds) || (a.on_itself && self.who_conditions(who).iter().any(|x| x.source.starts_with(&format!("{}@", d.id))))) {
+            return false;
+        }
+        if a.in_water && !self.in_water(who) {
+            return false;
+        }
+        // (A jump takes 5 feet of its movement.)
+        if a.leaps && self.fight.as_ref().is_some_and(|c| c.turn.moved + 5 > c.turn.speed) {
             return false;
         }
         let used = m.used.get(&a.name).copied().unwrap_or(0);
@@ -120,7 +142,7 @@ impl Game {
 
     /// Whether save action `a` of `who` can be used on `target`: its size, and what the action asks of it (held in `who`'s
     /// grapple, charmed by it), its side, its type, and whether it is immune to it since it saved.
-    fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
+    pub(super) fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
         let spell = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty());
         if a.foes_only && self.willing(who, target) {
             return false;
@@ -130,6 +152,9 @@ impl Game {
             if crate::skills::type_matches(&kind, &a.not_types) || (!a.only_types.is_empty() && !crate::skills::type_matches(&kind, &a.only_types)) {
                 return false;
             }
+        }
+        if a.rusts && self.rusts_at(target).is_none() {
+            return false;
         }
         if a.immune_saved && self.mon(who).is_some_and(|m| m.safe.iter().any(|(n, w)| *n == a.name && *w == target)) {
             return false;
@@ -250,6 +275,9 @@ impl Game {
     /// The point a save action aims at that catches the most foes and none of `who`'s side
     /// (`None` when it catches no foe).
     fn action_aim(&self, who: Who, side: Side, a: &StatAction) -> Option<(CastAt, Vec<Who>)> {
+        if a.on_itself {
+            return Some((CastAt::On(who), vec![who]));
+        }
         let d = self.action_spell(a);
         let c = self.fight.as_ref()?;
         let order: Vec<(Who, Side, bool)> = c.order.iter().filter(|f| !f.out).map(|f| (f.who, f.side, f.down)).collect();
@@ -261,7 +289,7 @@ impl Game {
         }
         let mut best: Option<(CastAt, Vec<Who>)> = None;
         for at in points {
-            let Ok((mut hit, _)) = self.spell_targets(who, &d, 0, at) else { continue };
+            let Ok((mut hit, _)) = self.spell_targets(who, &d, self.action_slot(a), at) else { continue };
             hit.retain(|w| self.action_takes(who, a, *w));
             let foes: Vec<Who> = hit.iter().copied().filter(|w| order.iter().any(|(o, s, down)| o == w && *s != side && !*down) && (a.around || seen.contains(w))).collect();
             let allies = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s == side)).count();
@@ -285,8 +313,13 @@ impl Game {
     /// Uses save action `a` of `who` at `at`: the targets save, the damage and condition land, the
     /// action is spent (recharge) or counted (uses).
     pub(super) fn use_action(&mut self, who: Who, a: &StatAction, at: CastAt) {
-        let d = self.action_spell(a);
-        let Ok((mut targets, point)) = self.spell_targets(who, &d, 0, at) else { return };
+        // (A Command: the word that serves, for the one it is aimed at.)
+        let mode = match (self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).cloned(), at) {
+            (Some(whole), CastAt::On(w)) => self.ai_mode(who, &whole, w),
+            _ => 0,
+        };
+        let (d, slot) = (self.action_spell_in(a, mode), self.action_slot(a));
+        let Ok((mut targets, point)) = self.spell_targets(who, &d, slot, at) else { return };
         targets.retain(|w| self.action_takes(who, a, *w));
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
@@ -302,9 +335,21 @@ impl Game {
         }
         self.resolving.action_dc = Some(a.dc);
         self.resolving.action = Some(a.clone());
-        self.resolve_spell(who, &d, 0, &targets, Some(point));
+        self.resolve_spell(who, &d, slot, &targets, Some(point));
         self.resolving.action_dc = None;
         self.resolving.action = None;
+        if !a.spell.is_empty() {
+            self.spell_impact(&d, crate::grid::feet_spot(point, self.ts()));
+        }
+        if a.leaps {
+            if let Some(c) = &mut self.fight {
+                c.turn.moved += 5;
+            }
+            self.leaps_beside(who, at);
+        }
+        if a.whirl_ft > 0 {
+            self.start_action_area(who, a, point);
+        }
         self.count_use(who, a);
     }
 
@@ -488,7 +533,7 @@ impl Game {
         let Some(c) = &self.fight else { return };
         let ready: Vec<(Who, Side)> = c.order.iter().filter(|f| f.who != ended && !f.out && !f.down && f.mon.legendary_left > 0).map(|f| (f.who, f.side)).collect();
         for (who, side) in ready {
-            if !conditions::can_act(self.who_conditions(who)) {
+            if !conditions::can_act(self.who_conditions(who)) || self.indifferent(who) {
                 continue;
             }
             let Some(b) = self.who_block(who) else { continue };
@@ -496,7 +541,10 @@ impl Game {
             let foes = self.ai_foes(who, side);
             let mut done = false;
             let taken = self.mon(who).map(|m| m.legendary_taken.clone()).unwrap_or_default();
-            for l in b.legendary.iter().filter(|l| l.cost.max(1) <= left && !(l.once && taken.contains(&l.name))) {
+            // (Those it hasn't taken this round before the others.)
+            let mut list: Vec<_> = b.legendary.iter().filter(|l| l.cost.max(1) <= left && !(l.once && taken.contains(&l.name))).collect();
+            list.sort_by_key(|l| taken.contains(&l.name));
+            for l in list {
                 if !l.attack.is_empty() {
                     let Some(spec) = self.attack_specs(who).into_iter().find(|s| s.name == l.attack) else { continue };
                     let Some(target) = foes.iter().copied().find(|f| !spec.ranged && self.who_dist(who, *f) <= spec.reach.max(1)) else { continue };
@@ -505,6 +553,10 @@ impl Game {
                     self.make_attack(who, target, &spec);
                     done = true;
                 } else if let Some(a) = b.actions.iter().find(|a| a.name == l.action) {
+                    // (A spell while it concentrates on another, ink out of the water: something else.)
+                    if (!a.spell.is_empty() || a.in_water) && !self.action_ready(who, a) {
+                        continue;
+                    }
                     let Some((at, _)) = self.action_aim(who, side, a) else { continue };
                     self.use_action(who, a, at);
                     done = true;

@@ -362,6 +362,10 @@ impl Game {
             let dragged = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling);
             let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down && self.may_react(f) && Some(f.who) != dragged).map(|f| f.who).collect());
             for foe in foes {
+                // (One the first blow stopped goes no further: nobody else strikes at a leaving.)
+                if !self.walks_on(who) {
+                    break;
+                }
                 let (fa, fnn) = (self.space_anchor(foe), self.space_n(foe));
                 // (Its melee reach: a glaive's two tiles; from its whole space to the mover's.)
                 let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
@@ -382,8 +386,7 @@ impl Game {
             }
         }
         // (A hit may have put it down.)
-        let still = self.fight.as_ref().is_some_and(|c| c.fighter(who).is_some_and(|f| !f.down && !f.out)) && conditions::rules(self.who_conditions(who)).speed > 0.0;
-        if !still {
+        if !self.walks_on(who) {
             if let Some(c) = &mut self.fight {
                 c.walking.clear();
                 c.then_attack = None;
@@ -428,6 +431,9 @@ impl Game {
         // Entering a readied foe's reach: its attack.
         let readied: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && f.readied && self.may_react(f) && !f.out && !f.down).map(|f| f.who).collect());
         for foe in readied {
+            if !self.stands(who) {
+                break;
+            }
             let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
             let mn = self.space_n(who);
             if rules::space_dist(rules::space_anchor(next, mn), mn, self.space_anchor(foe), self.space_n(foe)) <= r && !self.chasm_apart(foe, who) {
@@ -455,6 +461,16 @@ impl Game {
         true
     }
 
+    /// Whether `who` is still in the fight, on its feet or crawling: neither down nor dead.
+    fn stands(&self, who: Who) -> bool {
+        self.fight.as_ref().is_some_and(|c| c.fighter(who).is_some_and(|f| !f.down && !f.out))
+    }
+
+    /// Whether `who` can go on with its walk: it stands and nothing holds it.
+    fn walks_on(&self, who: Who) -> bool {
+        self.stands(who) && conditions::rules(self.who_conditions(who)).speed > 0.0
+    }
+
     /// `mover` ended a step on `at`: a foe's readied spell whose range now reaches it goes off at
     /// it (the reaction; its slot was paid when it was readied).
     fn readied_spells(&mut self, mover: Who, side: Side, at: TilePos) {
@@ -462,6 +478,9 @@ impl Game {
             c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l)| (f.who, s, l))).collect()
         });
         for (caster, id, slot) in ready {
+            if !self.stands(mover) {
+                break;
+            }
             let Some(d) = self.project.db.spell(&id).map(|d| d.clone().at_slot(slot)) else { continue };
             let mn = self.space_n(mover);
             let dist = rules::space_dist(self.space_anchor(caster), self.space_n(caster), rules::space_anchor(at, mn), mn);

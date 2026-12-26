@@ -44,6 +44,10 @@ pub(super) struct Resolving {
     pub(super) said: Option<super::turns::Said>,
     /// What the target of the last hit took of it, by type (`land_attack`; for the parts of a spell that hits).
     pub(super) taken: super::turns::Taken,
+    /// What the dice of the last hit's damage showed (`SpellPart::Leaps`), and whether the last attack roll missed (Acid Arrow's
+    /// splash; not one that a Sanctuary or an image took).
+    pub(super) faces: Vec<u32>,
+    pub(super) missed: bool,
     /// The damage the spell resolving dealt in all (a lasting area that ends when it has dealt enough: Guardian of Faith).
     pub(super) dealt: i32,
     /// Whose doing what happens now is ([`Game::blamed`]): who a death counts for (`factions.rs`).
@@ -53,6 +57,9 @@ pub(super) struct Resolving {
 /// The SRD's component pouch and spellcasting foci (arcane, holy symbols, druidic): one in the
 /// bag lets a caster cast spells with material components.
 use crate::srd::equipment::FOCUS;
+
+/// Where a monster's used Divine Aid is counted, among its innate spells' uses.
+const AID: &str = "divine aid";
 
 impl Game {
     // ------------------------------------------------------------------- the caster
@@ -86,7 +93,7 @@ impl Game {
                 continue;
             }
             if s.innate {
-                if s.per_day == 0 || spent.1.get(&s.spell).copied().unwrap_or(0) < s.per_day {
+                if s.per_day == 0 || spent.1.get(if s.aid { AID } else { &s.spell }).copied().unwrap_or(0) < s.per_day {
                     out.push((s.spell.clone(), s.level));
                 }
             } else if s.level == 0 {
@@ -101,6 +108,14 @@ impl Game {
         }
         out.dedup();
         out
+    }
+
+    /// How long `who` takes to cast spell `d`: the spell's own time, a Bonus Action for one of its Divine Aid (`StatSpell::aid`).
+    pub(super) fn cast_time(&self, who: Who, d: &SpellDef) -> crate::skills::SpellCast {
+        if self.monster_casting(who).is_some_and(|sc| sc.spells.iter().any(|s| s.aid && s.spell == d.id)) {
+            return crate::skills::SpellCast::Bonus;
+        }
+        d.casting
     }
 
     /// A casting monster's slots left as `1:2,2:1` (None = no slots).
@@ -126,7 +141,8 @@ impl Game {
         let innate = sc.spells.iter().any(|s| s.spell == spell && s.innate) && !sc.spells.iter().any(|s| s.spell == spell && !s.innate);
         let e = self.skills.monster_spent.entry(key).or_default();
         if innate {
-            *e.1.entry(spell.to_string()).or_insert(0) += 1;
+            let aid = sc.spells.iter().any(|s| s.spell == spell && s.aid);
+            *e.1.entry(if aid { AID } else { spell }.to_string()).or_insert(0) += 1;
             false
         } else if (1..=9).contains(&slot) {
             e.0[slot as usize - 1] += 1;
@@ -1302,6 +1318,12 @@ impl Game {
             B::SaveBonus { bonus, ability } => format!("{bonus:+} {}{}", crate::lang::tr_ui("to saving throws"), ability.map_or(String::new(), |a| format!(" ({})", a.shown()))),
             B::OneAttack => crate::lang::tr_ui("Only one attack a turn").into_owned(),
             B::MoreMaxHp { hp } => crate::lang::tr_ui("Hit point maximum +{}").replacen("{}", &hp.to_string(), 1),
+            B::Commanded { word, .. } => format!("{}: {}", crate::lang::tr_ui("On its next turn"), crate::lang::tr_ui(word.name())),
+            B::Interposed { .. } => crate::lang::tr_ui("Half cover against that foe").into_owned(),
+            B::AttacksOn { .. } => crate::lang::tr_ui("Disadvantage on attacks against the caster").into_owned(),
+            B::Falters { ability, .. } => format!("{}: {}", ability.shown(), crate::lang::tr_ui("a save each turn or it only dodges")),
+            B::Indifferent => crate::lang::tr_ui("Indifferent about its foes").into_owned(),
+            B::CheckLoss { dice } => format!("-{dice} {}", crate::lang::tr_ui("to ability checks")),
             B::Confused => crate::lang::tr_ui("Confused: a d10 says what it does").into_owned(),
             B::SomaticFails { percent } => crate::lang::tr_ui("Spells may fail ({}%)").replacen("{}", &percent.to_string(), 1),
             B::LessMaxHp { hp } => crate::lang::tr_ui("Hit point maximum -{}").replacen("{}", &hp.to_string(), 1),
@@ -1324,7 +1346,7 @@ impl Game {
         let mut out: Vec<String> = Vec::new();
         for p in &d.parts {
             match p {
-                P::Attack { ranged } => out.push(crate::lang::tr_ui(if *ranged { "Ranged spell attack" } else { "Melee spell attack" }).into_owned()),
+                P::Attack { ranged, .. } => out.push(crate::lang::tr_ui(if *ranged { "Ranged spell attack" } else { "Melee spell attack" }).into_owned()),
                 P::Save { ability, half, .. } => out.push(format!("{} {}{}", ability.shown(), crate::lang::tr_ui("save"), if *half { format!(" ({})", crate::lang::tr_ui("half")) } else { String::new() })),
                 P::Damage { by_level, damage_type } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
@@ -1409,7 +1431,7 @@ impl Game {
                 }),
                 P::Again { .. } => out.push(crate::lang::tr_ui("Again on later turns").into_owned()),
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
-                P::Push { feet, toward } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet(*feet as f32))),
+                P::Push { feet, toward, per_mod } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet((*feet + per_mod * self.spell_mod(who).max(0) as u32) as f32))),
                 P::Kill { hp, falls } => out.push(format!("{} {hp} {}", crate::lang::tr_ui(if *falls { "Drops to 0 HP at" } else { "Kills at" }), crate::lang::tr_ui("HP"))),
                 P::Ends { hurt, shaken, .. } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
                 P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
@@ -1435,8 +1457,21 @@ impl Game {
                 }
                 // (How it is aimed and whom it takes: its description says it.)
                 P::AreaGrows { .. } | P::Willing | P::Seen | P::NearFirst { .. } | P::InSight | P::NotCaster | P::Lasts { .. } => {}
-                P::Only { types, not, hp_at_most, hp_over } => {
+                P::Reach { .. } | P::Breached => {}
+                P::Later { by_level, damage_type } => {
+                    if let Some(x) = crate::skills::dice_at(by_level, lvl) {
+                        out.push(format!("{}{} {}", crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id()))), crate::lang::tr_ui("at the end of its next turn")));
+                    }
+                }
+                P::Leaps { feet } => out.push(format!("{} {}", crate::lang::tr_ui("Leaps on when two dice match"), crate::lang::feet(*feet as f32))),
+                P::Only { types, not, hp_at_most, hp_over, up_to_size, held } => {
                     let mut what: Vec<String> = Vec::new();
+                    if let Some(z) = up_to_size {
+                        what.push(crate::lang::tr_ui("{} or smaller").replacen("{}", &crate::lang::tr_ui(z.name()), 1));
+                    }
+                    if *held {
+                        what.push(crate::lang::tr_ui("the one it holds").into_owned());
+                    }
                     if !types.is_empty() {
                         what.push(format!("{}{}", if *not { format!("{} ", crate::lang::tr_ui("not")) } else { String::new() }, types.join(", ")));
                     }

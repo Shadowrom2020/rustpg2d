@@ -793,6 +793,15 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). |
 | **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
 | **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
+| **Reach** | Its range by the caster's level (a cantrip) or the slot's (*Spare the Dying*: 30 ft at level 5, 60 at 11, 120 at 17). |
+| **Later** | More damage at the end of the target's next turn, once and without another save (*Acid Arrow*, *Vitriolic Sphere*). |
+| **Leaps** | On two equal damage dice it leaps to another foe within so many feet (*Chromatic Orb*). |
+| **Breached** | The parts after it act where a broken section of the spell's wall stood (*Wall of Ice*); a **Lasting** wall has *Hit points a ten-foot section*, their armor class, and what they are immune and vulnerable to. |
+
+More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*); a **Push**'s *Feet more per point of the modifier*; a
+**Mode**'s *From slot level*; **Only**'s *Up to size* and *Only one it holds*; **Ends**' *Its own side is hurt*. More buffs: *Commanded* (a word of *Command*),
+*Indifferent*, *Interposed* (half cover against one foe), *Attacks on* (disadvantage against the caster), *Falters* (a save each turn or only the Dodge
+action) and *Check loss* (dice off ability checks).
 
 A **Buff** has *Dice by slot level* (*Magic Weapon*: 1, 2, 3; *Conjure Minor Elementals*: 2d8 to 7d8), and **Kill** *To 0 hit points instead of dead*.
 

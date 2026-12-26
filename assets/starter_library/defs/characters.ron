@@ -1568,6 +1568,34 @@
                         innate: true,
                         per_day: 1,
                     ),
+                    (
+                        spell: "bless",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "dispel-magic",
+                        level: 3,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "healing-word",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
                 ],
             )),
             initiative: Some(0),
@@ -5401,6 +5429,39 @@
                     text: "The priest casts Bless, Healing Word, or Sanctuary, using the same spellcasting ability as Spellcasting.",
                 ),
             ],
+            spellcasting: Some((
+                ability: Wis,
+                dc: 12,
+                attack: 4,
+                spells: [
+                    (
+                        spell: "light",
+                        level: 0,
+                        innate: true,
+                    ),
+                    (
+                        spell: "bless",
+                        level: 1,
+                        innate: true,
+                        per_day: 1,
+                        aid: true,
+                    ),
+                    (
+                        spell: "healing-word",
+                        level: 1,
+                        innate: true,
+                        per_day: 1,
+                        aid: true,
+                    ),
+                    (
+                        spell: "sanctuary",
+                        level: 1,
+                        innate: true,
+                        per_day: 1,
+                        aid: true,
+                    ),
+                ],
+            )),
             initiative: Some(0),
             gear: [
                 "Chain Shirt",
@@ -5592,8 +5653,23 @@
                     damage_type: Some(Poison),
                     legendary_only: true,
                 ),
+                (
+                    name: "Frightful Presence",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "fear",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Frightful Presence",
+                    action: "Frightful Presence",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Cloud of Insects",
                     action: "Cloud of Insects",
@@ -5774,8 +5850,39 @@
                     half: true,
                     recharge: 5,
                 ),
+                (
+                    name: "Cloaked Flight",
+                    range_ft: 5,
+                    save: Dex,
+                    dc: 18,
+                    legendary_only: true,
+                    spell: "invisibility",
+                    at_will: true,
+                    on_itself: true,
+                ),
+                (
+                    name: "Sonic Boom",
+                    range_ft: 60,
+                    save: Con,
+                    dc: 18,
+                    legendary_only: true,
+                    spell: "shatter",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Sonic Boom",
+                    action: "Sonic Boom",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Cloaked Flight",
+                    action: "Cloaked Flight",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Tail Swipe",
                     attack: "Rend",
@@ -5980,7 +6087,25 @@
                     dc: 16,
                     dice: "6d8",
                     damage_type: Some(Fire),
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                        ],
+                    ),
                     legendary_only: true,
+                ),
+                (
+                    name: "Blazing Light",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 16,
+                    legendary_only: true,
+                    spell: "scorching-ray",
+                    at_will: true,
                 ),
             ],
             legendary: [
@@ -5994,6 +6119,11 @@
                     action: "Scorching Sands",
                     cost: 1,
                     once: true,
+                ),
+                (
+                    name: "Blazing Light",
+                    action: "Blazing Light",
+                    cost: 1,
                 ),
             ],
             legendary_points: 3,
@@ -6201,6 +6331,16 @@
                     until: TargetEnd,
                     legendary_only: true,
                 ),
+                (
+                    name: "Guiding Light",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "guiding-bolt",
+                    at_will: true,
+                    spell_level: 2,
+                ),
             ],
             legendary: [
                 (
@@ -6211,6 +6351,11 @@
                 (
                     name: "Thunderclap",
                     action: "Thunderclap",
+                    cost: 1,
+                ),
+                (
+                    name: "Guiding Light",
+                    action: "Guiding Light",
                     cost: 1,
                 ),
             ],
@@ -6399,6 +6544,19 @@
                     dc: 17,
                     dice: "7d6",
                     damage_type: Some(Psychic),
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            AttackDie(
+                                dice: "1d6",
+                                minus: true,
+                            ),
+                            CheckLoss(
+                                dice: "1d6",
+                            ),
+                        ],
+                    ),
                     legendary_only: true,
                 ),
                 (
@@ -6423,8 +6581,24 @@
                     ),
                     at_will: true,
                 ),
+                (
+                    name: "Mind Jolt",
+                    range_ft: 120,
+                    save: Wis,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "mind-spike",
+                    at_will: true,
+                    spell_level: 4,
+                ),
             ],
             legendary: [
+                (
+                    name: "Mind Jolt",
+                    action: "Mind Jolt",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Giggling Magic",
                     action: "Giggling Magic",
@@ -6663,6 +6837,16 @@
                     ],
                     at_will: true,
                 ),
+                (
+                    name: "Guiding Light",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 21,
+                    legendary_only: true,
+                    spell: "guiding-bolt",
+                    at_will: true,
+                    spell_level: 2,
+                ),
             ],
             legendary: [
                 (
@@ -6674,6 +6858,11 @@
                 (
                     name: "Pounce",
                     attack: "Rend",
+                    cost: 1,
+                ),
+                (
+                    name: "Guiding Light",
+                    action: "Guiding Light",
                     cost: 1,
                 ),
             ],
@@ -6863,6 +7052,16 @@
                     damage_type: Some(Poison),
                     legendary_only: true,
                 ),
+                (
+                    name: "Mind Invasion",
+                    range_ft: 120,
+                    save: Wis,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "mind-spike",
+                    at_will: true,
+                    spell_level: 3,
+                ),
             ],
             legendary: [
                 (
@@ -6874,6 +7073,11 @@
                 (
                     name: "Pounce",
                     attack: "Rend",
+                    cost: 1,
+                ),
+                (
+                    name: "Mind Invasion",
+                    action: "Mind Invasion",
                     cost: 1,
                 ),
             ],
@@ -7051,8 +7255,39 @@
                     half: true,
                     recharge: 5,
                 ),
+                (
+                    name: "Fiery Rays",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 20,
+                    legendary_only: true,
+                    spell: "scorching-ray",
+                    at_will: true,
+                ),
+                (
+                    name: "Commanding Presence",
+                    range_ft: 60,
+                    save: Wis,
+                    dc: 20,
+                    legendary_only: true,
+                    spell: "command",
+                    at_will: true,
+                    spell_level: 2,
+                ),
             ],
             legendary: [
+                (
+                    name: "Commanding Presence",
+                    action: "Commanding Presence",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Fiery Rays",
+                    action: "Fiery Rays",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Pounce",
                     attack: "Rend",
@@ -7274,8 +7509,23 @@
                     legendary_only: true,
                     push_ft: 30,
                 ),
+                (
+                    name: "Chill",
+                    range_ft: 90,
+                    save: Wis,
+                    dc: 19,
+                    legendary_only: true,
+                    spell: "hold-monster",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Chill",
+                    action: "Chill",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Cold Gale",
                     action: "Cold Gale",
@@ -7439,8 +7689,23 @@
                     damage_type: Some(Cold),
                     legendary_only: true,
                 ),
+                (
+                    name: "Frightful Presence",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 14,
+                    legendary_only: true,
+                    spell: "fear",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Frightful Presence",
+                    action: "Frightful Presence",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Freezing Burst",
                     action: "Freezing Burst",
@@ -7762,8 +8027,23 @@
                     damage_type: Some(Poison),
                     legendary_only: true,
                 ),
+                (
+                    name: "Frightful Presence",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 21,
+                    legendary_only: true,
+                    spell: "fear",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Frightful Presence",
+                    action: "Frightful Presence",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Cloud of Insects",
                     action: "Cloud of Insects",
@@ -7945,8 +8225,40 @@
                     half: true,
                     recharge: 5,
                 ),
+                (
+                    name: "Cloaked Flight",
+                    range_ft: 5,
+                    save: Dex,
+                    dc: 22,
+                    legendary_only: true,
+                    spell: "invisibility",
+                    at_will: true,
+                    on_itself: true,
+                ),
+                (
+                    name: "Sonic Boom",
+                    range_ft: 60,
+                    save: Con,
+                    dc: 22,
+                    legendary_only: true,
+                    spell: "shatter",
+                    at_will: true,
+                    spell_level: 3,
+                ),
             ],
             legendary: [
+                (
+                    name: "Sonic Boom",
+                    action: "Sonic Boom",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Cloaked Flight",
+                    action: "Cloaked Flight",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Tail Swipe",
                     attack: "Rend",
@@ -8151,7 +8463,26 @@
                     dc: 20,
                     dice: "8d8",
                     damage_type: Some(Fire),
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                        ],
+                    ),
                     legendary_only: true,
+                ),
+                (
+                    name: "Blazing Light",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 20,
+                    legendary_only: true,
+                    spell: "scorching-ray",
+                    at_will: true,
+                    spell_level: 3,
                 ),
             ],
             legendary: [
@@ -8165,6 +8496,11 @@
                     action: "Scorching Sands",
                     cost: 1,
                     once: true,
+                ),
+                (
+                    name: "Blazing Light",
+                    action: "Blazing Light",
+                    cost: 1,
                 ),
             ],
             legendary_points: 3,
@@ -8373,6 +8709,16 @@
                     until: TargetEnd,
                     legendary_only: true,
                 ),
+                (
+                    name: "Guiding Light",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 22,
+                    legendary_only: true,
+                    spell: "guiding-bolt",
+                    at_will: true,
+                    spell_level: 2,
+                ),
             ],
             legendary: [
                 (
@@ -8383,6 +8729,11 @@
                 (
                     name: "Thunderclap",
                     action: "Thunderclap",
+                    cost: 1,
+                ),
+                (
+                    name: "Guiding Light",
+                    action: "Guiding Light",
                     cost: 1,
                 ),
             ],
@@ -8572,6 +8923,19 @@
                     dc: 21,
                     dice: "9d6",
                     damage_type: Some(Psychic),
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            AttackDie(
+                                dice: "1d6",
+                                minus: true,
+                            ),
+                            CheckLoss(
+                                dice: "1d6",
+                            ),
+                        ],
+                    ),
                     legendary_only: true,
                 ),
                 (
@@ -8596,8 +8960,24 @@
                     ),
                     at_will: true,
                 ),
+                (
+                    name: "Mind Jolt",
+                    range_ft: 120,
+                    save: Wis,
+                    dc: 21,
+                    legendary_only: true,
+                    spell: "mind-spike",
+                    at_will: true,
+                    spell_level: 5,
+                ),
             ],
             legendary: [
+                (
+                    name: "Mind Jolt",
+                    action: "Mind Jolt",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Giggling Magic",
                     action: "Giggling Magic",
@@ -8836,6 +9216,16 @@
                     ],
                     at_will: true,
                 ),
+                (
+                    name: "Guiding Light",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 24,
+                    legendary_only: true,
+                    spell: "guiding-bolt",
+                    at_will: true,
+                    spell_level: 4,
+                ),
             ],
             legendary: [
                 (
@@ -8847,6 +9237,11 @@
                 (
                     name: "Pounce",
                     attack: "Rend",
+                    cost: 1,
+                ),
+                (
+                    name: "Guiding Light",
+                    action: "Guiding Light",
                     cost: 1,
                 ),
             ],
@@ -9036,6 +9431,16 @@
                     damage_type: Some(Poison),
                     legendary_only: true,
                 ),
+                (
+                    name: "Mind Invasion",
+                    range_ft: 120,
+                    save: Wis,
+                    dc: 21,
+                    legendary_only: true,
+                    spell: "mind-spike",
+                    at_will: true,
+                    spell_level: 5,
+                ),
             ],
             legendary: [
                 (
@@ -9047,6 +9452,11 @@
                 (
                     name: "Pounce",
                     attack: "Rend",
+                    cost: 1,
+                ),
+                (
+                    name: "Mind Invasion",
+                    action: "Mind Invasion",
                     cost: 1,
                 ),
             ],
@@ -9224,8 +9634,40 @@
                     half: true,
                     recharge: 5,
                 ),
+                (
+                    name: "Fiery Rays",
+                    range_ft: 120,
+                    save: Dex,
+                    dc: 23,
+                    legendary_only: true,
+                    spell: "scorching-ray",
+                    at_will: true,
+                    spell_level: 3,
+                ),
+                (
+                    name: "Commanding Presence",
+                    range_ft: 60,
+                    save: Wis,
+                    dc: 23,
+                    legendary_only: true,
+                    spell: "command",
+                    at_will: true,
+                    spell_level: 2,
+                ),
             ],
             legendary: [
+                (
+                    name: "Commanding Presence",
+                    action: "Commanding Presence",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Fiery Rays",
+                    action: "Fiery Rays",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Pounce",
                     attack: "Rend",
@@ -9447,8 +9889,23 @@
                     legendary_only: true,
                     push_ft: 30,
                 ),
+                (
+                    name: "Chill",
+                    range_ft: 90,
+                    save: Wis,
+                    dc: 23,
+                    legendary_only: true,
+                    spell: "hold-monster",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Chill",
+                    action: "Chill",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Cold Gale",
                     action: "Cold Gale",
@@ -9612,8 +10069,23 @@
                     damage_type: Some(Cold),
                     legendary_only: true,
                 ),
+                (
+                    name: "Frightful Presence",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 18,
+                    legendary_only: true,
+                    spell: "fear",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Frightful Presence",
+                    action: "Frightful Presence",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Freezing Burst",
                     action: "Freezing Burst",
@@ -9848,8 +10320,23 @@
                     per_day: 1,
                     foes_only: true,
                 ),
+                (
+                    name: "Weight of Years",
+                    range_ft: 120,
+                    save: Con,
+                    dc: 16,
+                    condition: Some(Exhaustion),
+                    legendary_only: true,
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Weight of Years",
+                    action: "Weight of Years",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Arcane Prowl",
                     attack: "Claw",
@@ -12848,6 +13335,7 @@
                     condition: Some(Prone),
                     push_ft: 5,
                     push_on_save: true,
+                    leaps: true,
                 ),
             ],
             initiative: Some(0),
@@ -14284,6 +14772,27 @@
                         innate: true,
                         per_day: 1,
                     ),
+                    (
+                        spell: "bless",
+                        level: 1,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "sanctuary",
+                        level: 1,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
                 ],
             )),
             actions: [
@@ -14973,6 +15482,27 @@
                         innate: true,
                         per_day: 1,
                     ),
+                    (
+                        spell: "cure-wounds",
+                        level: 1,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "remove-curse",
+                        level: 3,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
                 ],
             )),
             initiative: Some(4),
@@ -15216,6 +15746,7 @@
                     ),
                     concentration: true,
                     at_will: true,
+                    whirl_ft: 20,
                 ),
             ],
             initiative: Some(2),
@@ -19237,6 +19768,23 @@
                     text: "The owl casts one of the following spells, requiring no spell components and using Wisdom as the spellcasting ability: At Will: Detect Evil and Good, Detect Magic 1/Day: Clairvoyance",
                 ),
             ],
+            spellcasting: Some((
+                ability: Wis,
+                dc: 12,
+                attack: 4,
+                spells: [
+                    (
+                        spell: "detect-evil-and-good",
+                        level: 1,
+                        innate: true,
+                    ),
+                    (
+                        spell: "detect-magic",
+                        level: 1,
+                        innate: true,
+                    ),
+                ],
+            )),
             initiative: Some(2),
         )),
     ),
@@ -21641,8 +22189,23 @@
                     recharge: 5,
                     foes_only: true,
                 ),
+                (
+                    name: "Weight of Years",
+                    range_ft: 120,
+                    save: Con,
+                    dc: 16,
+                    condition: Some(Exhaustion),
+                    legendary_only: true,
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Weight of Years",
+                    action: "Weight of Years",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Arcane Prowl",
                     attack: "Claw",
@@ -23818,7 +24381,41 @@
                         GrappledByIt,
                     ],
                 ),
+                (
+                    name: "Toxic Ink",
+                    area: Some((
+                        shape: Sphere,
+                        feet: 15,
+                    )),
+                    around: true,
+                    save: Con,
+                    dc: 23,
+                    condition: Some(Blinded),
+                    rounds: 1,
+                    after: (
+                        also: [
+                            Poisoned,
+                        ],
+                    ),
+                    legendary_only: true,
+                    at_will: true,
+                    in_water: true,
+                ),
             ],
+            legendary: [
+                (
+                    name: "Toxic Ink",
+                    action: "Toxic Ink",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Storm Bolt",
+                    action: "Lightning Strike",
+                    cost: 1,
+                ),
+            ],
+            legendary_points: 3,
             legendary_resistance: 4,
             initiative: Some(14),
         )),
@@ -24228,8 +24825,23 @@
                         "undead",
                     ],
                 ),
+                (
+                    name: "Frightening Gaze",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 20,
+                    legendary_only: true,
+                    spell: "fear",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Frightening Gaze",
+                    action: "Frightening Gaze",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Disrupt Life",
                     action: "Disrupt Life",
@@ -26126,7 +26738,37 @@
                     condition: Some(Paralyzed),
                     rounds: 1,
                 ),
+                (
+                    name: "Dread Command",
+                    range_ft: 60,
+                    save: Wis,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "command",
+                    at_will: true,
+                    spell_level: 2,
+                ),
             ],
+            legendary: [
+                (
+                    name: "Dread Command",
+                    action: "Dread Command",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Glare",
+                    action: "Dreadful Glare",
+                    cost: 1,
+                    once: true,
+                ),
+                (
+                    name: "Necrotic Strike",
+                    attack: "Rotting Fist",
+                    cost: 1,
+                ),
+            ],
+            legendary_points: 3,
             legendary_resistance: 3,
             initiative: Some(10),
         )),
@@ -27716,6 +28358,58 @@
                     text: "The planetar casts Cure Wounds, Invisibility, Lesser Restoration, or Remove Curse, using the same spellcasting ability as Spellcasting.",
                 ),
             ],
+            spellcasting: Some((
+                ability: Cha,
+                dc: 20,
+                attack: 12,
+                spells: [
+                    (
+                        spell: "detect-evil-and-good",
+                        level: 1,
+                        innate: true,
+                    ),
+                    (
+                        spell: "dispel-evil-and-good",
+                        level: 5,
+                        innate: true,
+                        per_day: 1,
+                    ),
+                    (
+                        spell: "raise-dead",
+                        level: 5,
+                        innate: true,
+                        per_day: 1,
+                    ),
+                    (
+                        spell: "cure-wounds",
+                        level: 1,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "invisibility",
+                        level: 2,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                    (
+                        spell: "remove-curse",
+                        level: 3,
+                        innate: true,
+                        per_day: 2,
+                        aid: true,
+                    ),
+                ],
+            )),
             actions: [
                 (
                     name: "Holy Burst",
@@ -29321,6 +30015,20 @@
                     reach_ft: 5,
                 ),
             ],
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 2,
+                    actions: [
+                        "Antennae",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity",
             senses: "Darkvision 60 ft.; Passive Perception 11",
             features: [
@@ -29353,6 +30061,17 @@
                     kind: Reaction,
                     name: "Reflexive Antennae",
                     text: "Trigger: An attack roll hits the rust monster. Response: The rust monster uses Antennae.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Antennae",
+                    range_ft: 5,
+                    save: Dex,
+                    dc: 11,
+                    at_will: true,
+                    rusts: true,
+                    when_hit: true,
                 ),
             ],
             initiative: Some(1),
@@ -30644,6 +31363,27 @@
                         level: 7,
                         innate: true,
                         per_day: 1,
+                    ),
+                    (
+                        spell: "cure-wounds",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "remove-curse",
+                        level: 3,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
                     ),
                 ],
             )),
@@ -41959,6 +42699,34 @@
                         level: 3,
                         innate: true,
                         per_day: 1,
+                    ),
+                    (
+                        spell: "bless",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "dispel-magic",
+                        level: 3,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "healing-word",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
                     ),
                 ],
             )),

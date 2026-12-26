@@ -20,7 +20,7 @@ fn start(name: &str) -> bool {
 }
 
 /// The tile a companion stands on (`kit:12/100…@12,6`).
-fn tile_of(g: &Game, who: &str) -> (i32, i32) {
+pub(crate) fn tile_of(g: &Game, who: &str) -> (i32, i32) {
     let s = g.status();
     let c = s.split("companions=[").nth(1).and_then(|c| c.split(']').next()).unwrap_or_default().to_string();
     let at = c.split(&format!("{who}:")).nth(1).and_then(|x| x.split('@').nth(1)).unwrap_or_else(|| panic!("{who}: {c}"));

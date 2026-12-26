@@ -27,6 +27,7 @@ impl Game {
     pub(in crate::runtime) fn end_combat(&mut self) {
         // The survivors take back what they threw (the hero's lies there).
         self.return_thrown();
+        self.end_action_areas();
         let Some(c) = self.wind_down() else { return };
         // Fliers hovering over water, a pit or a low obstacle land on walkable ground (they walk
         // outside fights).

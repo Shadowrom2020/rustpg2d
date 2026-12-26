@@ -10,7 +10,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from kitlib import DT, GENERATOR, RIG, Bin, accessor, read_glb, write_glb  # noqa: E402
+from kitlib import DT, RIG, Bin, accessor, read_glb, write_glb  # noqa: E402
+from maker import MAKER  # noqa: E402
 
 j, b = read_glb(sys.argv[1])
 out = Bin()
@@ -42,7 +43,7 @@ for an in j["animations"]:
     anims.append({"name": an["name"], "channels": chans, "samplers": samps})
 nodes = [{k: v for k, v in n.items() if k not in ("mesh", "skin")} for n in j["nodes"]]
 mesh_node = next(n.get("name") for n in j["nodes"] if "mesh" in n)
-doc = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0, "scenes": j["scenes"], "nodes": nodes, "skins": [{"joints": skin["joints"]}], "animations": anims,
+doc = {"asset": {"version": "2.0", "generator": MAKER}, "scene": 0, "scenes": j["scenes"], "nodes": nodes, "skins": [{"joints": skin["joints"]}], "animations": anims,
        "extras": {"mesh_node": mesh_node}, "buffers": [{"byteLength": len(out.data)}], "bufferViews": out.views, "accessors": out.accs}
 write_glb(RIG, doc, out.data)
 print(RIG, os.path.getsize(RIG) // 1024, "KB,", len(anims), "clips:", ", ".join(a["name"] for a in anims))

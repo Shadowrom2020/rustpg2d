@@ -8,6 +8,8 @@ import struct
 
 import numpy as np
 
+from maker import MAKER
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 RIG = f"{HERE}/rig/human.glb"
 X, Y, Z = np.array([1.0, 0, 0]), np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
@@ -15,7 +17,6 @@ NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 DT = {5126: "<f4", 5123: "<u2", 5121: "u1", 5125: "<u4", 5120: "i1", 5122: "<i2"}
 # What the engine draws in one piece (`render/model.rs`: DRAW_VERTICES, DRAW_INDICES).
 MAX_VERTICES, MAX_TRIANGLES = 32_768, 32_768
-GENERATOR = "rustpg2d figure kit"
 
 
 def read_glb(path):
@@ -103,13 +104,21 @@ class Bin:
         return self.add(np.array(idx, np.uint16), "SCALAR", 5123, 34963)
 
 
+def write_whole(path, content):
+    """`content` (bytes) into `path`, whole: written beside it and renamed onto it, so a build cut short leaves no half file a later one
+    would take, and a hard link to the old file keeps the old bytes."""
+    part = f"{path}.{os.getpid()}.part"
+    with open(part, "wb") as f:
+        f.write(content)
+    os.replace(part, path)
+
+
 def write_glb(path, j, data):
     js = json.dumps(j, separators=(",", ":"), sort_keys=True).encode()
     js += b" " * ((4 - len(js) % 4) % 4)
     data = bytes(data) + b"\0" * ((4 - len(data) % 4) % 4)
     total = 12 + 8 + len(js) + 8 + len(data)
-    with open(path, "wb") as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(data), b"BIN\0") + data)
+    write_whole(path, struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(data), b"BIN\0") + data)
 
 
 def qmat(q):
@@ -285,7 +294,7 @@ class Mesh:
             raise SystemExit(f"{path}: {nv} vertices and {nt} triangles, more than the engine draws in one piece ({MAX_VERTICES} / {MAX_TRIANGLES})")
         nodes = rig.json_nodes()
         nodes[rig.mesh_node].update(mesh=0, skin=0)
-        doc = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0, "scenes": [{"nodes": rig.roots}], "nodes": nodes,
+        doc = {"asset": {"version": "2.0", "generator": MAKER}, "scene": 0, "scenes": [{"nodes": rig.roots}], "nodes": nodes,
                "meshes": [{"primitives": prims}], "materials": mats, "skins": [{"joints": rig.joints, "inverseBindMatrices": ibm_acc}],
                "buffers": [{"byteLength": len(out.data)}], "bufferViews": out.views, "accessors": out.accs}
         write_glb(path, doc, out.data)
@@ -327,7 +336,7 @@ class StaticMesh(Mesh):
             nt += len(idx) // 3
         if check and (nv > MAX_VERTICES or nt > MAX_TRIANGLES):
             raise SystemExit(f"{path}: {nv} vertices and {nt} triangles, more than the engine draws in one piece ({MAX_VERTICES} / {MAX_TRIANGLES})")
-        doc = {"asset": {"version": "2.0", "generator": GENERATOR}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "item", "mesh": 0}], "meshes": [{"primitives": prims}],
+        doc = {"asset": {"version": "2.0", "generator": MAKER}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "item", "mesh": 0}], "meshes": [{"primitives": prims}],
                "materials": mats, "buffers": [{"byteLength": len(out.data)}], "bufferViews": out.views, "accessors": out.accs}
         write_glb(path, doc, out.data)
         lo, hi = self.bounds()
@@ -453,5 +462,7 @@ def pack(path):
     j["accessors"], j["bufferViews"] = out.accs, out.views
     j["buffers"] = [{"byteLength": len(out.data)}]
     j.pop("animations", None)
+    # (the maker's note, not Blender's exporter's with its version: the same model is the same bytes from any 5.x that shapes it alike)
+    j["asset"] = {"version": "2.0", "generator": MAKER}
     write_glb(path, j, out.data)
     return nv, nt

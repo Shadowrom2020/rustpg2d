@@ -72,7 +72,7 @@ import kitlib  # noqa: E402
 import wares  # noqa: E402
 import lightgear  # noqa: E402
 
-SOURCES = ["kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
+SOURCES = ["maker.py", "kitlib.py", "figure.py", "kit.py", "gear.py", "items.py", "creatures.py", "clips.py", "wares.py", "lightgear.py", "build.py", "smooth.py", "face.py", "rig/human.glb",
            "meshyhead.py", "meshyhead_bl.py", "meshypieces_bl.py", "lowpoly.py", "lowpoly_ao.py",
            "lowbeast.py", "lowbeast_ao.py", "beasts.py",
            "bodies.py", "reshape.py", "tails.py", "meshbody.py", "meshclips.py", "meshfigures.py", "garments.py", "headpieces.py", "meshsimplify.py", "meshprep.py",
@@ -103,10 +103,10 @@ def sha(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def missing_sources():
-    """The kit's modules the build imports, directly or through others, that `SOURCES` doesn't name: a change to one of those would
-    change what is built without the manifest or its test noticing."""
-    seen, todo = set(), ["build"]
+def imported(*names):
+    """The kit's modules `names` and everything they import, directly or through others (file names, sorted): what a cache key of what
+    they build takes into account, so no import is forgotten in a list written by hand."""
+    seen, todo = set(), list(names)
     while todo:
         name = todo.pop()
         path = f"{HERE}/{name}.py"
@@ -120,7 +120,26 @@ def missing_sources():
                 todo.append(n.module)
             elif isinstance(n, ast.Call) and getattr(n.func, "id", None) == "__import__" and n.args and isinstance(n.args[0], ast.Constant):
                 todo.append(n.args[0].value)
-    return sorted(f"{n}.py" for n in seen if f"{n}.py" not in SOURCES)
+    return sorted(f"{n}.py" for n in seen)
+
+
+def missing_sources():
+    """The kit's modules the build imports that `SOURCES` doesn't name: a change to one of those would change what is built without
+    the manifest or its test noticing."""
+    return [f for f in imported("build") if f not in SOURCES]
+
+
+def tool_versions(blender=None):
+    """Blender's and numpy's versions: another of either may make other bytes of the same sources (manifest.json's `tools`, the cache
+    keys)."""
+    import numpy
+    return dict(blender=blender_version(blender or os.environ.get("BLENDER", "blender")), numpy=numpy.__version__)
+
+
+def key_of(names, also=()):
+    """The part of a cache key that is the sources and tools: `imported(*names)`'s bytes, `also`'s (data files under scripts/art/kit) and
+    the tools' versions."""
+    return [sha(f"{HERE}/{f}") for f in imported(*names) + list(also)] + list(tool_versions().values())
 
 
 def copy_whole(src, dst):
@@ -336,7 +355,7 @@ def smooth(out, files, models, previous=None, full=False):
     version = blender_version(blender)
     cache = f"{out}/.smoothed"
     os.makedirs(cache, exist_ok=True)
-    smoother = sha(f"{HERE}/smooth.py")
+    smoother = " ".join(key_of(("smooth", "face", "kitlib")))
     makers = {mid: make for mid, make, _ in models if make}
     reused = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -372,7 +391,8 @@ def smooth(out, files, models, previous=None, full=False):
             if os.path.exists(f"{out}/.face/{name}.json"):
                 job["face"] = json.load(open(f"{out}/.face/{name}.json"))
                 job["face_min"] = float(os.environ.get("KIT_FACE_MIN", 0.22))
-            inputs = ([sha(f"{HERE}/face.py")] if job.get("face") else []) + [sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, version, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach"), "face": job.get("face"), "face_min": job.get("face_min"), "lod": job.get("lod")}, sort_keys=True)]
+            # (the name too: the file's node is named after it, so the same voxels under a new name are another file)
+            inputs = [name, sha(job["file"]), job["mode"], sha(job["head"]) if job["head"] else "-", smoother, json.dumps({k: job[k] for k in ("scale", "faces", "coarse")} | {"reach": job.get("reach"), "face": job.get("face"), "face_min": job.get("face_min"), "lod": job.get("lod")}, sort_keys=True)]
             key = hashlib.sha256(" ".join(inputs + [sha(c) for c in job["context"]]).encode()).hexdigest()
             files[f]["smoothed_from"] = key
             was = previous.get(f, {})
@@ -431,15 +451,14 @@ def light(out, files, jobs, previous, full=False):
     if not jobs:
         return {}
     blender = os.environ.get("BLENDER", "blender")
-    version = blender_version(blender)
     cache = f"{out}/.light"
     os.makedirs(cache, exist_ok=True)
     caches = (cache, os.environ.get("KIT_LIGHT", cache))
-    common = [sha(f"{HERE}/{f}") for f in ("lowpoly.py", "lowpoly_ao.py", "smooth.py", "figure.py", "kit.py", "meshyhead.py", "kitlib.py", "rig/human.glb")] + [version]
+    common = key_of(("lowpoly", "lowpoly_ao"), ("rig/human.glb",))
     colours, todo = {}, []
     for rel, style, build, female, *own in jobs:
         head = own[0] if own and own[0] else lowpoly.REPRESENTATIVE[kit.family(build)][int(bool(female))]
-        key = hashlib.sha256(" ".join(common + [sha(lowpoly.head_file(head)), style, build, str(bool(female))]).encode()).hexdigest()
+        key = hashlib.sha256(" ".join(common + [rel, sha(lowpoly.head_file(head)), style, build, str(bool(female))]).encode()).hexdigest()
         files[rel] = dict(light=True, light_from=key)
         was = {} if full else previous.get(rel, {})          # (`--full`: nothing taken as it was, also not from the library)
         got = None
@@ -483,11 +502,10 @@ def light_creatures(out, files, made, previous, full=False):
     if not made:
         return
     blender = os.environ.get("BLENDER", "blender")
-    version = blender_version(blender)
     cache = f"{out}/.light"
     os.makedirs(cache, exist_ok=True)
     caches = (cache, os.environ.get("KIT_LIGHT", cache))
-    common = [sha(f"{HERE}/{f}") for f in ("lowbeast.py", "lowbeast_ao.py", "beasts.py", "lowpoly.py", "smooth.py", "kitlib.py", "creatures.py")] + [version]
+    common = key_of(("lowbeast", "lowbeast_ao", "beasts"))
     todo = []
     for name, (b, lo, hi) in sorted(made.items()):
         rel = f"models/{name}.glb"
@@ -812,7 +830,7 @@ def mesh_only(out):
     kept = {k: v for k, v in old["files"].items() if k in made and not v.get("mesh")}
     gone = sorted(k for k in old["files"] if k not in kept and k not in files)
     kept.update(keep_stored(old["files"], files))
-    write_json(manifest, dict(sources=source_hash(), source_files=SOURCES, files=kept), indent=1, sort_keys=True)
+    write_json(manifest, dict(sources=source_hash(), source_files=SOURCES, tools=tool_versions(), files=kept), indent=1, sort_keys=True)
     print(f"mesh bodies: {len(defs)} definitions, {len(files)} files into {out}; {len(gone)} files the kit no longer makes left the manifest")
     return gone
 
@@ -861,6 +879,8 @@ def main():
         with tempfile.TemporaryDirectory() as tmp:
             _, files = reported(build, tmp, full=True)
         old = json.load(open(manifest))
+        if old.get("tools") not in (None, tool_versions()):
+            print(f"note: manifest.json was built with {old['tools']}, this is {tool_versions()}")
 
         def outputs(fs):
             return {k: {a: b for a, b in v.items() if a not in ("smoothed_from", "stored")} for k, v in fs.items()}
@@ -884,7 +904,7 @@ def main():
         compared(files, known, not only)
     if not only and not voxel:
         keep_stored(known, files)
-        write_json(manifest, dict(sources=source_hash(), source_files=SOURCES, files=files), indent=1, sort_keys=True)
+        write_json(manifest, dict(sources=source_hash(), source_files=SOURCES, tools=tool_versions(), files=files), indent=1, sort_keys=True)
     size = sum(os.path.getsize(f"{out}/{f}") for f in files)
     print(f"built {len(defs)} figure and piece definitions and {len(files)} files into {out}: {size // 1024} KB, largest {max(v.get('vertices', 0) for v in files.values())} vertices")
 

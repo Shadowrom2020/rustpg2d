@@ -6,6 +6,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **The figures built again** (starter library and example): long skirts have whole legs under them, so a hem that rides up or a
+  sitter's knee shows a leg that goes on; the belt is a band over the skirt; the cap of a cloak's shoulders moves with the arm.
 - **Cloth that moves well:** robes, dresses and cloaks are simulated as whole sheets of cloth instead of a few loose chains.
   Legs stay inside a skirt, the cloth trails behind a walker, swings on after a stop, comes round late in a turn, flies in a wide blow, lies
   over a sitter's lap and on the ground, and stirs in the wind outdoors. Every long garment of the starter library has it, on every build; no model file changed.

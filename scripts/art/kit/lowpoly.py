@@ -36,6 +36,7 @@ import figure as F  # noqa: E402
 import kitlib  # noqa: E402
 import kit  # noqa: E402
 import meshyhead as MH  # noqa: E402
+from maker import MAKER  # noqa: E402
 from kitlib import Bin, write_glb  # noqa: E402
 
 # ---------------------------------------------------------------- the reference
@@ -52,7 +53,7 @@ REF = dict(
 HM = dict(m=1.7594, f=1.7067)
 NOTCH_OFF = dict(m=.0359, f=.0326)
 CROTCH_OFF = dict(m=.0623, f=.0776)
-# Today's kit, measured (bodystudy/measure_today.py, the standard build): the chest's front at its fullest, the bust's apex.
+# Today's kit, measured (the 0.41 study, the standard build): the chest's front at its fullest, the bust's apex.
 TODAY_CHEST = dict(m=.753, f=.706)
 # Half widths (a), front (zf) and back (zb) reach of the torso's rings, as shares of the standing height; m and f. The bideltoid width
 # (across the shoulders' caps) is about a quarter of the height for a man (0.255), a little less for a woman (0.235); the hips' about a
@@ -441,7 +442,7 @@ class Body:
         self.lf *= rb.get("limb", 1.0)
         self.ref = dict(REF[self.sex])
         if not ref:
-            # (today's kit: the chest's or the bust's front at its measured share of the stature, bodystudy/measure_today.py; the rows
+            # (today's kit: the chest's or the bust's front at its measured share of the stature; the rows
             # below it move with it)
             top = "apex" if self.female else "chest"
             d = TODAY_CHEST[self.sex] - self.ref[top]
@@ -1840,7 +1841,7 @@ def write_mesh(m, rig, path, ao=None):
         nt += len(tri)
     nodes = rig.json_nodes()
     nodes[rig.mesh_node].update(mesh=0, skin=0)
-    doc = {"asset": {"version": "2.0", "generator": kitlib.GENERATOR + " (light mesh)"}, "scene": 0, "scenes": [{"nodes": rig.roots}], "nodes": nodes,
+    doc = {"asset": {"version": "2.0", "generator": MAKER + " (light mesh)"}, "scene": 0, "scenes": [{"nodes": rig.roots}], "nodes": nodes,
            "meshes": [{"primitives": prims}], "materials": mats, "skins": [{"joints": rig.joints, "inverseBindMatrices": ibm_acc}],
            "buffers": [{"byteLength": len(out.data)}], "bufferViews": out.views, "accessors": out.accs}
     write_glb(path, doc, out.data)

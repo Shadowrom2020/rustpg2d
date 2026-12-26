@@ -580,7 +580,17 @@ filled in from that choice, and only then is it built.
   cloak); thighs under the skirts (a hem that rides up to the knee shows a leg that ends there; the engine hides the stumps, and
   shows thighs as soon as they are whole, and a sitter's knee comes through the robe for a second); the belt modelled over the skirt.
 
-- [ ] The figure kit built again — `feature/kit-rebuild` (after *Cloth that moves well*)
+- [x] The figure kit built again — `feature/kit-rebuild` (after *Cloth that moves well*)
+
+  **Built (2026-12-26).** One full build and apply. Long skirts keep whole legs (thighs in the skirt's colour, drawn in
+  within the cloth's rods), the belt is a band of its own over the skirt, the cap of a cloak's shoulders follows the arm;
+  the inward normals of skirts are turned in the kit; the smoothing key has the file's name (`brute.glb` no longer says
+  `troll`), one `maker.py`, cache keys from what the scripts import, files written whole, the tools' versions in
+  `manifest.json`, `build.py --check` in the runbook for releases, `bodystudy/` removed. Not done: a cache for the mesh
+  bodies (nothing cheap rules out a stale figure); the orc heads' and voxel study's scripts stay, since they are used.
+  **Still to be seen:** an arm or elbow comes through the simulated part of a cloak (running, a drawn bow), since the
+  engine holds only the sheet's top three rows off the arms; a robe seen from the front still divides at the hem
+  between the legs in some frames.
 
   **Goal.** Every figure, garment and clip of the kit built again in one run, once the cloth work has changed what the
   kit makes (the maintainer's decision of 2026-12-24: one full build, after the cloth, not one for the name alone).

@@ -74,8 +74,8 @@ fi
 # A map with the player; a new game starts on day 0 at 08:00, twenty hours later it is 04:00 of
 # day 1. The same start is the load measurement: RUSTPG_PERF's `load step=game_made` (everything the
 # game reads and makes before its first frame) stays within LOAD_LIMIT_MS. The limit is LOAD_FACTOR times
-# what a debug build took on lavapipe on the machine the baseline was taken on (Documentation/architecture.md,
-# §8 *Measured baselines*): CI's machines are slower and vary, so only a clear slowdown fails.
+# what a debug build took on lavapipe on the machine the baseline was taken on
+# (Documentation/dev/measurements.md): CI's machines are slower and vary, so only a clear slowdown fails.
 # Kept 2026-12-01: a lavapipe debug build took 283 to 343 ms once pictures and models were loaded on demand.
 # Kept again 2026-12-14 for 0.41.0: 2,750 to 2,810 ms on lavapipe (1,790 ms with a card) with this version's
 # figures and first-frame work, nine times the earlier number; why is on ROADMAP.md's 0.42.0 list.

@@ -625,13 +625,16 @@ impl Assets {
         let mut models = std::mem::take(&mut self.models);
         models.rebuild_buildings(db, &|sp| self.texture_picture(sp));
         self.models = models;
+        self.generation = next_generation();
     }
 
     /// Builds building prop `p`'s model again (its shape is being edited), and those joined to it.
     pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &crate::defs::Database) {
         let mut models = std::mem::take(&mut self.models);
-        models.rebuild_building(p, db, &|sp| self.texture_picture(sp));
+        let changed = models.rebuild_building(p, db, &|sp| self.texture_picture(sp));
         self.models = models;
+        // (The scene keeps each model's mesh and shape by its id: a map drawn before shows the new ones too.)
+        scene3d::forget_models(&changed);
     }
 
     /// Overview colours of a map's ground by cell value (0 = none: transparent).

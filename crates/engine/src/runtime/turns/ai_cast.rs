@@ -120,7 +120,7 @@ impl Game {
             let lvl = self.scale_level(me, &d, slot);
             let avg_of = |g: &Game, p: &[(u32, String)]| crate::skills::dice_at(p, lvl).map_or(0, |x| average(&g.spell_dice(me, x)));
             let damage = d.parts.iter().find_map(|p| if let SpellPart::Damage { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
-            let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level } = p { Some(avg_of(self, by_level)) } else { None });
+            let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
             let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true, .. } = p { Some(*condition) } else { None });
             let blocked = d.concentration && concentrating && !again;
             let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
@@ -137,21 +137,23 @@ impl Game {
                 }
                 continue;
             }
+            // (An area, or a wall that acts on whom it stands on.)
+            let spread = d.area.is_some() || d.wall_acts().is_some();
             // (Foes it sees, with a line to them: not behind total cover.)
             let foes: Vec<Who> = order
                 .iter()
-                .filter(|(w, s, down)| *s != side && !*down && self.can_see(me, *w) && self.who_dist(me, *w) <= range.max(1) + if d.area.is_some() { 4 } else { 0 } && self.cover(me, *w) != crate::srd::combat::Cover::Total)
+                .filter(|(w, s, down)| *s != side && !*down && self.can_see(me, *w) && self.who_dist(me, *w) <= range.max(1) + if spread { 4 } else { 0 } && self.cover(me, *w) != crate::srd::combat::Cover::Total)
                 .map(|x| x.0)
                 .collect();
             if foes.is_empty() {
                 continue;
             }
-            if d.area.is_some() {
+            if spread {
                 // The point that catches the most foes and none of its own side.
                 let mut best: Option<(Cand, CastAt)> = None;
-                for f in &foes {
-                    let at = CastAt::Tile(self.who_tile(*f));
-                    let Ok((hit, _)) = self.spell_targets(me, &d, slot, at) else { continue };
+                for at in foes.iter().map(|f| CastAt::Tile(self.who_tile(*f))).chain(self.line_aims(me, &d)) {
+                    let Ok((mut hit, _)) = self.spell_targets(me, &d, slot, at) else { continue };
+                    hit.retain(|w| foes.contains(w) || order.iter().any(|(o, s, _)| o == w && *s == side));
                     let nf = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s != side)).count();
                     let na = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s == side)).count();
                     if best.as_ref().is_none_or(|b| nf > b.0.foes || (nf == b.0.foes && na < b.0.allies)) {

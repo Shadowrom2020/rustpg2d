@@ -996,7 +996,7 @@ fn spells_follow_the_srd() {
         for part in &s.parts {
             use rustpg_engine::skills::SpellPart as P;
             let by = match part {
-                P::Damage { by_level, .. } | P::Heal { by_level } | P::TempHp { by_level } | P::HpPool { by_level, .. } | P::Burst { by_level, .. } => by_level,
+                P::Damage { by_level, .. } | P::Heal { by_level, .. } | P::TempHp { by_level } | P::HpPool { by_level, .. } | P::Burst { by_level, .. } => by_level,
                 _ => continue,
             };
             let first = &by.first().unwrap_or_else(|| panic!("{id}: an empty table of dice")).1;
@@ -1479,6 +1479,179 @@ const MONSTERS_RENAMED: &[(&str, &str)] = &[
     ("succubus-incubus", "succubus"),
 ];
 
+/// The areas an SRD text names by a size: "a 60-foot-long, 5-foot-wide Line" (its PDF runs the words together: "5-footwide"), "a
+/// 30-foot Cone", "a 20-foot-radius, 40-foot-high Cylinder", "a 10-foot Emanation" (a sphere around its maker): the shape, its
+/// size and a line's width in feet, and whether it is an Emanation.
+fn areas_named(text: &str) -> Vec<(rustpg_engine::skills::Shape, u32, u32, bool)> {
+    use rustpg_engine::skills::Shape::*;
+    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()).collect();
+    let mut out = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        let shape = match w.trim_matches(|c: char| !c.is_alphanumeric()) {
+            "Line" => Line,
+            "Cone" => Cone,
+            "Cube" | "square" => Cube,
+            "Sphere" | "Emanation" => Sphere,
+            "Cylinder" => Cylinder,
+            _ => continue,
+        };
+        // (The sizes stand right before it.)
+        let sizes: Vec<(u32, bool)> = words[..i].iter().rev().take_while(|w| w.contains("-foot")).filter_map(|w| Some((w.split("-foot").next()?.parse().ok()?, w.contains("wide")))).collect();
+        let wide = sizes.iter().find(|x| x.1).map_or(0, |x| x.0);
+        // (A sphere's radius, a cylinder's before its height, a line's length wherever its width stands.)
+        let radius = words[..i].iter().rev().take_while(|w| w.contains("-foot")).find(|w| w.contains("radius")).and_then(|w| w.split("-foot").next()?.parse().ok());
+        if let Some(feet) = radius.or(sizes.iter().rfind(|x| !x.1).map(|x| x.0)) {
+            out.push((shape, feet, wide, w.starts_with("Emanation")));
+        }
+    }
+    out
+}
+
+/// Features whose text names an area and that no action, attack or spell of the block does (reported to the maintainer: what
+/// happens when it dies, auras of its own, what the engine has no field for). One that is built is taken out here.
+const AREAS_NOT_BUILT: &[&str] = &[
+    "aboleth Mucus Cloud",
+    "azer-sentinel Fire Aura",
+    "balor Death Throes",
+    "balor Fire Aura",
+    "cloaker Moan",
+    "darkmantle Darkness Aura",
+    "dust-mephit Death Burst",
+    "fire-elemental Fire Aura",
+    "ghast Stench",
+    "gibbering-mouther Aberrant Ground",
+    "half-dragon Dragon's Breath",
+    "hezrou Stench",
+    "hobgoblin-captain Aura of Authority",
+    "ice-mephit Death Burst",
+    "kraken Toxic Ink",
+    "magma-mephit Death Burst",
+    "magmin Death Burst",
+    "nalfeshnee Horror Nimbus",
+    "remorhaz Heat Aura",
+    "rust-monster Destroy Metal",
+    "salamander Fire Aura",
+    "steam-mephit Death Burst",
+    "tarrasque World-Shaking Movement",
+];
+
+/// Every monster's action whose text names a Line, a Cone, a Sphere, a Cube, a Cylinder or an Emanation of a size has that area
+/// in its data, and one with an area has it in its text; the built-in templates too. The dragons' line breaths hit one creature
+/// beside them until 2026-12-26.
+#[test]
+fn an_action_covers_the_area_its_text_names() {
+    use rustpg_engine::skills::Shape::*;
+    use rustpg_engine::srd::statblock::npc_templates;
+    let b = starter();
+    let (mut wrong, mut missing, mut lines) = (Vec::new(), Vec::new(), 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        for f in &s.features {
+            let name = f.name.split(" (").next().unwrap();
+            let named = areas_named(&f.text);
+            let Some(&(shape, feet, wide, around)) = named.first() else { continue };
+            let Some(a) = s.actions.iter().find(|a| a.name == name) else {
+                missing.push(format!("{id} {name}"));
+                continue;
+            };
+            let has = a.area.map(|x| (x.shape, x.feet, if x.shape == Line { x.width.max(5) } else { 0 }));
+            if has != Some((shape, feet, wide)) || a.around != around || (matches!(shape, Line | Cone) && a.range_ft != feet) {
+                wrong.push(format!("{id} {name}: {named:?}, the data {:?} around {} range {}", a.area, a.around, a.range_ft));
+            }
+            lines += (shape == Line) as u32;
+        }
+        for a in s.actions.iter().filter(|a| a.area.is_some()) {
+            let t = s.features.iter().find(|f| f.name.split(" (").next() == Some(&a.name)).map_or("", |f| &f.text);
+            if areas_named(t).is_empty() && !t.contains("each creature Grappled by it") && !t.contains("feet") {
+                wrong.push(format!("{id} {}: an area {:?} its text doesn't name", a.name, a.area));
+            }
+        }
+    }
+    missing.sort();
+    missing.dedup();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(missing, AREAS_NOT_BUILT);
+    assert_eq!(lines, 24, "the lines");
+}
+
+/// Spells whose text names an area that isn't what they strike or keep: what is played otherwise,
+/// auras that are cast on those they would hold, and a feast's table.
+const SPELL_AREAS_ELSEWHERE: &[&str] = &["pass-without-trace", "aura-of-life", "heroes-feast", "holy-aura"];
+
+/// The same of the library's spells: what the text's first area is, the spell's area or the one it keeps (`Lasting`) is.
+#[test]
+fn a_spell_covers_the_area_its_text_names() {
+    use rustpg_engine::skills::{Shape, SpellPart};
+    let b = starter();
+    let mut wrong = Vec::new();
+    for d in &b.db.spells {
+        let named = areas_named(&d.description);
+        let Some(&(shape, feet, wide, _)) = named.first() else { continue };
+        // (On the ground a sphere and a cylinder are the same circle.)
+        let round = |s: Shape| if s == Shape::Cylinder { Shape::Sphere } else { s };
+        let area = d.area.is_some_and(|a| round(a.shape) == round(shape) && a.feet == feet && a.width.max(5) == wide.max(5));
+        let keeps = d.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.feet == feet));
+        let light = d.parts.iter().any(|p| matches!(p, SpellPart::Light { .. }));
+        if !area && !keeps && !light {
+            wrong.push(d.id.clone());
+        }
+    }
+    assert_eq!(wrong, SPELL_AREAS_ELSEWHERE);
+}
+
+/// Every spell whose text takes only creatures of a type ("Choose a Humanoid", "One Beast", "Each Humanoid in") has that limit
+/// for all of it, and no other has one the text doesn't name.
+#[test]
+fn a_spell_for_one_creature_type_takes_no_other() {
+    let b = starter();
+    let types = ["Aberration", "Beast", "Celestial", "Construct", "Dragon", "Elemental", "Fey", "Fiend", "Giant", "Humanoid", "Monstrosity", "Ooze", "Plant", "Undead"];
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        let said: Vec<&str> = types.iter().filter(|t| ["Choose a", "Choose an", "One", "Each", "Target a", "Target an", "one", "each"].iter().any(|w| d.description.contains(&format!("{w} {t} ")))).copied().collect();
+        let all = types.iter().filter(|t| d.allows_type(&t.to_lowercase())).count();
+        if said.is_empty() {
+            assert!(all == types.len() || ["antilife-shell", "magic-circle"].contains(&d.id.as_str()), "{}: limited to some types, its text isn't", d.id);
+            continue;
+        }
+        assert!(all == said.len() && said.iter().all(|t| d.allows_type(&t.to_lowercase())), "{}: its text takes only {said:?}", d.id);
+        found.push(d.id.as_str());
+    }
+    found.sort();
+    assert_eq!(found, ["animal-friendship", "calm-emotions", "charm-person", "dominate-beast", "dominate-person", "hold-person"]);
+}
+
+/// Every spell whose text takes several creatures ("up to three creatures", "each creature of your choice") takes so many.
+#[test]
+fn a_spell_takes_as_many_creatures_as_its_text_says() {
+    use rustpg_engine::skills::SpellPart;
+    let b = starter();
+    let numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    // (Teleports take the party along; Create Undead raises corpses, Animate Dead commands what it raised.)
+    let elsewhere = ["teleport", "word-of-recall", "animate-dead", "create-undead"];
+    let (mut wrong, mut found) = (Vec::new(), Vec::new());
+    for d in b.db.spells.iter().filter(|d| !elsewhere.contains(&d.id.as_str())) {
+        let words: Vec<String> = d.description.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).collect();
+        let several = words.windows(4).find_map(|w| {
+            let n = numbers.iter().position(|x| *x == w[2])? as u32 + 1;
+            (w[0] == "up" && w[1] == "to" && n > 1 && (w[3].starts_with("creature") || ["willing", "falling"].contains(&w[3].as_str()))).then_some(n)
+        });
+        let text = d.description.to_lowercase();
+        let any = ["any number of", "each creature of your choice", "willing creatures of your choice", "each creature you choose", "creatures of your choice have"].iter().any(|x| text.contains(x));
+        let want = several.or(any.then_some(0));
+        let has = d.parts.iter().find_map(|p| if let SpellPart::Targets { count, .. } = p { Some(*count) } else { None });
+        if let Some(n) = want {
+            found.push(format!("{} {n}", d.id));
+            if has != Some(n) {
+                wrong.push(format!("{}: {n} in the text, {has:?}", d.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(found.len(), 18, "{found:?}");
+    let part = |id: &str| b.db.spell(id).unwrap().parts.clone();
+    assert!(part("mass-heal").iter().any(|p| matches!(p, SpellPart::Heal { divided: true, .. })));
+}
+
 /// The SRD 5.1 monsters the SRD 5.2.1 no longer has, and what took their place in the library's and the example's uses.
 const MONSTERS_REMOVED: &[(&str, &str)] = &[
     ("drow", "priest-acolyte"),
@@ -1566,7 +1739,7 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
             if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
                 assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.only_on.contains(&TargetState::GrappledByIt).then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
             }
-            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), (t.contains("reature Grappled by the ") || t.contains("each creature Grappled by it")) && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), (t.contains("reature Grappled by the ") || t.contains("reature Grappled by it") || t.contains("each creature Grappled by it")) && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
         }
     }
     let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));

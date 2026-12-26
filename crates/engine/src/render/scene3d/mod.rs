@@ -299,6 +299,17 @@ pub fn prepare_models(models: &model::Models, generation: u64, ids: &[String]) {
     }
 }
 
+/// Lets go of what the scene made of models `ids` (their meshes on the card, their shapes): they were built again
+/// ([`super::Assets::rebuild_building`]) and are made anew when they are drawn next.
+pub fn forget_models(ids: &[String]) {
+    SHAPES.with(|c| c.borrow_mut().1.retain(|id, _| !ids.contains(id)));
+    STATE.with(|s| {
+        if let Some(st) = s.borrow_mut().as_mut() {
+            st.meshes.retain(|id, _| !ids.contains(id));
+        }
+    });
+}
+
 /// Takes in one model made ahead ([`ModelMade`]: on a thread beside the frame): its shape, and
 /// with drawing set up its mesh and texture sent to the card.
 pub fn adopt_model(models: &model::Models, generation: u64, (id, g, texture): ModelMade) {

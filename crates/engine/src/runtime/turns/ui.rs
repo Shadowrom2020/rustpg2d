@@ -355,6 +355,13 @@ impl Game {
                 }
             }
         }
+        // (What a breath has just covered.)
+        if c.covered.1 > 0.0 {
+            for t in &c.covered.0 {
+                let r = tile_rect(*t);
+                draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, Color::new(1.0, 0.45, 0.15, 0.34 * c.covered.1.min(1.0)));
+            }
+        }
         if !self.players_turn() {
             return;
         }

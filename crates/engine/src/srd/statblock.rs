@@ -821,7 +821,7 @@ mod tests {
     #[test]
     fn special_abilities_round_trip() {
         let b = StatBlock {
-            actions: vec![StatAction { name: "Fire Breath".into(), area: Some(crate::skills::Area { shape: crate::skills::Shape::Cone, feet: 30 }), dice: "16d6".into(), half: true, recharge: 5, ..Default::default() }],
+            actions: vec![StatAction { name: "Fire Breath".into(), area: Some(crate::skills::Area { shape: crate::skills::Shape::Cone, feet: 30, width: 0 }), dice: "16d6".into(), half: true, recharge: 5, ..Default::default() }],
             legendary: vec![StatLegendary { name: "Tail Attack".into(), attack: "Tail".into(), action: String::new(), cost: 1, once: false }],
             legendary_points: 3,
             legendary_resistance: 3,

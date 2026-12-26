@@ -680,9 +680,16 @@ impl Game {
         let pick = choices.get(&choice.id)?.first()?;
         let t = choice.grants.get(pick).and_then(|t| D::parse(t))?;
         let dice = crate::skills::dice_at(by_level, level)?.to_string();
-        let (area, save) = if line { (Area { shape: Shape::Line, feet: 30 }, Ability::Dex) } else { (Area { shape: Shape::Cone, feet: 15 }, Ability::Dex) };
+        let (area, save) = if line { (Area { shape: Shape::Line, feet: 30, width: 0 }, Ability::Dex) } else { (Area { shape: Shape::Cone, feet: 15, width: 0 }, Ability::Dex) };
         let dc = 8 + self.who_mod(who, Ability::Con) + crate::srd::abilities::proficiency_bonus(level);
         Some(crate::srd::StatAction { name: "Breath Weapon".into(), area: Some(area), save, dc, dice, damage_type: Some(t), half: true, ..Default::default() })
+    }
+
+    /// The tiles a Breath Weapon (class action `id` of `who`'s) covers when breathed towards `at`; none for another action.
+    pub(super) fn breath_tiles(&self, who: Who, id: &str, at: crate::grid::TilePos) -> Vec<crate::grid::TilePos> {
+        let Some(a) = self.class_acts(who).into_iter().find(|a| a.id == id) else { return Vec::new() };
+        let ActEffect::Breath { by_level, line } = &a.effect else { return Vec::new() };
+        self.breath_action(who, by_level, *line).map_or_else(Vec::new, |b| self.area_tiles(who, &self.action_spell(&b), at))
     }
 
     /// Spends one use of resource `id` of `who`'s.
@@ -925,10 +932,16 @@ impl Game {
     pub(super) fn multiattack_of(&self, who: Who) -> u32 {
         // (The hero's by his class; a stat block's own, a party member's of a class as its levels made it.)
         if who == Who::HERO && self.world.hero.shape.is_none() {
-            self.hero_traits().map_or(1, |t| t.attacks.max(1))
+            if self.one_attack(who) { 1 } else { self.hero_traits().map_or(1, |t| t.attacks.max(1)) }
         } else {
-            self.who_block(who).map_or(1, |b| b.multiattack.max(1))
+            self.who_block(who).map_or(1, |b| if self.one_attack(who) { 1 } else { b.multiattack.max(1) })
         }
+    }
+
+    /// Whether `who`'s Attack action gives one attack only (`Buff::OneAttack`: Slow, "it can make only one attack if it takes the
+    /// Attack action"): one with a class, its Extra Attack; a monster's Multiattack is another action (SRD 5.2.1, *Multiattack*).
+    pub(super) fn one_attack(&self, who: Who) -> bool {
+        conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::OneAttack)) && (who == Who::HERO || self.who_block(who).is_some_and(|b| !b.features.iter().any(|f| f.name.starts_with("Multiattack"))))
     }
 
     /// An unarmed strike (Martial Arts' die and DEX for a monk; 1 + STR otherwise).

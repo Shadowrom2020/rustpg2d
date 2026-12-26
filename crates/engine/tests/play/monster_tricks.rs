@@ -24,7 +24,7 @@ fn concentration(g: &Game) -> String {
 }
 
 /// The goblin and the rats are humanoids that save with +2 and hit nobody; the library's spells.
-fn held(p: &mut Project) {
+pub(crate) fn held(p: &mut Project) {
     library_spells(p);
     alone(p);
     for id in ["goblin", "giant-rat"] {

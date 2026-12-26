@@ -47,7 +47,7 @@ impl Game {
 
     /// The spell a save action is made as: its area or target, the save, the damage (the DC comes from `action_dc` while it
     /// resolves, the condition and what follows from `action`: `lay_effect`).
-    fn action_spell(&self, a: &StatAction) -> SpellDef {
+    pub(super) fn action_spell(&self, a: &StatAction) -> SpellDef {
         // (One that casts a spell, a vampire's Charm: the spell itself, against the action's DC, as long as it says.)
         if let Some(mut d) = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).map(|d| d.in_mode(0)) {
             d.components = String::new();
@@ -181,18 +181,33 @@ impl Game {
         let d = self.action_spell(a);
         let c = self.fight.as_ref()?;
         let order: Vec<(Who, Side, bool)> = c.order.iter().filter(|f| !f.out).map(|f| (f.who, f.side, f.down)).collect();
-        let points: Vec<CastAt> = if a.around { vec![CastAt::Tile(self.who_tile(who))] } else { order.iter().filter(|(w, s, down)| *s != side && !*down && self.can_see(who, *w)).map(|(w, _, _)| CastAt::On(*w)).collect() };
+        let seen: Vec<Who> = order.iter().filter(|(w, s, down)| *s != side && !*down && self.can_see(who, *w)).map(|x| x.0).collect();
+        let mut points: Vec<CastAt> = if a.around { vec![CastAt::Tile(self.who_tile(who))] } else { seen.iter().map(|w| CastAt::On(*w)).collect() };
+        // (A line: between two foes too, where it catches both.)
+        if !points.is_empty() {
+            points.extend(self.line_aims(who, &d));
+        }
         let mut best: Option<(CastAt, Vec<Who>)> = None;
         for at in points {
             let Ok((mut hit, _)) = self.spell_targets(who, &d, 0, at) else { continue };
             hit.retain(|w| self.action_takes(who, a, *w));
-            let foes: Vec<Who> = hit.iter().copied().filter(|w| order.iter().any(|(o, s, down)| o == w && *s != side && !*down)).collect();
+            let foes: Vec<Who> = hit.iter().copied().filter(|w| order.iter().any(|(o, s, down)| o == w && *s != side && !*down) && (a.around || seen.contains(w))).collect();
             let allies = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s == side)).count();
             if !foes.is_empty() && allies == 0 && best.as_ref().is_none_or(|b| foes.len() > b.1.len()) {
                 best = Some((at, foes));
             }
         }
         best
+    }
+
+    /// Every way `who` can turn a line of spell `d`: the tiles as far off as it is long, all round (none for another shape). One
+    /// straight at a foe may miss the foe beside it that a slightly turned one catches too.
+    pub(super) fn line_aims(&self, who: Who, d: &SpellDef) -> Vec<CastAt> {
+        let Some(area) = d.area.filter(|a| a.shape == Shape::Line && d.range == SpellRange::Caster) else { return Vec::new() };
+        let (a, n) = (self.space_anchor(who), self.space_n(who));
+        let r = (area.feet / 5).max(1) as i32;
+        let (x0, y0, x1, y1) = (a.0 - r, a.1 - r, a.0 + n - 1 + r, a.1 + n - 1 + r);
+        (x0..=x1).flat_map(|x| [(x, y0), (x, y1)]).chain((y0 + 1..y1).flat_map(|y| [(x0, y), (x1, y)])).map(CastAt::Tile).collect()
     }
 
     /// Uses save action `a` of `who` at `at`: the targets save, the damage and condition land, the
@@ -203,6 +218,12 @@ impl Game {
         targets.retain(|w| self.action_takes(who, a, *w));
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
+        if d.area.is_some() {
+            let tiles = self.area_tiles(who, &d, point);
+            if let Some(c) = &mut self.fight {
+                c.covered = (tiles, super::COVERED);
+            }
+        }
         self.resolving.action_dc = Some(a.dc);
         self.resolving.action = Some(a.clone());
         self.resolve_spell(who, &d, 0, &targets, Some(point));

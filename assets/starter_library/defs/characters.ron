@@ -5560,7 +5560,11 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
                     save: Dex,
                     dc: 18,
                     dice: "12d8",
@@ -5747,7 +5751,11 @@
             actions: [
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 90,
+                    )),
+                    range_ft: 90,
                     save: Dex,
                     dc: 19,
                     dice: "11d10",
@@ -5924,7 +5932,11 @@
             actions: [
                 (
                     name: "Fire Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
                     save: Dex,
                     dc: 18,
                     dice: "10d8",
@@ -6138,7 +6150,11 @@
             actions: [
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 90,
+                    )),
+                    range_ft: 90,
                     save: Dex,
                     dc: 19,
                     dice: "10d10",
@@ -6352,7 +6368,11 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
                     save: Dex,
                     dc: 18,
                     dice: "12d8",
@@ -7231,6 +7251,7 @@
                     area: Some((
                         shape: Line,
                         feet: 60,
+                        width: 10,
                     )),
                     range_ft: 60,
                     save: Dex,
@@ -7705,7 +7726,12 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 90,
+                        width: 10,
+                    )),
+                    range_ft: 90,
                     save: Dex,
                     dc: 22,
                     dice: "15d8",
@@ -7895,6 +7921,7 @@
                     area: Some((
                         shape: Line,
                         feet: 120,
+                        width: 10,
                     )),
                     range_ft: 120,
                     save: Dex,
@@ -8073,7 +8100,11 @@
             actions: [
                 (
                     name: "Fire Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 90,
+                    )),
+                    range_ft: 90,
                     save: Dex,
                     dc: 21,
                     dice: "13d8",
@@ -8290,6 +8321,7 @@
                     area: Some((
                         shape: Line,
                         feet: 120,
+                        width: 10,
                     )),
                     range_ft: 120,
                     save: Dex,
@@ -8505,7 +8537,12 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 90,
+                        width: 10,
+                    )),
+                    range_ft: 90,
                     save: Dex,
                     dc: 22,
                     dice: "14d8",
@@ -9384,6 +9421,7 @@
                     area: Some((
                         shape: Line,
                         feet: 60,
+                        width: 10,
                     )),
                     range_ft: 60,
                     save: Dex,
@@ -11466,7 +11504,11 @@
                 ),
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 90,
+                    )),
+                    range_ft: 90,
                     save: Dex,
                     dc: 16,
                     dice: "12d10",
@@ -11703,7 +11745,11 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 15,
+                    )),
+                    range_ft: 15,
                     save: Dex,
                     dc: 11,
                     dice: "5d8",
@@ -12035,7 +12081,11 @@
             actions: [
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
                     save: Dex,
                     dc: 12,
                     dice: "6d6",
@@ -12333,7 +12383,11 @@
             actions: [
                 (
                     name: "Fire Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 20,
+                    )),
+                    range_ft: 20,
                     save: Dex,
                     dc: 11,
                     dice: "4d6",
@@ -12460,7 +12514,11 @@
             actions: [
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 40,
+                    )),
+                    range_ft: 40,
                     save: Dex,
                     dc: 12,
                     dice: "3d10",
@@ -14029,7 +14087,11 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 20,
+                    )),
+                    range_ft: 20,
                     save: Dex,
                     dc: 11,
                     dice: "4d8",
@@ -15094,6 +15156,10 @@
             actions: [
                 (
                     name: "Create Whirlwind",
+                    area: Some((
+                        shape: Cylinder,
+                        feet: 20,
+                    )),
                     range_ft: 120,
                     save: Str,
                     dc: 17,
@@ -17957,7 +18023,7 @@
                         shape: Sphere,
                         feet: 5,
                     )),
-                    around: true,
+                    range_ft: 90,
                     save: Dex,
                     dc: 17,
                     dice: "7d6",
@@ -23644,6 +23710,10 @@
                     damage_type: Some(Bludgeoning),
                     half: true,
                     condition: Some(Prone),
+                    max_size: Some(Large),
+                    only_on: [
+                        GrappledByIt,
+                    ],
                 ),
                 (
                     name: "Lightning Strike",
@@ -31537,10 +31607,10 @@
                 (
                     name: "Lightning Storm",
                     area: Some((
-                        shape: Sphere,
-                        feet: 500,
+                        shape: Cylinder,
+                        feet: 10,
                     )),
-                    around: true,
+                    range_ft: 500,
                     save: Dex,
                     dc: 18,
                     dice: "10d10",
@@ -36691,7 +36761,11 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
                     save: Dex,
                     dc: 14,
                     dice: "14d6",
@@ -36798,7 +36872,11 @@
             actions: [
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
                     save: Dex,
                     dc: 16,
                     dice: "10d10",
@@ -36919,7 +36997,11 @@
             actions: [
                 (
                     name: "Fire Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 40,
+                    )),
+                    range_ft: 40,
                     save: Dex,
                     dc: 14,
                     dice: "11d6",
@@ -37058,7 +37140,11 @@
             actions: [
                 (
                     name: "Lightning Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
                     save: Dex,
                     dc: 15,
                     dice: "9d10",
@@ -37185,7 +37271,11 @@
             actions: [
                 (
                     name: "Acid Breath",
-                    range_ft: 5,
+                    area: Some((
+                        shape: Line,
+                        feet: 40,
+                    )),
+                    range_ft: 40,
                     save: Dex,
                     dc: 14,
                     dice: "9d8",

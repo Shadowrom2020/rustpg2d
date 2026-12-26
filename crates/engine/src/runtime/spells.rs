@@ -1079,13 +1079,13 @@ impl Game {
     /// within 30 feet counts.
     fn fellow_targets(&self, who: Who, d: &SpellDef, slot: u32, target: Who) -> Vec<Who> {
         let n = d.target_count(slot).unwrap_or(1).saturating_sub(1) as usize;
-        if n == 0 || d.offensive() || d.area.is_some() {
+        if n == 0 || d.offensive() {
             return Vec::new();
         }
         let near = d.range.tiles().max(6);
         let party = std::iter::once(Who::HERO).chain(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));
         let mut more: Vec<Who> = party.filter(|w| *w != target && self.body(*w).is_some() && self.who_hp(*w).0 > 0 && self.who_dist(who, *w) <= near && d.allows_type(&self.who_kind(*w))).collect();
-        more.sort_by_key(|w| self.who_dist(who, *w));
+        more.sort_by_key(|w| (self.need_of(d, *w), self.who_dist(who, *w)));
         more.truncate(n);
         more
     }
@@ -1294,6 +1294,9 @@ impl Game {
             B::OneThing => crate::lang::tr_ui("Only one a turn: move, action or bonus action").into_owned(),
             B::NoReactions => crate::lang::tr_ui("No reactions").into_owned(),
             B::OneAction => crate::lang::tr_ui("Only one a turn: action or bonus action").into_owned(),
+            B::SaveBonus { bonus, ability } => format!("{bonus:+} {}{}", crate::lang::tr_ui("to saving throws"), ability.map_or(String::new(), |a| format!(" ({})", a.shown()))),
+            B::OneAttack => crate::lang::tr_ui("Only one attack a turn").into_owned(),
+            B::SomaticFails { percent } => crate::lang::tr_ui("Spells may fail ({}%)").replacen("{}", &percent.to_string(), 1),
             B::LessMaxHp { hp } => crate::lang::tr_ui("Hit point maximum -{}").replacen("{}", &hp.to_string(), 1),
             B::MaxHpKept => crate::lang::tr_ui("Hit point maximum can't be lowered").into_owned(),
             B::Outlined => crate::lang::tr_ui("Glows: can't be invisible").into_owned(),
@@ -1319,7 +1322,7 @@ impl Game {
                         out.push(format!("{}{}", crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))));
                     }
                 }
-                P::Heal { by_level } => {
+                P::Heal { by_level, .. } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
                         out.push(format!("{} {}", crate::lang::tr_ui("Heals"), crate::lang::dice(&self.spell_dice(who, x))));
                     }
@@ -1330,7 +1333,7 @@ impl Game {
                     }
                 }
                 P::Condition { condition, .. } => out.push(crate::lang::tr_ui(condition.name()).into_owned()),
-                P::Targets { .. } => out.extend(d.target_count(slot).filter(|n| *n > 1).map(|n| format!("x{n}"))),
+                P::Targets { .. } => out.extend(d.target_count(slot).filter(|n| *n > 1 && *n != crate::skills::ANY_NUMBER).map(|n| format!("x{n}"))),
                 P::Buff { buff, .. } => out.push(Self::buff_summary(buff)),
                 P::Mark { buff } => out.push(Self::buff_summary(buff)),
                 P::Teleport => out.push(crate::lang::tr_ui("Teleport").into_owned()),

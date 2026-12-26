@@ -626,8 +626,8 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   either the action or the Bonus Action), and a grapple says how many **Creatures it holds at once** (a roper's six tentacles): a mummy's **Curse**, whose *What it does* can keep hit points from coming back, take dice off
   the maximum every 24 hours and spoil long rests. The SRD
   monsters bring theirs (a wolf's bite: prone when it hits a Medium or smaller foe).
-- **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line from the
-  creature, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
+- **Special abilities** (since 0.32): **save actions** (a name, an area: a cone or line (its *Width*: 0 = 5 feet) from the
+  edge of the creature's space, a sphere or cube at a point in range, a sphere *around itself*, or one creature in
   range; the saving throw and DC, damage dice and type with *half on a save*, a condition for some
   rounds and *until* when (as above; 0 rounds = until it ends: the target stands up, escapes (**Escape DC**), makes a save
   it repeats, or the fight is over), what comes **After** (since 0.45), **Concentration** (it ends with the creature's), *recharge* 5 = *Recharge 5-6* or uses a day, *legendary only*; since 0.45

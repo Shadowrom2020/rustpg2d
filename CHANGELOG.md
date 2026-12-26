@@ -170,6 +170,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For creators: *Without a saving throw*, *Pulls the target closer*, *As often as it likes*, *Dash and Disengage for itself* and *Attacks more this turn* of
     a save action, *More banes* of what comes *After*, *Creatures it holds at once* of a grapple, *Once until its next turn* of a legendary action, the banes *No reactions* and *One
     action*; the rows of *Multiattack's parts* read *2 x Grave Strike*, *or: 2 x Longbow*.
+- **Line breaths are lines** (SRD 5.2.1): the acid, lightning and fire breaths of the black, blue, brass, bronze and copper dragons and of
+  the behir hit one creature beside them; now they cover their 15 to 120 feet, 10 feet wide where the text says so. The AI turns a line
+  to catch the most foes; what a big creature breathes starts at the edge of its space, and the tiles stay marked for a moment. A djinni's
+  *Whirlwind*, a giant ape's *Boulder Toss* and a storm giant's *Lightning Storm* have the area of their text too, as have *Gust of
+  Wind*, *Flame Strike*, *Sleet Storm*, *Fire Storm* and *Storm of Vengeance*. For creators: the *Width* of a line.
+- **Whom spells take** (SRD 5.2.1): *Hold Person* and *Calm Emotions* work on humanoids only; *Aid* takes three creatures, *Feather Fall* five,
+  *Beacon of Hope*, *Holy Aura* and others everyone in range; *Slow*, *Sleep*, *Weird* and *Mass Cure Wounds* those of the caster's choice in their
+  area; *Mass Heal* divides its 700 hit points and cures the healed. A kraken flings only whom it has grappled. For creators: a count of 0 of
+  *Targets*, *Divided among them* of *Heal*.
+- ***Slow* by its whole text:** half the speed, 2 less on AC and Dexterity saves, no reactions, an action or a bonus action, one attack, and
+  a spell with gestures fails one time in four. For creators: the buffs *Save bonus*, *One attack* and *Somatic fails*.
+- **Spells on empty ground:** what stays at a place (*Web*, *Entangle*, *Fog Cloud*, *Moonbeam*…) is cast where nobody stands. *Wall of Fire*,
+  *Wall of Thorns*, *Blade Barrier* and *Wind Wall* stand across the aimed place instead of running from the caster, *Wall of Ice* is a wall, and
+  a wall's line is shown while it is aimed; *Guardian of Faith* stays and strikes the foes that come near.
+- **The editor's map shows a changed building at once:** the agent server's pictures and the map view kept the old one until the editor was
+  started again.
 - **Windows under the eaves:** the upper windows of the Drowned Anchor, the chandlery, the cream town house, the villa and the lighthouse in
   Brindle Cove (and the library's brick shop) sit in the wall; the roof cut them.
 - **Damage of two types is one hit:** a *Flame Strike* on somebody lying at 0 hit points is one failed death save, and one save for

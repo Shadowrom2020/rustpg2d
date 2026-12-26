@@ -177,7 +177,8 @@ impl Game {
     /// Nick it can use, not yet this turn): then it costs no bonus action.
     pub(super) fn nick_ready(&self, who: Who) -> bool {
         let Some(c) = &self.fight else { return false };
-        if c.once.contains(&(who, "nick")) {
+        // (Slow: the extra attack Nick makes part of the Attack action would be its second.)
+        if c.once.contains(&(who, "nick")) || self.one_attack(who) {
             return false;
         }
         let right = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string);

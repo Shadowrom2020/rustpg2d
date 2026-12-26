@@ -50,7 +50,7 @@ impl Game {
 
     /// The tiles a spell's area covers when cast by `who` at `point` (`SpellDef::area_tiles`).
     pub(in crate::runtime) fn area_tiles(&self, who: Who, d: &SpellDef, point: TilePos) -> Vec<TilePos> {
-        d.area_tiles(self.who_tile(who), point)
+        d.area_tiles_from(self.space_anchor(who), self.space_n(who), point)
     }
 
     /// How far (tiles) `who` reaches with spell `d`: its range; a spell of the caster's range with
@@ -91,11 +91,7 @@ impl Game {
             return Err(if reach <= 1 { "Touch it: stand next to it" } else { "Out of range" });
         }
         // (A wall that acts on those in its line when it appears, Tsunami: the line across the aimed tile.)
-        let wall = d.parts.iter().find_map(|p| match p {
-            SpellPart::Lasting { effect } if effect.wall && !effect.later && d.area.is_none() && d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. } | SpellPart::Damage { .. })) => Some(effect.feet),
-            _ => None,
-        });
-        if let Some(feet) = wall {
+        if let Some(feet) = d.wall_acts() {
             let line = self.wall_line(who, point, (feet / 5).max(2) as i32);
             let hit: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| line.contains(p)) && d.allows_type(&self.who_kind(*w))).collect();
             return Ok((hit, point));
@@ -104,7 +100,14 @@ impl Game {
             let tiles = self.area_tiles(who, d, point);
             let self_origin = d.range == SpellRange::Caster && matches!(area.shape, Shape::Sphere | Shape::Cylinder | Shape::Cone | Shape::Line | Shape::Cube);
             // (A spell for some creature types alone: the others are left out.)
-            let hit: Vec<Who> = c.order.iter().filter(|f| !f.out && !(self_origin && f.who == who)).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| tiles.contains(p)) && d.allows_type(&self.who_kind(*w))).collect();
+            let mut hit: Vec<Who> = c.order.iter().filter(|f| !f.out && !(self_origin && f.who == who)).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| tiles.contains(p)) && d.allows_type(&self.who_kind(*w))).collect();
+            // (Of the caster's choice, Slow's six, Mass Cure Wounds': foes for a spell that harms, else its own side; those who
+            // need it, those nearest the middle first.)
+            if let Some(n) = d.target_count(slot) {
+                hit.retain(|w| self.willing(who, *w) != d.offensive());
+                hit.sort_by_key(|w| (self.need_of(d, *w), self.dist_to(*w, point)));
+                hit.truncate(n as usize);
+            }
             return Ok((hit, point));
         }
         if d.self_only() {
@@ -138,11 +141,17 @@ impl Game {
                 // More creatures of the target's side within range, nearest first.
                 let side = c.fighter(target).map(|f| f.side);
                 let mut more: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != target && Some(f.side) == side).map(|f| f.who).filter(|w| self.who_dist(who, *w) <= reach.max(1) && d.allows_type(&self.who_kind(*w))).collect();
-                more.sort_by_key(|w| self.who_dist(who, *w));
+                more.sort_by_key(|w| (self.need_of(d, *w), self.who_dist(who, *w)));
                 targets.extend(more.into_iter().take(n.saturating_sub(1)));
             }
         }
         Ok((targets, point))
+    }
+
+    /// For choosing whom spell `d` takes: 0 for one it does something for, 1 for one with all its hit points when it only heals.
+    pub(in crate::runtime) fn need_of(&self, d: &SpellDef, w: Who) -> u8 {
+        let (hp, max) = self.who_hp(w);
+        (d.heals() && hp >= max && !d.parts.iter().any(|p| matches!(p, SpellPart::TempHp { .. } | SpellPart::Buff { .. }))) as u8
     }
 
     /// Casts spell `id` of the current fighter at slot level `slot` (0 = a cantrip) at `at`:
@@ -288,6 +297,11 @@ impl Game {
         let dc = if d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. })) { format!(" {} {}", crate::lang::tr_ui("DC"), self.spell_dc(who)) } else { String::new() };
         let mode_text = self.project.db.spell(id).and_then(|s| s.modes().get(mode).map(|m| format!(" [{}]", crate::lang::tr(m)))).unwrap_or_default();
         self.fight_log(format!("{name}: {}{mode_text}{slot_text}{dc}", crate::lang::tr(&d.name)));
+        // (Slow: gestures too slow for the spell; what it cost is spent.)
+        if again.is_none() && d.somatic() && self.gestures_fail(who) {
+            self.resolving.mode = 0;
+            return Ok(());
+        }
         // The look: a projectile to the point, the impact there.
         let ts = self.ts();
         // (From the caster's hand to the chest of the one it is cast at, or to the ground, a deck's top, where an
@@ -322,6 +336,19 @@ impl Game {
         self.spell_impact_from(&d, feet_spot(point, ts), shots);
         self.resolving.mode = 0;
         Ok(())
+    }
+
+    /// Whether the spell `who` casts with gestures comes to nothing (`Buff::SomaticFails`: Slow, "a 25 percent chance the spell
+    /// fails"), said in the fight's log.
+    fn gestures_fail(&mut self, who: Who) -> bool {
+        let percent = conditions::buffs(self.who_conditions(who)).filter_map(|b| if let conditions::Buff::SomaticFails { percent } = b { Some(*percent) } else { None }).max().unwrap_or(0);
+        if percent == 0 {
+            return false;
+        }
+        let roll = crate::srd::dice::die(100);
+        let fails = roll <= percent;
+        self.fight_log(format!("{}: {} ({roll}/{percent})", self.who_name(who), crate::lang::tr_ui(if fails { "too slow, the spell fails" } else { "the gestures succeed" })));
+        fails
     }
 
     /// A spell's impact effect and sound where it lands (an area: a burst of its size).
@@ -442,6 +469,12 @@ impl Game {
         } else {
             Vec::new()
         };
+        // (Mass Heal: one amount for all of them, the one who lacks the most first.)
+        let mut to_divide = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level, divided: true } = p { Some(dice_of(self, by_level).map_or(0, |x| roll(&x))) } else { None });
+        let lacks = |g: &Game, w: Who| (g.who_hp(w).1 - g.who_hp(w).0).max(0);
+        if to_divide.is_some() {
+            targets.sort_by_key(|w| std::cmp::Reverse(lacks(self, *w)));
+        }
         for &t in &targets {
             if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) {
                 continue;
@@ -609,11 +642,20 @@ impl Game {
                         let line = if save_text.is_empty() { format!("{tname}: ") } else { format!("{tname}: {save_text}, ") };
                         taken.extend(self.damage_said_of(line, t, &parts, Some(caster), crate::srd::HitKind::Magical));
                     }
-                    SpellPart::Heal { by_level } => {
+                    SpellPart::Heal { by_level, divided } => {
                         // (Beacon of Hope: the most the dice can heal.)
                         let hope = conditions::buffs(self.who_conditions(t)).any(|b| matches!(b, conditions::Buff::Hope));
                         let most = |x: &str| crate::srd::Expr::parse(x).map(|e| e.range(&crate::srd::dice::NoMods).1.max(0)).unwrap_or(0) as i32;
-                        let n = dice_of(self, by_level).map_or(0, |x| if hope { most(&x) } else { roll(&x) });
+                        let n = match to_divide.as_mut().filter(|_| *divided) {
+                            Some(left) => {
+                                let n = lacks(self, t).min(*left);
+                                *left -= n;
+                                // ("Creatures healed by this spell also …": nothing more for one it doesn't heal.)
+                                gate = n > 0;
+                                n
+                            }
+                            None => dice_of(self, by_level).map_or(0, |x| if hope { most(&x) } else { roll(&x) }),
+                        };
                         if n > 0 && self.fight.is_some() {
                             self.fight_log(format!("{tname}: +{n} HP"));
                         }
@@ -1366,12 +1408,22 @@ impl Game {
     /// The tiles a spell aimed now would cover (the overlay).
     pub(super) fn aimed_area(&self) -> Vec<TilePos> {
         let Some(c) = &self.fight else { return Vec::new() };
-        let super::Aim::Cast(id, _) = &c.aim else { return Vec::new() };
+        let me = c.current().who;
+        let id = match &c.aim {
+            super::Aim::Cast(id, _) => id,
+            // (A Breath Weapon's cone or line.)
+            super::Aim::Feature(id) => return self.breath_tiles(me, id, c.cursor),
+            _ => return Vec::new(),
+        };
         let Some(d) = self.project.db.spell(id) else { return Vec::new() };
-        if d.area.is_none() {
-            return Vec::new();
+        let lasting = d.parts.iter().find_map(|p| if let SpellPart::Lasting { effect } = p { Some(effect) } else { None });
+        match (d.area, lasting) {
+            (Some(_), _) => self.area_tiles(me, d, c.cursor),
+            // (A wall: its line across the aimed tile; one that stays round a point, Conjure Celestial's pillar.)
+            (None, Some(e)) if e.wall => self.wall_line(me, c.cursor, (e.feet / 5).max(2) as i32),
+            (None, Some(e)) if !e.follows && !e.cage && e.rolls == 0 && e.feet > 0 => self.circle_tiles(c.cursor, (e.feet / 5) as i32),
+            _ => Vec::new(),
         }
-        self.area_tiles(c.current().who, d, c.cursor)
     }
 
     /// A Bless / Bane die rolled for an attack roll (`attack`) or a saving throw: what the buffs

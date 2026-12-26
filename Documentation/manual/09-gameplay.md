@@ -1169,8 +1169,13 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   on it, cones and lines from the caster toward it; everyone inside is a target, allies too. A
   cone covers as many tiles in every direction (since 0.36: a 15 ft cone 11 straight ahead, 12
   along a diagonal, a solid wedge the same on both sides of the aim; before, a diagonal one had
-  8); a line is one tile wide and as many tiles in every direction (a 15 ft line: 3 tiles
-  straight ahead and 3 along a diagonal).
+  8); a line is as many tiles in every direction (a 15 ft line: 3 tiles
+  straight ahead and 3 along a diagonal) and one tile wide, or two when its text says 10 feet (*Gust of Wind*, an ancient black
+  dragon's breath; since 0.45). What a big creature breathes starts at the edge of its space (since 0.45), and the tiles a breath
+  covered stay marked for a moment. **Of the caster's choice** (since 0.45): *Slow*'s six in its cube, *Sleep* and *Weird* take
+  foes only, *Mass Cure Wounds* the hurt of the caster's own side. **What stays at a place** is cast where nobody stands, too
+  (*Web*, *Entangle*, *Grease*, *Fog Cloud*, *Darkness*, *Silence*, the walls…; since 0.45); a spell that only strikes those in its area, a
+  *Fireball*, asks for somebody in it.
 - **What spells do** (their *parts*): a spell attack (the damage on a hit, a critical hit doubles the
   dice) or a saving throw against the DC (damage halved or none on a success, conditions only on a
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,
@@ -1199,7 +1204,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     failure (*Sleep*: incapacitated, then unconscious, a WIS save; elves and those immune to
     exhaustion or to being unconscious succeed: "doesn't sleep"). *Hold Person*, *Hold Monster*, *Blindness/Deafness*,
     *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
-    *Sunburst*, *Power Word Stun* and *Contagion* use it. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
+    *Sunburst*, *Power Word Stun* and *Contagion* use it. *Slow* (since 0.45 by its whole text): half the speed, 2 less on AC and
+    Dexterity saves, no reactions, an action or a bonus action, one attack with the Attack action, and a spell with gestures (S) fails
+    one time in four, its slot spent. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
     made end them, three failed turn to stone (or let the contagion last without more saves), in any order. Concentrated on for
     its whole minute, *Flesh to Stone* is for good: until *Greater Restoration* ends it. *Dominate Person*, *Dominate Beast* and
     *Dominate Monster* (since 0.45) let their target save again whenever it takes damage, not at its turns.
@@ -1375,7 +1382,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     whoever ends its turn within 5 ft of it, and sheds light. Its row *again* (a bonus action) rolls it up to 30 ft: into a
     creature's space, which makes the save, and there it stops;
   - **wall**: a wall across the aimed tile, its length in feet, stops walking and sight (*Wall of
-    Stone*, *Wall of Force*; cast outside a fight two tiles ahead).
+    Stone*, *Wall of Force*, *Wall of Ice*; cast outside a fight two tiles ahead). With **can be passed** it doesn't stop anybody: *Wall of Fire*,
+    *Wall of Thorns*, *Blade Barrier* and *Wind Wall* stand across the aimed place (since 0.45; before, a line from the caster) and act on
+    those they appear on.
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
@@ -1389,6 +1398,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   *Freedom of Movement*, *Invisibility*, *Jump*, *Longstrider* and *Spider Climb* take one more for each level of the slot above their own,
   as *Hold Person*, *Bless* and *Bane* did. You aim at one; the others are those nearest to it. Outside a fight the nearest of the party
   (within 30 feet) share such a spell, *Bless* and *Heroism* too.
+- **As many as the text says** (since 0.45): *Aid* takes three, *Feather Fall* five, *Beacon of Hope*, *Holy Aura*, *Aura of Life*, *Pass
+  without Trace*, *Animal Shapes*, *Compulsion* and *Divine Word* everyone in range. *Mass Heal*'s 700 hit points are one amount for all: who
+  lacks the most is healed first, and the healed are no longer blinded, deafened or poisoned. *Hold Person* and *Calm Emotions* work on
+  humanoids only.
 - **How long a spell lasts** (SRD 5.2.1): in a fight its rounds are counted as its caster's turns begin, whoever has the
   effect: a minute is ten rounds. What lasts one round ends as its text says: *until the start of your next turn* (*Shield*,
   *Ray of Frost*'s slowness, *Sunbeam*'s blindness, *Conjure Fey*'s fear) as the caster's next turn begins, *until the end of

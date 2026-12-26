@@ -14,7 +14,8 @@ Reference read when it is needed (the rules below stay here):
 | `Documentation/dev/workspace-map.md` | The crates and their modules: what lives where (test `the_workspace_map_names_real_files`) |
 | `Documentation/dev/game-autoplay.md` | The game's autoplay commands and `status` fields as sessions use them (the manual's `17-testing.md` is complete: test `autoplay_docs_are_complete`) |
 | `Documentation/dev/test-coverage.md` | The coverage map of the tests by names: which files each kind of test reaches and what nothing names (`scripts/coverage/map.py` makes its tables again) |
-| `Documentation/architecture.md` | How the pieces work together, decisions, known gaps |
+| `Documentation/architecture.md` | How the pieces work together, decisions, known gaps (test `the_architecture_names_real_things`: every file, type and function it names exists) |
+| `Documentation/dev/measurements.md` | The latest measured numbers of each kind (loading, frames, memory, builds), with date and how taken; a new one replaces the old one there |
 | `Documentation/manual/` | What creators and players see |
 
 ## The editor
@@ -186,8 +187,8 @@ What lives where (every crate and module, with the functions to start from) is
 **`Documentation/dev/workspace-map.md`**; `Documentation/architecture.md` explains how the
 pieces work together (the runtime's frame, the data model, formats and compatibility rules,
 caveats). Keep both current when the code's layout or its architecture changes (a new module: its
-line in the map; the test `the_workspace_map_names_real_files` fails when a file the map names is
-gone). The crates: `crates/engine` (the game and everything shared), `crates/gfx` (the platform
+line in the map; the tests `the_workspace_map_names_real_files` and `the_architecture_names_real_things` fail when what they
+name is gone). Write in the architecture document what is true today, in place of what was: history belongs in git and the CHANGELOG. The crates: `crates/engine` (the game and everything shared), `crates/gfx` (the platform
 layer), `crates/content` (what is done to a project's content outside the game: the asset library, packs,
 unused assets, exports; the engine must not depend on it), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
 `crates/studio` (the editor's window, binary `rustpg-editor`), `crates/game` (the game binary and

@@ -19,6 +19,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   The starter library has two: *Crooked storeys* and *Heavy stone and timber*, and 30 new wall, roof, timber and detail
   pictures. In the example Emberbrook is built in the first, Brindle Cove in the second, with higher walls and upper storeys;
   the timber-framed rooms have crooked beams.
+- **A building keeps the roof it names:** a style's roofs go to the buildings that name no roof picture; one that names one shows it
+  whatever its style, weathered and uneven like the others. Red-roofed houses are red, the chapel and the temple have slate.
+- **Signs and lamps hang on the wall as it stands:** on a house whose upper storey stands over the street a shop sign hangs from that storey's
+  wall, not under it, and what hangs on a leaning or bulging wall stays on its face, in the game, on the editor's map and while placing.
 - **Scatter sets against walls:** a set with *Against walls* puts its things only at the foot of buildings' walls, doors
   left free (*Clutter before houses*, *Clutter before quay houses*), and a **Lean-to** to set beside a house.
 - **Cloth that moves well:** robes, dresses and cloaks are simulated as whole sheets of cloth instead of a few loose chains.

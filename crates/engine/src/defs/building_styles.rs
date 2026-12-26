@@ -34,7 +34,8 @@ pub struct BuildingStyleDef {
     /// Pictures for the upper storey and the gables, one for each building. Empty = as below.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub upper_walls: Vec<TextureRef>,
-    /// Pictures for the roofs, one for each building. Empty = the building's own.
+    /// Pictures for the roofs: each building that names no roof picture of its own shows one of them. A building that names
+    /// one keeps it (a red roof, a chapel's slate, thatch).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub roofs: Vec<TextureRef>,
     /// Where the upper storey begins (0 = none). Only on buildings high enough for one above it.
@@ -202,8 +203,6 @@ impl TimberFrame {
 pub enum StylePart {
     /// The style's walls: it shows its own pictures there.
     Walls,
-    /// The style's roofs: it keeps its own (a thatched house among tiled ones).
-    Roof,
     /// The upper storey standing out.
     Storey,
     /// The timber frame.

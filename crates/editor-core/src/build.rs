@@ -68,14 +68,7 @@ pub fn is_window(p: &PropDef) -> bool {
     is_wall(p) && (p.id.contains("window") || p.name.to_lowercase().contains("window"))
 }
 
-/// Props that hang on a wall's face (the windows put on walls): scenery with a 3D model that
-/// turns, blocks nothing and stands on nothing of its own, on the wall pieces' grid (*Snap to*
-/// 32), at least a wall piece wide and 9 to 12 px deep, the model's back on the hitbox's front
-/// edge. Facing south it lies on the south face of an east-to-west wall piece; turned to face
-/// east, on the east face of a north-to-south one.
-pub fn hangs_on_wall(p: &PropDef) -> bool {
-    !p.solid && !p.flat && !p.door && p.block <= 0.0 && p.building.is_none() && !p.model.is_empty() && p.snap >= 32 && p.hitbox[0] >= 30.0 && p.hitbox[1] > 8.0 && p.hitbox[1] <= 12.0
-}
+pub use rustpg_engine::building::hangs_on_wall;
 
 /// Wall pieces something can hang on: blocks a wall high (not a counter, not a door).
 pub fn holds_windows(p: &PropDef) -> bool {

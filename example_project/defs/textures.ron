@@ -842,13 +842,6 @@
         frame_h: 128,
     ),
     (
-        id: "roof_clay",
-        image: "textures/buildings/roof_clay.png",
-        frame_w: 1000,
-        frame_h: 1000,
-        scale: 8,
-    ),
-    (
         id: "door_plank",
         image: "textures/buildings/door_plank.png",
         frame_w: 224,
@@ -881,13 +874,6 @@
         image: "textures/buildings/wall_timber_frame.png",
         frame_w: 1024,
         frame_h: 512,
-        scale: 8,
-    ),
-    (
-        id: "roof_slate",
-        image: "textures/buildings/roof_slate.png",
-        frame_w: 1024,
-        frame_h: 1024,
         scale: 8,
     ),
     (
@@ -1147,13 +1133,6 @@
         image: "textures/buildings/door_double.png",
         frame_w: 448,
         frame_h: 352,
-        scale: 8,
-    ),
-    (
-        id: "roof_shingle",
-        image: "textures/buildings/roof_shingle.png",
-        frame_w: 1024,
-        frame_h: 1024,
         scale: 8,
     ),
     (

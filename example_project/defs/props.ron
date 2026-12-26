@@ -3668,7 +3668,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
@@ -3742,7 +3742,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
@@ -3886,7 +3886,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             base: (
@@ -4081,7 +4081,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
@@ -4243,10 +4243,6 @@
             overhang: 8.0,
             wall: (
                 texture: "wall_fieldstone",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
@@ -4418,7 +4414,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             gable: (
@@ -4546,9 +4542,6 @@
         lock: None,
         building: Some((
             style: "crooked_storeys",
-            without: [
-                Roof,
-            ],
             height: 94.0,
             roof: Gable,
             ridge: Auto,
@@ -4703,9 +4696,6 @@
         lock: None,
         building: Some((
             style: "crooked_storeys",
-            without: [
-                Roof,
-            ],
             height: 72.0,
             roof: Gable,
             ridge: Auto,
@@ -4790,7 +4780,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
@@ -4925,9 +4915,6 @@
         lock: None,
         building: Some((
             style: "crooked_storeys",
-            without: [
-                Roof,
-            ],
             height: 72.0,
             roof: Gable,
             ridge: Auto,
@@ -5009,10 +4996,6 @@
             overhang: 8.0,
             wall: (
                 texture: "wall_fieldstone",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
@@ -6317,7 +6300,6 @@
             style: "crooked_storeys",
             without: [
                 Walls,
-                Roof,
             ],
             height: 146.0,
             roof: Cone,
@@ -8709,10 +8691,6 @@
                 texture: "wall_plaster_blue",
                 frame: 0,
             ),
-            roof_picture: (
-                texture: "roof_slate",
-                frame: 0,
-            ),
             base: (
                 texture: "base_stone",
                 frame: 0,
@@ -8792,10 +8770,6 @@
             overhang: 8.0,
             wall: (
                 texture: "wall_plaster_cream",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_clay",
                 frame: 0,
             ),
             base: (
@@ -8919,10 +8893,6 @@
                 texture: "wall_brick",
                 frame: 0,
             ),
-            roof_picture: (
-                texture: "roof_slate",
-                frame: 0,
-            ),
             base: (
                 texture: "base_stone",
                 frame: 0,
@@ -9043,10 +9013,6 @@
                 texture: "wall_fieldstone",
                 frame: 0,
             ),
-            roof_picture: (
-                texture: "roof_slate",
-                frame: 0,
-            ),
             base: (
                 texture: "base_stone",
                 frame: 0,
@@ -9126,10 +9092,6 @@
             overhang: 8.0,
             wall: (
                 texture: "wall_ashlar_grey",
-                frame: 0,
-            ),
-            roof_picture: (
-                texture: "roof_slate",
                 frame: 0,
             ),
             base: (
@@ -9277,10 +9239,6 @@
                 texture: "wall_fieldstone",
                 frame: 0,
             ),
-            roof_picture: (
-                texture: "roof_slate",
-                frame: 0,
-            ),
             base: (
                 texture: "base_stone",
                 frame: 0,
@@ -9387,7 +9345,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             gable: (
@@ -9496,7 +9454,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_shingle",
+                texture: "roof_shingle_old",
                 frame: 0,
             ),
             base: (
@@ -9666,7 +9624,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             gable: (
@@ -9784,7 +9742,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
@@ -9943,7 +9901,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_slate",
+                texture: "roof_slate_old",
                 frame: 0,
             ),
             gable: (
@@ -10135,7 +10093,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_clay",
+                texture: "roof_clay_old",
                 frame: 0,
             ),
             base: (
@@ -10300,7 +10258,6 @@
         building: Some((
             style: "heavy_stone",
             without: [
-                Roof,
                 Storey,
                 Turret,
                 Walls,
@@ -10385,7 +10342,7 @@
                 frame: 0,
             ),
             roof_picture: (
-                texture: "roof_shingle",
+                texture: "roof_shingle_old",
                 frame: 0,
             ),
             base: (
@@ -10461,7 +10418,6 @@
             style: "heavy_stone",
             without: [
                 Walls,
-                Roof,
             ],
             height: 256.0,
             roof: Cone,
@@ -10573,10 +10529,6 @@
                 texture: "wall_timber_frame",
                 frame: 0,
             ),
-            roof_picture: (
-                texture: "roof_shingle",
-                frame: 0,
-            ),
             base: (
                 texture: "base_stone",
                 frame: 0,
@@ -10659,9 +10611,6 @@
         lock: None,
         building: Some((
             style: "heavy_stone",
-            without: [
-                Roof,
-            ],
             height: 102.0,
             roof: Gable,
             ridge: Auto,

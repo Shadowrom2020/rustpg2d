@@ -381,7 +381,8 @@ impl Game {
         let d = &m.decor[i];
         let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)) else { return false };
         let tint = Color { a: self.view.cover_alpha.get(), ..WHITE };
-        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), d.angle_for(p), vec2(d.x as f32, d.y as f32), d.flip, tint)
+        let feet = self.assets.hung_feet(m, &self.project.db, p, d.state_index(), d.facing(), vec2(d.x as f32, d.y as f32));
+        self.assets.draw_prop(&self.project.db, p, d.state_index(), d.facing(), d.angle_for(p), feet, d.flip, tint)
     }
 
     /// Draws decoration `i` as it stands in the world: [`Game::draw_decor`], a building with its
@@ -1152,6 +1153,14 @@ impl Game {
         format!("cover={}{named} on_top={}", faded.len(), if on.is_empty() { "-".to_string() } else { on.join("|") })
     }
 
+    /// Where entity `e` is drawn: at its feet, but for a prop that hangs on a house's wall ([`render::Assets::hung_feet`]).
+    pub(super) fn drawn_feet(&self, e: &super::RtEntity) -> Vec2 {
+        match self.project.db.prop(&e.def).filter(|_| e.kind == EntityKind::Prop) {
+            Some(p) => self.assets.hung_feet(&self.loaded.map, &self.project.db, p, e.state, e.body.facing, e.body.pos),
+            None => e.body.pos,
+        }
+    }
+
     /// Draws entity `i` (its index of this frame).
     fn draw_entity(&self, i: usize, t: f32) {
         let ts = self.ts();
@@ -1167,7 +1176,7 @@ impl Game {
         let lying = !effects.is_empty() && crate::srd::conditions::rules(effects).lying;
         let drawn = match e.kind {
             EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, e.body.pos, false, Color { a: self.view.cover_alpha.get(), ..WHITE });
+                let ok = self.assets.draw_prop(db, d, e.state, e.body.facing, e.body.turned, self.drawn_feet(e), false, Color { a: self.view.cover_alpha.get(), ..WHITE });
                 if ok {
                     self.assets.draw_lit_windows(d, e.body.facing, e.body.pos, false, self.windows_strength(lights::WindowsOf::Entity(e.uid)), self.view.cover_alpha.get());
                 }

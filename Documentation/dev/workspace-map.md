@@ -234,7 +234,8 @@ crates/engine/src/      library: everything shared by game and editor
                         (what a style builds on: frames, stones, buttresses, sills and shutters, ivy, bay, porch, dormers, chimneys,
                         turret), field.rs (Field: lean, bulge, sag, storey, batter; natural = cut finer, weathered, bent),
                         atlas.rs (Pages: the pictures shared by a style's buildings), foot.rs (WallFoot: the ground before
-                        walls, for scatter sets against walls)
+                        walls, for scatter sets against walls), hung.rs (hangs_on_wall, hung_on: the house a sign or lamp
+                        hangs on, HungOn::stands_out: how far its wall stands out there; drawn so by Assets::hung_feet)
   decks.rs              props walked on (PropDef.walk_on: piers, bridges, ramps): Deck::of (its footprint and length by facing),
                         profile (Flat / Ramp / Arch / Sag), Decks (of_map, of_placed, height_at, seen_at = the ground point whose top the
                         pointer sees), lift (a height as a step on the ground), raised_light; drawn by scene3d::raise

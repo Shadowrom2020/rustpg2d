@@ -11,6 +11,7 @@ mod ai;
 mod ai_cast;
 mod asked;
 mod attack;
+mod auras;
 mod begin;
 pub(in crate::runtime) mod casting;
 mod command;
@@ -259,10 +260,12 @@ pub(super) struct Combat {
     /// The tiles a creature's save action (a breath) or a spell of the AI's has just covered, drawn for the seconds left: what
     /// a line or a cone caught is seen.
     pub covered: (Vec<TilePos>, f32),
+    /// Whom which aura (its creature and its name) has acted on this turn: once a turn (`auras.rs`).
+    pub aura_hit: Vec<(Who, String, Who)>,
 }
 
 /// How long the tiles of a breath stay marked (seconds).
-const COVERED: f32 = 1.4;
+pub(super) const COVERED: f32 = 1.4;
 
 /// What a fight log keeps.
 const LOG_LEN: usize = 40;
@@ -359,11 +362,15 @@ impl Game {
         // (Shapes, summons and lasting areas: a round of their caster's; those it starts in act on it.)
         self.tick_shapes(conditions::ROUND, Some(f.who));
         self.areas_new_turn();
+        if let Some(c) = &mut self.fight {
+            c.aura_hit.clear();
+        }
         self.tick_areas(conditions::ROUND, Some(f.who));
         // (Tsunami: the caster's moving walls go on.)
         self.areas_move(f.who);
         self.whirl_moves(f.who);
         self.areas_turn(f.who);
+        self.auras_turn_start(f.who);
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
         // (What somebody in the fight gave counts its rounds on that one's turns, `rounds_run`.)
@@ -537,6 +544,7 @@ impl Game {
         }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out).map(|f| f.who) {
             self.areas_turn_end(ended);
+            self.auras_turn_end(ended);
         }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current().who) {
             self.legendary_step(ended);
@@ -684,6 +692,11 @@ impl Game {
             if self.fight.as_ref().is_some_and(|c| !c.over) {
                 self.next_turn();
             }
+            return;
+        }
+        // (Dead or at 0 hit points on its own turn, by an opportunity attack or a burst: the turn is over.)
+        if self.fight.as_ref().is_some_and(|c| c.pending_blow.is_none() && (c.current().out || c.current().down)) {
+            self.next_turn();
             return;
         }
         let ai = self.fight.as_ref().is_some_and(|c| c.current().ai);

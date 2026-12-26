@@ -528,7 +528,7 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   *Left open for picking pockets:* shops' goods.
   *The ninth batch of SRD findings (2026-12-26):* line breaths and other areas by their texts, whom and how many a spell takes, *Slow* whole, areas on
   empty ground; content tests compare every library text with its data (`crates/editor-core/tests/content.rs`: areas, creature types, numbers of
-  targets), and `AREAS_NOT_BUILT` there lists the areas no action does yet (20 since the tenth batch: death bursts, auras).
+  targets), and `AREAS_NOT_BUILT` there lists the areas no action does yet (20 since the tenth batch: death bursts, auras; one since *What happens around a creature*).
   *The tenth batch (2026-12-26):* whom a monster's action takes (enemies, creature types), pushes and the kraken's throw, three missing actions, and twenty
   spells by their whole texts (*Confusion*'s table, higher maximums, escapes, areas that move, grow and hide); two more content tests compare texts and data.
   *The eleventh batch (2026-12-26):* whom a caster sees and *other than you*, areas entered by a push, everything a higher slot changes, kill clauses, the healer
@@ -750,7 +750,7 @@ filled in from that choice, and only then is it built.
   `QuestDef::goes_on_without_giver` keeps one open. Children and the farm's animals have a stat block but take no part in
   fights: nothing harms them (the maintainer may want it otherwise).
 
-- [ ] What happens around a creature — `feature/bursts-and-auras` (the maintainer, 2026-12-26)
+- [x] What happens around a creature — `feature/bursts-and-auras` (the maintainer, 2026-12-26; built 2026-12-27)
 
   **Goal.** The SRD 5.2.1 traits that act on whoever is near a creature, which the batches of 0.45.0 left as one piece of
   engine work: death bursts (the four mephits, the magmin, the balor's *Death Throes*), auras and stenches, and the other
@@ -765,6 +765,14 @@ filled in from that choice, and only then is it built.
 
   **Verify.** `AREAS_NOT_BUILT` is empty or names only what is not a trait of this kind; a play test per moment (a mephit
   bursts, a stench at a turn's start, an aura entered); a picture of each in a fight.
+
+  **Built** (2026-12-27). `StatBlock::auras` (*Bursts and auras*): when it acts (`AuraWhen`: it dies, its own turn ends, another's turn starts or ends
+  there, another comes in), what it does (a `StatAction`), and four marks (not while incapacitated, its Reaction, difficult ground, gives allies
+  heart); `runtime/turns/auras.rs`. Twenty on eighteen creatures of the starter library, compared with their texts by the test
+  `what_happens_around_a_creature_is_as_its_text_says`; also a darkmantle's darkness, a tarrasque's shaking and the legendary actions it lacked.
+  Auras act in fights only; a creature on the party's side acts by its text like a monster's; the 24 hours of immunity are the fight.
+  *Not built:* swallowing and possession (decided); a rust monster's *Destroy Metal* (a thing nobody holds; the one left in `AREAS_NOT_BUILT`); what starts
+  burning (the engine has no *Burning* hazard), a fire elemental's *Fire Form*, a shrieker's *Shriek*, an aboleth's victim drying out.
 
 - [ ] New music — `feature/new-music` (the maintainer, 2026-12-26)
 

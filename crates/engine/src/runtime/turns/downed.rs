@@ -59,6 +59,10 @@ impl Game {
     /// Out of the fight for good: characters are defeated (loot, Defeat triggers, XP); the hero
     /// dies (game over), a party member dies.
     pub(in crate::runtime) fn dies(&mut self, who: Who) {
+        // (Dead already, by a burst in the middle of what killed it: nobody dies twice.)
+        if self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.out) {
+            return;
+        }
         let name = self.who_name(who);
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
@@ -82,6 +86,8 @@ impl Game {
                         self.check_over();
                         return;
                     }
+                    // (A magmin's Death Burst: before its body is gone, on those around it.)
+                    self.bursts(who);
                     if self.loaded.entities[i].companion.is_some() {
                         // (A party member dies by the rules: its body lies where it fell, `dead_members.rs`.)
                         self.member_dies(i, true);

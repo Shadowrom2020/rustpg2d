@@ -827,7 +827,7 @@ impl SummonScale {
             }
         }
         if self.spell_attack {
-            for x in &mut b.actions {
+            for x in b.actions.iter_mut().chain(b.auras.iter_mut().map(|a| &mut a.does)) {
                 x.dc = dc;
             }
         }
@@ -1062,7 +1062,8 @@ impl SpellDef {
                 .flat_map(row)
                 .filter(|t| {
                     let (dx, dy) = (gap(t.0, anchor.0, last.0), gap(t.1, anchor.1, last.1));
-                    dx * dx + dy * dy <= n * n + n / 2 && (size == 1 || !inside(*t))
+                    // (Five feet around: every tile beside it, the corners too, as reach is measured.)
+                    dx * dx + dy * dy <= (n * n + n / 2).max(2) && (size == 1 || !inside(*t))
                 })
                 .collect();
         }

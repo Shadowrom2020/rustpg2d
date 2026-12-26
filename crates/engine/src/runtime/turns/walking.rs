@@ -109,6 +109,7 @@ impl Game {
         let jumper = (!fly && n == 1).then(|| (self.who_jump_score(who), self.who_jump_times(who), c.turn.moved));
         let is_drop = |t: TilePos| self.loaded.occupancy.has(t.0, t.1, super::occupancy::OCC_DROP) || self.chasm_at(t).is_some();
         let kept_in = self.area_keeps_out(start, who);
+        let rough_auras = self.aura_rough(who);
         out.insert(start, (0, start));
         let mut open = std::collections::BinaryHeap::new();
         open.push(std::cmp::Reverse((0u32, start)));
@@ -139,7 +140,7 @@ impl Game {
                 }
                 // (Difficult ground under any of its tiles, an opening one size smaller, or another's
                 // space: Difficult Terrain, double; SRD 5.2.1.)
-                let rough = squeezed || through || space.iter().any(|p| self.difficult_at(*p) || self.area_difficult(*p, who));
+                let rough = squeezed || through || space.iter().any(|p| self.difficult_at(*p) || self.area_difficult(*p, who) || rough_auras.contains(p));
                 let nc = cost + rules::step_cost(rough);
                 if nc > left {
                     continue;
@@ -350,7 +351,7 @@ impl Game {
         let from = self.who_tile(who);
         // (A long jump over a gap: a foot of movement per foot jumped.)
         let span = (next.0 - from.0).abs().max((next.1 - from.1).abs());
-        let cost = if span > 1 { span as u32 * rules::FEET_PER_TILE } else { rules::step_cost(self.difficult_at(next) || self.area_difficult(next, who)) };
+        let cost = if span > 1 { span as u32 * rules::FEET_PER_TILE } else { rules::step_cost(self.difficult_at(next) || self.area_difficult(next, who) || self.aura_rough(who).contains(&next)) };
         if span > 1 {
             let name = self.who_name(who);
             self.fight_log(format!("{name} {}", crate::lang::tr_ui("jumps across")));

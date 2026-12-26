@@ -347,8 +347,13 @@ impl Game {
             }
             self.leaps_beside(who, at);
         }
-        if a.whirl_ft > 0 {
+        if a.whirl_ft > 0 || a.darkness {
             self.start_action_area(who, a, point);
+        }
+        if a.breaks_concentration {
+            for t in targets.iter().filter(|t| self.concentration_of(**t).is_some()).copied().collect::<Vec<_>>() {
+                self.end_concentration(t);
+            }
         }
         self.count_use(who, a);
     }

@@ -389,6 +389,10 @@ pub enum SpellPart {
         /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
         #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
         until: crate::srd::conditions::LastsUntil,
+        /// The dice of an attack die, a save die or extra damage by the slot level the spell is cast at, where they grow with it
+        /// (Magic Weapon: 1, from level 3 on 2, from level 6 on 3); empty = the same at every slot.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        by_slot: Vec<(u32, String)>,
     },
     /// A light around the caster (or the target) for the duration (radius in tiles).
     Light { radius: f32 },
@@ -581,8 +585,13 @@ pub enum SpellPart {
     },
     /// A target with `hp` hit points or fewer (its current ones) dies at once, with no saving throw of its own;
     /// the parts after it act only on those it didn't kill (Power Word Kill: 100, else 12d12 psychic). After a
-    /// failed save when the spell has one (Divine Word: 20).
-    Kill { hp: u32 },
+    /// failed save when the spell has one (Divine Word: 20). With `falls` it drops to 0 hit points instead, as damage would
+    /// bring it there: a party member is down and makes death saves (a sea hag's Death Glare: 20).
+    Kill {
+        hp: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        falls: bool,
+    },
     /// The caster and the party go to another place, as through a portal: the screen fades, the companions come
     /// along, the arrival is autosaved, and a fight going on is left behind. The hero chooses where in a window
     /// (in a fight the Cast window, outside one the action bar's list): one of `places`, or, with none listed,
@@ -674,6 +683,38 @@ pub enum SpellPart {
     Seen,
     /// The other targets are within so many feet of the first one, wherever that is (Chain Lightning: 30).
     NearFirst { feet: u32 },
+    /// Only at creatures its caster can see ("a creature that you can see within range"): not at an invisible one, nor by a
+    /// blinded caster or into fog. The caster itself can always be its target.
+    InSight,
+    /// Never on its caster ("each creature other than you", "another creature"): one standing in its own area is left out
+    /// (Entangle).
+    NotCaster,
+    /// The spell lasts longer from a higher slot: the rounds by slot level (Dominate Person: 10 minutes at 6, 1 hour at 7);
+    /// from slot level `free_from` on it needs no concentration (Bestow Curse: 5; 0 = never).
+    Lasts {
+        by_slot: Vec<(u32, u32)>,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        free_from: u32,
+    },
+}
+
+/// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Enters {
+    /// However it comes in: on its own feet, pushed, pulled or thrown ("enters the area").
+    #[default]
+    AnyWay,
+    /// Only when it walks in itself ("moves into the area": Spike Growth).
+    OwnMove,
+    /// Never: the area acts only at a turn's start or end (Stinking Cloud).
+    Never,
+}
+
+impl Enters {
+    pub fn is_default(&self) -> bool {
+        *self == Enters::default()
+    }
 }
 
 /// How somebody makes a spell's saving throw ([`SpellPart::SaveOf`]).
@@ -881,6 +922,10 @@ pub struct Lasting {
     /// comes over (Moonbeam: 60). One that starts at the caster (a line of wind) is turned another way instead.
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub steered: u32,
+    /// Whom it acts on when they come into it (with `repeat`): those who come in any way, being pushed or thrown there too ("enters"), those
+    /// who walk in themselves ("moves into"), or nobody before a turn's start or end.
+    #[serde(skip_serializing_if = "Enters::is_default")]
+    pub enters: Enters,
 }
 
 /// An HP pool's victims (Sleep): of `(hit points, who)`, the lowest first while `pool` covers
@@ -1087,13 +1132,32 @@ impl SpellDef {
         self.components.split(',').any(|c| c.trim() == "S")
     }
 
-    /// The spell as cast at slot level `slot`: its area as large as it is then (`SpellPart::AreaGrows`).
+    /// The spell as cast at slot level `slot`: its area as large as it is then (`SpellPart::AreaGrows`), as long as it lasts and
+    /// whether it needs concentration (`SpellPart::Lasts`), the dice of its boons (`Buff`'s `by_slot`). Asked again at the same slot it stays as it is.
     pub fn at_slot(mut self, slot: u32) -> SpellDef {
         let more: u32 = self.parts.iter().map(|p| if let SpellPart::AreaGrows { per_slot } = p { per_slot * slot.saturating_sub(self.level.max(1)) } else { 0 }).sum();
         if let Some(a) = self.area.as_mut().filter(|_| more > 0) {
             a.feet += more;
             // (Grown once: the spell asked again stays as it is.)
             self.parts.retain(|p| !matches!(p, SpellPart::AreaGrows { .. }));
+        }
+        for p in &mut self.parts {
+            match p {
+                SpellPart::Lasts { by_slot, free_from } => {
+                    if let Some((_, rounds)) = by_slot.iter().rev().find(|x| x.0 <= slot) {
+                        self.duration_rounds = *rounds;
+                    }
+                    if *free_from > 0 && slot >= *free_from {
+                        self.concentration = false;
+                    }
+                }
+                SpellPart::Buff { buff, by_slot, .. } => {
+                    if let (Some(x), crate::srd::conditions::Buff::AttackDie { dice, .. } | crate::srd::conditions::Buff::SaveDie { dice, .. } | crate::srd::conditions::Buff::HitDamage { dice, .. }) = (dice_at(by_slot, slot), buff) {
+                        *dice = x.to_string();
+                    }
+                }
+                _ => {}
+            }
         }
         self
     }
@@ -1160,7 +1224,8 @@ impl SpellDef {
     /// The creature types the whole spell is for (its first part an `Only` with types): the types and whether
     /// it is for all others (`not`).
     pub fn only_for(&self) -> Option<(&[String], bool)> {
-        match self.parts.first() {
+        // (How it is aimed and how long it lasts doesn't count: Magic Circle's.)
+        match self.parts.iter().find(|p| !matches!(p, SpellPart::InSight | SpellPart::NotCaster | SpellPart::Lasts { .. })) {
             Some(SpellPart::Only { types, not, .. }) if !types.is_empty() => Some((types.as_slice(), *not)),
             _ => None,
         }
@@ -1256,7 +1321,7 @@ mod tests {
         d.parts = vec![SpellPart::WeaponAttack];
         // (True Strike: Self, but at a foe in the weapon's reach.)
         assert!(!d.self_only() && d.offensive());
-        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false, rounds: 0, until: Default::default() }];
+        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false, rounds: 0, until: Default::default(), by_slot: Vec::new() }];
         assert!(d.self_only());
         assert_eq!(d.again(), None);
         d.parts.push(parts[4].clone());
@@ -1301,7 +1366,7 @@ mod tests {
         f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0, hp_over: 0 };
         assert!(f.allows_type("beast") && !f.allows_type("undead"));
         let k: SpellPart = ron::from_str("Kill(hp: 100)").unwrap();
-        assert_eq!(k, SpellPart::Kill { hp: 100 });
+        assert_eq!(k, SpellPart::Kill { hp: 100, falls: false });
         let p: SpellPart = ron::from_str("Push(feet: 10)").unwrap();
         assert_eq!(p, SpellPart::Push { feet: 10, toward: false });
         let b: SpellPart = ron::from_str("Buff(buff: Detect(what: [\"magic\"]), on_caster: true)").unwrap();

@@ -307,6 +307,20 @@ pub struct StatAction {
     /// it sees there, who makes the save too, else as far off as it can. 0 = not thrown.
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub fling_ft: u32,
+    /// Its pull or push only moves a creature of this size or smaller; the condition befalls any (a chain devil's Conjure Infernal
+    /// Chain: Large). None = any size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub push_size: Option<Size>,
+    /// It pushes only whoever made the save, not those who failed it (a bulette's Deadly Leap: 5 ft).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub push_on_save: bool,
+    /// A target that fails the save with this many hit points or fewer dies; only the others take the damage (a solar's Slaying Bow:
+    /// 100). 0 = nobody.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub kill_hp: u32,
+    /// With `kill_hp`: such a target drops to 0 hit points instead of dying (a sea hag's Death Glare: 20).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub kill_falls: bool,
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -330,11 +344,13 @@ pub enum TargetState {
     Unaffected,
     /// It can see the creature (a ghost's Horrific Visage: "that can see the ghost").
     SeesIt,
+    /// Frightened, by whomever (a sea hag's Death Glare).
+    Frightened,
 }
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0 }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false }
     }
 }
 

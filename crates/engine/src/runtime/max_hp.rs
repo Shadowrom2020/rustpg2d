@@ -59,20 +59,25 @@ impl Game {
     }
 
     /// A spell of `source` raises `who`'s hit point maximum by `n` for `secs` seconds (0 = until it is ended), and its hit points by
-    /// as much as the maximum rose: nothing more under the same spell already (Aid, Heroes' Feast).
+    /// as much as the maximum rose: nothing more under the same spell already (Aid, Heroes' Feast), and a weaker casting takes
+    /// nothing from a stronger one ("the most potent effect applies").
     pub(super) fn raise_max_hp(&mut self, who: Who, n: i32, secs: f32, source: &str) {
         let before = self.who_hp(who).1;
         let Some(l) = self.who_conditions_mut(who).filter(|_| n > 0) else { return };
+        let spell = |s: &str| s.split('@').next().unwrap_or_default().to_string();
+        if l.iter().any(|a| spell(&a.source) == spell(source) && matches!(a.buff, Some(Buff::MoreMaxHp { hp }) if hp > n)) {
+            return;
+        }
         conditions::apply_buff(l, Buff::MoreMaxHp { hp: n }, secs, source);
         self.count_max_hp_lost(who);
         let (hp, max) = self.who_hp(who);
         let more = max - before;
-        if self.fight.is_some() {
-            let line = crate::lang::tr_ui("{}: +{} hit point maximum").replacen("{}", &self.who_name(who), 1).replacen("{}", &more.max(0).to_string(), 1);
-            self.fight_log(line);
-        }
         if more <= 0 {
             return;
+        }
+        if self.fight.is_some() {
+            let line = crate::lang::tr_ui("{}: +{} hit point maximum").replacen("{}", &self.who_name(who), 1).replacen("{}", &more.to_string(), 1);
+            self.fight_log(line);
         }
         // (One at 0 hit points is up again. It doesn't regain them: what keeps healing away doesn't keep these.)
         if hp <= 0 {

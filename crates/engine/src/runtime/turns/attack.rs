@@ -1040,6 +1040,17 @@ impl Game {
         let kind = if party { NumberKind::Hurt } else if crit { NumberKind::Crit } else { NumberKind::Hit };
         self.damage_number(head, n, kind);
         self.show(Show::Sound(self.project.config.sfx.hit.clone()));
+        self.loses_hp(target, n, parts);
+        self.after_damage(target, by);
+        // (Warding Bond's caster takes the same; concentration: a CON save.)
+        self.damage_taken(target, taken);
+        each
+    }
+
+    /// `target` loses `n` hit points, and what comes of it: at 0 hit points down, dead, knocked out or lying to regenerate, unless
+    /// something keeps it at 1. `parts`: the damage they come from (none: something that isn't damage, a sea hag's Death Glare).
+    pub(super) fn loses_hp(&mut self, target: Who, n: i32, parts: &[(i32, Option<DamageType>)]) {
+        let party = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.side == Side::Party);
         match target {
             Who::HERO => {
                 let before = self.hp();
@@ -1064,7 +1075,7 @@ impl Game {
                 }
             }
             _ => {
-                let Some(i) = self.who_index(target) else { return each };
+                let Some(i) = self.who_index(target) else { return };
                 let before = self.hp_of(&self.loaded.entities[i]);
                 let mut hp = (before - n).max(0);
                 self.set_hp(target, hp);
@@ -1072,7 +1083,7 @@ impl Game {
                     hp = 1;
                     self.set_hp(target, hp);
                 }
-                let Some(i) = self.who_index(target) else { return each };
+                let Some(i) = self.who_index(target) else { return };
                 self.show(Show::Hurt(target, before));
                 let e = &self.loaded.entities[i];
                 // (A party member's Wild Shape ends at 0 hit points, its own: it falls as itself.)
@@ -1109,10 +1120,6 @@ impl Game {
                 }
             }
         }
-        self.after_damage(target, by);
-        // (Warding Bond's caster takes the same; concentration: a CON save.)
-        self.damage_taken(target, taken);
-        each
     }
 }
 

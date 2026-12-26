@@ -6,6 +6,8 @@
 seed 15; wait 1; press f9; wait 4; console money 100000; encounters always; settime 9
 console teleport("village", "signpost_square"); wait 3; press m; wait 2; status; shot {shots}/map.png
 press escape; wait 1; console travel_to("emberbrook_region", "harbour"); wait 6; status; shot {shots}/road-fight.png
+# (The journey has to stop for the encounter first: with a seed that brings the storm first, status 2 lacks `stop=encounter` and the
+# rest of the stage is about something else. No foe has to be beaten: one that gets away leaves the way clear too.)
 # (Both fights are played by the AI for all four; the same seed gives the same fight.)
 turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 150; wait 4; status; shot {shots}/cleared.png
 # The World exit zone at the road's east end takes the journey on.
@@ -15,7 +17,10 @@ settime 9; console travel_to("emberbrook_region", "isle"); wait 8; status; shot 
 turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 150; wait 4; status; shot {shots}/deck-cleared.png
 click 12 15; wait 20; status; shot {shots}/isle.png
 press f5; wait 1; quit
-@expect * map=wayside
+@expect 2 stop=encounter
+@reject 2 stop=event
+@expect 2 map=wayside
+@expect 3 combat=off
 @expect * map=harbour
 @expect * stop=event:storm
 @expect * map=gull_isle

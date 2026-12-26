@@ -1602,7 +1602,7 @@ fn an_action_takes_whom_its_text_names() {
     use rustpg_engine::srd::statblock::npc_templates;
     use rustpg_engine::srd::Size;
     let b = starter();
-    let (mut wrong, mut found) = (Vec::new(), [0; 6]);
+    let (mut wrong, mut found, mut clauses) = (Vec::new(), [0; 6], 0);
     let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
     for (id, s) in blocks {
         for f in &s.features {
@@ -1624,13 +1624,21 @@ fn an_action_takes_whom_its_text_names() {
             }
             let has: Vec<String> = Some(a.dice.clone()).filter(|d| !d.is_empty()).into_iter().chain(a.extra.iter().map(|x| x.dice.clone())).collect();
             let types = types_named(&f.text);
+            // "Success: Half damage, and the target is pushed 5 feet": a bulette's; "If the target is Large or smaller, the devil moves
+            // the target": a chain devil's; "has 100 Hit Points or fewer, it dies": a solar's.
+            let pushed = f.text.split("Success:").nth(1).and_then(|t| number_after(t, "the target is pushed "));
+            let moved = [("Medium", Size::Medium), ("Large", Size::Large), ("Huge", Size::Huge)].iter().find(|x| failed.contains(&format!("If the target is {} or smaller, the ", x.0))).map(|x| x.1);
+            let killed = ["Hit Points or fewer, it dies", "Hit Points or fewer, it drops to 0 Hit Points"].iter().find_map(|m| failed.split(m).next().filter(|_| failed.contains(m))?.split_whitespace().next_back()?.parse::<u32>().ok());
+            clauses += [pushed.is_some(), moved.is_some(), killed.is_some()].iter().filter(|x| **x).count();
             for (i, said) in [f.text.contains("each enemy"), types != Default::default(), failed.contains("pushed up to"), size.is_some(), !dice.is_empty(), f.text.contains("The target is immune to this")].iter().enumerate() {
                 found[i] += *said as u32;
             }
             let of = [
                 (f.text.contains("each enemy") != a.foes_only, "each enemy"),
                 (types != (a.only_types.clone(), a.not_types.clone()), "the kinds of creatures"),
-                (number_after(failed, "pushed up to ").unwrap_or(0) != a.push_ft, "the push"),
+                (number_after(failed, "pushed up to ").or(pushed).unwrap_or(0) != a.push_ft || pushed.is_some() != a.push_on_save, "the push"),
+                (moved != a.push_size, "the size it pulls"),
+                (killed.map_or((0, false), |k| (k, failed.contains("it drops to 0 Hit Points"))) != (a.kill_hp, a.kill_falls), "whom it kills"),
                 (size != a.effect_size, "the size its condition takes"),
                 (dice != has, "the damage of a failure"),
                 (f.text.contains("The target is immune to this") != a.immune_saved, "immune after a save"),
@@ -1640,6 +1648,7 @@ fn an_action_takes_whom_its_text_names() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(found, [6, 5, 7, 4, 115, 6], "each enemy, kinds, pushes, sizes, damage, immune");
+    assert_eq!(clauses, 4, "pushed on a save, pulled up to a size, killed");
 }
 
 /// What a spell's text says of its save, its area and its slots is in its parts, and no other spell has it: a kind of creature that fails
@@ -1669,13 +1678,170 @@ fn a_spells_save_and_slots_are_as_its_text_says() {
         let dice = |at: u32, l: &[(u32, String)]| rustpg_engine::skills::dice_at(l, at).and_then(|x| Some((x.split('d').next()?.parse::<u32>().ok()?, x.split('d').nth(1)?.split(|c: char| !c.is_ascii_digit()).next()?.to_string())));
         let grows = |l: &[(u32, String)]| (from..9).all(|k| matches!((dice(k, l), dice(k + 1, l)), (Some(a), Some(b)) if b.0 == a.0 + n && b.1 == sides));
         grown += 1;
-        if !d.parts.iter().any(|p| matches!(p, Damage { by_level, .. } | Repeat { by_level, .. } if grows(by_level))) {
+        // (Conjure Minor Elementals': a boon on the caster's attacks.)
+        if !d.parts.iter().any(|p| matches!(p, Damage { by_level, .. } | Repeat { by_level, .. } | Buff { by_slot: by_level, .. } if grows(by_level))) {
             wrong.push(d.id.as_str());
         }
     }
-    // (Its dice are a buff on the caster's attacks, which no slot changes yet: reported to the maintainer.)
-    assert_eq!(wrong, ["conjure-minor-elementals"], "their damage doesn't grow");
+    assert!(wrong.is_empty(), "their damage doesn't grow: {wrong:?}");
     assert_eq!(grown, 36);
+}
+
+/// Every spell's "Using a Higher-Level Spell Slot" is in its data: more targets, dice, hit points, feet, creatures or a longer
+/// duration; and no spell lasts longer, or gives more, from a higher slot whose text doesn't say so.
+#[test]
+fn a_higher_slot_does_what_the_spells_text_says() {
+    use rustpg_engine::skills::SpellPart::*;
+    let b = starter();
+    // The dice or numbers of a part that grow: by_level lists, and those of boons.
+    let lists = |d: &rustpg_engine::skills::SpellDef| -> Vec<Vec<(u32, String)>> {
+        let mut out = Vec::new();
+        for p in &d.parts {
+            match p {
+                Damage { by_level, .. } | Heal { by_level, .. } | TempHp { by_level } | RaiseMaxHp { by_level } | Repeat { by_level, .. } | Burst { by_level, .. } | Buff { by_slot: by_level, .. } => out.push(by_level.clone()),
+                _ => {}
+            }
+        }
+        out
+    };
+    // The first dice of an expression, or its flat number: ("8", "d6"), ("70", "").
+    let split = |x: &str| -> Option<(u32, String)> {
+        let first = x.split(['+', '-']).next()?.trim();
+        match first.split_once('d') {
+            Some((n, s)) => Some((n.parse().ok()?, format!("d{s}"))),
+            None => Some((first.parse().ok()?, String::new())),
+        }
+    };
+    // (Temporary hit points: "2d4+4", the number after the dice grows.)
+    let flat = |x: &str| x.split('+').next_back().and_then(|n| n.trim().parse::<u32>().ok());
+    let feet = |d: &rustpg_engine::skills::SpellDef, k: u32| d.clone().at_slot(k).area.map_or(0, |a| a.feet);
+    let rounds = |n: u32, unit: &str| n * if unit.starts_with("minute") { 10 } else if unit.starts_with("hour") { 600 } else { 14400 };
+    // What of a text isn't played: Wall of Ice's sheet of frigid air, Arcane Hand's grip.
+    let not_played = [("wall-of-ice", "1d6"), ("arcane-hand", "2d6")];
+    let (mut wrong, mut texts, mut longer, mut boons) = (Vec::new(), 0, Vec::new(), Vec::new());
+    for d in &b.db.spells {
+        if d.parts.iter().any(|p| matches!(p, Lasts { .. })) {
+            longer.push(d.id.as_str());
+        }
+        if d.parts.iter().any(|p| matches!(p, Buff { by_slot, .. } if !by_slot.is_empty())) {
+            boons.push(d.id.as_str());
+        }
+        let Some(text) = d.description.split("Using a Higher-Level Spell Slot.").nth(1) else { continue };
+        texts += 1;
+        let from = d.level;
+        let scale = d.parts.iter().find_map(|p| if let Summon { scale, .. } = p { scale.clone() } else { None });
+        let mut known = false;
+        let mut must = |what: &str, ok: bool| {
+            known = true;
+            if !ok {
+                wrong.push(format!("{}: {what}", d.id));
+            }
+        };
+        if ["one additional creature", "one additional Beast", "one additional Humanoid", "one additional ray", "One additional bolt", "one more dart"].iter().any(|m| text.contains(m)) {
+            must("one target more", d.parts.iter().any(|p| matches!(p, Targets { per_slot: 1, .. })));
+        }
+        // "by 1d8", "by 10", "5 additional": each of them for every slot level above the spell's.
+        for w in text.split(" increase").skip(1) {
+            let Some(x) = w.split("by ").nth(1).and_then(|x| x.split([' ', ',']).next()) else { continue };
+            let Some((n, dice)) = split(x) else { continue };
+            if w.contains("radius") || text.contains("radius increases") {
+                must("a larger area", feet(d, from + 1) == feet(d, from) + n);
+            } else if w.contains(" hour for each") {
+                must("an hour more", (from..=9).all(|k| d.clone().at_slot(k).duration_rounds == d.duration_rounds + 600 * n * (k - from)));
+            } else if let Some(sc) = &scale {
+                must("its creature's dice", sc.dice == x);
+            } else if !not_played.contains(&(d.id.as_str(), x)) {
+                let grows = lists(d).iter().any(|l| (from..9).all(|k| {
+                    let at = |k: u32| rustpg_engine::skills::dice_at(l, k).map(str::to_string);
+                    matches!((at(k).and_then(|x| split(&x)), at(k + 1).and_then(|x| split(&x))), (Some(a), Some(b)) if b.0 == a.0 + n && a.1 == dice && b.1 == dice)
+                }));
+                must(x, grows);
+            }
+        }
+        if let Some(n) = text.split("You gain ").nth(1).and_then(|x| x.split(' ').next()?.parse::<u32>().ok()) {
+            must("more temporary hit points", lists(d).iter().any(|l| (from..9).all(|k| matches!((rustpg_engine::skills::dice_at(l, k).and_then(flat), rustpg_engine::skills::dice_at(l, k + 1).and_then(flat)), (Some(a), Some(b)) if b == a + n))));
+        }
+        if text.contains("Use the spell slot\'s level") || text.contains("Use the spell slot's level") {
+            must("its creature grows", scale.as_ref().is_some_and(|s| s.hp > 0));
+        }
+        if text.contains("ast longer") || text.contains("duration is longer") {
+            // "level 5 (up to 10 minutes), 6 (up to 1 hour), or 7+ (up to 8 hours)".
+            let mut said: Vec<(u32, u32)> = Vec::new();
+            for k in text.match_indices('(').map(|m| m.0) {
+                let Some(slot) = text[..k].split_whitespace().rev().find_map(|w| w.chars().next()?.to_digit(10)) else { continue };
+                let mut w = text[k + 1..].trim_start_matches("up to ").split([' ', ')']);
+                let (Some(n), Some(unit)) = (w.next().and_then(|n| n.parse().ok()), w.next()) else { continue };
+                said.push((slot, rounds(n, unit)));
+            }
+            must("no durations read", !said.is_empty());
+            let want = |k: u32| said.iter().rev().find(|x| x.0 <= k).map_or(d.duration_rounds, |x| x.1);
+            must("how long it lasts", (from..=9).all(|k| d.clone().at_slot(k).duration_rounds == want(k) && d.clone().at_slot(k).concentration == d.concentration));
+        }
+        // Those that say it in their own words.
+        match d.id.as_str() {
+            "bestow-curse" => {
+                let at: Vec<(u32, bool)> = (3..=9).map(|k| d.clone().at_slot(k)).map(|x| (x.duration_rounds, x.concentration)).collect();
+                // (Until dispelled: a hundred years.)
+                must("its durations", at == [(10, true), (100, true), (4800, false), (4800, false), (14400, false), (14400, false), (525_600_000, false)]);
+            }
+            "magic-weapon" => {
+                let bonus = |k: u32| -> Vec<String> { d.clone().at_slot(k).parts.iter().filter_map(|p| if let Buff { buff: rustpg_engine::srd::conditions::Buff::AttackDie { dice, .. } | rustpg_engine::srd::conditions::Buff::HitDamage { dice, .. }, .. } = p { Some(dice.clone()) } else { None }).collect() };
+                must("its bonus", (2..=9).all(|k| bonus(k) == vec![["1", "2", "3"][usize::from(k >= 3) + usize::from(k >= 6)]; 2]));
+            }
+            "animate-dead" => must("two creatures more", scale.as_ref().is_some_and(|s| s.count == 2)),
+            "create-undead" => must("a ghoul more", scale.as_ref().is_some_and(|s| s.count == 1)),
+            "dispel-magic" => must("the slot's level", d.parts.contains(&Dispel)),
+            "globe-of-invulnerability" => must("a level higher", d.parts.iter().any(|p| matches!(p, Lasting { effect } if effect.ward == 5))),
+            _ => {}
+        }
+        if !known {
+            wrong.push(format!("{}: a text this test can't read: {text}", d.id));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(texts, 98);
+    longer.sort();
+    boons.sort();
+    assert_eq!(longer, ["bestow-curse", "dominate-beast", "dominate-monster", "dominate-person", "hex", "hunters-mark", "magic-circle", "mass-suggestion"]);
+    assert_eq!(boons, ["conjure-minor-elementals", "magic-weapon"]);
+}
+
+/// Whom a spell can't take is in its parts as its text says it: "a creature you can see", "other than you", and whether those who
+/// come into what stays of it do so in any way ("enters") or on their own feet ("moves into").
+#[test]
+fn a_spell_leaves_out_whom_its_text_does() {
+    use rustpg_engine::skills::{Enters, SpellPart};
+    let b = starter();
+    let has = |p: SpellPart| -> Vec<&str> { b.db.spells.iter().filter(|d| d.parts.contains(&p)).map(|d| d.id.as_str()).collect() };
+    let whom = ["creature", "creatures", "Humanoid", "Beast", "target", "object", "of your choice", "within 60 feet of you", "metal armor,"];
+    let sees = |t: &str| whom.iter().any(|w| ["you can see", "that you can see"].iter().any(|s| t.match_indices(&format!("{w} {s}")).any(|m| !t[m.0..].starts_with(&format!("{w} {s} or hear")))));
+    // (Knock's object is a door or a chest.)
+    let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && d.id != "knock").map(|d| d.id.as_str()).collect();
+    assert_eq!(has(SpellPart::InSight), said);
+    assert_eq!(said.len(), 52);
+    let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
+    assert_eq!(has(SpellPart::NotCaster), others);
+    assert_eq!(others.len(), 2);
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        for p in &d.parts {
+            let SpellPart::Lasting { effect } = p else { continue };
+            let t = &d.description;
+            let want = if ["moves into or within the area", "moves to a space within", "moves within 20 feet of it"].iter().any(|w| t.contains(w)) {
+                Enters::OwnMove
+            } else if t.contains("enters") || !effect.repeat {
+                Enters::AnyWay
+            } else {
+                Enters::Never
+            };
+            assert_eq!(effect.enters, want, "{}: {t}", d.id);
+            if want != Enters::AnyWay {
+                found.push(d.id.as_str());
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["earthquake", "guardian-of-faith", "prismatic-wall", "spike-growth", "stinking-cloud"]);
 }
 
 /// Spells whose text names an area that isn't what they strike or keep: what is played otherwise,
@@ -1942,6 +2108,9 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
             if asks.contains("each creature in a 60-foot Cone that can see the ") {
                 want.push(TargetState::SeesIt);
             }
+            if asks.contains("one Frightened creature") {
+                want.push(TargetState::Frightened);
+            }
             let action = s.actions.iter().find(|a| a.name == name);
             let has: Vec<TargetState> = action.map(|a| a.only_on.iter().copied().filter(|x| *x != TargetState::GrappledByIt).collect()).unwrap_or_default();
             let who = format!("{} {name}", c.id);
@@ -1955,7 +2124,7 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
         }
     }
     found.sort();
-    assert_eq!(found, ["succubus Draining Kiss", "vampire Bite", "vampire-bat Bite", "vampire-spawn Bite"]);
+    assert_eq!(found, ["sea-hag Death Glare", "succubus Draining Kiss", "vampire Bite", "vampire-bat Bite", "vampire-spawn Bite"]);
     let she = b.db.character("succubus").unwrap().stats.as_ref().unwrap().spellcasting.as_ref().unwrap();
     let charm = she.spells.iter().find(|x| x.spell == "dominate-person").expect("her Charm");
     assert_eq!((charm.level, charm.innate, charm.per_day, she.dc), (8, true, 0, 15));

@@ -726,6 +726,7 @@ impl Game {
         if self.fighter_tiles(target).iter().any(|(_, _, p)| space.contains(p)) {
             return false;
         }
+        let was = self.who_space(target);
         let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(to, n), n) } else { feet_spot(to, self.ts()) };
         match self.who_index(target) {
             None => self.player_mut().pos = p,
@@ -734,6 +735,7 @@ impl Game {
                 self.occupy(i);
             }
         }
+        self.areas_on_way(target, &[was, space], false);
         true
     }
 

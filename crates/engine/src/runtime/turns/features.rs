@@ -603,6 +603,7 @@ impl Game {
             ActEffect::Spell { spell, level: slot, ability } => {
                 let d = self.project.db.spell(spell).cloned().ok_or("No such spell")?;
                 let slot = (*slot).max(d.level);
+                let d = d.at_slot(slot);
                 let at = match tile {
                     Some(t) => super::casting::CastAt::Tile(t),
                     None if d.area.is_some() => super::casting::CastAt::Tile(self.who_tile(target)),

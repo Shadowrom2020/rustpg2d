@@ -7,7 +7,7 @@
 //! - **difficult** tiles cost double (`difficult_for`), for the caster's foes only with
 //!   `foes_only`;
 //! - **repeat**: the spell's save, damage and condition act again on a creature that starts its
-//!   turn inside or enters (once a turn), with `per_tile` on every tile it moves in it; **turn end** (Flaming
+//!   turn inside or enters (once a turn; pushed, pulled or thrown in too, unless `enters` says otherwise), with `per_tile` on every tile it moves in it; **turn end** (Flaming
 //!   Sphere; with `repeat` also on whoever enters: Moonbeam): on one that ends its turn there, and it **rolls** into a creature with
 //!   the caster's bonus action, or is moved whole (`steered`: Moonbeam, Gust of Wind), or drifts by itself (`moves`: Cloudkill);
 //! - an **opaque** wall that can be passed (Wall of Fire) hides who is behind it (`wall_between`), and a **damage limit** ends an area
@@ -29,7 +29,7 @@ use super::who::Who;
 use super::Game;
 use crate::grid::feet_tile;
 use crate::path::TilePos;
-use crate::skills::{Lasting, SpellDef};
+use crate::skills::{Enters, Lasting, SpellDef};
 
 /// A lasting area on the map.
 pub(super) struct LiveArea {
@@ -564,6 +564,10 @@ impl Game {
     fn area_acts(&mut self, k: usize, who: Who) {
         let (spell, slot, caster) = (self.areas[k].spell.clone(), self.areas[k].slot, self.areas[k].caster);
         let Some(d) = self.project.db.spell(&spell).cloned() else { return };
+        // ("Whenever a creature you can see enters": Conjure Animals' pack.)
+        if !self.may_be_taken(caster, &d, who) {
+            return;
+        }
         self.areas[k].hit.push(who);
         self.spell_on(caster, &d, slot, &[who], None, true);
         // (Guardian of Faith: gone when it has dealt its 60 damage.)
@@ -590,25 +594,42 @@ impl Game {
         }
     }
 
-    /// `who` stepped onto `t`: the repeating areas there act (once a turn; every tile with
-    /// `per_tile`).
-    pub(super) fn areas_step(&mut self, who: Who, t: TilePos) {
-        for k in self.areas_at(t) {
-            if k >= self.areas.len() {
-                continue;
-            }
-            let a = &self.areas[k];
-            if !a.effect.repeat || !self.area_touches(k, who) || (!a.effect.per_tile && a.hit.contains(&who)) {
-                continue;
-            }
-            self.area_acts(k, who);
+    /// `who` came from the spaces `way` starts with through the others to where it is now, in a fight: the repeating areas it came into
+    /// on the way act on it, once a turn (with `per_tile` at every tile of its own walk). `own`: it walked itself; else it was pushed,
+    /// pulled, thrown, dragged or teleported, which counts for those that act on whoever enters them ([`crate::skills::Enters`]).
+    pub(super) fn areas_on_way(&mut self, who: Who, way: &[Vec<TilePos>], own: bool) {
+        if self.fight.is_none() || self.areas.is_empty() {
+            return;
         }
+        // (In the middle of another spell or attack, a push: what holds for that one doesn't hold here.)
+        let held = std::mem::take(&mut self.resolving);
+        for step in way.windows(2) {
+            for k in 0..self.areas.len() {
+                let gone = self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.out);
+                let Some(a) = self.areas.get(k).filter(|_| !gone) else { break };
+                let takes = match a.effect.enters {
+                    Enters::AnyWay => true,
+                    Enters::OwnMove => own,
+                    Enters::Never => false,
+                };
+                if !takes || !a.effect.repeat || a.map != self.loaded.map.name || !self.area_touches(k, who) {
+                    continue;
+                }
+                let (each, hit) = (a.effect.per_tile && own, !a.effect.per_tile && a.hit.contains(&who));
+                let tiles = self.area_now(k);
+                let inside = |space: &[TilePos]| space.iter().any(|p| tiles.contains(p));
+                if !hit && inside(&step[1]) && (each || !inside(&step[0])) {
+                    self.area_acts(k, who);
+                }
+            }
+        }
+        self.resolving = held;
     }
 
-    /// The `hit` lists start over with `who`'s turn.
-    pub(super) fn areas_new_turn(&mut self, who: Who) {
+    /// A turn starts: whom each area acted on starts over ("for the first time on a turn").
+    pub(super) fn areas_new_turn(&mut self) {
         for a in &mut self.areas {
-            a.hit.retain(|w| *w != who);
+            a.hit.clear();
         }
     }
 

@@ -304,6 +304,13 @@ impl Game {
         }
     }
 
+    /// `who`, one of the encounter's monsters, got away from the fight: it isn't in the way any more.
+    pub(super) fn road_foe_gone(&mut self, who: super::who::Who) {
+        if let Some(i) = self.who_index(who).filter(|i| self.loaded.entities[*i].spawned_by == Some(ROAD_FOES)) {
+            self.loaded.entities[i].active = false;
+        }
+    }
+
     /// The encounter's monsters still standing here.
     fn road_foes_left(&self) -> Vec<String> {
         self.loaded.entities.iter().filter(|e| e.spawned_by == Some(ROAD_FOES) && e.active && !e.lying.knocked_out && self.hp_of(e) > 0).map(|e| e.def.clone()).collect()

@@ -33,6 +33,7 @@
                     Poisoned,
                 ],
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -346,6 +347,7 @@
                     minus: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -389,6 +391,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -648,6 +651,7 @@
                 ],
                 how: Fails,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -690,6 +694,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -909,6 +914,7 @@
             NearFirst(
                 feet: 30,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -965,6 +971,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1192,6 +1199,7 @@
                 condition: Prone,
                 on_fail: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1337,6 +1345,7 @@
                     turn_end: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1825,6 +1834,7 @@
                 ],
                 damage_type: Some(Force),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1941,6 +1951,14 @@
                 hurt: true,
                 no_turns: true,
             ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (5, 100),
+                    (6, 600),
+                    (7, 4800),
+                ],
+            ),
         ],
         story_only: false,
         visual: (
@@ -1986,6 +2004,14 @@
             Repeat(
                 hurt: true,
                 no_turns: true,
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (6, 100),
+                    (7, 600),
+                    (8, 4800),
+                ],
             ),
         ],
         story_only: false,
@@ -2113,6 +2139,7 @@
                 ),
             ),
             Escape,
+            NotCaster,
         ],
         story_only: false,
         visual: (
@@ -2309,6 +2336,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -2411,6 +2439,7 @@
                 ],
                 damage_type: Some(Necrotic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -2681,6 +2710,7 @@
             "wizard",
         ],
         parts: [
+            InSight,
             Mode(
                 name: "A foe",
             ),
@@ -2998,6 +3028,7 @@
                     later: true,
                     foes_only: true,
                     damage_limit: 60,
+                    enters: OwnMove,
                 ),
             ),
         ],
@@ -3126,6 +3157,7 @@
                     least: 1,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3157,6 +3189,7 @@
             Buff(
                 buff: Haste,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3228,6 +3261,7 @@
                     (9, "18d4 + MOD"),
                 ],
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3285,6 +3319,7 @@
                 casting: Bonus,
                 at_once: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3417,6 +3452,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3460,6 +3496,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3510,6 +3547,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3541,6 +3579,13 @@
                     dice: "1d6",
                     damage_type: Some(Force),
                 ),
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (3, 4800),
+                    (5, 14400),
+                ],
             ),
         ],
         story_only: false,
@@ -4106,6 +4151,7 @@
                 count: 3,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4144,11 +4190,21 @@
                     dice: "1",
                     minus: false,
                 ),
+                by_slot: [
+                    (2, "1"),
+                    (3, "2"),
+                    (6, "3"),
+                ],
             ),
             Buff(
                 buff: HitDamage(
                     dice: "1",
                 ),
+                by_slot: [
+                    (2, "1"),
+                    (3, "2"),
+                    (6, "3"),
+                ],
             ),
         ],
         story_only: false,
@@ -4246,6 +4302,7 @@
                 count: 0,
                 per_slot: 0,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4288,6 +4345,7 @@
                 count: 6,
                 per_slot: 0,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4592,6 +4650,7 @@
             Repeat(
                 damage: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4668,6 +4727,7 @@
                 half: false,
             ),
             Shape(),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4717,6 +4777,7 @@
                 rounds: 1,
                 until: SourceStart,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4878,6 +4939,7 @@
                     prop: "prismatic_light",
                     passable: true,
                     opaque: true,
+                    enters: OwnMove,
                 ),
             ),
         ],
@@ -5051,6 +5113,16 @@
                 effect: (
                     keep_out: true,
                 ),
+            ),
+            Lasts(
+                by_slot: [
+                    (4, 1200),
+                    (5, 1800),
+                    (6, 2400),
+                    (7, 3000),
+                    (8, 3600),
+                    (9, 4200),
+                ],
             ),
             Mode(
                 name: "Celestials",
@@ -5552,6 +5624,7 @@
                 ],
                 damage_type: Some(Radiant),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -6176,6 +6249,7 @@
                     repeat: true,
                     per_tile: true,
                     later: true,
+                    enters: OwnMove,
                 ),
             ),
         ],
@@ -6327,6 +6401,7 @@
                 effect: (
                     obscures: true,
                     repeat: true,
+                    enters: Never,
                 ),
             ),
         ],
@@ -6454,6 +6529,7 @@
                 condition: Charmed,
                 on_fail: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -7123,6 +7199,7 @@
             Buff(
                 buff: Bond(),
             ),
+            NotCaster,
         ],
         story_only: false,
         costly: Some((
@@ -7453,6 +7530,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -7604,6 +7682,14 @@
                     dice: "1d6",
                     damage_type: Some(Necrotic),
                 ),
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (2, 2400),
+                    (3, 4800),
+                    (5, 14400),
+                ],
             ),
         ],
         story_only: false,
@@ -7966,6 +8052,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8003,6 +8090,15 @@
                     dice: "1d8",
                     damage_type: Some(Necrotic),
                 ),
+            ),
+            Lasts(
+                by_slot: [
+                    (4, 100),
+                    (5, 4800),
+                    (7, 14400),
+                    (9, 525600000),
+                ],
+                free_from: 5,
             ),
         ],
         story_only: false,
@@ -8069,6 +8165,9 @@
             Summon(
                 creature: "skeleton",
                 count: 1,
+                scale: Some((
+                    count: 2,
+                )),
             ),
         ],
         story_only: false,
@@ -8117,6 +8216,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8169,6 +8269,7 @@
                     turn_end: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8302,6 +8403,14 @@
                 count: 12,
                 per_slot: 0,
             ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (7, 144000),
+                    (8, 432000),
+                    (9, 5270400),
+                ],
+            ),
         ],
         story_only: false,
         visual: (
@@ -8334,6 +8443,9 @@
             Summon(
                 creature: "ghoul",
                 count: 3,
+                scale: Some((
+                    count: 1,
+                )),
             ),
         ],
         story_only: false,
@@ -8390,6 +8502,7 @@
                 rounds: 1,
                 until: SourceStart,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8437,6 +8550,7 @@
                     turn_end: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8478,6 +8592,12 @@
             Repeat(
                 hurt: true,
                 no_turns: true,
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (9, 4800),
+                ],
             ),
         ],
         story_only: false,
@@ -8526,6 +8646,7 @@
                     repeat: true,
                     later: true,
                     feet: 100,
+                    enters: Never,
                 ),
             ),
         ],
@@ -8585,6 +8706,7 @@
                     Stunned,
                 ],
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8839,6 +8961,7 @@
             Shape(
                 max_cr: "4",
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8931,6 +9054,7 @@
                 per_slot: 0,
             ),
             Repeat(),
+            InSight,
             Mode(
                 name: "Away from you",
             ),
@@ -8989,6 +9113,7 @@
                 buff: Exposed(),
             ),
             Repeat(),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9029,6 +9154,7 @@
                 casting: Action,
                 at_once: true,
             ),
+            InSight,
             Mode(
                 name: "Away from you",
             ),
@@ -9114,6 +9240,7 @@
             "wizard",
         ],
         parts: [
+            InSight,
             Mode(
                 name: "Enlarge",
             ),
@@ -9177,6 +9304,7 @@
                 casting: Action,
                 at_once: true,
             ),
+            InSight,
             Mode(
                 name: "Asleep",
             ),
@@ -9248,6 +9376,14 @@
                     dice: "2d8",
                     damage_type: Some(Acid),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
             Mode(
                 name: "Cold",
@@ -9257,6 +9393,14 @@
                     dice: "2d8",
                     damage_type: Some(Cold),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
             Mode(
                 name: "Fire",
@@ -9266,6 +9410,14 @@
                     dice: "2d8",
                     damage_type: Some(Fire),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
             Mode(
                 name: "Lightning",
@@ -9275,6 +9427,14 @@
                     dice: "2d8",
                     damage_type: Some(Lightning),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
         ],
         story_only: false,
@@ -9322,6 +9482,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9361,6 +9522,7 @@
                     ],
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9399,6 +9561,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9702,6 +9865,7 @@
         ],
         parts: [
             Travel(),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -10093,6 +10257,7 @@
                     feet: 5,
                 ),
             ),
+            InSight,
             Mode(
                 name: "Air",
                 damage_type: Some(Lightning),

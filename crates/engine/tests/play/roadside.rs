@@ -76,7 +76,7 @@ fn settled(game: &mut Game) {
 
 /// The example on a scratch copy, the game started in the village (without its intro), the clock
 /// at 9 in the morning. `storm`: whether the coast road keeps its storm.
-fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
+fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters, tweak: impl FnOnce(&mut Project)) -> Game {
     example_copy(&tmp.join("proj"));
     std::fs::write(tmp.join("proj/scripts/road_test.rhai"), format!("fn road_test() {{ travel_to(\"{WORLD}\", \"harbour\"); }}\nfn road_quiet() {{}}\nfn road_win() {{ defeat_enemies(); }}\n")).unwrap();
     let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
@@ -86,6 +86,7 @@ fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
     if !storm {
         road.events.clear();
     }
+    tweak(&mut project);
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("road_quiet".into()), ..Default::default() }).expect("the game starts");
     // (Dice where the SRD 5.2.1's Low group, a wolf for a level 1 hero, leaves the hero standing to step out: since 0.42;
     // on 38 its bite knocked the hero prone and the way out was too far.)
@@ -103,7 +104,7 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     }
     let tmp = Scratch::new("roadside_fight");
     // (At 60 frames a second: the hero walks by clicks.)
-    let mut game = start(&tmp, false, RoadEncounters::Always);
+    let mut game = start(&tmp, false, RoadEncounters::Always, |_| {});
     assert_eq!(field(&game, "road_encounters"), "always");
     let set_out = game.world.total_hours();
     game.run_script("road_test");
@@ -166,12 +167,50 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
 }
 
 #[test]
+fn a_foe_that_got_away_leaves_the_way_clear() {
+    if !crate::common::start("roadside::a_foe_that_got_away_leaves_the_way_clear", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("roadside_fled");
+    // (Every monster of the road runs from the first blow on: nobody is beaten, all get away.)
+    let mut game = start(&tmp, false, RoadEncounters::Always, |p| {
+        for d in &mut p.db.characters {
+            if let rustpg_engine::defs::Behavior::Chase { flee_below, .. } = &mut d.behavior {
+                *flee_below = 2.0;
+            }
+            if let Some(s) = &mut d.stats {
+                (s.speed_ft, s.initiative) = (90, Some(-90));
+            }
+        }
+    });
+    game.world.person.own.max_hp = 500;
+    game.world.hero.hp = Some(500);
+    game.run_script("road_test");
+    assert!(until(&mut game, 1200, |g| field(g, "map") == "wayside" && in_fight(g)), "the encounter: {}", game.status());
+    game.turn_command("fast on");
+    // (The hero only ends their turns: nobody falls.)
+    for _ in 0..12 {
+        if !until(&mut game, 1200, |g| !in_fight(g) || field(g, "combat").split(':').nth(1) == Some("player")) || !in_fight(&game) {
+            break;
+        }
+        game.turn_command("end");
+        frames(&mut game, 2);
+    }
+    assert!(!in_fight(&game), "they are gone: {}", field(&game, "combat"));
+    assert!(until(&mut game, 300, |g| journey(g).contains(" clear")), "the way is clear: {}", journey(&game));
+    // The way out goes on to the harbour, not back.
+    click_tile(&mut game, 1.0, 9.0);
+    assert!(until(&mut game, 600, |g| g.world.travel.journey.as_ref().is_some_and(|j| j.fight.is_none())), "the way out: {} at {}", journey(&game), field(&game, "tile"));
+    assert!(journey(&game).contains("to=harbour") && !journey(&game).contains(" back"), "{}", journey(&game));
+}
+
+#[test]
 fn the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds() {
     if !crate::common::start("roadside::the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("roadside_storm");
-    let mut game = start(&tmp, true, RoadEncounters::Never);
+    let mut game = start(&tmp, true, RoadEncounters::Never, |_| {});
     assert!(game.world.travel.known_places.get(WORLD).is_none_or(|k| !k.contains("wilds")), "the Wilds aren't known at the start");
     game.save_game("before").expect("saved");
     game.finish_writes();

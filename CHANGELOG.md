@@ -201,6 +201,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   a plant always fails against *Blight*, a construct has disadvantage against *Shatter*. Areas whose text says *ends its turn there* act then, not as
   a turn starts. For creators: the parts *Area grows*, *Raise max HP*, *Short rest*, *Save of*, *Escape*, *Willing*, *Seen* and *Near first*, the
   buffs *More max HP* and *Confused*, and more of *Repeat* and *Lasting area*.
+- **A road fight is won when the last foe ran away:** one that got away still counted, so "The way is clear" never came and the World exit turned
+  the party back.
+- **The computer's healers go to whoever is down:** a party member it plays, or a monster, casts *Healing Word* at once, walks up to an ally at 0 hit points
+  it can touch this turn with *Cure Wounds*, and else makes them stable with *Spare the Dying*. It left them lying when no healing reached from where it stood.
+- **"A creature you can see" holds for players too** (SRD 5.2.1): 52 spells refuse a target the caster can't see ("You can't see them") and leave such ones out
+  of their areas. *Entangle* no longer catches its own caster, and *Warding Bond* isn't cast on oneself.
+- **Pushed into an area is entering it** (SRD 5.2.1): pushed, pulled, thrown, dragged or teleported into *Wall of Fire*, *Moonbeam* or *Web*, a creature
+  is struck as if it had walked in, once a turn; not by what says *moves into* (*Spike Growth*).
+- **What a higher slot gives** (SRD 5.2.1): *Hex*, *Hunter's Mark*, *Dominate Beast*, *Person* and *Monster*, *Bestow Curse*, *Mass Suggestion* and *Magic Circle*
+  last longer, *Magic Weapon* gives +2 and +3, *Conjure Minor Elementals* 1d8 more a level, *Animate Dead* and *Create Undead* raise more.
+- **Aid goes to those who lack it**, says no line for nothing, and a weaker casting takes nothing from a stronger one.
+- **Four monsters by their whole text** (SRD 5.2.1): a chain devil's chain pulls only a Large or smaller creature, a bulette's leap pushes who saved 5 feet, a
+  solar's *Slaying Bow* kills at 100 hit points or fewer, and a sea hag's *Death Glare*, on frightened creatures only, brings one with 20 or fewer to 0. For
+  creators: *Pull and push up to size*, *Pushes on a successful save*, *Kills at (hit points)*, *To 0 hit points instead of dead*, the spell parts *Only at whom
+  the caster sees*, *Not on the caster* and *Lasts longer from a higher slot*, *Dice by slot level* of a buff and *Acts on whoever comes in* of a lasting area.
+- **No badge reads like an ability:** *Confusion*'s said `CON`, now `CNF`; two of the translations' too (Spanish and Portuguese `DES`, German `GES`).
 - **The fight log says who saved** against a spell that only gives an effect (*Slow*, *Bane*) or only pushes.
 - **The editor's map shows a changed building at once:** the agent server's pictures and the map view kept the old one until the editor was
   started again.

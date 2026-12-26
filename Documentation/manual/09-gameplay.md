@@ -265,7 +265,8 @@ round ([Time of day](#time-of-day)).
   Action; also one whose healing is in the item's magic parts, as the Potion of Healing's), and the fight's log
   says so (*Dagny drinks Potion of Healing.*); when critical, or troubled by a condition, it uses something else it
   carries that helps. An ally at 0 HP next to it gets a **healing potion** it carries first (since 0.42; the dying
-  before the stable). It doesn't walk across the map for either.
+  before the stable). It doesn't walk across the map for either. A **caster that knows healing** does (since 0.45): for an ally at 0 HP it casts
+  *Healing Word* from where it stands, else walks up when *Cure Wounds* reaches them this turn, else makes them stable with *Spare the Dying*.
 - **Giving a potion** (since 0.42): the hero, or a companion the player plays, gives a healing potion
   to an ally at **0 HP** next to it by clicking that ally (*Not an ally at 0 HP*, *No healing potion*,
   *Too far away* say why not). It is the giver's **Bonus Action** (SRD 5.2.1, *Potion of Healing*:
@@ -821,7 +822,7 @@ save").
 potions, traps and scripts with the *Apply condition* / *Remove condition* actions, or
 `apply_condition` / `remove_condition`. Applying a running condition keeps the longer duration;
 exhaustion adds a level. The status frame shows a badge per condition with the seconds left
-(`PSN 9`, `EXH2`), and one for a magical contagion once its effects show (`CTG`); characters get badges
+(`PSN 9`, `EXH2`; none reads like an ability: *Confusion*'s is `CNF`, since 0.45), and one for a magical contagion once its effects show (`CTG`); characters get badges
 over their heads and tints; the character sheet lists them (a curse by its name). The hero's conditions are saved, and a stat block's *Can't get* list keeps a character free
 of some.
 
@@ -1176,6 +1177,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   foes only, *Mass Cure Wounds* the hurt of the caster's own side. **What stays at a place** is cast where nobody stands, too
   (*Web*, *Entangle*, *Grease*, *Fog Cloud*, *Darkness*, *Silence*, the walls…; since 0.45); a spell that only strikes those in its area, a
   *Fireball*, asks for somebody in it.
+  **Whom you can see** (since 0.45): a spell on "a creature you can see" (*Hold Person*, *Magic Missile*, *Healing Word*) can't be cast at one who is
+  invisible to the caster or behind darkness or fog ("You can't see them"), and an area of such a spell leaves them out. *Entangle* doesn't hold its caster.
 - **What spells do** (their *parts*): a spell attack (the damage on a hit, a critical hit doubles the
   dice) or a saving throw against the DC (damage halved or none on a success, conditions only on a
   failure; Evasion counts), damage, healing, temporary hit points, conditions (paralyzed, prone,
@@ -1394,6 +1397,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     each of its turns;
   - **nobody sees through it** (since 0.45): *Wall of Fire*, *Wall of Thorns* and *Prismatic Wall* hide who is behind them; blindsight and tremorsense find them;
   - **larger from a higher slot** (since 0.45): *Fog Cloud* 20 ft, *Confusion* 5 ft a level; *Guardian of Faith* is gone when it has dealt 60 damage;
+  - **pushed in is entered** (since 0.45): whoever is pushed, pulled, thrown, dragged or teleported into a spell's area enters it as if they had walked, once a turn;
+    not where the text says *moves into* (*Spike Growth*, *Guardian of Faith*, *Prismatic Wall*);
+  - **longer from a higher slot** (since 0.45): *Hex*, *Hunter's Mark*, the *Dominate* spells, *Bestow Curse*, *Mass Suggestion* and *Magic Circle*;
+    *Magic Weapon* gives +2 from slot 3 and +3 from slot 6, *Conjure Minor Elementals* 1d8 more a level, *Animate Dead* and *Create Undead* raise more;
   - where the text says *ends its turn there*, the area acts at the end of a turn and on whoever enters it, once a turn (since 0.45);
   - **acts at the end of a turn** and **rolls** (since 0.45): *Flaming Sphere* appears on a free tile you aim at, burns
     whoever ends its turn within 5 ft of it, and sheds light. Its row *again* (a bonus action) rolls it up to 30 ft: into a
@@ -2695,7 +2702,7 @@ the battle map with the monsters in their zone and the fight starts as an encoun
 
 ![A wolf met on the coast road after the storm: the fight on the battle map The Wayside, between the meadow's fence and the beach](../images/game-road-encounter.webp)
 
-- **Won:** the corpses can be looted first ("The way is clear: leave the battlefield to travel
+- **Won:** when no monster is left (one that ran off is gone: since 0.45), the corpses can be looted first ("The way is clear: leave the battlefield to travel
   on."); walking into the World exit zone brings back the travel screen and the journey goes on
   from where it stopped, the clock on by the hours walked and the fight's time. A battle map
   without a World exit zone goes on at once. Another map entered from the battle map after the win (a

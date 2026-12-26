@@ -130,7 +130,7 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 344 | 141703 | 818 | 189 | 252 / 59 / 66 / 2 / 24 | 7 |
+| `engine` | 344 | 141886 | 820 | 189 | 252 / 59 / 66 / 2 / 24 | 7 |
 | `content` | 9 | 3694 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
 | `editor-core` | 84 | 39486 | 288 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
 | `studio` | 94 | 39113 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
@@ -228,7 +228,7 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/refactor.rs` | 1325 | 12 | 79 |  | editor-core/content editor-core/every_command editor-core/workspace |  |  |  |
 | `src/render/character.rs` | 79 |  | 4 |  |  |  |  |  |
 | `src/render/chasm.rs` | 661 | 8 | 1 |  |  |  |  |  |
-| `src/render/cloth.rs` | 816 | 5 | 8 | fight_answers fight_by_ai round_buildings | editor-core/content |  |  |  |
+| `src/render/cloth.rs` | 994 | 7 | 8 | fight_answers fight_by_ai round_buildings | editor-core/content |  |  |  |
 | `src/render/detail.rs` | 200 | 5 | 3 |  |  |  |  |  |
 | `src/render/fish.rs` | 63 | 1 |  |  |  |  |  |  |
 | `src/render/grade.rs` | 48 |  |  |  |  |  |  |  |
@@ -240,7 +240,7 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/render/loading.rs` | 260 | 4 | 3 |  |  |  |  |  |
 | `src/render/mod.rs` | 1634 | 5 | 25 | asked_only bestiary headless +3 | engine/editor_play |  |  |  |
 | `src/render/model/buildings.rs` | 318 |  | 3 |  |  |  |  |  |
-| `src/render/model/clothed.rs` | 201 |  |  |  |  |  |  |  |
+| `src/render/model/clothed.rs` | 206 |  |  |  |  |  |  |  |
 | `src/render/model/detail.rs` | 335 |  | 1 |  |  |  |  |  |
 | `src/render/model/gear.rs` | 327 |  | 8 | bestiary headless |  |  |  |  |
 | `src/render/model/info.rs` | 222 |  | 4 |  | engine/editor_play |  |  |  |
@@ -770,7 +770,7 @@ After each: the files whose code (tests aside) calls into it by these names, *re
 - `crates/engine/src/runtime/turns/orders.rs` (242): `engine/src/runtime/turns/ai_cast.rs` *, `engine/src/runtime/turns/attack.rs` *, `engine/src/runtime/turns/casting.rs` * +4
 - `crates/engine/src/building/field.rs` (241): `engine/src/building.rs` *, `engine/src/building/look.rs` *, `engine/src/render/ground.rs` * +2
 - `crates/engine/src/runtime/area_ways.rs` (224): `engine/src/runtime/areas.rs` *, `engine/src/runtime/turns/command.rs` *, `engine/src/runtime/turns/mod.rs` * +3
-- `crates/engine/src/render/model/clothed.rs` (201): `engine/src/render/model/info.rs` *, `engine/src/render/model/mod.rs` *, `engine/src/render/model/posed.rs` *
+- `crates/engine/src/render/model/clothed.rs` (206): `engine/src/render/model/info.rs` *, `engine/src/render/model/mod.rs` *, `engine/src/render/model/posed.rs` *
 - `crates/engine/src/runtime/turns/ending.rs` (201): `engine/src/runtime/chasms.rs` *, `engine/src/runtime/combat.rs` *, `engine/src/runtime/entermap.rs` * +4
 
 ### Script functions no `.rhai` file, play test, stage or manual example calls (2 of 318)

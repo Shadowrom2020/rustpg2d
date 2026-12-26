@@ -28,8 +28,11 @@ fn like(id: &str, bonus: i32, dc: i32) -> impl Fn(&mut Project) {
 }
 
 fn takes(s: &mut StatBlock, from: &StatBlock, bonus: i32, dc: i32) {
-    (s.initiative, s.attacks, s.actions, s.spellcasting, s.multiattack) = (Some(60), from.attacks.clone(), from.actions.clone(), from.spellcasting.clone(), from.multiattack);
+    (s.initiative, s.attacks, s.actions, s.spellcasting) = (Some(60), from.attacks.clone(), from.actions.clone(), from.spellcasting.clone());
+    (s.multiattack, s.multiattack_of) = (from.multiattack, from.multiattack_of.clone());
     s.attacks.iter_mut().for_each(|a| a.bonus = bonus);
+    // (Without the vampire's Charm: `multiattack.rs`.)
+    s.actions.retain(|a| a.spell.is_empty());
     s.actions.iter_mut().for_each(|a| a.dc = dc);
     if let Some(c) = &mut s.spellcasting {
         c.dc = dc;
@@ -42,7 +45,7 @@ fn gob(g: &Game) -> i32 {
     s.split(" combat=").nth(1).and_then(|x| x.split("-Gob:").nth(1)).and_then(|x| x.split('/').next()).and_then(|x| x.parse().ok()).unwrap_or_else(|| panic!("no goblin: {s}"))
 }
 
-fn hurt_gob(g: &mut Game, n: i32) {
+pub(crate) fn hurt_gob(g: &mut Game, n: i32) {
     g.console_command(&format!(r#"heal_character("Gob", -{n})"#));
     frames(g, 4);
 }
@@ -124,6 +127,8 @@ fn it_takes_hold_first_to_bite_after() {
         });
         let g = &mut game;
         my_turn(g);
+        // (An Unarmed Strike's Grapple is none of its Multiattack's attacks: it takes the whole action, and the Bite comes a turn later.)
+        assert!(!hands || log(g).contains("grapple") && lines(g, "Goblin Archer: Bite").is_empty() && lines(g, "Goblin Archer > ").is_empty(), "{}", log(g));
         next_turn(g);
         let l = log(g);
         let (held, bitten) = (l.find("Alex: Grappled").or(l.find("grapple")), l.find("Goblin Archer: Bite"));
@@ -222,7 +227,7 @@ fn uncanny_dodge_halves_the_whole_hit() {
 }
 
 /// The hero's failed death saves (successes / failures in the status).
-fn failures(g: &Game) -> u32 {
+pub(crate) fn failures(g: &Game) -> u32 {
     let s = field(g, "death_saves");
     s.split("player:").nth(1).and_then(|x| x.split('/').nth(1)).and_then(|x| x.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()).unwrap_or_else(|| panic!("not down: {s}"))
 }

@@ -27,6 +27,8 @@ pub(in crate::runtime) enum ReactChoice {
     /// A smite spell (`SpellCast::AfterHit`: Divine Smite, Shining Smite) after the hero's melee
     /// hit: the offered one of this index ([`super::Combat::smite_spells`]).
     SmiteSpell(u8),
+    /// Superior Hunter's Defense: resistance to a type of the damage until the turn ends.
+    HuntersDefense,
 }
 
 impl ReactChoice {
@@ -41,6 +43,7 @@ impl ReactChoice {
             ReactChoice::Counterspell => "Counterspell",
             ReactChoice::Smite => "Divine Smite",
             ReactChoice::SmiteSpell(_) => "Smite spell",
+            ReactChoice::HuntersDefense => "Superior Hunter's Defense",
         }
     }
 
@@ -56,6 +59,7 @@ impl ReactChoice {
             ReactChoice::Counterspell => "counterspell",
             ReactChoice::Smite => "smite",
             ReactChoice::SmiteSpell(_) => "smite_spell",
+            ReactChoice::HuntersDefense => "hunters_defense",
         }
     }
 
@@ -65,6 +69,7 @@ impl ReactChoice {
             ReactChoice::Shield => "+5 AC until your next turn: the hit misses",
             ReactChoice::Parry => "+AC against this melee attack",
             ReactChoice::UncannyDodge => "Half the damage",
+            ReactChoice::HuntersDefense => "Resistance to the damage until the turn ends",
             ReactChoice::Deflect => "Less damage from the missile",
             ReactChoice::HellishRebuke => "Fire at the attacker, DEX save for half",
             ReactChoice::Counterspell => "Stop the spell being cast (a slot)",
@@ -233,6 +238,9 @@ impl Game {
             if seen {
                 options.push(ReactChoice::UncannyDodge);
             }
+        }
+        if self.who_rider(target, |e| (*e == FeatureEffect::ReactionResistDamage).then_some(())).is_some() {
+            options.push(ReactChoice::HuntersDefense);
         }
         if options.is_empty() {
             return ReactNow::None;

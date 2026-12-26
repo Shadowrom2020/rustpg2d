@@ -5563,9 +5563,9 @@
                 id: "superior-hunters-defense",
                 name: "Superior Hunter\'s Defense",
                 level: 15,
-                text: "When you take damage, you can take a Reaction to give yourself Resistance to it until the end of the turn. (In the game: the damage is halved.)",
+                text: "When you take damage, you can take a Reaction to give yourself Resistance to that damage and any other damage of the same type until the end of the current turn.",
                 effects: [
-                    ReactionHalveDamage,
+                    ReactionResistDamage,
                 ],
             ),
             (

@@ -1508,6 +1508,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Mace",
+                        "Radiant Flame",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (cleric)",
             senses: "Passive Perception 15",
             features: [
@@ -6395,6 +6404,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             senses: "Darkvision 60 ft.; Passive Perception 10",
             features: [
@@ -6919,6 +6936,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Breath Weapon",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon",
             speeds: (
@@ -7262,6 +7293,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Mace",
+                        "Radiant Flame",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (cleric)",
             senses: "Passive Perception 15",
             features: [

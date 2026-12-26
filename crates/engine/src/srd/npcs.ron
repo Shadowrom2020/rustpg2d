@@ -572,6 +572,23 @@
             ),
         ],
         multiattack: 3,
+        multiattack_of: [
+            (
+                times: 1,
+                attacks: [
+                    "Spear",
+                ],
+                actions: [
+                    "Shield Bash",
+                ],
+            ),
+            (
+                times: 2,
+                attacks: [
+                    "Spear",
+                ],
+            ),
+        ],
         creature_type: "humanoid",
         senses: "Passive Perception 11",
         features: [
@@ -1139,6 +1156,23 @@
             ),
         ],
         multiattack: 2,
+        multiattack_of: [
+            (
+                times: 1,
+                attacks: [
+                    "Dagger",
+                ],
+                actions: [
+                    "Enthralling Panache",
+                ],
+            ),
+            (
+                times: 1,
+                attacks: [
+                    "Dagger",
+                ],
+            ),
+        ],
         creature_type: "humanoid",
         senses: "Passive Perception 11",
         features: [

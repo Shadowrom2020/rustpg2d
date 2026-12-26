@@ -19,6 +19,7 @@ mod ending;
 mod features;
 mod mastery;
 mod monster_actions;
+mod multi;
 mod reactions;
 mod said;
 pub(in crate::runtime) mod menu;
@@ -152,6 +153,10 @@ pub(super) struct Turn {
     pub disengaged: bool,
     /// Attacks left of the Attack action (Multiattack).
     pub attacks_left: u32,
+    /// The parts left of a Multiattack that names them (`StatBlock::multiattack_of`); empty: any attack, `attacks_left` times.
+    pub multi: Vec<crate::srd::MultiPart>,
+    /// Its Attack action is under way: what is left of it may be used though the action is taken.
+    pub begun: bool,
     /// It took the Attack action (the off-hand's bonus attack may follow).
     pub attacked: bool,
     /// An attack of its Attack action was made with a light weapon in the right hand (the
@@ -403,11 +408,11 @@ impl Game {
         self.find_hidden_passively(me.who);
         let speed = self.who_speed(me.who);
         // (Extra Attack: the hero's class; Multiattack, a party member's Extra Attack: the block.)
-        let multi = self.multiattack_of(me.who);
+        let (multi, parts) = (self.multiattack_of(me.who), self.multi_parts(me.who));
         let act = conditions::can_act(self.who_conditions(me.who));
         let Some(c) = self.fight.as_mut() else { return };
         c.turn.speed = speed;
-        c.turn.attacks_left = multi;
+        c.turn.attack_anew(multi, parts);
         c.ai_t = if c.fast { 0.0 } else { 0.35 };
         if !act {
             let line = format!("{} {}", self.who_name(me.who), crate::lang::tr_ui("can't act"));

@@ -134,8 +134,10 @@ impl Game {
             let _ = self.take_act(super::actions::TurnAct::Search);
             return;
         }
+        // (Whom its bite or kiss can take now, held or charmed: up to them, before any other foe.)
+        let (prey, prey_r) = self.ai_prey(me.who, &foes);
         // No attack at all (an unarmed commoner): Help an ally against a foe next to both.
-        if specs.is_empty() && !turn.action {
+        if specs.is_empty() && !turn.action && prey.is_empty() {
             let side = me.side;
             let helpable = foes.iter().copied().find(|f| {
                 self.who_dist(me.who, *f) <= 1 && self.fight.as_ref().is_some_and(|c| c.order.iter().any(|a| a.side == side && a.who != me.who && !a.out && !a.down && self.who_dist(a.who, *f) <= 1))
@@ -145,13 +147,15 @@ impl Game {
                 return;
             }
         }
-        if foes.is_empty() || specs.is_empty() {
+        // (One with save actions alone, a vampire's bat: it goes where it can use them.)
+        let act_r = if specs.is_empty() { self.ai_action_range(me.who, &foes) } else { 0 };
+        if foes.is_empty() || (specs.is_empty() && act_r == 0 && prey.is_empty() && self.who_block(me.who).is_none_or(|b| b.actions.is_empty())) {
             self.next_turn();
             return;
         }
         // A shooter with a foe next to it: Disengage (Nimble Escape: the bonus action) and walk
         // off to shoot from a distance instead of at disadvantage.
-        let shooter = specs.iter().all(|s| s.ranged);
+        let shooter = !specs.is_empty() && specs.iter().all(|s| s.ranged);
         let pressed = foes.iter().any(|f| self.who_dist(me.who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
         if shooter && pressed && !turn.disengaged && !turn.ai_walked {
             let nimble = self.nimble(me.who) && !turn.bonus;
@@ -179,7 +183,7 @@ impl Game {
             return;
         }
         // Attack now if a foe is in reach (the one most hurt for multiattackers, else the nearest).
-        if !turn.action && turn.attacks_left > 0 && !retreating {
+        if turn.attacks_on() && !retreating {
             // (Foes down at 0 HP are left alone, except by those with Multiattack: they focus.)
             let focus = turn.attacks_left > 1 || self.who_block(me.who).is_some_and(|b| b.multiattack > 1);
             let needs_hold = self.ai_needs_hold(me.who);
@@ -199,10 +203,16 @@ impl Game {
                 let hold = needs_hold && !conditions::has(self.who_conditions(*f), conditions::Condition::Grappled);
                 let grips = |g: &Game, s: &AttackSpec| hold && !s.ranged && s.riders.iter().any(|r| r.condition == Some(conditions::Condition::Grappled) && r.max_size.is_none_or(|z| g.who_size(*f) <= z));
                 let worth = |g: &Game, s: &AttackSpec| (g.charges(me.who, *f, s), super::ai_cast::average(&s.dice) + s.extra.iter().filter(|x| x.moved_ft == 0).map(|x| super::ai_cast::average(&x.dice)).sum::<i32>());
-                for s in &specs {
+                // (The attacks its Multiattack still has; one it doesn't name takes the whole action: when no other reaches, or for a
+                // foe it paralyzes, a ghoul's Claw.)
+                let named = specs.iter().any(|s| self.attack_named(me.who, s) && self.can_attack(me.who, *f, s).is_ok());
+                let grave = |g: &Game, s: &AttackSpec| s.riders.iter().filter_map(|r| r.condition).any(|c| super::ai_cast::control_weight(c) >= 3 && !conditions::has(g.who_conditions(*f), c) && !g.immune_to_condition(*f, c));
+                let fits = |g: &Game, s: &AttackSpec| g.attack_fits(me.who, s) && (g.attack_named(me.who, s) || !named || grave(g, s));
+                for s in specs.iter().filter(|s| fits(self, s)) {
                     let better = match &best {
                         None => true,
                         Some(b) if grips(self, b) != grips(self, s) => grips(self, s),
+                        Some(b) if grave(self, b) != grave(self, s) && !(self.attack_named(me.who, s) && self.attack_named(me.who, b)) => grave(self, s),
                         Some(b) if charger && !b.ranged && !s.ranged => worth(self, s) > worth(self, b),
                         Some(_) => d <= 1 && !s.ranged,
                     };
@@ -225,19 +235,15 @@ impl Game {
             }
             if let Some((target, spec, _)) = options.into_iter().min_by_key(|o| o.2) {
                 // Instead of the blow: a shove or a grapple when it pays.
-                if !spec.ranged && turn.attacks_left == 1 && self.ai_wrestle(me.who, me.side, target) {
+                if !spec.ranged && (if turn.multi.is_empty() { turn.attacks_left == 1 } else { !turn.action }) && self.ai_wrestle(me.who, me.side, target) {
                     return;
                 }
                 // (With a light weapon in the right hand: the off-hand's bonus attack may follow.)
                 let light = (!spec.ranged || spec.thrown) && self.hand_light(me.who, false);
                 self.make_attack(me.who, target, &spec);
+                self.attack_spent(me.who, &spec);
                 if let Some(c) = &mut self.fight {
-                    c.turn.attacks_left = c.turn.attacks_left.saturating_sub(1);
-                    c.turn.attacked = true;
                     c.turn.light |= light;
-                    if c.turn.attacks_left == 0 {
-                        c.turn.action = true;
-                    }
                 }
                 // Nimble Escape: hide after the last attack (the bonus action), where it can.
                 if self.fight.as_ref().is_some_and(|c| c.turn.attacks_left == 0 && !c.turn.bonus) && self.nimble(me.who) {
@@ -251,14 +257,14 @@ impl Game {
             return;
         }
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
-        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged) {
+        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
             let reach = self.reachable(me.who);
-            // (Whom its bite or kiss can take now, held or charmed: up to them, before any other foe.)
-            let (prey, prey_r) = if turn.action { (Vec::new(), 0) } else { self.ai_prey(me.who, &foes) };
             let foes = if prey.is_empty() { foes } else { prey.clone() };
             // (A caster keeps its distance like a shooter, within its spells' range.)
-            let spell_r = if prey.is_empty() { self.ai_spell_range(me.who) } else { 0 };
-            let ranged = prey.is_empty() && (specs.iter().all(|s| s.ranged) || spell_r >= 3);
+            // (Not one whose Multiattack is made of melee attacks, a dragon with a spell in one's place.)
+            let brawls = !turn.multi.is_empty() && specs.iter().any(|s| !s.ranged) && !specs.iter().any(|s| s.ranged && self.attack_named(me.who, s));
+            let spell_r = if prey.is_empty() && !brawls { self.ai_spell_range(me.who) } else { 0 };
+            let ranged = prey.is_empty() && !specs.is_empty() && (specs.iter().all(|s| s.ranged) || spell_r >= 3);
             // (Every tile of the foes' spaces; from the square a big mover would take.)
             let foe_tiles: Vec<TilePos> = foes.iter().flat_map(|w| self.who_space(*w)).collect();
             let nearest = foes.iter().copied().min_by_key(|w| self.who_dist(me.who, *w));
@@ -295,7 +301,7 @@ impl Game {
                         1000 + (way(t) - r).max(0) * 10 + if line { 0 } else { 50 } + *cost as i32
                     }
                 } else {
-                    let r = if prey.is_empty() { specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1) } else { prey_r };
+                    let r = if !prey.is_empty() { prey_r } else if specs.is_empty() { act_r } else { specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1) };
                     if near <= r {
                         *cost as i32
                     } else {
@@ -325,7 +331,7 @@ impl Game {
             return;
         }
         // Nothing in reach after walking: Dodge (the action) rather than nothing.
-        if !turn.action && turn.ai_walked {
+        if !turn.action && (turn.ai_walked || specs.is_empty()) {
             if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {
                 f.dodging = true;
             }
@@ -351,7 +357,7 @@ impl Game {
 
     /// Whether `who` can still walk next to one of `foes` this turn and strike it with a melee
     /// attack of `specs` (foes down at 0 HP count only when it `focus`es on them).
-    fn melee_reachable(&self, who: Who, specs: &[AttackSpec], foes: &[Who], focus: bool) -> bool {
+    pub(super) fn melee_reachable(&self, who: Who, specs: &[AttackSpec], foes: &[Who], focus: bool) -> bool {
         let Some(reach) = specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max() else { return false };
         if self.fight.as_ref().is_none_or(|c| c.turn.ai_walked) {
             return false;

@@ -382,7 +382,8 @@ impl Game {
         let dice_of = |g: &Game, by: &[(u32, String)]| crate::skills::dice_at(by, lvl).map(|x| g.spell_dice(caster, x));
         let roll = |dice: &str| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
         let attack = d.parts.iter().find_map(|p| if let SpellPart::Attack { ranged } = p { Some(*ranged) } else { None });
-        let save = d.parts.iter().find_map(|p| if let SpellPart::Save { ability, half } = p { Some((*ability, *half)) } else { None });
+        let save = d.parts.iter().find_map(|p| if let SpellPart::Save { ability, half, .. } = p { Some((*ability, *half)) } else { None });
+        let fought = d.parts.iter().any(|p| matches!(p, SpellPart::Save { fought: true, .. }));
         let damage = d.parts.iter().find_map(|p| if let SpellPart::Damage { by_level, damage_type } = p { Some((by_level.clone(), *damage_type)) } else { None });
         let source = self.spell_source(caster, d);
         let secs = spell_secs(d);
@@ -407,7 +408,7 @@ impl Game {
             })
             .collect();
         let weapon = d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack));
-        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start, kept } = p { Some((*ability, *then, *damage, *of, *start, *kept)) } else { None });
+        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start, kept, hurt, no_turns } = p { Some((*ability, *then, *damage, *of, *start, *kept, *hurt, *no_turns)) } else { None });
         let drain = d.parts.iter().any(|p| matches!(p, SpellPart::Drain));
         // (Sleep: a creature that doesn't sleep succeeds on every save against it.)
         let sleep = repeat.is_some_and(|r| r.1 == Some(Condition::Unconscious));
@@ -510,7 +511,9 @@ impl Game {
                     saved = true;
                     save_text = format!("{} {}", ability.shown(), crate::lang::tr_ui("saved"));
                 } else {
-                    let rec = self.who_check(t, ability.id(), dc - cover.ac_bonus(), true);
+                    // (Charm Person: "with Advantage if you or your allies are fighting it".)
+                    let extra = if fought && self.fight.is_some() && !self.willing(caster, t) { crate::srd::Mode::Advantage } else { crate::srd::Mode::Normal };
+                    let rec = self.who_check_with(t, ability.id(), dc - cover.ac_bonus(), true, extra);
                     saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
                     missed_by = rec.as_ref().map_or(0, |r| (dc - cover.ac_bonus()) as i64 - r.total);
                     let cover_text = if cover == Cover::None { String::new() } else { format!(" [{}]", crate::lang::tr_ui(cover.id())) };
@@ -540,6 +543,8 @@ impl Game {
             let (hit, mut repeats) = (landed, false);
             // (Whether what follows hangs on a roll: the spell's attack or save, or a save that comes later, `ThenSave`.)
             let mut tested = save.is_some() || attack.is_some();
+            // (The damage parts already dealt with the first of them: one hit.)
+            let mut dealt_to = 0;
             for (k, part) in d.parts.iter().enumerate() {
                 // (Killed by an earlier part, Power Word Kill: nothing more acts on it.)
                 if self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out) || (t == Who::HERO && self.game_over.is_some()) {
@@ -577,24 +582,30 @@ impl Game {
                 match part {
                     SpellPart::Repeat { .. } => repeats = landed,
                     SpellPart::Damage { .. } if self.resolving.smite_rest => {}
-                    SpellPart::Damage { by_level, damage_type } if attack.is_none() && !weapon => {
-                        let full = match shared.get(k).copied().flatten() {
-                            Some(n) => n,
-                            None => dice_of(self, by_level).map_or(0, |x| roll(&bonus_on(k, x))),
-                        };
+                    SpellPart::Damage { .. } if k < dealt_to => {}
+                    // (Of several types, Flame Strike's fire and radiant: one hit of the sum, one failed death save, one save for
+                    // concentration. All of them up to the next part that asks something of the target.)
+                    SpellPart::Damage { .. } if attack.is_none() && !weapon => {
+                        dealt_to = (k..d.parts.len()).find(|x| d.parts[*x].gates()).unwrap_or(d.parts.len());
+                        let mut parts: Vec<(i32, Option<crate::srd::DamageType>)> = Vec::new();
+                        for (x, p) in d.parts.iter().enumerate().take(dealt_to).skip(k) {
+                            let SpellPart::Damage { by_level, damage_type } = p else { continue };
+                            let full = match shared.get(x).copied().flatten() {
+                                Some(n) => n,
+                                None => dice_of(self, by_level).map_or(0, |e| roll(&bonus_on(x, e))),
+                            };
+                            parts.push((full, *damage_type));
+                        }
                         let half = save.is_some_and(|s| s.1) || potent;
                         // (Evasion: none on a passed DEX save, half on a failed one.)
                         let evasion = save.is_some_and(|s| s.0 == Ability::Dex) && self.who_traits(t).is_some_and(|tr| tr.evasion);
-                        let n = match (save.is_some(), saved, half, evasion) {
-                            (false, _, _, _) => full,
-                            (true, true, _, true) => 0,
-                            (true, true, true, false) => full / 2,
-                            (true, true, false, false) => 0,
-                            (true, false, _, true) => full / 2,
-                            (true, false, _, false) => full,
-                        };
+                        match (save.is_some(), saved, half, evasion) {
+                            (false, _, _, _) | (true, false, _, false) => {}
+                            (true, true, _, true) | (true, true, false, false) => parts.iter_mut().for_each(|p| p.0 = 0),
+                            (true, true, true, false) | (true, false, _, true) => super::features::halve_whole(&mut parts),
+                        }
                         let line = if save_text.is_empty() { format!("{tname}: ") } else { format!("{tname}: {save_text}, ") };
-                        taken.extend(self.damage_said(line, t, n, *damage_type, Some(caster)));
+                        taken.extend(self.damage_said_of(line, t, &parts, Some(caster), crate::srd::HitKind::Magical));
                     }
                     SpellPart::Heal { by_level } => {
                         // (Beacon of Hope: the most the dice can heal.)
@@ -767,9 +778,9 @@ impl Game {
             // (Hold Person: the save again at the end of each of its turns; Searing Smite's burning at the start.)
             let alive = !self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out);
             // (Sleep, Hypnotic Pattern: over when it is hurt, or an ally shakes it out of it.)
-            if let Some((hurt, shaken)) = d.parts.iter().find_map(|p| if let SpellPart::Ends { hurt, shaken } = p { Some((*hurt, *shaken)) } else { None }).filter(|_| landed || hit) {
+            if let Some((hurt, shaken, giver)) = d.parts.iter().find_map(|p| if let SpellPart::Ends { hurt, shaken, by_caster } = p { Some((*hurt, *shaken, *by_caster)) } else { None }).filter(|_| landed || hit) {
                 let l = self.who_conditions_mut(t).into_iter().flatten().filter(|a| a.source == source);
-                l.for_each(|a| (a.hurt_ends, a.shaken) = (hurt, shaken));
+                l.for_each(|a| (a.hurt_ends, a.shaken, a.hurt_by_giver) = (hurt, shaken, giver));
             }
             // (A vampire's Bite: the creature regains what the target took of that damage.)
             if let Some(types) = self.resolving.action.as_ref().map(|a| a.drains.clone()).filter(|t| !t.is_empty()) {
@@ -785,13 +796,13 @@ impl Game {
                     self.fight_log(format!("{tname}: {text}"));
                 }
             }
-            if let (Some((ability, then, dmg, of, start, kept)), true, true) = (repeat, repeats, alive) {
+            if let (Some((ability, then, dmg, of, start, kept, hurt, no_turns)), true, true) = (repeat, repeats, alive) {
                 if let Some(ability) = ability.or(save.map(|s| s.0)) {
                     let (dice, damage_type) = match (dmg, &damage) {
                         (true, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
                         _ => (String::new(), None),
                     };
-                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, kept, ..Default::default() };
+                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, kept, hurt, no_turns, ..Default::default() };
                     let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
                     if let Some(l) = self.who_conditions_mut(t) {
                         let mut held = false;
@@ -1339,7 +1350,7 @@ impl Game {
         if let Some(a) = d.area {
             s += &format!("  {}", a.label());
         }
-        if let Some((ab, _)) = d.parts.iter().find_map(|p| if let SpellPart::Save { ability, half } = p { Some((*ability, *half)) } else { None }) {
+        if let Some((ab, _)) = d.parts.iter().find_map(|p| if let SpellPart::Save { ability, half, .. } = p { Some((*ability, *half)) } else { None }) {
             s += &format!("  {} {} {}", ab.shown(), crate::lang::tr_ui("DC"), self.spell_dc(me));
         } else if d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. })) {
             s += &format!("  {:+}", self.spell_attack_bonus(me));

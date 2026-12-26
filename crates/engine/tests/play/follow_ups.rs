@@ -341,12 +341,12 @@ fn a_hold_hurts_as_the_monsters_turn_begins() {
         next_turn(g);
         assert!(g.world.hero.hp.unwrap() < hp, "{id}: on the monster's turn: {}", log(g));
     }
-    // A salamander's coils: bludgeoning and fire.
+    // A salamander's coils: bludgeoning and fire, one hit of the sum.
     let tmp = Scratch::new("follow_coils");
     let mut game = room_with(&tmp, "fighter", 5, &[], 300, acts_like("salamander", "Constrict", |a| a.per_day = 1));
     let g = &mut game;
     my_turn(g);
-    assert!(log(g).matches("Alex: STR ").count() == 2 && hero(g) == ["grappled", "restrained"], "{:?} {}", hero(g), log(g));
+    assert!(log(g).matches("Alex: STR ").count() == 1 && hero(g) == ["grappled", "restrained"], "{:?} {}", hero(g), log(g));
 }
 
 #[test]

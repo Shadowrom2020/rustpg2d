@@ -940,13 +940,23 @@
             "wizard",
         ],
         parts: [
+            Only(
+                types: [
+                    "humanoid",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Ends(
+                hurt: true,
+                by_caster: true,
             ),
         ],
         story_only: false,
@@ -1897,13 +1907,23 @@
             "sorcerer",
         ],
         parts: [
+            Only(
+                types: [
+                    "beast",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Repeat(
+                hurt: true,
+                no_turns: true,
             ),
         ],
         story_only: false,
@@ -1933,13 +1953,23 @@
             "wizard",
         ],
         parts: [
+            Only(
+                types: [
+                    "humanoid",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Repeat(
+                hurt: true,
+                no_turns: true,
             ),
         ],
         story_only: false,
@@ -7900,10 +7930,15 @@
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Ends(
+                hurt: true,
+                by_caster: true,
             ),
             Targets(
                 count: 1,
@@ -8259,10 +8294,15 @@
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Repeat(
+                hurt: true,
+                no_turns: true,
             ),
         ],
         story_only: false,

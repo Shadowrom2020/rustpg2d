@@ -148,10 +148,22 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     victim's part has its own line), a script's change; what temporary hit points took of it stands beside it.
   - For creators: *Off the target's maximum HP* of a save action and of an attack's effect, the spell part **Lower max hp**, *Cure*'s *Gives
     back lowered maximum HP*, the boon *Max hp kept*, and what a **Curse** does (*What it does*).
+- **A monster's turn holds what its Multiattack names** (SRD 5.2.1): two strikes and a *Bite* for a vampire, three *Rends* or two and a
+  *Paralyzing Breath* for a silver dragon; an otyugh's *Tentacle Slam*, which isn't named, takes the whole action. Until now such an action
+  came on top of the attacks or in the place of all that were left. A barbed devil, a clay golem, a medusa, a hydra and a roper make as
+  many attacks as their texts say. For creators: *Multiattack's parts* of a stat block.
+- **Charms and domination** (SRD 5.2.1): *Dominate Person*, *Dominate Beast* and *Dominate Monster* let the target save again whenever it is hurt;
+  *Charm Person* and *Charm Monster* end when the caster's side hurts the target. All of them give advantage on the save in a fight with the
+  caster, and *Person* means humanoids, *Beast* beasts.
+- **Damage of two types is one hit:** a *Flame Strike* on somebody lying at 0 hit points is one failed death save, and one save for
+  concentration, not two. The log says the sum.
+- ***Superior Hunter's Defense*** gives resistance to a type of the damage until the end of the turn, instead of halving one hit.
 - **Bites, kisses and half a hit** (SRD 5.2.1):
   - A vampire's and a vampire spawn's ***Bite*** takes only a target that is grappled, restrained, incapacitated or willing, and gives the
     vampire the necrotic damage taken as hit points; it bit anyone and regained nothing. The AI's vampires grapple first.
   - A succubus's ***Draining Kiss*** takes only whom she charmed herself, and she casts her *Charm* (*Dominate Person*, at will) for it.
+  - A **vampire's *Charm*** acts: *Charm Person* for 24 hours as its Bonus Action, after which its target is willing to be bitten; the bite
+    doesn't end it. In bat form it flies to whom it can bite instead of standing still.
   - ***Uncanny Dodge*** halves the whole hit, not only the weapon's own damage, and works against a spell's attack roll too.
   - A hit that does no damage to someone lying at 0 hit points (immune, resisted to nothing) is no failed death save. Temporary
     hit points of someone lying there are lost first.

@@ -778,8 +778,16 @@ impl Game {
                 parts.push((roll_damage(&dice, false), t.or(spec.damage_type)));
             }
         }
-        // (Uncanny Dodge: half of all of it.)
+        // (More damage of the hit's effects that no save stands before: a poisoned bow's.)
+        for r in spec.riders.iter().filter(|r| Self::rider_joins(r) && (mode == Mode::Advantage || !r.with_advantage) && r.moved_ft <= spec.run_ft && r.max_size.is_none_or(|z| self.who_size(target) <= z)) {
+            let dice = if roll.crit { rules::crit_dice(&r.dice) } else { r.dice.clone() };
+            parts.push((roll_damage(&dice, false), r.damage_type));
+        }
+        // (Uncanny Dodge: half of all of it; Superior Hunter's Defense: resistance to a type of it.)
         self.dodge_hit(who, target, &mut parts, react);
+        if react == reactions::ReactChoice::HuntersDefense {
+            self.hunters_defense(target, &parts);
+        }
         let total: i32 = parts.iter().map(|p| p.0).sum();
         // The hit's animation on the target.
         if !spec.anim.is_empty() {
@@ -804,7 +812,9 @@ impl Game {
         let lay = lies(self);
         // (What is taken of it goes onto the attack's line: "hit, 7".)
         self.resolving.said = Some(super::Said::Onto(logged));
+        self.resolving.reacted_to = true;
         let taken = self.combat_damage_parts(target, &parts, roll.crit, Some(who), spec.hit);
+        self.resolving.reacted_to = false;
         let dropped = !lay && lies(self);
         if let Some((id, slot)) = &smite_spell {
             self.smite_spell_rest(who, target, id, *slot);
@@ -924,6 +934,10 @@ impl Game {
         if self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.mon.regen_down) {
             self.log_taken(said, 0, 0);
             return Vec::new();
+        }
+        // (Superior Hunter's Defense against damage that is no attack's hit: by rule, an attack's is asked for or decided at the hit.)
+        if !std::mem::take(&mut self.resolving.reacted_to) {
+            self.hunters_defense(target, parts);
         }
         let defenses = self.fight_defenses(target);
         // (The Boon of Irresistible Offense: the attacker's damage of these types ignores resistance.)

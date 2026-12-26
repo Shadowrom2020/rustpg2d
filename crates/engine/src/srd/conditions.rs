@@ -415,6 +415,9 @@ pub struct ActiveCondition {
     /// Damage ends it, with everything else its `source` gave (Turn Undead, a Sleep Breath).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hurt_ends: bool,
+    /// With `hurt_ends`: only damage done by the one who gave it or somebody of that one's side (Charm Person).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hurt_by_giver: bool,
     /// Whether it ends with the one its `source` names.
     #[serde(default, skip_serializing_if = "LastsWhile::is_default")]
     pub lasts_while: LastsWhile,
@@ -931,7 +934,7 @@ pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, sou
     if let (Buff::Curse { does, .. }, Some(Buff::Curse { does: old, .. })) = (&mut buff, before.and_then(|a| a.buff)) {
         does.with(&old);
     }
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false, since });
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false, since });
 }
 
 /// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
@@ -1074,6 +1077,7 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             escape: 0,
             repeat: None,
             hurt_ends: false,
+            hurt_by_giver: false,
             lasts_while: LastsWhile::Always,
             shaken: false,
             on_source_turn: false,
@@ -1562,7 +1566,7 @@ mod tests {
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, since: None, on_source_turn: false };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, since: None, on_source_turn: false };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }

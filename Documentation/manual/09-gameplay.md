@@ -254,7 +254,8 @@ round ([Time of day](#time-of-day)).
   characters on the player's side that aren't companions (the guards) fight on their own.
 - **The AI** (enemies, summoned creatures, other allies) goes for the nearest foe it can reach (those with Multiattack for the most hurt),
   walks into reach or, with a ranged attack, to a spot within its range with a line to its target,
-  and attacks. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
+  and attacks. A monster's Multiattack holds what its text names (since 0.45): two strikes and a *Bite*, a *Shield Bash* in one attack's
+  place. Whatever it doesn't name takes the whole action: no Dodge, no spell and no other action between or after its attacks. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
   only when no foe can be reached in melee this turn; otherwise it walks up and strikes. A throw
   shows the weapon flying (its icon) and leaves it on the ground: the AI fights on with its other
   attacks (else an unarmed strike) and walks to its weapon to pick it up when it can. Fighters walk through their allies' tiles, and round trees and walls by the
@@ -523,7 +524,8 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   and *Primal Strike* (extra dice once a turn), *Stunning Strike* (1 Focus Point on a hit: a CON
   save or stunned until the monk's next turn begins; one that makes it has half its speed until then, and the next attack
   against it advantage), *Open Hand Technique* (Flurry's strikes knock prone on a failed DEX save),
-  *Uncanny Dodge* and *Superior Hunter's Defense* (the reaction halves all of a hit's damage), *Deflect
+  *Uncanny Dodge* (the reaction halves all of a hit's damage), *Superior Hunter's Defense* (the reaction gives resistance to
+  a type of the damage until the turn ends), *Deflect
   Attacks* (the reaction lowers a ranged attack's damage by 1d10 + DEX + level), *Relentless
   Rage*, *Retaliation*, *Survivor*, *Indomitable*, *Lifedrinker*, *Dark One's Blessing*.
 - Party members with a class use theirs on their AI turns: *Rage* when foes are near, *Second
@@ -1198,7 +1200,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     *Slow*, *Confusion*, *Hideous Laughter*, *Phantasmal Killer*, *Ray of Enfeeblement*,
     *Sunburst*, *Power Word Stun* and *Contagion* use it. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
     made end them, three failed turn to stone (or let the contagion last without more saves), in any order. Concentrated on for
-    its whole minute, *Flesh to Stone* is for good: until *Greater Restoration* ends it.
+    its whole minute, *Flesh to Stone* is for good: until *Greater Restoration* ends it. *Dominate Person*, *Dominate Beast* and
+    *Dominate Monster* (since 0.45) let their target save again whenever it takes damage, not at its turns.
   - **What ends it early** (since 0.45): *Sleep*, *Hypnotic Pattern* and *Eyebite*'s sleep are over for a target that takes
     damage or whom another creature shakes out of it with its action (*Help*). Who is held by the pattern has a speed of 0.
   - **On a successful save** (since 0.45): what follows this part is for those who made the save (*Flesh to Stone*: can't
@@ -2074,7 +2077,7 @@ Special abilities*):
 - **Save actions**: a dragon's breath, a wing beat, a gaze. The monster uses one when it catches a
   foe and none of its own side: everyone in the area (a cone or line from it, a sphere at a point
   or around itself) rolls the saving throw against its DC, and takes the damage (half on a success
-  when the action says so) and the condition, for as long as the SRD says (until the start or the end of the monster's next
+  when the action says so; damage of two types is one hit) and the condition, for as long as the SRD says (until the start or the end of the monster's next
   turn, or the end of the target's: *Until*). What has no time lasts until it ends: a behir's coils or a giant spider's web
   until the target escapes (the action *Escape* against its DC) or is out of reach, a harpy's song while she concentrates, an
   aboleth's domination until a save made when hurt succeeds or the aboleth falls. Many make the target save again at the end
@@ -2092,7 +2095,9 @@ Special abilities*):
 - **Bites and kisses** (since 0.45): a vampire bites only one that is grappled, restrained or incapacitated (paralyzed, stunned, asleep…), by
   whomever, or willing (its own side, or charmed by it), and regains as many hit points as the target took necrotic damage ("Vampire: +13 HP"). It
   strikes until something holds its target (its own claws grapple), then bites, in the same turn when it can: who gets free (*Escape*) isn't bitten. A succubus kisses only whom she
-  charmed herself: she casts *Dominate Person* from afar, then comes near.
+  charmed herself: she casts *Dominate Person* from afar, then comes near. A vampire has a *Charm* too, its Bonus Action (*Charm Person* for
+  24 hours, recharge 5-6): it uses it when it can still bite in that turn, and the bite doesn't end it, its strikes do. A vampire in bat form
+  has the Bite and the Charm but no strike: it flies up to whom it can bite, and dodges when there is nobody.
 - **A mummy's curse** (since 0.45): who is hit by its *Rotting Fist* regains no hit points, loses 3d6 of the maximum every 24 hours, and a
   long rest doesn't bring the maximum back; the victim of a mummy lord gains nothing at all from a long rest. *Remove Curse* or
   *Greater Restoration* ends it (after *Remove Curse* the next long rest brings the maximum back).
@@ -2140,6 +2145,7 @@ opportunity attacks and readied actions, these reactions act in fights:
 | *Shield* (spell, 1st level) | casters who know or prepared it (wizards, sorcerers, monsters with it in their spells) | an attack hits them, and +5 AC would make it miss | +5 AC until the start of its next turn (a round) or the fight's end: the hit misses; spends a slot |
 | *Parry* | monsters whose stat block has the *Parry* reaction (the bandit captain, knight, noble, gladiator, erinyes, marilith) | a melee attack it sees would hit by less than the bonus | +2 (or the text's bonus) AC: the hit misses |
 | *Uncanny Dodge* | rogues from level 5 | an attacker it sees hits it with an attack roll, a spell's too | half of the whole hit's damage (since 0.45 also of its fire, poison, sneak attack…), rounded down |
+| *Superior Hunter's Defense* | Hunter rangers from level 15 | it takes damage | resistance to that damage's type until the end of the current turn, this damage included (of a hit of several types: the one that does the most). Asked for an attack's hit; for a spell, a trap or a burn it is taken by itself |
 | *Deflect Missiles* | monks from level 3 | a ranged weapon hits it | the damage drops by 1d10 + DEX + level |
 | *Counterspell* (spell, 3rd level) | casters who know or prepared it | a foe within 60 ft that it sees casts a spell | the spell stops (up to the slot's level, a higher one with a check); spends a slot |
 | *Hellish Rebuke* (spell, 1st level) | casters who know it (warlocks) | a creature within 60 ft that it sees hurts it | 2d10 fire (one more d10 per slot level above 1st), DEX save for half; spends a slot |

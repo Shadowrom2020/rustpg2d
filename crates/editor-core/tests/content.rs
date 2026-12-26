@@ -1608,6 +1608,174 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
     assert_eq!((charm.level, charm.innate, charm.per_day, she.dc), (8, true, 0, 15));
 }
 
+/// What a Multiattack's text names, its fields hold (SRD 5.2.1, *Multiattack*): as many attacks as the text says, every attack, save
+/// action and spell it names in a part and nothing else, a spell at the level it says; without parts the text says no more than
+/// how many attacks, of any of the block's. The built-in templates too.
+#[test]
+fn a_multiattacks_text_and_its_parts_agree() {
+    use rustpg_engine::srd::statblock::{multi_attacks_left, npc_templates};
+    use rustpg_engine::srd::StatBlock;
+    // (Named in the text, but nothing the game has: told in the manual's chapter on the rules.)
+    const NOT_BUILT: &[(&str, &[&str])] = &[
+        ("adult-copper-dragon", &["Slowing Breath"]),
+        ("adult-gold-dragon", &["Weakening Breath"]),
+        ("ancient-copper-dragon", &["Slowing Breath"]),
+        ("ancient-gold-dragon", &["Weakening Breath"]),
+        ("roper", &["Tentacle", "Reel"]),
+        ("rust-monster", &["Antennae"]),
+        ("young-copper-dragon", &["Slowing Breath"]),
+        ("young-gold-dragon", &["Weakening Breath"]),
+    ];
+    let b = starter();
+    let number = |w: &str| ["one", "two", "three", "four", "five", "six"].iter().position(|x| *x == w).map(|k| k as u32 + 1);
+    // The attacks the text counts, of the way with the most ("… or it makes three Poison Ray attacks").
+    let counted = |t: &str| -> u32 {
+        let first = t.split(" It can replace ").next().unwrap();
+        first.split(", or it makes ").map(|way| {
+            let words: Vec<&str> = way.split(" uses ").next().unwrap().split([' ', ',', '.']).filter(|w| !w.is_empty()).collect();
+            words.iter().filter_map(|w| number(w)).sum()
+        }).max().unwrap_or(0)
+    };
+    let mut wrong: Vec<String> = Vec::new();
+    let mut unbuilt: Vec<(String, Vec<String>)> = Vec::new();
+    let mut with_actions = 0;
+    let mut check = |id: &str, s: &StatBlock| {
+        let Some(f) = s.features.iter().find(|f| f.name.starts_with("Multiattack")) else { return };
+        // (As many as half the slot's level: `SummonScale`; as many as heads, and a hydra has five.)
+        let t = f.text.replace("as many Bite attacks as it has heads", "five Bite attacks").replace(", or it makes three Slam attacks if it used Hasten this turn", "");
+        let scaled = t.contains("spell's level");
+        let mut say = |what: String| wrong.push(format!("{id}: {what} | {t}"));
+        let parts = &s.multiattack_of;
+        // (The names a text can mean, in capitals: "Bite", "Paralyzing Breath", a spell's own.)
+        let names = |n: &str| t.match_indices(n).any(|(i, _)| !t[..i].ends_with(|c: char| c.is_alphanumeric()) && !t[i + n.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '-'));
+        let spells: Vec<&str> = s.spellcasting.iter().flat_map(|c| &c.spells).map(|x| x.spell.as_str()).collect();
+        let spell_name = |id: &str| b.db.spell(id).map(|d| d.name.clone()).unwrap_or_default();
+        if !scaled && counted(&t) != s.multiattack.max(1) && id != "roper" {
+            say(format!("{} attacks, the text {}", s.multiattack, counted(&t)));
+        }
+        if !parts.is_empty() && multi_attacks_left(parts) != s.multiattack.max(1) {
+            say(format!("{} attacks, its parts {}", s.multiattack, multi_attacks_left(parts)));
+        }
+        for p in parts {
+            for a in &p.attacks {
+                if !names(a) || !s.attacks.iter().any(|x| x.name == *a) {
+                    say(format!("the attack {a}"));
+                }
+            }
+            for a in &p.actions {
+                // (A sphinx's three Roars are its Roar.)
+                let said = names(a) || (a.ends_with(" Roar") && names("uses Roar"));
+                if !said || !s.actions.iter().any(|x| x.name == *a && !x.legendary_only && !x.bonus) {
+                    say(format!("the action {a}"));
+                }
+            }
+            for x in &p.spells {
+                // (*Spellcasting* without a name: any of them; a succubus's Charm is Dominate Person.)
+                let said = names(&spell_name(x)) || (names("Spellcasting") && !t.contains("Spellcasting to cast")) || (x == "dominate-person" && names("Charm"));
+                if !said || !spells.contains(&x.as_str()) {
+                    say(format!("the spell {x}"));
+                }
+            }
+        }
+        // Everything named is in a part (or, without parts, any attack counts).
+        let in_parts = |n: &str| parts.iter().any(|p| p.attacks.iter().chain(&p.actions).any(|x| x == n));
+        for a in &s.attacks {
+            if if parts.is_empty() { !scaled && !names(&a.name) } else { names(&a.name) != in_parts(&a.name) } {
+                say(format!("{} named {}, in a part {}", a.name, names(&a.name), in_parts(&a.name)));
+            }
+        }
+        for a in s.actions.iter().filter(|a| !a.legendary_only && !a.bonus) {
+            if names(&a.name) != in_parts(&a.name) && !(a.name.ends_with(" Roar") && names("uses Roar")) {
+                say(format!("{} named {}, in a part {}", a.name, names(&a.name), in_parts(&a.name)));
+            }
+            // (With an action of its own to keep apart from its attacks: parts.)
+            if parts.is_empty() {
+                say(format!("no parts, but the action {}", a.name));
+            }
+        }
+        if t.contains("Spellcasting") && !parts.iter().any(|p| !p.spells.is_empty()) {
+            say("no spell".into());
+        }
+        for x in s.spellcasting.iter().flat_map(|c| &c.spells) {
+            if let Some(l) = t.split_once(&format!("{} (level ", spell_name(&x.spell))).and_then(|(_, r)| r.chars().next()?.to_digit(10)) {
+                if l != x.level {
+                    say(format!("{} at level {}", x.spell, x.level));
+                }
+            }
+        }
+        // What the text names and the block hasn't: the capitalised words before "attack" and after "use of" / "uses".
+        let own: Vec<String> = s.attacks.iter().map(|a| a.name.clone()).chain(s.actions.iter().map(|a| a.name.clone())).chain(spells.iter().map(|x| spell_name(x))).collect();
+        let mut rest = t.clone();
+        let mut known: Vec<&String> = own.iter().collect();
+        known.sort_by_key(|n| std::cmp::Reverse(n.len()));
+        for n in known {
+            rest = rest.replace(n.as_str(), "");
+        }
+        let words: Vec<String> = rest.split(|c: char| !c.is_alphanumeric() && c != ' ' && c != '-').flat_map(|piece| {
+            let mut out: Vec<String> = Vec::new();
+            for w in piece.split(' ') {
+                match (w.starts_with(|c: char| c.is_uppercase()), out.last_mut()) {
+                    (true, Some(l)) if !l.is_empty() => l.push_str(&format!(" {w}")),
+                    (true, _) => out.push(w.to_string()),
+                    (false, _) => out.push(String::new()),
+                }
+            }
+            out.into_iter().filter(|x| !x.is_empty())
+        }).filter(|w| !["The", "It", "A", "B", "Spellcasting", "Roar", "Charm"].contains(&w.as_str())).collect();
+        if !words.is_empty() {
+            unbuilt.push((id.to_string(), words));
+        }
+        with_actions += parts.iter().any(|p| !p.actions.is_empty() || !p.spells.is_empty()) as u32;
+    };
+    for c in b.db.characters.iter().filter(|c| !["werebear", "werebear-bear", "wereboar", "wereboar-boar", "wererat", "wererat-rat", "weretiger", "weretiger-tiger", "werewolf", "werewolf-wolf"].contains(&c.id.as_str())) {
+        if let Some(s) = &c.stats {
+            check(&c.id, s);
+        }
+    }
+    for t in npc_templates() {
+        check(&format!("template {}", t.template), t);
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    unbuilt.sort();
+    assert_eq!(unbuilt, NOT_BUILT.iter().map(|(id, w)| (id.to_string(), w.iter().map(|x| x.to_string()).collect())).collect::<Vec<_>>());
+    assert_eq!(with_actions, 56, "monsters and templates whose Multiattack names an action or a spell");
+    // (A lycanthrope's text names both its forms' attacks: each form's parts name its own.)
+    let parts = |id: &str| b.db.character(id).unwrap().stats.as_ref().unwrap().multiattack_of.clone();
+    for (id, once) in [("werebear-bear", "Bite"), ("wereboar-boar", "Gore"), ("wererat-rat", "Bite"), ("weretiger-tiger", "Bite"), ("werewolf-wolf", "Bite")] {
+        assert_eq!(parts(id).iter().filter(|p| p.attacks.iter().any(|a| a == once)).map(|p| p.times).sum::<u32>(), 1, "{id}");
+    }
+}
+
+/// A vampire's Charm, in vampire and in bat form, and the spells that charm and dominate, as their texts say.
+#[test]
+fn charms_end_and_ask_as_their_texts_say() {
+    use rustpg_engine::skills::SpellPart;
+    let b = starter();
+    for id in ["vampire", "vampire-bat"] {
+        let s = b.db.character(id).unwrap().stats.as_ref().unwrap();
+        let (charm, bite) = (s.actions.iter().find(|a| a.name == "Charm").unwrap(), s.actions.iter().find(|a| a.name == "Bite").unwrap());
+        assert_eq!((charm.spell.as_str(), charm.dc, charm.recharge, charm.bonus, charm.rounds, charm.range_ft), ("charm-person", 17, 5, true, 14_400, 30), "{id}");
+        assert!(bite.spares_charm, "{id}");
+    }
+    let mist = b.db.character("vampire-mist").unwrap().stats.as_ref().unwrap();
+    assert!(mist.actions.is_empty() && mist.attacks.is_empty(), "mist can't take any actions");
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        let has = |f: fn(&SpellPart) -> bool| d.parts.iter().any(f);
+        let t = &d.description;
+        if t.contains("Advantage if you or your allies are fighting it") || t.contains("Advantage on the save if you or your allies are fighting it") {
+            assert!(has(|p| matches!(p, SpellPart::Save { fought: true, .. })), "{}: advantage", d.id);
+            assert_eq!(has(|p| matches!(p, SpellPart::Ends { hurt: true, by_caster: true, .. })), t.contains("until you or your allies damage it"), "{}: ends", d.id);
+            assert_eq!(has(|p| matches!(p, SpellPart::Repeat { hurt: true, no_turns: true, .. })), t.contains("Whenever the target takes damage, it repeats the save"), "{}: saves again", d.id);
+            let kind = if t.contains("One Humanoid") { Some("humanoid") } else if t.contains("One Beast") { Some("beast") } else { None };
+            assert!(d.allows_type("humanoid") == (kind != Some("beast")) && d.allows_type("beast") == (kind != Some("humanoid")), "{}: whom", d.id);
+            found.push(d.id.as_str());
+        }
+    }
+    found.sort_unstable();
+    assert_eq!(found, ["charm-monster", "charm-person", "dominate-beast", "dominate-monster", "dominate-person"]);
+}
+
 /// The size before `mark` in a text ("a Large or smaller creature": `Large`).
 fn size_before(mark: &'static str) -> impl Fn(&str) -> Option<String> {
     move |t| t.split_once(mark).and_then(|(before, _)| before.rsplit(' ').next()).map(str::to_string)

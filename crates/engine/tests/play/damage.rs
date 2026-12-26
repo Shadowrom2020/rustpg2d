@@ -569,3 +569,45 @@ fn the_player_chooses_the_beast_of_a_polymorphed_foe() {
     game.console_command(r#"cast_spell("polymorph", "Gob", true)"#);
     assert!(until(&mut game, 100, |g| shape(g).contains("goblin>") && !shape(g).contains("goblin>giant-rat")), "by itself: {}", shape(&game));
 }
+
+/// A spell of two damage types on one lying at 0 hit points is one hit: one failed death save, not one a type.
+#[test]
+fn a_spell_of_two_damage_types_fails_one_death_save() {
+    if !crate::common::start("damage::a_spell_of_two_damage_types_fails_one_death_save", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("damage_two_types");
+    let mut game = room(&tmp);
+    join(&mut game, "fen");
+    let mut d = rustpg_engine::skills::SpellDef::fresh("two-fold");
+    d.range = rustpg_engine::skills::SpellRange::Feet(60);
+    d.parts = ron::from_str(r#"[Save(ability: Dex, half: true), Damage(by_level: [(0, "2")], damage_type: Some(Fire)), Damage(by_level: [(0, "2")], damage_type: Some(Radiant))]"#).unwrap();
+    game.project.db.spells.push(d);
+    game.project.db.reindex();
+    game.world.hero.spells.insert("two-fold".to_string());
+    game.world.hero.prepared.push("two-fold".to_string());
+    game.console_command("start_combat()");
+    assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+    game.turn_command("fast on");
+    let mine = |g: &Game| field(g, "combat").split(':').nth(1) == Some("player");
+    for _ in 0..8 {
+        assert!(until(&mut game, 4000, |g| mine(g) || field(g, "combat").split(':').nth(1) == Some("fen")), "{}", field(&game, "combat"));
+        if mine(&game) {
+            break;
+        }
+        assert_eq!(game.turn_command("end"), "ok");
+        frames(&mut game, 2);
+    }
+    let saves = |g: &Game| field(g, "death_saves");
+    // (A little at a time: all at once would kill him outright.)
+    for _ in 0..200 {
+        if !saves(&game).contains("fen:") {
+            game.console_command(r#"heal_character("fen", -1)"#);
+            frames(&mut game, 1);
+        }
+    }
+    assert!(saves(&game).contains("fen:0/0"), "Fenwick is down: {}", game.status());
+    assert_eq!(game.turn_command("cast two-fold fen"), "ok", "{}", game.status());
+    frames(&mut game, 6);
+    assert!(saves(&game).contains("fen:0/1"), "one hit: {} {}", saves(&game), game.turn_command("log 12"));
+}

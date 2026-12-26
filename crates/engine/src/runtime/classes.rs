@@ -498,7 +498,7 @@ impl Game {
         let reach_ft = if ranged { 0 } else { w.as_ref().map_or(5, |w| w.reach_tiles().max(1) as u32 * 5) };
         let name = w.as_ref().map_or("Unarmed strike".to_string(), |_| gear.item(crate::defs::EquipSlot::Weapon).and_then(|i| self.project.db.item(i)).map_or("Attack".into(), |i| i.name.clone()));
         b.attacks = vec![crate::srd::StatAttack { name, bonus, dice, damage_type: w.as_ref().and_then(|w| w.damage_type), reach_ft, range_ft, long_ft, ..Default::default() }];
-        b.multiattack = t.attacks;
+        (b.multiattack, b.multiattack_of) = (t.attacks, Vec::new());
         b.resistances.extend(t.resistances.iter().cloned());
         // Its race, as the hero's (0.44): darkvision, size, walking speed, its resistances (and a chosen ancestry's),
         // the skills and tools it gives. (Its ability scores are its definition's: no racial increase on them.)

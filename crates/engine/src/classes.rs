@@ -383,7 +383,8 @@ pub enum FeatureEffect {
     /// At the start of its turn, at half its hit points or fewer (but above 0): `base` + `ability`'s
     /// modifier back (Survivor).
     StartOfTurnHeal { base: i32, ability: Ability },
-    /// Its reaction halves all the damage of an attack that hit it, whatever its types (Uncanny Dodge).
+    /// Its reaction halves all the damage of an attack that hit it, whatever its types (Uncanny Dodge); what a save after the hit deals
+    /// is not the hit's.
     ReactionHalveDamage,
     /// Its reaction lowers a ranged weapon attack's damage by `dice` + `ability`'s modifier +
     /// `per_level` × the level (Deflect Missiles).
@@ -505,6 +506,9 @@ pub enum FeatureEffect {
     ClimbSpeed,
     /// Jumps as far as its Dexterity score carries it when that is higher than its Strength (Second-Story Work).
     JumpByDexterity,
+    /// Its reaction when it takes damage: resistance to that damage's type until the end of the current turn, the damage that
+    /// brought it on halved too (Superior Hunter's Defense).
+    ReactionResistDamage,
 }
 
 /// What a flat bonus (`FeatureEffect::Bonus`) adds to.

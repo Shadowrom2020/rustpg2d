@@ -321,7 +321,13 @@ pub enum SpellPart {
     Attack { ranged: bool },
     /// Each target saves `ability` against the caster's spell DC; damage is halved on a success
     /// (`half`) or none, conditions only on a failure.
-    Save { ability: crate::srd::Ability, half: bool },
+    Save {
+        ability: crate::srd::Ability,
+        half: bool,
+        /// The target has advantage on it in a fight against the caster ("if you or your allies are fighting it": Charm Person).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fought: bool,
+    },
     /// Damage dice by slot level (by character level for a cantrip): the entry of the highest
     /// level reached; `MOD` = the spellcasting modifier.
     Damage {
@@ -485,6 +491,12 @@ pub enum SpellPart {
         /// until magic ends it (Flesh to Stone: petrified until Greater Restoration).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         kept: bool,
+        /// Whenever it takes damage too (Dominate Person).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        hurt: bool,
+        /// Not at its turns: only when it takes damage (Dominate Person).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        no_turns: bool,
     },
     /// Until the spell ends the caster may use it again on later turns with `casting` (an action
     /// or a bonus action) and without a slot: its attack or save, damage and conditions on a new
@@ -588,6 +600,9 @@ pub enum SpellPart {
         hurt: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         shaken: bool,
+        /// With `hurt`: only damage the caster or somebody of its side does to it (Charm Person: "until you or your allies damage it").
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        by_caster: bool,
     },
     /// Creatures of these types succeed automatically on the spell's saving throws (Flesh to Stone: `construct`).
     Spares { types: Vec<String> },
@@ -668,6 +683,10 @@ impl SummonScale {
         }
         if self.half_level_attacks {
             b.multiattack = (slot / 2).max(1);
+            // (Named in parts, a draconic spirit's Rends beside its breath: the attacks' part.)
+            if let Some(p) = b.multiattack_of.iter_mut().find(|p| !p.attacks.is_empty()) {
+                p.times = b.multiattack;
+            }
         }
     }
 
@@ -1040,6 +1059,11 @@ impl SpellDef {
 impl SpellPart {
     /// An `Only` part: whether the parts after it act on a creature of type `kind` with `hp` hit points now
     /// (None: another part).
+    /// Whether the parts after this one hang on something new: whom they act on, or another save.
+    pub fn gates(&self) -> bool {
+        matches!(self, SpellPart::Only { .. } | SpellPart::OnSave | SpellPart::ThenSave { .. })
+    }
+
     pub fn admits(&self, kind: &str, hp: i32) -> Option<bool> {
         let SpellPart::Only { types, not, hp_at_most, hp_over } = self else { return None };
         let typed = types.is_empty() || type_matches(kind, types) != *not;
@@ -1068,8 +1092,8 @@ mod tests {
     #[test]
     fn new_spell_parts_read_with_their_defaults() {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
-        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false });
-        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false });
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false });
         assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;
@@ -1244,7 +1268,7 @@ mod tests {
         assert_eq!(dice_at(&[], 3), None);
         // A new spell round-trips through its file.
         let mut d = SpellDef::fresh("x");
-        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0, until: Default::default() }];
+        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false, fought: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0, until: Default::default() }];
         d.area = Some(Area { shape: Shape::Cone, feet: 30 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));

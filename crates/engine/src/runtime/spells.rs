@@ -26,6 +26,8 @@ pub(super) struct Resolving {
     pub(super) smite_rest: bool,
     /// A monster's save action resolving: its DC (`turns/monster_actions.rs`).
     pub(super) action_dc: Option<i32>,
+    /// An attack's damage is being dealt whose target's reaction is decided already (no Superior Hunter's Defense by rule).
+    pub(super) reacted_to: bool,
     /// And the action itself, whose condition its targets get (`turns/features.rs` `lay_effect`).
     pub(super) action: Option<crate::srd::StatAction>,
     /// The condition a saving throw being rolled is against (Brave, Fey Ancestry) and whether it
@@ -1256,7 +1258,7 @@ impl Game {
         for p in &d.parts {
             match p {
                 P::Attack { ranged } => out.push(crate::lang::tr_ui(if *ranged { "Ranged spell attack" } else { "Melee spell attack" }).into_owned()),
-                P::Save { ability, half } => out.push(format!("{} {}{}", ability.shown(), crate::lang::tr_ui("save"), if *half { format!(" ({})", crate::lang::tr_ui("half")) } else { String::new() })),
+                P::Save { ability, half, .. } => out.push(format!("{} {}{}", ability.shown(), crate::lang::tr_ui("save"), if *half { format!(" ({})", crate::lang::tr_ui("half")) } else { String::new() })),
                 P::Damage { by_level, damage_type } => {
                     if let Some(x) = crate::skills::dice_at(by_level, lvl) {
                         out.push(format!("{}{}", crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))));
@@ -1329,6 +1331,7 @@ impl Game {
                     }
                 }
                 P::ExtraTurns { dice } => out.push(format!("{} {}", crate::lang::dice(dice), crate::lang::tr_ui("turns in a row"))),
+                P::Repeat { hurt: true, no_turns: true, .. } => out.push(crate::lang::tr_ui("Saves again when hurt").into_owned()),
                 P::Repeat { then, .. } => out.push(match then {
                     Some(c) => format!("{}: {}", crate::lang::tr_ui("Saves again each turn"), crate::lang::tr_ui(c.name())),
                     None => crate::lang::tr_ui("Saves again each turn").into_owned(),
@@ -1337,7 +1340,7 @@ impl Game {
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
                 P::Push { feet, toward } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet(*feet as f32))),
                 P::Kill { hp } => out.push(format!("{} {hp} {}", crate::lang::tr_ui("Kills at"), crate::lang::tr_ui("HP"))),
-                P::Ends { hurt, shaken } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
+                P::Ends { hurt, shaken, .. } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
                 P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
                 P::ThenSave { ability, .. } => out.push(format!("{}: {}", crate::lang::tr_ui("Then a save"), ability.shown())),
                 P::LowerMaxHp { .. } => out.push(crate::lang::tr_ui("Lowers the hit point maximum").into_owned()),

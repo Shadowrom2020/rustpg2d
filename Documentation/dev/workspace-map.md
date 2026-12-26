@@ -5,7 +5,8 @@ the code. CLAUDE.md points here; `Documentation/architecture.md` explains how th
 together. The test `the_workspace_map_names_real_files` (`crates/editor-core/tests/content.rs`)
 fails when a source file this map names is gone or moved. (`architecture.md` covers the
 runtime's frame, the data model, formats and compatibility rules, caveats: keep it current when
-the architecture changes, and this map when a module is added, moved or removed.) The modules:
+the architecture changes, and this map when a module is added, moved or removed; the numbers measured are in
+`Documentation/dev/measurements.md`.) The modules:
 
 ```
 crates/gfx/src/         the platform layer (0.36): lib.rs (the context, begin / end frame, with_screen, screen_copy), batch.rs

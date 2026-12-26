@@ -9,4 +9,4 @@
   GPU (presenting to a headless Weston, `in-weston.sh`) and lavapipe (under Xvfb) run in a
   container: `docker build -t rustpg-perf:local -f scripts/perf/measure.Dockerfile scripts/perf`.
 - What the `[perf]` lines say: `Documentation/manual/17-testing.md`, *Measuring loading and
-  frames*; the kept numbers: `Documentation/architecture.md`, §8 *Measured baselines*.
+  frames*; the kept numbers: `Documentation/dev/measurements.md`.

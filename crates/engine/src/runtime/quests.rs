@@ -43,7 +43,7 @@ impl Game {
 
     /// Whether quest `def` can be offered now: given by someone, not started, its conditions met.
     fn quest_offerable(&mut self, def: &QuestDef, ctx: &ActionCtx) -> bool {
-        def.has_giver() && self.world.quest(&def.id).is_none() && conditions_met(self, &def.requires, ctx)
+        def.has_giver() && self.world.check_quest(&def.id, crate::quest::QuestCheck::NotStarted, 0) && conditions_met(self, &def.requires, ctx)
     }
 
     /// Whether a Talk step's own conditions hold (e.g. carrying what is handed in), read as the one who talks.

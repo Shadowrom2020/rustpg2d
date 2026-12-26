@@ -346,6 +346,7 @@ impl Game {
             QuestChange::Updated => format!("Quest updated: {title}"),
             QuestChange::Completed => format!("Quest completed: {title}"),
             QuestChange::Failed => format!("Quest failed: {title}"),
+            QuestChange::Cancelled => format!("Quest cancelled: {title}"),
         };
         self.ui.toast(msg);
         self.audio.play(&self.project.config.sfx.pickup);
@@ -604,7 +605,7 @@ impl Game {
                     list_row(er, on, er.contains(m), inks);
                     let col = match self.world.quest(qid).map(|q| q.status) {
                         Some(QuestStatus::Completed) => faded,
-                        Some(QuestStatus::Failed) => inks.red,
+                        Some(QuestStatus::Failed | QuestStatus::Cancelled) => inks.red,
                         _ => inks.ink,
                     };
                     letter(&fit_plain(label, NAME, er.w - 20.0), er.x + 16.0, er.y + 21.0, NAME, col);
@@ -624,6 +625,7 @@ impl Game {
             QuestStatus::Active => None,
             QuestStatus::Completed => Some(("COMPLETED", faded)),
             QuestStatus::Failed => Some(("FAILED", inks.red)),
+            QuestStatus::Cancelled => Some(("CANCELLED", inks.red)),
         };
         let tag_w = tag.map_or(0.0, |(t, _)| measure_plain(&crate::lang::tr_ui(t), SMALL).width + 12.0);
         let size = fit_size(&title, 30.0, w - tag_w, 18.0);
@@ -640,6 +642,14 @@ impl Game {
             if let Some(giver) = giver.filter(|_| d.has_giver()) {
                 y += 20.0;
                 draw_text(format!("From {}", crate::lang::tr(&giver)), x, y, SMALL, alpha(inks.ink, 0.75));
+            }
+            // Why it can't be finished any more.
+            if p.status == QuestStatus::Cancelled && !p.died.is_empty() {
+                y += 4.0;
+                for line in lines(&crate::lang::tr_ui("{} is dead. The quest is cancelled.").replacen("{}", &crate::lang::tr(&p.died), 1), TEXT, w) {
+                    y += line_step(&line, TEXT, 20.0);
+                    letter(&line, x, y, TEXT, inks.red);
+                }
             }
             y += 6.0;
             for line in lines(&self.world.expand_text(&d.description), TEXT, w) {

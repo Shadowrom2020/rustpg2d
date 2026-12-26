@@ -351,12 +351,34 @@ round ([Time of day](#time-of-day)).
   huntable animal *hostile* and *Takes part in fights*. A swing at a tree takes as long as the
   weapon's kind (a light one 0.35 s, a heavy one 0.6 s, a loading one 0.9 s, others 0.45 s) and
   reaches a tile in front (two with *Reach*).
+- **Someone friendly** is attacked only by the player's choice ([below](#attacking-someone-friendly), since 0.46).
 - **Scripts and events:** *Fight starts* and *Fight ends* triggers (map triggers, and a
   character's own when it fights: a boss's words), the *Start fight* action, `start_combat()`,
   `in_combat()`, `combat_round()` ([Scripting](08-scripting.md)). `status` prints `combat=` and
   `death_saves=` ([Testing](17-testing.md)).
 - A defeated **player** falls (the hero's *die* clip, at most 2.5 seconds), then gets a menu: *Continue from last save* (the newest, autosave included),
   *Start over* (a new game as the same hero) or *Quit to main menu*.
+
+### Attacking someone friendly
+
+*Since 0.46.* A friendly being is never attacked by accident: a click talks to it, the Attack key and a companion's own choice
+in a fight pass it by. The player chooses it in one of three ways, and each asks first, with *Leave it* chosen already
+(Enter, Esc, a right-click and *Leave it* all leave everyone in peace, and nothing is spent):
+
+- **Outside a fight**, *Attack someone friendly* (**T**, *Options › Gameplay › Controls*) asks *Attack Tomas?* about the one the
+  pointer is on, else the one in front.
+- **In a fight**, an attack, a shove, a grapple, a spell or a class action aimed at a friend asks the same.
+- **An area** of the party's (a *Fireball*, a wall, a breath) that lies over friends asks *Fireball would hit friends: Tomas,
+  Mira*. *Do it anyway* turns all of them hostile, and it hits them as anyone; with *Leave it* the aim goes on, so it can be
+  laid elsewhere. An area whose spell takes only the caster's foes, or those the caster chooses, asks nothing.
+
+The question names what a death would cost: the standing with the faction, the open quests that would be cancelled.
+After a yes the attacked one is hostile for a day of the world and [fights or runs](06-characters.md#who-fights-and-who-flees); those of
+its faction who fight and are near come to its help. Everybody else goes on. What enemies do never harms a villager who
+keeps out of fights: their areas, poisons and shoves leave it alone. A killed villager stays dead, the shop with them, and
+the [standing](06-characters.md#factions) falls. Party members are no bystanders: an area takes them as the rules say, without a question.
+
+![The question before a friendly being is attacked](../images/attack-friend.webp)
 
 ## Experience and levels
 
@@ -1953,7 +1975,7 @@ hole in the ground, and it plays by these rules (SRD 5.2.1 where it has one; the
   the rim's height. Props and items lying on a chasm's tile stay where they were placed, at the
   ground's height.
 - **Bystanders are spared.** A character that is no combatant (*Combatant* off: a bystander
-  nothing harms) is never pushed, shoved or swept toward a chasm, never falls in, and no fall or
+  nothing harms), or a villager who keeps out of fights (since 0.46), is never pushed, shoved or swept toward a chasm, never falls in, and no fall or
   lava hurts it.
 - **Pushed in.** A creature moved toward a chasm against its will (a shove, the *Push* mastery, a
   spell that pushes such as *Thunderwave*, a wave, a cage's push) stops on the last square before
@@ -2393,7 +2415,8 @@ something has no words either), and whether the watch comes is the project's. A 
 **Pocket picked** and **Pocket: caught** run then, with the thief as the one who set them off: a line (a *Bark* there takes the
 place of the game's own), *Change standing*, *Start fight*, a flag for the purse missed later.
 The starter library's villagers (and the example's) come with such an event: the one who catches the hand
-[likes the player less](#friendship-and-gifts), 15 points of friendship. The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
+[likes the player less](#friendship-and-gifts), 15 points of friendship; the third time is once too often, and
+they turn hostile for a day (since 0.46). The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
 an event or a script, a dialog's choice for one, whether anybody sneaks or not.
 
 ### The lock menu (since 0.42)
@@ -2917,7 +2940,8 @@ underlined; a click on a name, Tab or Left / Right switch them:
 
 ![The journal's bestiary page: the wolf drawn in ink in its frame, its numbers in a ruled table](../images/journal-bestiary.webp)
 
-- **Quests**: active quests (newest first) and finished ones (faded; failed ones in red ink), with
+- **Quests**: active quests (newest first) and finished ones (faded; failed and cancelled ones in red ink; a
+  **cancelled** one, since 0.46, says why, e.g. that its giver is dead), with
   who gave them, the description, the rewards and the objectives reached so far, each with a ruled
   box (ticked when done, crossed when failed) ([Definitions › Quests](05-database.md#quests)).
 - **Bestiary**: every kind of character the player has defeated and how many; the chosen one's page

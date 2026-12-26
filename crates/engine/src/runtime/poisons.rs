@@ -151,9 +151,9 @@ impl Game {
             crate::say!(Events, "Expose to poison: '{item}' is no poison");
             return false;
         };
-        // A bystander (`CharacterDef::combatant` off: no hit points) is left alone: no save, no
+        // A bystander (no hit points, or one who keeps out of fights: `Game::keeps_out`) is left alone: no save, no
         // damage, no condition.
-        if self.who_index(target).is_some_and(|i| self.loaded.entities[i].max_hp <= 0) {
+        if self.who_index(target).is_some_and(|i| self.keeps_out(i)) {
             return true;
         }
         let name = self.who_name(target);

@@ -23,6 +23,10 @@ adds what sessions verifying features use most, with the code that answers each 
   12), `stone_house_door` (71,26; `rclick` it from 71,28: key `stone_house_key`, pick 18, force 15) and the tavern's
   upper rooms (`guest_room_1` at 2,8 from 2,9: key `room_key`). `console give_item("thieves-tools", 1)` (`--dev`)
   offers picking.
+- **Attacking a friend** (0.46): beside someone friendly `press t` opens the question (`attack_ask=tomas:leave`), `attackanswer yes`
+  or `no` clicks an answer; in a fight `turn attack NAME` or `turn aim SPELL X Y; press enter` asks the same. `turned=` says who is
+  `hostile`, `flees` or `fled` and for how many hours; `console turn_hostile("tomas")` / `calm_down("tomas")` turn one by hand, and
+  `console pass_time(8)` brings one who fled back (when nobody of the party is within ten tiles of its place).
 - **Walking alone** (0.44): `select NAME` (or `partyrow NAME`, a click on its HUD row) walks that member alone, `select player` the hero alone, `select party` / `press r` the whole party again, `press z` the next one; then `hold`, `click` / `rclick`, `talkto` and `press e` are that one's (what it picks up or takes from a chest lands in its own bag: `compwin=` after `console open_companion("NAME")`). `status` prints `walking=` beside `leader=`, the member's place in `companions=`; a map change, a save loaded, or the member going down give `walking=party`. `partyrow NAME right` opens its window.
 - **Formations** (0.44): `formation columns|wedge|file|diamond|own1|own2` (or `console set_formation("…")`,
   `set_own_formation(1, [[0,0],[-1,0],[1,0],[0,1]])`); `press y` steps to the next one. `status`'s `formation=` reads

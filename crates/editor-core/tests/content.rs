@@ -165,6 +165,30 @@ fn writing_a_linked_file_leaves_the_librarys_alone() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Every character of the starter library and the example has a stat block with hit points (the hero's come from its class
+/// and the creator), and every person can fight or flee: only the children and the beasts of the yard keep out of fights.
+#[test]
+fn everyone_has_a_stat_block_and_can_fight_or_flee() {
+    const OUT_OF_FIGHTS: [&str; 8] = ["child_boy", "child_girl", "chicken", "dog", "cat", "cat_ginger", "sheep", "cow"];
+    let example = Project::load(&repo().join(rustpg_editor_core::repo_mode::EXAMPLE)).unwrap().db;
+    let mut wrong = Vec::new();
+    for (whose, db) in [("the starter library", starter().db), ("the example", example)] {
+        for c in db.characters.iter().filter(|c| c.id != "hero") {
+            if c.stats.as_ref().is_none_or(|s| s.hp <= 0) {
+                wrong.push(format!("{} of {whose} has no stat block or no hit points", c.id));
+            }
+            if c.combatant == OUT_OF_FIGHTS.contains(&c.id.as_str()) {
+                wrong.push(format!("{} of {whose}: takes part in fights: {}", c.id, c.combatant));
+            }
+        }
+        // A commoner runs, a guard stands.
+        let nerve = |id: &str| db.characters.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{id} of {whose}")).nerve;
+        use rustpg_engine::defs::Nerve;
+        assert_eq!((nerve("villager"), nerve("blacksmith"), nerve("guard")), (Nerve::Flees, Nerve::FleesWhenHurt, Nerve::Fights), "{whose}");
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// Buildings light their windows by themselves at night (`BuildingShape::lit_windows`): no map
 /// of the example and no structure of the example or the starter library has the hand-placed
 /// glow `window_glow` any more (it would glow twice, beside the window). The prop itself stays in

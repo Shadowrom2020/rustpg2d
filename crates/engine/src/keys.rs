@@ -286,12 +286,14 @@ pub enum Act {
     NextFormation,
     /// Outside fights: opens / closes the formation window (`formwin.rs`).
     FormationWindow,
+    /// Outside fights: attacks someone friendly, after a question (`attackask.rs`).
+    AttackFriend,
 }
 
 impl Act {
     pub const QUICK: [Act; 8] = [Act::Quick1, Act::Quick2, Act::Quick3, Act::Quick4, Act::Quick5, Act::Quick6, Act::Quick7, Act::Quick8];
 
-    pub const ALL: [Act; 44] = [
+    pub const ALL: [Act; 45] = [
         Act::Up,
         Act::Down,
         Act::Left,
@@ -299,6 +301,7 @@ impl Act {
         Act::Run,
         Act::Confirm,
         Act::Attack,
+        Act::AttackFriend,
         Act::EndTurn,
         Act::Sneak,
         Act::SwitchWeapon,
@@ -385,6 +388,7 @@ impl Act {
             Act::NextMember => "next_member",
             Act::NextFormation => "next_formation",
             Act::FormationWindow => "formation_window",
+            Act::AttackFriend => "attack_friend",
         }
     }
 
@@ -439,6 +443,7 @@ impl Act {
             Act::NextMember => "Walk alone: next",
             Act::NextFormation => "Next formation",
             Act::FormationWindow => "Formation window",
+            Act::AttackFriend => "Attack someone friendly (asks)",
         }
     }
 
@@ -517,6 +522,8 @@ impl Act {
             Act::NextFormation => &[K::Y],
             // (G, the Group: while playing nobody's; in the inventory it is *Drop item*, which is never open with it.)
             Act::FormationWindow => &[K::G],
+            // (T: *Take all* in a loot window, while playing nobody's. It asks before anything happens.)
+            Act::AttackFriend => &[K::T],
         }
     }
 }

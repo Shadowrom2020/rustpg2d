@@ -200,7 +200,7 @@ pub fn script_info(files: &[(PathBuf, String)]) -> Vec<FnInfo> {
                     info.lines.push(format!("teleport {} {}", a.value, s(1)));
                     info.teleports.push((n, a.value.clone()));
                 }
-                "start_quest" | "advance_quest" | "complete_quest" | "fail_quest" | "set_quest_stage" if a.arg == 0 => info.lines.push(format!("{} {}", a.func.replace('_', " "), a.value)),
+                "start_quest" | "advance_quest" | "complete_quest" | "fail_quest" | "cancel_quest" | "set_quest_stage" if a.arg == 0 => info.lines.push(format!("{} {}", a.func.replace('_', " "), a.value)),
                 "give_item" | "take_item" if a.arg == 0 => info.lines.push(format!("{} {}", a.func.replace('_', " "), a.value)),
                 _ => {}
             }

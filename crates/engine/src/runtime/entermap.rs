@@ -297,6 +297,7 @@ impl Game {
         for i in 0..self.loaded.entities.len() {
             self.place_on_schedule(i);
         }
+        self.restore_turned();
         self.rebuild_occupancy();
         part(&mut watch, "enter_placed");
         if !old.map.name.is_empty() && old.map.name != self.loaded.map.name {

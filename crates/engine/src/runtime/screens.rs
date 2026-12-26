@@ -240,6 +240,8 @@ screens! {
     Orders: Entry { open: Game::order_menu_open, asked: Stopping(|g, _| g.update_order_menu()), layer: Layer::Choice, draw: |g| g.draw_order_menu(), keys: Keys::Window, rules: &[HudStays, ClearsView, KeepsKeys] },
     /// What can be tried on a locked door or chest.
     LockMenu: Entry { open: Game::lock_menu_open, asked: Stopping(|g, _| g.update_lock_menu()), layer: Layer::Choice, draw: |g| g.draw_lock_menu(), keys: Keys::Window, rules: &[KeepsKeys] },
+    /// Whether to attack someone friendly.
+    AttackAsk: Entry { open: Game::attack_ask_open, asked: Stopping(|g, _| g.update_attack_ask()), layer: Layer::Choice, draw: |g| g.draw_attack_ask(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// A jump across a chasm, a climb out of one.
     ChasmMenu: Entry { open: Game::chasm_menu_open, asked: Stopping(|g, _| g.update_chasm_menu()), layer: Layer::Choice, draw: |g| g.draw_chasm_menu(), keys: Keys::Window, rules: &[KeepsKeys] },
     /// The map (M).

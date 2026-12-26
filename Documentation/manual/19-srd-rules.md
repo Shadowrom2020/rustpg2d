@@ -184,7 +184,7 @@ checked against it rule by rule), in one place:
     gods are a project's own definitions, chosen in the creator (a cleric must choose one, others may),
     with no rule effect; a cleric's domain doesn't depend on them ([Gameplay › Alignment and gods](09-gameplay.md#alignment-and-gods)).
 17. **Bystanders and walking pace** (since 0.42): a character that doesn't *take part in fights* (a
-    villager, an animal) is a bystander nothing harms (a poison neither), whatever its stat block says; outside fights
+    child, an animal), and since 0.46 a villager who would run and has no quarrel with the party, is a bystander nothing harms (a poison neither), whatever its stat block says; outside fights
     characters walk at a pace of their own in pixels a second (fights move them by the stat block's
     feet); a weapon's *Long* look and a swing at a tree outside fights are the game's own.
 

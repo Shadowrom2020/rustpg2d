@@ -24,6 +24,7 @@ pub type Run = fn(&mut Autoplay, &Game, &[String]) -> Next;
 pub const WORDS: &[(&str, Run)] = &[
     ("alignment", Autoplay::faith_words),
     ("answer", Autoplay::answer_word),
+    ("attackanswer", Autoplay::attackanswer_word),
     ("attune", Autoplay::skill_words),
     ("bagtab", Autoplay::bagtab_word),
     ("bar", Autoplay::skill_words),
@@ -258,6 +259,17 @@ impl Autoplay {
         let arg = args(cmd);
         let Some(p) = game.lock_choice_pos(arg(1)) else {
             say!("[autoplay] lock: no lock menu open, or no row {}", arg(1));
+            return Next::Command;
+        };
+        click(&mut self.mouse_frames, p, MouseButton::Left);
+        Next::Frame
+    }
+
+    /// attackanswer yes|no: click an answer of the question before a friendly being is attacked (0.46)
+    fn attackanswer_word(&mut self, game: &Game, cmd: &[String]) -> Next {
+        let arg = args(cmd);
+        let Some(p) = game.attack_answer_pos(arg(1)) else {
+            say!("[autoplay] attackanswer: no question open, or not yes or no: {}", arg(1));
             return Next::Command;
         };
         click(&mut self.mouse_frames, p, MouseButton::Left);

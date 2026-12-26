@@ -268,7 +268,7 @@ impl Game {
     // --------------------------------------------------------------------- class actions
 
     /// Whether `who` can use class action `a` now, else why not.
-    pub(super) fn class_act_ready(&self, who: Who, a: &ClassAct) -> Result<(), &'static str> {
+    pub(in crate::runtime) fn class_act_ready(&self, who: Who, a: &ClassAct) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Err("No fight") };
         let t = &c.turn;
         // Wild Shape: the hero's and a party member's the player plays (0.44); in the shape it leaves it (a bonus action).
@@ -687,7 +687,7 @@ impl Game {
     }
 
     /// The tiles a Breath Weapon (class action `id` of `who`'s) covers when breathed towards `at`; none for another action.
-    pub(super) fn breath_tiles(&self, who: Who, id: &str, at: crate::grid::TilePos) -> Vec<crate::grid::TilePos> {
+    pub(in crate::runtime) fn breath_tiles(&self, who: Who, id: &str, at: crate::grid::TilePos) -> Vec<crate::grid::TilePos> {
         let Some(a) = self.class_acts(who).into_iter().find(|a| a.id == id) else { return Vec::new() };
         let ActEffect::Breath { by_level, line } = &a.effect else { return Vec::new() };
         self.breath_action(who, by_level, *line).map_or_else(Vec::new, |b| self.area_tiles(who, &self.action_spell(&b), at))
@@ -907,7 +907,7 @@ impl Game {
     /// a feat's): one that harms (an attack, a save, damage) at a foe in its range, else one of the
     /// caster's own range (Self) on the caster, else an ally in its range or the caster (Cure
     /// Wounds, Longstrider).
-    pub(super) fn act_target(&self, a: &ClassAct) -> ActTarget {
+    pub(in crate::runtime) fn act_target(&self, a: &ClassAct) -> ActTarget {
         let ActEffect::Spell { spell, .. } = &a.effect else { return a.effect.target() };
         let Some(d) = self.project.db.spell(spell) else { return a.effect.target() };
         let tiles = if d.range == crate::skills::SpellRange::Caster { d.area.map_or(1, |r| (r.feet / 5).max(1) as i32) } else { d.range.tiles() };

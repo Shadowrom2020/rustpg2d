@@ -125,7 +125,7 @@ impl Game {
         for (j, o) in self.loaded.entities.iter().enumerate() {
             if o.companion.is_some() {
                 look.party.push(j);
-            } else if let (true, Some(f)) = (o.active && o.kind == crate::entity::EntityKind::Character && o.max_hp > 0 && self.hp_of(o) > 0, o.faction) {
+            } else if let (true, Some(f)) = (o.active && o.kind == crate::entity::EntityKind::Character && o.max_hp > 0 && self.hp_of(o) > 0 && !self.keeps_out(j), o.faction) {
                 look.factioned.push((j, f, o.body.pos));
             }
         }
@@ -136,7 +136,7 @@ impl Game {
     /// `i`'s (not a companion: they are on the player's side); its feet and the middle of its body.
     fn npc_foe(&self, i: usize, j: usize) -> Option<(Vec2, Vec2)> {
         let o = self.loaded.entities.get(j)?;
-        let foe = j != i && o.active && o.kind == crate::entity::EntityKind::Character && o.companion.is_none() && o.max_hp > 0 && self.hp_of(o) > 0 && self.foes(i, j);
+        let foe = j != i && o.active && o.kind == crate::entity::EntityKind::Character && o.companion.is_none() && o.max_hp > 0 && self.hp_of(o) > 0 && self.foes(i, j) && !self.keeps_out(j);
         foe.then(|| (o.body.pos, o.body.pos - vec2(0.0, o.body.hitbox.y / 2.0)))
     }
 

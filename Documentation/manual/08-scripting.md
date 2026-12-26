@@ -578,6 +578,8 @@ fn shrine_blessing() {
 | `is_sitting()` / `is_sleeping()` | Whether the player sits on furniture / lies in a bed (or the night is passing). |
 | `lockpick(dc, var)` | Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable, e.g. `lockpick(15, "vault"); then_call("vault_result");`. Until 0.27 the lockpicking game. *(queued)* |
 | `pick_pocket(name)` | The one who acts tries the pocket of that character: a DEX (Sleight of Hand) check against its passive Perception ([Picking pockets](09-gameplay.md#picking-pockets)). Unnoticed they get all its coins, else one of the first thing it carries. Its *Pocket picked* or *Pocket: caught* triggers say how it went *(queued)* *(since 0.45)*. |
+| `turn_hostile(target)` | A character on this map turns hostile to the party for 24 hours of the world: it fights or runs off the map as *When it turns hostile* of its definition says ([Characters](06-characters.md#who-fights-and-who-flees)), and its *Turns hostile* triggers run. Saved. *(queued, since 0.46)* |
+| `calm_down(target)` | A character that turned hostile calms down: its faction's standing and its definition decide again. *(queued, since 0.46)* |
 | `unlock_achievement(id)` | Unlocks an achievement (*Story › Achievements*) for the player: a toast, kept across save games. *(queued)* |
 | `achievement_unlocked(id)` | Whether the player has unlocked an achievement (in any game). |
 | `open_crafting(station)` | Opens the crafting window with the recipes of a station (*Items › Recipes*), e.g. `open_crafting("alchemy")` on an alchemy table's trigger. *(queued)* |
@@ -1023,9 +1025,11 @@ one name space with the project's.
 | `set_quest_stage(quest, stage)` | Sets a quest's stage (0 = the first). *(queued)* |
 | `complete_quest(quest)` | Completes a quest. *(queued)* |
 | `fail_quest(quest)` | Fails a quest. *(queued)* |
+| `cancel_quest(quest)` | Cancels a quest: it leaves the open quests, gives nothing and can't be begun again. One that wasn't begun can't be begun any more. *(queued, since 0.46)* |
 | `quest_stage(quest)` | Current stage (`-1` = not started). |
 | `quest_active(quest)` | Whether the quest is running. |
 | `quest_done(quest)` | Whether the quest is completed. |
+| `quest_cancelled(quest)` | Whether the quest was cancelled, by its giver's death or `cancel_quest`. *(since 0.46)* |
 | `quest_log()` | The active quests, newest first as the journal lists them: an array of maps `#{ id, title, goal, stage }` (`goal` = the current stage's objective). Title and goal are as written: a HUD line (`hud_text`) or a window translates them and fills their `{placeholders}`. *(since 0.38)* |
 
 ### Time of day

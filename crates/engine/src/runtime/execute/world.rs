@@ -133,6 +133,13 @@ impl Game {
                 }
                 Step::Continue
             }
+            Action::TurnHostile { target, hostile } => {
+                match self.character_index(target, ctx.owner) {
+                    Some(i) => self.turn_hostile(i, *hostile),
+                    None => crate::say!(Events, "Turn hostile: no character '{target}' on this map"),
+                }
+                Step::Continue
+            }
             Action::PlayerLight { radius, seconds, color, flicker } => {
                 self.player_light_for(*radius, *seconds, *color, *flicker);
                 Step::Continue

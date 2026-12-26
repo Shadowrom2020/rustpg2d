@@ -6,6 +6,18 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Everyone can fight or flee:** every person of the starter library and the example has a stat block and hit points. A character's new
+  field **When it turns hostile** says what it does then: *Fights*, *Flees* (off the map, back after eight hours of the world) or
+  *Flees when hurt*. Villagers flee, smiths, priests and sailors flee when hurt, guards fight. Whoever is attacked calls those of
+  its faction near who fight.
+  - **A friend is attacked only on purpose:** the new key *Attack someone friendly* (T) asks first, and so does an attack or a
+    spell's area in a fight that would hit one; *Leave it* is chosen already. No click and no companion does it by itself.
+  - **A quest whose giver dies is cancelled:** the journal says why, and it can't be begun any more. A quest can be marked
+    *Goes on when its giver dies*.
+  - A pocket caught for the third time makes a villager of the starter library hostile for a day.
+  - For creators: the event *Turns hostile*, the action *Turn hostile*, the quest action *cancel* and condition *cancelled*,
+    `turn_hostile`, `calm_down`, `cancel_quest`, `quest_cancelled`; a new character starts with the commoner's stat block; the project check names every
+    character without one. `status` prints `attack_ask=` and `turned=`, autoplay has `attackanswer`.
 - **Buildings that look built by hand:** walls lean and bulge, edges wave, ridges sag, and every placed building is one of
   its own: it looks the same each time it is drawn, and the same house on another place looks another. Walls are weathered
   (damp and green at the foot, dark under the eaves, streaks under windows, moss on roofs). *How uneven* 0 on a building

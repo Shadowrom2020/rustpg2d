@@ -390,6 +390,10 @@ impl Workspace {
             if at.len() > 6 {
                 giver.push(Line::plain(format!("and {} more places", at.len() - 6)));
             }
+            // (Whoever has hit points can die: what then becomes of the quest is said where the giver is.)
+            if db.character(&def).is_some_and(|c| c.combatant) {
+                giver.push(Line::plain(if q.goes_on_without_giver { format!("The quest goes on when {giver_name} dies") } else { format!("When {giver_name} dies, the quest is cancelled") }));
+            }
             if !known_person(&q.giver) {
                 worries.push((true, format!("Its giver \"{}\" is neither a character placed under that name nor a character definition: nobody offers it", q.giver)));
             } else if at.is_empty() {
@@ -460,7 +464,7 @@ impl Workspace {
             let mut short_of = "manual".to_string();
             match &step.done {
                 StepGoal::Manual => {
-                    let movers = quest_ops(&[QuestOp::Advance, QuestOp::SetStage, QuestOp::Complete, QuestOp::Fail], &["advance_quest", "set_quest_stage", "complete_quest"]);
+                    let movers = quest_ops(&[QuestOp::Advance, QuestOp::SetStage, QuestOp::Complete, QuestOp::Fail, QuestOp::Cancel], &["advance_quest", "set_quest_stage", "complete_quest"]);
                     if movers.is_empty() {
                         lines.push(Line::plain("Done when a Quest action or a script moves it on (none does yet)"));
                         worries.push((false, format!("Step {n} is moved on by events or scripts, but none names this quest")));

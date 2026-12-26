@@ -400,6 +400,7 @@
 /icons/props/herb_rack.png
 /icons/props/hill_a.png
 /icons/props/hill_b.png
+/icons/props/house_door_arched.png
 /icons/props/house_red.png
 /icons/props/house_red_small.png
 /icons/props/house_stone.png
@@ -994,6 +995,8 @@
 /models/dog.glb
 /models/door_front_3d.glb
 /models/door_front_open_3d.glb
+/models/door_house_arched_3d.glb
+/models/door_house_arched_open_3d.glb
 /models/door_room_3d.glb
 /models/door_room_open_3d.glb
 /models/doorway_3d.glb

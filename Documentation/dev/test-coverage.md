@@ -130,10 +130,10 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 343 | 141566 | 816 | 189 | 252 / 57 / 66 / 2 / 24 | 7 |
+| `engine` | 344 | 141703 | 818 | 189 | 252 / 59 / 66 / 2 / 24 | 7 |
 | `content` | 9 | 3694 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
-| `editor-core` | 84 | 39493 | 288 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
-| `studio` | 94 | 39111 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
+| `editor-core` | 84 | 39486 | 288 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
+| `studio` | 94 | 39113 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
 | `game` | 2 | 1383 | 5 | 2 | 0 / 0 / 2 / 0 / 0 | 0 |
 | `gfx` | 22 | 6843 | 17 | 10 | 12 / 6 / 2 / 0 / 2 | 0 |
 | `checkout` | 1 | 252 | 4 | 1 | 0 / 1 / 0 / 0 / 0 | 0 |
@@ -156,11 +156,12 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/animations.rs` | 298 | 3 | 1 | bad_data |  |  |  |  |
 | `src/audio.rs` | 1082 | 11 | 4 | every_field every_function said |  |  |  |  |
 | `src/backgrounds.rs` | 121 | 2 | 3 |  |  |  |  |  |
-| `src/building.rs` | 1797 | 25 | 7 | doors mirrored_door |  |  |  |  |
+| `src/building.rs` | 1799 | 27 | 7 | doors mirrored_door | editor-core/content |  |  |  |
 | `src/building/atlas.rs` | 299 |  | 1 |  |  |  |  |  |
 | `src/building/field.rs` | 241 |  |  |  |  |  |  |  |
 | `src/building/foot.rs` | 62 |  |  |  |  |  |  |  |
-| `src/building/look.rs` | 219 |  | 1 |  |  |  |  |  |
+| `src/building/hung.rs` | 83 |  | 2 |  | editor-core/every_command editor-core/workspace |  |  |  |
+| `src/building/look.rs` | 224 |  | 1 |  |  |  |  |  |
 | `src/building/parts.rs` | 850 |  |  |  |  |  |  |  |
 | `src/camera.rs` | 29 | 1 | 3 | every_action every_function |  |  |  |  |
 | `src/character.rs` | 200 | 1 | 6 | every_function hunts twins |  |  |  |  |
@@ -170,8 +171,8 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/cutscenes.rs` | 190 | 3 | 5 | barks screens |  |  |  |  |
 | `src/decks.rs` | 235 | 6 |  |  |  |  |  |  |
 | `src/decor.rs` | 709 | 8 | 18 | every_field hunts inner_walls +4 | editor-core/walkable_interiors editor-core/workspace |  |  |  |
-| `src/defs/building_styles.rs` | 224 |  | 1 |  |  |  |  |  |
-| `src/defs/buildings.rs` | 237 |  | 12 | round_buildings | editor-core/workspace |  |  |  |
+| `src/defs/building_styles.rs` | 223 |  | 1 |  |  |  |  |  |
+| `src/defs/buildings.rs` | 238 |  | 12 | round_buildings | editor-core/workspace |  |  |  |
 | `src/defs/characters.rs` | 222 | 2 | 15 | bestiary carried chasms +16 | editor-core/content |  |  |  |
 | `src/defs/database.rs` | 684 | 2 | 83 | aim_escape attack_clips bad_data +34 | editor-core/content editor-core/walkable_interiors editor-core/workspace +1 |  |  |  |
 | `src/defs/items.rs` | 778 | 9 | 43 | attack_clips cloth equip_slot +16 | editor-core/content |  |  |  |
@@ -237,18 +238,18 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/render/iso.rs` | 540 | 16 | 7 |  |  |  |  |  |
 | `src/render/lighting.rs` | 368 | 6 | 1 | lit_panes |  |  |  |  |
 | `src/render/loading.rs` | 260 | 4 | 3 |  |  |  |  |  |
-| `src/render/mod.rs` | 1609 | 5 | 25 | asked_only bestiary headless +3 | engine/editor_play |  |  |  |
+| `src/render/mod.rs` | 1634 | 5 | 25 | asked_only bestiary headless +3 | engine/editor_play |  |  |  |
 | `src/render/model/buildings.rs` | 318 |  | 3 |  |  |  |  |  |
 | `src/render/model/clothed.rs` | 201 |  |  |  |  |  |  |  |
 | `src/render/model/detail.rs` | 335 |  | 1 |  |  |  |  |  |
 | `src/render/model/gear.rs` | 327 |  | 8 | bestiary headless |  |  |  |  |
 | `src/render/model/info.rs` | 222 |  | 4 |  | engine/editor_play |  |  |  |
 | `src/render/model/items.rs` | 228 |  | 2 |  |  |  |  |  |
-| `src/render/model/loading.rs` | 1012 |  | 9 | asked_only bestiary | engine/editor_play |  |  |  |
-| `src/render/model/mod.rs` | 663 | 33 | 12 | bestiary chasms headless +1 |  |  |  |  |
+| `src/render/model/loading.rs` | 1013 |  | 9 | asked_only bestiary | engine/editor_play |  |  |  |
+| `src/render/model/mod.rs` | 666 | 33 | 12 | bestiary chasms headless +1 |  |  |  |  |
 | `src/render/model/pictures.rs` | 360 |  | 1 | headless |  |  |  |  |
 | `src/render/model/posed.rs` | 798 |  | 1 | fight_by_ai shots |  |  |  |  |
-| `src/render/model/stills.rs` | 178 |  | 1 |  | engine/editor_play |  |  |  |
+| `src/render/model/stills.rs` | 186 |  | 1 |  | engine/editor_play |  |  |  |
 | `src/render/model/textures.rs` | 494 |  | 7 |  | editor-core/content |  |  |  |
 | `src/render/moving.rs` | 340 | 2 |  |  |  |  |  |  |
 | `src/render/parallax.rs` | 39 |  |  |  |  |  |  |  |
@@ -305,7 +306,7 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/runtime/dev.rs` | 450 |  | 1 | aim_escape another_game areas_and_counts +79 | engine/editor_play | 03 04 05 06 07 08 +39 |  |  |
 | `src/runtime/diseases.rs` | 401 |  |  | attack_clips every_function hazards +4 |  | 51 |  |  |
 | `src/runtime/doors.rs` | 269 |  | 2 | curtains every_function interior_clicks |  |  |  |  |
-| `src/runtime/drawing.rs` | 1301 |  | 1 | chasms click_walk cloth +34 |  | 03 04 05 06 07 08 +31 |  |  |
+| `src/runtime/drawing.rs` | 1310 |  | 1 | chasms click_walk cloth +34 |  | 03 04 05 06 07 08 +31 |  |  |
 | `src/runtime/effects.rs` | 368 |  | 1 | attack_clips bites charges_and_rages +29 |  |  |  |  |
 | `src/runtime/emotions.rs` | 165 |  | 15 | barks every_field every_function +3 |  |  |  | mcp_build |
 | `src/runtime/entermap.rs` | 472 |  | 6 | aim_escape another_game areas_and_counts +72 |  | 03 04 05 06 07 08 +31 |  |  |
@@ -347,7 +348,7 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/runtime/journal.rs` | 1145 | 1 | 4 | every_field pickpocket tab_keys +1 |  |  |  |  |
 | `src/runtime/juice.rs` | 340 |  | 9 | attack_clips every_action every_function +1 |  |  |  |  |
 | `src/runtime/levelup.rs` | 775 |  | 1 | classes damage faith +12 |  | 17 19 38 |  |  |
-| `src/runtime/lights.rs` | 397 | 1 | 1 | classes curtains every_function +4 |  |  |  |  |
+| `src/runtime/lights.rs` | 398 | 1 | 1 | classes curtains every_function +4 |  |  |  |  |
 | `src/runtime/loadsign.rs` | 92 |  |  | loading_sign |  |  |  |  |
 | `src/runtime/lockmenu.rs` | 442 |  | 1 | interior_clicks locks party_world |  | 05 28 50 56 |  |  |
 | `src/runtime/locks.rs` | 257 |  | 2 | every_action every_function |  |  |  |  |
@@ -521,7 +522,7 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/art/meshy.rs` | 182 | 2 |  |  |  |  |  |  |
 | `src/art/mod.rs` | 820 | 5 | 2 |  |  |  |  |  |
 | `src/assetfiles.rs` | 186 | 3 |  |  |  |  |  |  |
-| `src/build.rs` | 1952 | 14 | 2 |  | editor-core/every_command editor-core/workspace |  |  |  |
+| `src/build.rs` | 1945 | 14 | 2 |  | editor-core/every_command editor-core/workspace |  |  |  |
 | `src/bulk.rs` | 239 | 2 | 1 |  |  |  |  |  |
 | `src/chardoc.rs` | 143 | 1 | 1 |  |  |  |  |  |
 | `src/cleanup.rs` | 270 | 3 | 2 |  | editor-core/every_command |  |  |  |
@@ -677,7 +678,7 @@ Read: 132 files of play tests (421 tests), 6 other integration test files, 66 pl
 | `src/propshop.rs` | 1147 | 7 |  |  |  |  |  |  |
 | `src/publish.rs` | 478 | 5 |  |  |  |  | 01 02 03 04 05 06 +5 |  |
 | `src/questshop.rs` | 261 | 2 |  |  |  |  | 02 03 05 |  |
-| `src/scene.rs` | 729 |  | 1 |  |  |  |  |  |
+| `src/scene.rs` | 731 |  | 1 |  |  |  |  |  |
 | `src/scriptedit.rs` | 929 | 7 |  |  |  |  | 05 |  |
 | `src/settingspage.rs` | 93 |  |  |  |  |  | 01 03 07 11 |  |
 | `src/setupwin.rs` | 230 | 2 |  |  |  |  | 03 06 11 |  |

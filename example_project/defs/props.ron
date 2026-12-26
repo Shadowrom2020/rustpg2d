@@ -11407,4 +11407,36 @@
             lit_windows: false,
         )),
     ),
+    (
+        id: "house_door_arched",
+        name: "Arched front door",
+        picture: "icons/props/house_door_arched.png",
+        solid: true,
+        default_state: "closed",
+        states: [
+            (
+                name: "open",
+                solid: false,
+                model: "door_house_arched_open_3d",
+            ),
+        ],
+        hitbox: (32.0, 8.0),
+        triggers: [],
+        container: None,
+        lock: None,
+        door: true,
+        object: Some((
+            material: Wood,
+            size: Medium,
+            resilient: true,
+            threshold: 5,
+            force_dc: 15,
+            broken: ToState(
+                state: "open",
+            ),
+        )),
+        snap: 32,
+        model: "door_house_arched_3d",
+        shadow: false,
+    ),
 ]

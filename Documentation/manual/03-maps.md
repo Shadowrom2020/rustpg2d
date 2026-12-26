@@ -174,6 +174,11 @@ scenery the panel offers:
 - **Along a line**: any prop dragged along a line, each piece turned to it ([Along a line](#along-a-line));
 - **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
 
+**A house's door that can be locked.** A house draws its own doors, and a *portal* zone behind one leads inside. To lock such a
+door, put the starter library's *Arched front door* on that doorway (on a house whose door is the arched stone one, such as *Small
+stone house*): it covers the drawn door and looks like it, takes a key and a difficulty for picking, and stands open once unlocked.
+Another door prop there (*Front Door* is for the walls of rooms) would show as a second door.
+
 ### Placed freely
 
 Since 0.42 furniture stands where it would really stand: a shelf flush against a wall, a table turned

@@ -25348,6 +25348,26 @@
                 ],
             },
         ),
+        "model:door_house_arched_3d": (
+            defs: [
+                18171574963948869048,
+            ],
+            files: {
+                "models/door_house_arched_3d.glb": [
+                    16896805700850811683,
+                ],
+            },
+        ),
+        "model:door_house_arched_open_3d": (
+            defs: [
+                7986193536682834390,
+            ],
+            files: {
+                "models/door_house_arched_open_3d.glb": [
+                    4657737198715332929,
+                ],
+            },
+        ),
         "model:door_room_3d": (
             defs: [
                 12246734998234536372,
@@ -59951,6 +59971,21 @@
             lang: {
                 "de": [
                     8709589815310452351,
+                ],
+            },
+        ),
+        "prop:house_door_arched": (
+            defs: [
+                11752399255336411175,
+            ],
+            files: {
+                "icons/props/house_door_arched.png": [
+                    11288252801445338139,
+                ],
+            },
+            lang: {
+                "de": [
+                    17632992406346901969,
                 ],
             },
         ),

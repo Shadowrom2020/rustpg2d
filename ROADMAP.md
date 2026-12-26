@@ -791,7 +791,9 @@ filled in from that choice, and only then is it built.
   slate on the chapel, the tavern's hall, the blue town house, the towers, the lighthouse and the port's temple, guild hall and
   harbour office, shingles on the chandlery and the shipwright's, thatch on the thatched ones and the dock tavern; the stone houses,
   the brick shop and the port's rows name none and take the style's mix. What hangs on a house is drawn as far out as the
-  wall stands there (`building/hung.rs`, `Assets::hung_feet`), its place on the map unchanged.
+  wall stands there (`building/hung.rs`, `Assets::hung_feet`), its place on the map unchanged. Halvar's house shows one door (the
+  playtest's finding): its lock is the new library prop *Arched front door* (`scripts/art/props/house_doors.py`), which covers the
+  door the house draws.
 
 ## 0.47.0 — Learning
 

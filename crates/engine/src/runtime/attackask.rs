@@ -1,6 +1,6 @@
 //! Attacking a friendly being is a choice (0.46): a small question beside it, *Attack Tomas?*, with *Leave it* chosen
-//! already. Outside a fight the key *Attack someone friendly* asks it about whoever the pointer is on or the one who walks
-//! faces; in a fight an attack aimed at a friend asks, and so does a spell or breath whose area lies over one. Until the
+//! already. Outside a fight the key *Attack someone friendly* asks it about whoever the pointer is on or who stands before
+//! or beside the one who walks; in a fight an attack aimed at a friend asks, and so does a spell or breath whose area lies over one. Until the
 //! answer nothing is spent; *Leave it*, Esc and a right-click leave everyone in peace. No plain click attacks a friend and
 //! no AI does. What a yes sets off is `nerve.rs`'s ([`Game::provoke`]).
 
@@ -80,7 +80,10 @@ impl Game {
         if crate::srd::conditions::has(self.who_conditions(who), crate::srd::Condition::Charmed) {
             return true;
         }
-        match self.pointed_thing().or_else(|| self.facing_entity()).filter(|&i| self.is_friend(self.loaded.entities[i].who())) {
+        // (A member of the party may stand between: the friends alone are looked through, in front first, as E looks for a talk.)
+        let friend = |i: usize| self.is_friend(self.loaded.entities[i].who());
+        let found = self.pointed_thing().filter(|&i| friend(i)).or_else(|| self.near_by(friend).map(|n| n.0)).or_else(|| self.facing_entity().filter(|&i| friend(i)));
+        match found {
             Some(i) => self.ask_attack(i),
             None => self.ui.toast(tr_ui("Nobody friendly to attack there").into_owned()),
         }

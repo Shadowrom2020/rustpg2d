@@ -366,7 +366,7 @@ in a fight pass it by. The player chooses it in one of three ways, and each asks
 (Enter, Esc, a right-click and *Leave it* all leave everyone in peace, and nothing is spent):
 
 - **Outside a fight**, *Attack someone friendly* (**T**, *Options › Gameplay › Controls*) asks *Attack Tomas?* about the one the
-  pointer is on, else the one in front.
+  pointer is on, else the one in front of or right beside the hero.
 - **In a fight**, an attack, a shove, a grapple, a spell or a class action aimed at a friend asks the same.
 - **An area** of the party's (a *Fireball*, a wall, a breath) that lies over friends asks *Fireball would hit friends: Tomas,
   Mira*. *Do it anyway* turns all of them hostile, and it hits them as anyone; with *Leave it* the aim goes on, so it can be

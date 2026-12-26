@@ -13,7 +13,7 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gfx::math::{Mat3, Mat4, Vec3};
+use gfx::math::{Mat3, Mat4, Quat, Vec3};
 
 use super::sway::{is_sway_bone, Rig};
 use crate::defs::{ModelDef, Sway, SwayForm};
@@ -63,11 +63,13 @@ struct Link {
     push: f32,
 }
 
-/// A lower leg as a skirt's own mesh has it (a calf stands out behind its bone): the joint it moves with and a rounded cone in the
-/// bind pose (its ends, its thickness there).
+/// A part of a leg as a skirt's own mesh has it (a calf stands out behind its bone): the joint it moves with, what it is and a rounded
+/// cone in the bind pose (its ends, its thickness there).
 #[derive(Clone, Copy, Debug)]
 pub struct Limb {
     pub joint: usize,
+    pub part: Part,
+    pub side: Side,
     pub a: Vec3,
     pub b: Vec3,
     pub ra: f32,
@@ -252,7 +254,21 @@ impl Grid {
     /// `bones` (the piece's).
     pub fn bones(&self, pts: &[Vec3], root: Vec3, carry: Mat4, bones: &mut [Mat4]) {
         let Some(own) = bones.get_mut(self.first..self.first + self.rest.len()).filter(|_| pts.len() == self.rest.len()) else { return };
-        own[..self.cols].fill(carry);
+        // (An arm swung back moves the top of a cloak out of its way ([`Sheet::step`]): the cloth turns as it is lifted, or its lining would
+        // come out on top.)
+        let row = (self.rest[self.cols] - self.rest[0]).length().max(1e-6);
+        for (i, b) in own.iter_mut().enumerate().take(self.cols) {
+            let off = root + pts[i] - carry.transform_point3(self.rest[i]);
+            let lifted = (off.length() / (row * 0.2)).min(1.0);
+            *b = Mat4::from_translation(off) * carry;
+            if lifted > 0.01 {
+                let turn = self.frame(pts, i) * self.frames[i];
+                let held = Mat3::from_mat4(carry);
+                let plain = Quat::from_mat3(&Mat3::from_cols(held.x_axis.normalize_or(Vec3::X), held.y_axis.normalize_or(Vec3::Y), held.z_axis.normalize_or(Vec3::Z)));
+                let turn = Mat3::from_quat(plain.slerp(Quat::from_mat3(&turn), lifted) * plain.inverse()) * held;
+                *b = Mat4::from_translation(root + pts[i] - turn * self.rest[i]) * Mat4::from_mat3(turn);
+            }
+        }
         for (i, b) in own.iter_mut().enumerate().skip(self.cols) {
             let turn = self.frame(pts, i) * self.frames[i];
             let at = root + pts[i] - turn * self.rest[i];
@@ -337,33 +353,36 @@ fn hide_stumps(model: &mut Model, cloth: &[bool], top: f32, hem: f32) {
     model.indices = keep;
 }
 
-/// The lower legs of `model` (but for its `cloth`) as rounded cones round their own middles, two each.
+/// The legs of `model` (but for its `cloth`) as rounded cones round their own middles, two for each thigh and each lower leg; a thigh only
+/// where it is whole.
 fn limbs_of(model: &Model, cloth: &[bool]) -> Vec<Limb> {
     let world = model.pose(None, 0.0);
     let mut out = Vec::new();
-    for side in ["left", "right"] {
-        let (Some(a), Some(b)) = (model.node(&format!("{side}leg")), model.node(&format!("{side}foot"))) else { continue };
-        let Some(joint) = model.joints.iter().position(|&j| j == a) else { continue };
-        let foot = model.joints.iter().position(|&j| j == b);
-        let (pa, pb) = (world[a].w_axis.truncate(), world[b].w_axis.truncate());
-        let ab = pb - pa;
-        if ab.length_squared() < 1e-9 {
-            continue;
-        }
-        let along = |p: Vec3| (p - pa).dot(ab) / ab.length_squared();
-        let own = |v: &SkinVertex| (0..4).any(|k| v.weights[k] > 0.2 && (v.joints[k] as usize == joint || Some(v.joints[k] as usize) == foot));
-        let slice = |t: f32| -> Option<(Vec3, f32)> {
-            let near: Vec<Vec3> = model.vertices.iter().zip(cloth).filter(|(v, c)| !**c && own(v)).map(|(v, _)| v.pos).filter(|p| (along(*p) - t).abs() < 0.16).map(|p| p + ab * (t - along(p))).collect();
-            if near.len() < 4 {
-                return None;
+    for (name, side) in [("left", Side::Left), ("right", Side::Right)] {
+        for (from, to, part, at) in [("upleg", "leg", Part::Thigh, [0.12, 0.5, 0.95]), ("leg", "foot", Part::Shin, [-0.04, 0.38, 0.85])] {
+            let (Some(a), Some(b)) = (model.node(&format!("{name}{from}")), model.node(&format!("{name}{to}"))) else { continue };
+            let Some(joint) = model.joints.iter().position(|&j| j == a) else { continue };
+            let next = model.joints.iter().position(|&j| j == b);
+            let (pa, pb) = (world[a].w_axis.truncate(), world[b].w_axis.truncate());
+            let ab = pb - pa;
+            if ab.length_squared() < 1e-9 {
+                continue;
             }
-            let (lo, hi) = near.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
-            let c = (lo + hi) / 2.0;
-            Some((c, near.iter().map(|p| p.distance(c)).fold(0.0, f32::max)))
-        };
-        if let (Some(u), Some(v), Some(w)) = (slice(-0.04), slice(0.38), slice(0.85)) {
-            out.push(Limb { joint, a: u.0, b: v.0, ra: u.1, rb: v.1 });
-            out.push(Limb { joint, a: v.0, b: w.0, ra: v.1, rb: w.1 });
+            let along = |p: Vec3| (p - pa).dot(ab) / ab.length_squared();
+            let own = |v: &SkinVertex| (0..4).any(|k| v.weights[k] > 0.2 && (v.joints[k] as usize == joint || Some(v.joints[k] as usize) == next));
+            let slice = |t: f32| -> Option<(Vec3, f32)> {
+                let near: Vec<Vec3> = model.vertices.iter().zip(cloth).filter(|(v, c)| !**c && own(v)).map(|(v, _)| v.pos).filter(|p| (along(*p) - t).abs() < 0.16).map(|p| p + ab * (t - along(p))).collect();
+                if near.len() < 4 {
+                    return None;
+                }
+                let (lo, hi) = near.iter().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), p| (lo.min(*p), hi.max(*p)));
+                let c = (lo + hi) / 2.0;
+                Some((c, near.iter().map(|p| p.distance(c)).fold(0.0, f32::max)))
+            };
+            if let [Some(u), Some(v), Some(w)] = at.map(slice) {
+                out.push(Limb { joint, part, side, a: u.0, b: v.0, ra: u.1, rb: v.1 });
+                out.push(Limb { joint, part, side, a: v.0, b: w.0, ra: v.1, rb: w.1 });
+            }
         }
     }
     out
@@ -391,6 +410,7 @@ pub enum Part {
     Thigh,
     Shin,
     Arm,
+    Forearm,
     Trunk,
 }
 
@@ -403,10 +423,34 @@ impl Part {
             Part::Thigh
         } else if has(&["leg", "shin", "calf", "foot", "toe"]) {
             Part::Shin
-        } else if has(&["arm", "hand", "elbow"]) {
+        } else if has(&["forearm", "lowerarm", "hand", "elbow"]) {
+            Part::Forearm
+        } else if has(&["arm"]) {
             Part::Arm
         } else {
             Part::Trunk
+        }
+    }
+}
+
+/// Which side of the body a [`Cone`] is on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Left,
+    Right,
+    Middle,
+}
+
+impl Side {
+    /// By a bone's name.
+    pub fn of(bone: &str) -> Side {
+        let b = bone.to_lowercase();
+        if b.contains("left") {
+            Side::Left
+        } else if b.contains("right") {
+            Side::Right
+        } else {
+            Side::Middle
         }
     }
 }
@@ -419,6 +463,7 @@ pub struct Cone {
     pub ra: f32,
     pub rb: f32,
     pub part: Part,
+    pub side: Side,
 }
 
 impl Cone {
@@ -547,13 +592,92 @@ struct Rod {
     part: Part,
     lo: Vec3,
     hi: Vec3,
+    /// How far back its arm points (0: it hangs or reaches forward, 1: well back).
+    back: f32,
     /// Its place among the drive's cones.
     k: usize,
+}
+
+impl Rod {
+    /// How far a cloak's point keeps from it, `t` of the way along it: `full`, or as near as it was built (`room`), but for an arm swung back
+    /// only beside the shoulder: its elbow pushes all of the cloak.
+    fn keep(&self, full: f32, room: f32, t: f32) -> f32 {
+        let near = full.min(room);
+        near + (full - near) * self.back * if self.part == Part::Arm { ((t - 0.3) / 0.4).clamp(0.0, 1.0) } else { 1.0 }
+    }
+}
+
+/// How finely a [`Web`] is cut.
+const CUTS: usize = 12;
+
+/// What a skirt spans from leg to leg, before them and behind: level cuts through both legs, evenly from the hips down to the lowest
+/// they reach. Without it the cloth followed each leg into the gap between them, like wide trousers.
+struct Web {
+    top: f32,
+    step: f32,
+    /// The legs' middles and thickness in each cut (left, right).
+    cuts: [[(Vec3, f32); 2]; CUTS],
+}
+
+impl Web {
+    /// Between the legs among `cones`; None without two.
+    fn of(cones: &[Cone]) -> Option<Web> {
+        let leg = |side: Side| cones.iter().filter(move |c| c.side == side && matches!(c.part, Part::Thigh | Part::Shin));
+        let (top, low) = [Side::Left, Side::Right].map(|s| leg(s).fold((f32::MIN, f32::MAX), |(t, l), c| (t.max(c.a.y), l.min(c.a.y).min(c.b.y)))).into_iter().reduce(|a, b| (a.0.min(b.0), a.1.min(b.1)))?;
+        if top == f32::MIN || top - low < 1e-6 {
+            return None;
+        }
+        let step = (top - low) / (CUTS - 1) as f32;
+        // (Where the leg first comes down to that height; under a lifted foot what is lowest of it, from which the cloth hangs.)
+        let at = |side: Side, y: f32| {
+            let mut lowest = (Vec3::ZERO, 0.0, f32::MAX);
+            for c in leg(side) {
+                if y <= c.a.y && y >= c.b.y {
+                    let t = (c.a.y - y) / (c.a.y - c.b.y).max(1e-9);
+                    return (c.a.lerp(c.b, t), c.ra + (c.rb - c.ra) * t);
+                }
+                for (p, r) in [(c.a, c.ra), (c.b, c.rb)] {
+                    if p.y < lowest.2 {
+                        lowest = (p, r, p.y);
+                    }
+                }
+            }
+            (lowest.0, lowest.1)
+        };
+        Some(Web { top, step, cuts: std::array::from_fn(|k| [Side::Left, Side::Right].map(|s| at(s, top - step * k as f32))) })
+    }
+
+    /// Where `p`, a point of the sheet that belongs on the side `level`, is to the plane between the legs: its distance before it (less than
+    /// none behind it), the way out, the legs' thickness there and how surely it lies between them (0 to 1).
+    fn before(&self, p: Vec3, level: Vec3) -> Option<(f32, Vec3, f32, f32)> {
+        let s = (self.top - p.y) / self.step;
+        if !(0.0..=(CUTS - 1) as f32).contains(&s) {
+            return None;
+        }
+        let k = (s as usize).min(CUTS - 2);
+        let [(l, rl), (r, rr)] = [0, 1].map(|i| {
+            let (a, b) = (self.cuts[k][i], self.cuts[k + 1][i]);
+            (a.0.lerp(b.0, s - k as f32), a.1 + (b.1 - a.1) * (s - k as f32))
+        });
+        let across = Vec3::new(r.x - l.x, 0.0, r.z - l.z);
+        let v = Vec3::new(p.x - l.x, 0.0, p.z - l.z);
+        let l2 = across.length_squared();
+        let t = v.dot(across) / l2.max(1e-12);
+        if !(0.0..=1.0).contains(&t) {
+            return None;
+        }
+        let normal = Vec3::new(-across.z, 0.0, across.x) / l2.sqrt();
+        let side = normal.dot(level);
+        let out = if side < 0.0 { -normal } else { normal };
+        Some((v.dot(out), out, rl + (rr - rl) * t, (side.abs() * 4.0).min(1.0)))
+    }
 }
 
 /// What the points of a step are held out of.
 struct Body {
     rods: Vec<Rod>,
+    /// Of a skirt on one who stands or walks.
+    web: Option<Web>,
     middles: Vec<Vec3>,
     /// The seat's height and how far forward the knees are, of a sitter in a skirt.
     seat: Option<(f32, f32)>,
@@ -634,6 +758,9 @@ impl Sheet {
         // (A build taller or shorter than the piece's own body: its cloth as much longer.)
         let unit = (d.target[cols] - d.target[0]).length() / (g.rest[cols] - g.rest[0]).length().max(1e-6);
         let body = self.body(g, d, feel, around.up, stance);
+        if !g.closed && stance == Stance::Up {
+            self.shrug(g, d, room, feel, &body);
+        }
         for _ in 0..passes {
             for l in &g.links {
                 let (a, b) = (l.a as usize, l.b as usize);
@@ -669,6 +796,10 @@ impl Sheet {
     }
 
     fn body(&self, g: &Grid, d: &Drive, feel: &Feel, up: Vec3, stance: Stance) -> Body {
+        let back = |c: &Cone| {
+            let arm = d.cones.iter().find(|a| a.part == Part::Arm && a.side == c.side).filter(|_| matches!(c.part, Part::Arm | Part::Forearm));
+            arm.map_or(0.0, |a| (((a.a - a.b).normalize_or_zero().dot(d.chest) - 0.1) / 0.3).clamp(0.0, 1.0))
+        };
         let rods = d
             .cones
             .iter()
@@ -677,19 +808,49 @@ impl Sheet {
                 let ab = c.b - c.a;
                 let axis = ab.normalize_or_zero();
                 let r = Vec3::splat(c.ra.max(c.rb) + feel.margin);
-                Rod { a: c.a, ab, inv: 1.0 / ab.length_squared().max(1e-12), ra: c.ra, dr: c.rb - c.ra, axis, level: axis.y.abs() < 0.6, part: c.part, lo: c.a.min(c.b) - r, hi: c.a.max(c.b) + r, k }
+                Rod { a: c.a, ab, inv: 1.0 / ab.length_squared().max(1e-12), ra: c.ra, dr: c.rb - c.ra, axis, level: axis.y.abs() < 0.6, part: c.part, back: back(c), lo: c.a.min(c.b) - r, hi: c.a.max(c.b) + r, k }
             })
             .collect();
         let thighs = || d.cones.iter().filter(|c| c.part == Part::Thigh);
         let seat = (stance == Stance::Sits && g.closed).then(|| (thighs().map(|c| c.a.y.min(c.b.y) - c.ra).fold(f32::MAX, f32::min), thighs().map(|c| c.b.dot(d.front)).fold(f32::MIN, f32::max))).filter(|s| s.0 < f32::MAX);
         let low = (stance == Stance::Lies).then(|| d.cones.iter().map(|c| (c.a.dot(up) - c.ra).min(c.b.dot(up) - c.rb)).fold(f32::MAX, f32::min)).filter(|l| *l < f32::MAX);
         let straight = thighs().all(|c| (c.b - c.a).normalize_or(-Vec3::Y).y < -0.75);
-        Body { rods, middles: (0..g.rows).map(|r| g.middle(&d.target, r)).collect(), seat, low, straight, stance }
+        let web = Web::of(&d.cones).filter(|_| g.closed && stance == Stance::Up);
+        Body { rods, web, middles: (0..g.rows).map(|r| g.middle(&d.target, r)).collect(), seat, low, straight, stance }
+    }
+
+    /// The top of a cloak out of an arm that swings back as high as it (a runner's elbow), which would come through between the fastening and
+    /// the row below it.
+    fn shrug(&mut self, g: &Grid, d: &Drive, room: &[f32], feel: &Feel, body: &Body) {
+        let nc = d.cones.len() + 1;
+        let up = d.spine.normalize_or(Vec3::Y);
+        for c in body.rods.iter().filter(|c| c.back > 0.0) {
+            // (Behind an arm that hangs, over one that points back.)
+            let way = up * 1.1 - d.chest;
+            let out = (way - c.axis * way.dot(c.axis)).normalize_or(-d.chest);
+            for i in 0..g.cols {
+                let v = self.x[i] - c.a;
+                let t = (v.dot(c.ab) * c.inv).clamp(0.0, 1.0);
+                let v = v - c.ab * t;
+                let keep = c.keep(c.ra + c.dr * t + feel.margin, room[i * nc + c.k], t);
+                let on = v.dot(out);
+                let far = (keep * keep - v.length_squared() + on * on).max(0.0).sqrt() - on;
+                if v.length_squared() < keep * keep {
+                    // (The cloth beside it goes along, less the farther off: one point alone would stand out as a spike.)
+                    for k in 0..g.cols {
+                        let to = d.target[k] + out * (far * (1.0 - 0.3 * i.abs_diff(k) as f32));
+                        let more = (to - self.x[k]).dot(out).max(0.0);
+                        self.x[k] += out * more;
+                    }
+                }
+            }
+        }
+        self.prev[..g.cols].copy_from_slice(&self.x[..g.cols]);
     }
 
     /// Every point out of the body and the ground, without speed (a leg swinging through the cloth moves it, doesn't fling it).
     fn collide(&mut self, g: &Grid, d: &Drive, room: &[f32], feel: &Feel, around: &Around, body: &Body) {
-        let nc = d.cones.len();
+        let nc = d.cones.len() + 1;
         let h = feel.height;
         let spine = d.spine.length_squared().max(1e-12);
         for i in g.cols..g.rest.len() {
@@ -703,16 +864,28 @@ impl Sheet {
                 let over = (p - d.target[i]).dot(level) - 0.010 * r as f32 * h;
                 p -= level * over.max(0.0) * if r == 4 { 0.3 } else { 0.6 };
             }
+            if let Some((far, out, rad, sure)) = body.web.as_ref().and_then(|w| w.before(p, level)) {
+                // (In the order they were built in: nothing else keeps the columns of slack cloth from sliding past each other along the plane.)
+                let (a, b, ..) = g.beside(i);
+                let along = out.cross(Vec3::Y);
+                let along = if along.dot(d.target[b] - d.target[a]) < 0.0 { -along } else { along };
+                let least = |q: usize| (d.target[i] - d.target[q]).length() * 0.3;
+                let before = (least(a) - (p - self.x[a]).dot(along)).max(0.0);
+                let after = (least(b) - (self.x[b] - p).dot(along)).max(0.0);
+                p += along * ((before - after) * 0.5 * sure);
+                p += out * ((rad + feel.margin).min(room[i * nc + nc - 1]) - far).max(0.0) * sure;
+            }
             for c in &body.rods {
                 if p.y < c.lo.y || p.y > c.hi.y || p.x < c.lo.x || p.x > c.hi.x || p.z < c.lo.z || p.z > c.hi.z {
                     continue;
                 }
                 let t = ((p - c.a).dot(c.ab) * c.inv).clamp(0.0, 1.0);
                 let (q, rad) = (c.a + c.ab * t, c.ra + c.dr * t);
-                let mut keep = (rad + feel.margin).min(room[i * nc + c.k]);
-                if c.part == Part::Shin && g.closed {
-                    // (What shows under the hem: never nearer than the limb is thick, however tight the cloth was built.)
-                    keep = keep.max(rad + feel.margin);
+                let mut keep = if g.closed { (rad + feel.margin).min(room[i * nc + c.k]) } else { c.keep(rad + feel.margin, room[i * nc + c.k], t) };
+                if g.closed && (c.part == Part::Shin || c.part == Part::Thigh && r > 1 && body.stance == Stance::Up) {
+                    // (What shows under the hem: never nearer than the limb is thick, however tight the cloth was built. A thigh lifted in a
+                    // stride comes to where the cloth lay nearer to what is thinner of it; a sitter's lap would slide off it.)
+                    keep = keep.max(rad + feel.margin * if c.part == Part::Shin { 1.0 } else { 0.5 });
                 }
                 let v = p - q;
                 if keep <= 0.0 || v.length_squared() >= keep * keep {
@@ -727,7 +900,7 @@ impl Sheet {
                     (Stance::Sits, Part::Shin, _) if g.closed => d.front * (ahead + 0.6).max(0.0) + level * 0.4,
                     // (A cloak is behind everything it could meet.)
                     (_, Part::Thigh | Part::Shin, _) if !g.closed => level * 0.4 - d.front,
-                    (_, Part::Arm, _) => level * 0.5 - d.front * 0.5 + v.normalize_or_zero() * 0.4,
+                    (_, Part::Arm | Part::Forearm, _) => level * 0.5 - d.front * 0.5 + v.normalize_or_zero() * 0.4,
                     _ => level,
                 };
                 let out = (way - c.axis * way.dot(c.axis)).normalize_or(v.normalize_or(level));
@@ -773,13 +946,18 @@ impl Sheet {
 }
 
 /// How near each point of `g` may come to each of `cones` on a body at rest (`carry`, `root`: [`Drive`]): no nearer than it was built (a
-/// waist's cloth lies on the hip). An arm hanging beside a cloak at rest swings behind it: only the cloak's top is held so near it.
+/// waist's cloth lies on the hip), and after the cones to the plane between the legs ([`Web`]). An arm hanging beside a cloak at rest
+/// swings behind it: only the cloak's top is held so near it, and only near the shoulder.
 pub fn room_of(g: &Grid, carry: Mat4, root: Vec3, cones: &[Cone]) -> Vec<f32> {
-    let at = |i: usize, p: Vec3| {
-        let q = carry.transform_point3(p) - root;
-        cones.iter().map(move |c| if c.part == Part::Arm && i >= 3 * g.cols { f32::MAX } else { q.distance(c.at(q).0) * 0.98 }).collect::<Vec<_>>()
-    };
-    g.rest.iter().enumerate().flat_map(|(i, p)| at(i, *p)).collect()
+    let target: Vec<Vec3> = g.rest.iter().map(|p| carry.transform_point3(*p) - root).collect();
+    let web = Web::of(cones).filter(|_| g.closed);
+    let mut out = Vec::with_capacity(target.len() * (cones.len() + 1));
+    for (i, q) in target.iter().enumerate() {
+        out.extend(cones.iter().map(|c| if matches!(c.part, Part::Arm | Part::Forearm) && i >= 3 * g.cols { f32::MAX } else { q.distance(c.at(*q).0) * 0.98 }));
+        let round = *q - g.middle(&target, i / g.cols);
+        out.push(web.as_ref().and_then(|w| w.before(*q, Vec3::new(round.x, 0.0, round.z).normalize_or_zero())).map_or(f32::MAX, |w| w.0 * 0.98));
+    }
+    out
 }
 
 /// A piece's sheet in a pose.
@@ -867,7 +1045,7 @@ mod tests {
     /// The drive of a body standing upright with its shins at `x` forward.
     fn drive(g: &Grid, stride: f32) -> Drive {
         let root = g.middle(&g.rest, 0);
-        let leg = |x: f32, z: f32, part, y: (f32, f32)| Cone { a: Vec3::new(x, y.0, z * (1.0 - y.0)) - root, b: Vec3::new(x, y.1, z * (1.0 - y.1)) - root, ra: 0.06, rb: 0.05, part };
+        let leg = |x: f32, z: f32, part, y: (f32, f32)| Cone { a: Vec3::new(x, y.0, z * (1.0 - y.0)) - root, b: Vec3::new(x, y.1, z * (1.0 - y.1)) - root, ra: 0.06, rb: 0.05, part, side: if x > 0.0 { Side::Left } else { Side::Right } };
         let mut cones = Vec::new();
         for (x, z) in [(0.1, stride), (-0.1, -stride)] {
             cones.extend([leg(x, z, Part::Thigh, (1.0, 0.5)), leg(x, z, Part::Shin, (0.5, 0.05))]);
@@ -933,6 +1111,98 @@ mod tests {
                     }
                     assert!(p.y + d.root.y > 0.0, "through the ground");
                     assert!(p.is_finite());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_skirt_spans_from_leg_to_leg_in_a_stride() {
+        let g = laid(&mut skirted(0.55));
+        for (care, stride, speed) in [(Care::Full, 0.4, 1.5), (Care::Full, 0.6, 3.0), (Care::Light, 0.4, 1.5), (Care::Light, 0.6, 3.0)] {
+            let mut s = Sheet::at(&drive(&g, 0.0).target);
+            let (h, ..) = care.steps();
+            for k in 0..(3.0 / h) as usize {
+                let d = drive(&g, stride * (k as f32 * h * 6.0).sin());
+                run(&g, &mut s, &d, Vec3::Z * speed, 1, care);
+                let web = Web::of(&d.cones).unwrap();
+                for i in 2 * g.cols..g.rest.len() {
+                    let round = d.target[i] - g.middle(&d.target, i / g.cols);
+                    let Some((far, _, thick, sure)) = web.before(s.x[i], Vec3::new(round.x, 0.0, round.z).normalize()) else { continue };
+                    // (Beside a leg there is no before and behind.)
+                    assert!(sure < 0.9 || far > thick, "{care:?}, stride {stride}, step {k}: point {i} is {far} before the plane between legs {thick} thick");
+                }
+            }
+        }
+    }
+
+    /// A cloak: the back half of a tube round a body, from 1.4 down to 0.3.
+    fn cloak() -> Grid {
+        let mut m = Model::still(Vec::new(), Vec::new(), None);
+        (m.nodes[0].name, m.nodes[0].t, m.inverse_bind[0]) = ("Spine2".into(), Vec3::Y * 1.4, Mat4::from_translation(Vec3::Y * -1.4));
+        for r in 0..=8u16 {
+            for k in 0..=16u16 {
+                let (t, a) = (r as f32 / 8.0, (k as f32 / 16.0 - 0.5) * 3.4);
+                let d = Vec3::new(a.sin(), 0.0, -a.cos());
+                let pos = Vec3::Y * (1.399 - 1.1 * t) + d * Vec3::new(0.24 + 0.05 * t, 0.0, 0.14 + 0.07 * t);
+                m.vertices.push(SkinVertex { pos, normal: d, uv: gfx::math::Vec2::ZERO, joints: [0; 4], weights: [1.0, 0.0, 0.0, 0.0], color: crate::model::WHITE });
+                if r < 8 && k < 16 {
+                    let a = r * 17 + k;
+                    m.indices.extend([a, a + 1, a + 17, a + 1, a + 18, a + 17]);
+                }
+            }
+        }
+        let rest = m.pose(None, 0.0)[0];
+        let all = vec![true; m.vertices.len()];
+        Grid::build(&mut m, &all, (0, rest), 1.399, Vec3::ZERO, &Sway::default()).unwrap()
+    }
+
+    /// The drive of one who wears it, the left arm hanging, the right one's elbow and hand at `elbow` and `hand` (from the floor).
+    fn wearer(g: &Grid, elbow: Vec3, hand: Vec3) -> Drive {
+        let root = Vec3::Y * 1.0;
+        let rod = |a: Vec3, b: Vec3, (ra, rb): (f32, f32), part, side| Cone { a: a - root, b: b - root, ra, rb, part, side };
+        let arm = |x: f32, e: Vec3, h: Vec3, side| [rod(Vec3::new(x, 1.35, 0.0), e, (0.055, 0.06), Part::Arm, side), rod(e, h, (0.06, 0.05), Part::Forearm, side)];
+        let mut cones = vec![rod(Vec3::Y, Vec3::Y * 1.4, (0.1, 0.1), Part::Trunk, Side::Middle)];
+        cones.extend(arm(0.17, Vec3::new(0.2, 1.07, 0.0), Vec3::new(0.2, 0.8, 0.03), Side::Left));
+        cones.extend(arm(-0.17, elbow, hand, Side::Right));
+        Drive { root, carry: Mat4::IDENTITY, target: g.rest.iter().map(|p| *p - root).collect(), cones, front: Vec3::Z, spine: Vec3::Y * 0.4, hips: Vec3::ZERO, chest: Vec3::Z, stance: Stance::Up }
+    }
+
+    #[test]
+    fn an_arm_swung_back_stays_inside_a_cloak_and_a_hanging_one_leaves_it_as_it_hangs() {
+        let g = cloak();
+        let down = wearer(&g, Vec3::new(-0.2, 1.07, 0.0), Vec3::new(-0.2, 0.8, 0.03));
+        let room = room_of(&g, Mat4::IDENTITY, down.root, &down.cones);
+        let around = Around { up: Vec3::Y, above: 1.0, wind: Vec3::ZERO };
+        let feel = Feel::of(&Sway::default(), 1.7);
+        // The elbow drawn back as a bow is, low as in a run, and at the height of the shoulders.
+        let bow = (Vec3::new(-0.3, 1.33, -0.24), Vec3::new(-0.12, 1.38, -0.05));
+        let run = (Vec3::new(-0.25, 1.2, -0.24), Vec3::new(-0.27, 1.0, -0.1));
+        let high = (Vec3::new(-0.22, 1.38, -0.27), Vec3::new(-0.25, 1.15, -0.25));
+        for care in [Care::Full, Care::Light] {
+            let (h, passes, _) = care.steps();
+            let steps = (1.5 / h) as usize;
+            let mut s = Sheet::at(&down.target);
+            for _ in 0..steps {
+                s.step(&g, &down, &room, &feel, &around, Vec3::ZERO, h, passes);
+            }
+            assert_eq!(&s.x[..g.cols], &down.target[..g.cols], "{care:?}: the top row lies where it is fastened");
+            let off = s.x.iter().zip(&down.target).map(|(a, b)| a.distance(*b)).fold(0.0, f32::max);
+            assert!(off < 0.08, "{care:?}: it hangs as built beside resting arms: {off}");
+            for (name, (elbow, hand)) in [("bow", bow), ("run", run), ("high", high)] {
+                let d = wearer(&g, elbow, hand);
+                for k in 0..steps {
+                    // (The arm goes there within a third of a second.)
+                    let to = down.mix(&d, (k as f32 * h * 3.0).min(1.0));
+                    s.step(&g, &to, &room, &feel, &around, Vec3::ZERO, h, passes);
+                }
+                for (i, p) in s.x.iter().enumerate() {
+                    for c in d.cones.iter().filter(|c| c.side == Side::Right) {
+                        let (q, r) = c.at(*p);
+                        // (Beside the shoulder the cloth lies on the arm as it was built.)
+                        let near = c.part == Part::Arm && q.distance(c.a) < 0.7 * c.a.distance(c.b);
+                        assert!(near || p.distance(q) > r - 0.01, "{care:?}, {name}: point {i} is {} in an arm {r} thick", p.distance(q));
+                    }
                 }
             }
         }

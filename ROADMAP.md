@@ -576,9 +576,11 @@ filled in from that choice, and only then is it built.
   `Documentation/architecture.md`, how a creator's own model takes part in the manual's `06-characters.md`. Mended against the study's B: the
   bulge under the belt, hems riding up in blows, the boot through a running cloak, inward normals (turned round when a skirt loads).
 
-  **Left for the kit's rebuild:** the sleeve that comes through a running cloak's shoulder piece (that piece is rigid, part of the kit's
-  cloak); thighs under the skirts (a hem that rides up to the knee shows a leg that ends there; the engine hides the stumps, and
-  shows thighs as soon as they are whole, and a sitter's knee comes through the robe for a second); the belt modelled over the skirt.
+  What it left for the kit's rebuild (whole thighs under the skirts, the belt over the skirt, the cloak's shoulder piece) is built there.
+  **Mended after the rebuild (2026-12-26):** a robe divided between the legs from the front (the sheet's colliders were half as thick
+  as the new thighs, and nothing spanned the gap), and a runner's elbow or a bent archer's seat came through a cloak.
+  **Still to be seen:** a runner's heel through the lower cloak or robe for a moment; now and then a little of the sleeve at a
+  running woman's or dwarf's shoulder.
 
 - [x] The figure kit built again — `feature/kit-rebuild` (after *Cloth that moves well*)
 
@@ -588,9 +590,8 @@ filled in from that choice, and only then is it built.
   `troll`), one `maker.py`, cache keys from what the scripts import, files written whole, the tools' versions in
   `manifest.json`, `build.py --check` in the runbook for releases, `bodystudy/` removed. Not done: a cache for the mesh
   bodies (nothing cheap rules out a stale figure); the orc heads' and voxel study's scripts stay, since they are used.
-  **Still to be seen:** an arm or elbow comes through the simulated part of a cloak (running, a drawn bow), since the
-  engine holds only the sheet's top three rows off the arms; a robe seen from the front still divides at the hem
-  between the legs in some frames.
+  What was still to be seen then, an arm through a cloak and a robe dividing between the legs, is mended in the engine
+  (*Cloth that moves well*, above).
 
   **Goal.** Every figure, garment and clip of the kit built again in one run, once the cloth work has changed what the
   kit makes (the maintainer's decision of 2026-12-24: one full build, after the cloth, not one for the name alone).

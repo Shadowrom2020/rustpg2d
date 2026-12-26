@@ -645,7 +645,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   after a save** (for the rest of the fight: a mummy's glare) and **Throws whom it holds** (a kraken's *Fling*: beside another foe within so many feet, who makes
   the save too, else as far as it can), **Pull and push up to size** (a larger one stays where it is: a chain devil's chain), **Pushes on a successful save**
   (a bulette's *Deadly Leap*), **Kills at (hit points)** (that many or fewer: a solar's *Slaying Bow*) with **To 0 hit points instead of dead** (a sea hag's
-  *Death Glare*) and, among *Only on a target that is*, *Frightened*), **legendary actions** (an
+  *Death Glare*) and, among *Only on a target that is*, *Frightened*), and with **Casts the spell** its *Slot level of the spell* and *On itself* (a blue dragon's
+  *Invisibility*), **Rusts metal** with *Also as a reaction when hit* (a rust monster), **Only in water** (a kraken's ink), **Leaps to its target** (a bulette) and
+  **Its area moves a turn** (a djinni's whirlwind: the area stays while it concentrates), **legendary actions** (an
   attack or a save action and its cost, *Once until its next turn* for one the text allows only then; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

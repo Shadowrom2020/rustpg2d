@@ -533,6 +533,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   spells by their whole texts (*Confusion*'s table, higher maximums, escapes, areas that move, grow and hide); two more content tests compare texts and data.
   *The eleventh batch (2026-12-26):* whom a caster sees and *other than you*, areas entered by a push, everything a higher slot changes, kill clauses, the healer
   that walks to whoever is down and the road cleared of a foe that fled; `a_higher_slot_does_what_the_spells_text_says` compares every such text with its data.
+  *The twelfth batch (2026-12-26):* the small missing features the maintainer approved that day (*Command*'s words, leaps, later damage, a wall that breaks,
+  *Arcane Hand*, curses, legendary spells, *Divine Aid*, rust, ink, whirlwinds) and instant areas on empty ground; swallowing and possession are not built, by
+  the maintainer's word, and the areas of `AREAS_NOT_BUILT` (19) wait for 0.46.0.
   *Built on the maintainer's request of 2026-12-25:* a kill by the party lowers the standing with the victim's faction by 1, by 5 with a
   witness (`Game::kill_costs_standing`, `ProjectConfig::kill_standing` and `kill_standing_seen`); *the maintainer on it (2026-12-25):* approved, with a switch per faction
   (`Faction::kills_dont_matter`, on for the example's `wild` and `monsters`), and nothing said at -100, where nothing more is lost.

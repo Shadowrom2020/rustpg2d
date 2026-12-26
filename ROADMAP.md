@@ -639,8 +639,10 @@ filled in from that choice, and only then is it built.
 - [ ] Buildings revised — `feature/buildings-revised` (a look study first)
 
   **The maintainer chose (2026-12-26):** walls and roofs uneven *just a bit* (it stays realistic: between the study's subtle
-  and strong); one direction for the whole game for now (which of A, B, C is still to be named); materials painted into the
-  walls' pictures; higher walls, with the second storeys they need to hold up; scatter (ivy, stains, clutter) by a rule;
+  and strong); one direction for the whole game for now: **A and C together, with the strong mixed materials** (the maintainer liked
+  both; read here as A's crooked overhanging storeys and dormers for the houses, C's heavy stone and timber with turrets
+  for towers, temples, gates and walls, and the study's 34 materials mixed strongly on every wall; B's swept roofs are not
+  taken); materials painted into the walls' pictures; higher walls, with the second storeys they need to hold up; scatter (ivy, stains, clutter) by a rule;
   the six to eight optional models are made.
 
   **The study (2026-12-26).** Why it reads as sterile: every building is a box of

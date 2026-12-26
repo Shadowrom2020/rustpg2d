@@ -7,6 +7,7 @@ use crate::entity::EntityKind;
 use crate::events::{Condition, Trigger};
 use crate::inventory::ItemStack;
 
+mod building_styles;
 mod buildings;
 mod characters;
 mod database;
@@ -16,6 +17,7 @@ mod props;
 mod shops;
 mod textures;
 
+pub use building_styles::*;
 pub use buildings::*;
 pub use characters::*;
 pub use database::*;

@@ -520,29 +520,32 @@ pub fn tiles_in(r: Rect, ts: f32) -> BTreeSet<(i32, i32)> {
     (y0..y0 + h).flat_map(|y| (x0..x0 + w).map(move |x| (x, y))).collect()
 }
 
-fn building_key(p: &PropDef) -> u64 {
+fn building_key(p: &PropDef, db: &Database) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    format!("{:?}{:?}{}{}", p.hitbox, p.building, p.model, p.name).hash(&mut h);
+    let style = p.building.as_ref().and_then(|b| rustpg_engine::building::style_of(db, b));
+    format!("{:?}{:?}{}{}{:?}", p.hitbox, p.building, p.model, p.name, style).hash(&mut h);
     h.finish()
 }
 
 impl Workspace {
-    /// The building props' models follow their definitions: built again where a shape, a
+    /// The building props' models follow their definitions: built again where a shape, its style, a
     /// footprint or a name changed since the last look (a form, an undo), dropped where the
     /// prop is gone or no building any more.
     pub fn sync_buildings(&mut self) {
         if self.gpu == crate::Gpu::No {
             return;
         }
-        let now: std::collections::HashMap<String, u64> = self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p))).collect();
+        let now: std::collections::HashMap<String, u64> = self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p, &self.project.db))).collect();
         let Some(was) = self.buildings.replace(now.clone()) else { return };
         let changed: Vec<&String> = now.iter().filter(|(id, key)| was.get(*id) != Some(*key)).map(|(id, _)| id).chain(was.keys().filter(|id| !now.contains_key(*id))).collect();
-        for id in changed {
-            let p = self.project.db.prop(id).cloned().unwrap_or_else(|| PropDef::fresh(id));
-            self.assets.rebuild_building(&p, &self.project.db);
-            self.stale = true;
+        if changed.is_empty() {
+            return;
         }
+        // (All at once: buildings of one style, edited, share the page their pictures are on again.)
+        let props: Vec<PropDef> = changed.into_iter().map(|id| self.project.db.prop(id).cloned().unwrap_or_else(|| PropDef::fresh(id))).collect();
+        self.assets.rebuild_some(&props, &self.project.db);
+        self.stale = true;
     }
 
     /// New or changed building props: their models are built (the editor's picture of one is its
@@ -559,7 +562,7 @@ impl Workspace {
                 self.assets.rebuild_building(&p, &self.project.db);
             }
         }
-        self.buildings = Some(self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p))).collect());
+        self.buildings = Some(self.project.db.props.iter().filter(|p| p.building.is_some()).map(|p| (p.id.clone(), building_key(p, &self.project.db))).collect());
     }
 
     /// The prop and footprint (world pixels) of a piece of scenery.
@@ -1886,7 +1889,7 @@ impl Workspace {
         let Some(look) = q.building.clone() else { return Err(format!("{other} is no building")) };
         let door = look.openings.iter().rev().find(|o| o.sill <= 0.0).cloned();
         let window = look.openings.iter().rev().find(|o| o.sill > 0.0).cloned();
-        let mut b = BuildingShape { height: look.height, roof: look.roof, pitch: look.pitch, overhang: look.overhang, wall: look.wall.clone(), roof_picture: look.roof_picture.clone(), gable: look.gable.clone(), base: look.base.clone(), base_height: look.base_height, trim: look.trim.clone(), walls: look.walls, ..shape };
+        let mut b = BuildingShape { style: look.style.clone(), uneven: look.uneven, without: look.without.clone(), height: look.height, roof: look.roof, pitch: look.pitch, overhang: look.overhang, wall: look.wall.clone(), roof_picture: look.roof_picture.clone(), gable: look.gable.clone(), base: look.base.clone(), base_height: look.base_height, trim: look.trim.clone(), walls: look.walls, ..shape };
         for o in &mut b.openings {
             if let Some(like) = if o.sill <= 0.0 { &door } else { &window } {
                 o.picture = like.picture.clone();

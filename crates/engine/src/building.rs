@@ -4,14 +4,31 @@
 //! tiles (32 world pixels): x east, y up, z south, the origin in the middle of the footprint on
 //! the ground. Pictures are tiled over walls and roofs: each face is cut along the picture's
 //! size, every piece showing the whole picture, so one texture atlas serves the whole building.
+//!
+//! No wall is quite straight: what a building's style builds onto it is added to the straight mesh ([`parts`]), then all of
+//! it is bent together ([`field`]) as the place it stands at says ([`look`]). Its pictures are packed into a texture of its
+//! own, or lie on a page the project's buildings share ([`atlas`]).
 
-use crate::defs::{BuildingShape, Database, Ridge, RoofKind, TextureRef, WallSide};
+use crate::defs::{BuildingShape, BuildingStyleDef, Database, Ridge, RoofKind, TextureRef, WallSide};
 use crate::model::{Model, SkinVertex};
 use gfx::color::Color;
-use gfx::math::{vec2, vec3, Vec2, Vec3};
+use gfx::math::{vec2, vec3, Rect, Vec2, Vec3};
 use gfx::texture::Image;
 use std::cell::RefCell;
 use std::collections::HashMap;
+
+mod atlas;
+mod field;
+mod foot;
+mod look;
+mod parts;
+
+pub use atlas::Pages;
+use atlas::{at_density, Atlas};
+use field::{natural, Field};
+use look::Look;
+pub use foot::WallFoot;
+pub use look::{seed, style_of};
 
 /// The id a building prop's generated model has among the models.
 pub const PREFIX: &str = "@building:";
@@ -21,25 +38,52 @@ pub fn model_id(prop: &str) -> String {
     format!("{PREFIX}{prop}")
 }
 
-/// The prop whose building model `model` is.
+/// The id of the model of building prop `prop` standing at `feet` (world pixels): every place has its own, a little
+/// different from the others ([`seed`]).
+pub fn place_id(prop: &str, feet: Vec2) -> String {
+    format!("{PREFIX}{prop}@{},{}", feet.x.round() as i32, feet.y.round() as i32)
+}
+
+/// The prop whose building model `model` is ([`model_id`], or one of its places: [`place_id`]).
 pub fn prop_of(model: &str) -> Option<&str> {
-    model.strip_prefix(PREFIX)
+    let id = model.strip_prefix(PREFIX)?;
+    Some(id.rsplit_once('@').map_or(id, |(prop, _)| prop))
+}
+
+/// The place a building model is of ([`place_id`]); None for the prop's own ([`model_id`]).
+pub fn place_of(model: &str) -> Option<Vec2> {
+    let (x, y) = model.strip_prefix(PREFIX)?.rsplit_once('@')?.1.split_once(',')?;
+    Some(vec2(x.parse::<i32>().ok()? as f32, y.parse::<i32>().ok()? as f32))
 }
 
 /// World pixels per model unit.
 const U: f32 = 32.0;
 /// How far doors and windows stand out of the wall (units), so they draw over it.
 const PROUD: f32 = 0.03;
+/// How far a round uneven building's windows stand out of its wall (units).
+const PROUD_ROUND: f32 = 0.06;
 /// The thickness of the boards along the roof's edges (units).
 const BOARD: f32 = 0.12;
 
 /// A picture and its size in world pixels.
 pub type Picture = (Image, Vec2);
 
-/// A generated building: its model and its height in world pixels.
+/// A generated building: its model, its height in world pixels and its windows.
 pub struct Built {
     pub model: Model,
     pub height: f32,
+    pub panes: Vec<Pane>,
+}
+
+/// A window of a generated building as its mesh has it (dormers' and turrets' too): what glows at night
+/// ([`crate::render::Assets::draw_lit_windows`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pane {
+    /// Its bottom left, bottom right and top left corner as seen from outside (the model's units).
+    pub corners: [Vec3; 3],
+    /// The way out through it.
+    pub out: Vec3,
+    pub picture: TextureRef,
 }
 
 /// Reads the pictures texture references show from the project's textures (files through `read`), each sheet
@@ -49,6 +93,9 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
     let mut files: Vec<String> = Vec::new();
     for shape in db.props.iter().filter_map(|p| p.building.as_ref()) {
         sheet_files(db, shape, &mut files);
+    }
+    for style in &db.building_styles {
+        files_of(db, style.pictures(), &mut files);
     }
     let decoded = crate::threads::run_side_by_side(&files, crate::threads::threads_now(), &|f: &String| decode_sheet(read, f));
     let sheets: RefCell<HashMap<String, Option<Image>>> = RefCell::new(files.into_iter().zip(decoded).collect());
@@ -80,8 +127,14 @@ pub(crate) fn decode_sheet(read: &(dyn Fn(&str) -> std::io::Result<Vec<u8>> + Sy
 /// The sheets building `shape` shows pictures of (their files, once each; [`picture_reader`]
 /// decodes them first).
 pub(crate) fn sheet_files(db: &Database, shape: &BuildingShape, files: &mut Vec<String>) {
-    let pictures = [&shape.wall, &shape.roof_picture, &shape.gable, &shape.base, &shape.trim].into_iter().chain(shape.openings.iter().map(|o| &o.picture)).chain(shape.chimneys.iter().map(|c| &c.picture));
-    for sp in pictures.filter(|sp| !sp.is_empty()) {
+    files_of(db, shape.pictures(), files);
+    if let Some(style) = style_of(db, shape) {
+        files_of(db, style.pictures(), files);
+    }
+}
+
+fn files_of(db: &Database, pictures: Vec<&TextureRef>, files: &mut Vec<String>) {
+    for sp in pictures.into_iter().filter(|sp| !sp.is_empty()) {
         if let Some(def) = db.textures.iter().find(|d| d.id == sp.texture).filter(|d| !files.contains(&d.image)) {
             files.push(def.image.clone());
         }
@@ -109,106 +162,6 @@ pub(crate) fn cut_picture(def: &crate::defs::TextureDef, img: &Image, sp: &Textu
     let out = Image { bytes, width: w as u16, height: h as u16 };
     let scale = def.scale.max(1) as f32;
     Some(at_density((out, vec2(w as f32 / scale, h as f32 / scale))))
-}
-
-/// `picture` with at most [`DENSITY`] pixels a world pixel: a finer one halved until it has.
-fn at_density((mut img, size): Picture) -> Picture {
-    while img.width as f32 >= size.x * DENSITY * 2.0 && img.height as f32 >= size.y * DENSITY * 2.0 && img.width >= 2 && img.height >= 2 {
-        img = img.half();
-    }
-    (img, size)
-}
-
-/// The pictures a building uses, packed into one texture.
-struct Atlas {
-    /// Per entry: its rectangle in the atlas (pixels) and its world size (units).
-    cells: Vec<(gfx::math::Rect, Vec2)>,
-    image: Image,
-}
-
-/// The border around each picture in a building's atlas (pixels): filtered drawing, supersampled
-/// and with mipmaps, reads a few pixels around the one it draws.
-const PAD: i32 = 4;
-/// The most picture pixels a world pixel of a building keeps in its atlas: about what the closest
-/// view on a large screen draws (a figure's upright pixel at 4 screen pixels). A finer picture (the painted
-/// buildings come at 8) is halved on the way in: nothing drawn shows the difference, and an atlas
-/// four times the size is as much more to pack, to mipmap and to keep on the graphics card for
-/// every building.
-const DENSITY: f32 = 4.0;
-
-impl Atlas {
-    /// Packs `pics` (each a picture or a plain colour) in rows, each with a border of [`PAD`]
-    /// pixels so tiles don't bleed: the first `tiled` pictures repeat over walls and roofs, so
-    /// their border continues them from the other side (no seam where two copies meet); the rest
-    /// (doors, windows) are stretched once and repeat their own edge.
-    fn pack(pics: &[(Option<Picture>, [u8; 4], f32)], tiled: usize) -> Atlas {
-        let imgs: Vec<(Image, Vec2)> = pics
-            .iter()
-            .map(|(p, fallback, darken)| {
-                let (mut img, size) = at_density(p.clone().unwrap_or_else(|| {
-                    let c = Color::from_rgba(fallback[0], fallback[1], fallback[2], fallback[3]);
-                    (Image::gen_image_color(4, 4, c), vec2(U, U))
-                }));
-                if *darken < 1.0 {
-                    for px in img.bytes.as_chunks_mut::<4>().0 {
-                        for c in &mut px[..3] {
-                            *c = (*c as f32 * darken) as u8;
-                        }
-                    }
-                }
-                (img, size / U)
-            })
-            .collect();
-        let p2 = 2 * PAD as u32;
-        let width = imgs.iter().map(|(i, _)| i.width as u32 + p2).max().unwrap_or(4).max(256).next_power_of_two();
-        let (mut x, mut y, mut row) = (0u32, 0u32, 0u32);
-        let mut places = Vec::new();
-        for (img, _) in &imgs {
-            let (w, h) = (img.width as u32 + p2, img.height as u32 + p2);
-            if x + w > width {
-                (x, y, row) = (0, y + row, 0);
-            }
-            places.push((x, y));
-            x += w;
-            row = row.max(h);
-        }
-        // (As tall as its rows, to a step every mipmap level halves evenly: clear rows below them
-        // would only be more to bleed, to mipmap and to keep.)
-        let height = (y + row).max(4).next_multiple_of(64);
-        let mut image = Image::gen_image_color(width as u16, height as u16, Color::new(0.0, 0.0, 0.0, 0.0));
-        let mut cells = Vec::new();
-        for (k, ((img, size), (px, py))) in imgs.iter().zip(places).enumerate() {
-            let (w, h) = (img.width as i32, img.height as i32);
-            let at = |v: i32, n: i32| if k < tiled { v.rem_euclid(n) } else { v.clamp(0, n - 1) };
-            // (The picture's rows copied whole, the border pixel by pixel.)
-            let (aw, w4) = (width as usize, w as usize * 4);
-            for yy in -PAD..h + PAD {
-                let from = at(yy, h) as usize * w as usize * 4;
-                let to = ((py as i32 + PAD + yy) as usize * aw + px as usize) * 4;
-                for xx in -PAD..0 {
-                    let (f, t) = (from + at(xx, w) as usize * 4, to + (PAD + xx) as usize * 4);
-                    image.bytes[t..t + 4].copy_from_slice(&img.bytes[f..f + 4]);
-                }
-                let t = to + PAD as usize * 4;
-                image.bytes[t..t + w4].copy_from_slice(&img.bytes[from..from + w4]);
-                for xx in w..w + PAD {
-                    let (f, t) = (from + at(xx, w) as usize * 4, to + (PAD + xx) as usize * 4);
-                    image.bytes[t..t + 4].copy_from_slice(&img.bytes[f..f + 4]);
-                }
-            }
-            cells.push((gfx::math::Rect::new(px as f32 + PAD as f32, py as f32 + PAD as f32, w as f32, h as f32), *size));
-        }
-        Atlas { cells, image }
-    }
-
-    /// Texture coordinates of point `f` (0..1 across, 0..1 up) of cell `cell`.
-    fn uv(&self, cell: usize, f: Vec2) -> Vec2 {
-        let (r, _) = self.cells[cell];
-        let (aw, ah) = (self.image.width as f32, self.image.height as f32);
-        // (The cell's own edge: its border continues it.)
-        let f = f.clamp(Vec2::ZERO, Vec2::ONE);
-        vec2((r.x + f.x * r.w) / aw, (r.y + (1.0 - f.y) * r.h) / ah)
-    }
 }
 
 /// The triangles made so far.
@@ -245,6 +198,18 @@ impl Mesh {
         for k in 1..pts.len() as u16 - 1 {
             self.indices.extend([base, base + k, base + k + 1]);
         }
+    }
+}
+
+impl Mesh {
+    /// This mesh and `other` after it (left out when the two are too many vertices for one).
+    fn with(mut self, other: Mesh) -> Mesh {
+        let base = self.vertices.len();
+        if base + other.vertices.len() <= u16::MAX as usize {
+            self.vertices.extend(other.vertices);
+            self.indices.extend(other.indices.into_iter().map(|i| i + base as u16));
+        }
+        self
     }
 }
 
@@ -293,9 +258,69 @@ struct Builder<'a> {
     atlas: &'a Atlas,
     /// Faces inside a joined building, made last: they cast no shadow (that one's covers it).
     late: Vec<(Vec<Vec3>, Vec3, usize)>,
+    /// The cell of the first opening.
+    openings: usize,
+    /// What stays flat when the walls bend: doors and windows ([`Builder::set_rigid`]).
+    rigid: Vec<Rigid>,
+    panes: Vec<Pane>,
 }
 
-impl Builder<'_> {
+/// A door or window on the straight building: its corners round it from the bottom left as seen from outside, its cell, and
+/// its picture when it glows at night.
+struct Rigid {
+    p: [Vec3; 4],
+    n: Vec3,
+    cell: usize,
+    lit: Option<TextureRef>,
+}
+
+/// How far a door or window stands out of an uneven wall at least (units); further where the wall bulges behind it
+/// ([`Rigid::over`]).
+const PROUD_UNEVEN: f32 = 0.05;
+
+impl Rigid {
+    /// How far the wall `f` bends stands out along `n` before the flat opening with corners `p`, at the most (units).
+    fn over(&self, f: &Field, p: &[Vec3; 4], n: Vec3) -> f32 {
+        let mut most = 0.0f32;
+        // (A little beyond its edges too: the wall there may bend in before it.)
+        for (i, j) in (-1..=9).flat_map(|i| (-1..=9).map(move |j| (i, j))) {
+            let (u, v) = (i as f32 / 8.0, j as f32 / 8.0);
+            let on = |c: &[Vec3; 4]| c[0] + (c[1] - c[0]) * u + (c[3] - c[0]) * v;
+            most = most.max((f.at(on(&self.p)) - on(p)).dot(n));
+        }
+        most
+    }
+}
+
+impl<'a> Builder<'a> {
+    fn new(atlas: &'a Atlas, openings: usize) -> Builder<'a> {
+        Builder { mesh: Mesh::default(), atlas, late: Vec::new(), openings, rigid: Vec::new(), panes: Vec::new() }
+    }
+
+    /// Puts the doors and windows where `field` moves their corners, each flat, and notes the panes that glow.
+    fn set_rigid(&mut self, field: Option<&Field>) {
+        for r in std::mem::take(&mut self.rigid) {
+            let (p, n) = match field {
+                None => (r.p.map(|p| p + r.n * PROUD), r.n),
+                Some(f) => {
+                    let p = r.p.map(|p| f.at(p));
+                    // (Flat and with straight sides, about the same middle.)
+                    let (mid, across, up) = ((p[0] + p[1] + p[2] + p[3]) / 4.0, (p[1] - p[0] + p[2] - p[3]) / 4.0, (p[3] - p[0] + p[2] - p[1]) / 4.0);
+                    let p = [mid - across - up, mid + across - up, mid + across + up, mid - across + up];
+                    let n = (p[1] - p[0]).cross(p[3] - p[0]).normalize_or_zero();
+                    let n = if n.dot(r.n) < 0.0 { -n } else { n };
+                    let out = PROUD_UNEVEN + r.over(f, &p, n);
+                    (p.map(|p| p + n * out), n)
+                }
+            };
+            let uv = [vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0)].map(|f| self.atlas.uv(r.cell, f));
+            self.mesh.push(&[(p[0], uv[0]), (p[1], uv[1]), (p[2], uv[2]), (p[3], uv[3])], n);
+            if let Some(picture) = r.lit {
+                self.panes.push(Pane { corners: [p[0], p[1], p[3]], out: n, picture });
+            }
+        }
+    }
+
     /// [`Builder::tiled`], or kept for the end when `hidden` (inside a joined building).
     fn face(&mut self, poly: &[Vec3], origin: Vec3, cell: usize, hidden: bool) {
         if hidden {
@@ -326,11 +351,6 @@ impl Builder<'_> {
         }
     }
 
-    /// Picture `cell` stretched over the rectangle `corner` .. `corner + right * w + up * h`.
-    fn stretched(&mut self, corner: Vec3, right: Vec3, up: Vec3, size: Vec2, n: Vec3, cell: usize) {
-        let at = |x: f32, y: f32| (corner + right * (x * size.x) + up * (y * size.y), self.atlas.uv(cell, vec2(x, y)));
-        self.mesh.push(&[at(0.0, 0.0), at(1.0, 0.0), at(1.0, 1.0), at(0.0, 1.0)], n);
-    }
 }
 
 /// A roof's measures (units): its kind, whether the ridge runs along x, the footprint, the eaves'
@@ -378,28 +398,44 @@ pub fn roof_of(shape: &BuildingShape) -> RoofKind {
     }
 }
 
-/// Builds the model of a building with footprint `hitbox` (world pixels: width, depth), its
+/// Builds the model of a straight building with footprint `hitbox` (world pixels: width, depth), its
 /// pictures through `picture`. Without the buildings it is joined to: see [`build_joined`].
+#[cfg(test)]
 pub fn build(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> Built {
-    build_joined(shape, hitbox, picture, &|_| None)
+    build_joined(shape, hitbox, None, 0, picture, &|_| None)
 }
 
 /// A building prop's shape and footprint, by id (for [`BuildingShape::joins`]).
 pub type Neighbours<'a> = dyn Fn(&str) -> Option<(BuildingShape, [f32; 2])> + 'a;
 
-/// [`build`] with the buildings it is joined to, found through `others`: its roof runs on into
-/// theirs where they meet (the scene's depth buffer hides what of it lies inside the other).
-pub fn build_joined(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>, others: &Neighbours) -> Built {
+/// Builds the model of a building with footprint `hitbox` (world pixels: width, depth) in style `style`, as `seed` (its
+/// place: [`seed`]) says, its pictures through `picture`; with the buildings it is joined to, found through `others`: its
+/// roof runs on into theirs where they meet (the scene's depth buffer hides what of it lies inside the other).
+pub fn build_joined(shape: &BuildingShape, hitbox: [f32; 2], style: Option<&BuildingStyleDef>, seed: u32, picture: &dyn Fn(&TextureRef) -> Option<Picture>, others: &Neighbours) -> Built {
+    let look = Look::of(shape, hitbox, style, seed);
+    let mut atlas = Atlas::pack(&look.pictures(shape).0, picture);
+    let image = atlas.image.take();
+    let mut built = shaped(shape, hitbox, &look, &atlas, others);
+    built.model.texture = image;
+    built
+}
+
+/// [`build_joined`] with its pictures on page `page` of `pages`: the model has no texture of its own.
+pub fn build_on_page(shape: &BuildingShape, hitbox: [f32; 2], style: Option<&BuildingStyleDef>, seed: u32, pages: &Pages, page: usize, others: &Neighbours) -> Built {
+    let look = Look::of(shape, hitbox, style, seed);
+    shaped(shape, hitbox, &look, &pages.atlas(page, &look.pictures(shape).0), others)
+}
+
+fn shaped(shape: &BuildingShape, hitbox: [f32; 2], look: &Look, atlas: &Atlas, others: &Neighbours) -> Built {
     // (A round building joins nothing: its roof has no ridge to run on.)
     if shape.is_room() {
-        let (Mesh { vertices, indices }, image, height, parts) = room_geometry(shape, hitbox, picture);
-        let mut model = Model::still(vertices, indices, Some(image));
+        let (Mesh { vertices, indices }, height, parts) = room_geometry(shape, hitbox, atlas);
+        let mut model = Model::still(vertices, indices, None);
         model.parts = parts;
-        return Built { model, height };
+        return Built { model, height, panes: Vec::new() };
     }
-    let (mesh, image, height) = if shape.round { round_geometry(shape, hitbox, picture) } else { geometry(shape, hitbox, picture, roof_ends(shape, hitbox, others)) };
-    let Mesh { vertices, indices } = mesh;
-    Built { model: Model::still(vertices, indices, Some(image)), height }
+    let (b, height) = if shape.round { round_geometry(shape, hitbox, look, atlas) } else { geometry(shape, hitbox, look, atlas, roof_ends(shape, hitbox, others)) };
+    Built { model: Model::still(b.mesh.vertices, b.mesh.indices, None), height, panes: b.panes }
 }
 
 /// How far a roof reaches past the walls at one end of its ridge (world pixels), and across
@@ -454,38 +490,15 @@ pub fn ridge_along_x(shape: &BuildingShape, w: f32, d: f32) -> bool {
     }
 }
 
-/// The pictures building `shape` uses, packed into one atlas: wall, roof, gable, base, trim,
-/// chimney top, then each opening and chimney; with the cells of the first opening and the first
-/// chimney.
-fn atlas_of(shape: &BuildingShape, picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Atlas, usize, usize) {
-    let get = |sp: &TextureRef| if sp.is_empty() { None } else { picture(sp) };
-    let wall = get(&shape.wall);
-    let roof = get(&shape.roof_picture);
-    let mut pics: Vec<(Option<Picture>, [u8; 4], f32)> = vec![
-        (wall.clone(), [205, 192, 168, 255], 1.0),
-        (roof.clone(), [150, 72, 52, 255], 1.0),
-        (get(&shape.gable).or(wall), [205, 192, 168, 255], 1.0),
-        (get(&shape.base), [128, 124, 118, 255], 1.0),
-        (get(&shape.trim).or_else(|| roof.clone()), [110, 60, 45, 255], if shape.trim.is_empty() { 0.62 } else { 1.0 }),
-        (None, [46, 40, 36, 255], 1.0),
-    ];
-    let first_opening = pics.len();
-    pics.extend(shape.openings.iter().map(|o| (get(&o.picture), [72, 52, 36, 255], 1.0)));
-    let first_chimney = pics.len();
-    pics.extend(shape.chimneys.iter().map(|c| (get(&c.picture), [140, 130, 122, 255], 1.0)));
-    // (Wall, roof, gable, base and trim tile the faces.)
-    (Atlas::pack(&pics, 5), first_opening, first_chimney)
-}
-
-/// The cells of a building's atlas ([`atlas_of`]): wall, roof, gable, base, trim, chimney top.
+/// The cells of a building's atlas ([`Look::pictures`]): wall, roof, gable, base, trim, chimney top.
 const CELLS: (usize, usize, usize, usize, usize, usize) = (0, 1, 2, 3, 4, 5);
 
-/// A box building's faces, its atlas and its height (world pixels); the roof reaching past the
+/// A box building's faces and its height (world pixels); the roof reaching past the
 /// walls as `ends` say at the low and high end of its ridge.
-fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>, ends: [End; 2]) -> (Mesh, Image, f32) {
-    let (atlas, first_opening, first_chimney) = atlas_of(shape, picture);
+fn geometry<'a>(shape: &BuildingShape, hitbox: [f32; 2], look: &Look, atlas: &'a Atlas, ends: [End; 2]) -> (Builder<'a>, f32) {
+    let (_, first_opening, first_chimney, first_part) = look.pictures(shape);
     let (c_wall, c_roof, c_gable, c_base, c_trim, _) = CELLS;
-    let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
+    let mut b = Builder::new(atlas, first_opening);
     let kind = roof_of(shape);
 
     let (w, d) = (hitbox[0].max(8.0) / U, hitbox[1].max(8.0) / U);
@@ -519,7 +532,12 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRe
         }
         let s = start + Vec3::Y * bh;
         if shape.walls {
-            b.face(&[s, end + Vec3::Y * bh, end + Vec3::Y * h, start + Vec3::Y * h], s, c_wall, hidden);
+            let split = look.upper_from.filter(|y| *y > bh && !look.upper.is_empty()).unwrap_or(h);
+            b.face(&[s, end + Vec3::Y * bh, end + Vec3::Y * split, start + Vec3::Y * split], s, c_wall, hidden);
+            if split < h {
+                let s = start + Vec3::Y * split;
+                b.face(&[s, end + Vec3::Y * split, end + Vec3::Y * h, start + Vec3::Y * h], s, first_part + parts::UPPER, hidden);
+            }
         }
         // What rises above the eaves at this wall: a gable, or a shed roof's back wall.
         let across_side = if along_x { matches!(side, WallSide::East | WallSide::West) } else { matches!(side, WallSide::North | WallSide::South) };
@@ -540,14 +558,15 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRe
         }
         // Its doors and windows.
         let n = dir.cross(Vec3::Y);
-        for (i, op) in shape.openings.iter().enumerate().filter(|(_, op)| op.side == side && shape.walls) {
+        for (i, op) in shape.openings.iter().enumerate().filter(|(i, op)| op.side == side && shape.walls && look.bay != Some(*i) && !look.hides(shape, hitbox, op)) {
             let from_left = match side {
                 WallSide::South | WallSide::West => op.at / U,
                 WallSide::East | WallSide::North => len - op.at / U,
             };
             let (ow, oh) = (op.size[0].max(1.0) / U, op.size[1].max(1.0) / U);
-            let corner = start + dir * (from_left - ow / 2.0) + Vec3::Y * (op.sill.max(0.0) / U) + n * PROUD;
-            b.stretched(corner, dir, Vec3::Y, vec2(ow, oh), n, first_opening + i);
+            let corner = start + dir * (from_left - ow / 2.0) + Vec3::Y * (op.sill.max(0.0) / U);
+            let (across, up) = (dir * ow, Vec3::Y * oh);
+            b.rigid.push(Rigid { p: [corner, corner + across, corner + across + up, corner + up], n, cell: first_opening + i, lit: (op.sill > 0.0).then(|| op.picture.clone()) });
         }
     }
 
@@ -638,13 +657,29 @@ fn geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRe
         }
     }
 
-    chimneys(&mut b, shape, &roof_dims, first_chimney);
-
+    if look.chimneys <= 0.0 {
+        chimneys(&mut b, shape, &roof_dims, first_chimney);
+    }
+    if look.plain {
+        b.set_rigid(None);
+        let height = b.mesh.vertices.iter().map(|v| v.pos.y).fold(h, f32::max) * U;
+        for (poly, origin, cell) in std::mem::take(&mut b.late) {
+            b.tiled(&poly, origin, cell);
+        }
+        return (b, height);
+    }
+    parts::dress(&mut b, look, shape, hitbox, first_part);
+    let field = Field::of(look, shape, hitbox);
+    natural(&mut b.mesh, &field, look, shape, hitbox);
+    b.set_rigid(Some(&field));
     let height = b.mesh.vertices.iter().map(|v| v.pos.y).fold(h, f32::max) * U;
+    let seen = std::mem::take(&mut b.mesh);
     for (poly, origin, cell) in std::mem::take(&mut b.late) {
         b.tiled(&poly, origin, cell);
     }
-    (b.mesh, atlas.image, height)
+    natural(&mut b.mesh, &field, look, shape, hitbox);
+    b.mesh = seen.with(std::mem::take(&mut b.mesh));
+    (b, height)
 }
 
 /// How long a piece of a round wall or roof is around it at most (units): short enough that the
@@ -818,7 +853,7 @@ impl Builder<'_> {
         let edge = |i: usize| {
             let (p, nn) = on_ring(rx, rz, a - half + 2.0 * half * i as f32 / n as f32);
             let u = i as f32 / n as f32;
-            (p + nn * (PROUD * side), nn * side, if side < 0.0 { 1.0 - u } else { u })
+            (p + nn * (PROUD * side), nn * side.signum(), if side < 0.0 { 1.0 - u } else { u })
         };
         for i in 0..n {
             let ((p0, n0, u0), (p1, n1, u1)) = (edge(i), edge(i + 1));
@@ -830,8 +865,9 @@ impl Builder<'_> {
 
     /// A roof turned round the middle (a cone or a dome) over the ellipse of radii `eaves` (x, z),
     /// its shape `profile`: from the eaves inward, each point how far out it is (1 = the eaves, 0
-    /// = the middle) and how high. The roof's picture keeps its size: in rows up the slope, each
-    /// slice of the ring showing the picture's middle as wide as the slice is there.
+    /// = the middle) and how high. The roof's picture keeps its size: in rows up the slope, the
+    /// slices of the ring showing it part by part (whole copies go round at the eaves), each its
+    /// part's middle as wide as the slice is there.
     fn turned_roof(&mut self, cell: usize, eaves: Vec2, profile: &[(f32, f32)]) {
         let n = ring_pieces(eaves.x, eaves.y);
         let size = self.atlas.cells[cell].1;
@@ -870,24 +906,26 @@ impl Builder<'_> {
                 })
                 .collect();
             let chord = (e1 - e0).length();
+            let parts = (size.x / chord.max(1e-3)).round().max(1.0);
+            let mid = ((i as f32) % parts + 0.5) / parts;
             for j in 0..stations.len() - 1 {
                 let ((fa, ya, sa), (fb, yb, sb)) = (stations[j], stations[j + 1]);
                 let row = ((sa + 1e-4) / size.y).floor();
                 let (va, vb) = (sa / size.y - row, sb / size.y - row);
-                let (wa, wb) = (chord * fa / size.x / 2.0, chord * fb / size.x / 2.0);
+                let (wa, wb) = (fa / parts / 2.0, fb / parts / 2.0);
                 let (ma, mb) = (normals[j], normals[j + 1]);
                 let nn = |h: Vec3, m: Vec2| (h * m.x + Vec3::Y * m.y).normalize_or_zero();
                 let uv = |u: f32, v: f32| self.atlas.uv(cell, vec2(u, v));
                 let at = |e: Vec3, f: f32, y: f32| vec3(e.x * f, y, e.z * f);
                 let quad = [
-                    (at(e0, fa, ya), uv(0.5 - wa, va), nn(n0, ma)),
-                    (at(e1, fa, ya), uv(0.5 + wa, va), nn(n1, ma)),
-                    (at(e1, fb, yb), uv(0.5 + wb, vb), nn(n1, mb)),
-                    (at(e0, fb, yb), uv(0.5 - wb, vb), nn(n0, mb)),
+                    (at(e0, fa, ya), uv(mid - wa, va), nn(n0, ma)),
+                    (at(e1, fa, ya), uv(mid + wa, va), nn(n1, ma)),
+                    (at(e1, fb, yb), uv(mid + wb, vb), nn(n1, mb)),
+                    (at(e0, fb, yb), uv(mid - wb, vb), nn(n0, mb)),
                 ];
                 // (At the point the quad's top edge is one point: a triangle.)
                 if fb <= 1e-5 {
-                    self.mesh.push_each(&[quad[0], quad[1], (quad[2].0, uv(0.5, vb), quad[2].2)]);
+                    self.mesh.push_each(&[quad[0], quad[1], (quad[2].0, uv(mid, vb), quad[2].2)]);
                 } else {
                     self.mesh.push_each(&quad);
                 }
@@ -896,13 +934,13 @@ impl Builder<'_> {
     }
 }
 
-/// A round building's faces, its atlas and its height (world pixels): walls round the ellipse
+/// A round building's faces and its height (world pixels): walls round the ellipse
 /// inside the hitbox, a base standing out of them as a plinth, doors and windows bent along them
 /// at their angles, and a cone, a dome or a flat roof ([`roof_of`]) with its edge and chimneys.
-fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Mesh, Image, f32) {
-    let (atlas, first_opening, first_chimney) = atlas_of(shape, picture);
+fn round_geometry<'a>(shape: &BuildingShape, hitbox: [f32; 2], look: &Look, atlas: &'a Atlas) -> (Builder<'a>, f32) {
+    let (_, first_opening, first_chimney, first_part) = look.pictures(shape);
     let (c_wall, c_roof, _, c_base, c_trim, c_top) = CELLS;
-    let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
+    let mut b = Builder::new(atlas, first_opening);
     let kind = roof_of(shape);
     let (w, d) = (hitbox[0].max(8.0) / U, hitbox[1].max(8.0) / U);
     let (rx, rz) = (w / 2.0, d / 2.0);
@@ -936,7 +974,15 @@ fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Tex
             }
             // (Over the plinth where it reaches down to it.)
             let (ox, oz) = if op.sill.max(0.0) / U < bh { (rx + PLINTH, rz + PLINTH) } else { (rx, rz) };
-            b.bent(first_opening + i, ox, oz, op.angle.to_radians(), op.sill.max(0.0) / U, size, 1.0);
+            b.bent(first_opening + i, ox, oz, op.angle.to_radians(), op.sill.max(0.0) / U, size, if look.plain { 1.0 } else { PROUD_ROUND / PROUD });
+            if op.sill > 0.0 {
+                // (Its pane, flat, touches the curve's middle.)
+                let a = op.angle.to_radians();
+                let (p, n) = on_ring(ox, oz, a);
+                let along = Vec3::Y.cross(n).normalize_or_zero() * size.x;
+                let foot = p + n * if look.plain { PROUD } else { PROUD_ROUND } + Vec3::Y * (op.sill / U) - along / 2.0;
+                b.panes.push(Pane { corners: [foot, foot + along, foot + Vec3::Y * size.y], out: n, picture: op.picture.clone() });
+            }
         }
     }
 
@@ -966,8 +1012,16 @@ fn round_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Tex
         }
     }
     chimneys(&mut b, shape, &roof_dims, first_chimney);
+    if !look.plain {
+        parts::dress_round(&mut b, look, shape, hitbox, first_part);
+        let field = Field::of(look, shape, hitbox);
+        natural(&mut b.mesh, &field, look, shape, hitbox);
+        for p in &mut b.panes {
+            p.corners = p.corners.map(|c| field.at(c));
+        }
+    }
     let height = b.mesh.vertices.iter().map(|v| v.pos.y).fold(h, f32::max) * U;
-    (b.mesh, atlas.image, height)
+    (b, height)
 }
 
 /// How far a round room's kerb stands in from its wall on every side (units): the kerb hides in
@@ -1150,14 +1204,14 @@ impl Builder<'_> {
     }
 }
 
-/// A round room's faces, its atlas, its height (world pixels) and its parts: a ring of wall
+/// A round room's faces, its height (world pixels) and its parts: a ring of wall
 /// [`BuildingShape::room_wall`] thick inside the hitbox, no roof, its doors gaps to walk through
 /// with the wall going on above them, its windows on the inside; built in sectors
 /// ([`room_sectors`]), each whole and as a kerb [`crate::grid::STUB`] high.
-fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Mesh, Image, f32, Vec<std::ops::Range<u32>>) {
-    let (atlas, first_opening, _) = atlas_of(shape, picture);
+fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], atlas: &Atlas) -> (Mesh, f32, Vec<std::ops::Range<u32>>) {
+    let first_opening = CELLS.5 + 1;
     let c_wall = CELLS.0;
-    let mut b = Builder { mesh: Mesh::default(), atlas: &atlas, late: Vec::new() };
+    let mut b = Builder::new(atlas, first_opening);
     let outer = vec2(hitbox[0].max(8.0), hitbox[1].max(8.0)) / U / 2.0;
     let thick = (shape.room_wall / U).clamp(1.0 / U, outer.min_element() - 1.0 / U);
     let h = shape.height.max(8.0) / U;
@@ -1192,7 +1246,7 @@ fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Text
         b.room_sector(c_wall, &wall, s[0], s[1], stub, KERB_IN);
         parts.push(start..b.mesh.indices.len() as u32);
     }
-    (b.mesh, atlas.image, h * U, parts)
+    (b.mesh, h * U, parts)
 }
 
 /// The chimneys of `shape` on roof `roof`: each from inside the roof to its `rise` above the
@@ -1263,7 +1317,7 @@ pub struct SeenWindow<'a> {
 /// Whether the view shows a wall whose way out is `out` (map: x east, y south): the view looks
 /// from the south-east, so a wall facing south or east, or any way nearer the south-east than
 /// the south-west and the north-east.
-fn faces_view(out: Vec2) -> bool {
+pub(crate) fn faces_view(out: Vec2) -> bool {
     out.dot(vec2(1.0, 1.0)) > 0.01
 }
 
@@ -1451,7 +1505,7 @@ impl Placed<'_> {
 
     /// A point of the building's own frame (x east, z south from its middle, unturned) on the
     /// map, turned as the model is ([`crate::render::model`]: a quarter turn about the vertical).
-    fn to_map(&self, local: Vec2) -> Vec2 {
+    pub(crate) fn to_map(&self, local: Vec2) -> Vec2 {
         use crate::entity::Facing;
         let (x, z) = (local.x, local.y);
         self.middle()
@@ -1501,7 +1555,7 @@ impl Placed<'_> {
 
     /// A point of the building's own frame on the map ([`Self::to_map`]), mirrored about its
     /// middle when `flip` (as the model of a decoration placed mirrored).
-    fn to_map_flipped(&self, local: Vec2, flip: bool) -> Vec2 {
+    pub(crate) fn to_map_flipped(&self, local: Vec2, flip: bool) -> Vec2 {
         let (p, m) = (self.to_map(local), self.middle());
         if flip {
             m + vec2(p.y - m.y, p.x - m.x)
@@ -1748,14 +1802,20 @@ impl Placed<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::Opening;
+    use crate::defs::{Opening, StylePart};
 
     fn plain(_: &TextureRef) -> Option<Picture> {
         None
     }
 
+    /// The pictures of a straight building: its atlas, and where its openings' and its chimneys' cells begin.
+    fn atlas_for(shape: &BuildingShape, picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Atlas, usize, usize) {
+        let (pics, openings, chimneys, _) = Look::of(shape, [160.0, 128.0], None, 0).pictures(shape);
+        (Atlas::pack(&pics, picture), openings, chimneys)
+    }
+
     fn shape(roof: RoofKind) -> BuildingShape {
-        BuildingShape { roof, wall: TextureRef::new("w", 0), roof_picture: TextureRef::new("r", 0), ..Default::default() }
+        BuildingShape { roof, uneven: Some(0.0), wall: TextureRef::new("w", 0), roof_picture: TextureRef::new("r", 0), ..Default::default() }
     }
 
     fn bounds(m: &Model) -> (Vec3, Vec3) {
@@ -1827,13 +1887,13 @@ mod tests {
             "wing" => Some((w2.clone(), [128.0, 160.0])),
             _ => None,
         };
-        let w = build_joined(&wing, [128.0, 160.0], &plain, &others);
+        let w = build_joined(&wing, [128.0, 160.0], None, 0, &plain, &others);
         // The wing's roof runs north past its wall into the hall (as far as its ridge needs to meet
         // the hall's roof: 64 px), no wider than its walls there.
         let (lo, _) = bounds(&w.model);
         assert!((lo.z - (-2.5 - 64.0 / 32.0)).abs() < 0.05, "{lo}");
         // The hall's ridge runs along the wing's wall: it doesn't reach into the wing.
-        let h = build_joined(&hall, [224.0, 160.0], &plain, &others);
+        let h = build_joined(&hall, [224.0, 160.0], None, 0, &plain, &others);
         let (_, hi) = bounds(&h.model);
         assert!((hi.z - (2.5 + 6.0 / 32.0)).abs() < 1e-3, "{hi}");
     }
@@ -1965,8 +2025,9 @@ mod tests {
     /// A round tower 88 px across, 120 px high, its cone 1.75 steep, a door at 38 degrees (toward
     /// the view), windows at 38, 90 and 200 degrees.
     fn tower() -> BuildingShape {
-        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: TextureRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
+        let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: TextureRef::new(if sill > 0.0 { "win" } else { "door" }, angle as u32), ..Default::default() };
         BuildingShape {
+            uneven: Some(0.0),
             round: true,
             roof: RoofKind::Cone,
             height: 120.0,
@@ -2009,7 +2070,7 @@ mod tests {
         // Joins mean nothing to it.
         let joined = BuildingShape { joins: vec![crate::defs::Join { prop: "hall".into(), at: [88.0, 0.0] }], ..tower() };
         let other = |_: &str| Some((shape(RoofKind::Gable), [160.0, 128.0]));
-        assert_eq!(build_joined(&joined, [88.0, 88.0], &plain, &other).model.vertices.len(), b.model.vertices.len());
+        assert_eq!(build_joined(&joined, [88.0, 88.0], None, 0, &plain, &other).model.vertices.len(), b.model.vertices.len());
     }
 
     #[test]
@@ -2019,9 +2080,9 @@ mod tests {
         // The door's picture (the atlas's cell after the six of walls and roofs): its corners at
         // 38 degrees round, out of the wall over the plinth, 46 px high.
         let atlas_cell = |k: usize| {
-            let (atlas, _, _) = atlas_of(&s, &plain);
+            let (atlas, _, _) = atlas_for(&s, &plain);
             let (r, _) = atlas.cells[k];
-            let (aw, ah) = (atlas.image.width as f32, atlas.image.height as f32);
+            let (aw, ah) = (atlas.size.x, atlas.size.y);
             move |uv: Vec2| uv.x * aw >= r.x - 0.01 && uv.x * aw <= r.x + r.w + 0.01 && uv.y * ah >= r.y - 0.01 && uv.y * ah <= r.y + r.h + 0.01
         };
         let in_door = atlas_cell(6);
@@ -2084,10 +2145,10 @@ mod tests {
         let mut s = tower();
         s.openings[0] = Opening { angle: 0.0, depth: 10.0, ..s.openings[0].clone() };
         let b = build(&s, [88.0, 88.0], &plain);
-        let (atlas, _, _) = atlas_of(&s, &plain);
+        let (atlas, _, _) = atlas_for(&s, &plain);
         let in_cell = |k: usize, uv: Vec2| {
             let (r, _) = atlas.cells[k];
-            let (aw, ah) = (atlas.image.width as f32, atlas.image.height as f32);
+            let (aw, ah) = (atlas.size.x, atlas.size.y);
             uv.x * aw >= r.x - 0.01 && uv.x * aw <= r.x + r.w + 0.01 && uv.y * ah >= r.y - 0.01 && uv.y * ah <= r.y + r.h + 0.01
         };
         // The door: flat across the back, 10 px in from the wall's face, 30 x 46 px, facing south.
@@ -2130,14 +2191,14 @@ mod tests {
         let s = tower();
         let hitbox = [96.0, 80.0];
         let model = build(&s, hitbox, &plain).model;
-        let (atlas, first, _) = atlas_of(&s, &plain);
+        let (atlas, first, _) = atlas_for(&s, &plain);
         for facing in [Facing::Down, Facing::Left, Facing::Right, Facing::Up] {
             let placed = Placed { shape: &s, hitbox, feet: vec2(400.0, 300.0), facing };
             for (k, w) in (1..).zip(placed.windows()) {
                 // The window's corners in the model, on the map as the building stands and where
                 // the view shows them.
                 let (r, _) = atlas.cells[first + k];
-                let (aw, ah) = (atlas.image.width as f32, atlas.image.height as f32);
+                let (aw, ah) = (atlas.size.x, atlas.size.y);
                 let corner = |u: f32, v: f32| vec2((r.x + u * r.w) / aw, (r.y + (1.0 - v) * r.h) / ah);
                 for (across, up) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
                     let v = model.vertices.iter().find(|v| (v.uv - corner(across, up)).length() < 1e-5).unwrap_or_else(|| panic!("{facing:?} {k}: no corner {across} {up}"));
@@ -2230,14 +2291,14 @@ mod tests {
     /// at 45 degrees (south-east, toward the view), a window inside at 200 degrees.
     fn room() -> BuildingShape {
         let opening = |angle: f32, sill: f32, size: [f32; 2]| Opening { angle, sill, size, picture: TextureRef::new(if sill > 0.0 { "win" } else { "door" }, 0), ..Default::default() };
-        BuildingShape { round: true, room_wall: ROOM_WALL, height: ROOM_HEIGHT, wall: TextureRef::new("w", 0), openings: vec![opening(45.0, 0.0, [32.0, 40.0]), opening(200.0, 16.0, [24.0, 24.0])], ..Default::default() }
+        BuildingShape { uneven: Some(0.0), round: true, room_wall: ROOM_WALL, height: ROOM_HEIGHT, wall: TextureRef::new("w", 0), openings: vec![opening(45.0, 0.0, [32.0, 40.0]), opening(200.0, 16.0, [24.0, 24.0])], ..Default::default() }
     }
 
     #[test]
     fn a_round_room_is_a_ring_of_sectors_whole_and_as_kerbs() {
         let s = room();
         let hitbox = [192.0, 160.0];
-        let b = build_joined(&s, hitbox, &plain, &|_: &str| None);
+        let b = build_joined(&s, hitbox, None, 0, &plain, &|_: &str| None);
         let m = &b.model;
         let sectors = room_sectors(hitbox).len() - 1;
         // (About a tile of wall each: 176 px across on average, 553 px round.)
@@ -2316,5 +2377,153 @@ mod tests {
         assert!(sectors[0].x >= 319.0 && sectors[0].bottom() <= 400.5 && sectors[0].y >= 375.0, "{:?}", sectors[0]);
         // Rooms pick no doors, light no windows, hide nothing.
         assert!(placed.doors().is_empty() && placed.windows().next().is_none() && placed.sight(vec2(320.0, 320.0)).is_none() && !placed.hides(vec2(320.0, 300.0)));
+    }
+
+    /// A style with everything built onto the walls.
+    fn full_style() -> BuildingStyleDef {
+        let t = |n: &str| TextureRef::new(n, 0);
+        BuildingStyleDef {
+            walls: vec![t("stone"), t("brick")],
+            upper_walls: vec![t("daub")],
+            roofs: vec![t("slate"), t("clay")],
+            storey_from: 50.0,
+            storey_out: 6.0,
+            frame: crate::defs::TimberFrame::Upper,
+            timber: t("timber"),
+            stone: t("rubble"),
+            foot_stones: 1.0,
+            corner_stones: true,
+            buttresses: 1.0,
+            patches: vec![t("patch")],
+            ivy_picture: t("ivy"),
+            ivy: 1.0,
+            framed: vec![t("win")],
+            shutters: vec![t("boards")],
+            window: t("small_window"),
+            dormers: 100.0,
+            turrets: 1.0,
+            bay_windows: 1.0,
+            porches: 1.0,
+            chimneys: 2.0,
+            rafters: true,
+            ..BuildingStyleDef::fresh("full")
+        }
+    }
+
+    /// A house high enough for two storeys, with windows, a door and a chimney.
+    fn high_house() -> BuildingShape {
+        let win = |side, at, sill| Opening { side, at, picture: TextureRef::new("win", 0), size: [20.0, 22.0], sill, ..Default::default() };
+        BuildingShape {
+            style: "full".into(),
+            height: 94.0,
+            openings: vec![win(WallSide::South, 40.0, 18.0), win(WallSide::South, 40.0, 60.0), win(WallSide::East, 60.0, 60.0), Opening { side: WallSide::South, at: 90.0, picture: TextureRef::new("door", 0), size: [24.0, 40.0], sill: 0.0, ..Default::default() }],
+            chimneys: vec![crate::defs::Chimney { at: [40.0, 60.0], picture: TextureRef::default(), size: [12.0, 12.0], rise: 14.0 }],
+            wall: TextureRef::new("w", 0),
+            roof_picture: TextureRef::new("r", 0),
+            ..Default::default()
+        }
+    }
+
+    fn at_place(s: &BuildingShape, hitbox: [f32; 2], style: Option<&BuildingStyleDef>, feet: Vec2) -> Built {
+        build_joined(s, hitbox, style, seed("house", Some(feet)), &plain, &|_| None)
+    }
+
+    fn mesh_of(b: &Built) -> Vec<(Vec3, Vec2)> {
+        b.model.vertices.iter().map(|v| (v.pos, v.uv)).collect()
+    }
+
+    #[test]
+    fn a_house_looks_the_same_every_time_and_another_place_makes_another() {
+        let s = shape(RoofKind::Gable);
+        let s = BuildingShape { uneven: None, ..s };
+        for style in [None, Some(full_style())] {
+            let at = |x: f32| at_place(&s, [192.0, 160.0], style.as_ref(), vec2(x, 640.0));
+            assert_eq!(mesh_of(&at(320.0)), mesh_of(&at(320.0)));
+            assert_ne!(mesh_of(&at(320.0)), mesh_of(&at(352.0)));
+        }
+        // Its id says its prop and its place.
+        let id = place_id("house", vec2(320.0, 640.0));
+        assert_eq!((prop_of(&id), place_of(&id)), (Some("house"), Some(vec2(320.0, 640.0))));
+        assert_eq!((prop_of(&model_id("house")), place_of(&model_id("house"))), (Some("house"), None));
+        assert_ne!(seed("house", None), seed("house", Some(vec2(0.0, 32.0))));
+    }
+
+    #[test]
+    fn without_a_style_a_building_is_uneven_and_nothing_is_built_onto_it() {
+        let straight = at_place(&shape(RoofKind::Gable), [192.0, 160.0], None, vec2(320.0, 640.0));
+        let natural = at_place(&BuildingShape { uneven: None, ..shape(RoofKind::Gable) }, [192.0, 160.0], None, vec2(320.0, 640.0));
+        let (a, b) = (bounds(&straight.model), bounds(&natural.model));
+        // Its corners move, but no further than a wall leans and bulges.
+        assert!((a.0 - b.0).length() > 0.02 && (a.0 - b.0).abs().max_element() < 0.6 && (a.1 - b.1).abs().max_element() < 0.6, "{a:?} {b:?}");
+        // Its foot stays where it is walked round.
+        assert!(natural.model.vertices.iter().filter(|v| v.pos.y < 0.02).all(|v| v.pos.x.abs() < 3.2 && v.pos.z.abs() < 2.7));
+        let unknown = Database { props: vec![], ..Default::default() };
+        assert!(style_of(&unknown, &BuildingShape { style: "gone".into(), ..Default::default() }).is_none());
+    }
+
+    #[test]
+    fn an_uneven_wall_never_comes_through_its_windows() {
+        // (Its top well below the eaves, which hang out before the wall.)
+        let wide = crate::defs::Opening { at: 96.0, size: [48.0, 32.0], sill: 12.0, picture: TextureRef::new("win", 0), ..Default::default() };
+        let s = BuildingShape { uneven: Some(1.5), openings: vec![wide], ..shape(RoofKind::Gable) };
+        for k in 0..80 {
+            let b = at_place(&s, [192.0, 160.0], None, vec2(320.0 + 32.0 * k as f32, 640.0));
+            let p = &b.panes[0];
+            let (across, up) = (p.corners[1] - p.corners[0], p.corners[2] - p.corners[0]);
+            for v in &b.model.vertices {
+                let d = v.pos - p.corners[0];
+                // (Its sides are no right angle: a crooked window.)
+                let (a, b) = (up.cross(p.out), across.cross(p.out));
+                let (u, w, out) = (d.dot(a) / across.dot(a), d.dot(b) / up.dot(b), d.dot(p.out));
+                assert!(!((0.02..0.98).contains(&u) && (0.02..0.98).contains(&w) && (0.03..0.4).contains(&out)), "place {k}: the wall stands {out} before the window at {u}, {w}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_named_style_is_built_and_a_building_leaves_parts_of_it_out() {
+        let db = Database { building_styles: vec![full_style()], ..Default::default() };
+        let s = high_house();
+        let style = style_of(&db, &s).expect("the style it names");
+        let hitbox = [192.0, 160.0];
+        let look = Look::of(&s, hitbox, Some(style), 7);
+        assert!(look.storey.is_some() && look.turret.is_some() && look.buttresses && look.ivy && look.porch && look.dormers == 2, "a wide high house has it all");
+        assert_eq!((look.upper.texture.as_str(), look.gable.texture.as_str()), ("daub", "daub"));
+        let whole = at_place(&s, hitbox, Some(style), vec2(320.0, 640.0));
+        let bare = at_place(&BuildingShape { without: vec![StylePart::Walls, StylePart::Roof, StylePart::Storey, StylePart::Frame, StylePart::Stones, StylePart::Patches, StylePart::Ivy, StylePart::Shutters, StylePart::Dormers, StylePart::Turret, StylePart::BayWindow, StylePart::Porch, StylePart::Chimneys], ..s.clone() }, hitbox, Some(style), vec2(320.0, 640.0));
+        assert!(whole.model.vertices.len() > bare.model.vertices.len() + 1000, "{} {}", whole.model.vertices.len(), bare.model.vertices.len());
+        // Its dormers' and its turret's windows glow with its own.
+        assert!(whole.panes.len() > bare.panes.len(), "{} {}", whole.panes.len(), bare.panes.len());
+        // A low cottage has no second storey, a joined wing no turret.
+        assert!(Look::of(&BuildingShape { height: 64.0, ..s.clone() }, hitbox, Some(style), 7).storey.is_none());
+        assert!(Look::of(&BuildingShape { joins: vec![crate::defs::Join { prop: "hall".into(), at: [96.0, 160.0] }], ..s.clone() }, hitbox, Some(style), 7).turret.is_none());
+        // How uneven it is the building may say itself.
+        assert_eq!(Look::of(&BuildingShape { uneven: Some(0.2), ..s.clone() }, hitbox, Some(style), 7).uneven, 0.2);
+    }
+
+    #[test]
+    fn every_building_of_a_style_finds_its_pictures_on_a_shared_page() {
+        let named = |id: &str, w: f32| crate::defs::PropDef { hitbox: [w, 160.0], building: Some(high_house()), ..crate::defs::PropDef::fresh(id) };
+        let other = crate::defs::PropDef { building: Some(shape(RoofKind::Gable)), ..crate::defs::PropDef::fresh("shed") };
+        let mut db = Database { props: vec![named("a", 192.0), named("b", 224.0), other], building_styles: vec![full_style()], ..Default::default() };
+        for t in ["stone", "brick", "daub", "slate", "clay", "timber", "rubble", "patch", "ivy", "win", "door", "boards", "small_window", "w", "r"] {
+            db.textures.push(crate::defs::TextureDef { image: format!("{t}.png"), frame_w: 64, frame_h: 64, scale: 1, ..crate::defs::TextureDef::fresh(t) });
+        }
+        let mut pages = Pages::of(&db);
+        assert_eq!((pages.page_of("a"), pages.page_of("b"), pages.page_of("shed")), (Some(0), Some(0), Some(1)), "a page for each style");
+        // Whatever a place chooses is on the page.
+        for seed in 0..60 {
+            let s = db.props[0].building.clone().unwrap();
+            let look = Look::of(&s, [192.0, 160.0], Some(&db.building_styles[0]), seed);
+            assert!(pages.has_all(0, &look.pictures(&s).0), "seed {seed}");
+        }
+        // One edited to show a new picture gets a page of its own; the others stay where they are.
+        db.props[0].building.as_mut().unwrap().base = TextureRef::new("w", 0);
+        let p = db.props[0].clone();
+        pages.follow(&db, &[p]);
+        assert_eq!((pages.page_of("a"), pages.page_of("b")), (Some(2), Some(0)));
+        // Its picture: as large as the page says.
+        let image = pages.image(0, 1, &|_| None);
+        assert_eq!(image.bytes.len(), image.width as usize * image.height as usize * 4);
     }
 }

@@ -335,11 +335,8 @@ impl Workspace {
         let Some(doc) = &mut self.doc else { return Err("no map is open".into()) };
         let mut added = Vec::new();
         for (k, c) in p.circles.iter().enumerate() {
-            let (x, y, r) = (c[0] * ts, c[1] * ts, c[2] * ts);
-            let near: Vec<(f32, f32)> = doc.map.decor.iter().filter(|d| (d.x as f32 - x).hypot(d.y as f32 - y) <= r + set.spacing).map(|d| (d.x as f32, d.y as f32)).collect();
-            for (prop, px, py, flip) in set.scatter((x, y), r, &near, p.seed.unwrap_or(1).wrapping_add(k as u64 * 7919)) {
-                let slot = doc.map.decor_slot(&prop);
-                let d = Decor { def: slot, x: px as i32, y: py as i32, flip, state: 0, layer: set.layer, angle: 0 };
+            for (prop, d) in rustpg_engine::decor::dab(&set, &doc.map, &self.project.db, vec2(c[0], c[1]) * ts, c[2] * ts, p.seed.unwrap_or(1).wrapping_add(k as u64 * 7919)) {
+                let d = Decor { def: doc.map.decor_slot(&prop), ..d };
                 doc.map.decor.push(d);
                 added.push(d);
             }

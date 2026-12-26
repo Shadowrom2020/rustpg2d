@@ -728,6 +728,33 @@ impl PropStage {
                     }
                 }
                 ui.separator();
+                // The style it is built in, chosen where its picture is seen (the form has the field too).
+                if !ws.project.db.building_styles.is_empty() {
+                    let name = |id: &str| match ws.project.db.building_styles.iter().find(|s| s.id == id) {
+                        _ if id.is_empty() => "none".to_string(),
+                        Some(s) if !s.name.is_empty() => s.name.clone(),
+                        _ => id.to_string(),
+                    };
+                    let mut style = b.style.clone();
+                    let l = ui.label("Built as");
+                    egui::ComboBox::from_id_salt(("building style", id))
+                        .selected_text(name(&style))
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(&mut style, String::new(), "none").on_hover_text("Its own pictures on uneven walls, nothing built onto it");
+                            for s in &ws.project.db.building_styles {
+                                ui.selectable_value(&mut style, s.id.clone(), name(&s.id)).on_hover_text(s.description.as_str());
+                            }
+                        })
+                        .response
+                        .labelled_by(l.id)
+                        .on_hover_text("The style of building it is built in: its walls, roof and what is built onto it. The picture below shows it; how uneven it is and what it leaves out are under Building in the form.");
+                    if style != b.style {
+                        if let Some(b) = &mut def.building {
+                            b.style = style;
+                        }
+                    }
+                    ui.separator();
+                }
                 // Another building's look.
                 let others: Vec<(String, String)> = ws.project.db.props.iter().filter(|p| p.id != id && p.building.is_some()).map(|p| (p.id.clone(), if p.name.is_empty() { p.id.clone() } else { p.name.clone() })).collect();
                 ui.add_enabled_ui(!others.is_empty(), |ui| {
@@ -1431,6 +1458,14 @@ mod ui_tests {
         assert_eq!((b.wall.clone(), b.roof_picture.clone(), b.height), (stone.wall, stone.roof_picture, stone.height));
         assert_eq!(h.state().ws.project.db.prop(id).unwrap().hitbox, cottage.hitbox);
         assert_eq!(h.state().ws.timeline.done.last().map(|c| c.label.as_str()), Some("Give Small red-roofed cottage the look of Stone house"));
+        // Another style, chosen beside the picture.
+        let steps = h.state().ws.timeline.done.len();
+        h.get_by_label("Built as").click();
+        h.run();
+        h.get_by_label("Heavy stone and timber").click();
+        h.run();
+        h.run();
+        assert_eq!((now(&h).style.as_str(), h.state().ws.timeline.done.len()), ("heavy_stone", steps + 1));
         // Everything undone: as it was.
         while !h.state().ws.timeline.done.is_empty() {
             h.state_mut().ws.undo().unwrap();

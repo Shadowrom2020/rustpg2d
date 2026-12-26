@@ -425,6 +425,11 @@ pub(super) fn texture_for(l: &Loaded, look: &Appearance, body: Option<&ModelDef>
     if let Some(t) = l.textures.borrow().get(&key) {
         return Some(t.clone());
     }
+    if let Some(page) = &l.page {
+        let t = page.texture()?;
+        l.keep_texture(key, t.clone(), Recipe { base, skip, drawn, ..Default::default() });
+        return Some(t);
+    }
     // (A picture let go of: the texture it has, until one for this detail arrives, read again
     // beside the frame: [`Models::follow_plan`].)
     if l.image().is_none() && l.levels.borrow().is_none() {

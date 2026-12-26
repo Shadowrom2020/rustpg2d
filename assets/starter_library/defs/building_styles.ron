@@ -1,0 +1,259 @@
+[
+    (
+        id: "crooked_storeys",
+        name: "Crooked storeys",
+        description: "Old, crooked houses: a lower storey of rough stone, brick or limewash, an upper one of plaster in a frame of dark timber that stands out over the street, steep roofs with dormers, tall crooked chimneys.",
+        lean: 1.3,
+        bend: 0.55,
+        walls: [
+            (
+                texture: "wall_rough_stone",
+                frame: 0,
+            ),
+            (
+                texture: "wall_limewash_white",
+                frame: 0,
+            ),
+            (
+                texture: "wall_brick_old",
+                frame: 0,
+            ),
+        ],
+        upper_walls: [
+            (
+                texture: "wall_limewash_white",
+                frame: 0,
+            ),
+            (
+                texture: "wall_plaster_ochre",
+                frame: 0,
+            ),
+            (
+                texture: "wall_daub",
+                frame: 0,
+            ),
+            (
+                texture: "wall_plaster_rose",
+                frame: 0,
+            ),
+        ],
+        roofs: [
+            (
+                texture: "roof_clay_old",
+                frame: 0,
+            ),
+            (
+                texture: "roof_shingle_old",
+                frame: 0,
+            ),
+        ],
+        storey_from: 50.0,
+        storey_out: 6.5,
+        frame: Upper,
+        timber: (
+            texture: "timber_dark",
+            frame: 0,
+        ),
+        trim: (
+            texture: "timber_dark",
+            frame: 0,
+        ),
+        stone: (
+            texture: "stone_block",
+            frame: 0,
+        ),
+        foot_stones: 0.8,
+        patches: [
+            (
+                texture: "patch_brick",
+                frame: 0,
+            ),
+            (
+                texture: "patch_stone",
+                frame: 0,
+            ),
+        ],
+        ivy_picture: (
+            texture: "ivy_leaves",
+            frame: 0,
+        ),
+        ivy: 0.4,
+        framed: [
+            (
+                texture: "window_casement",
+                frame: 0,
+            ),
+            (
+                texture: "window_leaded",
+                frame: 0,
+            ),
+            (
+                texture: "window_shop",
+                frame: 0,
+            ),
+            (
+                texture: "door_plank",
+                frame: 0,
+            ),
+            (
+                texture: "door_double",
+                frame: 0,
+            ),
+            (
+                texture: "door_barn",
+                frame: 0,
+            ),
+        ],
+        shutters: [
+            (
+                texture: "wall_boards_brown",
+                frame: 0,
+            ),
+            (
+                texture: "wall_boards_grey",
+                frame: 0,
+            ),
+        ],
+        window: (
+            texture: "window_leaded",
+            frame: 0,
+        ),
+        dormers: 130.0,
+        bay_windows: 0.35,
+        porches: 0.3,
+        chimneys: 2.0,
+        rafters: true,
+    ),
+    (
+        id: "heavy_stone",
+        name: "Heavy stone and timber",
+        description: "Heavy houses built to last: thick walls of field stone or river stone drawing in towards the eaves, large stones at the corners, buttresses, an upper storey of boards or limewash, corner turrets, broad leaning chimneys.",
+        lean: 0.55,
+        batter: 0.06,
+        bend: 0.2,
+        walls: [
+            (
+                texture: "wall_rough_stone",
+                frame: 0,
+            ),
+            (
+                texture: "wall_river_stone",
+                frame: 0,
+            ),
+            (
+                texture: "wall_rough_stone_mossy",
+                frame: 0,
+            ),
+            (
+                texture: "wall_cut_stone",
+                frame: 0,
+            ),
+        ],
+        upper_walls: [
+            (
+                texture: "wall_limewash_white",
+                frame: 0,
+            ),
+            (
+                texture: "wall_boards_grey",
+                frame: 0,
+            ),
+            (
+                texture: "wall_daub",
+                frame: 0,
+            ),
+            (
+                texture: "wall_plaster_rose",
+                frame: 0,
+            ),
+        ],
+        roofs: [
+            (
+                texture: "roof_slate_old",
+                frame: 0,
+            ),
+            (
+                texture: "roof_shingle_old",
+                frame: 0,
+            ),
+            (
+                texture: "roof_slate_old",
+                frame: 0,
+            ),
+        ],
+        storey_from: 54.0,
+        storey_out: 2.5,
+        frame: Upper,
+        timber: (
+            texture: "timber_dark",
+            frame: 0,
+        ),
+        trim: (
+            texture: "timber_dark",
+            frame: 0,
+        ),
+        stone: (
+            texture: "stone_block",
+            frame: 0,
+        ),
+        foot_stones: 1.0,
+        corner_stones: true,
+        buttresses: 0.6,
+        patches: [
+            (
+                texture: "patch_stone",
+                frame: 0,
+            ),
+        ],
+        ivy_picture: (
+            texture: "ivy_leaves",
+            frame: 0,
+        ),
+        ivy: 0.6,
+        framed: [
+            (
+                texture: "window_casement",
+                frame: 0,
+            ),
+            (
+                texture: "window_leaded",
+                frame: 0,
+            ),
+            (
+                texture: "window_shop",
+                frame: 0,
+            ),
+            (
+                texture: "door_plank",
+                frame: 0,
+            ),
+            (
+                texture: "door_double",
+                frame: 0,
+            ),
+            (
+                texture: "door_barn",
+                frame: 0,
+            ),
+        ],
+        shutters: [
+            (
+                texture: "wall_boards_brown",
+                frame: 0,
+            ),
+            (
+                texture: "wall_boards_grey",
+                frame: 0,
+            ),
+        ],
+        window: (
+            texture: "window_leaded",
+            frame: 0,
+        ),
+        turrets: 0.6,
+        bay_windows: 0.15,
+        porches: 0.25,
+        chimneys: 2.6,
+        rafters: true,
+    ),
+]

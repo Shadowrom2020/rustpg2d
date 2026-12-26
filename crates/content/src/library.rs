@@ -33,7 +33,7 @@ const PACK_VERSION: u32 = 1;
 pub type AssetRef = (RefKind, String);
 
 /// Asset kinds in dependency order (things later in the list may refer to earlier ones).
-pub const KINDS: [RefKind; 22] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Texture, RefKind::Animation, RefKind::Feat, RefKind::Model, RefKind::Item, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
+pub const KINDS: [RefKind; 23] = [RefKind::Font, RefKind::Sound, RefKind::Disease, RefKind::Material, RefKind::Texture, RefKind::Animation, RefKind::Feat, RefKind::Model, RefKind::Item, RefKind::BuildingStyle, RefKind::Prop, RefKind::Scatter, RefKind::Character, RefKind::Structure, RefKind::Vehicle, RefKind::Spell, RefKind::Recipe, RefKind::Race, RefKind::Skin, RefKind::CommonEvent, RefKind::Background, RefKind::Class, RefKind::VisualScript];
 
 pub fn kind_label(k: RefKind) -> &'static str {
     k.label()
@@ -68,6 +68,8 @@ struct Manifest {
     materials: Vec<rustpg_engine::ground::MaterialDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     scatter: Vec<rustpg_engine::decor::ScatterDef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    building_styles: Vec<rustpg_engine::defs::BuildingStyleDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     fonts: Vec<rustpg_engine::fonts::FontDef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -363,6 +365,7 @@ impl Bundle {
             models: db.models.iter().filter(|d| has(RefKind::Model, &d.id)).cloned().collect(),
             materials: db.materials.iter().filter(|d| has(RefKind::Material, &d.id)).cloned().collect(),
             scatter: db.scatter.iter().filter(|d| has(RefKind::Scatter, &d.id)).cloned().collect(),
+            building_styles: db.building_styles.iter().filter(|d| has(RefKind::BuildingStyle, &d.id)).cloned().collect(),
             fonts: db.fonts.iter().filter(|d| has(RefKind::Font, &d.id)).cloned().collect(),
             skins: db.skins.iter().filter(|d| has(RefKind::Skin, &d.id)).cloned().collect(),
             common_events: db.common_events.iter().filter(|d| has(RefKind::CommonEvent, &d.id)).cloned().collect(),
@@ -574,6 +577,7 @@ impl Bundle {
             models: self.db.models.clone(),
             materials: self.db.materials.clone(),
             scatter: self.db.scatter.clone(),
+            building_styles: self.db.building_styles.clone(),
             fonts: self.db.fonts.clone(),
             skins: self.db.skins.clone(),
             common_events: self.db.common_events.clone(),
@@ -596,7 +600,7 @@ impl Bundle {
         if m.version > PACK_VERSION {
             bail!("package version {} is newer than this editor supports ({PACK_VERSION})", m.version);
         }
-        let db = Database { textures: m.textures, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, feats: m.feats, ..Default::default() };
+        let db = Database { textures: m.textures, sounds: m.sounds, items: m.items, props: m.props, quests: Vec::new(), characters: m.characters, structures: m.structures, spells: m.spells, recipes: m.recipes, achievements: Vec::new(), races: m.races, models: m.models, materials: m.materials, scatter: m.scatter, building_styles: m.building_styles, fonts: m.fonts, skins: m.skins, common_events: m.common_events, backgrounds: m.backgrounds, classes: m.classes, diseases: m.diseases, animations: m.animations, visual_scripts: m.visual_scripts, vehicles: m.vehicles, feats: m.feats, ..Default::default() };
         let mut b = Bundle { name: m.name, tile_size: TILE_SIZE, db, files, scripts: m.scripts, lang: m.lang, every_language: false };
         b.prune_lang();
         for rel in asset_files(&b.db) {
@@ -657,7 +661,7 @@ impl Bundle {
         config.tile_size = self.tile_size;
         let mut out = vec![("project.ron".to_string(), rustpg_engine::project::ron_text(&config)?.into_bytes())];
         let db = &self.db;
-        let defs: [(&str, String); 22] = [
+        let defs: [(&str, String); 23] = [
             ("textures", rustpg_engine::project::ron_text(&db.textures)?),
             ("items", rustpg_engine::project::ron_text(&db.items)?),
             ("props", rustpg_engine::project::ron_text(&db.props)?),
@@ -670,6 +674,7 @@ impl Bundle {
             ("models", rustpg_engine::project::ron_text(&db.models)?),
             ("materials", rustpg_engine::project::ron_text(&db.materials)?),
             ("scatter", rustpg_engine::project::ron_text(&db.scatter)?),
+            ("building_styles", rustpg_engine::project::ron_text(&db.building_styles)?),
             ("fonts", rustpg_engine::project::ron_text(&db.fonts)?),
             ("skins", rustpg_engine::project::ron_text(&db.skins)?),
             ("common_events", rustpg_engine::project::ron_text(&db.common_events)?),
@@ -987,6 +992,7 @@ pub fn remove_assets(project: &mut Project, assets: &[AssetRef]) -> Result<()> {
     db.races.retain(|d| keep(RefKind::Race, &d.id));
     db.materials.retain(|d| keep(RefKind::Material, &d.id));
     db.scatter.retain(|d| keep(RefKind::Scatter, &d.id));
+    db.building_styles.retain(|d| keep(RefKind::BuildingStyle, &d.id));
     db.fonts.retain(|d| keep(RefKind::Font, &d.id));
     db.skins.retain(|d| keep(RefKind::Skin, &d.id));
     db.common_events.retain(|d| keep(RefKind::CommonEvent, &d.id));

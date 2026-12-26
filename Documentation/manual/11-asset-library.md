@@ -43,7 +43,9 @@ at 4 texture pixels a world pixel (the liquids four animated frames of 512 x 512
 pixel from the textures named after them (`wall_plaster_cream`, `wall_fieldstone`, `wall_brick`,
 `wall_timber_frame`, `roof_clay`, `roof_slate`, `roof_thatch`, `base_stone`, `door_plank`,
 `window_casement`…; also `roof_shingle`, `chimney_brick`, `door_barn`, `door_double` and
-`window_leaded` for buildings of your own), and every building has a stone base course but the
+`window_leaded` for buildings of your own; since 0.46 thirty more, painted by
+`scripts/art/buildings/paint.py`, for the [styles of buildings](05-database.md#styles-of-buildings): rough, mossy, river and cut stone,
+old brick, limewash, plasters, daub, boards, sooty walls, old clay, slate and shingle roofs, timbers, ivy, bare patches), and every building has a stone base course but the
 brick ones; the **wall blocks** of rooms and dungeons (plaster, timber frame, ashlar, brick,
 rubble, rock, hedge, the window blocks; the thin plaster, timber frame and grey stone panels in
 three pictures each, as three props: `plaster_panel_thin`, `plaster_panel_thin_b`,

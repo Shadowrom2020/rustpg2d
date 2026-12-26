@@ -63,8 +63,9 @@ pub enum Need {
 pub(super) enum Made {
     Model(std::sync::Arc<Core>),
     Item(std::sync::Arc<ItemCore>),
-    /// A building prop's model ([`BuildingKit`]) with its texture's levels made ready ([`Loaded::levels`]).
-    Building(std::sync::Arc<Core>, Option<Levels>),
+    /// A building prop's model ([`BuildingKit`]) with the page its texture is on
+    /// or the page its texture is on.
+    Building(std::sync::Arc<Core>, Option<std::sync::Arc<SharedPage>>),
 }
 
 /// The definitions of the models loading on demand, shared with the loading threads: a load takes
@@ -84,6 +85,9 @@ pub type Stamper = std::sync::Arc<dyn Fn(&str) -> Option<super::super::shared::S
 /// item model of the example holds 267 MB, of the stress project 296. `RUSTPG_MODELS_MB` sets it
 /// for a run (measuring, tests).
 pub const LET_GO_ABOVE_MB: f64 = 192.0;
+
+/// How many places' buildings ([`Models::place`]) are kept at most before those not asked for go.
+const PLACES_KEPT: usize = 600;
 
 /// What [`Models::let_go`] let go of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -224,7 +228,7 @@ impl Models {
 
     fn need_timed(&self, needs: &[Need]) -> Vec<(f64, Need)> {
         let Some(loader) = &self.loader else { return Vec::new() };
-        let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
+        let missing: Vec<Need> = self.missing(needs);
         let t0 = crate::perf::on().then(crate::sys::now_secs);
         let mut times = Vec::new();
         for (n, r) in loader.take_many(&missing, crate::threads::threads_now()) {
@@ -246,7 +250,7 @@ impl Models {
     pub fn need_beside(&self, needs: &[Need], threads: usize) {
         let Some(loader) = &self.loader else { return };
         *self.beside.borrow_mut() = needs.to_vec();
-        let missing: Vec<Need> = needs.iter().filter(|n| self.slot_empty(n)).cloned().collect();
+        let missing: Vec<Need> = self.missing(needs);
         if missing.is_empty() {
             return;
         }
@@ -260,7 +264,24 @@ impl Models {
     /// Whether everything `needs` names has arrived (or failed; arrivals are taken in each frame's
     /// [`Models::begin_frame`]).
     pub fn all_loaded(&self, needs: &[Need]) -> bool {
-        !needs.iter().any(|n| self.slot_empty(n))
+        self.missing(needs).is_empty()
+    }
+
+    /// What of `needs` isn't loaded (nor failed) yet; a building at a place without a model of its own ([`Models::place`]):
+    /// its prop's.
+    fn missing(&self, needs: &[Need]) -> Vec<Need> {
+        let mut out: Vec<Need> = Vec::new();
+        for n in needs {
+            let own = match n {
+                Need::Model(id) if crate::building::place_of(id).is_some() && !self.store.loaded.contains_key(id) => crate::building::prop_of(id).map(|p| Need::Model(crate::building::model_id(p))),
+                _ => None,
+            };
+            let n = own.as_ref().unwrap_or(n);
+            if self.slot_empty(n) && (own.is_none() || !out.contains(n)) {
+                out.push(n.clone());
+            }
+        }
+        out
     }
 
     /// Whether `n` is one of the project's and not loaded (nor failed) yet.
@@ -283,9 +304,15 @@ impl Models {
         l.image().map_or(0, |t| t.bytes.len() / (std::sync::Arc::strong_count(&t) - 1).max(1)) + l.levels.borrow().as_ref().map_or(0, Levels::bytes)
     }
 
+    /// What the page of building `l` holds in memory, the first time it is met (none once it is on the card).
+    fn page_bytes(l: &Loaded, seen: &mut std::collections::HashSet<usize>) -> usize {
+        l.page.as_ref().filter(|p| seen.insert(std::sync::Arc::as_ptr(p) as usize)).map_or(0, |p| p.bytes())
+    }
+
     /// What the CPU holds of every loaded model and item model (a shared picture once).
     pub(super) fn held_bytes(&self) -> usize {
-        self.store.loaded.values().filter_map(|s| s.get()).flatten().map(Self::bytes_of).sum::<usize>() + self.store.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>()
+        let mut pages = std::collections::HashSet::new();
+        self.store.loaded.values().filter_map(|s| s.get()).flatten().map(|l| Self::bytes_of(l) + Self::page_bytes(l, &mut pages)).sum::<usize>() + self.store.items.values().filter_map(|s| s.get()).flatten().map(Self::item_bytes).sum::<usize>()
     }
 
     fn item_bytes(m: &ItemMesh) -> usize {
@@ -353,6 +380,12 @@ impl Models {
                 gone.items += 1;
             }
         }
+        // (A building's place no map near asks for is no model of the project's any more.)
+        let places: Vec<String> = self.store.loaded.iter().filter(|(id, s)| crate::building::place_of(id).is_some() && s.get().is_none() && !keep.contains(&Need::Model((*id).clone()))).map(|(id, _)| id.clone()).collect();
+        for id in places {
+            self.store.loaded.remove(&id);
+            self.on_demand.remove(&id);
+        }
         // Items lying on the ground made from item models let go of.
         let items = &self.store.items;
         self.lying.borrow_mut().retain(|id, _| {
@@ -375,12 +408,13 @@ impl Models {
         let (mut models, mut items, mut cpu, mut pictures, mut gpu) = (0, 0, 0usize, 0usize, 0usize);
         // (On the card as gfx counts it, [`gfx::texture::textures_held`]: every mipmap level and
         // the glow; a texture two owners hold once.)
-        let mut seen = std::collections::HashSet::new();
+        let (mut seen, mut pages) = (std::collections::HashSet::new(), std::collections::HashSet::new());
         let mut on_card = |t: &Texture2D| if seen.insert(t.key()) { t.bytes() + t.emissive().map_or(0, Texture2D::bytes) } else { 0 };
         for l in self.store.loaded.values().filter_map(|s| s.get()).flatten() {
             models += 1;
-            cpu += Self::bytes_of(l);
-            pictures += Self::picture_bytes(l);
+            let page = Self::page_bytes(l, &mut pages);
+            cpu += Self::bytes_of(l) + page;
+            pictures += Self::picture_bytes(l) + page;
             gpu += l.textures.borrow().values().map(&mut on_card).sum::<usize>();
         }
         for m in self.store.items.values().filter_map(|s| s.get()).flatten() {
@@ -485,10 +519,8 @@ impl Models {
             (Need::Model(id), Ok((Made::Model(core), _))) => {
                 self.store.loaded.insert(id.clone(), ready(Loaded::of(core)));
             }
-            (Need::Model(id), Ok((Made::Building(core, levels), _))) => {
-                let l = Loaded::of(core);
-                *l.levels.borrow_mut() = levels;
-                self.store.loaded.insert(id.clone(), ready(l));
+            (Need::Model(id), Ok((Made::Building(core, page), _))) => {
+                self.store.loaded.insert(id.clone(), ready(Loaded { page, ..Loaded::of(core) }));
             }
             (Need::Item(file), Ok((Made::Item(core), _))) => {
                 self.store.items.insert(file.clone(), ready(ItemMesh { core, texture: RefCell::new(None) }));
@@ -558,11 +590,7 @@ impl Models {
                 }
                 Some(l)
             }
-            Ok((Made::Building(core, levels), _)) => {
-                let l = Loaded::with_picture(core, self.lets_go_of_pictures);
-                *l.levels.borrow_mut() = levels;
-                Some(l)
-            }
+            Ok((Made::Building(core, page), _)) => Some(Loaded { page, ..Loaded::of(core) }),
             r => {
                 let e = r.err().unwrap_or_else(|| "not a model".into());
                 crate::say!(Models, "{id}: {e}");
@@ -658,7 +686,7 @@ impl Models {
 
     /// Whether `id` is one of the models here that hasn't failed: loaded, or not asked for yet (never
     /// loads it).
-    pub(super) fn loaded_or_awaited(&self, id: &str) -> bool {
+    pub(crate) fn loaded_or_awaited(&self, id: &str) -> bool {
         self.store.loaded.get(id).is_some_and(|s| !matches!(s.get(), Some(None)))
     }
 
@@ -671,6 +699,42 @@ impl Models {
     /// Puts a building's model, just built, into its place (in the old one's).
     pub(super) fn put_building(&mut self, l: Loaded) {
         self.store.loaded.insert(l.def.id.clone(), ready(l));
+    }
+
+    /// The buildings standing somewhere that `needs` names ([`crate::building::place_id`]) get a place among the models,
+    /// filled as any other's: before [`Models::need`] or [`Models::need_beside`] ask for them. Nothing for models loaded at
+    /// once (a building shows its prop's model at every place then).
+    pub fn place(&mut self, needs: &[Need]) {
+        let Some(kit) = &self.buildings else { return };
+        // (An editor moves a building about: its places before go now and then.)
+        let held = self.store.loaded.keys().filter(|id| crate::building::place_of(id).is_some()).count();
+        if held > PLACES_KEPT.max(needs.len()) {
+            let keep: std::collections::HashSet<&Need> = needs.iter().collect();
+            self.store.loaded.retain(|id, _| crate::building::place_of(id).is_none() || keep.contains(&Need::Model(id.clone())));
+        }
+        for n in needs {
+            if let Need::Model(id) = n {
+                if crate::building::place_of(id).is_some() && !self.store.loaded.contains_key(id) && kit.builds(id) {
+                    self.store.loaded.insert(id.clone(), Slot::new());
+                    self.on_demand.insert(id.clone());
+                }
+            }
+        }
+    }
+
+    /// Empties the slots of the building models that `which` says, by model id: they are built again when next asked for.
+    pub(super) fn empty_buildings(&mut self, which: impl Fn(&str) -> bool) -> Vec<String> {
+        let ids: Vec<String> = self.store.loaded.keys().filter(|id| crate::building::prop_of(id).is_some() && which(id)).cloned().collect();
+        for id in &ids {
+            self.store.loaded.insert(id.clone(), Slot::new());
+        }
+        ids
+    }
+
+    /// Gives building model `id` a place to be built into.
+    pub(super) fn await_building(&mut self, id: String) {
+        self.store.loaded.entry(id.clone()).or_default();
+        self.on_demand.insert(id);
     }
 
     /// Takes the models of the buildings away that `which` says, by model id (they are built again, or
@@ -916,7 +980,7 @@ pub(super) fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitte
     let shape = shape_of(def, &model);
     let rig = super::super::sway::rig_of(&model);
     let grid = super::super::cloth::sheet_of(def, &mut model, rig.as_ref()).map(std::sync::Arc::new);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), shape, rig, grid, texels, picture_side }
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), panes: Vec::new(), shape, rig, grid, texels, picture_side }
 }
 
 /// The standing figure's height in model units: [`ModelDef::stand`] when the file is only a

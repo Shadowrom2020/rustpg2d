@@ -185,6 +185,7 @@ impl Game {
                 n.look(&self.project.db, &a, &self.world.hero.equipment);
             }
             let list = n.into_list();
+            self.assets.models.place(&list);
             self.assets.models.need_beside(&list, LOADING_THREADS);
             prep.needs = Some(list);
             prep.stage("models_asked");
@@ -324,19 +325,19 @@ impl Game {
         if entered {
             for e in self.loaded.entities.iter().filter(|e| e.kind == EntityKind::Prop && near.contains(e.body.pos)) {
                 if let Some(p) = db.prop(&e.def) {
-                    ids.insert(p.model_at(e.state).into_owned());
+                    ids.insert(self.assets.model_here(p, e.state, e.body.pos).into_owned());
                 }
             }
         } else {
             for e in map.entities.iter().filter(|e| e.kind == EntityKind::Prop && near.contains(vec2(e.x, e.y))) {
                 if let Some(p) = db.prop(&e.def) {
-                    ids.insert(p.model_at(p.state_index(&e.state).unwrap_or(0)).into_owned());
+                    ids.insert(self.assets.model_here(p, p.state_index(&e.state).unwrap_or(0), vec2(e.x, e.y)).into_owned());
                 }
             }
         }
         for d in map.decor.iter().filter(|d| near.contains(vec2(d.x as f32, d.y as f32))) {
             if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
-                ids.insert(p.model_at(d.state_index()).into_owned());
+                ids.insert(self.assets.model_here(p, d.state_index(), vec2(d.x as f32, d.y as f32)).into_owned());
             }
         }
         ids.remove("");

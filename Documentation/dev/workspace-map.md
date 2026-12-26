@@ -102,7 +102,7 @@ crates/engine/src/      library: everything shared by game and editor
                         defs/database.rs (Database: a list a kind, its lookups by id; StructureDef; Def, with_def_kind!),
                         defs/textures.rs (TextureDef, TextureRef), defs/models.rs (ModelDef with ClipMap, ModelPart, Sway, RigFit; ItemModel; Appearance),
                         defs/items.rs (ItemDef, Weapon, Armor, EquipSlot, ItemAnims, Crop), defs/props.rs (PropDef: states, ContainerSpec, LockSpec,
-                        WalkOn, MapSymbol, Gather, UseSpot), defs/buildings.rs (BuildingShape: roof, openings, chimneys),
+                        WalkOn, MapSymbol, Gather, UseSpot), defs/buildings.rs (BuildingShape: roof, openings, chimneys), defs/building_styles.rs (BuildingStyleDef, TimberFrame, StylePart),
                         defs/characters.rs (CharacterDef, Behavior), defs/shops.rs (LootEntry, roll_loot, ShopSpec)
   skills.rs             SkillSettings (project: magic), SpellDef (SRD 5.2.1 spells: level, SpellCast, SpellRange, Area/Shape (`SpellDef::area_tiles(origin, point)` = the tiles it hits, for fights and the editor's preview),
                         components, concentration, classes, parts: Vec<SpellPart>, story_only, SpellVisual);
@@ -219,9 +219,9 @@ crates/engine/src/      library: everything shared by game and editor
                         functions are render/shaders/ground.wgsl, shared with the 3D scene's terrain (scene_ground = the chunks
                         in view, the atlas, the table, the noise: SceneGround)
   building.rs           buildings from measurements: PropDef.building (BuildingShape: walls on the hitbox, Gable / Hip /
-                        Shed / Flat roof, ridge, pitch, overhang, tiled pictures in one atlas, Opening doors / windows by
+                        Shed / Flat roof, ridge, pitch, overhang, tiled pictures, Opening doors / windows by
                         WallSide, chimneys) -> build() = a still Model (units = tiles, x east, y up, z south), registered as
-                        model `@building:<prop>` (Models::add_buildings / rebuild_building; PropDef::model_at gives it);
+                        model `@building:<prop>`, and one for each place it stands at (`@building:<prop>@x,y`: place_id, Models::place);
                         BuildingShape.walls = false: a roof alone; joins = joined buildings (build_joined: the roof runs
                         on into the other's; the scene's depth buffer hides what lies inside it);
                         lit windows: Placed::windows (SeenWindow: pane, light), glows / map_glows (Glow; a light
@@ -230,6 +230,11 @@ crates/engine/src/      library: everything shared by game and editor
                         angle; Placed::angle_of, Placed::footprint) and round rooms (room_wall: room_geometry in
                         sectors whole and as kerbs = Model::parts, room_sectors, Placed::ring / sectors,
                         ROOM_WALL / ROOM_HEIGHT)
+                        building/look.rs (Look: a style with what it leaves open chosen from seed(prop, feet)), parts.rs
+                        (what a style builds on: frames, stones, buttresses, sills and shutters, ivy, bay, porch, dormers, chimneys,
+                        turret), field.rs (Field: lean, bulge, sag, storey, batter; natural = cut finer, weathered, bent),
+                        atlas.rs (Pages: the pictures shared by a style's buildings), foot.rs (WallFoot: the ground before
+                        walls, for scatter sets against walls)
   decks.rs              props walked on (PropDef.walk_on: piers, bridges, ramps): Deck::of (its footprint and length by facing),
                         profile (Flat / Ramp / Arch / Sag), Decks (of_map, of_placed, height_at, seen_at = the ground point whose top the
                         pointer sees), lift (a height as a step on the ground), raised_light; drawn by scene3d::raise
@@ -704,6 +709,8 @@ scripts/art/props/painted.py  3D models of the props that were painted pictures,
 scripts/art/props/mark_glow.py  marks a model's painted glow (fire, a lamp's glass: warm; crystals, a pale
                         flower: --cool; coloured glass: --stained) as glTF's emissive texture; painted.py marks its own (GLOW), the
                         other glowing props' models were marked with it (their rules: MARKED)
+scripts/art/buildings/  the buildings' painted pictures (0.46, numpy and PIL): paint.py OUT (walls, roofs, timbers, ivy, bare
+                        patches), interiors.py MATERIALS OUT (the rooms' crooked timber-framed wall blocks)
 scripts/art/shots.py    the shots ranged weapons fire (0.42): slim arrow, bolt, dart and blowgun needle pictures
                         pointing right (icons/shots/), drawn at their size in world pixels
 scripts/art/ui/leather_skin.py  the Leather skin's pictures (ui_leather, ui_leather_parts) from two painted originals

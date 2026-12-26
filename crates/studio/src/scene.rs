@@ -672,7 +672,7 @@ impl Scene<'_> {
         }
         let strength = self.window_strength(map);
         if strength > 0.0 {
-            self.each_window(map, hide, |w, _| out.extend(w.map(|w| Light { spec: rustpg_engine::defs::LightSpec { intensity: w.spec.intensity * strength, ..w.spec.clone() }, ..w })));
+            self.each_window_light(map, hide, |w| out.push(Light { spec: rustpg_engine::defs::LightSpec { intensity: w.spec.intensity * strength, ..w.spec.clone() }, ..w }));
         }
         out
     }
@@ -682,26 +682,30 @@ impl Scene<'_> {
     pub fn window_panes(&self, map: &Map, hide: &Hide) -> Vec<render::lighting::LitPane> {
         let mut out = Vec::new();
         if self.window_strength(map) > 0.0 {
-            self.each_window(map, hide, |_, pane| out.extend(pane.and_then(|(corners, picture)| self.assets.lit_pane(corners, &picture))));
+            for d in map.decor.iter().filter(|d| !hide.scenery && !hide.slots.contains(&d.def)) {
+                if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).filter(|p| p.building.is_some()) {
+                    out.extend(self.assets.lit_panes(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip));
+                }
+            }
+            for e in map.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && !hide.things && !hide.uids.contains(&e.uid)) {
+                if let Some(p) = self.db.prop(&e.def).filter(|p| p.building.is_some()) {
+                    out.extend(self.assets.lit_panes(p, e.facing, vec2(e.x, e.y), false));
+                }
+            }
         }
         out
     }
 
-    /// Every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full
-    /// strength: its light and, on a wall the view shows, its pane.
-    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<rustpg_engine::light::Light>, Option<([Vec2; 4], rustpg_engine::defs::TextureRef)>)) {
+    /// The light of every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full strength.
+    fn each_window_light(&self, map: &Map, hide: &Hide, mut f: impl FnMut(rustpg_engine::light::Light)) {
         use rustpg_engine::building::{glows, map_glows};
         // (The scenery's as the game finds them when the map is entered.)
         if !hide.scenery {
-            for (l, pane) in map_glows(map, self.db, |d| !hide.slots.contains(&d.def), |_| false) {
-                f(l, pane);
-            }
+            map_glows(map, self.db, |d| !hide.slots.contains(&d.def), |_| false).into_iter().filter_map(|g| g.0).for_each(&mut f);
         }
         for e in map.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && !hide.things && !hide.uids.contains(&e.uid)) {
             let Some(p) = self.db.prop(&e.def).filter(|p| p.building.is_some()) else { continue };
-            for (l, pane) in glows(p, e.facing, vec2(e.x, e.y), false) {
-                f(l, pane);
-            }
+            glows(p, e.facing, vec2(e.x, e.y), false).filter_map(|g| g.0).for_each(&mut f);
         }
     }
 }

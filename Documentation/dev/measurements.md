@@ -54,9 +54,11 @@ all buildings of a style share, which is why there is less on the card than befo
 **What a system costs a frame** on the stress map, standing (release, 2026-12-01): patrols 0.43 ms for 400 walkers, the clock 0.13, the occupancy
 grid 0.27; path searches below 0.04 ms.
 
-**Cloth** (release, 2026-12-26): 49 figures in robes, dresses and cloaks on the screen take 1.5 to 1.6 ms a frame for all their cloth, chains
-included (medians of six runs; the chains of bones before it took 0.43 to 0.45). With their drawing that scene's `draw_standing` is 3.1 to 3.3 ms, before
-it 1.7. On the stress map the cloth is 0.31 to 0.32 ms (0.13 to 0.21 before) and `draw_standing` 5.1 to 5.5 (3.1 to 4.6), in the village 0.03 ms, as before.
+**Cloth** (release, 2026-12-26): 49 figures in robes, dresses and cloaks standing on the screen take 1.4 to 1.5 ms for all their cloth, chains
+included, in a frame that is a sixtieth of a second long (`RUSTPG_FIXED_STEP=0.0166667 RUSTPG_VSYNC=0 RUSTPG_PERF=1`, the `cloth` system; medians of six runs in
+turns with the engine before skirts spanned from leg to leg and arms pushed cloaks: 1.1 to 1.3 in the same minutes; with other work on the machine
+both read about a third more, 1.6 before and 2.0 after). The chains of bones before all of it took 0.43 to 0.45. With their drawing that scene's
+`draw_standing` is 2.9 to 3.2 ms, before the sheets 1.7. On the stress map the cloth is 0.31 to 0.32 ms (0.13 to 0.21 before) and `draw_standing` 5.1 to 5.5 (3.1 to 4.6), in the village 0.03 ms, as before.
 
 **The editor** (2026-12-01): its map view of the village draws in 0.4 to 1.9 ms of processor time a frame, and it holds 60 frames a second with
 six maps open, one of them 1024 x 1024. The starter library's 2,681 assets are read with their filters in 96 ms, a library of 6,991 in 144.

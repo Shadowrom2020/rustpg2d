@@ -685,8 +685,11 @@ chooses what a character plays.
 - *Cloth* comes in two forms. Skirts and cloaks are sheets (`render/cloth.rs`): when a piece is loaded, `Grid::build` lays a grid of points
   over its cloth (the part painted to bones named `Sway…`, or what lies below `Sway::hangs_from`), each a joint its vertices follow,
   so no model file has to be made for it. `Sheet::step` moves the points in the pose's own space round the fastening's middle: a figure walking on carries its
-  sheet along, only its change of speed is felt. They are held out of the body's limbs (`Cone`s from `Sway::colliders`, a skirt's shins from its own mesh) and never
-  nearer than built (`room_of`). Hair, beards and tails hang on chains of bones (`render/sway.rs`).
+  sheet along, only its change of speed is felt. They are held out of the body's limbs (`Cone`s from `Sway::colliders`; a skirt's thighs and shins measured
+  on its own mesh, `limbs_of`; a bent wearer's seat under a cloak), no farther out than they were built (`room_of`). A skirt on one who stands or
+  walks spans from leg to leg: its points stay before the plane between the legs, or behind it, in the order of their columns (`Web`).
+  A cloak lies on a resting arm as built; the farther an arm points back, the more all of its elbow and forearm pushes (`Rod::keep`), and
+  what swings back as high as the shoulders lifts the row the cloak is fastened by (`Sheet::shrug`), which otherwise doesn't move. Hair, beards and tails hang on chains of bones (`render/sway.rs`).
   `moving::care_for` chooses who is moved finely (the hero and the ten nearest, at least 60 pixels tall), who in steps twice as long
   and who, out of sight, not at all. Pictures and figures without an owner show the sheet settled in the pose (`PoseCloth::settled`), the
   same every time. The simulation's clock is the frame's, so a fixed step gives equal pictures. Nothing of it is saved.
@@ -1097,6 +1100,7 @@ rebuilt figure kit, the buildings, class features for foes, and commoners who fi
 - Round buildings can't have stairs or bands along the curve. One placed as an object stops with its box. A slanted doorway narrower than
   two tiles is walked with the keys, not planned through.
 - Furniture doesn't push cloth away: a seated figure's cloak runs through the chair.
+- A runner's heel, thrown up behind, shows through the lower part of a cloak or a robe for a moment.
 - The windows of a house seen from outside follow the lamps inside as the hero last saw them. A floor never visited counts for nothing,
   nor do the lights of characters and items, and a lamp placed as scenery can't be put out.
 - A click finds a prop by the outline of its box, not by its picture: the empty part of a wide crown counts.

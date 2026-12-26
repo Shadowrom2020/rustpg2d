@@ -561,6 +561,20 @@ filled in from that choice, and only then is it built.
 
 - [ ] Cloth that moves well — `feature/cloth` (a look study first)
 
+  **The study is made (2026-12-26), the maintainer's choice is open.** Today long clothes are loose chains of bones (8 round a
+  skirt, 5 in a cloak) and the legs fit between them; figures play 12 poses a second and turn in one jump; the kit makes no
+  thighs under skirts. Three ways were prototyped on a robe, a dress and a cloak (a grid of points laid over the mesh when
+  it loads, no model file changed; the prototype is the branch `worktree-agent-a32bbddf004ddc05b`, not merged; in its build
+  `RUSTPG_CLOTH=a|b|c` and `RUSTPG_SMOOTH=1`): A baked (legs stay inside, the cloth stops dead with the body), B simulated
+  (as good, and the cloth swings on), C mixed (no better than B, dearer). Cost with 49 long-clothed figures on screen
+  (release, rough): today 0.7 to 1.5 ms a frame for the cloth, B about 6 ms. The study recommends B with the figures drawn
+  smoothly between their poses. Still rough in B: a bulge under the belt at the back, hems riding up in wide blows, the cloak
+  over the shoulder in a two-handed blow, sleeve and boot through a running cloak. Found on the way: 43 of the library's 72
+  skirts have a few normals pointing inward (the dark ticks on robes). To choose: A, B or C; the smooth drawing of every
+  figure; the kit rebuilt for thighs, clean normals and a belt over the skirt; a cheaper form for far figures; cloth held
+  close or flying in wide blows. Sheets, clips and the two documents: `target/kept-pictures/cloth-study/` (on the
+  maintainer's machine, not in git).
+
   **Goal.** Robes, skirts, cloaks and dresses move believably when their wearer walks, runs, turns, fights, sits, climbs
   and lies down: the cloth follows the legs and the wind of the movement, hangs when the figure stands, and never shows
   the feet apart from the body, the legs through the cloth or the cloth through the ground.
@@ -614,6 +628,21 @@ filled in from that choice, and only then is it built.
   **Verify.** The runbook's checks; the playthrough; the pictures the maintainer has seen.
 
 - [ ] Buildings revised — `feature/buildings-revised` (a look study first)
+
+  **The study is made (2026-12-26), the maintainer's choice is open.** Why it reads as sterile: every building is a box of
+  flat faces with straight edges, a wall has one clean picture, the timber is painted on, and copies of a house are the
+  same model. Prototyped in the game's own drawing (the branch `worktree-agent-a9415ae68cfcfcd3f`, not merged; off unless
+  `RUSTPG_STUDY` names a file): natural walls subtle (hardly seen) and strong (old houses, no two alike), strong with 34
+  script-painted materials mixed on a wall (the largest step among the walls), and three directions: A crooked overhanging
+  storeys with dormers, B swept roofs with crossed gables, C heavy stone and timber with turrets (dark at night). Higher
+  walls alone look worse (more bare wall); they pay with a second storey. The study recommends natural walls with mixed
+  materials everywhere and the directions as styles of places (Emberbrook A, the elves B, single pieces of C). What it
+  costs is entering a town, not drawing it: with a model and pictures per house Brindle Cove's longest frame on entering
+  went from 92 ms to 0.7 to 1 s and its models' graphics memory from 293 MB to about 800: a real build shares pictures
+  between houses and makes shapes on the loading threads (an estimate, not tried). To choose: how uneven; which direction
+  or a style per place; the materials as painted or a second pass; higher walls only with second storeys; things before
+  walls by a scatter rule or by hand; six to eight optional models (credits only on the maintainer's word). Sheets and the
+  two documents: `target/kept-pictures/buildings-study/` (on the maintainer's machine, not in git).
 
   **Goal.** Buildings that look built by hand in a fantasy world, not drawn with a ruler: walls that are not perfectly
   straight and clean, many more wall surfaces, and shapes and details that make a village, a port and a tower

@@ -566,51 +566,16 @@ look that stays.
 clips of the same figures and the same street, before and after, two or three ways side by side); its *Design* block is
 filled in from that choice, and only then is it built.
 
-- [ ] Cloth that moves well — `feature/cloth` (a look study first)
+- [x] Cloth that moves well — `feature/cloth` (2026-12-26)
 
-  **The maintainer chose (2026-12-26): B, simulated.** The figures are drawn smoothly between their 12 poses; the kit is built
-  again with thighs, normals and belts as the cloth needs them (*The figure kit built again*); figures far away get a cheaper
-  form; in blows the cloth moves as it physically would (it flies, it is not held close).
+  The maintainer chose way B of the look study: skirts and cloaks are simulated as sheets of points laid over the mesh when a
+  model loads (`render/cloth.rs`), and every figure is drawn smoothly between its 12 poses a second (`render/moving.rs`); how both work is in
+  `Documentation/architecture.md`, how a creator's own model takes part in the manual's `06-characters.md`. Mended against the study's B: the
+  bulge under the belt, hems riding up in blows, the boot through a running cloak, inward normals (turned round when a skirt loads).
 
-  **The study (2026-12-26).** Today long clothes are loose chains of bones (8 round a
-  skirt, 5 in a cloak) and the legs fit between them; figures play 12 poses a second and turn in one jump; the kit makes no
-  thighs under skirts. Three ways were prototyped on a robe, a dress and a cloak (a grid of points laid over the mesh when
-  it loads, no model file changed; the prototype is the branch `worktree-agent-a32bbddf004ddc05b`, not merged; in its build
-  `RUSTPG_CLOTH=a|b|c` and `RUSTPG_SMOOTH=1`): A baked (legs stay inside, the cloth stops dead with the body), B simulated
-  (as good, and the cloth swings on), C mixed (no better than B, dearer). Cost with 49 long-clothed figures on screen
-  (release, rough): today 0.7 to 1.5 ms a frame for the cloth, B about 6 ms. The study recommends B with the figures drawn
-  smoothly between their poses. Still rough in B: a bulge under the belt at the back, hems riding up in wide blows, the cloak
-  over the shoulder in a two-handed blow, sleeve and boot through a running cloak. Found on the way: 43 of the library's 72
-  skirts have a few normals pointing inward (the dark ticks on robes). To choose: A, B or C; the smooth drawing of every
-  figure; the kit rebuilt for thighs, clean normals and a belt over the skirt; a cheaper form for far figures; cloth held
-  close or flying in wide blows. Sheets, clips and the two documents: `target/kept-pictures/cloth-study/` (on the
-  maintainer's machine, not in git).
-
-  **Goal.** Robes, skirts, cloaks and dresses move believably when their wearer walks, runs, turns, fights, sits, climbs
-  and lies down: the cloth follows the legs and the wind of the movement, hangs when the figure stands, and never shows
-  the feet apart from the body, the legs through the cloth or the cloth through the ground.
-
-  **Design.** After the study. What it has to look at:
-  - **What is there:** how long clothes are made and moved today (the figure kit's long-clothes parts and their bones,
-    what the engine does with them per frame, the robe mend of 0.44.0), and a list with pictures of every way it looks
-    wrong today, by garment and by movement (walking, running, a turn on the spot, a blow, sitting, lying, a jump, a
-    fall, standing in wind).
-  - **Ways to do it,** each shown on the same three figures (a robe, a skirt or dress, a cloak): more and better placed
-    bones with the weights painted again; a simulation in the engine (chains or a sheet of points with stiffness,
-    damping and gravity, held off the legs and the body by simple shapes); the movement baked into the clips by the
-    kit's build; or a mix (baked for the walk, simulated for the rest). For each: how it looks, what it costs per figure
-    and per frame with a full street, and what a creator's own model needs to take part.
-  - **Every garment:** the kit's and the starter library's long clothes, on every build and both sexes, and worn
-    equipment that shows (cloaks over armour).
-  - **Creators:** how a model of their own says which parts are cloth (bones named by a rule, or a field of the
-    definition), with sensible behaviour when it says nothing.
-
-  **Engine.** Named by the study (cloth movement in `render/model/` or the kit's build; approved in direction with this
-  item, the details with the study's choice).
-
-  **Verify.** The study's list of wrong looks gone, garment by garment, in clips taken by autoplay on the example (the
-  village street, a fight, the tavern's seats); frame times with the stress project before and after; the kept pictures
-  blessed only after the maintainer has seen them.
+  **Left for the kit's rebuild:** the sleeve that comes through a running cloak's shoulder piece (that piece is rigid, part of the kit's
+  cloak); thighs under the skirts (a hem that rides up to the knee shows a leg that ends there; the engine hides the stumps, and
+  shows thighs as soon as they are whole, and a sitter's knee comes through the robe for a second); the belt modelled over the skirt.
 
 - [ ] The figure kit built again — `feature/kit-rebuild` (after *Cloth that moves well*)
 

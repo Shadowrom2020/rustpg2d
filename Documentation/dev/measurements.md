@@ -28,15 +28,21 @@ manual's `17-testing.md` explains. A new number replaces the old one of its kind
 
 Of the example's time to the first frame, about 125 ms are the ground materials' pictures, decoded at every start (2026-12-24).
 
-**A release build** on the same card, standing for ten seconds (2026-12-06): the village 1.1 to 1.2 ms a frame, the worst 3.5; the stress map
-3.1 ms, the worst 7.6 to 9.4.
+**A release build** (`measure.sh`, three times three runs, 2026-12-26, on a machine that was busier than on 2026-12-06, when the village took 1.1
+to 1.2 ms standing and the stress map 3.1): the example 1.7 to 2.0 ms standing, 1.8 to 2.0 walking, 2.3 to 4.5 in a fight; the stress map 16.5 to 16.8
+standing (best 10.4), 15.9 to 16.3 walking (best 10.1). The build before the simulated cloth, taken in turns with it: 1.4 to 1.8, 1.4 to 1.9 and 1.9 to
+2.9; 11.4 to 15.7 (best 9.0), 15.2 to 15.7 (best 8.1). The runs of one build differ by as much as the two do.
 
 **A map change** (debug build, the driver's shader cache cold, 2026-12-10): the worst frame of the first second was 10.3 ms into the
 village, 17.2 into the forest and 3.4 into the tavern. The next map was ready 0.31 s after the fade began into the village and 0.36 s into the
 forest, where the fade itself takes 0.25. On 2026-12-15 (release) it was about 0.3 s.
 
 **What a system costs a frame** on the stress map, standing (release, 2026-12-01): patrols 0.43 ms for 400 walkers, the clock 0.13, the occupancy
-grid 0.27; path searches below 0.04 ms. Cloth in the wind took 0.15 ms for some 45 cloaked figures (debug, 2026-12-10).
+grid 0.27; path searches below 0.04 ms.
+
+**Cloth** (release, 2026-12-26): 49 figures in robes, dresses and cloaks on the screen take 1.5 to 1.6 ms a frame for all their cloth, chains
+included (medians of six runs; the chains of bones before it took 0.43 to 0.45). With their drawing that scene's `draw_standing` is 3.1 to 3.3 ms, before
+it 1.7. On the stress map the cloth is 0.31 to 0.32 ms (0.13 to 0.21 before) and `draw_standing` 5.1 to 5.5 (3.1 to 4.6), in the village 0.03 ms, as before.
 
 **The editor** (2026-12-01): its map view of the village draws in 0.4 to 1.9 ms of processor time a frame, and it holds 60 frames a second with
 six maps open, one of them 1024 x 1024. The starter library's 2,681 assets are read with their filters in 96 ms, a library of 6,991 in 144.

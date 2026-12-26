@@ -212,18 +212,18 @@ pub struct ModelDef {
     /// most. Weapons at the hip and a backpack follow it too.
     #[serde(default = "one_f32", skip_serializing_if = "is_one_f32")]
     pub held_scale: f32,
-    /// Cloth that sways (a cloak, a long skirt; later hair, a tail, a banner): the model's bones
-    /// named `Sway…` hang in chains from a bone of the body and are not posed by the clip but swing
-    /// each frame as the figure moves, turns and stops, pulled by gravity and kept out of the body
-    /// by its colliders. These are its numbers. None: such bones stay where they were built.
+    /// Cloth that swings, on a piece worn by figures: a long skirt or a cloak (a sheet of cloth), hair, a beard, a tail (chains of
+    /// bones). The clip doesn't pose it: it moves each frame as the figure walks, turns and stops, pulled by gravity and
+    /// kept out of the body by its colliders. What of the piece is cloth, its model says by bones named `Sway…`, or this says by the
+    /// bone it hangs from. None: everything stays as it was built.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sway: Option<Sway>,
 }
 
-/// How a model's sway chains swing ([`ModelDef::sway`]). The chains are found in the model file by
-/// their bones' names: every bone whose name starts with `Sway` belongs to one; a chain hangs from
-/// the first such bone whose parent is a bone of the body (the fastening, which moves with the
-/// body) down through its children. Chains side by side are joined in the order of their names.
+/// How a piece's cloth swings ([`ModelDef::sway`]). Its cloth is what the bones named `Sway…` move: a chain of them hangs from the first
+/// whose parent is a bone of the body (the fastening, which moves with the body), down through its children; chains side by side are
+/// joined in the order of their names. For a file without such bones it is what lies below the bone [`Sway::hangs_from`]. Skirts and
+/// cloaks move as sheets of points (`render/cloth.rs`), the rest on the chains (`render/sway.rs`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Sway {

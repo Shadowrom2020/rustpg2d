@@ -51,7 +51,7 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 28-home | 17 | Home in Emberbrook: the house bought, named, unlocked and cleared, a chair placed |
 | 29-remedy, 30-bread | 28, 29 | Herbal Remedy (herbs, alchemy, Pip) and Festival Bread (flour, the oven) completed |
 | 31-rumours | 30 | Tavern Rumours: a round, Brom, the mine, the locket |
-| 32-elves, 33-wolves, 34-elves-done | 31 on | Friend of the Elves: the herbalist, a wolf pack, the pelts taken from the wolves and turned in |
+| 32-elves, 33-wolves, 34-elves-done | 31 on | Friend of the Elves: the herbalist, a wolf pack, a pelt taken from a wolf (the second given) and both turned in |
 | 35-shops-more | 34 | every shop 04 left out, bought from and sold to; the rowing boat bought |
 | 36-spider-lair, 37-orc-camp | 17 | the spider lair, the orc camp |
 | 38-level5, 39-reaction | 17, 38 | level 5 for all four; a reaction taken by hand |

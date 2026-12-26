@@ -397,3 +397,29 @@ fn hellish_rebuke_answers_a_spell_too() {
     frames(g, 60);
     assert!(!lines(g, &["Hellish Rebuke"]).is_empty() && saves(g, "DEX") >= 2, "{}", log(g));
 }
+
+#[test]
+fn only_one_strikes_at_a_leaving_that_falls() {
+    if !start("only_one_strikes_at_a_leaving_that_falls") {
+        return;
+    }
+    let tmp = Scratch::new("leaving");
+    let mut game = walkers(&tmp, &[]);
+    let g = &mut game;
+    // Two foes and more stand east of the hero.
+    for _ in 0..4 {
+        if ["Gob", "RatA", "RatB"].iter().filter(|w| at(g, w).0 == 4).count() >= 2 {
+            break;
+        }
+        next_turn(g);
+    }
+    let beside: Vec<_> = ["Gob", "RatA", "RatB"].iter().map(|w| at(g, w)).filter(|t| t.0 == 4 && (t.1 - 6).abs() <= 1).collect();
+    assert!(beside.len() >= 2, "{beside:?}");
+    g.world.hero.hp = Some(1);
+    let before = lines(g, &["opportunity attack"]).len();
+    assert_eq!(g.turn_command("move 1 6"), "ok");
+    frames(g, 60);
+    // The first blow puts it down where it stood: it leaves nobody's reach any more.
+    assert_eq!(lines(g, &["opportunity attack"]).len() - before, 1, "{}", log(g));
+    assert!(log(g).contains("Alex falls unconscious"), "{}", log(g));
+}

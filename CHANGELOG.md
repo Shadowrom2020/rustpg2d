@@ -228,6 +228,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   action with shared uses (priests, couatl, deva, planetar, solar), a rust monster's *Antennae* eat armor and weapons, a sphinx's *Weight of Years*, a
   kraken's *Toxic Ink* and *Storm Bolt*, a djinni's whirlwind that wanders and carries its victims, a bulette that lands where it leaps, a brass dragon's
   *Scorching Sands* that slow and a copper dragon's *Giggling Magic*; the giant owl, the planetar and the priest acolyte have the spells of their blocks.
+- **Only those still left strike at a leaving:** a creature that one opportunity attack put down got the next foe's too, and died twice for a quest's count.
 - **Long effects say hours and minutes:** *Aid*'s badge read `AID 28800`, now `AID 8h`.
 - **No badge reads like an ability:** *Confusion*'s said `CON`, now `CNF`; two of the translations' too (Spanish and Portuguese `DES`, German `GES`).
 - **The fight log says who saved** against a spell that only gives an effect (*Slow*, *Bane*) or only pushes.

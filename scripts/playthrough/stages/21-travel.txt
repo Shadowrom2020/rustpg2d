@@ -3,7 +3,7 @@
 @from 17-leveled
 @save 21-isle
 @timeout 290
-seed 10; wait 1; press f9; wait 4; console money 100000; encounters always; settime 9
+seed 15; wait 1; press f9; wait 4; console money 100000; encounters always; settime 9
 console teleport("village", "signpost_square"); wait 3; press m; wait 2; status; shot {shots}/map.png
 press escape; wait 1; console travel_to("emberbrook_region", "harbour"); wait 6; status; shot {shots}/road-fight.png
 # (Both fights are played by the AI for all four; the same seed gives the same fight.)

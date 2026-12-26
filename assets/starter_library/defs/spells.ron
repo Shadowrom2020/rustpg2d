@@ -240,19 +240,7 @@
             "ranger",
         ],
         parts: [
-            Heal(
-                by_level: [
-                    (2, "5"),
-                    (3, "10"),
-                    (4, "15"),
-                    (5, "20"),
-                    (6, "25"),
-                    (7, "30"),
-                    (8, "35"),
-                    (9, "40"),
-                ],
-            ),
-            TempHp(
+            RaiseMaxHp(
                 by_level: [
                     (2, "5"),
                     (3, "10"),
@@ -516,8 +504,10 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    turn_end: true,
                 ),
             ),
+            Escape,
         ],
         story_only: false,
         visual: (
@@ -561,6 +551,7 @@
                     wall: true,
                     feet: 100,
                     passable: true,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -650,6 +641,12 @@
                     (9, "13d8"),
                 ],
                 damage_type: Some(Necrotic),
+            ),
+            SaveOf(
+                types: [
+                    "plant",
+                ],
+                how: Fails,
             ),
         ],
         story_only: false,
@@ -909,6 +906,9 @@
                 count: 4,
                 per_slot: 1,
             ),
+            NearFirst(
+                feet: 30,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1107,6 +1107,8 @@
                 effect: (
                     obscures: true,
                     repeat: true,
+                    moves: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -1275,11 +1277,13 @@
                 ability: Wis,
                 half: false,
             ),
-            Condition(
-                condition: Incapacitated,
-                on_fail: true,
+            Buff(
+                buff: Confused,
             ),
             Repeat(),
+            AreaGrows(
+                per_slot: 5,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1330,6 +1334,7 @@
                     follows: true,
                     foes_only: true,
                     feet: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -2105,9 +2110,9 @@
             Lasting(
                 effect: (
                     difficult: true,
-                    repeat: true,
                 ),
             ),
+            Escape,
         ],
         story_only: false,
         visual: (
@@ -2730,6 +2735,9 @@
                     obscures: true,
                 ),
             ),
+            AreaGrows(
+                per_slot: 20,
+            ),
         ],
         story_only: false,
         visual: (
@@ -2811,6 +2819,9 @@
             Damage(
                 by_level: [
                     (6, "10d6"),
+                    (7, "11d6"),
+                    (8, "12d6"),
+                    (9, "13d6"),
                 ],
                 damage_type: Some(Cold),
             ),
@@ -2862,6 +2873,7 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -2985,6 +2997,7 @@
                     repeat: true,
                     later: true,
                     foes_only: true,
+                    damage_limit: 60,
                 ),
             ),
         ],
@@ -3584,6 +3597,7 @@
                 hurt: true,
                 shaken: true,
             ),
+            Seen,
         ],
         story_only: false,
         visual: (
@@ -3689,6 +3703,8 @@
                 effect: (
                     obscures: true,
                     repeat: true,
+                    moves: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -3786,6 +3802,7 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -4477,7 +4494,14 @@
             Lasting(
                 effect: (
                     repeat: true,
+                    turn_end: true,
+                    steered: 60,
                 ),
+            ),
+            Again(
+                casting: Action,
+                at_once: true,
+                feet: 60,
             ),
         ],
         story_only: false,
@@ -4558,6 +4582,12 @@
                     (9, "9d10"),
                 ],
                 damage_type: Some(Psychic),
+            ),
+            Buff(
+                buff: Disadvantage(
+                    attacks: true,
+                    checks: true,
+                ),
             ),
             Repeat(
                 damage: true,
@@ -4730,6 +4760,7 @@
                 count: 5,
                 per_slot: 0,
             ),
+            ShortRest,
         ],
         story_only: false,
         visual: (
@@ -4846,6 +4877,7 @@
                     feet: 30,
                     prop: "prismatic_light",
                     passable: true,
+                    opaque: true,
                 ),
             ),
         ],
@@ -5681,6 +5713,12 @@
                 ],
                 damage_type: Some(Thunder),
             ),
+            SaveOf(
+                types: [
+                    "construct",
+                ],
+                how: Disadvantage,
+            ),
         ],
         story_only: false,
         visual: (
@@ -6191,6 +6229,7 @@
                     follows: true,
                     foes_only: true,
                     feet: 15,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -6786,6 +6825,11 @@
             Damage(
                 by_level: [
                     (4, "5d8"),
+                    (5, "6d8"),
+                    (6, "7d8"),
+                    (7, "8d8"),
+                    (8, "9d8"),
+                    (9, "10d8"),
                 ],
                 damage_type: Some(Fire),
             ),
@@ -6795,6 +6839,8 @@
                     wall: true,
                     feet: 60,
                     passable: true,
+                    turn_end: true,
+                    opaque: true,
                 ),
             ),
         ],
@@ -7042,6 +7088,8 @@
                     wall: true,
                     feet: 60,
                     passable: true,
+                    turn_end: true,
+                    opaque: true,
                 ),
             ),
         ],
@@ -7125,6 +7173,7 @@
                     repeat: true,
                 ),
             ),
+            Escape,
         ],
         story_only: false,
         visual: (
@@ -7498,7 +7547,9 @@
                 condition: Restrained,
                 on_fail: true,
             ),
-            Damage(
+            Repeat(
+                damage: true,
+                start: true,
                 by_level: [
                     (1, "1d6"),
                     (2, "2d6"),
@@ -7511,9 +7562,15 @@
                     (9, "9d6"),
                 ],
                 damage_type: Some(Piercing),
+                no_save: true,
             ),
-            Repeat(
-                damage: true,
+            Escape,
+            Ends(
+                shaken: true,
+            ),
+            SaveOf(
+                from_size: Some(Large),
+                how: Advantage,
             ),
         ],
         story_only: false,
@@ -7738,6 +7795,11 @@
                 types: [
                     "humanoid",
                 ],
+            ),
+            Willing,
+            Save(
+                ability: Cha,
+                half: false,
             ),
             Buff(
                 buff: ConditionImmunity(
@@ -8104,6 +8166,7 @@
                     follows: true,
                     foes_only: true,
                     feet: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -8371,6 +8434,7 @@
                     later: true,
                     foes_only: true,
                     feet: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -8568,6 +8632,10 @@
             ),
             Repeat(
                 ability: Some(Wis),
+                damage: true,
+                by_level: [
+                    (9, "5d10"),
+                ],
             ),
             Targets(
                 count: 0,
@@ -8729,7 +8797,7 @@
                     ],
                 ),
             ),
-            TempHp(
+            RaiseMaxHp(
                 by_level: [
                     (6, "2d10"),
                 ],
@@ -8816,9 +8884,13 @@
             Lasting(
                 effect: (
                     difficult: true,
-                    repeat: true,
-                    later: true,
+                    turn_end: true,
+                    steered: 60,
                 ),
+            ),
+            Again(
+                casting: Bonus,
+                at_once: true,
             ),
         ],
         story_only: false,

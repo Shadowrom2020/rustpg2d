@@ -44,6 +44,8 @@ pub(super) struct Resolving {
     pub(super) said: Option<super::turns::Said>,
     /// What the target of the last hit took of it, by type (`land_attack`; for the parts of a spell that hits).
     pub(super) taken: super::turns::Taken,
+    /// The damage the spell resolving dealt in all (a lasting area that ends when it has dealt enough: Guardian of Faith).
+    pub(super) dealt: i32,
     /// Whose doing what happens now is ([`Game::blamed`]): who a death counts for (`factions.rs`).
     pub(super) killer: Option<Who>,
 }
@@ -311,15 +313,15 @@ impl Game {
     }
 
     /// A rest gives slots back: a short rest the pact magic's, a long rest all (the hero's and
-    /// the party's).
-    pub(super) fn rest_slots(&mut self, long: bool) {
+    /// the party's: `whom`, who rest).
+    pub(super) fn rest_slots(&mut self, whom: &[Who], long: bool) {
         // (Only Pact Magic: all its slots after a short rest; with another class's Spellcasting
         // too, those apart.)
         let pact = |g: &Game, who: Who| {
             let c = g.casting_classes(who);
             !c.is_empty() && c.iter().all(|x| x.1.kind == CasterKind::Pact)
         };
-        for who in self.who_rests(long) {
+        for who in whom.iter().copied() {
             let all = long || pact(self, who);
             let Some(s) = self.sheet_mut(who) else { continue };
             if all {
@@ -328,7 +330,7 @@ impl Game {
             s.pact_spent = 0;
         }
         if long {
-            for who in self.who_rests(true) {
+            for who in whom.iter().copied() {
                 self.renew_prepare_swaps(who, true);
             }
         }
@@ -1059,6 +1061,8 @@ impl Game {
                 self.resolving.ability.set(*ability);
             }
         }
+        // (Its area as large as the slot makes it: Fog Cloud.)
+        let d = d.at_slot(slot);
         let mut targets = vec![target];
         targets.extend(self.fellow_targets(who, &d, slot, target));
         self.resolve_spell(who, &d, slot, &targets, None);
@@ -1125,6 +1129,7 @@ impl Game {
                 }
             }
         };
+        let d = d.at_slot(slot);
         let at = self.who_tile(who);
         self.spell_impact(&d, crate::grid::feet_spot(at, self.ts()));
         self.resolve_spell(caster, &d, slot, &[who], Some(at));
@@ -1296,6 +1301,8 @@ impl Game {
             B::OneAction => crate::lang::tr_ui("Only one a turn: action or bonus action").into_owned(),
             B::SaveBonus { bonus, ability } => format!("{bonus:+} {}{}", crate::lang::tr_ui("to saving throws"), ability.map_or(String::new(), |a| format!(" ({})", a.shown()))),
             B::OneAttack => crate::lang::tr_ui("Only one attack a turn").into_owned(),
+            B::MoreMaxHp { hp } => crate::lang::tr_ui("Hit point maximum +{}").replacen("{}", &hp.to_string(), 1),
+            B::Confused => crate::lang::tr_ui("Confused: a d10 says what it does").into_owned(),
             B::SomaticFails { percent } => crate::lang::tr_ui("Spells may fail ({}%)").replacen("{}", &percent.to_string(), 1),
             B::LessMaxHp { hp } => crate::lang::tr_ui("Hit point maximum -{}").replacen("{}", &hp.to_string(), 1),
             B::MaxHpKept => crate::lang::tr_ui("Hit point maximum can't be lowered").into_owned(),
@@ -1389,6 +1396,10 @@ impl Game {
                     }
                 }
                 P::ExtraTurns { dice } => out.push(format!("{} {}", crate::lang::dice(dice), crate::lang::tr_ui("turns in a row"))),
+                P::Repeat { no_save: true, by_level, damage_type, .. } => out.push(match crate::skills::dice_at(by_level, lvl) {
+                    Some(x) => format!("{}: {}{}", crate::lang::tr_ui("Damage each turn"), crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))),
+                    None => crate::lang::tr_ui("Damage each turn").into_owned(),
+                }),
                 P::Repeat { hurt: true, no_turns: true, .. } => out.push(crate::lang::tr_ui("Saves again when hurt").into_owned()),
                 P::Repeat { then, .. } => out.push(match then {
                     Some(c) => format!("{}: {}", crate::lang::tr_ui("Saves again each turn"), crate::lang::tr_ui(c.name())),
@@ -1403,6 +1414,25 @@ impl Game {
                 P::ThenSave { ability, .. } => out.push(format!("{}: {}", crate::lang::tr_ui("Then a save"), ability.shown())),
                 P::LowerMaxHp { .. } => out.push(crate::lang::tr_ui("Lowers the hit point maximum").into_owned()),
                 P::OnSave => out.push(crate::lang::tr_ui("On a successful save").into_owned()),
+                P::RaiseMaxHp { by_level } => {
+                    if let Some(x) = crate::skills::dice_at(by_level, lvl) {
+                        out.push(format!("{}: {}", crate::lang::tr_ui("Raises the hit point maximum"), crate::lang::dice(&self.spell_dice(who, x))));
+                    }
+                }
+                P::ShortRest => out.push(crate::lang::tr_ui("The benefits of a short rest").into_owned()),
+                P::Escape => out.push(crate::lang::tr_ui("A Strength (Athletics) check breaks free").into_owned()),
+                P::SaveOf { types, from_size, how } => {
+                    let mut whom: Vec<String> = types.clone();
+                    whom.extend(from_size.map(|z| format!("{}+", crate::lang::tr_ui(z.name()))));
+                    let how = match how {
+                        crate::skills::SaveHow::Fails => "Always fail the save",
+                        crate::skills::SaveHow::Disadvantage => "Disadvantage on the save",
+                        crate::skills::SaveHow::Advantage => "Advantage on the save",
+                    };
+                    out.push(format!("{}: {}", crate::lang::tr_ui(how), whom.join(", ")));
+                }
+                // (How it is aimed and whom it takes: its description says it.)
+                P::AreaGrows { .. } | P::Willing | P::Seen | P::NearFirst { .. } => {}
                 P::Only { types, not, hp_at_most, hp_over } => {
                     let mut what: Vec<String> = Vec::new();
                     if !types.is_empty() {

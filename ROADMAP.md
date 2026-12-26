@@ -528,7 +528,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   *Left open for picking pockets:* shops' goods.
   *The ninth batch of SRD findings (2026-12-26):* line breaths and other areas by their texts, whom and how many a spell takes, *Slow* whole, areas on
   empty ground; content tests compare every library text with its data (`crates/editor-core/tests/content.rs`: areas, creature types, numbers of
-  targets), and `AREAS_NOT_BUILT` there lists the 23 areas no action does yet (death bursts, auras, the half-dragon's and the cloaker's breath and Moan).
+  targets), and `AREAS_NOT_BUILT` there lists the areas no action does yet (20 since the tenth batch: death bursts, auras).
+  *The tenth batch (2026-12-26):* whom a monster's action takes (enemies, creature types), pushes and the kraken's throw, three missing actions, and twenty
+  spells by their whole texts (*Confusion*'s table, higher maximums, escapes, areas that move, grow and hide); two more content tests compare texts and data.
   *Built on the maintainer's request of 2026-12-25:* a kill by the party lowers the standing with the victim's faction by 1, by 5 with a
   witness (`Game::kill_costs_standing`, `ProjectConfig::kill_standing` and `kill_standing_seen`); *the maintainer on it (2026-12-25):* approved, with a switch per faction
   (`Faction::kills_dont_matter`, on for the example's `wild` and `monsters`), and nothing said at -100, where nothing more is lost.

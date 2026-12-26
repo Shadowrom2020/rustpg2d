@@ -3908,6 +3908,13 @@
                     condition: Some(Frightened),
                     rounds: 1,
                     until: SourceStart,
+                    only_on: [
+                        SeesIt,
+                    ],
+                    not_types: [
+                        "undead",
+                    ],
+                    immune_saved: true,
                 ),
                 (
                     name: "Possession",
@@ -3917,6 +3924,10 @@
                     condition: Some(Incapacitated),
                     rounds: 1,
                     recharge: 6,
+                    only_types: [
+                        "humanoid",
+                    ],
+                    immune_saved: true,
                 ),
             ],
             initiative: Some(1),
@@ -6172,6 +6183,7 @@
                     save: Str,
                     dc: 19,
                     condition: Some(Prone),
+                    push_ft: 60,
                 ),
                 (
                     name: "Thunderclap",
@@ -7260,6 +7272,7 @@
                     damage_type: Some(Cold),
                     half: true,
                     legendary_only: true,
+                    push_ft: 30,
                 ),
             ],
             legendary: [
@@ -7559,6 +7572,7 @@
                     condition: Some(Prone),
                     recharge: 4,
                     max_size: Some(Medium),
+                    push_ft: 20,
                 ),
             ],
             initiative: Some(5),
@@ -8341,6 +8355,7 @@
                     save: Str,
                     dc: 23,
                     condition: Some(Prone),
+                    push_ft: 60,
                 ),
                 (
                     name: "Thunderclap",
@@ -9430,6 +9445,7 @@
                     damage_type: Some(Cold),
                     half: true,
                     legendary_only: true,
+                    push_ft: 30,
                 ),
             ],
             legendary: [
@@ -9796,6 +9812,8 @@
                     dc: 20,
                     condition: Some(Frightened),
                     rounds: 10,
+                    per_day: 1,
+                    foes_only: true,
                 ),
                 (
                     name: "Second Roar",
@@ -9811,6 +9829,8 @@
                     after: (
                         repeat: true,
                     ),
+                    per_day: 1,
+                    foes_only: true,
                 ),
                 (
                     name: "Third Roar",
@@ -9825,6 +9845,8 @@
                     damage_type: Some(Thunder),
                     half: true,
                     condition: Some(Prone),
+                    per_day: 1,
+                    foes_only: true,
                 ),
             ],
             legendary: [
@@ -12536,6 +12558,7 @@
                     save: Str,
                     dc: 12,
                     condition: Some(Prone),
+                    push_ft: 30,
                 ),
             ],
             initiative: Some(2),
@@ -13109,6 +13132,7 @@
                     damage_type: Some(Fire),
                     condition: Some(Restrained),
                     rounds: 1,
+                    pull_ft: 30,
                 ),
             ],
             initiative: Some(5),
@@ -13640,6 +13664,22 @@
                     kind: BonusAction,
                     name: "Phantasms (Recharge after a Short or Long Rest)",
                     text: "The cloaker casts the Mirror Image spell, requiring no spell components and using Wisdom as the spellcasting ability. The spell ends early if the cloaker starts or ends its turn in Bright Light.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Moan",
+                    area: Some((
+                        shape: Sphere,
+                        feet: 60,
+                    )),
+                    around: true,
+                    save: Wis,
+                    dc: 13,
+                    condition: Some(Frightened),
+                    rounds: 1,
+                    bonus: true,
+                    immune_saved: true,
                 ),
             ],
             initiative: Some(5),
@@ -15163,8 +15203,6 @@
                     range_ft: 120,
                     save: Str,
                     dc: 17,
-                    dice: "6d6",
-                    damage_type: Some(Thunder),
                     condition: Some(Restrained),
                     after: (
                         ongoing: Some((
@@ -15174,6 +15212,7 @@
                         repeat: true,
                     ),
                     concentration: true,
+                    at_will: true,
                 ),
             ],
             initiative: Some(2),
@@ -18031,6 +18070,7 @@
                     half: true,
                     condition: Some(Prone),
                     recharge: 6,
+                    effect_size: Some(Large),
                 ),
             ],
             initiative: Some(5),
@@ -20319,6 +20359,7 @@
                     dice: "2d4+4",
                     damage_type: Some(Bludgeoning),
                     condition: Some(Prone),
+                    effect_size: Some(Medium),
                 ),
             ],
             initiative: Some(5),
@@ -21595,6 +21636,7 @@
                     rounds: 1,
                     until: SourceStart,
                     recharge: 5,
+                    foes_only: true,
                 ),
             ],
             legendary: [
@@ -21646,7 +21688,7 @@
             cr: "5",
             xp: 1800,
             resistances: [
-                "damage type chosen for the draconic origin trait below",
+                "fire",
             ],
             attacks: [
                 (
@@ -21655,9 +21697,23 @@
                     dice: "1d4+4",
                     damage_type: Some(Slashing),
                     reach_ft: 10,
+                    extra: [
+                        (
+                            dice: "2d6",
+                            damage_type: Some(Fire),
+                        ),
+                    ],
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             creature_type: "dragon",
             senses: "Blindsight 10 ft., Darkvision 60 ft.; Passive Perception 15",
             features: [
@@ -21685,6 +21741,22 @@
                     kind: BonusAction,
                     name: "Leap",
                     text: "The half-dragon jumps up to 30 feet by spending 10 feet of movement.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Dragon\'s Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Dex,
+                    dc: 14,
+                    dice: "8d6",
+                    damage_type: Some(Fire),
+                    half: true,
+                    recharge: 5,
                 ),
             ],
             initiative: Some(5),
@@ -21773,6 +21845,11 @@
                         repeat_hurt: true,
                     ),
                     concentration: true,
+                    only_types: [
+                        "humanoid",
+                        "giant",
+                    ],
+                    immune_saved: true,
                 ),
             ],
             initiative: Some(1),
@@ -23714,6 +23791,7 @@
                     only_on: [
                         GrappledByIt,
                     ],
+                    fling_ft: 60,
                 ),
                 (
                     name: "Lightning Strike",
@@ -24143,6 +24221,9 @@
                     damage_type: Some(Necrotic),
                     half: true,
                     legendary_only: true,
+                    not_types: [
+                        "undead",
+                    ],
                 ),
             ],
             legendary: [
@@ -25830,6 +25911,7 @@
                     dc: 11,
                     condition: Some(Frightened),
                     rounds: 1,
+                    immune_saved: true,
                 ),
             ],
             initiative: Some(-1),
@@ -26156,6 +26238,29 @@
                     kind: Reaction,
                     name: "Pursuit",
                     text: "Trigger: Another creature the nalfeshnee can see ends its move within 120 feet of the nalfeshnee. Response: The nalfeshnee uses Teleport, but its destination space must be within 10 feet of the triggering creature.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Horror Nimbus",
+                    area: Some((
+                        shape: Sphere,
+                        feet: 15,
+                    )),
+                    around: true,
+                    save: Wis,
+                    dc: 15,
+                    dice: "8d6",
+                    damage_type: Some(Psychic),
+                    condition: Some(Frightened),
+                    rounds: 10,
+                    after: (
+                        hurt_ends: true,
+                        lasts_while: Seen,
+                    ),
+                    recharge: 5,
+                    bonus: true,
+                    immune_saved: true,
                 ),
             ],
             initiative: Some(5),
@@ -27621,6 +27726,7 @@
                     dice: "7d6",
                     damage_type: Some(Radiant),
                     half: true,
+                    foes_only: true,
                 ),
             ],
             initiative: Some(10),
@@ -28370,7 +28476,16 @@
                     dc: 18,
                     dice: "8d6",
                     damage_type: Some(Psychic),
+                    condition: Some(Frightened),
+                    rounds: 1,
+                    until: SourceStart,
+                    after: (
+                        also: [
+                            Incapacitated,
+                        ],
+                    ),
                     recharge: 5,
+                    foes_only: true,
                 ),
             ],
             initiative: Some(8),
@@ -30072,8 +30187,6 @@
                     range_ft: 5,
                     save: Str,
                     dc: 15,
-                    dice: "3d6",
-                    damage_type: Some(Lightning),
                     condition: Some(Grappled),
                     escape_dc: 14,
                     after: (
@@ -30087,6 +30200,7 @@
                         )),
                     ),
                     max_size: Some(Medium),
+                    at_will: true,
                 ),
             ],
             initiative: Some(-1),
@@ -30533,6 +30647,12 @@
                     dc: 21,
                     dice: "4d8+6",
                     damage_type: Some(Piercing),
+                    extra: [
+                        (
+                            dice: "8d8",
+                            damage_type: Some(Radiant),
+                        ),
+                    ],
                 ),
                 (
                     name: "Blinding Gaze",
@@ -34025,8 +34145,6 @@
                     around: true,
                     save: Con,
                     dc: 15,
-                    dice: "1d10",
-                    damage_type: Some(Poison),
                     condition: Some(Poisoned),
                     after: (
                         ongoing: Some((
@@ -34051,6 +34169,9 @@
                     condition: Some(Stunned),
                     rounds: 1,
                     per_day: 1,
+                    not_types: [
+                        "demon",
+                    ],
                 ),
             ],
             initiative: Some(2),
@@ -34403,6 +34524,7 @@
                         on_own_turn: true,
                     ),
                     recharge: 4,
+                    effect_size: Some(Large),
                 ),
             ],
             initiative: Some(2),
@@ -37162,6 +37284,7 @@
                     save: Str,
                     dc: 15,
                     condition: Some(Prone),
+                    push_ft: 40,
                 ),
             ],
             initiative: Some(3),

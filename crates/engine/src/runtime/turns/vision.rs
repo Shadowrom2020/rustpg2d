@@ -144,7 +144,14 @@ impl Game {
             let r = self.sense_of(viewer, s);
             r > 0 && feet <= r
         };
-        if within(Sense::Blindsight) || within(Sense::Truesight) || within(Sense::Tremorsense) {
+        if within(Sense::Blindsight) || within(Sense::Tremorsense) {
+            return Sight::Clear;
+        }
+        // (A wall of fire, of thorns: opaque, truesight doesn't see through it either.)
+        if viewer != target && self.wall_between(viewer, target) {
+            return Sight::Unseen("wall");
+        }
+        if within(Sense::Truesight) {
             return Sight::Clear;
         }
         if conditions::rules(self.who_conditions(viewer)).blinded {

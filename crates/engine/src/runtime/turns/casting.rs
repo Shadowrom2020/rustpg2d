@@ -39,6 +39,12 @@ enum SaveWhen {
     Hurt,
 }
 
+/// Under what a character's record counts that spell `id` can't act on it again before a long rest (Prayer of Healing), among the
+/// uses it has spent: a long rest clears them.
+fn once_a_rest(id: &str) -> String {
+    format!("spell:{id}")
+}
+
 impl Game {
     /// The key effects of `who`'s spells carry (`fireball@player`, `bless@130`).
     pub(in crate::runtime) fn spell_source(&self, who: Who, d: &SpellDef) -> String {
@@ -140,8 +146,11 @@ impl Game {
             } else {
                 // More creatures of the target's side within range, nearest first.
                 let side = c.fighter(target).map(|f| f.side);
-                let mut more: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != target && Some(f.side) == side).map(|f| f.who).filter(|w| self.who_dist(who, *w) <= reach.max(1) && d.allows_type(&self.who_kind(*w))).collect();
-                more.sort_by_key(|w| (self.need_of(d, *w), self.who_dist(who, *w)));
+                // (Or within so many feet of the first, wherever the caster is: Chain Lightning leaps.)
+                let near = d.parts.iter().find_map(|p| if let SpellPart::NearFirst { feet } = p { Some((*feet / 5) as i32) } else { None });
+                let (from, far) = near.map_or((who, reach.max(1)), |n| (target, n));
+                let mut more: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != target && Some(f.side) == side).map(|f| f.who).filter(|w| self.who_dist(from, *w) <= far && d.allows_type(&self.who_kind(*w))).collect();
+                more.sort_by_key(|w| (self.need_of(d, *w), self.who_dist(from, *w)));
                 targets.extend(more.into_iter().take(n.saturating_sub(1)));
             }
         }
@@ -151,7 +160,7 @@ impl Game {
     /// For choosing whom spell `d` takes: 0 for one it does something for, 1 for one with all its hit points when it only heals.
     pub(in crate::runtime) fn need_of(&self, d: &SpellDef, w: Who) -> u8 {
         let (hp, max) = self.who_hp(w);
-        (d.heals() && hp >= max && !d.parts.iter().any(|p| matches!(p, SpellPart::TempHp { .. } | SpellPart::Buff { .. }))) as u8
+        (d.heals() && hp >= max && !d.parts.iter().any(|p| matches!(p, SpellPart::TempHp { .. } | SpellPart::RaiseMaxHp { .. } | SpellPart::ShortRest | SpellPart::Buff { .. }))) as u8
     }
 
     /// Casts spell `id` of the current fighter at slot level `slot` (0 = a cantrip) at `at`:
@@ -182,6 +191,8 @@ impl Game {
             None if d.level == 0 => 0,
             None => slot.max(d.level),
         };
+        // (Its area as large as the slot makes it: Fog Cloud.)
+        d = d.at_slot(slot);
         let casting = match (again, d.again()) {
             (Some(_), Some((c, _, _))) => c,
             _ => d.casting,
@@ -241,7 +252,13 @@ impl Game {
             CastAt::Tile(t) => t,
         };
         let source = self.spell_source(who, &d);
+        // (Moonbeam used again: its area goes there, and acts on whom it comes over.)
+        let steers = again.is_some() && d.steered().is_some();
+        if steers {
+            self.can_steer(&source, aimed)?;
+        }
         let (targets, point) = match (rolls, begins) {
+            _ if steers => (Vec::new(), aimed),
             (true, true) if self.dist_to(who, aimed) > self.spell_reach(who, &d) => return Err("Out of range"),
             (true, true) => (Vec::new(), aimed),
             (true, false) => {
@@ -326,6 +343,7 @@ impl Game {
         if rolls && again.is_some() {
             self.roll_area(&source, point);
         }
+        let targets = if steers { self.steer_area(&source, &d, point) } else { targets };
         if again.is_some() {
             // (Used again: no casting to counter; only the parts that act on targets.)
             self.spell_on(who, &d, slot, &targets, Some(point), true);
@@ -402,6 +420,24 @@ impl Game {
         t == caster || sides.map_or_else(|| self.in_party(caster) && self.in_party(t), |(a, b)| a == b)
     }
 
+    /// How `t` makes the saving throw against spell `d` by its type or size (`SpellPart::SaveOf`); None: as anyone.
+    fn save_how(&self, d: &SpellDef, t: Who) -> Option<crate::skills::SaveHow> {
+        d.parts.iter().find_map(|p| match p {
+            SpellPart::SaveOf { types, from_size, how } => (crate::skills::type_matches(&self.who_kind(t), types) || from_size.is_some_and(|z| self.who_size(t) >= z)).then_some(*how),
+            _ => None,
+        })
+    }
+
+    /// Whether `t` can't see a pattern of light around it (`SpellPart::Seen`): blinded, or in fog or magical darkness.
+    fn blind_to_spell(&self, t: Who) -> bool {
+        conditions::rules(self.who_conditions(t)).blinded || self.who_space(t).iter().all(|p| self.area_obscures(*p).is_some())
+    }
+
+    /// Whether `t` is small enough for what the save action being resolved does besides its damage (`StatAction::effect_size`).
+    fn effect_fits(&self, t: Who) -> bool {
+        self.resolving.action.as_ref().and_then(|a| a.effect_size).is_none_or(|z| self.who_size(t) <= z)
+    }
+
     fn spell_parts_on(&mut self, caster: Who, d: &SpellDef, slot: u32, targets: &[Who], point: Option<TilePos>, again: bool) {
         let lvl = self.scale_level(caster, d, slot);
         let dice_of = |g: &Game, by: &[(u32, String)]| crate::skills::dice_at(by, lvl).map(|x| g.spell_dice(caster, x));
@@ -433,7 +469,14 @@ impl Game {
             })
             .collect();
         let weapon = d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack));
-        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start, kept, hurt, no_turns } = p { Some((*ability, *then, *damage, *of, *start, *kept, *hurt, *no_turns)) } else { None });
+        let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start, kept, hurt, no_turns, .. } = p { Some((*ability, *then, *damage, *of, *start, *kept, *hurt, *no_turns)) } else { None });
+        // (Weird: other dice than the first; Ensnaring Strike: the damage alone, no save.)
+        let (repeat_dice, no_save) = d.parts.iter().find_map(|p| if let SpellPart::Repeat { by_level, damage_type, no_save, .. } = p { Some(((!by_level.is_empty()).then(|| (by_level.clone(), *damage_type)), *no_save)) } else { None }).unwrap_or((None, false));
+        // (Entangle, Web: what it holds with can be broken against the spell's DC.)
+        let escape = if d.parts.contains(&SpellPart::Escape) { dc } else { 0 };
+        // (Prayer of Healing: whom it gives a short rest.)
+        let mut rested: Vec<Who> = Vec::new();
+        self.resolving.dealt = 0;
         let drain = d.parts.iter().any(|p| matches!(p, SpellPart::Drain));
         // (Sleep: a creature that doesn't sleep succeeds on every save against it.)
         let sleep = repeat.is_some_and(|r| r.1 == Some(Condition::Unconscious));
@@ -480,6 +523,18 @@ impl Game {
                 continue;
             }
             self.time_stop_broken(caster, t);
+            // (Hypnotic Pattern: nothing to one who can't see it.)
+            if d.parts.contains(&SpellPart::Seen) && self.blind_to_spell(t) {
+                let line = format!("{}: {}", self.who_name(t), crate::lang::tr_ui("can't see it"));
+                self.fight_log(line);
+                continue;
+            }
+            // (Prayer of Healing: once until its next long rest.)
+            if d.parts.contains(&SpellPart::ShortRest) && self.sheet(t).is_some_and(|s| s.spent.contains_key(&once_a_rest(&d.id))) {
+                let line = format!("{}: {}", self.who_name(t), crate::lang::tr_ui("no effect before a long rest"));
+                if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+                continue;
+            }
             if spared.contains(&t) {
                 let tname = self.who_name(t);
                 self.fight_log(format!("{tname}: {}", crate::lang::tr_ui("Sculpt Spells")));
@@ -522,7 +577,8 @@ impl Game {
             }
             taken.append(&mut self.resolving.taken);
             // (A creature may choose to fail a save, SRD 5.2.1: a willing one makes none against a new shape.)
-            let willing = d.parts.iter().any(|p| matches!(p, SpellPart::Shape { .. })) && self.willing(caster, t);
+            // (Calm Emotions: one of the caster's side lets it happen.)
+            let willing = d.parts.iter().any(|p| matches!(p, SpellPart::Shape { .. } | SpellPart::Willing)) && self.willing(caster, t);
             let mut saved = false;
             let mut save_text = String::new();
             let mut missed_by = 0;
@@ -544,9 +600,18 @@ impl Game {
                     // (Flesh to Stone: Constructs automatically succeed.)
                     saved = true;
                     save_text = format!("{} {}", ability.shown(), crate::lang::tr_ui("saved"));
+                } else if self.save_how(d, t) == Some(crate::skills::SaveHow::Fails) {
+                    // (Blight: a Plant creature automatically fails the save.)
+                    save_text = format!("{} {}", ability.shown(), crate::lang::tr_ui("failed"));
                 } else {
                     // (Charm Person: "with Advantage if you or your allies are fighting it".)
                     let extra = if fought && self.fight.is_some() && !self.willing(caster, t) { crate::srd::Mode::Advantage } else { crate::srd::Mode::Normal };
+                    // (A construct against Shatter, a Large creature against Ensnaring Strike.)
+                    let extra = extra.combine(match self.save_how(d, t) {
+                        Some(crate::skills::SaveHow::Advantage) => crate::srd::Mode::Advantage,
+                        Some(crate::skills::SaveHow::Disadvantage) => crate::srd::Mode::Disadvantage,
+                        _ => crate::srd::Mode::Normal,
+                    });
                     let rec = self.who_check_with(t, ability.id(), dc - cover.ac_bonus(), true, extra);
                     saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
                     missed_by = rec.as_ref().map_or(0, |r| (dc - cover.ac_bonus()) as i64 - r.total);
@@ -670,6 +735,16 @@ impl Game {
                         let n = dice_of(self, by_level).map_or(0, |x| roll(&x));
                         self.give_temp_hp(t, n);
                     }
+                    SpellPart::RaiseMaxHp { by_level } => {
+                        let n = dice_of(self, by_level).map_or(0, |x| roll(&x));
+                        self.raise_max_hp(t, n, if d.duration_rounds == 0 { 0.0 } else { secs }, &source);
+                    }
+                    SpellPart::ShortRest => {
+                        if let Some(s) = self.sheet_mut(t) {
+                            s.spent.insert(once_a_rest(&d.id), 1);
+                            rested.push(t);
+                        }
+                    }
                     SpellPart::Condition { condition, on_fail, rounds, until } => {
                         if *on_fail && !landed {
                             if !save_text.is_empty() && damage.is_none() {
@@ -690,7 +765,7 @@ impl Game {
                         }
                         if let Some(l) = self.who_conditions_mut(t) {
                             conditions::apply_counted(l, &ConditionSpec::new(*condition, secs), &source, &turns_of);
-                            conditions::set_origin(l, *condition, &tag, 0);
+                            conditions::set_origin(l, *condition, &tag, escape);
                         }
                         let saved_text = if save_text.is_empty() || damage.is_some() { String::new() } else { format!("{save_text}, ") };
                         self.fight_log(format!("{tname}: {saved_text}{}", crate::lang::tr_ui(condition.name())));
@@ -736,7 +811,16 @@ impl Game {
                     }
                     SpellPart::Buff { buff, on_caster, until, rounds } => {
                         // (One on the caster alone lands once, after the targets.)
-                        if *on_caster || (tested && !landed) {
+                        if *on_caster {
+                            continue;
+                        }
+                        // (Whether it saved, for a spell that gives only this: Slow. Said once a target.)
+                        if !save_text.is_empty() && damage.is_none() {
+                            let what = if landed { format!(", {}", crate::lang::tr(&d.name)) } else { String::new() };
+                            self.fight_log(format!("{tname}: {save_text}{what}"));
+                            save_text.clear();
+                        }
+                        if tested && !landed {
                             continue;
                         }
                         // (Enhance Ability: the target's best score when none is set; Sanctuary's DC
@@ -787,7 +871,11 @@ impl Game {
                     }
                     // (Forced movement: Thunderwave's push, Telekinesis.)
                     SpellPart::Push { feet, toward } => {
-                        if tested && !landed {
+                        if !save_text.is_empty() && damage.is_none() {
+                            self.fight_log(format!("{tname}: {save_text}"));
+                            save_text.clear();
+                        }
+                        if (tested && !landed) || !self.effect_fits(t) {
                             continue;
                         }
                         // (Over a chasm's edge: the save against the spell's DC.)
@@ -819,6 +907,7 @@ impl Game {
                     _ => {}
                 }
             }
+            self.resolving.dealt += taken.iter().map(|x| x.0).sum::<i32>();
             // (Hold Person: the save again at the end of each of its turns; Searing Smite's burning at the start.)
             let alive = !self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.out);
             // (Sleep, Hypnotic Pattern: over when it is hurt, or an ally shakes it out of it.)
@@ -830,10 +919,14 @@ impl Game {
             if let Some(types) = self.resolving.action.as_ref().map(|a| a.drains.clone()).filter(|t| !t.is_empty()) {
                 self.regains_taken(caster, &types, &taken);
             }
+            // (Whoever saved is immune to it: a ghost's Horrific Visage.)
+            if let Some(a) = self.resolving.action.clone().filter(|_| saved && save.is_some()) {
+                self.saved_against(caster, &a, t);
+            }
             // (A stat block's save action: its condition and what comes with it.)
             if let Some(a) = self.resolving.action.clone().filter(|a| alive && (a.condition.is_some() || a.after.buff.is_some() || !a.after.buffs.is_empty())) {
                 let text = if save_text.is_empty() || damage.is_some() { String::new() } else { save_text.clone() };
-                let laid = hit && self.lay_effect(caster, t, &super::features::Laid { condition: a.condition, rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
+                let laid = hit && self.effect_fits(t) && self.lay_effect(caster, t, &super::features::Laid { condition: a.condition, rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
                 if laid {
                     self.fight_log(format!("{tname}: {text}{}{}", if text.is_empty() { "" } else { ", " }, a.condition.map_or_else(|| crate::lang::tr(&a.name), |c| crate::lang::tr_ui(c.name()).into_owned())));
                 } else if !text.is_empty() {
@@ -842,11 +935,12 @@ impl Game {
             }
             if let (Some((ability, then, dmg, of, start, kept, hurt, no_turns)), true, true) = (repeat, repeats, alive) {
                 if let Some(ability) = ability.or(save.map(|s| s.0)) {
-                    let (dice, damage_type) = match (dmg, &damage) {
-                        (true, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
+                    let (dice, damage_type) = match (dmg, &repeat_dice, &damage) {
+                        (true, Some((by, ty)), first) => (dice_of(self, by).unwrap_or_default(), ty.or(first.as_ref().and_then(|x| x.1))),
+                        (true, None, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
                         _ => (String::new(), None),
                     };
-                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, kept, hurt, no_turns, ..Default::default() };
+                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, kept, hurt, no_turns, no_save, ..Default::default() };
                     let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
                     if let Some(l) = self.who_conditions_mut(t) {
                         let mut held = false;
@@ -867,6 +961,9 @@ impl Game {
         }
         if again {
             return;
+        }
+        if !rested.is_empty() {
+            self.short_rest_by_spell(rested);
         }
         // Parts that act once, not per target.
         for part in &d.parts {
@@ -1138,6 +1235,14 @@ impl Game {
                     continue;
                 }
             }
+            // (Ensnaring Strike: it hurts, and only breaking free ends it.)
+            if r.no_save {
+                if !start && !r.dice.is_empty() {
+                    let n = crate::srd::Expr::parse(&r.dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0)).unwrap_or(0) as i32;
+                    self.damage_said(format!("{name}: {spell} "), who, n, r.damage_type, by);
+                }
+                continue;
+            }
             // (No magic: only what can't become it is safe from a dragon's Sleep Breath.)
             let ok = if r.then.is_some_and(|c| self.immune_to_condition(who, c)) || (!plain && r.then == Some(Condition::Unconscious) && self.sleepless(who)) {
                 true
@@ -1384,7 +1489,7 @@ impl Game {
     /// The line above the action bar while a spell is aimed: its name, slot, area, save or
     /// attack, and how many it hits under the cursor.
     pub(super) fn spell_aim_line(&self, id: &str, slot: u32) -> String {
-        let Some(d) = self.project.db.spell(id) else { return id.to_string() };
+        let Some(d) = self.project.db.spell(id).map(|d| d.clone().at_slot(slot)) else { return id.to_string() };
         let Some(c) = &self.fight else { return String::new() };
         let me = c.current().who;
         let mut s = crate::lang::tr(&d.name);
@@ -1409,13 +1514,13 @@ impl Game {
     pub(super) fn aimed_area(&self) -> Vec<TilePos> {
         let Some(c) = &self.fight else { return Vec::new() };
         let me = c.current().who;
-        let id = match &c.aim {
-            super::Aim::Cast(id, _) => id,
+        let (id, slot) = match &c.aim {
+            super::Aim::Cast(id, slot) => (id, *slot),
             // (A Breath Weapon's cone or line.)
             super::Aim::Feature(id) => return self.breath_tiles(me, id, c.cursor),
             _ => return Vec::new(),
         };
-        let Some(d) = self.project.db.spell(id) else { return Vec::new() };
+        let Some(d) = &self.project.db.spell(id).map(|d| d.clone().at_slot(slot)) else { return Vec::new() };
         let lasting = d.parts.iter().find_map(|p| if let SpellPart::Lasting { effect } = p { Some(effect) } else { None });
         match (d.area, lasting) {
             (Some(_), _) => self.area_tiles(me, d, c.cursor),
@@ -1764,25 +1869,73 @@ impl Game {
             moved += 1;
         }
         if last != start {
-            let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(last, n), n) } else { feet_spot(last, self.ts()) };
-            match self.who_index(who) {
-                None => {
-                    self.player_mut().pos = p;
-                    self.player_mut().move_target = None;
-                    self.player_mut().moving = false;
-                }
-                Some(i) => {
-                    let e = &mut self.loaded.entities[i];
-                    e.body.pos = p;
-                    e.body.move_target = None;
-                    self.occupy(i);
-                }
-            }
+            self.put_space(who, last, n);
         }
         if let Some(at) = chasm {
             self.pushed_to_chasm(who, last, at, edge);
         }
         moved
+    }
+
+    /// Puts `who`, `n` tiles wide, on tile `t`, wherever it was going (pushed, thrown).
+    pub(super) fn put_space(&mut self, who: Who, t: TilePos, n: i32) {
+        let p = if n > 1 { self.space_feet(crate::srd::combat::space_anchor(t, n), n) } else { feet_spot(t, self.ts()) };
+        match self.who_index(who) {
+            None => {
+                self.player_mut().pos = p;
+                self.player_mut().move_target = None;
+                self.player_mut().moving = false;
+            }
+            Some(i) => {
+                let e = &mut self.loaded.entities[i];
+                e.body.pos = p;
+                e.body.move_target = None;
+                self.occupy(i);
+            }
+        }
+    }
+
+    /// `who`'s turn starts confused (`Buff::Confused`: Confusion): no bonus action, and the d10 says what it does (SRD 5.2.1): 1 it
+    /// uses all its movement in a random direction and takes no action, 2 to 6 it neither moves nor acts, 7 or 8 it stays and
+    /// makes one melee attack against a random creature within reach (nobody there: no action), 9 or 10 it chooses.
+    pub(super) fn confused_turn(&mut self, who: Who) {
+        if !conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Confused)) {
+            return;
+        }
+        let roll = crate::srd::dice::die(10);
+        let name = self.who_name(who);
+        let does = match roll {
+            1 => "confused, wanders off",
+            2..=6 => "confused, does nothing",
+            7 | 8 => "confused, strikes at random",
+            _ => "confused, but knows what it does",
+        };
+        self.fight_log(format!("{name}: {} ({roll})", crate::lang::tr_ui(does)));
+        let Some(c) = self.fight.as_mut() else { return };
+        c.turn.bonus = true;
+        if roll >= 9 {
+            return;
+        }
+        let speed = c.turn.speed;
+        (c.turn.moved, c.turn.ai_walked, c.turn.action, c.turn.attacks_left) = (speed, true, true, 0);
+        c.turn.multi.clear();
+        if roll == 1 {
+            // (1 north, 2 east, 3 south, 4 west. It walks: never over an edge.)
+            let (dx, dy) = [(0, -1), (1, 0), (0, 1), (-1, 0)][crate::srd::dice::die(4) as usize - 1];
+            let here = self.who_tile(who);
+            let n = self.force_move(who, (here.0 - dx, here.1 - dy), (speed / 5) as i32, false, crate::runtime::chasms::Edge::Stops);
+            if n > 0 {
+                self.fight_log(format!("{name}: {} {}", crate::lang::tr_ui("moves"), crate::lang::feet((n * 5) as f32)));
+            }
+        } else if roll >= 7 {
+            let specs: Vec<AttackSpec> = self.attack_specs(who).into_iter().filter(|s| !s.ranged).collect();
+            let Some(c) = &self.fight else { return };
+            let near: Vec<(Who, AttackSpec)> = c.order.iter().filter(|f| f.who != who && !f.out).filter_map(|f| specs.iter().find(|s| self.can_attack(who, f.who, s).is_ok()).map(|s| (f.who, s.clone()))).collect();
+            if !near.is_empty() {
+                let (t, spec) = &near[crate::srd::dice::die(near.len() as u32) as usize - 1];
+                self.make_attack(who, *t, spec);
+            }
+        }
     }
 
     /// `who`'s turn starts under a compulsion (`Buff::Compelled`: Compulsion, Eyebite's panic, Irresistible

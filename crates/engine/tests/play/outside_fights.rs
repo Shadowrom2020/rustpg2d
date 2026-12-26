@@ -36,7 +36,7 @@ fn combat(game: &Game) -> String {
 /// the hero, where the Right key walks in the isometric view: 6 damage,
 /// never noticed) with `trap`, a giant rat named `Rat` at `rat` (hit points 4, armour class 1). The hero a fighter of
 /// level 1 with `hp` of 12 hit points (Strength and Dexterity 20).
-fn room(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, hp: i32) -> Game {
+pub(crate) fn room(tmp: &Scratch, trap: bool, rat: Option<(i32, i32)>, hp: i32) -> Game {
     room_with(tmp, trap, rat, 4, hp)
 }
 

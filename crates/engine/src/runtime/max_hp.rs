@@ -58,6 +58,30 @@ impl Game {
         }
     }
 
+    /// A spell of `source` raises `who`'s hit point maximum by `n` for `secs` seconds (0 = until it is ended), and its hit points by
+    /// as much as the maximum rose: nothing more under the same spell already (Aid, Heroes' Feast).
+    pub(super) fn raise_max_hp(&mut self, who: Who, n: i32, secs: f32, source: &str) {
+        let before = self.who_hp(who).1;
+        let Some(l) = self.who_conditions_mut(who).filter(|_| n > 0) else { return };
+        conditions::apply_buff(l, Buff::MoreMaxHp { hp: n }, secs, source);
+        self.count_max_hp_lost(who);
+        let (hp, max) = self.who_hp(who);
+        let more = max - before;
+        if self.fight.is_some() {
+            let line = crate::lang::tr_ui("{}: +{} hit point maximum").replacen("{}", &self.who_name(who), 1).replacen("{}", &more.max(0).to_string(), 1);
+            self.fight_log(line);
+        }
+        if more <= 0 {
+            return;
+        }
+        // (One at 0 hit points is up again. It doesn't regain them: what keeps healing away doesn't keep these.)
+        if hp <= 0 {
+            self.combat_heal(who, more);
+        } else {
+            self.set_hp(who, (hp + more).min(max));
+        }
+    }
+
     /// Says that `what` took `n` off `who`'s hit point maximum: in a fight's log, else a message when it is one of the party.
     pub(super) fn says_weakened(&mut self, who: Who, what: &str, n: i32) {
         let named = |g: &Self| crate::lang::tr_ui("{} weakens {}: -{} hit point maximum.").replacen("{}", what, 1).replacen("{}", &g.who_name(who), 1).replacen("{}", &n.to_string(), 1);
@@ -113,7 +137,7 @@ impl Game {
     /// Magic gives `who` back all that was taken off its hit point maximum, a contagion's part too (Greater Restoration).
     pub(super) fn give_back_max_hp(&mut self, who: Who) {
         let sick: i32 = self.diseases_of(who).iter().map(|d| d.hp_lost).sum();
-        let n = self.disease_hp_lost(who);
+        let n = self.disease_hp_lost(who) + conditions::max_hp_more(self.who_conditions(who));
         if n <= 0 {
             return;
         }

@@ -1514,20 +1514,17 @@ const AREAS_NOT_BUILT: &[&str] = &[
     "azer-sentinel Fire Aura",
     "balor Death Throes",
     "balor Fire Aura",
-    "cloaker Moan",
     "darkmantle Darkness Aura",
     "dust-mephit Death Burst",
     "fire-elemental Fire Aura",
     "ghast Stench",
     "gibbering-mouther Aberrant Ground",
-    "half-dragon Dragon's Breath",
     "hezrou Stench",
     "hobgoblin-captain Aura of Authority",
     "ice-mephit Death Burst",
     "kraken Toxic Ink",
     "magma-mephit Death Burst",
     "magmin Death Burst",
-    "nalfeshnee Horror Nimbus",
     "remorhaz Heat Aura",
     "rust-monster Destroy Metal",
     "salamander Fire Aura",
@@ -1572,6 +1569,113 @@ fn an_action_covers_the_area_its_text_names() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(missing, AREAS_NOT_BUILT);
     assert_eq!(lines, 24, "the lines");
+}
+
+/// The number right before `mark` in `text` ("pushed up to 30 feet": 30 before " feet").
+fn number_after(text: &str, mark: &str) -> Option<u32> {
+    text.split(mark).nth(1)?.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
+}
+
+/// The kinds of creatures an action's text takes or leaves out: "one Humanoid", "each Humanoid and Giant", "each creature that isn't
+/// an Undead", "(demons succeed automatically)", as (only these, none of these).
+fn types_named(text: &str) -> (Vec<String>, Vec<String>) {
+    let types = ["Aberration", "Beast", "Celestial", "Construct", "Dragon", "Elemental", "Fey", "Fiend", "Giant", "Humanoid", "Monstrosity", "Ooze", "Plant", "Undead"];
+    let whom = text.split("Failure:").next().unwrap();
+    let after = |marks: &[&str]| -> Vec<String> { types.iter().filter(|t| marks.iter().any(|m| whom.contains(&format!("{m}{t}")))).map(|t| t.to_lowercase()).collect() };
+    let mut only = after(&["one ", "each "]);
+    // ("each Humanoid and Giant": the second of the two.)
+    if !only.is_empty() {
+        only.extend(after(&[" and ", " or "]));
+    }
+    let mut none = after(&["isn't a ", "isn't an "]);
+    if whom.contains("demons succeed automatically") {
+        none.push("demon".into());
+    }
+    (only, none)
+}
+
+/// What the text of every monster's save action says of whom it takes and what it does to them is in its data, and nothing else is:
+/// "each enemy" (never its allies), the kinds of creatures, "pushed up to 30 feet", "If the target is a Large or smaller creature, it
+/// has", the dice of the first failure, and "The target is immune to this ... for 24 hours". The built-in templates too.
+#[test]
+fn an_action_takes_whom_its_text_names() {
+    use rustpg_engine::srd::statblock::npc_templates;
+    use rustpg_engine::srd::Size;
+    let b = starter();
+    let (mut wrong, mut found) = (Vec::new(), [0; 6]);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        for f in &s.features {
+            let Some(a) = s.actions.iter().find(|a| a.name == f.name.split(" (").next().unwrap()) else { continue };
+            // (One with an attack of its own is no save action.)
+            if !f.text.contains("Saving Throw: DC") || f.text.contains("Attack Roll:") {
+                continue;
+            }
+            let failed = f.text.split("Failure:").nth(1).unwrap_or_default().split("Success").next().unwrap();
+            let size = [("Medium", Size::Medium), ("Large", Size::Large), ("Huge", Size::Huge)].iter().find(|x| failed.contains(&format!("If the target is a {} or smaller creature, it has", x.0))).map(|x| x.1);
+            // Its damage stands right after "Failure:" ("7 (2d6) Fire damage plus 3 (1d6) Cold damage"), or after an "otherwise" (a solar's bow);
+            // what comes later in the text ("takes 9 (2d8) ... at the start of each of its turns") is no part of it.
+            let first = failed.split("therwise").last().unwrap().trim_start_matches([',', ' ']).trim_start_matches("the target ").trim_start_matches("takes ");
+            let first = if first.starts_with(|c: char| c.is_ascii_digit()) { first.split(" damage, ").next().unwrap().split(". ").next().unwrap() } else { "" };
+            let mut dice: Vec<String> = first.split('(').skip(1).map(|x| x.split(')').next().unwrap().replace(' ', "")).filter(|x| x.starts_with(|c: char| c.is_ascii_digit())).collect();
+            // (A summoned spirit's: the dice alone, "2d6 damage".)
+            if dice.is_empty() && !first.is_empty() {
+                dice.push(first.split(' ').next().unwrap().into());
+            }
+            let has: Vec<String> = Some(a.dice.clone()).filter(|d| !d.is_empty()).into_iter().chain(a.extra.iter().map(|x| x.dice.clone())).collect();
+            let types = types_named(&f.text);
+            for (i, said) in [f.text.contains("each enemy"), types != Default::default(), failed.contains("pushed up to"), size.is_some(), !dice.is_empty(), f.text.contains("The target is immune to this")].iter().enumerate() {
+                found[i] += *said as u32;
+            }
+            let of = [
+                (f.text.contains("each enemy") != a.foes_only, "each enemy"),
+                (types != (a.only_types.clone(), a.not_types.clone()), "the kinds of creatures"),
+                (number_after(failed, "pushed up to ").unwrap_or(0) != a.push_ft, "the push"),
+                (size != a.effect_size, "the size its condition takes"),
+                (dice != has, "the damage of a failure"),
+                (f.text.contains("The target is immune to this") != a.immune_saved, "immune after a save"),
+            ];
+            wrong.extend(of.iter().filter(|x| x.0).map(|x| format!("{id} {}: {}", a.name, x.1)));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(found, [6, 5, 7, 4, 115, 6], "each enemy, kinds, pushes, sizes, damage, immune");
+}
+
+/// What a spell's text says of its save, its area and its slots is in its parts, and no other spell has it: a kind of creature that fails
+/// or makes the save with (Dis)Advantage, the Strength (Athletics) check that breaks free, "ends its turn" in what stays, an opaque
+/// wall, a radius and a damage that grow with the slot, a higher Hit Point maximum.
+#[test]
+fn a_spells_save_and_slots_are_as_its_text_says() {
+    use rustpg_engine::skills::SpellPart::*;
+    let b = starter();
+    let has = |f: &dyn Fn(&rustpg_engine::skills::SpellPart) -> bool| -> Vec<&str> { b.db.spells.iter().filter(|d| d.parts.iter().any(f)).map(|d| d.id.as_str()).collect() };
+    let says = |marks: &[&str], not: &[&str]| -> Vec<&str> { b.db.spells.iter().filter(|d| marks.iter().any(|m| d.description.contains(m)) && !not.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect() };
+    assert_eq!(has(&|p| matches!(p, SaveOf { .. })), says(&["creature automatically fails the save", "Construct has Disadvantage on the save", "larger creature has Advantage on this save"], &[]));
+    // (Freezing Sphere's frozen water, Tsunami's swimmers and Earthquake's rubble are not played.)
+    assert_eq!(has(&|p| matches!(p, Escape)), says(&["Strength (Athletics) check"], &["freezing-sphere", "tsunami", "earthquake"]));
+    // ("ends it turn there" is the SRD's own slip in Black Tentacles.)
+    assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.turn_end)), says(&["ends its turn there", "ends it turn there", "ends its turn in the", "ends its turn within 5 feet of the sphere"], &[]));
+    assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.opaque)), says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]));
+    assert_eq!(has(&|p| matches!(p, AreaGrows { .. })), says(&["radius increases by"], &[]));
+    assert_eq!(has(&|p| matches!(p, RaiseMaxHp { .. })), says(&["Hit Point maximum and current Hit Points increase", "Hit Point maximum also increases"], &[]));
+    let (mut wrong, mut grown) = (Vec::new(), 0);
+    for d in &b.db.spells {
+        // "The damage increases by 1d8 for each spell slot level above 4."
+        let Some(rest) = d.description.split("The damage increases by ").nth(1) else { continue };
+        let Some((n, sides)) = rest.split_whitespace().next().and_then(|x| x.split_once('d')) else { continue };
+        let Some(from) = number_after(rest, "for each spell slot level above ") else { continue };
+        let n: u32 = n.parse().unwrap();
+        let dice = |at: u32, l: &[(u32, String)]| rustpg_engine::skills::dice_at(l, at).and_then(|x| Some((x.split('d').next()?.parse::<u32>().ok()?, x.split('d').nth(1)?.split(|c: char| !c.is_ascii_digit()).next()?.to_string())));
+        let grows = |l: &[(u32, String)]| (from..9).all(|k| matches!((dice(k, l), dice(k + 1, l)), (Some(a), Some(b)) if b.0 == a.0 + n && b.1 == sides));
+        grown += 1;
+        if !d.parts.iter().any(|p| matches!(p, Damage { by_level, .. } | Repeat { by_level, .. } if grows(by_level))) {
+            wrong.push(d.id.as_str());
+        }
+    }
+    // (Its dice are a buff on the caster's attacks, which no slot changes yet: reported to the maintainer.)
+    assert_eq!(wrong, ["conjure-minor-elementals"], "their damage doesn't grow");
+    assert_eq!(grown, 36);
 }
 
 /// Spells whose text names an area that isn't what they strike or keep: what is played otherwise,
@@ -1835,6 +1939,9 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
             if asks.contains("that isn't currently affected by this") {
                 want.push(TargetState::Unaffected);
             }
+            if asks.contains("each creature in a 60-foot Cone that can see the ") {
+                want.push(TargetState::SeesIt);
+            }
             let action = s.actions.iter().find(|a| a.name == name);
             let has: Vec<TargetState> = action.map(|a| a.only_on.iter().copied().filter(|x| *x != TargetState::GrappledByIt).collect()).unwrap_or_default();
             let who = format!("{} {name}", c.id);
@@ -1842,7 +1949,7 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
             // (`the Necrotic damage taken, and the vampire regains Hit Points equal to that amount`.)
             let back = t.contains("regains Hit Points equal to that amount").then(|| t.split("equal to the ").nth(1).and_then(|x| x.split(' ').next()).and_then(DamageType::parse).unwrap());
             assert_eq!(action.map(|a| a.drains.clone()).unwrap_or_default(), back.into_iter().collect::<Vec<_>>(), "{who}: {t}");
-            if want.iter().any(|x| *x != TargetState::Unaffected) {
+            if want.iter().any(|x| !matches!(x, TargetState::Unaffected | TargetState::SeesIt)) {
                 found.push(who);
             }
         }

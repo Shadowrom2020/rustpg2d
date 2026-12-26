@@ -60,6 +60,8 @@ pub enum LastsWhile {
     Alive,
     /// Until the one who did it is defeated or incapacitated.
     Able,
+    /// Until its bearer ends a turn with the one who did it out of its line of sight (a nalfeshnee's Horror Nimbus), or that one is defeated.
+    Seen,
 }
 
 impl LastsWhile {
@@ -489,6 +491,9 @@ pub struct RepeatSave {
     pub max_hp_dice: String,
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub max_hp_lost: i32,
+    /// No save at all, only the damage each time (Ensnaring Strike's vines, until they are broken).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_save: bool,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -698,6 +703,13 @@ pub enum Buff {
     OneAttack,
     /// So many of a hundred of its spells with a Somatic component come to nothing: the action and the slot are gone (Slow: 25).
     SomaticFails { percent: u32 },
+    /// Its hit point maximum is `hp` higher (Aid, Heroes' Feast): set by the spell. The same spell from two casters counts once,
+    /// the higher one.
+    MoreMaxHp { hp: i32 },
+    /// Confused (Confusion): no bonus actions and no reactions, and a d10 at the start of each of its turns says what it does:
+    /// 1 it walks off in a random direction, 2 to 6 nothing, 7 or 8 one melee attack against a random creature in reach, 9 or
+    /// 10 what it likes.
+    Confused,
 }
 
 /// What a curse does to whoever bears it, besides what events and scripts make of it (a mummy's Rotting Fist).
@@ -870,6 +882,8 @@ impl Buff {
             Buff::SaveBonus { bonus, .. } => f(if *bonus < 0 { "-SAV" } else { "SAV" }),
             Buff::OneAttack => f("ONE"),
             Buff::SomaticFails { .. } => f("-SP"),
+            Buff::MoreMaxHp { hp } => format!("{}+{hp}", f("MAX")),
+            Buff::Confused => f("CNF"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -1145,10 +1159,23 @@ pub fn origin_of(list: &[ActiveCondition], c: Condition) -> &str {
 }
 
 /// What was taken off the hit point maximum of who has `list`: by the conditions on it (an otyugh's bite), by hits and spells
-/// ([`lower_max_hp`]).
+/// ([`lower_max_hp`]); less what a spell adds to it ([`max_hp_more`]: below 0 when that is more).
 pub fn max_hp_lost(list: &[ActiveCondition]) -> i32 {
     let bites: i32 = list.iter().filter_map(|a| a.repeat.as_ref()).map(|r| r.max_hp_lost).sum();
-    bites + buffs(list).map(|b| if let Buff::LessMaxHp { hp } = b { *hp } else { 0 }).sum::<i32>()
+    bites + buffs(list).map(|b| if let Buff::LessMaxHp { hp } = b { *hp } else { 0 }).sum::<i32>() - max_hp_more(list)
+}
+
+/// What spells add to the hit point maximum of who has `list` (`Buff::MoreMaxHp`: Aid, Heroes' Feast): the same spell from several
+/// casters once, the highest.
+pub fn max_hp_more(list: &[ActiveCondition]) -> i32 {
+    let mut best: std::collections::BTreeMap<&str, i32> = Default::default();
+    for a in list {
+        if let Some(Buff::MoreMaxHp { hp }) = &a.buff {
+            let n = best.entry(a.source.split('@').next().unwrap_or("")).or_insert(0);
+            *n = (*n).max(*hp);
+        }
+    }
+    best.values().sum()
 }
 
 /// `n` more off the hit point maximum, until a long rest (SRD 5.2.1: a wight's Life Drain, Harm).

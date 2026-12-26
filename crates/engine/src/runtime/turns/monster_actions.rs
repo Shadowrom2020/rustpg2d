@@ -21,6 +21,8 @@ pub(in crate::runtime) struct MonsterFx {
     pub spent: Vec<String>,
     /// Uses of actions with uses a day (and once-a-fight actions without damage).
     pub used: BTreeMap<String, u32>,
+    /// Who saved against an action that such a one is immune to from then on (`StatAction::immune_saved`), by the action's name.
+    pub safe: Vec<(String, Who)>,
     pub legendary_left: u32,
     /// Its legendary points were given (at its first turn, or the first chance to use them).
     pub legendary_set: bool,
@@ -82,6 +84,9 @@ impl Game {
         if a.pull_ft > 0 {
             d.parts.push(SpellPart::Push { feet: a.pull_ft, toward: true });
         }
+        if a.push_ft > 0 {
+            d.parts.push(SpellPart::Push { feet: a.push_ft, toward: false });
+        }
         d
     }
 
@@ -97,16 +102,32 @@ impl Game {
         if a.per_day > 0 {
             return used < a.per_day;
         }
-        if a.recharge == 0 && a.dice.is_empty() && !a.at_will {
+        // (A song goes on while the singer concentrates: it isn't begun anew.)
+        if a.concentration && self.concentration_of(who).is_some_and(|c| c.starts_with(&format!("{}{}@", conditions::ACTION, a.name))) {
+            return false;
+        }
+        if a.recharge == 0 && a.dice.is_empty() && !a.at_will && !a.immune_saved {
             return used == 0;
         }
         true
     }
 
     /// Whether save action `a` of `who` can be used on `target`: its size, and what the action asks of it (held in `who`'s
-    /// grapple, charmed by it).
+    /// grapple, charmed by it), its side, its type, and whether it is immune to it since it saved.
     fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
         let spell = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty());
+        if a.foes_only && self.willing(who, target) {
+            return false;
+        }
+        if !a.only_types.is_empty() || !a.not_types.is_empty() {
+            let kind = self.who_kind(target);
+            if crate::skills::type_matches(&kind, &a.not_types) || (!a.only_types.is_empty() && !crate::skills::type_matches(&kind, &a.only_types)) {
+                return false;
+            }
+        }
+        if a.immune_saved && self.mon(who).is_some_and(|m| m.safe.iter().any(|(n, w)| *n == a.name && *w == target)) {
+            return false;
+        }
         a.max_size.is_none_or(|z| self.who_size(target) <= z) && spell.is_none_or(|d| d.allows_type(&self.who_kind(target))) && (a.only_on.is_empty() || a.only_on.iter().any(|s| self.is_in_state(who, a, *s, target)))
     }
 
@@ -121,7 +142,48 @@ impl Game {
             TargetState::GrappledByIt => conditions::has(list, Condition::Grappled) && conditions::origin_of(list, Condition::Grappled) == self.who_tag(who),
             TargetState::CharmedByIt => self.charmed_by(target) == Some(who),
             TargetState::Unaffected => !self.under_action(who, a, target),
+            TargetState::SeesIt => self.can_see(target, who),
         }
+    }
+
+    /// `target` made its save against `who`'s action `a`: with `immune_saved` it is safe from it from then on.
+    pub(super) fn saved_against(&mut self, who: Who, a: &StatAction, target: Who) {
+        if !a.immune_saved {
+            return;
+        }
+        if let Some(m) = self.mon_mut(who) {
+            m.safe.push((a.name.clone(), target));
+        }
+    }
+
+    /// `who` lets go of `target` and throws it up to `feet` (`StatAction::fling_ft`): beside another foe it sees in that range, the
+    /// nearest to it, else as far off as it can. Whoever it comes down on, to make the save with it.
+    fn fling(&mut self, who: Who, side: Side, target: Who, feet: u32) -> Vec<Who> {
+        let r = (feet / 5).max(1) as i32;
+        let n = self.space_n(target);
+        let taken: Vec<crate::grid::TilePos> = self.fighter_tiles(target).into_iter().map(|(_, _, p)| p).collect();
+        let (a, wide) = (self.space_anchor(who), self.space_n(who));
+        // (A space on the ground it fits in, nobody's.)
+        let spots: Vec<(crate::grid::TilePos, Vec<crate::grid::TilePos>)> = (a.1 - r..a.1 + wide + r)
+            .flat_map(|y| (a.0 - r..a.0 + wide + r).map(move |x| (x, y)))
+            .filter(|t| self.dist_to(who, *t) <= r && self.tile_obscured(who, *t).0 != super::vision::Obscured::Heavy && self.chasm_in_space(*t, n).is_none())
+            .filter_map(|t| self.space_for(t, n, false).filter(|s| !s.1 && !s.0.iter().any(|p| taken.contains(p))).map(|s| (t, s.0)))
+            .filter(|(t, _)| self.clear_way(who, *t))
+            .collect();
+        let foes: Vec<Who> = self.ai_foes(who, side).into_iter().filter(|w| *w != target && self.can_see(who, *w) && !self.fight.as_ref().and_then(|c| c.fighter(*w)).is_some_and(|f| f.down)).collect();
+        let beside = |s: &[crate::grid::TilePos], w: Who| s.iter().map(|p| self.dist_to(w, *p)).min().unwrap_or(99) <= 1;
+        let hit = spots.iter().filter_map(|(t, s)| foes.iter().copied().filter(|w| beside(s, *w)).min_by_key(|w| self.who_dist(who, *w)).map(|w| (*t, w))).min_by_key(|(t, w)| (self.who_dist(who, *w), self.dist_to(who, *t)));
+        let Some((to, on)) = hit.map(|(t, w)| (t, Some(w))).or_else(|| spots.iter().max_by_key(|(t, _)| self.dist_to(who, *t)).map(|(t, _)| (*t, None))) else { return Vec::new() };
+        if let Some(l) = self.who_conditions_mut(target) {
+            conditions::end_grapple(l);
+        }
+        if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)).filter(|f| f.grappling == Some(target)) {
+            f.grappling = None;
+        }
+        self.put_space(target, to, n);
+        let far = self.dist_to(who, to) * 5;
+        self.fight_log(format!("{}: {} {}", self.who_name(target), crate::lang::tr_ui("thrown"), crate::lang::feet(far as f32)));
+        on.into_iter().collect()
     }
 
     /// Whether `target` is under what `who`'s action `a` does (`action:Weakening Breath@130`).
@@ -218,6 +280,10 @@ impl Game {
         targets.retain(|w| self.action_takes(who, a, *w));
         let name = self.who_name(who);
         self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
+        if let (Some(&t), true, Some(side)) = (targets.first(), a.fling_ft > 0, self.fight.as_ref().and_then(|c| c.fighter(who)).map(|f| f.side)) {
+            let more = self.fling(who, side, t, a.fling_ft);
+            targets.extend(more);
+        }
         if d.area.is_some() {
             let tiles = self.area_tiles(who, &d, point);
             if let Some(c) = &mut self.fight {

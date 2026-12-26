@@ -113,6 +113,7 @@ impl Game {
             if casting != crate::skills::SpellCast::Action || (!again && d.again().is_some_and(|a| !a.1)) {
                 continue;
             }
+            let d = d.at_slot(if again { self.again_slot(me, &id).unwrap_or(slot) } else { slot });
             let d = match (again, d.again()) {
                 (true, Some((_, _, feet))) if feet > 0 => crate::skills::SpellDef { range: SpellRange::Feet(feet), ..d },
                 _ => d,
@@ -120,7 +121,8 @@ impl Game {
             let lvl = self.scale_level(me, &d, slot);
             let avg_of = |g: &Game, p: &[(u32, String)]| crate::skills::dice_at(p, lvl).map_or(0, |x| average(&g.spell_dice(me, x)));
             let damage = d.parts.iter().find_map(|p| if let SpellPart::Damage { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
-            let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level, .. } = p { Some(avg_of(self, by_level)) } else { None });
+            // (Aid's higher maximum brings as many hit points: enough to get up on.)
+            let heal = d.parts.iter().find_map(|p| if let SpellPart::Heal { by_level, .. } | SpellPart::RaiseMaxHp { by_level } = p { Some(avg_of(self, by_level)) } else { None });
             let condition = d.parts.iter().find_map(|p| if let SpellPart::Condition { condition, on_fail: true, .. } = p { Some(*condition) } else { None });
             let blocked = d.concentration && concentrating && !again;
             let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
@@ -128,7 +130,10 @@ impl Game {
             let base = Cand { spell: id.clone(), slot, kind: CastKind::Damage, avg: 0, foes: 1, allies: 0, target_hp: 0, blocked };
             if let (Some(h), true) = (heal, d.heals()) {
                 // The most hurt ally in range that is down or below a third of its hit points.
-                let hurt = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w)).filter(|(w, _, down)| {
+                // (A higher maximum counts once: not for one who has it already.)
+                let once = d.parts.iter().any(|p| matches!(p, SpellPart::RaiseMaxHp { .. }));
+                let has = |w: Who| once && self.who_conditions(w).iter().any(|a| a.source.starts_with(&format!("{id}@")));
+                let hurt = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && !has(*w)).filter(|(w, _, down)| {
                     let (hp, max) = self.who_hp(*w);
                     *down || (max > 0 && hp * 3 < max)
                 });
@@ -151,8 +156,16 @@ impl Game {
             if spread {
                 // The point that catches the most foes and none of its own side.
                 let mut best: Option<(Cand, CastAt)> = None;
+                // (Moonbeam moved: it burns whom it comes over, not those already in it.)
+                let moved = (again && d.steered().is_some()).then(|| self.spell_source(me, &d));
                 for at in foes.iter().map(|f| CastAt::Tile(self.who_tile(*f))).chain(self.line_aims(me, &d)) {
-                    let Ok((mut hit, _)) = self.spell_targets(me, &d, slot, at) else { continue };
+                    let Ok((mut hit, to)) = self.spell_targets(me, &d, slot, at) else { continue };
+                    if let Some(source) = &moved {
+                        hit.retain(|w| !self.in_area_of(source, *w));
+                        if self.can_steer(source, to).is_err() || !hit.iter().any(|w| foes.contains(w)) {
+                            continue;
+                        }
+                    }
                     hit.retain(|w| foes.contains(w) || order.iter().any(|(o, s, _)| o == w && *s == side));
                     let nf = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s != side)).count();
                     let na = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s == side)).count();

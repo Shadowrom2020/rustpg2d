@@ -400,6 +400,16 @@ impl Game {
         self.who_space(who).into_iter().map(|a| self.cover_from(a, who, target)).min().unwrap_or_default()
     }
 
+    /// Whether nothing (a wall, a tall thing) stands between `who` and tile `t`.
+    pub(in crate::runtime) fn clear_way(&self, who: Who, t: TilePos) -> bool {
+        let ts = self.ts();
+        let (a, n) = (self.space_anchor(who), self.space_n(who));
+        let space = rules::footprint(a, n);
+        let from = vec2((a.0 as f32 + n as f32 / 2.0) * ts, (a.1 as f32 + n as f32 / 2.0) * ts);
+        let to = vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts);
+        crate::grid::line_tiles(from, to, ts).filter(|p| !space.contains(p)).all(|p| !self.blocks_shot(p.0, p.1))
+    }
+
     /// The cover `target` would have against `who` standing on tile `a`.
     pub(in crate::runtime) fn cover_from(&self, a: TilePos, who: Who, target: Who) -> Cover {
         let ts = self.ts();

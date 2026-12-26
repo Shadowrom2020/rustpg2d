@@ -184,6 +184,24 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Spells on empty ground:** what stays at a place (*Web*, *Entangle*, *Fog Cloud*, *Moonbeam*…) is cast where nobody stands. *Wall of Fire*,
   *Wall of Thorns*, *Blade Barrier* and *Wind Wall* stand across the aimed place instead of running from the caster, *Wall of Ice* is a wall, and
   a wall's line is shown while it is aimed; *Guardian of Faith* stays and strikes the foes that come near.
+- **Whom a monster's action takes, and what it does** (SRD 5.2.1): the sphinxes' Roars, a rakshasa's *Baleful Command* and a planetar's *Holy
+  Burst* take the monster's enemies alone, a harpy's song only humanoids and giants, a lich's *Disrupt Life* no undead, a vrock's screech no
+  demons. A silver dragon's *Cold Gale* and a bronze dragon's *Repulsion Breath* push, a kraken throws whom it holds up to 60 feet and hurts whoever
+  they come down on, a djinni's *Whirlwind* and a shambling mound's *Engulf* hurt from the target's next turn on, a solar's *Slaying Bow* deals its
+  radiant damage too, and only a Large or smaller creature falls under a giant ape's
+  boulder. Whoever saved against a mummy's glare, a ghost's visage or a harpy's song is immune to it. The cloaker's *Moan*, the half-dragon's *Dragon's Breath*
+  (fire) and the nalfeshnee's *Horror Nimbus* are used in fights. For creators: *Only its enemies*, *Only creature types*, *Not on creature types*,
+  *Pushes the target away*, *Condition and push up to size*, *Immune after a save* and *Throws whom it holds* of a save action.
+- **More spells by their whole text** (SRD 5.2.1): *Confusion* rolls its d10 each turn; *Aid* and *Heroes' Feast* raise the hit point maximum;
+  *Prayer of Healing* gives a short rest's benefits, once until the next long rest; *Entangle*, *Web*, *Black Tentacles* and *Ensnaring Strike* hold
+  until a Strength (Athletics) check breaks free; *Moonbeam* and *Gust of Wind* are moved on later turns, *Cloudkill* and *Incendiary Cloud*
+  drift; nobody sees through *Wall of Fire*, *Wall of Thorns* and *Prismatic Wall*; *Wall of Fire* and *Freezing Sphere* hurt more and *Fog Cloud* and
+  *Confusion* reach farther from a higher slot; *Guardian of Faith* is gone after 60 damage; *Weird* hurts each turn; *Calm Emotions* and *Gust of
+  Wind* ask for their save; *Hypnotic Pattern* does nothing to who can't see it; *Chain Lightning* leaps within 30 feet of its first target;
+  a plant always fails against *Blight*, a construct has disadvantage against *Shatter*. Areas whose text says *ends its turn there* act then, not as
+  a turn starts. For creators: the parts *Area grows*, *Raise max HP*, *Short rest*, *Save of*, *Escape*, *Willing*, *Seen* and *Near first*, the
+  buffs *More max HP* and *Confused*, and more of *Repeat* and *Lasting area*.
+- **The fight log says who saved** against a spell that only gives an effect (*Slow*, *Bane*) or only pushes.
 - **The editor's map shows a changed building at once:** the agent server's pictures and the map view kept the old one until the editor was
   started again.
 - **Windows under the eaves:** the upper windows of the Drowned Anchor, the chandlery, the cream town house, the villa and the lighthouse in

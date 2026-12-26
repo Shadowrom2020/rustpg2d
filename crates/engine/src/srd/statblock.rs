@@ -283,6 +283,30 @@ pub struct StatAction {
     /// With it the creature's Multiattack has so many attacks more this turn (a clay golem's Hasten: 1).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub more_attacks: u32,
+    /// Only its enemies ("each enemy in a 30-foot Emanation": a rakshasa's Baleful Command); its own side stands in the area unharmed.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub foes_only: bool,
+    /// Only creatures of these types ("each Humanoid and Giant": a harpy's Luring Song); none listed = any.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub only_types: Vec<String>,
+    /// No creature of these types ("each creature that isn't an Undead": a lich's Disrupt Life; demons for a vrock's screech).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub not_types: Vec<String>,
+    /// A failed save pushes the target up to so far straight away from the creature (a bronze dragon's Repulsion Breath: 60 ft; 0 = not).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub push_ft: u32,
+    /// What a failed save does besides its damage (the condition, the push) only befalls a creature of this size or smaller
+    /// ("If the target is a Large or smaller creature, it has the Prone condition": a giant ape's boulder); none = any size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effect_size: Option<Size>,
+    /// Whoever made the save is immune to it from then on, for the rest of the fight ("immune to this ghost's Horrific Visage for 24 hours").
+    /// One without damage may be used turn after turn then, on those who aren't.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub immune_saved: bool,
+    /// The target, held in the creature's grapple, is let go and thrown up to so far (a kraken's Fling: 60 ft): beside another foe
+    /// it sees there, who makes the save too, else as far off as it can. 0 = not thrown.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub fling_ft: u32,
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -304,11 +328,13 @@ pub enum TargetState {
     /// Not under this very action's effect already ("each creature that isn't currently affected by this breath": a gold
     /// dragon's Weakening Breath).
     Unaffected,
+    /// It can see the creature (a ghost's Horrific Visage: "that can see the ghost").
+    SeesIt,
 }
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0 }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0 }
     }
 }
 

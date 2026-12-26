@@ -786,8 +786,10 @@ impl Game {
     /// grapple or restraint ends on a success.
     pub(super) fn escape(&mut self, who: Who) {
         let Some((c, dc, by)) = self.escape_dc(who) else { return };
+        // (What holds it is a spell's, Entangle's plants: a Strength (Athletics) check, and free of it, of all the spell does to it.)
+        let spell = self.who_conditions(who).iter().find(|a| a.condition == Some(c)).map(|a| a.source.clone()).filter(|s| s.contains('@') && !s.starts_with(conditions::ACTION) && !s.starts_with("act:"));
         // (A cloaker is torn off by strength alone; from a grapple one may slip too.)
-        let slips = matches!(c, Condition::Grappled | Condition::Restrained);
+        let slips = matches!(c, Condition::Grappled | Condition::Restrained) && spell.is_none();
         let skill = if slips && self.check_bonus(who, "acrobatics") > self.check_bonus(who, "athletics") { "acrobatics" } else { "athletics" };
         let name = self.who_name(who);
         let holder = self.who_of_tag(&by);
@@ -802,7 +804,7 @@ impl Game {
                 } else {
                     let source = l.iter().find(|a| a.condition == Some(c)).map(|a| a.source.clone()).filter(|s| s.starts_with(conditions::ACTION));
                     conditions::remove(l, c);
-                    conditions::remove_source(l, &source.unwrap_or_default());
+                    conditions::remove_source(l, &source.or(spell).unwrap_or_default());
                 }
             }
             if let Some(f) = holder.and_then(|h| self.fight.as_mut().and_then(|f| f.fighter_mut(h))) {

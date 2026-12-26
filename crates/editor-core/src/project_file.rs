@@ -33,6 +33,9 @@ pub fn has_project_ext(path: &Path) -> bool {
 }
 /// Seconds between checks of the working copy.
 const CHECK_EVERY: f64 = 2.0;
+/// Longer than the steps a file system's clock takes (the kernel's tick, up to 10 ms on Linux and 16 ms on Windows): a
+/// file written this long after another gets a later modification time.
+const TIME_STEP: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// `path` made absolute with links resolved, as people write it: on Windows without the `\\?\`
 /// prefix `canonicalize` adds (`C:\Games\…`, `\\server\share\…`), so it compares with paths built
@@ -95,6 +98,23 @@ fn file_meta(path: &Path) -> (u64, u64) {
 /// stable across builds: it is stored in the record). The save games of a play-test are none of them.
 fn tree_stamp(dir: &Path) -> u64 {
     stamp_of(dir, pack::project_files(dir).unwrap_or_default())
+}
+
+/// [`tree_stamp`] to be kept as what the project file holds: any file written after it makes another one. A file written
+/// again with as many bytes within the same step of the file system's clock keeps its size and time, so a file only just
+/// written is waited for ([`TIME_STEP`]). Files that go on changing leave 0: the project file is written again.
+fn lasting_stamp(dir: &Path) -> u64 {
+    for _ in 0..5 {
+        let files = pack::project_files(dir).unwrap_or_default();
+        let now = std::time::SystemTime::now();
+        // (A time in the future is a file's from elsewhere: written again, it gets another.)
+        let youngest = files.iter().filter_map(|rel| now.duration_since(std::fs::metadata(dir.join(rel)).ok()?.modified().ok()?).ok()).min();
+        match youngest.and_then(|age| TIME_STEP.checked_sub(age)).filter(|d| !d.is_zero()) {
+            Some(wait) => std::thread::sleep(wait),
+            None => return stamp_of(dir, files),
+        }
+    }
+    0
 }
 
 /// [`tree_stamp`] as an editor made it that packed `saves/` too, all but the log.
@@ -233,14 +253,15 @@ impl ProjectFile {
                     bail!("{} holds no project (project.ron is missing)", path.display());
                 }
                 let (file_len, file_modified) = file_meta(&path);
-                let r = Record { file: path.clone(), file_len, file_modified, tree: tree_stamp(&work), ..Default::default() };
+                let r = Record { file: path.clone(), file_len, file_modified, tree: lasting_stamp(&work), ..Default::default() };
                 r.save(&work);
                 r
             }
         };
         let settled = crate::playsaves::settle(&work, &path, &record.id);
-        if settled.took {
-            // (The file still has them: it is written again.)
+        if settled.changed {
+            // (The file doesn't have it yet. Said here, not left to the stamp: an id is as long as another, and a
+            // `project.ron` unpacked a moment ago may keep its time.)
             record.tree = 0;
         }
         record.id = settled.id;
@@ -427,7 +448,8 @@ impl ProjectFile {
 /// (`current`: the record so far). Returns the new record.
 fn write_pack(work: &Path, dest: &Path, current: Record) -> Result<Record> {
     use std::io::Write;
-    let tree = tree_stamp(work);
+    // (Before the files are read: what is written from here on is found at the next check.)
+    let tree = lasting_stamp(work);
     let bytes = pack::project_pack(work)?;
     let tmp = dest.with_file_name(format!(".{}.writing", dest.file_name().unwrap_or_default().to_string_lossy()));
     let mut f = std::fs::File::create(&tmp).with_context(|| format!("writing {}", tmp.display()))?;
@@ -621,6 +643,27 @@ mod tests {
         assert!(!pf.work.join("scripts/extra.rhai").exists() && pf.note.is_none());
         // Converting again keeps the existing file.
         assert!(!ProjectFile::convert_folder(&folder).unwrap().1);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A file written again with as many bytes right after the stamp was taken is seen, however coarse the file system's
+    /// clock (else the change would never reach the project file).
+    #[test]
+    fn a_change_right_after_the_stamp_is_seen() {
+        let base = scratch("stamp");
+        let file = base.join("scripts/a.rhai");
+        for n in 0..20 {
+            rustpg_engine::sys::write(&file, format!("fn a{n:02}() {{}}").as_bytes()).unwrap();
+            let stamp = lasting_stamp(&base);
+            let age = std::fs::metadata(&file).unwrap().modified().unwrap().elapsed().unwrap();
+            assert!(age >= TIME_STEP, "{age:?}");
+            rustpg_engine::sys::write(&file, format!("fn b{n:02}() {{}}").as_bytes()).unwrap();
+            assert_ne!(tree_stamp(&base), stamp, "round {n}");
+        }
+        // A time in the future is not waited for.
+        let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(3600);
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(ahead).unwrap();
+        assert_eq!(lasting_stamp(&base), tree_stamp(&base));
         let _ = std::fs::remove_dir_all(&base);
     }
 

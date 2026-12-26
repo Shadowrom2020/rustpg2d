@@ -395,8 +395,10 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   maps, since glibc puts large blocks into its arenas after the first was freed, and had 30 arenas (one a loading
   thread). Mended: `sys::keep_memory_together` (blocks from 256 KB on by themselves, four arenas). (2) The NVIDIA driver
   (620.85.02) notes the time of every `vkQueueSubmit` and never lets go of it off screen: about 300 bytes a frame here, and 16 a submission in a
-  bare Vulkan loop without wgpu or the engine. Not ours to mend; whether it happens with a window, which presents its
-  frames, is not measured (`[perf] mem`'s new `heap_mb` would show it). The soak again, 40 minutes, the same script: on
+  bare Vulkan loop without wgpu or the engine. Not ours to mend; with a window, which presents its
+  frames, it does not happen (measured 2026-12-26: the village in a window without the frame limit, seven minutes, 136,000
+  frames: resident and swapped memory together 681 MB after 30 s, 684 after two minutes, 636 at the end; at 300 bytes a frame
+  it would have grown by about 40 MB). Players are not affected; scripted runs off screen are. The soak again, 40 minutes, the same script: on
   entering the shop 773 MB in the second cycle and 891 in the fifteenth (before: 995 and 1216), the forest 1067 and 1189
   (1469 and 1705), the village 920 and 1060 (1290 and 1519); what the driver and the game hold (`heap_mb`) taken off, the shop 270 and
   271, the forest 225 and 231, the village 243 and 254.

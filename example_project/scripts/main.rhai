@@ -429,21 +429,27 @@ fn friend_sell_price(m) {
     }
 }
 
+// Whose friendship it is: somebody placed a second time for when they are elsewhere (NAME_abed) is the same person.
+fn friend_name() {
+    let n = self_name();
+    if n.ends_with("_abed") { n.sub_string(0, n.len() - 5) } else { n }
+}
+
 // The character's name as a speaker: "tomas" -> "Tomas" (a definition's name would be "Villager").
 fn friend_speaker() {
-    let n = self_name();
+    let n = friend_name();
     if n.len() == 0 { return ""; }
     n.sub_string(0, 1).to_upper() + n.sub_string(1)
 }
 
 // Condition of the gift trigger: does this character take gifts?
 fn friend_takes_gifts() {
-    self_name() in friend_tastes()
+    friend_name() in friend_tastes()
 }
 
 // A character definition's 'Interact' trigger: the first chat of the day counts a little.
 fn friend_chat() {
-    let name = self_name();
+    let name = friend_name();
     if !(name in friend_tastes()) { return; }
     let key = "chat_day_" + name;
     if get_var(key) == day() + 1 { return; }
@@ -457,7 +463,7 @@ fn friend_chat() {
 // A quest's reward (Database > Quests > Rewards > Also: Run script quest_thanks): the giver,
 // who hands out the reward, likes the player more (friendship, friend_add).
 fn quest_thanks() {
-    let name = self_name();
+    let name = friend_name();
     if name.len() == 0 { return; }
     if friend_add(name, 10) && name in friend_tastes() {
         say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
@@ -467,7 +473,7 @@ fn quest_thanks() {
 
 // A character definition's 'Use item' trigger (any item, if friend_takes_gifts()): one gift a day.
 fn give_gift() {
-    let name = self_name();
+    let name = friend_name();
     let item = used_item();
     let t = friend_tastes()[name];
     let key = "gift_day_" + name;
@@ -505,7 +511,7 @@ fn give_gift() {
 // gift they love is worth, not under 0. Who looks on doesn't count; somebody outside friend_tastes() only says the
 // game's own line.
 fn pocket_caught() {
-    let name = self_name();
+    let name = friend_name();
     if !(name in friend_tastes()) { return; }
     // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
     let left = get_var("friend_" + name) - 15;
@@ -692,7 +698,7 @@ fn town_music() {
 
 // The elder can't die (the maintainer's rule; the "damage" hook): a hit that would take his last hit point leaves him on
 // it, and he is carried home, healed and calm. In the village he is switched off until 7:00 of the next day; the house
-// holds a second, hidden elder for that time (the same name, so talk, gifts and quests are his).
+// holds a second, hidden elder for that time (named elder_abed: talk, gifts and quests are his).
 fn elder_cant_die(m) {
     if m.target_def != "elder" || m.amount <= 0 { return m; }
     // (A second hit before he is gone.)
@@ -752,9 +758,9 @@ fn elder_village() {
 fn elder_house() {
     if flag("elder_resting") && !elder_up_again() {
         set_flag("elder_abed", true);
-        set_active("elder", true);
+        set_active("elder_abed", true);
     } else if flag("elder_abed") {
         set_flag("elder_abed", false);
-        set_active("elder", false);
+        set_active("elder_abed", false);
     }
 }

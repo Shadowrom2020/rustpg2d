@@ -6,10 +6,10 @@
 @timeout 250
 seed 7; wait 1; press f9; wait 5; settime 10; wait 2; console set_var("eh", hp_of("elder")); wait 0.5; status; shot {shots}/before.png
 console heal_character("elder", -100); wait 1; status; shot {shots}/struck.png; answer; wait 2; status; shot {shots}/gone.png
-console teleport("house", "entrance"); waitmap house; wait 3; console set_var("eh", hp_of("elder")); wait 0.5; status; shot {shots}/home.png
+console teleport("house", "entrance"); waitmap house; wait 3; console set_var("eh", hp_of("elder_abed")); wait 0.5; status; shot {shots}/home.png
 press j; wait 1; shot {shots}/journal.png; press j; wait 0.5
-console heal_character("elder", -100); wait 1; status; answer; wait 2; console set_var("eh", hp_of("elder")); wait 0.5; status; shot {shots}/home-again.png
-talkto elder; wait 8; status; shot {shots}/talk.png; answer; wait 2; answer; wait 1
+console heal_character("elder_abed", -100); wait 1; status; answer; wait 2; console set_var("eh", hp_of("elder_abed")); wait 0.5; status; shot {shots}/home-again.png
+talkto elder_abed; wait 8; status; shot {shots}/talk.png; answer; wait 2; answer; wait 1
 settime +22; console teleport("village", "house_door"); waitmap village; wait 3; status; shot {shots}/next-day.png
 console teleport("house", "entrance"); waitmap house; wait 3; status
 quit
@@ -22,10 +22,12 @@ quit
 @expect 4 corpses=-
 @expect 4 "strange_lights:2:Completed"
 @expect 4 "shrine_offering:0:Active"
-@expect 4 elder:elder_garb
+@expect 4 elder_abed:elder_garb
 @expect 5 dialog_text="Elder Rowan comes round, none the worse for it."
 @expect 6 "eh": 9
-@expect 6 elder:elder_garb
+@expect 6 elder_abed:elder_garb
 @expect 7 A jar of honey
 @expect 8 elder:07:00@34,22
-@reject 9 "elder:elder_garb
+@reject 9 "elder_abed:elder_garb
+@expect 7 "chat_day_elder": 1
+@reject * "friend_elder_abed"

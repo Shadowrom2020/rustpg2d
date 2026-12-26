@@ -1585,10 +1585,12 @@ not a hit passes the hook by: *Power Word Kill* and other spells that kill witho
 of exhaustion, a deadly chasm. Tick the quests he gives to go on without their giver, so that none of those cancels them.
 
 To have him **gone home** afterwards: there is no action that sends a character to another map and leaves its daily routine
-running (`wait_at` moves it for good). The example's elder therefore has a second, hidden *Elder* placed in his house:
-`set_active` switches the one in the village off and, from the house's *Map enter*, the other on, until 7:00 of the next
-morning (`main.rhai`, from `elder_cant_die` on). In a fight it waits a moment before it switches him off: a fighter who is
-just gone is logged as dead.
+running (`wait_at` moves it for good). The example's elder therefore has a second, hidden elder placed in his house, named
+`elder_abed`: `set_active` switches the one in the village off and, from the house's *Map enter*, the other on, until 7:00 of
+the next morning (`main.rhai`, from `elder_cant_die` on). It has the same definition, so talking to it and his quests are
+his, while a quest or script that asks for `elder` still means the one in the village; the example's friendship functions
+take a `NAME_abed` for `NAME` (`friend_name`). In a fight the hook waits a moment before it switches him off: a fighter who
+is just gone is logged as dead.
 
 ## What characters carry
 

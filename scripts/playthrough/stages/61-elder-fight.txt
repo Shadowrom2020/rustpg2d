@@ -9,7 +9,7 @@ press t; wait 0.5; status; shot {shots}/question.png; attackanswer yes; wait 1.5
 turn fast; turn cast burning-hands 34 22; wait 1; status; shot {shots}/asked.png; attackanswer yes; wait 2; status; shot {shots}/struck.png
 answer; wait 2; status; shot {shots}/gone.png
 turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn end; waitpeace 90; wait 3; answer; wait 1; status; shot {shots}/after.png
-console teleport("house", "entrance"); waitmap house; wait 3; console set_var("eh", hp_of("elder")); wait 0.5; status; shot {shots}/home.png
+console teleport("house", "entrance"); waitmap house; wait 3; console set_var("eh", hp_of("elder_abed")); wait 0.5; status; shot {shots}/home.png
 quit
 @expect * dialog_text="Elder Rowan falls! Neighbours carry him home to recover."
 @expect 7 elder:07:00(hidden)
@@ -17,5 +17,5 @@ quit
 @expect 7 "shrine_offering:0:Active"
 @expect 8 map=house
 @expect 8 "eh": 9
-@expect 8 elder:elder_garb
+@expect 8 elder_abed:elder_garb
 @reject * "shrine_offering:0:Cancelled"

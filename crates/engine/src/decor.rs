@@ -801,8 +801,7 @@ mod tests {
         let door = Opening { side: crate::defs::WallSide::South, at: 80.0, size: [28.0, 44.0], ..Default::default() };
         let house = PropDef { hitbox: [160.0, 128.0], solid: true, building: Some(BuildingShape { openings: vec![door], ..Default::default() }), ..PropDef::fresh("house") };
         let pile = PropDef { hitbox: [30.0, 12.0], solid: true, model: "woodpile.glb".into(), ..PropDef::fresh("pile") };
-        let mut db = Database::default();
-        db.props = vec![house, pile];
+        let mut db = Database { props: vec![house, pile], ..Default::default() };
         db.reindex();
         let mut map = crate::map::Map::new("m", 30, 30);
         let slot = map.decor_slot("house");

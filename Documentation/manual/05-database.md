@@ -3,7 +3,7 @@
 Every kind of thing in your game is a **definition**: an item, a prop, a character, a sound, a
 quest… A map places copies of them; the definition says what they are. They are listed in the
 **Project browser** by what they are (*Objects*, *Characters*, *Items*, *Rules*, *Story*, *Art &
-sound*, and under *World* the materials, scatter sets, styles of buildings and structures), and each opens in a tab of
+sound*, and under *World* the materials, scatter sets, building styles and structures), and each opens in a tab of
 its own. Within a kind your folders come first, as a **tree** (`Village/People` inside `Village`);
 a kind with more than fit on a screen is grouped by what they are too (items by category,
 characters by creature type). The one in front is marked there, and one just made is shown: its
@@ -477,7 +477,7 @@ debris*; before walls, *Clutter before houses* (wood piles, barrels, benches, fl
 
 ## Styles of buildings
 
-How a kind of house is made (since 0.46; *World* in the browser): a building names its style ([Props](#props), *Building* ›
+How a kind of house is made (since 0.46; *World* › *Building styles* in the browser): a building names its style ([Props](#props), *Building* ›
 *Style*), so a village can be all of one, a port of another, or a street mixed. The style's card, the building's workshop and
 the map show the result at once.
 

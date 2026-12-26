@@ -138,7 +138,7 @@ pub(super) fn made_now(p: &SheetPicture) -> Texture2D {
 /// Which sheets' textures follow the texture detail (by id, with their texels per world pixel) and
 /// which the game makes only when first drawn (`later`), from what names them: a sheet follows when
 /// only props' pictures, beds' covers and crops name it and it has more than one texel per world
-/// pixel; it waits when only buildings' wall, roof and opening pictures name it (the buildings read
+/// pixel; it waits when only buildings' and their styles' pictures name it (the buildings read
 /// them from their files). Anything else naming a sheet (a window, the skin, a portrait, an icon,
 /// the title) keeps it whole and made at once; maps and scripts are not looked at (what they draw of
 /// a waiting sheet is made when drawn).
@@ -151,6 +151,7 @@ pub fn sort(db: &crate::defs::Database, config: &crate::project::ProjectConfig) 
         drawn.extend(p.use_spot.iter().map(|u| u.cover.texture.clone()));
         unseen.extend(p.building.iter().flat_map(|b| b.pictures()).map(|s| s.texture.clone()));
     }
+    unseen.extend(db.building_styles.iter().flat_map(|b| b.pictures()).map(|s| s.texture.clone()));
     for d in &db.items {
         drawn.extend(d.crop.iter().flat_map(|c| &c.stages).map(|s| s.texture.texture.clone()));
     }
@@ -162,6 +163,7 @@ pub fn sort(db: &crate::defs::Database, config: &crate::project::ProjectConfig) 
         p.use_spot.iter_mut().for_each(|u| u.cover.texture.clear());
         p.building.iter_mut().flat_map(|b| b.pictures_mut()).for_each(|s| s.texture.clear());
     }
+    rest.building_styles.iter_mut().flat_map(|b| b.pictures_mut()).for_each(|s| s.texture.clear());
     for d in &mut rest.items {
         d.crop.iter_mut().flat_map(|c| &mut c.stages).for_each(|s| s.texture.texture.clear());
     }
@@ -448,10 +450,10 @@ mod tests {
         let project = crate::project::Project::load(&std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../example_project")).expect("the example loads");
         let (follows, later) = sort(&project.db, &project.config);
         assert_eq!(follows.get("willow_painted"), Some(&8.0));
-        for id in ["roof_thatch", "wall_brick", "window_leaded"] {
+        for id in ["roof_thatch", "wall_daub", "window_leaded"] {
             assert!(later.contains(id) && !follows.contains_key(id), "{id}");
         }
-        let buildings: HashSet<String> = project.db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| b.pictures()).map(|s| s.texture.clone()).collect();
+        let buildings: HashSet<String> = project.db.props.iter().filter_map(|p| p.building.as_ref()).flat_map(|b| b.pictures()).chain(project.db.building_styles.iter().flat_map(|b| b.pictures())).map(|s| s.texture.clone()).collect();
         assert!(later.iter().all(|id| buildings.contains(id)), "only buildings' pictures wait: {later:?}");
         for id in ["ui_leather", "items", "portraits", "map_paper"] {
             assert!(!later.contains(id) && !follows.contains_key(id), "{id}");

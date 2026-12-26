@@ -10,7 +10,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   its own: it looks the same each time it is drawn, and the same house on another place looks another. Walls are weathered
   (damp and green at the foot, dark under the eaves, streaks under windows, moss on roofs). *How uneven* 0 on a building
   keeps it straight.
-- **Styles of buildings**, a new kind of definition (*World* › *Styles of buildings*, `defs/building_styles.ron`): which
+- **Styles of buildings**, a new kind of definition (*World* › *Building styles*, `defs/building_styles.ron`): which
   pictures walls and roofs mix, an upper storey standing out on beams, timber frames, corner and foot stones, buttresses,
   bare places in the plaster, shutters, ivy, dormers, corner turrets, bay windows, porches, crooked chimneys. A building
   names its style in its form and can leave parts of it out; renames, the library, packs and the agents' tools know it.

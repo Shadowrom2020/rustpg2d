@@ -211,7 +211,7 @@ base meshes (`base/<race>_male.glb`, `base/<race>_female.glb`), rigged by Meshy 
 entry per body in `bodies.py` holds every number a body needs, so the next race is a new entry (and its two files), not new code.
 The light route (`lowpoly.py`: the voxel heads' outfits, cloaks and wings of the medium, dwarf and small families) still builds round the
 plain heads `hero`, `heroine`, `dwarf` and `halfling`, which the starter library no longer ships: their files are kept in `heads/` (they are
-among the build's sources, `lowpoly.head_file` finds them, the studies' `bodystudy/posekit.head` too). Without them the light route stops
+among the build's sources, `lowpoly.head_file` finds them). Without them the light route stops
 with a missing-file error at `models/hero.glb` (before 0.42.0's fix after an hour of sculpting: `build.py --out DIR kit_wings_feather_medium_m`
 runs the light route alone in seconds).
 
@@ -242,9 +242,11 @@ runs the light route alone in seconds).
   lower spine is the one whose skinned places come nearest to where cloth would lie in the two sit clips (`sit_targets`: the lap laid
   along the thighs and resting on them and on what is worn under it, the cloth below the knees hanging from their fronts to the hem's
   height, pushed out of the legs) and to the rules' own places in the walk (a long skirt swings as one tube), not far from the rules'
-  weights. The sit clips draw the knees together (`meshclips.knees_in`, `sit_knees` per body in `bodies.py`), and the thighs under a long
-  skirt are not made (the shins are, from a little above the knee, `KNEE_CAP`: a stepping shin comes out under the hem, and
-  made only for a stretch above it its boot hung in the air behind the skirt). An apron's or a tabard's front panel is fitted the same over the lap; a tabard's back
+  weights. The sit clips draw the knees together (`meshclips.knees_in`, `sit_knees` per body in `bodies.py`). The legs under a long
+  skirt are whole, thighs and all (a hem that rides up or a sitter's knee shows a leg that goes on, and the engine then hides nothing
+  of the hips): the thighs take the skirt's colour and are drawn in to `THIGH_WITHIN` of the radius of the rod the cloth stays out of
+  (`thighs_within`), or a swinging leg shows through the front as dark patches. The belt of a long skirt is a band of its own over the
+  skirt's top (`belt_ring`: no cloth, so the skirt swings under it). An apron's or a tabard's front panel is fitted the same over the lap; a tabard's back
   panel hangs from the spine. A tabard's yoke over the shoulders, straps, belts, buckles, buttons, gloves; leather pauldrons.
 - **Plate** (`garments.plates`; on the mesh bodies the Meshy plate replaced it, below: *Armour made with Meshy*): mail (the outfit's shell, cut away where a plate always hides it) under plates of their own: breastplate
   and backplate, gorget, pauldrons, rerebraces, couters, vambraces, cuisses, poleyns, greaves, plus lames of plate round the hips. Each
@@ -267,7 +269,9 @@ runs the light route alone in seconds).
   and straight to just above the ground (`CLOAK_RINGS` rings, the hem at the body's `cloak_hem` of its height, above the ankles on the
   short races), its sides tucked behind the arms within the upper arm's length (`cloak_edge`, `CLOAK_TUCK` degrees), a little wider toward
   the hem, at least `.03` of the height clear of the widest outfit below the shoulders, with a few vertical folds that only stand out
-  from there (folds that dipped in let a tabard's back panel through). The yoke's weights are the torso's skin under it (the chest's bones: no arm), eased into
+  from there (folds that dipped in let a tabard's back panel through). The yoke's weights are the torso's skin under it (the chest's
+  bones), but the cap over each upper arm goes with the arm (`ARM_FOLLOW`, from `ARM_FROM` to `ARM_FULL` of the shoulder's width and from
+  `ARM_ROWS` down the yoke: held by the chest alone it stood still while the arm rose and the sleeve came through it), eased into
   `hang_weights` at the armpits; the rings below hang on the sway chains. From behind it is narrow at the neck and widens over the
   shoulders. Its colour is the feature `cloak`, which the hood shares; the yoke's rows (`garments._YOKE`) are where the hood's cowl lies.
   Behind the neck the yoke is draped after every smoothing step (`yoke_drape`): the neckline's back raised to the rows below, each row
@@ -818,11 +822,15 @@ the smoothing, which runs in `$KIT_JOBS` Blender processes side by side (4 by de
 kit's grain each takes a few GB). Most of a full build's time is the mesh bodies (numpy only, `$KIT_MESH_JOBS` side by side, 4 by
 default). A build ends with a table of its parts (seconds, built, taken as they were) and the files that differ from the manifest; a
 failed one says in which part, and the same command with the same `DIR` takes the smoothed and baked models it made already (the
-mesh bodies are built again). A new module the build imports goes into `SOURCES` in `build.py` (it refuses to build otherwise). The same sources and the
+mesh bodies are built again). A new module the build imports goes into `SOURCES` in `build.py` (it refuses to build otherwise). The
+cache keys (`smoothed_from`, `light_from`) take what the script behind them imports (`build.imported`), the data files it names and
+the versions of Blender and numpy, so no new import is left out of them; `manifest.json` records both versions (`tools`), and
+`--check` says when they differ. The name the files give as their maker is `maker.py`'s. Run `build.py --check` before a release (it
+builds everything again: about half an hour). The same sources and the
 same Blender give the same bytes, so a build smooths only the models whose smoothing would come
 out differently: each smoothed file's line in `manifest.json` keeps `smoothed_from`, the hash of
-its voxel model, its mode, the plain head a piece is smoothed with, `smooth.py` and Blender's
-version; one whose hash is unchanged is copied from `DIR/.smoothed/` (where each build keeps its
+its file name, its voxel model, its mode, the plain head a piece is smoothed with, the sources of `smooth.py` and what it imports
+and the tools' versions; one whose hash is unchanged is copied from `DIR/.smoothed/` (where each build keeps its
 results) or from the starter library (where `apply.py` put the last build), checked against the
 manifest's hash of it. Each smoothed model goes into `DIR/.smoothed/` as it comes out, with its
 counts beside it, and is taken from there by its hash even when the manifest doesn't know it yet:

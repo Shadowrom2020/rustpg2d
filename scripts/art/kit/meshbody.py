@@ -18,13 +18,18 @@ import io
 import json
 import os
 import struct
+import sys
 
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from kitlib import write_whole  # noqa: E402
+from maker import MAKER  # noqa: E402
+
 NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 DT = {5126: "<f4", 5123: "<u2", 5121: "u1", 5125: "<u4", 5120: "i1", 5122: "<i2"}
-GENERATOR = "rustpg figure kit (meshbody)"
+GENERATOR = f"{MAKER} (meshbody)"
 
 # The zones of the kit's garment tables (`figure.py` outfits) by the bones that move them.
 GROUPS = {
@@ -482,8 +487,7 @@ def write_glb(path, j, data):
     js += b" " * ((4 - len(js) % 4) % 4)
     data = bytes(data) + b"\0" * ((4 - len(data) % 4) % 4)
     total = 12 + 8 + len(js) + 8 + len(data)
-    with open(path, "wb") as f:
-        f.write(struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(data), b"BIN\0") + data)
+    write_whole(path, struct.pack("<4sII", b"glTF", 2, total) + struct.pack("<I4s", len(js), b"JSON") + js + struct.pack("<I4s", len(data), b"BIN\0") + data)
     return os.path.getsize(path)
 
 

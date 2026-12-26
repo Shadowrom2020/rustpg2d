@@ -71,7 +71,8 @@ again.
 3. Keep a branch focused on one topic. A feature or fix is merged into `develop` with a merge
    commit (`git merge --no-ff`) once the *Checks before merging* passed locally, and its branch is
    deleted; GitHub deletes `develop` after its merge into `master`.
-4. **Releases** are cut on demand from `master`. The branch name carries the version, and CI
+4. **Releases** are cut on demand from `master`. Before one, run `python3 scripts/art/kit/build.py --check` (the figure kit still
+   builds the files it ships, about half an hour; CI can't, it has no Blender). The branch name carries the version, and CI
    (*Version* check, `cargo xtask check-version`) refuses the pull request unless the version is
    valid SemVer, above the latest release, equal to `[workspace.package] version` in
    `Cargo.toml`, has a `## X.Y.Z — date` section in CHANGELOG.md and no `## Unreleased` is left.

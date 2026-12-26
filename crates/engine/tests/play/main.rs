@@ -32,6 +32,7 @@ mod charges_and_rages;
 mod chasms;
 mod classes;
 mod click_walk;
+mod cloth;
 mod console_place;
 mod corpses;
 mod counters;

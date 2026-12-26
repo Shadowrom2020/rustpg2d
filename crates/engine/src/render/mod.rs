@@ -20,6 +20,8 @@ pub mod recolor;
 pub mod shared;
 pub mod texturedetail;
 pub mod sketch;
+pub mod cloth;
+pub mod moving;
 pub mod sway;
 pub mod parallax;
 pub mod scene3d;

@@ -397,6 +397,15 @@ impl Model {
         Ok((matched, animated.len()))
     }
 
+    /// One more joint of the skin: `name` under node `parent` (at `parent_rest` at rest), at `at` and upright at rest.
+    pub fn add_joint(&mut self, name: &str, parent: usize, parent_rest: Mat4, at: Vec3) {
+        let (s, r, t) = (parent_rest.inverse() * Mat4::from_translation(at)).to_scale_rotation_translation();
+        self.nodes.push(Node { name: name.to_string(), parent: Some(parent), t, r, s });
+        self.order.push(self.nodes.len() - 1);
+        self.joints.push(self.nodes.len() - 1);
+        self.inverse_bind.push(Mat4::from_translation(-at));
+    }
+
     pub fn clip(&self, name: &str) -> Option<&Clip> {
         self.clips.iter().find(|c| c.name == name)
     }

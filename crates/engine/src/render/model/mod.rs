@@ -22,6 +22,7 @@ use crate::hands::{Hand, InHand};
 use crate::model::{hold_rotation, Model, MANNEQUIN};
 
 mod buildings;
+mod clothed;
 mod detail;
 mod gear;
 mod info;
@@ -35,6 +36,7 @@ mod textures;
 mod tests;
 
 use buildings::*;
+use clothed::*;
 use detail::*;
 pub(crate) use posed::*;
 pub use gear::*;
@@ -108,6 +110,32 @@ pub struct Cell {
     /// The pose as skinned meshes, drawn live into the scene or a picture of the moment
     /// ([`Models::set_live`]); None for a pose's picture ([`Models::picture`]).
     pub live: Option<std::rc::Rc<Live>>,
+    /// The clip's pose after the live one and how far on the way to it the figure is (0 to 1): it is
+    /// drawn between them ([`super::moving`]). None at the end of a clip and for a portrait.
+    pub next: Option<(std::rc::Rc<Live>, f32)>,
+    /// The clip is played once ([`PoseReq::once`]).
+    pub once: bool,
+}
+
+impl Cell {
+    /// The live pose drawn part `t` of the way to `next`, the pose after it, with the places the cell names (hands, tips, chest).
+    fn toward(&mut self, next: &Cell, t: f32) {
+        let Some(live) = next.live.clone() else { return };
+        self.next = Some((live, t));
+        // (Each cell measures from its own corner: from the feet they agree.)
+        let (a, b) = (self.feet, next.feet);
+        let mix = |p: Vec2, q: Vec2| (p - a).lerp(q - b, t) + a;
+        self.head = self.head.zip(next.head).map(|(p, q)| mix(p, q)).or(self.head);
+        for ((id, p), (other, q)) in self.tips.iter_mut().zip(&next.tips).filter(|(p, q)| p.0 == q.0) {
+            debug_assert_eq!(id, other);
+            *p = mix(*p, *q);
+        }
+        for k in 0..2 {
+            self.grips[k] = mix(self.grips[k], next.grips[k]);
+            self.hands[k] = self.hands[k].lerp(next.hands[k], t);
+        }
+        self.chest = self.chest.lerp(next.chest, t);
+    }
 }
 
 /// A mesh a live pose is made of ([`Models::figure_mesh`]).
@@ -132,6 +160,19 @@ pub struct LivePart {
     /// Its sway chains in the pose ([`super::sway`]): `bones` holds them settled, a figure drawn
     /// with an owner simulates them from frame to frame. None for most.
     pub sway: Option<std::rc::Rc<super::sway::PoseSway>>,
+    /// Its sheet of cloth in the pose ([`super::cloth`]): `bones` has it as the body alone carries it (a live pose) or hanging at rest
+    /// (a picture). None for most.
+    pub cloth: Option<std::rc::Rc<super::cloth::PoseCloth>>,
+    /// A number for its mesh: which piece's cloth is whose from frame to frame.
+    pub key: u64,
+}
+
+impl LivePart {
+    /// A mesh with its bones, no cloth on it.
+    pub fn new(mesh: FigureMesh, texture: Option<Texture2D>, bones: Vec<Mat4>) -> LivePart {
+        let key = hash(&mesh);
+        LivePart { mesh, texture, bones, sway: None, cloth: None, key }
+    }
 }
 
 /// A pose drawn live ([`Cell::live`]): its meshes, world pixels per model unit, the box round
@@ -145,6 +186,12 @@ pub struct Live {
     pub hi: Vec3,
     pub near: bool,
     pub bust: bool,
+    /// The way the figure faces (radians about the vertical, a clip's own turn left out), what it plays and how far through it it is (0 to 1).
+    pub yaw: f32,
+    pub clip: String,
+    pub moment: f32,
+    /// Its standing height (model units).
+    pub stand: f32,
     view: Mat4,
     frame: Vec2,
     crop: Rect,
@@ -198,6 +245,8 @@ struct Loaded {
     textures: RefCell<HashMap<u64, Texture2D>>,
     /// A piece's joints as nodes of the bodies it was worn on (by body id; [`Model::bind_to`]).
     binds: RefCell<HashMap<String, std::rc::Rc<Vec<Option<usize>>>>>,
+    /// A piece's sheet: how near its points may come to the limbs of the bodies it was worn on ([`super::cloth::room_of`]; by body).
+    rooms: RefCell<HashMap<String, std::rc::Rc<Vec<f32>>>>,
     /// Its texture made ready for the card where the model was made (a building's, where it was
     /// built: [`Levels::of`]), taken by the first frame that draws it, which only uploads it; None:
     /// made when first drawn.
@@ -280,6 +329,8 @@ struct Core {
     shape: Vec<(usize, Mat4)>,
     /// Its sway chains ([`ModelDef::sway`], the bones named `Sway…`); None without any.
     rig: Option<super::sway::Rig>,
+    /// Its cloth as a sheet of points ([`super::cloth::sheet_of`]: a skirt, a cloak), its mesh hung on it; None without any.
+    grid: Option<std::sync::Arc<super::cloth::Grid>>,
     /// Its texture's texels per world pixel where the mesh shows it largest ([`texel_density`],
     /// at its own size), 0 without a texture or a measure: the levels the view never shows are
     /// left out of its texture by this ([`super::detail`]).
@@ -554,7 +605,7 @@ fn hash<T: Hash>(v: &T) -> u64 {
 
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), rooms: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
     }
 
     /// [`Loaded::of`], its picture let go of once its texture is on the card when `lets_go` (the

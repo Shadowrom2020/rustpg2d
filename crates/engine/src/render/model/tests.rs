@@ -820,7 +820,7 @@ fn diagonal_walkers_turn_by_an_eighth() {
 fn pictures_go_oldest_first_past_their_memory() {
     let key = |n: u32| PoseKey { model: "m".into(), colors: 0, gear: 0, parts: 0, anim: "idle".into(), frame: n, facing: 0, turn: 0, px: 32, detail: 0 };
     // A picture of 1024 x 1024 takes 4 MB.
-    let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], grips: [Vec2::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None };
+    let cell = Cell { picture: None, rect: Rect::new(0.0, 0.0, 1024.0, 1024.0), base: Rect::default(), feet: Vec2::ZERO, head: None, tips: Vec::new(), hands: [Vec3::ZERO; 2], grips: [Vec2::ZERO; 2], chest: Vec3::ZERO, drawn: Rect::default(), px: PX, live: None, next: None, once: false };
     let mut c = Cache::default();
     let most = PICTURES_MB / 4;
     for n in 0..most as u32 {

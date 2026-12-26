@@ -308,6 +308,76 @@ fn the_workspace_map_names_real_files() {
     assert!(missing.is_empty(), "Documentation/dev/workspace-map.md names files no crate has: {missing:?}");
 }
 
+/// The architecture document and the measurements name real things: a path in backticks that starts at a folder of the
+/// repository is there; a file's name is a file of the repository, or one the code writes and so names itself; of a type, a
+/// function, a constant or a variable (`Type::function`, `snake_case`, `CamelCase`, `RUSTPG_…`) every part is a word of the
+/// sources (the crates' and the scripts'). Plain words (`lib`, `cargo test`) are not judged. What fails here is renamed or gone: mend the document.
+#[test]
+fn the_architecture_names_real_things() {
+    /// Names the sources can't have, each with its reason.
+    const ELSEWHERE: [&str; 1] = [
+        // The repository on GitHub, no folder.
+        "Shadowrom2020/rustpg2d",
+    ];
+    let repo = repo();
+    let (mut files, mut source) = (Vec::new(), String::new());
+    let mut dirs = ["crates", "scripts", "Documentation", "assets", "example_project", ".github"].map(|d| repo.join(d)).to_vec();
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let p = e.path();
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                if e.file_name() != "target" && e.file_name() != "saves" {
+                    dirs.push(p);
+                }
+                continue;
+            }
+            let name = p.strip_prefix(&repo).unwrap().to_string_lossy().replace('\\', "/");
+            let code = name.starts_with("crates/") && (name.ends_with(".rs") || name.ends_with(".wgsl")) || name.starts_with("scripts/") && (name.ends_with(".sh") || name.ends_with(".py"));
+            if code {
+                source.push_str(&std::fs::read_to_string(&p).unwrap());
+                source.push('\n');
+            }
+            files.push(name);
+        }
+    }
+    files.extend(std::fs::read_dir(&repo).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()));
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let words: std::collections::HashSet<&str> = source.split(|c| !word(c)).collect();
+    let names: std::collections::HashSet<&str> = files.iter().map(|f| f.rsplit('/').next().unwrap()).collect();
+    let there = |path: &str| repo.join(path).exists() || files.iter().any(|f| f.ends_with(&format!("/{path}")) || f.contains(&format!("/{}/", path.trim_end_matches('/'))));
+    let mut missing = Vec::new();
+    for doc in ["Documentation/architecture.md", "Documentation/dev/measurements.md"] {
+        let text = std::fs::read_to_string(repo.join(doc)).unwrap();
+        let mut line = 1;
+        for (k, part) in text.split('`').enumerate() {
+            let here = line;
+            line += part.matches('\n').count();
+            // (Every second part stands in backticks.)
+            if k % 2 == 0 || ELSEWHERE.contains(&part) {
+                continue;
+            }
+            // A call's arguments and a value given are no names: `begin(label)`, `RUSTPG_PERF=1`.
+            let name = part.split(['(', '=']).next().unwrap();
+            let is_file = [".rs", ".wgsl", ".py", ".sh", ".md", ".ron", ".toml", ".yml", ".png", ".txt"].iter().any(|x| name.ends_with(x));
+            let bad = if name.is_empty() || !name.chars().all(|c| word(c) || matches!(c, ':' | '.' | '/' | '-')) || name.starts_with('.') {
+                None
+            } else if name.contains('/') {
+                // (A folder or a file of a creator's project, `editor/meta.ron`, the code names itself.)
+                (!there(name) && !source.contains(name.trim_end_matches('/'))).then_some(name)
+            } else if is_file {
+                (!names.contains(name) && !source.contains(name)).then_some(name)
+            } else {
+                let coded = |w: &str| w.contains('_') || w.contains("::") || (w.starts_with(|c: char| c.is_ascii_uppercase()) && w.chars().any(|c| c.is_ascii_lowercase()));
+                (coded(name) && !name.contains('-')).then(|| name.split(|c| !word(c)).find(|w| !w.is_empty() && !words.contains(w))).flatten()
+            };
+            if let Some(bad) = bad {
+                missing.push(format!("{doc}:{here}: `{part}`{}", if bad == part { String::new() } else { format!(" ({bad})") }));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "named, but not in the repository:\n{}", missing.join("\n"));
+}
+
 /// Hair colours reach every piece of hair (2026-12-09: the Meshy heads' hair, beards and hats had
 /// lost their colour features): each model piece of the example and the starter library in the
 /// slot `hair` or `beard`, and each `headwear` piece whose model shows a colour of the hair's,

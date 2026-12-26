@@ -344,8 +344,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
 
   **Verify.** The maintainer has read the review and marked each finding: now, backlog, or leave.
 
-  **So far (2026-12-24).** The review is written (`Documentation/architecture.md`, *Review for 0.45.0*, with the target
-  picture); what became of each finding stands there and under *Technical debt* below.
+  **So far (2026-12-24).** The review was written and its findings were worked off (*Technical debt* below). What they
+  changed and decided is in `Documentation/architecture.md` §8 (*What the 0.45.0 review changed and decided*); each finding with what
+  became of it, and the target picture, is in git history (`git show c7e47071:Documentation/architecture.md`).
 
 - [~] The complete test — `feature/complete-test`
 
@@ -439,7 +440,7 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   count the always prepared spells. Left as it is (the maintainer, 2026-12-24): the editor's map view draws with
   the device's default graphics options, so a map looks the same for every creator. Mended (2026-12-25): a scene's next line no longer waits for a route the scene doesn't wait for;
   in a fight a move route's waits, jumps and clips take the rounds' time as its steps do; what a new game, a load and a map
-  change clear is one table (`Documentation/architecture.md`) with its faults mended (a load in a fight, areas and windows left open);
+  change clear is one table (`Documentation/architecture.md` §4) with its faults mended (a load in a fight, areas and windows left open);
   furniture facing up after a script's `place()`; every place that lets hours pass runs down what lasts (`Game::pass_hours`);
   `change_shape`'s `keep_hp` false is described as it works; the script API's version is 0.45;
   a quest's marker hangs over its target (`runtime/markers.rs`); a spell's rounds are counted on its caster's turns
@@ -502,7 +503,8 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   **So far (2026-12-24).** Of the review's findings A1 to A24 are done (A5, A6 and A23 with the
   save's new layout were the one format break);
   the screens have one order and four rules (A11). A26 is closed by measurement
-  (2026-12-25: a one-line change to the engine builds the workspace in 17 s, a split would save under a third at best: one crate stays). Open: A25. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
+  (2026-12-25: a one-line change to the engine builds the workspace in 17 s, a split would save under a third at best: one crate stays). A25 is closed (2026-12-26): the architecture document says what is true today, its measurements are
+  in `Documentation/dev/measurements.md`, and a test finds a name in it that the code no longer has. Mended (2026-12-24): doc comments that carried a neighbour's sentence, the doubled one in the architecture document,
   what the engine's fingerprint counts (`gfx`, the `.ron` files), the test
   `project_files_are_written_whole` with any test module, `Workspace::new_def` marks the project changed itself, `food_tests`
   stands with what it tests, `Models`' maps are private to `loading.rs` (A15), `plugins::install`, `install_from` and `remove`
@@ -971,7 +973,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 - **Linked structures** (left out of 0.36): placed copies of a structure that follow when the
   structure changes. Structures are stamps today; this needs the map to remember what was placed.
 - **World units in tiles or feet:** not done: sizes stay in world pixels (the maintainer, 2026-12-24). It was a proposal of
-  0.37's smooth renderer (`Documentation/architecture.md` §4).
+  0.37's smooth renderer.
 - **Consoles:** not supported (the Steam Deck counts as one): the engine is mouse and keyboard only (the user, 2026-12-01).
 - **Visible quivers** (what is left of *Visible helmets, hats, backpacks and quivers*, moved from
   0.20.0): helmets, hats and armour show as the figure's pieces (`ItemDef.wear`), backpacks on the
@@ -1008,7 +1010,7 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
   `tavern_upper` at 14,11 near its south side): moving the stairwell means moving its portal and
   spawn.
 
-- **Memory and size, ideas left** (from 0.42.0; the numbers are in `Documentation/architecture.md` and the CHANGELOG):
+- **Memory and size, ideas left** (from 0.42.0; the numbers are in `Documentation/dev/measurements.md` and the CHANGELOG):
   - the gapless loops prepared at the start for the five ambiences (13 to 16 MB) could go, since the mixer loops any length;
   - one texture on the card for models that share a picture unchanged (41 MB at the start, 59 MB after a second map);
   - pictures kept compressed on the card; a ground atlas kept on disk (not needed at today's map-change times);

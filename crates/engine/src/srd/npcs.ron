@@ -622,6 +622,7 @@
                 dice: "2d4+4",
                 damage_type: Some(Bludgeoning),
                 condition: Some(Prone),
+                effect_size: Some(Medium),
             ),
         ],
         initiative: Some(5),

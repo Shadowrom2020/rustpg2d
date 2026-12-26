@@ -1209,7 +1209,18 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     one time in four, its slot spent. *Flesh to Stone* and *Contagion* count (since 0.45): three saves
     made end them, three failed turn to stone (or let the contagion last without more saves), in any order. Concentrated on for
     its whole minute, *Flesh to Stone* is for good: until *Greater Restoration* ends it. *Dominate Person*, *Dominate Beast* and
-    *Dominate Monster* (since 0.45) let their target save again whenever it takes damage, not at its turns.
+    *Dominate Monster* (since 0.45) let their target save again whenever it takes damage, not at its turns. *Weird* hurts again (5d10) at each
+    failed save.
+  - **Confusion** (since 0.45) takes the target's bonus actions and reactions and rolls a d10 as its turn starts: 1 it walks off in a random direction, 2 to 6 it does
+    nothing, 7 or 8 it strikes at a random creature in reach, 9 or 10 it does as it likes. The log says which.
+  - **Breaking free** (since 0.45): *Entangle*, *Web*, *Black Tentacles* and *Ensnaring Strike* hold until the *Escape* action, a Strength (Athletics)
+    check against the spell's DC, succeeds. *Ensnaring Strike*'s vines hurt at the start of each turn, without a save.
+  - **Who saves how** (since 0.45): a plant always fails against *Blight*, a construct has disadvantage against *Shatter*, a Large or larger creature
+    advantage against *Ensnaring Strike*. The caster's friends let *Calm Emotions* happen. *Hypnotic Pattern* does nothing to a creature that can't
+    see it, and *Chain Lightning* leaps only within 30 feet of its first target.
+  - **A higher maximum** (since 0.45): *Aid* raises the hit point maximum and the hit points by 5 for each slot level above 1, *Heroes' Feast* by 2d10; when it
+    ends, what is above the old maximum is gone. *Prayer of Healing* also gives a short rest's benefits (hit dice, what a short rest brings
+    back) to each target, once until its next long rest.
   - **What ends it early** (since 0.45): *Sleep*, *Hypnotic Pattern* and *Eyebite*'s sleep are over for a target that takes
     damage or whom another creature shakes out of it with its action (*Help*). Who is held by the pattern has a speed of 0.
   - **On a successful save** (since 0.45): what follows this part is for those who made the save (*Flesh to Stone*: can't
@@ -1378,6 +1389,12 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   - **moves with the caster** and a radius in feet (*Spirit Guardians*: 15 ft around the cleric,
     3d8 radiant, WIS save for half, foes only, their speed halved);
   - **silence**: no spell with a verbal component is cast inside (*Silence*);
+  - **moved and drifting** (since 0.45): *Moonbeam* is moved up to 60 ft with an action on later turns (its row *again*), and burns whom it comes
+    over; *Gust of Wind* is turned with a bonus action; *Cloudkill* and *Incendiary Cloud* drift 10 ft away from the caster at the start of
+    each of its turns;
+  - **nobody sees through it** (since 0.45): *Wall of Fire*, *Wall of Thorns* and *Prismatic Wall* hide who is behind them; blindsight and tremorsense find them;
+  - **larger from a higher slot** (since 0.45): *Fog Cloud* 20 ft, *Confusion* 5 ft a level; *Guardian of Faith* is gone when it has dealt 60 damage;
+  - where the text says *ends its turn there*, the area acts at the end of a turn and on whoever enters it, once a turn (since 0.45);
   - **acts at the end of a turn** and **rolls** (since 0.45): *Flaming Sphere* appears on a free tile you aim at, burns
     whoever ends its turn within 5 ft of it, and sheds light. Its row *again* (a bonus action) rolls it up to 30 ft: into a
     creature's space, which makes the save, and there it stops;

@@ -771,7 +771,26 @@ Enfeeblement*); an **Only** part's *Hp over* is for those with more hit points t
 More parts and fields since 0.45: **Ends** says what ends the spell on a target before its time, *damage* or *another's action*
 (*Sleep*, *Hypnotic Pattern*); **Spares** names the creature types that always make its saves (*Flesh to Stone*: constructs);
 **Repeat**'s *Saves that decide* asks for so many of a kind (*Flesh to Stone*, *Contagion*: 3); a **Lasting**
-area *Acts at the end of a turn* instead of at its start, and with *Rolls* the spell's later uses move it (*Flaming Sphere*).
+area *Acts at the end of a turn* instead of at its start (with *repeat* also on whoever enters it: *Moonbeam*, *Grease*), and with *Rolls* the spell's later uses move it (*Flaming Sphere*).
+**Moved (with Again)** moves the whole area by so many feet with the spell's *Again* (*Moonbeam*: 60) or turns a line from the caster (*Gust of Wind*);
+*moves* lets a cloud drift away from the caster each turn, as it does a wall; **Nobody sees through it** is for a wall that can be walked through (*Wall of
+Fire*); **Gone after damage in all** ends it after so much damage dealt (*Guardian of Faith*: 60).
+
+More parts, each for one sentence of a spell's text (since 0.45):
+
+| Part | What it is for |
+|---|---|
+| **Area grows** | The radius is so many feet more for each slot level above the spell's own (*Fog Cloud*: 20). |
+| **Raise max HP** | The hit point maximum and the hit points rise by the dice for the spell's duration (*Aid*, *Heroes' Feast*). |
+| **Short rest** | The targets have a short rest's benefits, each once until its next long rest (*Prayer of Healing*). |
+| **Save of** | Creatures of these types, or of this size and larger, *fail* the save, or make it with *disadvantage* or *advantage* (*Blight*: plants fail). |
+| **Escape** | The spell's condition ends when the target's action, a Strength (Athletics) check against the spell's DC, breaks free (*Entangle*, *Web*). |
+| **Willing** | One of the caster's side lets it happen and makes no save (*Calm Emotions*). |
+| **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
+| **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
+
+**Repeat** has *Its own damage dice* where they are not the spell's first (*Weird*: 5d10) and *Damage only, no save* (*Ensnaring Strike*). Two more buffs:
+*More max HP*, and *Confused*, which rolls *Confusion*'s d10 at the start of each turn.
 A poison's *An action wakes a sleeper* is for *Essence of Ether* and *Spider's Sting*. A class action may name what pays
 for it when its own uses are gone (*Used up: paid from*: Intimidating Presence from *Rage*).
 

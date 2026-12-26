@@ -19,6 +19,8 @@ pub(super) struct ShortRest {
     sel: usize,
     /// The hit dice each one spent in this rest and the HP they gave.
     got: Vec<(Who, u32, i32)>,
+    /// Whom a spell gives its benefits (Prayer of Healing): they alone rest, and no hour passes. None: a rest of the whole party.
+    by_spell: Option<Vec<Who>>,
 }
 
 impl ShortRest {
@@ -70,17 +72,30 @@ impl Game {
         // (On the first one who can spend a die, else on *Done*.)
         let party = self.rest_party();
         let sel = party.iter().position(|w| self.can_spend_hit_die(*w)).unwrap_or(party.len());
-        self.windows.rest = Some(ShortRest { sel, got: Vec::new() });
+        self.windows.rest = Some(ShortRest { sel, got: Vec::new(), by_spell: None });
+    }
+
+    /// A spell gives `whom` the benefits of a short rest (Prayer of Healing): the window for the hit dice of those here who can
+    /// spend some; without any, or in a fight, what comes back comes back at once.
+    pub(super) fn short_rest_by_spell(&mut self, whom: Vec<Who>) {
+        let sel = self.rest_party().into_iter().filter(|w| whom.contains(w)).position(|w| self.can_spend_hit_die(w));
+        self.windows.rest = Some(ShortRest { sel: sel.unwrap_or(0), got: Vec::new(), by_spell: Some(whom) });
+        if sel.is_none() || self.fight.is_some() || !self.combat.enabled() {
+            self.finish_short_rest();
+        }
     }
 
     pub(super) fn rest_open(&self) -> bool {
         self.windows.rest.is_some()
     }
 
-    /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44).
+    /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44); those a spell rests alone.
     fn rest_party(&self) -> Vec<Who> {
         let mut v = vec![Who::HERO];
         v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.hp_of(&self.loaded.entities[i]) > 0 && !self.is_down(i)).map(|(i, _)| self.loaded.entities[i].who()));
+        if let Some(whom) = self.windows.rest.as_ref().and_then(|r| r.by_spell.as_ref()) {
+            v.retain(|w| whom.contains(w));
+        }
         v
     }
 
@@ -94,7 +109,7 @@ impl Game {
         }
     }
 
-    /// Ends the short rest: an hour passes.
+    /// Ends the short rest: an hour passes (not when a spell gave it).
     fn finish_short_rest(&mut self) {
         // (Song of Rest: each one who spent hit dice heals one die more.)
         let got = self.windows.rest.as_ref().map(|r| r.got.clone()).unwrap_or_default();
@@ -109,12 +124,17 @@ impl Game {
             self.ui.toast(self.named(who, format!("{} +{n}", crate::lang::tr_ui("Song of Rest"))));
         }
         // (Arcane / Natural Recovery: before the resources come back.)
-        for who in self.who_rests(false) {
+        let spell = self.windows.rest.take().and_then(|r| r.by_spell);
+        let by_spell = spell.is_some();
+        let whom = spell.unwrap_or_else(|| self.who_rests(false));
+        for &who in &whom {
             self.slot_recovery(who);
         }
-        self.windows.rest = None;
-        self.rest_resources(false);
-        self.rest_slots(false);
+        self.rest_resources(&whom, false);
+        self.rest_slots(&whom, false);
+        if by_spell {
+            return;
+        }
         self.pass_hours(1.0);
         self.ui.toast("An hour passes.".into());
     }
@@ -277,8 +297,8 @@ impl Game {
             return false;
         }
         self.world.person.last_long_rest = Some(now);
-        self.rest_resources(true);
         let party = self.who_rests(true);
+        self.rest_resources(&party, true);
         for &who in &party {
             self.long_rest_of(who);
         }
@@ -286,7 +306,7 @@ impl Game {
         for &who in party.iter().filter(|w| self.loaded.entities.who(**w).is_some()).collect::<Vec<_>>() {
             self.rest_diseases(who);
         }
-        self.rest_slots(true);
+        self.rest_slots(&party, true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();
         for &who in &party {

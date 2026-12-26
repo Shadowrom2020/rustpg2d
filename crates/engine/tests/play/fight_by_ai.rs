@@ -147,14 +147,15 @@ fn a_breath_recharges_and_a_witch_casts_while_the_ai_fights_for_everyone() {
     let points = |n: i32| seen.fx.iter().filter(|f| f.contains(&format!(":legendary{n}:"))).count();
     assert!(points(2) >= 2 && points(1) >= 1 && points(0) >= 1, "{:?}", seen.fx);
     assert!(seen.said("Drake: Snap (legendary action)") >= 3, "{:#?}", seen.log);
-    // (The witch's best first: her one lasting area on the two who stand together, and it runs out; then her bolts.)
+    // (The witch's best first: her one lasting area on the two who stand together, moved after them when they walk out of it, and it
+    // runs out; then her bolts.)
     assert_eq!(seen.areas[..2], ["-".to_string(), "moonbeam:5:60s@4,6".into()], "{:?}", seen.areas);
     assert!(seen.areas.iter().skip(2).any(|a| a.starts_with("moonbeam:5:") && !a.contains(":60s")) && seen.areas.last().is_some_and(|a| a == "-"), "{:?}", seen.areas);
-    assert_eq!(seen.said("Witch: Moonbeam"), 1, "one slot of the second level: {:#?}", seen.log);
+    assert_eq!(seen.said("Witch: Moonbeam (slot 2)"), 1, "one slot of the second level: {:#?}", seen.log);
     assert_eq!(seen.said("Witch: Magic Missile"), 2, "two of the first: {:#?}", seen.log);
     assert!(seen.said("Witch: Fire Bolt") > 0 || seen.said("Witch >") > 0, "{:#?}", seen.log);
     // (The bite throws the hero down, who gets up on the next turn.)
-    assert!(seen.said("STR 20/30 failed, Prone") > 0 && seen.effects.iter().any(|e| e.contains("prone")) && seen.effects.iter().filter(|e| e.is_empty()).count() >= 2, "{:?}", seen.effects);
+    assert!(seen.said("/30 failed, Prone") > 0 && seen.effects.iter().any(|e| e.contains("prone")) && seen.effects.iter().filter(|e| e.is_empty()).count() >= 2, "{:?}", seen.effects);
     // (Won: the monsters are dead, both of the party stand and paid for it.)
     assert_eq!((g.named_entity_tile("Drake"), g.named_entity_tile("Witch")), (None, None));
     let hp = |f: String| f.trim_start_matches("Some(").trim_end_matches(')').parse::<i32>().unwrap_or(-1);

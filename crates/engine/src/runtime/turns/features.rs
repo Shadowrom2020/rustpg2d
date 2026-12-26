@@ -180,8 +180,8 @@ impl Game {
     }
 
     /// A rest gives back the resources: a short rest those that recharge on one (and Relentless
-    /// Rage's count), a long rest all of them; the hero's and the party's.
-    pub(in crate::runtime) fn rest_resources(&mut self, long: bool) {
+    /// Rage's count), a long rest all of them; those of `whom`, who rest (`who_rests`).
+    pub(in crate::runtime) fn rest_resources(&mut self, whom: &[Who], long: bool) {
         let keep = |t: Option<ClassTraits>, m: &mut BTreeMap<String, i32>| {
             if long {
                 m.clear();
@@ -197,7 +197,7 @@ impl Game {
             }
         };
         // (Party members elsewhere: a long rest still counts for them.)
-        for who in self.who_rests(long) {
+        for who in whom.iter().copied() {
             let t = self.who_traits(who);
             if let Some(s) = self.sheet_mut(who) {
                 keep(t, &mut s.spent);
@@ -1556,6 +1556,24 @@ impl Game {
         }
     }
 
+    /// `who` ended its turn: what lasts only while the one who did it is in its line of sight (`LastsWhile::Seen`: a nalfeshnee's
+    /// Horror Nimbus) is over when that one isn't.
+    pub(super) fn drop_unseen(&mut self, who: Who) {
+        let mut over: Vec<String> = Vec::new();
+        for a in self.who_conditions(who).iter().filter(|a| a.lasts_while == conditions::LastsWhile::Seen) {
+            let out = self.caster_in_fight(&a.source).is_some_and(|b| self.cover(who, b) == crate::srd::combat::Cover::Total);
+            if out && !over.contains(&a.source) {
+                over.push(a.source.clone());
+            }
+        }
+        for s in over {
+            if let Some(l) = self.who_conditions_mut(who) {
+                conditions::remove_source(l, &s);
+            }
+            self.fight_log(format!("{}: {} {}", self.who_name(who), self.source_name(&s), crate::lang::tr_ui("ends")));
+        }
+    }
+
     /// One who can do only one thing on its turn (`Buff::OneThing`: Abjure Foes) has begun to move, to act or taken a Bonus
     /// Action: the other two are gone for this turn. Asked whenever the turn goes on.
     pub(super) fn one_thing(&mut self) {
@@ -1590,7 +1608,7 @@ impl Game {
 
     /// Whether `f` may take a reaction: it has taken none since its last turn, and nothing keeps it from it (`Buff::NoReactions`).
     pub(super) fn may_react(&self, f: &super::Fighter) -> bool {
-        !f.reacted && !conditions::buffs(self.who_conditions(f.who)).any(|b| matches!(b, conditions::Buff::NoReactions))
+        !f.reacted && !conditions::buffs(self.who_conditions(f.who)).any(|b| matches!(b, conditions::Buff::NoReactions | conditions::Buff::Confused))
     }
 
     /// Whom `who` holds in its grapples now (a roper's tentacles).

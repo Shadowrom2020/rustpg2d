@@ -639,7 +639,11 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   damage of the vampire's bite), **Without a saving throw** (it simply happens), **Pulls the target closer** by so many feet (a roper's *Reel*, on whom
   it has *Grappled by it*), **As often as it likes** (without it an action that deals no damage and doesn't recharge is used once a fight),
   **Dash and Disengage for itself** with **Attacks more this turn** (a clay golem's *Hasten*: and a third strike) and, among *Only on a target that is*,
-  *Unaffected* (not under this very action already: a gold dragon's *Weakening Breath*)), **legendary actions** (an
+  *Unaffected* (not under this very action already: a gold dragon's *Weakening Breath*) and *Sees it* (a ghost's *Horrific Visage*)); more since 0.45: **Only its
+  enemies** ("each enemy": a sphinx's roar), **Only creature types** and **Not on creature types** (a harpy's song, a lich's *Disrupt Life*), **Pushes
+  the target away** by so many feet (*Repulsion Breath*), **Condition and push up to size** (a larger one takes only the damage: a giant ape's boulder), **Immune
+  after a save** (for the rest of the fight: a mummy's glare) and **Throws whom it holds** (a kraken's *Fling*: beside another foe within so many feet, who makes
+  the save too, else as far as it can)), **legendary actions** (an
   attack or a save action and its cost, *Once until its next turn* for one the text allows only then; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

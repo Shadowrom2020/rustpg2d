@@ -23,7 +23,7 @@ fn start(name: &str) -> bool {
 
 /// A meadow of 24 by 14 tiles: the hero at `hero`, the guards kit and fen (100 hit points) at `guards` following them, and the
 /// goblin `Gob` at 14,6 with the block of `beast`, which acts first, saves nothing and stays where it is.
-fn meadow(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &StatBlock) -> Game {
+pub(crate) fn meadow(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &StatBlock) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(7);
@@ -66,14 +66,14 @@ fn meadow(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &Stat
     game
 }
 
-fn companion_hp(g: &Game, who: &str) -> i32 {
+pub(crate) fn companion_hp(g: &Game, who: &str) -> i32 {
     let s = g.status();
     let c = s.split("companions=[").nth(1).and_then(|c| c.split(']').next()).unwrap_or_default();
     c.split(&format!("{who}:")).nth(1).and_then(|s| s.split('/').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("{who}: {c}"))
 }
 
 /// The saves of `ability` asked for in the log.
-fn saves(g: &mut Game, ability: &str) -> usize {
+pub(crate) fn saves(g: &mut Game, ability: &str) -> usize {
     log(g).matches(&format!(": {ability} ")).count()
 }
 

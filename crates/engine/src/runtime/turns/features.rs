@@ -1503,6 +1503,7 @@ impl Game {
 
     /// `who` took damage: what damage ends is over (Turn Undead, a sleeping breath), and the saves it makes when hurt are made.
     pub(in crate::runtime) fn hurt_ends(&mut self, who: Who) {
+        self.witnessed(who);
         let list = self.who_conditions(who);
         // (Charm Person: only when its caster or that one's side does it; and not by a vampire's Bite.)
         let by = self.resolving.killer;

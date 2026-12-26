@@ -1522,7 +1522,6 @@ const AREAS_NOT_BUILT: &[&str] = &[
     "hezrou Stench",
     "hobgoblin-captain Aura of Authority",
     "ice-mephit Death Burst",
-    "kraken Toxic Ink",
     "magma-mephit Death Burst",
     "magmin Death Burst",
     "remorhaz Heat Aura",
@@ -1662,7 +1661,7 @@ fn a_spells_save_and_slots_are_as_its_text_says() {
     let says = |marks: &[&str], not: &[&str]| -> Vec<&str> { b.db.spells.iter().filter(|d| marks.iter().any(|m| d.description.contains(m)) && !not.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect() };
     assert_eq!(has(&|p| matches!(p, SaveOf { .. })), says(&["creature automatically fails the save", "Construct has Disadvantage on the save", "larger creature has Advantage on this save"], &[]));
     // (Freezing Sphere's frozen water, Tsunami's swimmers and Earthquake's rubble are not played.)
-    assert_eq!(has(&|p| matches!(p, Escape)), says(&["Strength (Athletics) check"], &["freezing-sphere", "tsunami", "earthquake"]));
+    assert_eq!(has(&|p| matches!(p, Escape)), says(&["Strength (Athletics) check", "escape DC equal to your spell save DC"], &["freezing-sphere", "tsunami", "earthquake"]));
     // ("ends it turn there" is the SRD's own slip in Black Tentacles.)
     assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.turn_end)), says(&["ends its turn there", "ends it turn there", "ends its turn in the", "ends its turn within 5 feet of the sphere"], &[]));
     assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.opaque)), says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]));
@@ -1950,7 +1949,7 @@ fn a_monsters_condition_without_a_time_has_an_end() {
     let mut found: BTreeMap<String, StatAction> = BTreeMap::new();
     for c in &b.db.characters {
         for a in c.stats.iter().flat_map(|s| &s.actions) {
-            let ends = matches!(a.condition, None | Some(Prone | Petrified)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always;
+            let ends = matches!(a.condition, None | Some(Prone | Petrified | Exhaustion)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always;
             assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, a.condition);
             found.insert(format!("{} {}", c.id, a.name), a.clone());
         }
@@ -2138,9 +2137,7 @@ fn a_multiattacks_text_and_its_parts_agree() {
     use rustpg_engine::srd::statblock::{multi_attacks_left, npc_templates};
     use rustpg_engine::srd::StatBlock;
     // (Named in the text, but nothing the game has: told in the manual's chapter on the rules.)
-    const NOT_BUILT: &[(&str, &[&str])] = &[
-        ("rust-monster", &["Antennae"]),
-    ];
+    const NOT_BUILT: &[(&str, &[&str])] = &[];
     let b = starter();
     let number = |w: &str| ["one", "two", "three", "four", "five", "six"].iter().position(|x| *x == w).map(|k| k as u32 + 1);
     // The attacks the text counts, of the way with the most ("… or it makes three Poison Ray attacks").
@@ -2254,7 +2251,7 @@ fn a_multiattacks_text_and_its_parts_agree() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     unbuilt.sort();
     assert_eq!(unbuilt, NOT_BUILT.iter().map(|(id, w)| (id.to_string(), w.iter().map(|x| x.to_string()).collect())).collect::<Vec<_>>());
-    assert_eq!(with_actions, 59, "monsters and templates whose Multiattack names an action or a spell");
+    assert_eq!(with_actions, 60, "monsters and templates whose Multiattack names an action or a spell");
     // (A lycanthrope's text names both its forms' attacks: each form's parts name its own.)
     let parts = |id: &str| b.db.character(id).unwrap().stats.as_ref().unwrap().multiattack_of.clone();
     for (id, once) in [("werebear-bear", "Bite"), ("wereboar-boar", "Gore"), ("wererat-rat", "Bite"), ("weretiger-tiger", "Bite"), ("werewolf-wolf", "Bite")] {
@@ -2320,8 +2317,45 @@ fn legendary_actions_and_holds_agree_with_their_texts() {
         }
     }
     holds.sort();
-    assert_eq!(once, 18, "legendary actions taken once a round");
+    assert_eq!(once, 40, "legendary actions taken once a round");
     assert_eq!(holds, ["aboleth 4", "chain-devil 2", "chuul 2", "giant-crab 2", "giant-scorpion 2", "glabrezu 2", "kraken 10", "otyugh 2", "roper 6", "vampire 2", "vampire-spawn 2"]);
+}
+
+/// "The dragon uses Spellcasting to cast Mind Spike (level 4 version)": a legendary action of that name casts that spell at that level;
+/// "Divine Aid (2/Day). The deva casts Cure Wounds, Lesser Restoration, or Remove Curse": those are the spells marked so, with these uses.
+#[test]
+fn legendary_spells_and_divine_aid_are_what_their_texts_cast() {
+    use rustpg_engine::srd::statblock::{npc_templates, FeatureKind};
+    let b = starter();
+    let (mut legendary, mut aids) = (0, 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        for f in &s.features {
+            // (A vampire in mist form takes no action.)
+            if f.kind == FeatureKind::Legendary && f.text.contains(" cast") && id != "vampire-mist" {
+                let a = s.actions.iter().find(|a| a.name == f.name).unwrap_or_else(|| panic!("{id}: no {}", f.name));
+                let d = b.db.spell(&a.spell).unwrap_or_else(|| panic!("{id} {}: no spell", f.name));
+                let told = f.text.split_once(&d.name).unwrap_or_else(|| panic!("{id} {}: {}", f.name, f.text)).1;
+                let level = told.strip_prefix(" (level ").and_then(|r| r.chars().next()?.to_digit(10)).unwrap_or(d.level);
+                assert_eq!((a.spell_level.max(d.level), a.legendary_only, a.on_itself), (level, true, told.starts_with(" on itself")), "{id} {}", f.name);
+                assert!(s.legendary_points > 0 && s.legendary.iter().any(|l| l.action == f.name), "{id} {}", f.name);
+                let dc = f.text.split_once("spell save DC ").and_then(|(_, r)| r.split(')').next()?.parse().ok()).or(s.spellcasting.as_ref().map(|c| c.dc));
+                assert_eq!(Some(a.dc), dc, "{id} {}", f.name);
+                legendary += 1;
+            }
+            if let Some(n) = f.name.strip_prefix("Divine Aid (").and_then(|r| r.chars().next()?.to_digit(10)) {
+                let have: Vec<_> = s.spellcasting.iter().flat_map(|c| &c.spells).filter(|x| x.aid).collect();
+                let names = f.text.split_once(" casts ").unwrap().1.split(", using").next().unwrap().split(", requiring").next().unwrap();
+                let mut told: Vec<&str> = names.split(", ").map(|x| x.trim_start_matches("or ").split(" (").next().unwrap()).collect();
+                let mut is: Vec<&str> = have.iter().map(|x| b.db.spell(&x.spell).unwrap().name.as_str()).collect();
+                told.sort_unstable();
+                is.sort_unstable();
+                assert_eq!((is, have.iter().all(|x| x.per_day == n && x.innate)), (told, true), "{id}");
+                aids += 1;
+            }
+        }
+    }
+    assert_eq!((legendary, aids), (28, 9), "legendary spells, Divine Aids");
 }
 
 /// *Using a Higher-Level Spell Slot*: "you can target one additional creature for each spell slot level above …" is a spell's

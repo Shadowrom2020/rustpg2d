@@ -38,6 +38,8 @@ pub(in crate::runtime) struct Cand {
     pub target_hp: i32,
     /// It needs concentration and the caster already concentrates.
     pub blocked: bool,
+    /// The mode it is cast in (`SpellPart::Mode`: a Command's word).
+    pub mode: usize,
 }
 
 /// Which candidate to cast (an index), by the AI's rules.
@@ -47,6 +49,10 @@ pub(in crate::runtime) fn pick_cast(cands: &[Cand]) -> Option<usize> {
         // (The strongest; among equals the lowest slot.)
         cands.iter().enumerate().filter(|(_, c)| c.kind == kind && ok(c) && f(c)).max_by_key(|(_, c)| (c.avg, -(c.slot as i32))).map(|(k, _)| k)
     };
+    // (One that is down gets up with any hit point: the cheapest slot, the strongest of those.)
+    if let Some((k, _)) = cands.iter().enumerate().filter(|(_, c)| c.kind == CastKind::Heal && ok(c) && c.target_hp <= 0).min_by_key(|(_, c)| (c.slot, -c.avg)) {
+        return Some(k);
+    }
     if let Some(k) = best(CastKind::Heal, &|_| true) {
         // (The strongest heal, cast at its lowest slot.)
         let spell = &cands[k].spell;
@@ -117,7 +123,7 @@ impl Game {
         let mut helps: Vec<(String, u32, crate::skills::SpellDef, i32, bool)> = Vec::new();
         for (id, slot) in self.cast_options(me) {
             let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0).at_slot(slot)).filter(|d| slot > 0 || d.level == 0) else { continue };
-            let open = match d.casting {
+            let open = match self.cast_time(me, &d) {
                 crate::skills::SpellCast::Action => !turn.action && turn.can_use(MultiUse::Spell(&id)),
                 crate::skills::SpellCast::Bonus => !turn.bonus,
                 _ => false,
@@ -130,37 +136,37 @@ impl Game {
         }
         helps.sort_by_key(|h| (!h.4, h.1));
         let wants = |g: &Game, h: &(String, u32, crate::skills::SpellDef, i32, bool), w: Who| g.may_be_taken(me, &h.2, w) && if h.4 { g.gains_from(&h.2, h.1, w) && !g.cant_regain_hp(w) } else { g.dying(w) };
-        for h in helps.iter().filter(|h| h.4) {
-            let Some(w) = down.iter().copied().find(|w| self.who_dist(me, *w) <= h.3 && wants(self, h, *w)) else { continue };
-            if h.2.casting == crate::skills::SpellCast::Action {
+        // Where it could go first (a walk a turn), and how far that is from somebody.
+        let reach = if turn.ai_walked { Default::default() } else { self.reachable(me) };
+        let (here, n) = (self.who_tile(me), self.space_n(me));
+        let from = |g: &Game, t: TilePos, w: Who| space_dist(space_anchor(t, n), n, g.space_anchor(w), g.space_n(w));
+        // The best help this turn: healing before making it stable, the cheapest slot (any hit point brings it up), from here before
+        // after a walk, the shortest one: Cure Wounds a few steps on rather than Aid's higher slot at once.
+        type Rank = (bool, u32, bool, u32);
+        let mut best: Option<(Rank, usize, Who, TilePos)> = None;
+        for (k, h) in helps.iter().enumerate() {
+            for w in down.iter().copied().filter(|w| wants(self, h, *w)) {
+                let now = (self.who_dist(me, w) <= h.3).then_some((0, here));
+                let walk = || reach.iter().map(|(t, (cost, _))| (*cost, *t)).filter(|(_, t)| *t != here && from(self, *t, w) <= h.3 && self.cover_from(*t, me, w) != crate::srd::combat::Cover::Total).min();
+                let Some((cost, t)) = now.or_else(walk) else { continue };
+                let rank = (!h.4, h.1, now.is_none(), cost);
+                if best.as_ref().is_none_or(|b| (rank, t) < (b.0, b.3)) {
+                    best = Some((rank, k, w, t));
+                }
+            }
+        }
+        let Some((rank, k, w, goal)) = best else { return false };
+        if !rank.2 {
+            let h = &helps[k];
+            if self.cast_time(me, &h.2) == crate::skills::SpellCast::Action {
                 // (From here with its action: the casting step's.)
                 return false;
             }
             let keep = std::mem::take(&mut self.resolving.mode);
             let cast = self.cast_spell_in_fight(&h.0, h.1, CastAt::On(w), false).is_ok();
             self.resolving.mode = keep;
-            if cast {
-                return true;
-            }
+            return cast;
         }
-        if turn.ai_walked {
-            return false;
-        }
-        let reach = self.reachable(me);
-        let (here, n) = (self.who_tile(me), self.space_n(me));
-        let from = |g: &Game, t: TilePos, w: Who| space_dist(space_anchor(t, n), n, g.space_anchor(w), g.space_n(w));
-        let mut best: Option<((bool, u32), TilePos)> = None;
-        for h in &helps {
-            for w in down.iter().copied().filter(|w| wants(self, h, *w)) {
-                for (t, (cost, _)) in reach.iter() {
-                    let rank = (!h.4, *cost);
-                    if best.is_none_or(|b| (rank, *t) < b) && from(self, *t, w) <= h.3 && self.cover_from(*t, me, w) != crate::srd::combat::Cover::Total {
-                        best = Some((rank, *t));
-                    }
-                }
-            }
-        }
-        let Some((_, goal)) = best.filter(|b| b.1 != here) else { return false };
         let path = Self::path_to(&reach, here, goal);
         if path.is_empty() {
             return false;
@@ -193,8 +199,10 @@ impl Game {
             let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0)) else { continue };
             // (Used again without a slot: by its own action, `SpellPart::Again`.)
             let again = slot == 0 && d.level > 0;
-            let casting = if again { d.again().map_or(d.casting, |a| a.0) } else { d.casting };
-            if casting != crate::skills::SpellCast::Action || (!again && d.again().is_some_and(|a| !a.1)) {
+            let casting = if again { d.again().map_or(d.casting, |a| a.0) } else { self.cast_time(me, &d) };
+            // (Divine Aid: with the bonus action, beside what else it does.)
+            let aid = !again && casting == crate::skills::SpellCast::Bonus && d.casting != casting && !turn.bonus;
+            if (casting != crate::skills::SpellCast::Action && !aid) || (!again && d.again().is_some_and(|a| !a.1)) {
                 continue;
             }
             let d = d.at_slot(if again { self.again_slot(me, &id).unwrap_or(slot) } else { slot });
@@ -211,7 +219,7 @@ impl Game {
             let blocked = d.concentration && concentrating && !again;
             let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
             let in_range = |g: &Game, w: Who| g.who_dist(me, w) <= range.max(1);
-            let base = Cand { spell: id.clone(), slot, kind: CastKind::Damage, avg: 0, foes: 1, allies: 0, target_hp: 0, blocked };
+            let base = Cand { spell: id.clone(), slot, kind: CastKind::Damage, avg: 0, foes: 1, allies: 0, target_hp: 0, blocked, mode: 0 };
             if let (Some(h), true) = (heal, d.heals()) {
                 // The most hurt ally in range that is down or below a third of its hit points.
                 // (A higher maximum counts once: not for one who has it already.)
@@ -222,7 +230,7 @@ impl Game {
                     *down || (max > 0 && hp * 3 < max)
                 });
                 if let Some((w, _, _)) = hurt.min_by_key(|(w, _, _)| self.who_hp(*w).0) {
-                    cands.push((Cand { kind: CastKind::Heal, avg: h, ..base.clone() }, CastAt::On(*w)));
+                    cands.push((Cand { kind: CastKind::Heal, avg: h, target_hp: self.who_hp(*w).0, ..base.clone() }, CastAt::On(*w)));
                 }
                 continue;
             }
@@ -268,6 +276,15 @@ impl Game {
             }
             // (A spell for some creature types alone: Animal Friendship's beasts.)
             let targets: Vec<Who> = foes.into_iter().filter(|w| in_range(self, *w) && d.allows_type(&self.who_kind(*w))).collect();
+            // (Command: a foe's whole turn, the strongest one's that wasn't told anything yet.)
+            let told = |b: &crate::srd::conditions::Buff| matches!(b, crate::srd::conditions::Buff::Commanded { .. });
+            if d.parts.iter().any(|p| matches!(p, SpellPart::Buff { buff, .. } if told(buff))) {
+                let whole = self.project.db.spell(&id).cloned().unwrap_or_else(|| d.clone());
+                if let Some(t) = targets.iter().copied().filter(|w| !crate::srd::conditions::buffs(self.who_conditions(*w)).any(told) && crate::srd::conditions::can_act(self.who_conditions(*w))).max_by_key(|w| self.who_hp(*w).1) {
+                    cands.push((Cand { kind: CastKind::Condition, avg: 2, mode: self.ai_mode(me, &whole, t), ..base.clone() }, CastAt::On(t)));
+                }
+                continue;
+            }
             if let (Some(cond), None) = (condition, damage) {
                 // The strongest foe in range without the condition yet.
                 if let Some(t) = targets.iter().copied().filter(|w| !crate::srd::conditions::has(self.who_conditions(*w), cond)).max_by_key(|w| self.who_hp(*w).1) {
@@ -292,8 +309,8 @@ impl Game {
         let list: Vec<Cand> = cands.iter().map(|c| c.0.clone()).collect();
         let Some(k) = pick_cast(&list) else { return false };
         let (cand, at) = cands.swap_remove(k);
-        // (In its first mode; a mode the hero chose for the spell opening the fight is kept for the hero's turn.)
-        let keep = std::mem::take(&mut self.resolving.mode);
+        // (In its first mode, a Command's word as it serves; a mode the hero chose for the spell opening the fight is kept for the hero's turn.)
+        let keep = std::mem::replace(&mut self.resolving.mode, cand.mode);
         if let Some(c) = &mut self.fight {
             c.turn.action = false;
         }
@@ -446,7 +463,7 @@ mod tests {
     use super::*;
 
     fn cand(spell: &str, slot: u32, kind: CastKind, avg: i32) -> Cand {
-        Cand { spell: spell.into(), slot, kind, avg, foes: 1, allies: 0, target_hp: 9, blocked: false }
+        Cand { spell: spell.into(), slot, kind, avg, foes: 1, allies: 0, target_hp: 9, blocked: false, mode: 0 }
     }
 
     #[test]

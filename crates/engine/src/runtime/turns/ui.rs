@@ -189,6 +189,12 @@ impl Game {
             return Ok(());
         }
         let target = self.who_at(cursor).filter(|w| *w != me.who);
+        // A wall that attacks can break (Wall of Ice).
+        if target.is_none() && matches!(aim, Aim::Move | Aim::Attack) && self.breakable_at(cursor).is_some() {
+            self.strike_wall(cursor)?;
+            self.aim_move();
+            return Ok(());
+        }
         if aim != Aim::Move {
             self.act_on(&aim, target.ok_or("No one there")?)?;
             self.aim_move();

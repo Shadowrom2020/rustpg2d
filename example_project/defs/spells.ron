@@ -287,11 +287,57 @@
                 ability: Wis,
                 half: false,
             ),
-            Condition(
-                condition: Prone,
-                on_fail: true,
-            ),
             InSight,
+            Mode(
+                name: "Approach",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Approach,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Drop",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Drop,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Flee",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Flee,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Grovel",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Grovel,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Halt",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Halt,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1688,6 +1734,13 @@
         ],
         parts: [
             Stabilize,
+            Reach(
+                by_level: [
+                    (5, 30),
+                    (11, 60),
+                    (17, 120),
+                ],
+            ),
         ],
         story_only: false,
         visual: (
@@ -1816,6 +1869,7 @@
         parts: [
             Attack(
                 ranged: true,
+                miss_half: true,
             ),
             Damage(
                 by_level: [
@@ -1827,6 +1881,19 @@
                     (7, "9d4"),
                     (8, "10d4"),
                     (9, "11d4"),
+                ],
+                damage_type: Some(Acid),
+            ),
+            Later(
+                by_level: [
+                    (2, "2d4"),
+                    (3, "3d4"),
+                    (4, "4d4"),
+                    (5, "5d4"),
+                    (6, "6d4"),
+                    (7, "7d4"),
+                    (8, "8d4"),
+                    (9, "9d4"),
                 ],
                 damage_type: Some(Acid),
             ),
@@ -6456,7 +6523,31 @@
                 effect: (
                     wall: true,
                     feet: 100,
+                    section_hp: 30,
+                    section_ac: 12,
+                    section_immune: [
+                        Cold,
+                        Poison,
+                        Psychic,
+                    ],
+                    section_weak: [
+                        Fire,
+                    ],
                 ),
+            ),
+            Breached,
+            Save(
+                ability: Con,
+                half: true,
+            ),
+            Damage(
+                by_level: [
+                    (6, "5d6"),
+                    (7, "6d6"),
+                    (8, "7d6"),
+                    (9, "8d6"),
+                ],
+                damage_type: Some(Cold),
             ),
         ],
         story_only: false,
@@ -7462,6 +7553,9 @@
                 ],
                 damage_type: Some(Fire),
             ),
+            Leaps(
+                feet: 30,
+            ),
             Mode(
                 name: "Acid",
                 damage_type: Some(Acid),
@@ -7887,6 +7981,9 @@
                 ability: Cha,
                 half: false,
             ),
+            Mode(
+                name: "Immune to Charmed and Frightened",
+            ),
             Buff(
                 buff: ConditionImmunity(
                     conditions: [
@@ -7904,6 +8001,16 @@
                 conditions: [
                     Frightened,
                 ],
+            ),
+            Mode(
+                name: "Indifferent to its foes",
+            ),
+            Buff(
+                buff: Indifferent,
+            ),
+            Ends(
+                hurt: true,
+                allies_hurt: true,
             ),
         ],
         story_only: false,
@@ -8085,12 +8192,6 @@
                 ability: Wis,
                 half: false,
             ),
-            Mark(
-                buff: HitDamage(
-                    dice: "1d8",
-                    damage_type: Some(Necrotic),
-                ),
-            ),
             Lasts(
                 by_slot: [
                     (4, 100),
@@ -8099,6 +8200,89 @@
                     (9, 525600000),
                 ],
                 free_from: 5,
+            ),
+            Mode(
+                name: "Extra damage",
+            ),
+            Mark(
+                buff: HitDamage(
+                    dice: "1d8",
+                    damage_type: Some(Necrotic),
+                ),
+            ),
+            Mode(
+                name: "Strength",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Str),
+                ),
+            ),
+            Mode(
+                name: "Dexterity",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Dex),
+                ),
+            ),
+            Mode(
+                name: "Constitution",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Con),
+                ),
+            ),
+            Mode(
+                name: "Intelligence",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Int),
+                ),
+            ),
+            Mode(
+                name: "Wisdom",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Wis),
+                ),
+            ),
+            Mode(
+                name: "Charisma",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Cha),
+                ),
+            ),
+            Mode(
+                name: "Attacks against you",
+            ),
+            Buff(
+                buff: AttacksOn(),
+            ),
+            Mode(
+                name: "Faltering",
+            ),
+            Buff(
+                buff: Falters(
+                    ability: Wis,
+                ),
             ),
         ],
         story_only: false,
@@ -8162,8 +8346,21 @@
             "wizard",
         ],
         parts: [
+            Mode(
+                name: "Skeleton",
+            ),
             Summon(
                 creature: "skeleton",
+                count: 1,
+                scale: Some((
+                    count: 2,
+                )),
+            ),
+            Mode(
+                name: "Zombie",
+            ),
+            Summon(
+                creature: "zombie",
                 count: 1,
                 scale: Some((
                     count: 2,
@@ -8317,6 +8514,12 @@
                 ],
                 damage_type: Some(Acid),
             ),
+            Later(
+                by_level: [
+                    (4, "5d4"),
+                ],
+                damage_type: Some(Acid),
+            ),
         ],
         story_only: false,
         visual: (
@@ -8345,6 +8548,14 @@
             "wizard",
         ],
         parts: [
+            Again(
+                casting: Bonus,
+                at_once: true,
+                one_at_a_time: true,
+            ),
+            Mode(
+                name: "Clenched Fist",
+            ),
             Attack(
                 ranged: false,
             ),
@@ -8358,9 +8569,56 @@
                 ],
                 damage_type: Some(Force),
             ),
-            Again(
-                casting: Bonus,
-                at_once: true,
+            Mode(
+                name: "Forceful Hand",
+            ),
+            Only(
+                up_to_size: Some(Huge),
+            ),
+            Save(
+                ability: Str,
+                half: false,
+            ),
+            Push(
+                feet: 5,
+                per_mod: 5,
+            ),
+            Mode(
+                name: "Grasping Hand",
+            ),
+            Only(
+                up_to_size: Some(Huge),
+            ),
+            Save(
+                ability: Dex,
+                half: false,
+            ),
+            Condition(
+                condition: Grappled,
+                on_fail: true,
+            ),
+            Escape,
+            Mode(
+                name: "Grasping Hand: crush",
+            ),
+            Only(
+                held: true,
+            ),
+            Damage(
+                by_level: [
+                    (5, "4d6 + MOD"),
+                    (6, "6d6 + MOD"),
+                    (7, "8d6 + MOD"),
+                    (8, "10d6 + MOD"),
+                    (9, "12d6 + MOD"),
+                ],
+                damage_type: Some(Bludgeoning),
+            ),
+            Mode(
+                name: "Interposing Hand",
+            ),
+            Mark(
+                buff: Interposed(),
             ),
         ],
         story_only: false,
@@ -8440,12 +8698,45 @@
             "wizard",
         ],
         parts: [
+            Mode(
+                name: "Ghouls",
+            ),
             Summon(
                 creature: "ghoul",
                 count: 3,
                 scale: Some((
                     count: 1,
                 )),
+            ),
+            Mode(
+                name: "Ghasts",
+                from_slot: 8,
+            ),
+            Summon(
+                creature: "ghast",
+                count: 0,
+                scale: Some((
+                    count: 1,
+                )),
+            ),
+            Mode(
+                name: "Wights",
+                from_slot: 8,
+            ),
+            Summon(
+                creature: "wight",
+                count: 0,
+                scale: Some((
+                    count: 1,
+                )),
+            ),
+            Mode(
+                name: "Mummies",
+                from_slot: 9,
+            ),
+            Summon(
+                creature: "mummy",
+                count: 2,
             ),
         ],
         story_only: false,

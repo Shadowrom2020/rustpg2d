@@ -29,7 +29,7 @@ pub(in crate::runtime) struct Thrown {
 
 /// Whether item `d` is metal, as Heat Metal asks: Heavy or Medium armor but hide; a weapon but those of wood, leather and rope
 /// (by its SRD index).
-pub(super) fn is_metal(d: &ItemDef) -> bool {
+pub(in crate::runtime) fn is_metal(d: &ItemDef) -> bool {
     use crate::defs::ArmorCategory::{Heavy, Medium};
     let armor = d.armor.as_ref().is_some_and(|a| matches!(a.category, Some(Heavy | Medium)));
     const OTHER: [&str; 14] = ["hide-armor", "club", "greatclub", "quarterstaff", "whip", "net", "sling", "blowgun", "shortbow", "longbow", "crossbow-light", "crossbow-hand", "crossbow-heavy", "hide"];
@@ -139,8 +139,8 @@ impl Game {
         self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.thrown.iter().any(|t| t.hot == source))
     }
 
-    /// The weapon of `spec` leaves `who`'s hand: thrown at `target`, or (`hot`, the spell that heats it) dropped.
-    fn leaves_hand(&mut self, who: Who, target: Who, spec: &AttackSpec, hot: &str) {
+    /// The weapon of `spec` leaves `who`'s hand: thrown at `target`, or (`hot`: the spell that heats it, or `drop`) dropped.
+    pub(super) fn leaves_hand(&mut self, who: Who, target: Who, spec: &AttackSpec, hot: &str) {
         let item = self.thrown_item(who, spec);
         let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         // Out of the hand (seen there until the release, `shown.rs`: the rules have it gone now).

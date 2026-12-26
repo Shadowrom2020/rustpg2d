@@ -63,6 +63,8 @@ pub(in crate::runtime) struct AttackSpec {
     pub ability_mod: i32,
     /// How far the attacker had run straight at the target when it rolled (feet; [`Game::run_ft`]): what a charge adds.
     pub run_ft: u32,
+    /// Its shot flies from this one instead of from the attacker (Chromatic Orb leaping on).
+    pub from: Option<Who>,
 }
 
 impl AttackSpec {
@@ -412,6 +414,15 @@ impl Game {
 
     /// The cover `target` would have against `who` standing on tile `a`.
     pub(in crate::runtime) fn cover_from(&self, a: TilePos, who: Who, target: Who) -> Cover {
+        // (Arcane Hand's Interposing Hand between the two: half cover at least, however near they are.)
+        let tag = self.who_tag(who);
+        let hand = conditions::buffs(self.who_conditions(target)).any(|b| matches!(b, conditions::Buff::Interposed { mark } if *mark == tag));
+        let cover = self.cover_on_way(a, who, target);
+        if hand { cover.max(Cover::Half) } else { cover }
+    }
+
+    /// [`Self::cover_from`] by what stands on the way alone.
+    fn cover_on_way(&self, a: TilePos, who: Who, target: Who) -> Cover {
         let ts = self.ts();
         // (The target's whole space: a big creature's square.)
         let (t, n) = (self.space_anchor(target), self.space_n(target));
@@ -487,7 +498,7 @@ impl Game {
             adjacent: dist <= 1,
             enemy_adjacent,
             long_range: spec.ranged && dist > spec.range,
-            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.grappled_elsewhere(who, target) || self.attack_baned(who, spec),
+            attacker_disadvantage: me.attack_disadvantage || spec.disadvantage || (!spec.spell && self.who_armor_untrained(who)) || self.grappled_elsewhere(who, target) || self.attack_baned(who, spec) || self.cursed_against(who, target),
             // (Unseen: invisible, hidden, or the target can't see it: darkness, fog.)
             // (Truesight, blindsight, See Invisibility: the invisible are seen; can_see knows.)
             attacker_unseen: c.and_then(|c| c.fighter(who)).is_some_and(|f| f.hidden && !self.perceives(target, who)) || !self.can_see(target, who),
@@ -509,6 +520,12 @@ impl Game {
         conditions::buffs(self.who_conditions(who)).any(|b| conditions::attack_bane(b, spec.ability, !spec.ranged && !spec.spell))
     }
 
+    /// Whether a curse gives `who` disadvantage on its attacks against `target` alone (Bestow Curse).
+    fn cursed_against(&self, who: Who, target: Who) -> bool {
+        let tag = self.who_tag(target);
+        conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::AttacksOn { mark } if *mark == tag))
+    }
+
     /// The banes on `who`'s next attack roll alone (Vicious Mockery) are spent by this one.
     fn spend_attack_banes(&mut self, who: Who, spec: &AttackSpec) {
         let strength = !spec.ranged && !spec.spell;
@@ -520,7 +537,7 @@ impl Game {
     /// Whether `who` could make an opportunity attack: it can act and nothing keeps it from it (Shocking Grasp).
     pub(super) fn can_strike_leaving(&self, who: Who) -> bool {
         let list = self.who_conditions(who);
-        conditions::can_act(list) && !conditions::buffs(list).any(|b| matches!(b, conditions::Buff::NoOpportunity))
+        conditions::can_act(list) && !conditions::buffs(list).any(|b| matches!(b, conditions::Buff::NoOpportunity | conditions::Buff::Indifferent))
     }
 
     /// `who` makes a foe roll a saving throw, or attacks it: a rage goes on (SRD 5.2.1, *Rage*).
@@ -586,7 +603,7 @@ impl Game {
             c.turn.run.clear();
         }
         // (Bless / Bane: a die on the attack roll.)
-        spec.bonus += self.buff_roll(who, true);
+        spec.bonus += self.buff_roll(who, true) - self.corroded_weapon(who, &spec);
         let spec = &spec;
         let sit = self.situation(who, target, spec);
         let mut odds = rules::odds(&sit);
@@ -695,7 +712,7 @@ impl Game {
         }
         // (From the hand that shoots or throws to the target's chest; past it on a miss; it leaves the hand at the blow.)
         if let Some(p) = &spec.projectile {
-            let (hand, _) = self.body_points(who, spec.offhand);
+            let hand = spec.from.map_or_else(|| self.body_points(who, spec.offhand).0, |w| self.body_points(w, false).1);
             let (_, chest) = self.body_points(target, false);
             self.show(Show::Shot(hand, chest, roll.hit, self.who_look_scale(target), p.clone()));
         }
@@ -709,6 +726,7 @@ impl Game {
             self.miss_number(head);
             // (Graze: damage on a miss.)
             self.mastery_miss(who, target, spec);
+            self.resolving.missed = true;
             return false;
         }
         // The target's reaction to the hit (Shield, Parry, Uncanny Dodge…).
@@ -734,6 +752,7 @@ impl Game {
             let head = (to, self.ts() * 1.1);
             self.miss_number(head);
             self.mastery_miss(who, target, spec);
+            self.resolving.missed = true;
             return false;
         }
         // Divine Smite: the hero is asked (by rule a critical hit).
@@ -746,7 +765,8 @@ impl Game {
         let dice = if roll.crit { rules::crit_dice(&spec.dice) } else { spec.dice.clone() };
         // (A net does no damage: it restrains; nor does an attack without dice: a roper's Tentacle.)
         let harmless = spec.net || spec.dice.trim().is_empty();
-        let mut amount = if harmless { 0 } else { roll_damage(&dice, spec.reroll_low) };
+        let mut faces = Vec::new();
+        let mut amount = if harmless { 0 } else { roll_faces(&dice, spec.reroll_low, &mut faces) };
         // Savage Attacker: once per turn a weapon's damage dice are rolled twice, the better counts.
         if !harmless && !spec.spell && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::SavageAttacker).then_some(())).is_some() && self.once(who, "savage") {
             let again = roll_damage(&dice, spec.reroll_low);
@@ -850,7 +870,9 @@ impl Game {
         if taken.iter().any(|x| x.0 > 0) {
             self.hurt_reaction(who, target);
         }
+        self.reflexes(who, target);
         self.resolving.taken = taken;
+        self.resolving.faces = faces;
         true
     }
 
@@ -1134,6 +1156,11 @@ fn first_dice(expr: &str) -> Option<(u32, u32)> {
 /// Rolls damage dice ("2d6+3"), at least 1; `low_as_three`: a die showing 1 or 2 counts as a 3
 /// (Great Weapon Fighting, SRD 5.2.1).
 pub(in crate::runtime) fn roll_damage(expr: &str, low_as_three: bool) -> i32 {
+    roll_faces(expr, low_as_three, &mut Vec::new())
+}
+
+/// [`roll_damage`], what each die showed in `faces` (Chromatic Orb leaps when two show the same).
+fn roll_faces(expr: &str, low_as_three: bool, faces: &mut Vec<u32>) -> i32 {
     if low_as_three {
         if let Some((n, sides)) = first_dice(expr) {
             let rest: i32 = expr.trim().find(['+', '-']).map_or(0, |k| expr.trim()[k..].replace('+', "").trim().parse().unwrap_or(0));
@@ -1141,7 +1168,9 @@ pub(in crate::runtime) fn roll_damage(expr: &str, low_as_three: bool) -> i32 {
             return (total + rest).max(1);
         }
     }
-    crate::srd::Expr::parse(expr).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(1)).unwrap_or(1) as i32
+    let Ok(rolled) = crate::srd::Expr::parse(expr).map(|e| e.roll(&crate::srd::dice::NoMods)) else { return 1 };
+    faces.extend(&rolled.dice);
+    rolled.total.max(1) as i32
 }
 
 /// A damage die with Great Weapon Fighting: a 1 or 2 counts as a 3.

@@ -17,7 +17,12 @@ impl Game {
     pub(super) fn ai_foes(&self, who: Who, side: Side) -> Vec<Who> {
         let Some(c) = &self.fight else { return Vec::new() };
         // (A hidden hero is found by blindsight or tremorsense in range.)
-        c.order.iter().filter(|f| f.side != side && !f.out && !(f.hidden && side == Side::Enemy && !self.perceives(who, f.who))).map(|f| f.who).collect()
+        let mut foes: Vec<Who> = c.order.iter().filter(|f| f.side != side && !f.out && !(f.hidden && side == Side::Enemy && !self.perceives(who, f.who))).map(|f| f.who).collect();
+        // (One Calm Emotions keeps out of the fight is left alone while there are others.)
+        if foes.iter().any(|w| !self.indifferent(*w)) {
+            foes.retain(|w| !self.indifferent(*w));
+        }
+        foes
     }
 
     /// Whether `who` runs (morale): frightened, or hurt below its *flee below* share.
@@ -40,6 +45,13 @@ impl Game {
         let me = c.current().clone();
         let turn = c.turn.clone();
         let here = self.who_tile(me.who);
+        // (Calm Emotions: its foes are none of its business.)
+        if self.indifferent(me.who) {
+            let name = self.who_name(me.who);
+            self.fight_log(format!("{name}: {}", crate::lang::tr_ui("indifferent, does nothing")));
+            self.next_turn();
+            return;
+        }
         // Running away: Dash once, as far from the foes as it gets.
         if self.ai_flees(me.who) {
             // (Abjure Foes: only one of them, so it moves.)

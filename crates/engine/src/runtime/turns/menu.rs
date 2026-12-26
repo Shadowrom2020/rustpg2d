@@ -168,10 +168,20 @@ impl Game {
     pub(in crate::runtime) fn mode_rows(&self, id: &str, slot: u32) -> Vec<MenuRow> {
         let Some(d) = self.project.db.spell(id) else { return Vec::new() };
         let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
+        // (Used again: the slot it was cast with.)
+        let level = if slot == 0 && d.level > 0 { self.again_slot(who, id).unwrap_or(d.level) } else { slot };
+        let holds = |m: &crate::skills::SpellDef| self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| !f.out && self.holds_with(who, m, f.who)));
         d.modes()
             .iter()
             .enumerate()
-            .map(|(k, m)| MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, slot), why: None, pick: MenuPick::Mode(id.to_string(), slot, k) })
+            .map(|(k, m)| {
+                let why = if level < d.mode_from(k) {
+                    Some("A higher spell slot is needed")
+                } else {
+                    d.in_mode(k).for_held().then_some(()).filter(|_| !holds(d)).map(|_| "It holds nobody")
+                };
+                MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, level), why, pick: MenuPick::Mode(id.to_string(), slot, k) }
+            })
             .collect()
     }
 
@@ -198,7 +208,8 @@ impl Game {
     /// A spell's range and what it rolls, short ("120 ft  2d10").
     fn spell_detail(&self, id: &str) -> String {
         let Some(d) = self.project.db.spell(id) else { return String::new() };
-        let mut s = crate::lang::tr_ui(&d.range.label()).into_owned();
+        let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
+        let mut s = crate::lang::tr_ui(&self.spell_range(who, d).label()).into_owned();
         if let Some(a) = d.area {
             s += &format!("  {}", a.label());
         }

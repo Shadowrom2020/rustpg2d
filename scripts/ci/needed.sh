@@ -8,11 +8,11 @@
 #   - a push to master whose tree is the merged pull request's (master only takes up-to-date
 #     branches, so the pull request ran the checks on this very tree);
 #   - a pull request that changes only files no build, test, package or smoke run reads (INERT
-#     below). The manual, CHANGELOG.md, the workflows (an xtask test reads them) and pictures are
+#     below). The manual, architecture.md, CHANGELOG.md, the workflows (an xtask test reads them) and pictures are
 #     read by the tests or built into the editor, so they are not inert.
 # The jobs still report success then, so the required checks pass.
 set -euo pipefail
-INERT='^(ROADMAP\.md|AGENTS\.md|CLAUDE\.md|README\.md|Documentation/architecture\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md|\.github/FUNDING\.yml|\.github/dependabot\.yml)$'
+INERT='^(ROADMAP\.md|AGENTS\.md|CLAUDE\.md|README\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md|\.github/FUNDING\.yml|\.github/dependabot\.yml)$'
 EVENT=${EVENT:-${GITHUB_EVENT_NAME:-}}
 OUT=${GITHUB_OUTPUT:-/dev/stdout}
 merge=false

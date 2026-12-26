@@ -8,11 +8,13 @@ publish = false
 
 [features]
 # `dist` (packaging the toolkit) needs the engine; the checks CI runs on every pull request don't.
-dist = ["dep:rustpg-engine", "dep:rustpg-packaging", "dep:zip"]
+dist = ["dep:rustpg-engine", "dep:rustpg-content", "dep:rustpg-packaging", "dep:zip"]
 
 [dependencies]
 anyhow.workspace = true
+rustpg-checkout.workspace = true
 rustpg-engine = { workspace = true, optional = true }
+rustpg-content = { workspace = true, optional = true }
 rustpg-packaging = { workspace = true, optional = true }
 # The Windows download (a zip of the editor, the game runners and the example).
 zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }

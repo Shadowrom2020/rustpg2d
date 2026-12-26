@@ -1,258 +1,273 @@
 (
-    version: 3,
-    flags: [
-        "calendar_on",
-    ],
-    vars: {},
-    inventory: (
-        slots: [
-            Some((
-                item: "spear",
-                count: 1,
-            )),
-            Some((
-                item: "bow",
-                count: 1,
-            )),
-            Some((
-                item: "arrows",
-                count: 20,
-            )),
-            Some((
-                item: "dice-set",
-                count: 1,
-            )),
-            Some((
-                item: "healers-kit",
-                count: 1,
-            )),
-            Some((
-                item: "quiver",
-                count: 1,
-            )),
-            Some((
-                item: "clothes-travelers",
-                count: 1,
-            )),
-            Some((
-                item: "explorers-pack",
-                count: 1,
-            )),
-            Some((
-                item: "potion",
-                count: 2,
-            )),
-            Some((
-                item: "handaxe",
-                count: 1,
-            )),
-            Some((
-                item: "handaxe",
-                count: 1,
-            )),
-            Some((
-                item: "handaxe",
-                count: 1,
-            )),
-            Some((
-                item: "handaxe",
-                count: 1,
-            )),
-            Some((
-                item: "bread",
-                count: 2,
-            )),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-        ],
-    ),
-    entities: {
-        "village": {
-            121: (
-                active: true,
-                x: 382.66653,
-                y: 991.0,
-                facing: Left,
-                count: None,
-                unlocked: false,
-                state: None,
-                patrol: Some((
-                    index: 1,
-                    back: false,
-                    stopped: false,
-                    route: None,
-                )),
-                carrying: Some(""),
-            ),
-        },
-    },
-    fired: [
-        "village/map/0",
-        "village/map/1",
-    ],
-    current_map: "village",
-    player_pos: (176.0, 991.0),
-    player_facing: Right,
-    player_hp: Some(32),
-    equipment: (
-        clothing: Some((
-            item: "tunic_blue",
-            count: 1,
-        )),
-        head: None,
-        body: None,
-        weapon: Some((
-            item: "greataxe",
-            count: 1,
-        )),
-        offhand: None,
-    ),
+    version: 4,
     saved_at: 1797444451,
-    play_time: 32.90006422251463,
-    hour: 8.07342,
-    day: 0,
-    spawner_kills: {},
-    containers: {},
-    shops: {},
-    quests: {},
-    player_name: "Alex",
-    player_sex: Male,
-    player_race: "human",
-    player_background: "soldier",
-    languages: [
-        "common",
-        "common-sign-language",
-        "draconic",
-    ],
-    choices: {
-        "background-abilities": [
-            "str",
-            "str",
-            "dex",
+    place: (
+        map: "village",
+        pos: (176.0, 991.0),
+        facing: Right,
+    ),
+    clock: (
+        hour: 8.07342,
+        day: 0,
+        last_dawn: Some(0),
+        play_time: 32.90006422251463,
+    ),
+    hero: (
+        hp: Some(32),
+        prepare_swaps: 99,
+        inventory: (
+            slots: [
+                Some((
+                    item: "spear",
+                    count: 1,
+                )),
+                Some((
+                    item: "bow",
+                    count: 1,
+                )),
+                Some((
+                    item: "arrows",
+                    count: 20,
+                )),
+                Some((
+                    item: "dice-set",
+                    count: 1,
+                )),
+                Some((
+                    item: "healers-kit",
+                    count: 1,
+                )),
+                Some((
+                    item: "quiver",
+                    count: 1,
+                )),
+                Some((
+                    item: "clothes-travelers",
+                    count: 1,
+                )),
+                Some((
+                    item: "explorers-pack",
+                    count: 1,
+                )),
+                Some((
+                    item: "potion",
+                    count: 2,
+                )),
+                Some((
+                    item: "handaxe",
+                    count: 1,
+                )),
+                Some((
+                    item: "handaxe",
+                    count: 1,
+                )),
+                Some((
+                    item: "handaxe",
+                    count: 1,
+                )),
+                Some((
+                    item: "handaxe",
+                    count: 1,
+                )),
+                Some((
+                    item: "bread",
+                    count: 2,
+                )),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            ],
+        ),
+        equipment: (
+            clothing: Some((
+                item: "tunic_blue",
+                count: 1,
+            )),
+            head: None,
+            body: None,
+            weapon: Some((
+                item: "greataxe",
+                count: 1,
+            )),
+            offhand: None,
+        ),
+        class: Some((
+            class: "barbarian",
+            subclass: "berserker",
+            picks: {
+                "primal-knowledge": [
+                    "arcana",
+                ],
+            },
+        )),
+        levelled_class: "barbarian",
+        xp: 900,
+        level: 3,
+        hp_rolls: [
+            7,
+            7,
         ],
-        "human-size": [
-            "Medium",
-        ],
-        "languages": [
+        survival: (
+            food: 0.0,
+            water: 0.0,
+            unfed: 0.0,
+            day: Some(0),
+            march: 0.0,
+            march_saves: 0,
+            fed_before: false,
+        ),
+    ),
+    person: (
+        name: "Alex",
+        sex: Male,
+        race: "human",
+        background: "soldier",
+        appearance: Some((
+            model: "hero",
+        )),
+        languages: [
+            "common",
             "common-sign-language",
             "draconic",
         ],
-        "skillful": [
-            "acrobatics",
-        ],
-        "versatile": [
-            "alert",
-        ],
-    },
-    dropped: {},
-    next_drop: 0,
-    known_places: {
-        "emberbrook_region": [
-            "village",
-        ],
-    },
-    world_place: Some((
-        world: "emberbrook_region",
-        place: "village",
-    )),
-    upkeep_day: Some(0),
-    next_furniture: 0,
-    abilities: (17, 14, 14, 8, 12, 10),
-    proficiencies: [
-        "acrobatics",
-        "animal-handling",
-        "arcana",
-        "athletics",
-        "dice-set",
-        "intimidation",
-        "light-armor",
-        "martial-weapons",
-        "medium-armor",
-        "perception",
-        "persuasion",
-        "save:con",
-        "save:str",
-        "shields",
-        "simple-weapons",
-        "thieves-tools",
-    ],
-    spells: [],
-    player_appearance: Some((
-        model: "hero",
-    )),
-    dressed: true,
-    xp: 900,
-    level: 3,
-    hp_rolls: [
-        7,
-        7,
-    ],
-    class: Some((
-        class: "barbarian",
-        subclass: "berserker",
-        picks: {
-            "primal-knowledge": [
-                "arcana",
+        choices: {
+            "background-abilities": [
+                "str",
+                "str",
+                "dex",
+            ],
+            "human-size": [
+                "Medium",
+            ],
+            "languages": [
+                "common-sign-language",
+                "draconic",
+            ],
+            "skillful": [
+                "acrobatics",
+            ],
+            "versatile": [
+                "alert",
             ],
         },
-    )),
-    levelled_class: "barbarian",
-    feats: [
-        (
-            id: "savage-attacker",
-        ),
-        (
-            id: "alert",
-        ),
-    ],
-    prepare_swaps: 99,
-    last_dawn: Some(0),
-    survival: (
-        food: 0.0,
-        water: 0.0,
-        unfed: 0.0,
-        day: Some(0),
-        march: 0.0,
-        march_saves: 0,
-        fed_before: false,
+        abilities: (17, 14, 14, 8, 12, 10),
+        proficiencies: [
+            "acrobatics",
+            "animal-handling",
+            "arcana",
+            "athletics",
+            "dice-set",
+            "intimidation",
+            "light-armor",
+            "martial-weapons",
+            "medium-armor",
+            "perception",
+            "persuasion",
+            "save:con",
+            "save:str",
+            "shields",
+            "simple-weapons",
+            "thieves-tools",
+        ],
+        feats: [
+            (
+                id: "savage-attacker",
+            ),
+            (
+                id: "alert",
+            ),
+        ],
+        dressed: true,
     ),
-    money: 2900,
-    dialog_log: [
-        (
-            speaker: "Guard",
-            text: "Halt, traveller! ... Alex? Thank the stars, you came!",
-        ),
-        (
-            speaker: "Alex",
-            text: "I came as fast as I could. What is going on?",
-        ),
-        (
-            speaker: "Guard",
-            text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
-        ),
-        (
-            speaker: "Guard",
-            text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
-        ),
-        (
-            text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
-        ),
-    ],
-    weather: {
-        "village": (
-            kind: Fog,
-            intensity: 0.35,
-        ),
-    },
-    texts: {
-        "calendar_text": "Moonday, Spring 1",
-    },
+    party: (
+        money: 2900,
+    ),
+    story: (
+        flags: [
+            "calendar_on",
+        ],
+        vars: {},
+        texts: {
+            "calendar_text": "Moonday, Spring 1",
+        },
+        fired: [
+            "village/map/0",
+            "village/map/1",
+        ],
+        quests: {},
+        dialog_log: [
+            (
+                speaker: "Guard",
+                text: "Halt, traveller! ... Alex? Thank the stars, you came!",
+            ),
+            (
+                speaker: "Alex",
+                text: "I came as fast as I could. What is going on?",
+            ),
+            (
+                speaker: "Guard",
+                text: "Something is not right in Whisperwood, east of town. Strange lights flicker between the trees at night, and the giant rats grow bolder every day.",
+            ),
+            (
+                speaker: "Guard",
+                text: "Please, talk to Elder Rowan at once - he is waiting by the well in the middle of town.",
+            ),
+            (
+                text: "Welcome to the R(ust)PG demo! Move: arrows/WASD or left-click. Interact: E/Space or right-click. Attack: X or left-click an enemy. Switch weapon: Q. Character & inventory: C or I, skills: K, spells: L. Quest journal: J. Map: M. Save/Load: F5/F9. Debug: F3.",
+            ),
+        ],
+    ),
+    travel: (
+        known_places: {
+            "emberbrook_region": [
+                "village",
+            ],
+        },
+        place: Some((
+            world: "emberbrook_region",
+            place: "village",
+        )),
+        upkeep_day: Some(0),
+    ),
+    maps: (
+        entities: {
+            "village": {
+                121: (
+                    active: true,
+                    x: 382.66653,
+                    y: 991.0,
+                    facing: Left,
+                    count: None,
+                    unlocked: false,
+                    state: None,
+                    patrol: Some((
+                        index: 1,
+                        back: false,
+                        stopped: false,
+                        route: None,
+                    )),
+                    carrying: Some(""),
+                ),
+            },
+        },
+        containers: {},
+        shops: {},
+        dropped: {},
+        next_drop: 0,
+        spawner_kills: {},
+        next_furniture: 0,
+        weather: {
+            "village": (
+                kind: Fog,
+                intensity: 0.35,
+            ),
+        },
+    ),
 )

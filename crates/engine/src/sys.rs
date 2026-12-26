@@ -43,26 +43,59 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
     String::from_utf8(read(path)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
-/// Writes a file, creating its folder if needed.
+/// Writes a file, creating its folder if needed. Whole file or nothing: written beside the file, then renamed over it, so a
+/// crash (or a full disk) never leaves a truncated save, map or defs file. The file beside it is a hidden one
+/// (`.<name>.writing`): it is taken away when the writing fails, and one a crash left is in no listing and no pack of the
+/// project, and is written over by the next write.
 pub fn write(path: &Path, data: &[u8]) -> io::Result<()> {
+    write_beside(path, data, false)
+}
+
+/// [`write`] for files somebody made by hand (the editor's: project files, scripts, pictures, models): what was written is
+/// on the disk before it takes the old file's place, so a power cut leaves the old file or the new one too. Slower than
+/// [`write`].
+pub fn write_synced(path: &Path, data: &[u8]) -> io::Result<()> {
+    write_beside(path, data, true)
+}
+
+fn write_beside(path: &Path, data: &[u8], sync: bool) -> io::Result<()> {
+    use std::io::Write;
+    let name = path.file_name().ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
-    // Whole file or nothing: written beside the file, then renamed over it, so a crash (or a
-    // full disk) leaves at most a `<name>.tmp`, never a truncated save, map or defs file.
-    let tmp = tmp_path(path);
-    std::fs::write(&tmp, data)?;
-    std::fs::rename(&tmp, path).inspect_err(|_| {
+    let tmp = path.with_file_name(format!(".{}.writing", name.to_string_lossy()));
+    let written = std::fs::File::create(&tmp).and_then(|mut f| f.write_all(data).and_then(|_| if sync { f.sync_all() } else { Ok(()) }));
+    written.and_then(|_| std::fs::rename(&tmp, path)).inspect_err(|_| {
         let _ = std::fs::remove_file(&tmp);
     })
 }
 
-/// `<file>.tmp` next to the file: the real extension stays inside the name, so listings of
-/// `*.ron` / `*.map` (the editor's file watcher, exports) never pick it up.
-fn tmp_path(path: &Path) -> PathBuf {
-    let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
-    name.push(".tmp");
-    path.with_file_name(name)
+/// How often this process said each file changed ([`file_changed`]), by the hash of its path.
+static CHANGED: std::sync::Mutex<Option<std::collections::HashMap<u64, u64>>> = std::sync::Mutex::new(None);
+
+/// The file at `path` was written (or deleted) by this process: what was loaded from it before
+/// is not taken again, whatever its modified time and length say (a file rewritten with the same
+/// length within the file system's time step looks unchanged). Whoever keeps things loaded from
+/// files listens by [`changes_of`] (the pictures and models the editor shares with its games,
+/// `render::shared`): the next load reads the file.
+pub fn file_changed(path: &Path) {
+    let mut map = CHANGED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    *map.get_or_insert_with(Default::default).entry(path_hash(path)).or_insert(0) += 1;
+}
+
+/// The hash of `path` and how often [`file_changed`] was said of it.
+pub fn changes_of(path: &Path) -> (u64, u64) {
+    let hash = path_hash(path);
+    let map = CHANGED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    (hash, map.as_ref().and_then(|m| m.get(&hash).copied()).unwrap_or(0))
+}
+
+fn path_hash(path: &Path) -> u64 {
+    // (A path hashes by its parts: `a//b` and `a/./b` are `a/b`.)
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    std::hash::Hash::hash(path, &mut h);
+    std::hash::Hasher::finish(&h)
 }
 
 /// Hands a file to the player outside the game's own folders (a photo): written to `path` (its
@@ -134,6 +167,71 @@ pub fn give_back_memory() {
     }
 }
 
+/// The smallest block of memory that is given back to the system the moment it is let go ([`keep_memory_together`]).
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const APART: usize = 256 << 10;
+
+/// Tells the allocator to give back what a map leaves behind. Left to itself, glibc
+/// - takes a large block (a model's picture, its mipmaps, a map's ground) from the system by itself only at first: each one
+///   let go raises its limit (to 32 MB), and from then on they lie in its arenas among small things that outlive them and
+///   keep their pages. The limit is held at 256 KB (`APART`; free room in an arena is still used first);
+/// - gives each thread working at the same time an arena of its own (30 with the models' loading), and what one keeps free
+///   the others can't use. Four are enough.
+///
+/// Without this every map change left some megabytes behind, for as long as the game ran, more than [`give_back_memory`]
+/// could find (0.45). Called once, as the program starts ([`crate::desktop::startup`]). Nothing elsewhere.
+pub fn keep_memory_together() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        extern "C" {
+            fn mallopt(param: i32, value: i32) -> i32;
+        }
+        const M_TRIM_THRESHOLD: i32 = -1;
+        const M_MMAP_THRESHOLD: i32 = -3;
+        const M_ARENA_MAX: i32 = -8;
+        // SAFETY: glibc's mallopt takes numbers only and may be called at any time.
+        unsafe {
+            mallopt(M_MMAP_THRESHOLD, APART as i32);
+            // (A fixed limit fixes this one too, at 128 KB: the heap's end would go back and forth with each frame.)
+            mallopt(M_TRIM_THRESHOLD, 32 << 20);
+            mallopt(M_ARENA_MAX, 4);
+        }
+    }
+}
+
+/// What the allocator has handed out and not got back, in MB: the game's own and what the graphics driver asked it for
+/// (Linux with glibc; None elsewhere). Beside [`resident_mb`] it tells memory that is held from memory that was let go
+/// and is still resident.
+pub fn heap_mb() -> Option<f64> {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    {
+        /// glibc's `struct mallinfo2`: `hblkhd` the bytes in blocks of their own, `uordblks` those handed out of the arenas.
+        #[repr(C)]
+        struct Mallinfo2 {
+            arena: usize,
+            ordblks: usize,
+            smblks: usize,
+            hblks: usize,
+            hblkhd: usize,
+            usmblks: usize,
+            fsmblks: usize,
+            uordblks: usize,
+            fordblks: usize,
+            keepcost: usize,
+        }
+        extern "C" {
+            fn mallinfo2() -> Mallinfo2;
+        }
+        // SAFETY: glibc's mallinfo2 takes nothing and returns its numbers by value.
+        let m = unsafe { mallinfo2() };
+        Some((m.hblkhd + m.uordblks) as f64 / (1024.0 * 1024.0))
+    }
+    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    {
+        None
+    }
+}
+
 /// The process's resident memory in MB, its peak and what of it the system swapped out (Linux:
 /// `/proc/self/status`; a machine short of memory swaps, compressed, what wasn't used lately, and
 /// the resident size falls though nothing was let go); None elsewhere.
@@ -154,6 +252,36 @@ pub fn resident_mb() -> Option<(f64, f64, f64)> {
 mod tests {
     use super::*;
 
+    /// A large block is given back to the system when it is let go, however many were let go before it: glibc raises its
+    /// limit with each one, unless told not to, and the next block of that size then lies in an arena (the memory of a
+    /// long run grew with every map change). In a process of its own: a block goes into an arena all the same where one
+    /// has room for it, and the other tests leave some.
+    #[cfg(all(target_os = "linux", target_env = "gnu", target_pointer_width = "64"))]
+    #[test]
+    fn large_blocks_stay_apart() {
+        const ALONE: &str = "RUSTPG_TEST_BLOCKS_ALONE";
+        if std::env::var_os(ALONE).is_none() {
+            let me = std::env::current_exe().unwrap();
+            let out = std::process::Command::new(me).args(["--exact", "sys::tests::large_blocks_stay_apart", "--test-threads", "1"]).env(ALONE, "1").output().unwrap();
+            let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+            assert!(out.status.success() && said.contains("1 passed"), "{said}");
+            return;
+        }
+        // (glibc's mark of a block of its own, in the word before what it hands out.)
+        // SAFETY: that word is the allocator's, readable while the block is held.
+        let apart = |v: &Vec<u8>| unsafe { v.as_ptr().cast::<usize>().sub(1).read() } & 2 != 0;
+        keep_memory_together();
+        for _ in 0..3 {
+            let v = std::hint::black_box(vec![1u8; 96 * APART]);
+            assert!(apart(&v), "24 MB");
+            drop(v);
+            let v = std::hint::black_box(vec![1u8; 4 * APART]);
+            assert!(apart(&v), "1 MB after 24 MB were let go");
+        }
+        assert!(!apart(&std::hint::black_box(vec![1u8; APART / 2])), "a smaller one comes from an arena");
+        assert!(heap_mb().is_some_and(|mb| mb > 0.0));
+    }
+
     #[test]
     fn native_files() {
         let dir = std::env::temp_dir().join(format!("rustpg_sys_test_{}", std::process::id()));
@@ -167,6 +295,26 @@ mod tests {
         assert_eq!(read_to_string(&f).unwrap(), "(x: 1)");
         assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()]);
         assert!(files_in(&dir).unwrap().is_empty(), "files only, not folders");
+        // What a crash left beside it is written over; a writing that fails leaves nothing.
+        std::fs::write(dir.join("saves/.quick.ron.writing"), b"(x: 1, half of a longer sa").unwrap();
+        write(&f, b"(x: 2)").unwrap();
+        assert_eq!(read_to_string(&f).unwrap(), "(x: 2)");
+        assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()]);
+        let folder = dir.join("saves/a_folder.ron");
+        std::fs::create_dir_all(folder.join("full")).unwrap();
+        for w in [write, write_synced] {
+            assert!(w(&folder, b"()").is_err(), "a folder stands in the file's place");
+            assert_eq!(files_in(&dir.join("saves")).unwrap(), vec![f.clone()], "nothing is left beside it");
+        }
+        // The editor's way: its folder made, nothing left beside it, a failure leaves what was there.
+        let g = dir.join("textures/a.png");
+        write_synced(&g, b"one").unwrap();
+        write_synced(&g, b"two").unwrap();
+        assert_eq!(read(&g).unwrap(), b"two");
+        assert_eq!(files_in(&dir.join("textures")).unwrap(), vec![g.clone()]);
+        std::fs::create_dir_all(dir.join("textures/.a.png.writing")).unwrap();
+        assert!(write_synced(&g, b"three").is_err(), "the file beside it can't be made");
+        assert_eq!(read(&g).unwrap(), b"two");
         remove_file(&f).unwrap();
         assert!(!exists(&f));
         assert!(unix_now() > 1_700_000_000);

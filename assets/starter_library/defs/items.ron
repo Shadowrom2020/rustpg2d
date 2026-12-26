@@ -5112,7 +5112,7 @@
     (
         id: "amulet",
         name: "Amulet",
-        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
+        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
         icon: "icons/items/amulet.png",
         consumable: false,
         on_use: [],
@@ -5438,7 +5438,7 @@
     (
         id: "book",
         name: "Book",
-        description: "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures. A book of spells is a spellbook (described later in this section).",
+        description: "A book might contain poetry, historical accounts, information pertaining to a particular field of lore, diagrams and notes on gnomish contraptions, or just about anything else that can be represented using text or pictures. A book of spells is a spellbook.",
         icon: "icons/items/book.png",
         consumable: false,
         on_use: [],
@@ -5920,7 +5920,7 @@
     (
         id: "emblem",
         name: "Emblem",
-        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
+        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
         icon: "icons/items/emblem.png",
         consumable: false,
         on_use: [],
@@ -6671,7 +6671,7 @@
     (
         id: "pouch",
         name: "Pouch",
-        description: "A cloth or leather pouch can hold up to 20 sling bullets or 50 blowgun needles, among other things. A compartmentalized pouch for holding spell components is called a component pouch (described earlier in this section).",
+        description: "A cloth or leather pouch can hold up to 20 sling bullets or 50 blowgun needles, among other things. A compartmentalized pouch for holding spell components is called a component pouch.",
         icon: "icons/items/pouch.png",
         consumable: false,
         on_use: [],
@@ -6774,7 +6774,7 @@
     (
         id: "reliquary",
         name: "Reliquary",
-        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. Appendix B lists the symbols commonly associated with many gods in the multiverse. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
+        description: "A holy symbol is a representation of a god or pantheon. It might be an amulet depicting a symbol representing a deity, the same symbol carefully engraved or inlaid as an emblem on a shield, or a tiny box holding a fragment of a sacred relic. A cleric or paladin can use a holy symbol as a spellcasting focus. To use the symbol in this way, the caster must hold it in hand, wear it visibly, or bear it on a shield.",
         icon: "icons/items/reliquary.png",
         consumable: false,
         on_use: [],
@@ -20102,6 +20102,7 @@
                     seconds: 3600.0,
                 ),
             ],
+            shaken: true,
         )),
     ),
     (
@@ -20137,6 +20138,7 @@
                     seconds: 28800.0,
                 ),
             ],
+            shaken: true,
         )),
     ),
     (
@@ -21227,7 +21229,7 @@
                 ),
                 (
                     weight: 20,
-                    text: "You cast Phantasmal Force: an illusion only the target sees (text in the game).",
+                    text: "You cast Phantasmal Force: an illusion only the target sees (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
@@ -21308,15 +21310,15 @@
                 ),
                 (
                     weight: 20,
-                    text: "A creature appears beside you, not under your control, and wanders off (text in the game).",
+                    text: "A creature appears beside you, not under your control, and wanders off (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
-                    text: "A Hostile Swarm of Bats flies out of the hat and flutters away (text in the game).",
+                    text: "A Hostile Swarm of Bats flies out of the hat and flutters away (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,
-                    text: "A portal to another plane of existence opens near you and closes again (text in the game).",
+                    text: "A portal to another plane of existence opens near you and closes again (told only, not played out by the game).",
                 ),
                 (
                     weight: 20,

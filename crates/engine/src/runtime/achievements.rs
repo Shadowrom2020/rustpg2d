@@ -1,7 +1,7 @@
 //! Unlocking achievements while playing: their conditions are checked twice a second (not on
 //! the title screen), the *Unlock achievement* action / `unlock_achievement(id)` unlocks one
 //! directly. An unlock is saved right away (the player's file, not the save game) and shown in
-//! a toast of its own, drawn over the pause menu too.
+//! a toast of its own (one that comes while a window or the menu is open waits until it is closed).
 
 use gfx::prelude::*;
 
@@ -36,8 +36,10 @@ impl Game {
 
     /// Checks the locked achievements' conditions (every half second) and ages the toasts.
     pub(super) fn update_achievements(&mut self, dt: f32) {
-        for t in &mut self.ach.toasts {
-            t.1 += dt;
+        if !self.full_window_open() {
+            for t in &mut self.ach.toasts {
+                t.1 += dt;
+            }
         }
         self.ach.toasts.retain(|t| t.1 < TOAST_TIME);
         if self.on_title() || self.game_over.is_some() || self.project.db.achievements.is_empty() {
@@ -66,14 +68,14 @@ impl Game {
     /// Unlocks an achievement (no-op if it already is): saved at once, toast and sound.
     pub(super) fn unlock_achievement(&mut self, id: &str) {
         if self.project.db.achievement(id).is_none() {
-            eprintln!("[game] Unlock achievement: there is no achievement '{id}'");
+            crate::say!(Game, "Unlock achievement: there is no achievement '{id}'");
             return;
         }
         if !self.ach.progress.unlock(id, super::menu::now_secs()) {
             return;
         }
         if let Err(e) = self.ach.progress.save(&self.project.config.name) {
-            eprintln!("[game] saving achievements: {e:#}");
+            crate::say!(Game, "saving achievements: {e:#}");
         }
         self.sync_script_achievements();
         self.audio.play(&self.project.config.sfx.pickup);
@@ -97,9 +99,13 @@ impl Game {
         self.timers_bottom().max(self.fight_bar_bottom()).max(self.achievement_toasts_bottom())
     }
 
-    /// For `toasts=`: the "Achievement unlocked" toasts, `Achievement unlocked: NAME@y`.
+    /// For `toasts=`: the "Achievement unlocked" toasts, `Achievement unlocked: NAME@y`
+    /// (`@held` while a window is open).
     pub(super) fn achievement_toasts_status(&self) -> Vec<String> {
         let (h, base) = (64.0, self.timers_bottom());
+        if self.full_window_open() {
+            return self.ach.toasts.iter().filter_map(|(id, _)| self.project.db.achievement(id)).map(|d| format!("Achievement unlocked: {}@held", d.name)).collect();
+        }
         self.ach
             .toasts
             .iter()
@@ -110,6 +116,9 @@ impl Game {
 
     /// Where the "Achievement unlocked" toasts end now (0 without any): other toasts go below.
     pub(super) fn achievement_toasts_bottom(&self) -> f32 {
+        if self.full_window_open() {
+            return 0.0;
+        }
         let (h, base) = (64.0, self.timers_bottom());
         self.ach
             .toasts
@@ -120,8 +129,11 @@ impl Game {
             .fold(0.0, f32::max)
     }
 
-    /// "Achievement unlocked" toasts at the top of the screen (above the menu).
+    /// "Achievement unlocked" toasts at the top of the screen (not over a window's text or the menu: they wait).
     pub(super) fn draw_achievement_toasts(&self) {
+        if self.full_window_open() {
+            return;
+        }
         let _font = super::text::role(super::text::Role::Hud);
         let (w, h) = (380.0, 64.0);
         let x = ((screen_width() - w) / 2.0).round();

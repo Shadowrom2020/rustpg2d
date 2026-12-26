@@ -58,7 +58,7 @@ fn wild_shape_keeps_the_druids_hit_points_and_gives_temporary_ones() {
         game.levelup_command("");
         frames(&mut game, 3);
     }
-    game.world.bestiary.insert("wolf".into(), 1);
+    game.world.story.bestiary.insert("wolf".into(), 1);
     // (Hurt a little first: the shape must not heal the druid either.)
     game.console_command("hp 20");
     frames(&mut game, 2);
@@ -76,16 +76,16 @@ fn wild_shape_keeps_the_druids_hit_points_and_gives_temporary_ones() {
     frames(&mut game, 2);
     let temp: i32 = field(&game, "temp_hp").parse().unwrap();
     assert!(temp < 4, "the temporary hit points went first: {temp}");
-    assert_eq!(game.world.player_hp, Some(20), "the hit points are untouched while temporary ones are left");
+    assert_eq!(game.world.hero.hp, Some(20), "the hit points are untouched while temporary ones are left");
 
     // Leaving the shape (Wild Shape again): the hit points stay the druid's, the temporary ones last.
     wild_shape(&mut game, None);
     assert_eq!(field(&game, "shape"), "-");
-    assert_eq!(game.world.player_hp, Some(20));
+    assert_eq!(game.world.hero.hp, Some(20));
     assert_eq!(field(&game, "temp_hp"), temp.to_string());
 
     // A long rest ends them (and heals).
     game.console_command("long_rest()");
     assert!(until(&mut game, 600, |g| field(g, "temp_hp") == "0" && !g.fading()), "gone after a long rest: {}", field(&game, "temp_hp"));
-    assert_eq!(game.world.player_hp, Some(max));
+    assert_eq!(game.world.hero.hp, Some(max));
 }

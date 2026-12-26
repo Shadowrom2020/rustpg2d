@@ -15,7 +15,7 @@ impl Game {
         match self.project.db.common_event(id) {
             Some(d) => d.actions.iter().map(|a| (a.clone(), ctx.clone())).collect(),
             None => {
-                eprintln!("[events] Call common event: no common event '{id}'");
+                crate::say!(Events, "Call common event: no common event '{id}'");
                 vec![]
             }
         }
@@ -44,9 +44,9 @@ impl Game {
             }
         }
         // A cleared flag stops its event at once.
-        self.common_runs.retain(|id, _| parallel.contains(id));
+        self.events.common.retain(|id, _| parallel.contains(id));
         for id in parallel {
-            let mut runner = self.common_runs.remove(&id).unwrap_or_default();
+            let mut runner = self.events.common.remove(&id).unwrap_or_default();
             if !runner.busy() {
                 if let Some(d) = self.project.db.common_event(&id) {
                     if d.actions.is_empty() {
@@ -57,11 +57,11 @@ impl Game {
             }
             runner.update(self, dt);
             // A parallel event that cleared its own flag is gone next frame.
-            self.common_runs.insert(id, runner);
+            self.events.common.insert(id, runner);
         }
         if let Some(actions) = autorun {
-            if !self.runner.busy() && !actions.is_empty() && !self.modal() {
-                self.runner.push(&actions, &ActionCtx::default());
+            if !self.events.runner.busy() && !actions.is_empty() && !self.modal() {
+                self.events.runner.push(&actions, &ActionCtx::default());
             }
         }
     }
@@ -69,28 +69,28 @@ impl Game {
     /// Loading a game restarts them from their first action (they keep running across maps).
     /// Queues started by *Run alongside* end.
     pub(super) fn reset_common_events(&mut self) {
-        self.common_runs.clear();
-        self.side_runs.clear();
+        self.events.common.clear();
+        self.events.side.clear();
     }
 
     /// *Run alongside*: steps the queues it started; finished ones go.
     pub(super) fn update_side_runs(&mut self, dt: f32) {
-        if self.side_runs.is_empty() {
+        if self.events.side.is_empty() {
             return;
         }
-        let mut runs = std::mem::take(&mut self.side_runs);
+        let mut runs = std::mem::take(&mut self.events.side);
         for r in &mut runs {
             r.update(self, dt);
         }
         runs.retain(|r| r.busy());
         // (Started while they ran: by a cue of their own.)
-        runs.append(&mut self.side_runs);
-        self.side_runs = runs;
+        runs.append(&mut self.events.side);
+        self.events.side = runs;
     }
 
     /// For `status()`: the common events running by themselves now, `parallel:ID` / `autorun:ID`.
     pub(super) fn common_status(&self) -> Vec<String> {
-        let mut out: Vec<String> = self.common_runs.keys().map(|id| format!("parallel:{id}")).collect();
+        let mut out: Vec<String> = self.events.common.keys().map(|id| format!("parallel:{id}")).collect();
         for d in &self.project.db.common_events {
             if let CommonTrigger::Autorun { flag } = &d.trigger {
                 if !flag.is_empty() && self.world.flag(flag) {

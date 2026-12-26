@@ -11,7 +11,7 @@ use rustpg_engine::runtime::{Game, StartOptions};
 
 use crate::common::{example_copy, frames, until, Scratch};
 
-fn press(game: &mut Game, name: &str) {
+pub fn press(game: &mut Game, name: &str) {
     let key = key_from_name(name).unwrap_or_else(|| panic!("no key {name}"));
     inject(&[key], &[key]);
     frames(game, 1);
@@ -19,14 +19,14 @@ fn press(game: &mut Game, name: &str) {
     frames(game, 2);
 }
 
-fn presses(game: &mut Game, name: &str, n: usize) {
+pub fn presses(game: &mut Game, name: &str, n: usize) {
     for _ in 0..n {
         press(game, name);
     }
 }
 
 /// A click at `pos` (the interface's points).
-fn click(game: &mut Game, pos: Vec2) {
+pub fn click(game: &mut Game, pos: Vec2) {
     let l = MouseButton::Left;
     inject_mouse(Some(MouseInject { pos, pressed: vec![l], down: vec![l], ..Default::default() }));
     frames(game, 1);
@@ -37,20 +37,20 @@ fn click(game: &mut Game, pos: Vec2) {
 }
 
 /// The creator's status (`creator=Some("…")`), empty while it is closed.
-fn creator(game: &Game) -> String {
+pub fn creator(game: &Game) -> String {
     let s = game.status();
     let Some(at) = s.find(" creator=Some(\"") else { return String::new() };
     s[at + 15..].split('"').next().unwrap_or_default().to_string()
 }
 
 /// A word after `key` in the creator's status (`base`, `total`, `background-abilities=`…).
-fn after(c: &str, key: &str) -> String {
+pub fn after(c: &str, key: &str) -> String {
     let at = c.find(key).unwrap_or_else(|| panic!("no {key} in {c}"));
     c[at + key.len()..].split([' ', ';', ']']).next().unwrap_or_default().to_string()
 }
 
 /// Six scores as `STR15,DEX14,…` says them.
-fn scores(text: &str) -> [i32; 6] {
+pub fn scores(text: &str) -> [i32; 6] {
     let v: Vec<i32> = text.split(',').map(|s| s.trim_start_matches(|c: char| c.is_alphabetic()).parse().unwrap_or_else(|_| panic!("a score in {text}"))).collect();
     v.try_into().unwrap_or_else(|_| panic!("six scores in {text}"))
 }
@@ -64,7 +64,7 @@ fn points(c: &str) -> String {
 
 /// The totals are the base, the race's `bonus` and the background's increase, each stopping at 20:
 /// what the page shows is what the hero gets.
-fn totals_are_the_truth(c: &str, bonus: [i32; 6]) {
+pub fn totals_are_the_truth(c: &str, bonus: [i32; 6]) {
     let (base, total) = (scores(&after(c, " base ")), scores(&after(c, " total ")));
     let mut want = [0; 6];
     for (i, id) in IDS.iter().enumerate() {
@@ -180,17 +180,23 @@ fn the_background_and_the_scores_are_one_step() {
     totals_are_the_truth(&c, [0; 6]);
     let total = after(&c, " total ");
 
-    // The rest of the creator: the feats, the store (to its Start button), and the hero.
+    // The rest of the creator: the feats, the store (to its Start button; the points left are said once, Start again leaves
+    // them), and the hero.
+    let mut warned = false;
     for _ in 0..7 {
         let c = creator(&game);
         if c.is_empty() {
             break;
         }
-        if c.contains(" store ") {
+        if c.contains("Go on again to leave it so.") {
+            assert!(c.contains(" store ") && c.contains("msg:Still to choose: Ability points: "), "{c}");
+            warned = true;
+        } else if c.contains(" store ") {
             presses(&mut game, "up", 2);
         }
         press(&mut game, "enter");
     }
+    assert!(warned, "the points not spent are said before the hero is made");
     assert!(creator(&game).is_empty(), "the hero is made: {}", creator(&game));
     let ready = until(&mut game, 600, |g| !g.fading() && g.status().contains(" abilities="));
     assert!(ready, "{}", game.status());

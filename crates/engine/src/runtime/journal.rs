@@ -319,7 +319,7 @@ impl Game {
     fn bestiary_entries(&self) -> Vec<(String, String, u32)> {
         let mut v: Vec<(String, String, u32)> = self
             .world
-            .bestiary
+            .story.bestiary
             .iter()
             .filter(|(_, n)| **n > 0)
             .map(|(id, n)| (id.clone(), self.project.db.character(id).map_or(id.clone(), |d| d.name.clone()), *n))
@@ -330,12 +330,12 @@ impl Game {
 
     /// For `status()`: definition id x defeated.
     pub(super) fn bestiary_status(&self) -> Vec<String> {
-        self.world.bestiary.iter().map(|(id, n)| format!("{id}x{n}")).collect()
+        self.world.story.bestiary.iter().map(|(id, n)| format!("{id}x{n}")).collect()
     }
 
     /// Runs a "Quest" action and tells the player what changed. Returns what the quest editor
     /// describes to follow (the steps' actions, the rewards), to run right after it, as `subject`'s (who set it off).
-    pub(super) fn quest_changed(&mut self, quest: &str, op: QuestOp, stage: u32, subject: crate::events::runner::Subject) -> Vec<(crate::events::Action, super::ActionCtx)> {
+    pub(super) fn quest_changed(&mut self, quest: &str, op: QuestOp, stage: u32, subject: Option<crate::character::Who>) -> Vec<(crate::events::Action, super::ActionCtx)> {
         let before = self.world.quest(quest).map(|p| (p.stage, p.status));
         let Some(change) = self.world.apply_quest(quest, op, stage) else { return Vec::new() };
         // Its objects on this map appear (started) or stay hidden.
@@ -381,7 +381,7 @@ impl Game {
 
     /// Journal rows: headers and quests (active newest first, then finished ones).
     fn journal_entries(&self) -> Vec<Entry> {
-        let mut quests: Vec<(&String, &crate::quest::QuestProgress)> = self.world.quests.iter().collect();
+        let mut quests: Vec<(&String, &crate::quest::QuestProgress)> = self.world.story.quests.iter().collect();
         quests.sort_by_key(|a| std::cmp::Reverse(a.1.order));
         let title = |id: &str| self.project.db.quest(id).map_or(id.to_string(), |d| d.title.clone());
         let mut out = Vec::new();
@@ -447,7 +447,7 @@ impl Game {
             return (true, true);
         }
         if matches!(self.journal.tab, JournalTab::Dialogs | JournalTab::Rolls) {
-            let len = if self.journal.tab == JournalTab::Rolls { self.world.rolls.len() } else { self.world.dialog_log.len() };
+            let len = if self.journal.tab == JournalTab::Rolls { self.world.dice.rolls.len() } else { self.world.story.dialog_log.len() };
             let max = self.journal.log_max.get().min(len.saturating_sub(1));
             let s = &mut self.journal.log_scroll;
             let wheel = input::wheel();
@@ -725,7 +725,7 @@ impl Game {
                 SketchTex { tex, size: vec2(s.ink.w as f32, s.ink.h as f32) }
             });
             if made.is_none() {
-                eprintln!("[game] the bestiary has no sketch of {id}: its model isn't loaded");
+                crate::say!(Game, "the bestiary has no sketch of {id}: its model isn't loaded");
             }
             self.journal.sketches.borrow_mut().insert(key.clone(), made);
         }
@@ -849,7 +849,10 @@ impl Game {
         // Attacks, traits and drops, each a label and its text.
         let mut attacks: Vec<String> = Vec::new();
         for a in d.stats.iter().flat_map(|b| &b.attacks) {
-            let mut t = format!("{} {:+}, {}", a.name, a.bonus, a.dice);
+            let mut t = format!("{} {:+}", a.name, a.bonus);
+            if !a.dice.is_empty() {
+                t.push_str(&format!(", {}", a.dice));
+            }
             if let Some(dt) = a.damage_type {
                 t.push(' ');
                 t.push_str(&tr(dt.id()));
@@ -928,7 +931,7 @@ impl Game {
 
     /// [`Self::friends`] with each one's name on the map (the variable's: `tomas`).
     fn friend_keys(&self) -> Vec<(String, String, i64)> {
-        let mut v: Vec<(String, String, i64)> = self.world.vars.iter().filter_map(|(k, &p)| k.strip_prefix(FRIEND_PREFIX).filter(|n| !n.is_empty()).map(|n| (n.to_string(), display_name(n), p.clamp(0, 100)))).collect();
+        let mut v: Vec<(String, String, i64)> = self.world.story.vars.iter().filter_map(|(k, &p)| k.strip_prefix(FRIEND_PREFIX).filter(|n| !n.is_empty()).map(|n| (n.to_string(), display_name(n), p.clamp(0, 100)))).collect();
         v.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
         v
     }
@@ -944,7 +947,7 @@ impl Game {
         let mut out: HashMap<String, Appearance> = HashMap::new();
         for e in &self.loaded.entities {
             if e.kind == crate::entity::EntityKind::Character && names.contains(&e.name) && !out.contains_key(&e.name) {
-                out.insert(e.name.clone(), e.appearance.clone());
+                out.insert(e.name.clone(), e.person.appearance.clone());
             }
         }
         for map in self.project.list_maps() {
@@ -1033,7 +1036,7 @@ impl Game {
 
     /// The dialog log tab: who said what, newest at the bottom, from the scroll position up.
     fn draw_dialog_log(&self, r: Rect, inks: Inks) {
-        let log = &self.world.dialog_log;
+        let log = &self.world.story.dialog_log;
         if log.is_empty() {
             Self::draw_empty_page("Nothing said yet. Conversations you have are kept here.", r, inks);
             return;

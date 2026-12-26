@@ -17,21 +17,26 @@ impl Game {
     pub(super) fn ai_foes(&self, who: Who, side: Side) -> Vec<Who> {
         let Some(c) = &self.fight else { return Vec::new() };
         // (A hidden hero is found by blindsight or tremorsense in range.)
-        c.order.iter().filter(|f| f.side != side && !f.out && !(f.hidden && side == Side::Enemy && !self.perceives(who, f.who))).map(|f| f.who).collect()
+        let mut foes: Vec<Who> = c.order.iter().filter(|f| f.side != side && !f.out && !(f.hidden && side == Side::Enemy && !self.perceives(who, f.who))).map(|f| f.who).collect();
+        // (One Calm Emotions keeps out of the fight is left alone while there are others.)
+        if foes.iter().any(|w| !self.indifferent(*w)) {
+            foes.retain(|w| !self.indifferent(*w));
+        }
+        foes
     }
 
     /// Whether `who` runs (morale): frightened, or hurt below its *flee below* share.
     fn ai_flees(&self, who: Who) -> bool {
         let Some(i) = self.who_index(who) else { return false };
         let e = &self.loaded.entities[i];
-        if conditions::rules(&e.effects).frightened {
+        if conditions::rules(self.effects_of(e)).frightened {
             return true;
         }
         let flee_below = match e.behavior {
             crate::defs::Behavior::Chase { flee_below, .. } => flee_below,
             _ => 0.0,
         };
-        e.companion.is_none() && e.max_hp > 0 && flee_below > 0.0 && (e.hp as f32) < flee_below * e.max_hp as f32
+        e.companion.is_none() && e.max_hp > 0 && flee_below > 0.0 && (self.hp_of(e) as f32) < flee_below * e.max_hp as f32
     }
 
     /// One step of an AI turn: attack, walk, act, or end the turn.
@@ -40,13 +45,22 @@ impl Game {
         let me = c.current().clone();
         let turn = c.turn.clone();
         let here = self.who_tile(me.who);
+        // (Calm Emotions: its foes are none of its business.)
+        if self.indifferent(me.who) {
+            let name = self.who_name(me.who);
+            self.fight_log(format!("{name}: {}", crate::lang::tr_ui("indifferent, does nothing")));
+            self.next_turn();
+            return;
+        }
         // Running away: Dash once, as far from the foes as it gets.
         if self.ai_flees(me.who) {
-            if !turn.action {
+            // (Abjure Foes: only one of them, so it moves.)
+            let one = conditions::buffs(self.who_conditions(me.who)).any(|b| matches!(b, conditions::Buff::OneThing));
+            if !turn.action && !one {
                 let speed = self.who_speed_now(me.who);
                 let Some(c) = self.fight.as_mut() else { return };
                 c.turn.action = true;
-                c.turn.speed += speed;
+                c.turn.dash(speed);
                 let name = self.who_name(me.who);
                 self.fight_log(format!("{name}: {}", crate::lang::tr_ui("flees")));
             }
@@ -72,7 +86,7 @@ impl Game {
             return;
         }
         // A companion told to stay out of fights (order "passive") only dodges.
-        let passive = self.who_index(me.who).and_then(|i| self.loaded.entities[i].companion.as_ref()).is_some_and(|l| l.order == crate::state::Order::Passive);
+        let passive = self.who_index(me.who).is_some_and(|i| crate::runtime::companions::order_in(&self.world, &self.loaded.entities[i]) == crate::state::Order::Passive);
         if passive {
             if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {
                 f.dodging = true;
@@ -104,6 +118,14 @@ impl Game {
                 }
             }
         }
+        // An ally asleep or spellbound that a shake wakes (Sleep, Hypnotic Pattern): done, or walked to.
+        if self.ai_shake_step(me.who, me.side) {
+            return;
+        }
+        // An ally down that a spell of its brings back: up to them (Cure Wounds' touch, Spare the Dying).
+        if self.ai_rescue_step(me.who, me.side) {
+            return;
+        }
         // A party member's class actions (Rage, Second Wind, Action Surge, bonus strikes).
         if self.ai_class_step(me.who, me.side) {
             return;
@@ -128,8 +150,10 @@ impl Game {
             let _ = self.take_act(super::actions::TurnAct::Search);
             return;
         }
+        // (Whom its bite or kiss can take now, held or charmed: up to them, before any other foe.)
+        let (prey, prey_r) = self.ai_prey(me.who, &foes);
         // No attack at all (an unarmed commoner): Help an ally against a foe next to both.
-        if specs.is_empty() && !turn.action {
+        if specs.is_empty() && !turn.action && prey.is_empty() {
             let side = me.side;
             let helpable = foes.iter().copied().find(|f| {
                 self.who_dist(me.who, *f) <= 1 && self.fight.as_ref().is_some_and(|c| c.order.iter().any(|a| a.side == side && a.who != me.who && !a.out && !a.down && self.who_dist(a.who, *f) <= 1))
@@ -139,13 +163,15 @@ impl Game {
                 return;
             }
         }
-        if foes.is_empty() || specs.is_empty() {
+        // (One with save actions alone, a vampire's bat: it goes where it can use them.)
+        let act_r = if specs.is_empty() { self.ai_action_range(me.who, &foes) } else { 0 };
+        if foes.is_empty() || (specs.is_empty() && act_r == 0 && prey.is_empty() && self.who_block(me.who).is_none_or(|b| b.actions.is_empty())) {
             self.next_turn();
             return;
         }
         // A shooter with a foe next to it: Disengage (Nimble Escape: the bonus action) and walk
         // off to shoot from a distance instead of at disadvantage.
-        let shooter = specs.iter().all(|s| s.ranged);
+        let shooter = !specs.is_empty() && specs.iter().all(|s| s.ranged);
         let pressed = foes.iter().any(|f| self.who_dist(me.who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
         if shooter && pressed && !turn.disengaged && !turn.ai_walked {
             let nimble = self.nimble(me.who) && !turn.bonus;
@@ -173,10 +199,11 @@ impl Game {
             return;
         }
         // Attack now if a foe is in reach (the one most hurt for multiattackers, else the nearest).
-        if !turn.action && turn.attacks_left > 0 && !retreating {
+        if turn.attacks_on() && !retreating {
             // (Foes down at 0 HP are left alone, except by those with Multiattack: they focus.)
             let focus = turn.attacks_left > 1 || self.who_block(me.who).is_some_and(|b| b.multiattack > 1);
-            let mut options: Vec<(Who, AttackSpec, i32)> = Vec::new();
+            let needs_hold = self.ai_needs_hold(me.who);
+            let mut options: Vec<(Who, Vec<AttackSpec>, i32)> = Vec::new();
             for f in &foes {
                 // Down party members are left alone unless the attacker focuses.
                 let down = self.fight.as_ref().and_then(|c| c.fighter(*f)).is_some_and(|x| x.down);
@@ -184,39 +211,34 @@ impl Game {
                     continue;
                 }
                 let d = self.who_dist(me.who, *f);
-                // Melee first when next to the foe; a shot otherwise.
-                let mut best: Option<AttackSpec> = None;
-                for s in &specs {
-                    if self.can_attack(me.who, *f, s).is_ok() && (best.is_none() || (d <= 1 && !s.ranged)) {
-                        best = Some(s.clone());
-                    }
-                }
-                if let Some(s) = best {
+                let best = self.best_attacks(me.who, *f, &specs, needs_hold);
+                if let Some(s) = best.first() {
                     let hp = self.who_hp(*f).0;
                     // (Foes it can see first.)
                     let unseen = if self.can_see(me.who, *f) { 0 } else { 1000 };
-                    options.push((*f, s, unseen + if focus { hp } else { d }));
+                    // (The one it ran at before anyone.)
+                    let charged = if self.charges(me.who, *f, s) { -10_000 } else { 0 };
+                    options.push((*f, best, charged + unseen + if focus { hp } else { d }));
                 }
             }
             // A thrown weapon only when no foe can be reached in melee this turn: walk up and strike.
-            if options.iter().any(|o| o.1.thrown) && self.melee_reachable(me.who, &specs, &foes, focus) {
-                options.retain(|o| !o.1.thrown);
+            if options.iter().any(|o| o.1[0].thrown) && self.melee_reachable(me.who, &specs, &foes, focus) {
+                options.retain(|o| !o.1[0].thrown);
             }
-            if let Some((target, spec, _)) = options.into_iter().min_by_key(|o| o.2) {
+            if let Some((target, mut equal, _)) = options.into_iter().min_by_key(|o| o.2) {
+                // (As good as each other, a tarrasque's Claw and Tail: the dice choose.)
+                let k = if equal.len() > 1 { crate::srd::dice::die(equal.len() as u32) as usize - 1 } else { 0 };
+                let spec = equal.swap_remove(k);
                 // Instead of the blow: a shove or a grapple when it pays.
-                if !spec.ranged && turn.attacks_left == 1 && self.ai_wrestle(me.who, me.side, target) {
+                if !spec.ranged && (if turn.multi.is_empty() { turn.attacks_left == 1 } else { !turn.action }) && self.ai_wrestle(me.who, me.side, target) {
                     return;
                 }
                 // (With a light weapon in the right hand: the off-hand's bonus attack may follow.)
                 let light = (!spec.ranged || spec.thrown) && self.hand_light(me.who, false);
                 self.make_attack(me.who, target, &spec);
+                self.attack_spent(me.who, &spec);
                 if let Some(c) = &mut self.fight {
-                    c.turn.attacks_left = c.turn.attacks_left.saturating_sub(1);
-                    c.turn.attacked = true;
                     c.turn.light |= light;
-                    if c.turn.attacks_left == 0 {
-                        c.turn.action = true;
-                    }
                 }
                 // Nimble Escape: hide after the last attack (the bonus action), where it can.
                 if self.fight.as_ref().is_some_and(|c| c.turn.attacks_left == 0 && !c.turn.bonus) && self.nimble(me.who) {
@@ -230,16 +252,27 @@ impl Game {
             return;
         }
         // Walk: to a tile with a foe in reach, else as near the nearest foe as it gets.
-        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged) {
+        if !turn.ai_walked && turn.moved < turn.speed && (!turn.action || turn.disengaged || turn.attacks_on() || !prey.is_empty()) && (!specs.is_empty() || act_r > 0 || !prey.is_empty()) {
             let reach = self.reachable(me.who);
+            let foes = if prey.is_empty() { foes } else { prey.clone() };
             // (A caster keeps its distance like a shooter, within its spells' range.)
-            let spell_r = self.ai_spell_range(me.who);
-            let ranged = specs.iter().all(|s| s.ranged) || spell_r >= 3;
+            // (Not one whose Multiattack is made of melee attacks, a dragon with a spell in one's place.)
+            let brawls = !turn.multi.is_empty() && specs.iter().any(|s| !s.ranged) && !specs.iter().any(|s| s.ranged && self.attack_named(me.who, s));
+            let spell_r = if prey.is_empty() && !brawls { self.ai_spell_range(me.who) } else { 0 };
+            let ranged = prey.is_empty() && !specs.is_empty() && (specs.iter().all(|s| s.ranged) || spell_r >= 3);
             // (Every tile of the foes' spaces; from the square a big mover would take.)
             let foe_tiles: Vec<TilePos> = foes.iter().flat_map(|w| self.who_space(*w)).collect();
             let nearest = foes.iter().copied().min_by_key(|w| self.who_dist(me.who, *w));
             let mn = self.space_n(me.who);
             let from_space = |t: TilePos, f: TilePos| crate::srd::combat::space_dist(crate::srd::combat::space_anchor(t, mn), mn, f, 1);
+            // (A charge at one of them, where the way is free: a boar's, a gorgon's.)
+            if let Some(path) = self.charge_way(me.who, &specs, &foes, &reach).filter(|_| prey.is_empty()) {
+                if let Some(c) = &mut self.fight {
+                    c.turn.ai_walked = true;
+                }
+                self.walk(path);
+                return;
+            }
             let mut best: Option<(i32, TilePos)> = None;
             // Its thrown weapon lying within this turn's walk: take it back first.
             let mine = self.thrown_tiles(me.who).into_iter().filter(|t| reach.contains_key(t)).min_by_key(|t| reach[t].0);
@@ -263,7 +296,7 @@ impl Game {
                         1000 + (way(t) - r).max(0) * 10 + if line { 0 } else { 50 } + *cost as i32
                     }
                 } else {
-                    let r = specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1);
+                    let r = if !prey.is_empty() { prey_r } else if specs.is_empty() { act_r } else { specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max().unwrap_or(1) };
                     if near <= r {
                         *cost as i32
                     } else {
@@ -288,8 +321,12 @@ impl Game {
                 }
             }
         }
+        // The bonus action still left: thieves' tools (Fast Hands).
+        if self.ai_tools_step(me.who, me.side) {
+            return;
+        }
         // Nothing in reach after walking: Dodge (the action) rather than nothing.
-        if !turn.action && turn.ai_walked {
+        if !turn.action && (turn.ai_walked || specs.is_empty()) {
             if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(me.who)) {
                 f.dodging = true;
             }
@@ -315,7 +352,7 @@ impl Game {
 
     /// Whether `who` can still walk next to one of `foes` this turn and strike it with a melee
     /// attack of `specs` (foes down at 0 HP count only when it `focus`es on them).
-    fn melee_reachable(&self, who: Who, specs: &[AttackSpec], foes: &[Who], focus: bool) -> bool {
+    pub(super) fn melee_reachable(&self, who: Who, specs: &[AttackSpec], foes: &[Who], focus: bool) -> bool {
         let Some(reach) = specs.iter().filter(|s| !s.ranged).map(|s| s.reach).max() else { return false };
         if self.fight.as_ref().is_none_or(|c| c.turn.ai_walked) {
             return false;
@@ -337,6 +374,21 @@ impl Game {
             f.out = true;
         }
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("got away")));
+        // (A road encounter's: gone from its place too, the way is clear without it.)
+        self.road_foe_gone(who);
+    }
+
+    /// A member who leaves the party in a fight (`leave_party`) leaves the fight too: its uid is a member's and names
+    /// nobody afterwards, so a turn of its own would never end.
+    pub(in crate::runtime) fn sent_from_fight(&mut self, who: Who) {
+        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)).filter(|f| !f.out) else { return };
+        f.out = true;
+        let line = format!("{} {}", self.who_name(who), crate::lang::tr_ui("stops fighting"));
+        self.fight_log(line);
+        self.check_over();
+        if self.fight.as_ref().is_some_and(|c| !c.over && c.current().who == who) {
+            self.next_turn();
+        }
     }
 
     pub(in crate::runtime) fn fight_log(&mut self, line: String) {

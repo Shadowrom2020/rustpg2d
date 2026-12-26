@@ -389,7 +389,9 @@ def apply_mesh(ed, root, built, keep):
         have = f"{root}/models/{f}"
         if facts and sha(f"{built}/models/{f}") == facts["sha256"] and os.path.exists(have) and sha(have) == facts.get("stored", facts["sha256"]):
             continue
-        shutil.copyfile(f"{built}/models/{f}", have)
+        # (Never written into: the example's file may be a hard link to the starter library's.)
+        shutil.copyfile(f"{built}/models/{f}", have + ".writing")
+        os.replace(have + ".writing", have)
         written.add(f"models/{f}")
     print(f"{len(written)} files of figures on mesh bodies written ({len(os.listdir(f'{built}/models')) - len(written)} the project has as built)")
     # (the pieces first: a figure's definition names them)
@@ -604,7 +606,10 @@ def compact(ed, keep=None, written=()):
             facts["stored"] = got
         else:
             facts.pop("stored", None)
-    json.dump(manifest, open(path, "w"), indent=1, sort_keys=True)
+    # (written whole, beside and renamed: a run cut short leaves the manifest as it was)
+    with open(path + ".part", "w") as out:
+        json.dump(manifest, out, indent=1, sort_keys=True)
+    os.replace(path + ".part", path)
     print(f"{n} files stored tightly noted in manifest.json")
 
 

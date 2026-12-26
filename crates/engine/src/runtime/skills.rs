@@ -9,10 +9,9 @@ use std::collections::HashMap;
 use gfx::prelude::*;
 
 use super::input::{self, Act};
-use super::turns::Who;
+use super::who::Who;
 use super::{skin, Game};
 use crate::defs::LightSpec;
-use crate::render::wrap_text;
 use crate::srd::abilities::{self, Ability, SKILLS};
 use super::text::{draw_text};
 
@@ -36,7 +35,8 @@ pub(super) struct Skills {
     pub(super) light_on: Option<u32>,
     /// Magic targeting: waiting for the player to click a target.
     aiming: Option<Aim>,
-    /// Party members concentrating on a spell: uid -> (its effects' source, seconds left).
+    /// Characters who are no party member concentrating on a spell: uid -> (its effects' source, seconds left). Not
+    /// saved; a member's is in its record (`CharacterState::concentration`).
     pub(super) npc_concentration: HashMap<u32, (String, f32)>,
     /// Monsters' spellcasting used today (by map and uid): slots spent by level, innate spells'
     /// uses. Not saved; dawn gives them back.
@@ -95,10 +95,7 @@ impl Game {
     /// A Light spell's glow carried by `who` (the hero, a party member) for `seconds`.
     pub(super) fn carried_light_for(&mut self, who: Who, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
         self.player_light_for(radius, seconds, color, flicker);
-        self.skills.light_on = match who {
-            Who::Player => None,
-            Who::Npc(uid) => Some(uid),
-        };
+        self.skills.light_on = who.npc();
     }
 
     /// Once per frame: the light spell's timer, concentration outside fights.
@@ -120,9 +117,11 @@ impl Game {
             self.tick_areas(dt, None);
         }
         self.drop_concentration_when_incapacitated();
+        self.drop_idle_concentration();
+        self.end_broken_bonds();
     }
 
-    /// A new game or a loaded one: no glow, no aiming, no party member concentrating.
+    /// A new game or a loaded one: no glow, no aiming, no foe concentrating.
     pub(super) fn init_skills(&mut self, _new_game: bool) {
         self.skills.light = None;
         self.skills.light_on = None;
@@ -135,20 +134,21 @@ impl Game {
     /// has it (the strict SRD); a known caster or a wizard adds it to what it knows. Returns
     /// false if it can't be learned.
     pub fn learn_spell(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         let Some(d) = self.project.db.spell(id).cloned() else {
-            eprintln!("[game] unknown spell '{id}'");
+            crate::say!(Game, "unknown spell '{id}'");
             return false;
         };
         let name = crate::lang::tr(&d.name);
-        if self.world.spells.contains(id) {
+        if self.world.hero.spells.contains(id) {
             self.ui.toast(crate::lang::tr_ui("You already know {}").replace("{}", &name));
             return false;
         }
-        if !self.on_list(Who::Player, &d) {
+        if !self.on_list(Who::HERO, &d) {
             self.ui.toast(crate::lang::tr_ui("You can't make sense of it.").into_owned());
             return false;
         }
-        self.add_known(Who::Player, &[id.to_string()]);
+        self.add_known(Who::HERO, &[id.to_string()]);
         self.audio.play(&self.project.config.sfx.pickup);
         self.ui.toast(crate::lang::tr_ui("Learned {}").replace("{}", &name));
         true
@@ -157,11 +157,12 @@ impl Game {
     /// Casts a spell outside a fight (the Spells tab, the action bar's Cast, `cast_spell`); a heal with
     /// companions around asks whom first. Returns true when it was cast (or the choice opened).
     pub fn cast_spell(&mut self, id: &str) -> bool {
+        let _in = self.put_in_place();
         self.cast_spell_at(id, None)
     }
 
     fn cast_spell_at(&mut self, id: &str, slot: Option<u32>) -> bool {
-        if self.runner.busy() {
+        if self.events.runner.busy() {
             return false;
         }
         let Some(d) = self.project.db.spell(id).cloned() else { return false };
@@ -184,18 +185,26 @@ impl Game {
         self.cast_spell_in_mode(id, slot)
     }
 
-    /// Casts spell `id` outside a fight in the mode chosen (`Game::cast_mode`): [`Self::cast_spell`] past the
+    /// Casts spell `id` outside a fight in the mode chosen (`Game.resolving.mode`): [`Self::cast_spell`] past the
     /// choice of a mode.
     pub(super) fn cast_spell_in_mode(&mut self, id: &str, slot: Option<u32>) -> bool {
-        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.cast_mode)) else { return false };
+        let Some(d) = self.project.db.spell(id).map(|d| d.in_mode(self.resolving.mode)) else { return false };
         let who = self.actor();
-        if d.heals() && self.can_cast(who, id) && self.start_heal_pick_by(who, super::healing::HealSource::Spell(id.to_string())) {
+        if d.heals() && self.can_cast(who, id) && self.start_heal_pick(who, super::healing::HealSource::Spell(id.to_string())) {
             return true;
+        }
+        // (Not a spell of its class now: a feat's or a species' own healing spell asks whom to heal too.)
+        if d.heals() && !self.can_cast(who, id) {
+            if let Some(a) = self.trait_spell(who, id).filter(|a| self.has_uses(who, a)) {
+                if self.start_heal_pick(who, super::healing::HealSource::ClassAct(a.id)) {
+                    return true;
+                }
+            }
         }
         match self.cast_out_of_fight_by(who, id, slot, false) {
             Ok(()) => true,
             Err(why) => {
-                self.cast_mode = 0;
+                self.resolving.mode = 0;
                 self.ui.toast(format!("{}: {}", crate::lang::tr(&d.name), crate::lang::tr_ui(why)));
                 false
             }
@@ -247,13 +256,13 @@ impl Game {
         let origin = self.cast_origin();
         let ts = self.ts();
         // Straight ahead: five tiles in the facing direction.
-        let target = aim.unwrap_or_else(|| origin + Vec2::from(self.player.facing.dir()) * 5.0 * ts);
+        let target = aim.unwrap_or_else(|| origin + Vec2::from(self.player().facing.dir()) * 5.0 * ts);
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         let args = vec![rhai::Dynamic::from((target.x / ts) as f64), rhai::Dynamic::from((target.y / ts) as f64)];
         let actions = self.scripts.call_args(&mut self.world, &script, args, None);
-        self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+        self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
     }
 
     /// Center of the enemy under the mouse while aiming.
@@ -269,7 +278,7 @@ impl Game {
         if !self.aiming() {
             return (false, false);
         }
-        if self.modal() || self.runner.busy() {
+        if self.modal() || self.events.runner.busy() {
             // A dialog or window opened meanwhile: the aim waits (the cursor stays normal there).
             return (false, false);
         }
@@ -325,7 +334,7 @@ impl Game {
     /// Damages every character within `radius` tiles of the player (`cast`: the player's spell,
     /// which the characters hurt notice; a scripted blast isn't).
     pub(super) fn damage_around(&mut self, damage: i32, radius: f32, cast: bool, damage_type: Option<crate::srd::DamageType>) {
-        self.damage_at(self.player.pos, damage, radius, cast, damage_type);
+        self.damage_at(self.player().pos, damage, radius, cast, damage_type);
     }
 
     /// Damages every character within `radius` tiles of `center` (world pixels); `cast` = the
@@ -336,14 +345,18 @@ impl Game {
         let targets: Vec<usize> = (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                e.active && e.hostile && e.max_hp > 0 && e.invuln <= 0.0 && e.body.pos.distance(center) <= radius.max(0.5) * ts
+                e.active && e.hostile && e.max_hp > 0 && e.fighter.invuln <= 0.0 && e.body.pos.distance(center) <= radius.max(0.5) * ts
             })
             .collect();
-        let attacker = cast.then_some(self.player.pos);
+        let attacker = cast.then_some(self.player().pos);
         for i in targets {
+            // (Gone by the blow before: summoned by a caster whose concentration broke.)
+            if !self.loaded.entities[i].active {
+                continue;
+            }
             self.strike_entity(i, dmg, super::combat::Blow { attacker, damage_type, ..Default::default() });
         }
-        self.effects.push((center, 0.0));
+        self.effects.puffs.push((center, 0.0));
     }
 
     pub(super) fn player_light_for(&mut self, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
@@ -389,13 +402,22 @@ impl Game {
         }
     }
 
-    /// The spellbook's spells: those known, and those a preparing caster may prepare; by level.
+    /// The spellbook's spells: those known, those a preparing caster may prepare and those of a feat or the species;
+    /// by level.
     fn spellbook_rows(&self) -> Vec<String> {
         let who = self.actor();
         let mut ids: Vec<String> = self.known_of(who);
         for id in self.preparable(who) {
             if !ids.contains(&id) {
                 ids.push(id);
+            }
+        }
+        // (And those a feat or the species casts without a slot.)
+        for a in self.class_acts(who) {
+            if let crate::classes::ActEffect::Spell { spell, .. } = a.effect {
+                if !ids.contains(&spell) {
+                    ids.push(spell);
+                }
             }
         }
         let mut v: Vec<(u32, String, String)> = ids.into_iter().filter_map(|id| self.project.db.spell(&id).map(|d| (d.level, d.name.clone(), id.clone()))).collect();
@@ -430,7 +452,7 @@ impl Game {
         // The wheel over the window moves the selection (the list follows it); over a text that
         // scrolls (a long description) it scrolls that.
         let wheel = input::wheel();
-        if wheel != 0.0 && self.window_rect().contains(m) && !self.scrolls.over(m) {
+        if wheel != 0.0 && self.window_rect().contains(m) && !self.windows.scrolls.over(m) {
             let sel = &mut self.skills.sel[tab];
             *sel = if wheel > 0.0 { sel.saturating_sub(1) } else { (*sel + 1).min(rows.len().saturating_sub(1)) };
         }
@@ -454,7 +476,7 @@ impl Game {
             return (true, true);
         }
         // M (or its button): the Weapon Mastery list (`mastery.rs`).
-        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && who == Who::Player && self.mastery_feature(who).is_some() {
+        if tab == 0 && (input::pressed(KeyCode::M) || (click && self.mastery_button().is_some_and(|b| b.contains(m)))) && self.mastery_feature(who).is_some() {
             self.skills.open = false;
             self.open_mastery_list();
             return (true, true);
@@ -506,13 +528,10 @@ impl Game {
         (sel.saturating_sub(visible - 1), visible)
     }
 
-    /// The sheet's *Weapon mastery (M)* button, for a hero with the feature: right of the selected
+    /// The sheet's *Weapon mastery (M)* button, for whoever acts and has the feature: right of the selected
     /// feature's name.
     fn mastery_button(&self) -> Option<Rect> {
-        if self.actor() != Who::Player {
-            return None;
-        }
-        self.mastery_feature(Who::Player)?;
+        self.mastery_feature(self.actor())?;
         let r = self.skills_rect();
         Some(Rect::new(r.right() - PAD - 240.0, r.bottom() - 132.0 + 12.0, 240.0, 26.0))
     }
@@ -576,7 +595,7 @@ impl Game {
             }
         }
         // (A party member's spells, 0.44: its name first.)
-        if who != Who::Player {
+        if who != Who::HERO {
             head = format!("{}   {head}", self.who_name(who));
         }
         super::text::draw_plain(&head, r.x + PAD, r.y + 32.0, super::text::fit_size(&head, 19.0, r.w - 2.0 * PAD, 13.0), skin::dim());
@@ -610,7 +629,9 @@ impl Game {
                 draw_rectangle(rr.x, rr.y, rr.w, rr.h, Color::new(1.0, 1.0, 1.0, 0.08));
             }
             let Some(d) = self.project.db.spell(id) else { continue };
-            let ready = castable.contains(id);
+            // (A feat's or a species' spell: its uses, cast without a slot.)
+            let act = self.trait_spell(who, id);
+            let ready = castable.contains(id) || act.as_ref().is_some_and(|a| self.trait_spell_refusal(who, a).is_none());
             let col = if ready { skin::normal() } else { skin::disabled() };
             self.assets.draw_icon_in(&d.icon, Rect::new(rr.x + 4.0, rr.y + 4.0, 28.0, 28.0), Color::new(1.0, 1.0, 1.0, if ready { 1.0 } else { 0.4 }));
             super::text::draw_plain(&crate::lang::tr(&d.name), rr.x + 38.0, rr.y + 17.0, 19.0, col);
@@ -620,6 +641,9 @@ impl Game {
                 if let Some(c) = by_class.iter().find(|x| x.1.contains(id)).and_then(|x| self.project.db.class(&x.0)) {
                     sub += &format!(" ({})", crate::lang::tr(&c.name));
                 }
+            }
+            if let Some((left, max)) = act.filter(|a| !a.resource.is_empty()).and_then(|a| self.uses(who, &a.resource)) {
+                sub += &format!("  -  {left}/{max}");
             }
             if d.ritual {
                 sub += &format!("  -  {}", crate::lang::tr_ui_in("R (ritual)", "R"));
@@ -652,13 +676,19 @@ impl Game {
             info.push(crate::lang::tr(&d.duration));
         }
         // (Both lines wrap: a long duration or a spell of many parts is wider than the page.)
-        for line in wrap_text(&info.join("  -  "), 17, w) {
+        for line in super::text::wrap(&info.join("  -  "), 17.0, w) {
             super::text::draw_plain(&line, x, y, 17.0, skin::dim());
             y += 22.0;
         }
-        let summary = self.spell_summary(who, d, self.skills.slot.max(d.level));
+        // (What isn't a spell of its class: the feat's or the species' ability counts.)
+        let act = self.trait_spell(who, id).filter(|_| !castable.contains(id));
+        if let Some(crate::classes::ActEffect::Spell { ability, .. }) = act.as_ref().map(|a| &a.effect) {
+            self.resolving.ability.set(*ability);
+        }
+        let summary = self.spell_summary(who, d, if act.is_some() { d.level } else { self.skills.slot.max(d.level) });
+        self.resolving.ability.set(None);
         if !summary.is_empty() {
-            let lines = wrap_text(&summary, 17, w);
+            let lines = super::text::wrap(&summary, 17.0, w);
             let n = lines.len();
             for (i, line) in lines.into_iter().enumerate() {
                 super::text::draw_plain(&line, x, y, 17.0, skin::text(skin::Text::Dim, Color::new(0.85, 0.8, 0.6, 1.0)));
@@ -671,15 +701,18 @@ impl Game {
         // The description below, down to the button: a longer one scrolls.
         let bottom = Self::button_rect(r).y - 10.0;
         let text = self.world.expand_text(&crate::lang::tr(&d.description));
-        self.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
+        self.windows.scrolls.text("spell", id, Rect::new(x, y, w, bottom - y), x, y + 22.0, bottom, w, &text, 18.0, 22.0, skin::normal());
         let b = Self::button_rect(r);
-        let ready = castable.contains(id);
+        let refused = act.as_ref().map(|a| self.trait_spell_refusal(who, a));
+        let ready = castable.contains(id) || refused == Some(None);
         if !skin::button_picture(b, ready && b.contains(m)) {
             draw_rectangle(b.x, b.y, b.w, b.h, if ready { Color::new(0.4, 0.5, 0.9, 0.35) } else { Color::new(1.0, 1.0, 1.0, 0.06) });
             draw_rectangle_lines(b.x, b.y, b.w, b.h, 1.5, if ready { Color::new(0.6, 0.7, 1.0, 1.0) } else { skin::disabled() });
         }
         let slot = if d.level == 0 { 0 } else { (self.skills.slot >= d.level).then_some(self.skills.slot).or_else(|| self.lowest_slot(who, d.level)).unwrap_or(d.level) };
-        let label = if !ready {
+        let label = if let Some(refused) = refused {
+            crate::lang::tr_ui(refused.unwrap_or("Cast")).into_owned()
+        } else if !ready {
             crate::lang::tr_ui(self.cast_refusal(who, id, "Not prepared")).into_owned()
         } else if slot >= 1 {
             format!("{}  ({} {slot})", crate::lang::tr_ui("Cast"), crate::lang::tr_ui("slot"))
@@ -711,23 +744,29 @@ impl Game {
     /// a curse's ("Cursed: NAME"), else the boon's short badge. The one who acts: the hero, or a member walked alone
     /// (0.44: its own conditions, kept across maps and saves).
     pub fn sheet_conditions(&self) -> Vec<String> {
-        self.who_conditions(self.actor())
-            .iter()
-            .map(|a| match a.condition {
+        let _in = self.put_in_place();
+        // (The magical contagions whose effects show, by their names: the HUD has only their badge.)
+        let sick = self.diseases_of(self.actor()).iter().filter(|d| d.sick).filter_map(|d| self.project.db.disease(&d.id));
+        let sick: Vec<String> = sick.map(|d| crate::lang::tr_ui("Contagion: {}").replacen("{}", &crate::lang::tr(&d.name), 1)).collect();
+        let conditions = self.who_conditions(self.actor());
+        sick.into_iter()
+            .chain(conditions.iter().map(|a| match a.condition {
                 Some(crate::srd::Condition::Exhaustion) => format!("{} {}", crate::lang::tr_ui("Exhaustion"), a.level),
                 Some(c) if c != crate::srd::Condition::Any => crate::lang::tr_ui(c.name()).into_owned(),
                 // (A curse by its name; the HUD's badge stays short.)
                 _ => match &a.buff {
-                    Some(crate::srd::conditions::Buff::Curse { name }) => crate::lang::tr_ui("Cursed: {}").replacen("{}", &self.curse_name(name), 1),
+                    Some(crate::srd::conditions::Buff::Curse { name, .. }) => crate::lang::tr_ui("Cursed: {}").replacen("{}", &self.curse_name(name), 1),
+                    Some(b @ crate::srd::conditions::Buff::LessMaxHp { .. }) => Self::buff_summary(b),
                     _ => a.badge().split(' ').next().unwrap_or("").to_string(),
                 },
-            })
+            }))
             .collect()
     }
 
     /// What the Spells tab offers for spell `id` beside *Cast*: *Prepare (P)* / *Unprepare (P)*,
     /// `None` for a spell always prepared (a subclass's, a feat's, a species') or one nothing prepares.
     pub fn spell_prepare_button(&self, id: &str) -> Option<&'static str> {
+        let _in = self.put_in_place();
         let who = self.actor();
         let level = self.project.db.spell(id)?.level;
         if self.prepare_max(who) == 0 || level == 0 || self.always_prepared(who).iter().any(|s| s == id) {
@@ -741,6 +780,7 @@ impl Game {
     /// The sheet's features and traits: the conditions, the class's features and feats, the
     /// race's traits (name, rules text).
     pub(super) fn sheet_features(&self) -> Vec<(String, String)> {
+        use super::levelup::told;
         // (The one who acts: the hero, or a party member walked alone, 0.44.)
         let who = self.actor();
         // The class's and subclass's features at its level (and the options picked), the race's traits, the feats.
@@ -768,26 +808,17 @@ impl Game {
                     // (A feature with uses shows those left: "Rage 2/3".)
                     let uses = f.effects.iter().find_map(|e| if let crate::classes::FeatureEffect::Resource { id, .. } = e { self.uses(who, id) } else { None });
                     let name = crate::lang::tr(&f.name);
-                    // (Weapon Mastery: the kinds chosen first, the hero's.)
-                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. }) && who == Who::Player).then(|| self.mastery_sheet_line()).flatten();
-                    let text = chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text)));
+                    // (Weapon Mastery: the kinds chosen first.)
+                    let chosen = f.effects.iter().any(|e| matches!(e, crate::classes::FeatureEffect::WeaponMastery { .. })).then(|| self.mastery_sheet_line(who)).flatten();
+                    let text = told(f.text_only, chosen.map_or_else(|| crate::lang::tr(&f.text), |l| format!("{l} {}", crate::lang::tr(&f.text))));
                     (uses.map_or(name.clone(), |(l, m)| format!("{name}  {l}/{m}")), text)
                 })
                 .collect::<Vec<_>>(),
             _ => Vec::new(),
         });
         // (The race's traits it has: of the lineage picked, of the levels reached.)
-        match who {
-            Who::Player => {
-                let level = self.world.player_level();
-                v.extend(self.player_race().map_or(Vec::new(), |r| r.active_traits(&self.world.choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))).collect::<Vec<_>>()));
-            }
-            Who::Npc(uid) => {
-                let level = self.who_class_level(who);
-                if let Some((r, choices)) = self.member_race(uid) {
-                    v.extend(r.active_traits(&choices, level).map(|t| (crate::lang::tr(&t.name), crate::lang::tr(&t.description))));
-                }
-            }
+        if let Some((r, choices)) = self.race_of(who) {
+            v.extend(r.active_traits(&choices, self.who_class_level(who)).map(|t| (crate::lang::tr(&t.name), told(t.text_only, crate::lang::tr(&t.description)))));
         }
         // (The feats taken: the background's Origin feat, a human's, those of level-ups.)
         // (And those of class choices: a Fighting Style, a level's General feat.)
@@ -797,7 +828,7 @@ impl Game {
                 continue;
             }
             if let Some(d) = self.project.db.feat(&f.id) {
-                v.push((crate::lang::tr(&d.name), crate::lang::tr(&d.description)));
+                v.push((crate::lang::tr(&d.name), told(d.text_only, crate::lang::tr(&d.description))));
             }
             seen.push(f.id);
         }
@@ -818,7 +849,7 @@ impl Game {
     /// stat block (as its rolls count them, `Game::who_check`).
     fn sheet_bonus(&self, who: Who, what: &str, save: bool) -> (i64, bool) {
         let id = if save { format!("save:{what}") } else { what.to_string() };
-        let Who::Npc(_) = who else {
+        let Some(_) = who.npc() else {
             return (self.world.check_bonus(what, save).unwrap_or(0), self.world.is_proficient(&id));
         };
         let Some(block) = self.who_block(who) else { return (0, false) };
@@ -830,9 +861,9 @@ impl Game {
 
     /// The hero's initiative bonus: the DEX modifier, and the proficiency bonus with Alert.
     pub(super) fn hero_initiative_bonus(&self) -> i32 {
-        let who = super::turns::Who::Player;
+        let who = super::who::Who::HERO;
         let prof = if self.who_traits(who).is_some_and(|t| t.initiative_prof) { self.who_prof(who) } else { 0 };
-        abilities::modifier(self.world.abilities.score(Ability::Dex)) + prof
+        abilities::modifier(self.world.person.abilities.score(Ability::Dex)) + prof
     }
 
     /// The sheet's columns: (left x, middle x, right x, top y).
@@ -854,24 +885,21 @@ impl Game {
     fn draw_srd_page(&self) {
         // (The one who acts: the hero, or a party member walked alone, 0.44: its own sheet.)
         let actor = self.actor();
-        let member = match actor {
-            Who::Npc(uid) => self.uid_index(uid),
-            Who::Player => None,
+        let member = match actor.npc() {
+            Some(uid) => self.uid_index(uid),
+            None => None,
         };
         let r = self.skills_rect();
         let w = &self.world;
         let gold = skin::highlight();
         let (lx, mx, rx, top) = self.sheet_columns();
         // Who.
-        let race = match actor {
-            Who::Player => self.player_race(),
-            Who::Npc(uid) => self.member_race(uid).map(|(r, _)| r),
-        };
-        let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.player_name.clone() }];
+        let race = self.race_of(actor).map(|(r, _)| r);
+        let mut who = vec![if member.is_some() { self.who_name(actor) } else { w.person.name.clone() }];
         if let Some(r) = &race {
             who.push(r.name.clone());
         }
-        if let Some(b) = self.project.db.background(&w.player_background).filter(|_| member.is_none()) {
+        if let Some(b) = self.project.db.background(&w.person.background).filter(|_| member.is_none()) {
             who.push(b.name.clone());
         }
         // (Several classes: each with its level, "Fighter 3 / Wizard 2".)
@@ -889,7 +917,7 @@ impl Game {
         }
         // (0.42: the alignment, when the hero has one; a member's, its stat block's.)
         match member {
-            None if !w.alignment.is_unaligned() => who.push(w.alignment.shown()),
+            None if !w.person.alignment.is_unaligned() => who.push(w.person.alignment.shown()),
             Some(i) => who.extend(self.companion_alignment(i).map(|a| a.shown())),
             None => {}
         }
@@ -906,7 +934,7 @@ impl Game {
         super::text::draw_plain(&line, r.x + PAD, r.y + 56.0, 17.0, skin::dim());
         if self.progression_on() && member.is_none() {
             let p = &self.project.config.progression;
-            let xp = format!("XP {} / {}", w.xp, p.xp_for_level(w.player_level() + 1));
+            let xp = format!("XP {} / {}", w.hero.xp, p.xp_for_level(w.player_level() + 1));
             let tw = super::text::measure_text(&xp, None, 17, 1.0).width;
             draw_text(&xp, r.right() - PAD - tw, r.y + 56.0, 17.0, skin::dim());
         }
@@ -918,7 +946,7 @@ impl Game {
         // (Smaller when a translation would reach the skills column: "Jet de sauvegarde".)
         let save_head = crate::lang::tr_ui("Saving throw");
         super::text::draw_plain(&save_head, lx + 170.0, y, super::text::fit_size(&save_head, 15.0, mx - lx - 180.0, 11.0), skin::disabled());
-        let scores = if member.is_some() { self.who_abilities(actor) } else { w.abilities };
+        let scores = if member.is_some() { self.who_abilities(actor) } else { w.person.abilities };
         for a in Ability::ALL {
             y += 28.0;
             let score = scores.score(a);
@@ -935,7 +963,7 @@ impl Game {
         let hp_max = self.player_max_hp();
         let cond = crate::srd::conditions::rules(self.who_conditions(actor));
         // (The purse, when the project has coins: money isn't carried in the bag.)
-        let money = if w.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
+        let money = if w.party.coins.is_empty() { None } else { Some(("Money", Self::format_cp(self.money_cp()))) };
         let facts = if let Some(i) = member {
             // (A party member's: its stat block's numbers, its own load; the purse is the party's.)
             let (hp, max) = self.who_hp(actor);
@@ -947,7 +975,7 @@ impl Game {
                 ("Initiative", abilities::signed(self.who_initiative(actor) as i64)),
                 ("Speed", crate::lang::feet(self.who_speed(actor) as f32)),
                 ("Hit points", hp_shown(hp, max, self.temp_hp_of(actor))),
-                ("Hit dice", self.who_hit_dice_shown(actor)),
+                ("Hit dice", self.hit_dice_shown(actor)),
                 ("Passive Perception", passive.to_string()),
                 ("Heroic Inspiration", crate::lang::tr_ui(if inspired { "Yes" } else { "No" }).into_owned()),
                 ("Carried", format!("{} / {}", crate::lang::pounds_number(carried.round()), crate::lang::pounds(cap as i64 as f32))),
@@ -957,18 +985,18 @@ impl Game {
             ("Armor class", self.armor_class().to_string()),
             ("Initiative", abilities::signed(self.hero_initiative_bonus() as i64)),
             ("Speed", crate::lang::feet((self.hero_speed_ft().saturating_sub(cond.speed_less_ft) as f32 * cond.speed).round())),
-            ("Hit points", if hp_max > 0 { hp_shown(w.player_hp.unwrap_or(hp_max), hp_max, w.temp_hp) } else { "-".into() }),
-            ("Hit dice", self.hit_dice_shown(level)),
+            ("Hit points", if hp_max > 0 { hp_shown(w.hero.hp.unwrap_or(hp_max), hp_max, w.hero.temp_hp) } else { "-".into() }),
+            ("Hit dice", self.hit_dice_shown(actor)),
             // (Disadvantage -5, darkness 0, the fast pace -5: WorldState::passive.)
             ("Passive Perception", self.hero_passive_perception().to_string()),
             // (SRD 5.2.1: held or not; "Armed" once armed by hand.)
-            ("Heroic Inspiration", crate::lang::tr_ui(if !w.heroic_inspiration { "No" } else if self.settings.keep_inspiration && w.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
+            ("Heroic Inspiration", crate::lang::tr_ui(if !w.hero.inspiration { "No" } else if self.settings.keep_inspiration && w.hero.inspiration_armed { "Armed" } else { "Yes" }).into_owned()),
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
-        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.abilities.score(Ability::Str)) as i64 as f32))));
+        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.person.abilities.score(Ability::Str)) as i64 as f32))));
         // (A party member's own, 0.44.)
-        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.survival, |k| &w.companions[k].survival);
+        let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.party.members[k].sheet.survival);
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));
         let loaded = match member {
             Some(i) => self.member_load(i).2 != crate::srd::survival::Load::Light,
@@ -986,7 +1014,7 @@ impl Game {
         draw_text("Conditions", lx, y, 15.0, skin::disabled());
         let names = self.sheet_conditions();
         let text = if names.is_empty() { crate::lang::tr_ui_in("None (conditions)", "None") } else { names.join(", ") };
-        for l in wrap_text(&text, 16, mx - lx - 24.0).into_iter().take(2) {
+        for l in super::text::wrap(&text, 16.0, mx - lx - 24.0).into_iter().take(2) {
             y += 19.0;
             super::text::draw_plain(&l, lx, y, 16.0, if names.is_empty() { skin::dim() } else { skin::highlight() });
         }
@@ -1011,22 +1039,22 @@ impl Game {
         let block = member.and(self.who_block(actor));
         let langs: Vec<String> = match &block {
             Some(b) => b.languages.split(',').map(str::trim).filter(|l| !l.is_empty()).map(str::to_string).collect(),
-            None => w.languages.iter().map(|id| crate::backgrounds::language_label(id)).collect(),
+            None => w.person.languages.iter().map(|id| crate::backgrounds::language_label(id)).collect(),
         };
         draw_text("Languages", rx, top, 15.0, skin::disabled());
         let mut yy = top + 20.0;
-        for l in wrap_text(&if langs.is_empty() { "-".to_string() } else { langs.join(", ") }, 16, cw).into_iter().take(3) {
+        for l in super::text::wrap(&if langs.is_empty() { "-".to_string() } else { langs.join(", ") }, 16.0, cw).into_iter().take(3) {
             super::text::draw_plain(&l, rx, yy, 16.0, skin::normal());
             yy += 18.0;
         }
         let own: Vec<String> = match &block {
             Some(b) => b.proficiencies.iter().map(|p| abilities::proficiency_id(p)).collect(),
-            None => w.proficiencies.iter().cloned().collect(),
+            None => w.person.proficiencies.iter().cloned().collect(),
         };
         let profs: Vec<String> = own.iter().filter(|p| abilities::skill(p).is_none() && !p.starts_with("save:")).map(|p| crate::lang::tr_ui(&abilities::proficiency_name(p)).into_owned()).collect();
         draw_text("Proficiencies", rx, top + 84.0, 15.0, skin::disabled());
         let mut yy = top + 104.0;
-        for l in wrap_text(&if profs.is_empty() { "-".to_string() } else { profs.join(", ") }, 15, cw).into_iter().take(6) {
+        for l in super::text::wrap(&if profs.is_empty() { "-".to_string() } else { profs.join(", ") }, 15.0, cw).into_iter().take(6) {
             super::text::draw_plain(&l, rx, yy, 15.0, skin::normal());
             yy += 17.0;
         }
@@ -1063,13 +1091,20 @@ impl Game {
             let first = bottom + 48.0;
             let last = (first + 3.0 * 17.0).min(skin::hint_baseline(r.y + r.h) - 18.0);
             let panel = Rect::new(r.x + PAD, bottom + 10.0, r.w - 2.0 * PAD, last + 6.0 - (bottom + 10.0));
-            self.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
+            self.windows.scrolls.text("feature", name, panel, r.x + PAD, first, last, r.w - 2.0 * PAD, text, 15.0, 17.0, skin::dim());
         }
     }
 
     /// The names of the character sheet's features and traits (for tests).
     pub fn sheet_feature_names(&self) -> Vec<String> {
+        let _in = self.put_in_place();
         self.sheet_features().into_iter().map(|(name, _)| name).collect()
+    }
+
+    /// What the character sheet says of its feature, trait or feat of that name (for tests).
+    pub fn sheet_feature_text(&self, name: &str) -> Option<String> {
+        let _in = self.put_in_place();
+        self.sheet_features().into_iter().find_map(|(n, text)| (n == name).then_some(text))
     }
 
     /// `spellbook=` in `skills={…}`: whose the Spells tab is (the actor: `player` or a member's name), the spells it
@@ -1083,10 +1118,11 @@ impl Game {
 
     /// For automated play-throughs.
     pub fn skills_status(&self) -> String {
+        let _in = self.put_in_place();
         // (The character window's Sheet / Spells selections: `listsel=feature:K/ROWS,spell:K/ROWS`.)
         format!(
             "spells={:?} {} spellbook={} light={} aiming={:?} listsel=feature:{}/{},spell:{}/{}",
-            self.world.spells,
+            self.world.hero.spells,
             self.spells_status(),
             self.spellbook_status(),
             self.skills.light.is_some(),

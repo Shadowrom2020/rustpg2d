@@ -4,10 +4,11 @@
 //! own Thieves' Tools; failing
 //! by 5 or more springs it); walking into an armed zone or using an armed prop springs it: an
 //! attack roll or a saving throw, damage, a condition, a fall. Its state is saved
-//! (`WorldState::traps`); *Trap sprung* / *Trap disarmed* triggers follow.
+//! (`WorldState.maps.traps`); *Trap sprung* / *Trap disarmed* triggers follow.
 
 use gfx::prelude::*;
 
+use super::who::Who;
 use super::{Game, Source};
 use crate::entity::EntityKind;
 use crate::events::GameEvent;
@@ -19,6 +20,13 @@ use crate::srd::Mode;
 const NOTICE_TILES: i32 = 2;
 /// Game hours before another try at disarming one that didn't give.
 const DISARM_RETRY_HOURS: f64 = 10.0 / 60.0;
+
+/// What thieves' tools can do for someone in a fight ([`Game::tools_jobs`]): disarm a trap, pick the lock of a thing (its uid).
+#[derive(Clone, Debug)]
+pub(super) enum ToolsJob {
+    Trap(TrapAt, Box<TrapSpec>),
+    Lock(u32),
+}
 
 /// A trap on the map: where, its spec, its tiles (x, y, w, h) and their shape (a zone's).
 type TrapHere = (TrapAt, TrapSpec, Area);
@@ -39,12 +47,12 @@ impl Game {
     }
 
     pub(super) fn trap_state(&self, uid: u32) -> TrapState {
-        self.world.traps.get(&self.trap_key(uid)).cloned().unwrap_or_default()
+        self.world.maps.traps.get(&self.trap_key(uid)).cloned().unwrap_or_default()
     }
 
     fn set_trap_state(&mut self, uid: u32, st: TrapState) {
         let key = self.trap_key(uid);
-        self.world.traps.insert(key, st);
+        self.world.maps.traps.insert(key, st);
     }
 
     /// The traps on this map: where, the spec, its tiles (a zone's, by its shape; a prop's tile).
@@ -73,8 +81,8 @@ impl Game {
     /// Tiles between the hero and a trap's tiles (0 = on one): a round zone's by its round edge,
     /// where it springs.
     fn tiles_to(&self, (r, shape): Area) -> i32 {
-        // (From the one walked: a member walked alone notices and disarms what is near it, `walking.rs`.)
-        shape.tiles_from(r, self.walked_tile())
+        // (From the one who acts: a member walked alone, or on its turn in a fight, notices and disarms what is near it.)
+        shape.tiles_from(r, if self.fight.is_some() { self.who_tile(self.actor()) } else { self.walked_tile() })
     }
 
     /// Once a second: armed traps within 2 tiles of the one who acts are noticed by its passive Perception or
@@ -170,7 +178,12 @@ impl Game {
                 (at, spec)
             }
         };
-        let (at, spec) = target;
+        self.disarm_trap(target.0, &target.1)
+    }
+
+    /// The one who acts disarms trap `at` (its check with thieves' tools). False: it isn't found, or not armed.
+    fn disarm_trap(&mut self, at: TrapAt, spec: &TrapSpec) -> bool {
+        let now = self.world.total_hours();
         let uid = Self::uid_of(at);
         let st = self.trap_state(uid);
         if !st.found || !st.armed(spec.reset, now) {
@@ -209,13 +222,89 @@ impl Game {
             self.fire(GameEvent::TrapDisarmed, Self::source(at));
         } else if rec.total < (spec.disarm_dc - 5) as i64 {
             self.set_trap_state(uid, st);
-            self.spring_trap(at, &spec);
+            self.spring_trap_on(at, spec, self.fumbler());
         } else {
             st.retry_at = Some(now + DISARM_RETRY_HOURS);
             self.set_trap_state(uid, st);
             self.ui.toast(crate::lang::tr_ui("The mechanism won't give. Try again later.").into_owned());
         }
         true
+    }
+
+    /// What thieves' tools can do for `who` in a fight (Fast Hands), and the tiles within 5 feet it is on: the traps found
+    /// there that can be disarmed, then the locks that can be picked and aren't jammed.
+    pub(super) fn tools_jobs(&self, who: Who) -> Vec<(ToolsJob, Vec<(i32, i32)>)> {
+        let now = self.world.total_hours();
+        let (at, n) = (self.space_anchor(who), self.space_n(who));
+        let near: Vec<(i32, i32)> = (at.1 - 1..=at.1 + n).flat_map(|y| (at.0 - 1..=at.0 + n).map(move |x| (x, y))).collect();
+        let mut out = Vec::new();
+        for (trap, spec, (r, shape)) in self.traps_here() {
+            let st = self.trap_state(Self::uid_of(trap));
+            if !st.found || !st.armed(spec.reset, now) || spec.disarm_dc <= 0 || st.retry_at.is_some_and(|t| now < t) {
+                continue;
+            }
+            let tiles: Vec<_> = near.iter().copied().filter(|t| shape.tiles_from(r, *t) == 0).collect();
+            if !tiles.is_empty() {
+                out.push((ToolsJob::Trap(trap, Box::new(spec)), tiles));
+            }
+        }
+        for i in 0..self.loaded.entities.len() {
+            let e = &self.loaded.entities[i];
+            if !e.active || e.kind != EntityKind::Prop || self.active_lock(i).is_none_or(|l| l.pick_dc == 0) || self.lock_jammed(i) {
+                continue;
+            }
+            let tiles: Vec<_> = self.entity_tiles(i).into_iter().filter(|t| near.contains(t)).collect();
+            if !tiles.is_empty() {
+                out.push((ToolsJob::Lock(e.uid), tiles));
+            }
+        }
+        out
+    }
+
+    /// The tile of the first thing [`Self::tools_jobs`] finds.
+    pub(super) fn tools_tile(&self, who: Who) -> Option<(i32, i32)> {
+        self.tools_jobs(who).first().and_then(|j| j.1.first().copied())
+    }
+
+    /// Whether `who` can use thieves' tools in a fight now, else why not.
+    pub(super) fn tools_ready(&self, who: Who) -> Result<(), &'static str> {
+        if self.tools_jobs(who).is_empty() {
+            Err("No lock or trap in reach")
+        } else if !self.has_tools(who) {
+            Err("You need thieves' tools")
+        } else {
+            Ok(())
+        }
+    }
+
+    /// `who`, whose turn it is, picks the lock or disarms the trap of `job`. (A trap nobody found on the thing whose lock it
+    /// picks springs first, as outside a fight.)
+    pub(super) fn use_tools(&mut self, who: Who, job: ToolsJob) {
+        // (One the AI plays: its own check, its own fingers in the trap.)
+        self.locks.hands = (self.actor() != who).then_some(who);
+        self.tools_try(who, job);
+        self.locks.hands = None;
+    }
+
+    fn tools_try(&mut self, who: Who, job: ToolsJob) {
+        match job {
+            ToolsJob::Trap(at, spec) => {
+                self.disarm_trap(at, &spec);
+            }
+            ToolsJob::Lock(uid) => {
+                let Some(i) = self.uid_index(uid) else { return };
+                let hidden = self.traps_here().into_iter().find(|(at, spec, _)| matches!(at, TrapAt::Prop(u) if *u == uid) && !self.trap_state(uid).found && self.trap_state(uid).armed(spec.reset, self.world.total_hours()));
+                if let Some((at, spec, _)) = hidden {
+                    self.spring_trap_on(at, &spec, self.fumbler());
+                    if self.fight.is_none() || self.who_hp(who).0 <= 0 {
+                        return;
+                    }
+                }
+                if let Some(lock) = self.active_lock(i) {
+                    self.pick_lock(i, &lock);
+                }
+            }
+        }
     }
 
     /// Using prop `i` (E): an armed trap on it springs (not found) or is disarmed (found). True =
@@ -246,6 +335,16 @@ impl Game {
     /// number of times: darts), the second save (poison), the condition, a fall; its numbers by
     /// the hero's level when it scales; then its *Trap sprung* triggers.
     pub(super) fn spring_trap(&mut self, at: TrapAt, spec: &TrapSpec) {
+        self.spring_trap_on(at, spec, self.walked());
+    }
+
+    /// Whom a trap set off by hand hits when it isn't the hero: the member who acts (walked alone, on its turn in a fight).
+    fn fumbler(&self) -> Option<usize> {
+        self.who_index(self.actor())
+    }
+
+    /// [`Self::spring_trap`] on party member `v` (None: the hero).
+    fn spring_trap_on(&mut self, at: TrapAt, spec: &TrapSpec, v: Option<usize>) {
         let spec = &spec.at_level(self.world.player_level());
         let uid = Self::uid_of(at);
         let mut st = self.trap_state(uid);
@@ -258,7 +357,7 @@ impl Game {
         let hit_sfx = self.project.config.sfx.hit.clone();
         self.audio.play(&hit_sfx);
         // A member walked alone set it off (`walking.rs`): it springs on that one.
-        if let Some(v) = self.walked() {
+        if let Some(v) = v {
             self.trap_hits_member(v, spec);
             self.fire(GameEvent::TrapSprung, Self::source(at));
             return;
@@ -284,13 +383,13 @@ impl Game {
         if dmg > 0 {
             self.hurt_player_by(dmg, spec.damage_type);
         } else if spec.attack > 0 && !hit {
-            self.miss_number((self.player.pos, self.ts()));
+            self.miss_number((self.player().pos, self.ts()));
         }
         // The second part after a hit (the poison of darts and needles).
         if hit && self.game_over.is_none() {
             if let Some(save) = spec.then_save {
                 // (A poison's save: Antitoxin and a dwarf's resilience give advantage.)
-                let mode = if spec.then_type == Some(crate::srd::DamageType::Poison) { self.poison_save_mode(super::turns::Who::Player) } else { Mode::Normal };
+                let mode = if spec.then_type == Some(crate::srd::DamageType::Poison) { self.poison_save_mode(super::who::Who::HERO) } else { Mode::Normal };
                 let saved = self.world.check(save.ability.id(), save.dc, mode, true).is_some_and(|r| r.success == Some(true));
                 let rolled = if spec.then_damage.is_empty() { 0 } else { self.world.roll_dice(&spec.then_damage).map_or(0, |r| r.total.max(0) as i32) };
                 let n = TrapSpec::after_save(rolled, saved, save.half);
@@ -301,7 +400,7 @@ impl Game {
             }
             if hit {
                 if let Some(c) = &spec.condition {
-                    self.apply_player_effect(c);
+                    self.give_condition(super::who::Who::HERO, c);
                 }
             }
         }
@@ -314,7 +413,7 @@ impl Game {
     /// A trap springs on party member `v`, walked alone (`walking.rs`): its attack roll against the member's Armor Class,
     /// the saves the member's, the damage (through its resistances), the second save, the condition and a fall its.
     fn trap_hits_member(&mut self, v: usize, spec: &TrapSpec) {
-        let who = super::turns::Who::Npc(self.loaded.entities[v].uid);
+        let who = self.loaded.entities[v].who();
         let blow = |t: Option<crate::srd::DamageType>| super::combat::Blow { damage_type: t, ..Default::default() };
         let mut hit = true;
         let mut dmg = 0;
@@ -339,7 +438,7 @@ impl Game {
         } else if spec.attack > 0 && !hit {
             self.miss_number((pos, self.ts()));
         }
-        let standing = |g: &Game| g.loaded.entities.get(v).is_some_and(|e| e.active && e.hp > 0);
+        let standing = |g: &Game| g.loaded.entities.get(v).is_some_and(|e| e.active && g.hp_of(e) > 0);
         if hit && standing(self) {
             if let Some(save) = spec.then_save {
                 let saved = self.who_check(who, save.ability.id(), save.dc, true).is_some_and(|r| r.success == Some(true));
@@ -352,7 +451,7 @@ impl Game {
             }
             if hit && standing(self) {
                 if let Some(c) = &spec.condition {
-                    self.apply_entity_effect(v, c);
+                    self.give_condition(self.loaded.entities[v].who(), c);
                 }
             }
         }
@@ -380,7 +479,7 @@ impl Game {
                 self.set_trap_state(uid, st);
                 self.fire(GameEvent::TrapDisarmed, Self::source(at));
             }
-            None => eprintln!("[events] disarm_trap: no trap '{name}' on this map"),
+            None => crate::say!(Events, "disarm_trap: no trap '{name}' on this map"),
         }
     }
 

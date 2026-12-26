@@ -123,6 +123,7 @@ jobs:
           path: |
             target/debug/rustpg-game
             target/debug/rustpg-editor
+            target/debug/xtask
             target/debug/examples/mcp_build
           retention-days: 1
       # The tests that draw (off screen) must run here, on the software renderer, where what is
@@ -135,7 +136,7 @@ jobs:
           RUSTPG_GPU_TESTS: 1
           RUSTPG_ALLOW_SOFTWARE: 1
       # The engine's tests with only the play tests of scripts/ci/play-tests.txt (each a game in a
-      # process of its own: all 77 took 75 minutes on this software renderer; they all run in the
+      # process of its own: the 77 of 2026-12-14 took 75 minutes on this software renderer; all of them run in the
       # checks before merging, on a graphics card).
       - if: steps.need.outputs.run == 'true'
         run: scripts/ci/engine-tests.sh
@@ -173,9 +174,10 @@ jobs:
           path: target/debug
       # (Artifacts don't keep file modes.) The game, the editor without a window driven by
       # mcp_build (a game built from an empty project and played, then the server's other tools
-      # walked on it), and the editor in a window opening a map.
+      # walked on it), and the editor in a window opening a map. (xtask puts the starter library's
+      # files into this checkout's example_project first: scripts/fill-example.sh.)
       - run: |
-          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/examples/mcp_build
+          chmod +x target/debug/rustpg-game target/debug/rustpg-editor target/debug/xtask target/debug/examples/mcp_build
           scripts/ci/smoke.sh
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -224,7 +226,7 @@ jobs:
 
   macos:
     name: macOS
-    # Clippy for the editor (rustpg-editor) and the game and the engine's tests on a Mac (the
+    # Clippy for the editor (rustpg-editor) and the game and the tests of the engine and rustpg-content on a Mac (the
     # release builds are in builds.yml).
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/'))
     runs-on: macos-latest
@@ -241,8 +243,8 @@ jobs:
         with:
           shared-key: macos
       - run: cargo clippy --locked -p rustpg-game -p rustpg-editor -- -D warnings
-      # The engine's tests on macOS (paths, export, signing).
-      - run: cargo test --locked -p rustpg-engine --lib
+      # The tests of the engine and of rustpg-content on macOS (paths, export, signing).
+      - run: cargo test --locked -p rustpg-engine -p rustpg-content --lib
 
   builds:
     name: Release builds

@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use crate::workspace::Workspace;
 use crate::doc::Objects;
+use crate::{schema, unknownfields};
 
 use super::exec::{json, suggestions, text, Reply, ShotSpec};
 use super::tools::*;
@@ -100,7 +101,7 @@ impl Workspace {
                 if !self.maps.contains(n) {
                     return Err(format!("\"{n}\" is not a map.{}", suggestions(n, self.maps.iter().map(String::as_str))));
                 }
-                self.save_all();
+                self.save_all()?;
                 self.open_map(n);
                 if self.doc.as_ref().is_none_or(|d| &d.map.name != n) {
                     return Err(format!("the editor could not open {n}: {}", self.status.0));
@@ -500,7 +501,7 @@ impl Workspace {
         if let Some(f) = p.fill.as_deref().filter(|f| !f.is_empty() && self.project.db.material(f).is_none()) {
             return Err(format!("\"{f}\" is not a material.{}", suggestions(f, self.project.db.materials.iter().map(|m| m.id.as_str()))));
         }
-        self.save_all();
+        self.save_all()?;
         self.create_map(&p.name, p.width, p.height, p.fill.as_deref())?;
         self.mcp_after_write(format!("Created map \"{}\" ({}x{}) and opened it{}.", p.name, p.width, p.height, p.fill.as_deref().filter(|f| !f.is_empty()).map_or(String::new(), |f| format!(", the ground filled with {f}"))))
     }
@@ -578,7 +579,7 @@ impl Workspace {
         if !self.maps.contains(&p.map) {
             return Err(format!("no map \"{}\".{}", p.map, suggestions(&p.map, self.maps.iter().map(String::as_str))));
         }
-        self.save_all();
+        self.save_all()?;
         let said = self.delete_map(&p.map, p.force.unwrap_or(false))?;
         self.mcp_after_write(format!("{said}."))
     }
@@ -594,7 +595,7 @@ impl Workspace {
         let mut warnings = Vec::new();
         for (kind, id) in rustpg_engine::refactor::refs_of_triggers(ts) {
             if !self.mcp_id_exists(kind, &id) {
-                return Err(format!("the triggers refer to {} \"{id}\", which doesn't exist.{}", rustpg_engine::library::kind_label(kind), suggestions(&id, self.mcp_ids_of(kind).iter().map(String::as_str))));
+                return Err(format!("the triggers refer to {} \"{id}\", which doesn't exist.{}", rustpg_content::library::kind_label(kind), suggestions(&id, self.mcp_ids_of(kind).iter().map(String::as_str))));
             }
         }
         for f in functions_in(ts) {
@@ -611,7 +612,7 @@ impl Workspace {
         }
         match kind {
             RefKind::Map => self.maps.contains(&id.to_string()),
-            _ => rustpg_engine::library::exists(&self.project.db, &(kind, id.to_string())),
+            _ => rustpg_content::library::exists(&self.project.db, &(kind, id.to_string())),
         }
     }
 
@@ -688,7 +689,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + p.patch.as_ref().map(unknown_in_entity).unwrap_or_default().as_str())
     }
 
     pub(crate) fn mcp_update_entity(&mut self, p: UpdateParams) -> Result<Reply, String> {
@@ -716,7 +717,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknown_in_entity(&p.patch).as_str())
     }
 
     pub(crate) fn mcp_remove_entity(&mut self, p: ObjectParams) -> Result<Reply, String> {
@@ -821,7 +822,8 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        let given = serde_json::json!({"kind": p.kind, "triggers": p.triggers, "loot": p.loot});
+        self.mcp_after_write(msg + unknownfields::warnings(schema::zone(), &given).as_str())
     }
 
     /// The map an encounter tool means: the one named, else the open one.
@@ -881,7 +883,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknownfields::warnings(schema::zone(), &p.patch).as_str())
     }
 
     pub(crate) fn mcp_remove_zone(&mut self, p: ObjectParams) -> Result<Reply, String> {
@@ -1032,9 +1034,10 @@ impl Workspace {
         } else {
             self.mcp_target_map(&p.map)?;
         }
+        let unknown: String = p.triggers.iter().map(|t| unknownfields::warnings(schema::trigger(), t)).collect();
         let triggers: Vec<Trigger> = serde_json::from_value(Value::Array(p.triggers)).map_err(|e| format!("triggers: {e} (see events_reference)"))?;
         let msg = self.with_triggers(&p.owner, triggers, false)?;
-        self.mcp_after_write(format!("Triggers replaced: {msg}."))
+        self.mcp_after_write(format!("Triggers replaced: {msg}.{unknown}"))
     }
 
     pub(crate) fn mcp_add_trigger(&mut self, p: AddTriggerParams) -> Result<Reply, String> {
@@ -1043,9 +1046,10 @@ impl Workspace {
         } else {
             self.mcp_target_map(&p.map)?;
         }
+        let unknown = unknownfields::warnings(schema::trigger(), &p.trigger);
         let trigger: Trigger = serde_json::from_value(p.trigger).map_err(|e| format!("trigger: {e} (see events_reference)"))?;
         let msg = self.with_triggers(&p.owner, vec![trigger], true)?;
-        self.mcp_after_write(format!("Trigger added: {msg}."))
+        self.mcp_after_write(format!("Trigger added: {msg}.{unknown}"))
     }
 
     pub(crate) fn mcp_set_map_settings(&mut self, p: MapSettingsParams) -> Result<Reply, String> {
@@ -1086,7 +1090,7 @@ impl Workspace {
         doc.record_objects(before, "mcp-settings");
         let name = doc.map.name.clone();
         let changed: Vec<String> = p.patch.as_object().map(|o| o.keys().cloned().collect()).unwrap_or_default();
-        self.mcp_after_write(format!("Map settings of \"{name}\" changed: {}.", changed.join(", ")))
+        self.mcp_after_write(format!("Map settings of \"{name}\" changed: {}.{}", changed.join(", "), unknownfields::warnings(schema::map_settings(), &p.patch)))
     }
 
     pub(crate) fn mcp_place_structure(&mut self, p: PlaceStructureParams) -> Result<Reply, String> {
@@ -1136,12 +1140,21 @@ impl Workspace {
         self.mcp_writable()?;
         let kind = parse_ref_kind(&p.kind)?;
         if !self.mcp_id_exists(kind, &p.old) || p.old.is_empty() {
-            return Err(format!("{} \"{}\" doesn't exist.{}", rustpg_engine::library::kind_label(kind), p.old, suggestions(&p.old, self.mcp_ids_of(kind).iter().map(String::as_str))));
+            return Err(format!("{} \"{}\" doesn't exist.{}", rustpg_content::library::kind_label(kind), p.old, suggestions(&p.old, self.mcp_ids_of(kind).iter().map(String::as_str))));
         }
         // The status text uses the editor's icon font for its arrow.
         let msg = self.try_rename_id(kind, &p.old, &p.new)?.replace('\u{E13A}', "->");
         self.mcp_after_write(msg)
     }
+}
+
+/// What a patch of a placed object has that nothing reads (`tile_x` / `tile_y` are the tools' own: `patch::patch_entity`).
+fn unknown_in_entity(patch: &Value) -> String {
+    let mut p = patch.clone();
+    if let Value::Object(m) = &mut p {
+        m.retain(|k, _| k != "tile_x" && k != "tile_y");
+    }
+    unknownfields::warnings(schema::entity(), &p)
 }
 
 fn warn_text(w: &[String]) -> String {
@@ -1256,7 +1269,7 @@ mod tests {
         let transitions = |m: &Map| m.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Transition { .. })).count();
         assert_eq!(transitions(&ws.mcp_load_map("grove").unwrap()), 1);
         ws.open_map("grove");
-        ws.save_all();
+        ws.save_all().unwrap();
         assert_eq!(transitions(&ws.doc.as_ref().unwrap().map), 1);
         assert_eq!(transitions(&ws.project.load_map("grove").unwrap()), 1, "on disk too");
         // A map the editor doesn't hold is written as before.

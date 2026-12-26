@@ -3,6 +3,577 @@
 All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engine, game runner and editor). Versions follow
 `MAJOR.MINOR.PATCH`; see AGENTS.md for how releases are made.
 
+## Unreleased
+
+### Added
+- **Unknown fields are said:** a field the game doesn't know in `project.ron`, a definitions file or a map (a mistyped
+  name, mostly) is a warning in the project check, with the name that may be meant: *items.ron, potion: unknown field
+  `max_stak` (did you mean `max_stack`?)*. The agent server's tools name such fields in their reply. The game goes on
+  ignoring them.
+- **What the game doesn't play out says so:** some class features and racial traits are only told (Thieves' Cant,
+  Cunning Strike, a goliath's Large Form). The character creator, the level-up window and the character sheet now say *Not played
+  out by the game: for the story only.* with their text, in every built-in language, instead of a bare *(Text.)* or
+  nothing; the level-up window also names a level's features of that kind. For creators: the field **Text only** of a
+  class feature, a trait and a feat, and *(text only)* beside such a feature in a class's list.
+- **A rogue's level 3 is played out** (SRD 5.2.1):
+  - **Steady Aim**, a bonus action before moving: advantage on the next attack roll of the turn, no speed until it ends.
+    Rogues played by the AI use it when they attack from where they stand.
+  - The Thief's **Fast Hands**: *Fast Hands: Thieves' Tools* picks a lock or disarms a found trap in reach during a fight
+    with the bonus action, and using an item or casting from a wand or staff takes the bonus action while it is free.
+  - The Thief's **Second-Story Work**: climbs walls and out of chasms without a check, and jumps as far as Dexterity
+    carries when that is higher than Strength.
+  - For creators: the feature effects *Bonus utilize*, *Climb speed* and *Jump by dexterity*, and the class actions
+    *Steady aim* and *Tools*, for any class, race, feat or item.
+- **Events know who has a feature:** the condition **Has feature** and `has_feature(id)` ask whether the one who set the
+  event off has a class feature or racial trait (*thieves-cant*); `has_feature(id, who)` asks for one of the party by name.
+  In the example, a rogue who knows Thieves' Cant can put a question of their own to Hask, who
+  pours at the Drowned Anchor.
+
+- **The game says why:** what a game finds wrong while it runs (an event that names somebody who isn't there, a journey to an
+  unknown world map, a picture that can't be read) was only printed on a terminal, which on Windows a game started by a
+  click doesn't have. Now:
+  - **Messages** on the Play tab's bar lists them beside the script errors, with the play time, how often each was said, and its place as a
+    link: the script function, the character or prop whose event it was, or the map. One kind can be shown alone; the
+    log of a game started with *Own window* can be read there too.
+  - The game writes them into **`log.txt` beside its save games**, with its version, the graphics card and the message of a
+    crash, begun anew at each start: the file to send along with a bug report. `RUSTPG_LOG=0` writes none, `RUSTPG_LOG=PATH`
+    another file.
+  - For automated runs: the autoplay's `said [KIND]` prints them, and `status` counts them (`said=events:2,travel:1`).
+- **Figure cards say their id:** in the character workshop (*Change…*, *Start from…* and the asset library's characters) the
+  id stands small under the name, as on the cards of a kind where several have one name: the bodies of the races are all called *Slim*, *Strong* or *Heavy*.
+- **The editor runs scripts without a window:** `RUSTPG_OFFSCREEN=WxH` with `RUSTPG_STUDIO_SCRIPT` draws it off screen at
+  that size, as the game has done since 0.37: no window opens and no display is needed.
+- **Hours go by for a script:** `pass_time(hours)` and the action **Let time pass** let the world's time go by at once, half an hour
+  too: everything that lasts runs down, where `set_hour` only turns the clock. The journeys by signpost of the example and the
+  starter library use it.
+- **Picking pockets:** E beside someone while sneaking asks whether to talk or to pick the pocket: Sleight of Hand against the
+  other's passive Perception, for its coins or one thing it carries. One who catches the hand says so and is on guard; a
+  villager of the starter library or the example likes the player less for it (15 points of friendship, the script function
+  `pocket_caught()`), witnesses don't count. A Thief's *Fast Hands* does it in a fight with the bonus action. For
+  creators: the events **Pocket picked** and **Pocket: caught** of a character, the action **Pick a pocket**, `pick_pocket(name)` and
+  the class action *Pick pocket*.
+- **The AI's rogues use thieves' tools:** a party member with Fast Hands disarms a found trap in reach, or picks the lock of the door
+  that shuts it off from its foes, with a bonus action left at the end of its turn.
+- **Killing costs standing:** when the party kills a character of a faction, the standing with that faction falls by 1, or by
+  5 when another of the faction is near (12 tiles) and sees who did it; the fight log says so. Knocking out costs nothing. For
+  creators: *Standing lost for an unseen kill* and *Standing lost for a witnessed kill* on the *World* page (0 = none).
+  A faction with **Kills don't matter** (a tick in the factions' table; the example's wild beasts and monsters) loses none.
+- **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
+  themselves as before.
+
+### Fixed
+- **A change made right after the project file was written always reaches it:** a file of the project written again with as
+  many bytes within a few milliseconds of being unpacked or packed was taken for unchanged. So the copy of a project file
+  could keep its original's id, and with it lose its play-tests' saved games when it was moved or renamed.
+- **A disliked gift no longer hands out the five-hearts reward** (the starter library's and the example's `friend_add()`: when a
+  script alone had raised a friendship past five hearts, the first gift, even a disliked one, gave the reward). Only a gain earns it now.
+- **A long game takes less memory** (Linux): what a map's models and pictures had taken was not given back to the system
+  whole when the map was left, so the game grew with every map change; in the example it now holds 300 to 500 MB less
+  after half an hour. The editor gives such memory back the same way.
+- **Spells last as long as the SRD 5.2.1 says:** every spell with a duration held a round too long in fights: *Shield* was
+  still up in the turn after, *Moonbeam* shone eleven rounds. Rounds are now counted on the caster's turns: *Shield* ends
+  as the caster's next turn begins, a minute is ten rounds, and what holds *until the end of your next turn* (*Color
+  Spray*, *Guiding Bolt*) ends with that turn. Outside fights a minute was 65 seconds.
+- **"Until the start" and "until the end" of a turn** (SRD 5.2.1): what a spell, a class feature or a monster does for one
+  round now ends on the turn its text names.
+  - *Ray of Frost*'s slowness, *Conjure Fey*'s fear and *Sunbeam*'s blindness (for a minute with a save each turn before) end
+    as the caster's next turn begins.
+  - *Stunning Strike* ends as the monk's next turn begins, and *Turn Undead* and *Abjure Foes* last ten of their user's turns;
+    all held a round too long. *Intimidating Presence* frightens for a minute with a save at the end of each of the
+    creature's turns, no longer for one turn, and frightens every foe within 30 feet instead of one.
+  - A **rage** lasts until the end of the next turn, also without an attack in the turn it began in, and an attack in that
+    turn keeps it going, and so do a saving throw it makes a foe roll and a bonus action (*Rage* used again, without spending
+    a use); a turn without any ends it at once, not a round later.
+  - The monsters' poisons, stuns and breaths (44 kinds: a ghoul's claw to the end of its victim's next turn, a wyvern's sting
+    to the start of its own) likewise, also when the monster is dead.
+  - *Ice Storm*'s hail is difficult terrain until the end of the caster's next turn.
+  - For creators: **Until** (*Source start*, *Source end*, *Target start*, *Target end*) on a spell's condition and boon
+    parts, a stat block's save actions and hit effects and the class effects *On hit save* and *Area save*. **Breaking:** a boon of one round on the caster itself now holds through its next turn unless it says *Source
+    start*, as *Shield* does.
+- **Failed saves do all they should, and end when they should** (SRD 5.2.1):
+  - What monsters do without a time ended after a round: a behir's or constrictor snake's coils and a giant spider's web now
+    hold until the target escapes, a harpy's song while she concentrates, an aboleth's domination until a save when hurt
+    succeeds. A chuul's tentacles, a vrock's spores, a gorgon's and a couatl's effects and others have their minute, their
+    repeated saves, their further conditions and their damage a turn.
+  - **Second stages**: *Sleep Breath* incapacitates, then puts to sleep; *Paralyzing Breath* paralyzes; a gorgon's breath and a
+    cockatrice's bite petrify; a homunculus's bite knocks out who fails by 5 or more.
+  - *Turn Undead* also incapacitates and makes the undead walk away; it and *Abjure Foes* end when the target takes damage, and
+    *Abjure Foes* reaches as many foes as the Charisma modifier. *Stunning Strike* slows who makes the save.
+- **What ends an effect, and whom it takes** (SRD 5.2.1):
+  - *Sleep* (from its first stage), *Hypnotic Pattern* and *Eyebite*'s sleep end when the target takes damage; another
+    creature's action ends them too, a brass dragon's breath, a pseudodragon's sting, *Essence of Ether* and *Spider's Sting*
+    as well: ***Help* on an ally shakes it awake**. Allies played by the AI and foes with some wits do it by themselves.
+    *Hypnotic Pattern* also takes the speed.
+  - *Flaming Sphere* lies on a tile, sheds light and burns who ends a turn within 5 feet of it; the bonus action rolls it up
+    to 30 feet, into a creature's space. It was a bolt thrown again each turn.
+  - *Flesh to Stone* and *Contagion* count three saves made or three failed; constructs always succeed against *Flesh to Stone*.
+  - A **rage** ends at once when the barbarian is incapacitated or puts on heavy armor, and none begins in it. *Intimidating
+    Presence* comes back for a use of *Rage*. Who is frightened by *Abjure Foes* does only one thing a turn: move, act or take a
+    bonus action.
+  - A basilisk's and a medusa's **Petrifying Gaze** (a bonus action) turns to stone; it was only told. A cloaker and a
+    darkmantle blind until they are torn off; an otyugh's and a death dog's poison lasts beyond the fight until a save after a
+    long rest; a phase spider's and a vampire familiar's venom paralyzes only whom the hit drops to 0 hit points, who is
+    stable. They blinded, poisoned and paralyzed on every hit for a round or for good.
+  - A salamander's coils burn too; what a water elemental, an invisible stalker or a gelatinous cube holds is hurt as the
+    monster's turn begins. 74 monsters' grapples, holds and knock-downs take only creatures of the size their text names, and
+    the chuul's, otyugh's, glabrezu's and kraken's further attacks only whom they grapple.
+  - For creators: the spell parts **Ends** and **Spares**, *Repeat*'s count, a lasting area's *Acts at the end of a turn* and
+    *Rolls*, the bane **One thing**, new fields of save actions, attack effects and **After**, and a class action's *Used up:
+    paid from*.
+- **Charges, rages and what is left of a hit** (SRD 5.2.1):
+  - **A charge has to be run:** what 17 monsters' hits add after a straight move of 20 feet (10 for the Minotaur of Baphomet, 30
+    for an allosaurus) came with every hit, or never. Now a boar, elk, goat, elephant, gorgon, mammoth, rhinoceros, triceratops, warhorse, minotaur
+    and the others knock down, and deal their extra damage, only when they ran straight at their target in the same turn; an
+    allosaurus then bites too. The AI runs a straight line where it can.
+  - **No spells and no concentration while raging**: the rage ends the concentration, *Magic* is greyed (*No spells while
+    raging*), scrolls, wands and reactions too. *Mindless Rage* keeps off charm and fear only while raging, and ends them as the rage
+    begins (it always did). *Persistent Rage* gives the uses of *Rage* back at initiative, once per long rest, when half
+    of them or more are spent.
+  - ***Heat Metal*** asks for its Constitution save: who fails drops the metal weapon in its hand, or in metal armor keeps it and has
+    the disadvantage; who makes it has none. A weapon on the ground is picked up by stepping there.
+  - An attached **cloaker** takes half of what hurts it and its victim the same amount; an **otyugh**'s and a **death dog**'s
+    poison lowers the hit point maximum by 1d10 at each long rest it lasts; ***Flesh to Stone*** held for its whole minute is for good
+    (until *Greater Restoration*).
+  - *Turn Undead* and *Abjure Foes* write each target's saving throw into the fight log.
+  - For creators: *After a straight move of* and *Then makes the attack* of an attack's effects, *After a straight move of* and *Largest size* of its extra
+    damage, *Failed then: off its maximum HP* and *Shares its damage* of **After**, the spell part **Then a save**, *Repeat*'s *Stays after
+    the full duration*, a condition immunity *Only while raging*. A DC can be up to 99 in the forms (40 before).
+- **Hit point maximums drop** (SRD 5.2.1), and the log counts what was taken:
+  - A wraith's, a specter's and a wight's *Life Drain*, a vampire's and a vampire spawn's *Bite* (which also lacked its necrotic damage), a
+    succubus's *Draining Kiss*, a clay golem's *Slam* and the spell ***Harm*** take off the hit point maximum what the target took of their
+    damage; it was only told. It holds for everyone in the fight, is kept in a save, stands on the character sheet and beside the
+    portrait (*MAX-7*), and comes back with a long rest or *Greater Restoration*. Whose maximum reaches 0 dies.
+  - A mummy's and a mummy lord's *Rotting Fist* curses: no hit points come back, 3d6 come off the maximum every 24 hours, and a long
+    rest doesn't give it back (a lord's victim gains nothing from the rest). *Remove Curse* ends it.
+  - *Aura of Life* also keeps the maximum from being lowered. What can't regain hit points (*Chill Touch* too) regains none by rests and
+    hit dice either.
+  - The **fight log** says the damage that was taken, no longer what was rolled: after resistances and immunities, a cloaker's half (its
+    victim's part has its own line), a script's change; what temporary hit points took of it stands beside it.
+  - For creators: *Off the target's maximum HP* of a save action and of an attack's effect, the spell part **Lower max hp**, *Cure*'s *Gives
+    back lowered maximum HP*, the boon *Max hp kept*, and what a **Curse** does (*What it does*).
+- **A monster's turn holds what its Multiattack names** (SRD 5.2.1): two strikes and a *Bite* for a vampire, three *Rends* or two and a
+  *Paralyzing Breath* for a silver dragon; an otyugh's *Tentacle Slam*, which isn't named, takes the whole action. Until now such an action
+  came on top of the attacks or in the place of all that were left. A barbed devil, a clay golem, a medusa, a hydra and a roper make as
+  many attacks as their texts say. For creators: *Multiattack's parts* of a stat block.
+- **Charms and domination** (SRD 5.2.1): *Dominate Person*, *Dominate Beast* and *Dominate Monster* let the target save again whenever it is hurt;
+  *Charm Person* and *Charm Monster* end when the caster's side hurts the target. All of them give advantage on the save in a fight with the
+  caster, and *Person* means humanoids, *Beast* beasts.
+- **Concentration ends with its last target:** when the only target of *Hold Person* saves, or the last of several is free or dead, the caster
+  no longer concentrates on nothing (in a fight). A spell with an area, a light or a summoned creature goes on.
+- **Damage temporary hit points take is damage taken** (SRD 5.2.1): a dominated creature saves again, a sleeper wakes, a charm that ends when
+  hurt ends, *Hellish Rebuke* and *Fire Shield* answer, *Vampiric Touch* heals. Outside a fight too.
+- **One more creature for a higher slot:** *Charm Person*, *Command*, *Enhance Ability*, *Fly*, *Freedom of Movement*, *Invisibility*, *Jump*,
+  *Longstrider* and *Spider Climb*. Outside a fight a spell on several takes the nearest of the party (*Bless* and *Heroism* too).
+- **What monsters do besides striking** (SRD 5.2.1): a roper seizes with its *Tentacles* from 60 feet, *Reels* in and bites; copper dragons'
+  ***Slowing Breath*** and gold dragons' ***Weakening Breath***; a clay golem's ***Hasten*** with a third strike; a vampire's legendary
+  ***Beguile***. A legendary action its text allows once is taken once a round. Among attacks as good as each other the dice choose: the
+  tarrasque uses its *Claw* too.
+  - Spells of monsters are cast at the level their text says: an ancient red dragon's *Fireball* at 6, a lich's at 5, an archmage's *Cone of
+    Cold* at 9 and 16 more; the ancient black dragon has its *Vitriolic Sphere*.
+  - For creators: *Without a saving throw*, *Pulls the target closer*, *As often as it likes*, *Dash and Disengage for itself* and *Attacks more this turn* of
+    a save action, *More banes* of what comes *After*, *Creatures it holds at once* of a grapple, *Once until its next turn* of a legendary action, the banes *No reactions* and *One
+    action*; the rows of *Multiattack's parts* read *2 x Grave Strike*, *or: 2 x Longbow*.
+- **Line breaths are lines** (SRD 5.2.1): the acid, lightning and fire breaths of the black, blue, brass, bronze and copper dragons and of
+  the behir hit one creature beside them; now they cover their 15 to 120 feet, 10 feet wide where the text says so. The AI turns a line
+  to catch the most foes; what a big creature breathes starts at the edge of its space, and the tiles stay marked for a moment. A djinni's
+  *Whirlwind*, a giant ape's *Boulder Toss* and a storm giant's *Lightning Storm* have the area of their text too, as have *Gust of
+  Wind*, *Flame Strike*, *Sleet Storm*, *Fire Storm* and *Storm of Vengeance*. For creators: the *Width* of a line.
+- **Whom spells take** (SRD 5.2.1): *Hold Person* and *Calm Emotions* work on humanoids only; *Aid* takes three creatures, *Feather Fall* five,
+  *Beacon of Hope*, *Holy Aura* and others everyone in range; *Slow*, *Sleep*, *Weird* and *Mass Cure Wounds* those of the caster's choice in their
+  area; *Mass Heal* divides its 700 hit points and cures the healed. A kraken flings only whom it has grappled. For creators: a count of 0 of
+  *Targets*, *Divided among them* of *Heal*.
+- ***Slow* by its whole text:** half the speed, 2 less on AC and Dexterity saves, no reactions, an action or a bonus action, one attack, and
+  a spell with gestures fails one time in four. For creators: the buffs *Save bonus*, *One attack* and *Somatic fails*.
+- **Spells on empty ground:** what stays at a place (*Web*, *Entangle*, *Fog Cloud*, *Moonbeam*…) is cast where nobody stands. *Wall of Fire*,
+  *Wall of Thorns*, *Blade Barrier* and *Wind Wall* stand across the aimed place instead of running from the caster, *Wall of Ice* is a wall, and
+  a wall's line is shown while it is aimed; *Guardian of Faith* stays and strikes the foes that come near.
+- **Whom a monster's action takes, and what it does** (SRD 5.2.1): the sphinxes' Roars, a rakshasa's *Baleful Command* and a planetar's *Holy
+  Burst* take the monster's enemies alone, a harpy's song only humanoids and giants, a lich's *Disrupt Life* no undead, a vrock's screech no
+  demons. A silver dragon's *Cold Gale* and a bronze dragon's *Repulsion Breath* push, a kraken throws whom it holds up to 60 feet and hurts whoever
+  they come down on, a djinni's *Whirlwind* and a shambling mound's *Engulf* hurt from the target's next turn on, a solar's *Slaying Bow* deals its
+  radiant damage too, and only a Large or smaller creature falls under a giant ape's
+  boulder. Whoever saved against a mummy's glare, a ghost's visage or a harpy's song is immune to it. The cloaker's *Moan*, the half-dragon's *Dragon's Breath*
+  (fire) and the nalfeshnee's *Horror Nimbus* are used in fights. For creators: *Only its enemies*, *Only creature types*, *Not on creature types*,
+  *Pushes the target away*, *Condition and push up to size*, *Immune after a save* and *Throws whom it holds* of a save action.
+- **More spells by their whole text** (SRD 5.2.1): *Confusion* rolls its d10 each turn; *Aid* and *Heroes' Feast* raise the hit point maximum;
+  *Prayer of Healing* gives a short rest's benefits, once until the next long rest; *Entangle*, *Web*, *Black Tentacles* and *Ensnaring Strike* hold
+  until a Strength (Athletics) check breaks free; *Moonbeam* and *Gust of Wind* are moved on later turns, *Cloudkill* and *Incendiary Cloud*
+  drift; nobody sees through *Wall of Fire*, *Wall of Thorns* and *Prismatic Wall*; *Wall of Fire* and *Freezing Sphere* hurt more and *Fog Cloud* and
+  *Confusion* reach farther from a higher slot; *Guardian of Faith* is gone after 60 damage; *Weird* hurts each turn; *Calm Emotions* and *Gust of
+  Wind* ask for their save; *Hypnotic Pattern* does nothing to who can't see it; *Chain Lightning* leaps within 30 feet of its first target;
+  a plant always fails against *Blight*, a construct has disadvantage against *Shatter*. Areas whose text says *ends its turn there* act then, not as
+  a turn starts. For creators: the parts *Area grows*, *Raise max HP*, *Short rest*, *Save of*, *Escape*, *Willing*, *Seen* and *Near first*, the
+  buffs *More max HP* and *Confused*, and more of *Repeat* and *Lasting area*.
+- **A road fight is won when the last foe ran away:** one that got away still counted, so "The way is clear" never came and the World exit turned
+  the party back.
+- **The computer's healers go to whoever is down:** a party member it plays, or a monster, casts *Healing Word* at once, walks up to an ally at 0 hit points
+  it can touch this turn with *Cure Wounds*, and else makes them stable with *Spare the Dying*. It left them lying when no healing reached from where it stood.
+- **"A creature you can see" holds for players too** (SRD 5.2.1): 52 spells refuse a target the caster can't see ("You can't see them") and leave such ones out
+  of their areas. *Entangle* no longer catches its own caster, and *Warding Bond* isn't cast on oneself.
+- **Pushed into an area is entering it** (SRD 5.2.1): pushed, pulled, thrown, dragged or teleported into *Wall of Fire*, *Moonbeam* or *Web*, a creature
+  is struck as if it had walked in, once a turn; not by what says *moves into* (*Spike Growth*).
+- **What a higher slot gives** (SRD 5.2.1): *Hex*, *Hunter's Mark*, *Dominate Beast*, *Person* and *Monster*, *Bestow Curse*, *Mass Suggestion* and *Magic Circle*
+  last longer, *Magic Weapon* gives +2 and +3, *Conjure Minor Elementals* 1d8 more a level, *Animate Dead* and *Create Undead* raise more.
+- **Aid goes to those who lack it**, says no line for nothing, and a weaker casting takes nothing from a stronger one.
+- **Four monsters by their whole text** (SRD 5.2.1): a chain devil's chain pulls only a Large or smaller creature, a bulette's leap pushes who saved 5 feet, a
+  solar's *Slaying Bow* kills at 100 hit points or fewer, and a sea hag's *Death Glare*, on frightened creatures only, brings one with 20 or fewer to 0. For
+  creators: *Pull and push up to size*, *Pushes on a successful save*, *Kills at (hit points)*, *To 0 hit points instead of dead*, the spell parts *Only at whom
+  the caster sees*, *Not on the caster* and *Lasts longer from a higher slot*, *Dice by slot level* of a buff and *Acts on whoever comes in* of a lasting area.
+- **Areas on empty ground** (SRD 5.2.1): *Fireball* and its kind can be cast where nobody stands, as the rules allow. The computer's casters never waste one so.
+- **Spells with a choice have it whole** (SRD 5.2.1): *Command*'s five words, *Arcane Hand*'s five uses, *Bestow Curse*'s curses, the undead of *Animate Dead* and
+  *Create Undead*, *Calm Emotions*' indifference; the window *Which way?* asks. *Chromatic Orb* leaps, *Acid Arrow* and *Vitriolic Sphere* burn once more,
+  a *Wall of Ice* can be broken and leaves frigid air, *Spare the Dying* reaches further from level 5, 11 and 17.
+- **Spirit Guardians act on those they come over**, once a turn, not only on those who walk in.
+- **Hellish Rebuke answers spells and breaths too**, not only attacks.
+- **The computer's healer takes the cheaper slot** when two spells would bring a fallen ally back this turn.
+- **A spell let through by Counterspell keeps its choice:** all of its modes happened at once.
+- **Monsters that do more of their texts** (SRD 5.2.1): legendary actions of the dragons, the lich and the mummy lord cast their spells (28), *Divine Aid* is a bonus
+  action with shared uses (priests, couatl, deva, planetar, solar), a rust monster's *Antennae* eat armor and weapons, a sphinx's *Weight of Years*, a
+  kraken's *Toxic Ink* and *Storm Bolt*, a djinni's whirlwind that wanders and carries its victims, a bulette that lands where it leaps, a brass dragon's
+  *Scorching Sands* that slow and a copper dragon's *Giggling Magic*; the giant owl, the planetar and the priest acolyte have the spells of their blocks.
+- **Only those still left strike at a leaving:** a creature that one opportunity attack put down got the next foe's too, and died twice for a quest's count.
+- **Long effects say hours and minutes:** *Aid*'s badge read `AID 28800`, now `AID 8h`.
+- **No badge reads like an ability:** *Confusion*'s said `CON`, now `CNF`; two of the translations' too (Spanish and Portuguese `DES`, German `GES`).
+- **The fight log says who saved** against a spell that only gives an effect (*Slow*, *Bane*) or only pushes.
+- **The editor's map shows a changed building at once:** the agent server's pictures and the map view kept the old one until the editor was
+  started again.
+- **Windows under the eaves:** the upper windows of the Drowned Anchor, the chandlery, the cream town house, the villa and the lighthouse in
+  Brindle Cove (and the library's brick shop) sit in the wall; the roof cut them.
+- **Damage of two types is one hit:** a *Flame Strike* on somebody lying at 0 hit points is one failed death save, and one save for
+  concentration, not two. The log says the sum.
+- ***Superior Hunter's Defense*** gives resistance to a type of the damage until the end of the turn, instead of halving one hit.
+- **Bites, kisses and half a hit** (SRD 5.2.1):
+  - A vampire's and a vampire spawn's ***Bite*** takes only a target that is grappled, restrained, incapacitated or willing, and gives the
+    vampire the necrotic damage taken as hit points; it bit anyone and regained nothing. The AI's vampires grapple first.
+  - A succubus's ***Draining Kiss*** takes only whom she charmed herself, and she casts her *Charm* (*Dominate Person*, at will) for it.
+  - A **vampire's *Charm*** acts: *Charm Person* for 24 hours as its Bonus Action, after which its target is willing to be bitten; the bite
+    doesn't end it. In bat form it flies to whom it can bite instead of standing still.
+  - ***Uncanny Dodge*** halves the whole hit, not only the weapon's own damage, and works against a spell's attack roll too.
+  - A hit that does no damage to someone lying at 0 hit points (immune, resisted to nothing) is no failed death save. Temporary
+    hit points of someone lying there are lost first.
+  - The AI's monsters that concentrate on their only spell come near to fight instead of staying at its range.
+  - For creators: *Only on a target that is* and *Regains the damage taken of type* of a save action.
+- **`turn attack` says why not:** the autoplay's command answered `ok` when the action was used already.
+- **Spells that act as they are cast:** *Sunbeam*, *Call Lightning* and *Heat Metal* did nothing in the turn they were cast.
+- **What spells do for a round:** *Heat Metal*'s disadvantage, *Power Word Stun* (more than 150 hit points: no speed instead of
+  stunned) and *Flesh to Stone* and *Ray of Enfeeblement* on a successful save, *Vicious Mockery*'s disadvantage on the next
+  attack only, *Shocking Grasp*'s ban on opportunity attacks, *Starry Wisp*, *Faerie Fire* and *Shining Smite* against the
+  invisible. For creators: the spell part **On save**, *Hp over* of **Only**, the boons *Speed times*, *Disadvantage*, *No
+  opportunity* and *Outlined*, and **After**, **Escape DC** and **Concentration** on save actions (**After** on attack effects
+  and *Area save* too).
+- **Concentration ends when it should:** the hero passed out from a poison outside a fight, or stunned and well again within
+  one event, went on concentrating; casting a ritual didn't end the spell held before.
+- **A quest's marker hangs over its target:** over a character or prop named as a step's target it hung beside it.
+- **What is dropped lands in front:** looking up, it landed on the hero's own tile. When the tile in front is taken it lands
+  on a free one beside.
+- **Editor:** a definition copied or deleted is a change to save by itself, whatever part of the editor did it.
+- **The badges and bars over the heads in a fight** were dulled by the colours of the squares in reach, which lay over them.
+- **Texts:** `damage_around` / `damage_area` and their actions hurt hostile characters only, and `walk_to` / *Walk to tile*
+  and `approach` / *Walk up to character* go in a straight line, through walls: the manual, the script completion and the forms say so now.
+- **Editor scripts:** `windowshot` says that it found no window after five seconds; it waited for ever.
+- **The starter store sells every class's kit:** the *Outfitter* (the example's and the starter library's) now sells
+  quivers, books and plain robes, so a ranger or rogue made in the character creator has the quiver, a warlock the
+  book and a wizard the robes of the class's kit.
+- **Standard array by class:** ten of the twelve classes placed it differently from the SRD 5.2.1's *Standard Array by
+  Class*; all twelve now follow it (content: the classes' *Ability order*).
+- **Manual:** the starting gold of each class is listed (a fighter's is 155 gp, not 125).
+- **Warding Bond ends as the SRD 5.2.1 says:** when its caster drops to 0 hit points, when the two are more than 60 feet
+  apart, or when it is cast again on either of them, in a fight and outside one; a message says so.
+- **Polymorph gives temporary hit points** (SRD 5.2.1): the creature keeps its own hit points and gets the beast's as
+  temporary ones; when they are gone it is itself again, the rest of the damage is its own, and the spell is over.
+- **The willing make no save against *Polymorph*:** the caster themselves and those on their side in a fight rolled one that
+  didn't count (its message said *success*, and they changed all the same), and outside a fight a party member could resist
+  the party's own spell. None of them rolls now.
+- **The names of class actions can be translated:** *Cunning Action: Dash*, *Turn Undead*, *Breath Weapon (cone)* and the
+  others in the menu *Class* were no part of a language's texts and stayed English; the German ones are there.
+- **An hour's rest is an hour for what lasts:** a short rest, and attuning to an item, moved the clock on but no condition,
+  spell, concentration, shape, summoned creature or poisoned blade. They run on by the hour now.
+- **A script's `prepare_spell` counts as the *Spells* tab does:** the spells a class always has prepared (a Life cleric's)
+  took up the places, so it said `false` with places free.
+- **What the title screen can't play is skipped:** a *Teleport*, a move route waited for, a night's sleep, a fight or a shop
+  in a title entry's function held it for ever, and every other entry with it. Such an action is skipped with a message
+  now and the function goes on; what an entry starts with *Run alongside* plays. The manual lists the actions skipped.
+- **An event of the title screen goes on after a *Wait*:** what a title entry's function had after a *Wait*, a picture or
+  *Scroll text* never came, nor did anything another entry asked for later.
+- **Typing a save's name replaces the one offered** (*Save 3*), which is marked; it was typed on behind it. Backspace takes
+  the marked name away, Right or End keep it to be typed on.
+- **An exported game's window has the game's name:** it said *R(ust)PG* when the game's files are in `data.pack`.
+- ***Keep* keeps every kind** when library assets that a project or the library has already come in again: materials, fonts,
+  models, scatter sets, skins and common events with other content came in beside its own as `name_2`. A font whose file's
+  name is taken gets the file under a free name and is shown with it.
+- **Nothing half-written is left beside a file:** a save, a map or a project file that couldn't be written left a
+  `<name>.tmp`. What a crash leaves is a hidden file that no project file, pack or export takes along.
+- **The key of the *Generate art* page** lies in a file only you can read from its first moment on (Linux, macOS); its
+  permissions were narrowed just after it was written.
+- **A game program built with an older `gfx`, SRD table or built-in language is refused too** by the editor's play-tests and
+  exports; until now only a change of the engine's own code and shaders was noticed.
+- **Letters look the same in every run:** the picture a font's letters are drawn from was laid out by chance when it grew, so now and
+  then the top edge of every letter was drawn slightly otherwise, and the picture took four times the memory it needed.
+- **Damage every round (a poison, a burn) outside a fight no longer ends the game at once:** the hero it takes to 0 hit
+  points falls unconscious and rolls death saving throws, as with any other damage; so does a party member, who died at
+  once. Temporary hit points, a beast's shape, *Death Ward* and *Relentless Endurance* count against it too, and the
+  script hook `damage` is asked.
+- **Damage outside fights counts what a fight's does:** a party member's resistances from its race, class and items, and
+  resistances a spell gives (the hero's too); a member's *Death Ward* and *Relentless Endurance* keep it on 1 hit point,
+  its *Wild Shape* ends at 0, and a summoned creature at 0 vanishes.
+- **Only an attack is a critical hit on the helpless:** a trap, a fall, a poison, an area's or a script's damage outside a
+  fight did twice its damage to a paralyzed or unconscious character. It does it once now, as in a fight (SRD 5.2.1: an
+  attack roll that hits from within 5 feet is critical, nothing else). The script hook `damage` gets `crit` true only for
+  attacks.
+- **Being hurt outside a fight breaks concentration too:** the hero or a party member who takes damage while concentrating
+  on a spell (a trap, a fall, a burn, a script) makes the Constitution save, as in a fight: DC 10 or half the damage, at
+  most 30. *Warding Bond* shares the damage with its caster there too. In a fight and outside one the damage counts whole,
+  also what temporary hit points took of it; at 0 hit points the spell ends without a save, and a *Warding Bond* caster
+  who is down takes nothing more.
+- **A beast's shape ends at 0 hit points outside a fight too:** a character *Change shape* turned into a
+  beast with the beast's hit points died (a party member fell) as the beast when a trap, a burn or a script took them
+  outside a fight. It is itself again now and takes the rest of the damage, as in a fight; only the
+  damage left over counts as massive damage, in a fight too.
+- **The keys that scroll a long item description** (*Page Up / Page Down or wheel: scroll*) no longer lie on the scroll bar
+  and the panel's frame: the line ends where the description's lines do.
+- **The labels under the equipment slots stay inside their panel:** in a party member's window long ones (*Rechte Hand*,
+  *Linke Hand*, *Werkzeug*, *Munition* in German) lay on the panel's frame. They start at their slot's edge now and go
+  towards the figure, in both windows and every built-in language, and the hands' labels are no smaller than the others.
+- **The editor without a window ends plainly on a project it can't open:** `rustpg-editor --headless PROJECT --mcp PORT`
+  said why (made before 0.45.0, no project there) and then crashed (a segmentation fault). It says so and ends with exit
+  code 1 now, no server started; a taken port does the same.
+- **A party member's rules that only the hero had:**
+  - *Arcane Recovery* and *Natural Recovery* give a wizard or druid of the party spent slots back at a short rest, as they
+    do the hero; until now its use was never spent and no slot came back.
+  - A cursed magic item curses the party member who attunes to it (a message says so) and holds it to the item until the
+    curse is lifted, which also ends the attunement; until now it did so to the hero alone.
+  - An item only a race may attune to (`attune_by`) is open to a party member of that race; only its class and spells counted.
+    Whoever has more than one class attunes to an item for any of them, the hero too, and a script's `attune()` asks `attune_by` as well.
+  - A member changes its prepared spells when its class lets it (after a long rest, or a level), not at any time.
+  - A member's weapon masteries change after a long rest only, as many as its class allows.
+  - An item that falls out when a member's magic item misfires (the *Hat of Many Spells*) goes to that member.
+  - A long rest ends the spell a member concentrates on.
+  - A key used in front of an open lock locks it again for a member too, and a member places furniture in a home.
+  - A member in armor gets nothing from *Mage Armor*; one held in the air outside a fight is hurt when the spell drops it.
+  - What a member's class makes it immune to (*Purity of Body*, *Aura of Courage*) and its race's advantage against poison
+    count against conditions outside fights as in one, and its saving throw there is its own with its class's proficiencies.
+    A poison's damage outside a fight counts a resistance once; it was halved twice for anyone but the hero.
+  - A curse that falls on a member or is lifted from it, and a poison dried on its weapon, are said.
+- **A party member stays hurt when the map changes:** entering a map or loading a game gave a member with a class back the hit
+  points its class gives above its stat block, and one lying at 0 hit points stood up. Hit points stand in one place now.
+- **The hero's *Set class* sets hit points and level too**, as a member's does: the action (`set_class`) with a level gives the hero
+  that level with its experience, and his hit points follow the new class.
+- **Using an item is the same for the hero and a member:** in a fight an item that does nothing costs no action, a healing item
+  asks a member too whom to heal, and *Use* says why not in the same words.
+- **A party member's bag and gear follow the hero's rules** (both stand in the character's own record now):
+  - Ammunition is put on by using it or with Enter, as anything else worn.
+  - A full backpack stays on against a script's `unequip` too ("Make room first").
+  - The charges used of a wand or staff stay used in a member's bag; they came back when its window was opened again.
+  - In a fight a member's gear changes as the hero's does: on its own turn, a weapon drawn or stowed once a turn for
+    nothing, the next and a shield for its action, armor not at all ("Takes minutes").
+  - What a member puts on, and why it can't, is said as for the hero ("Equipped Longbow", "The Longbow needs both hands: Shield put away").
+  - A script's `equip` for something a member doesn't carry gives it one only when its bag has room.
+  - Things picked up in a fight, or thrown and taken back, go into a member's bag as far as it has slots; the rest stays
+    on the ground.
+  - A bag keeps the order of its slots when its window is closed.
+- **A party member's things are used with the mouse:** in a member's window a double-click on an item of its bag
+  uses it or puts it on, as in the hero's inventory (a starter pack is unpacked, a potion drunk). Until now only Enter
+  did, and a click handed the item to the hero at once, so the mouse could never use anything there. A click on the
+  member's bag now only chooses; a stack is handed over by dragging it to the right (a right-click hands over one), and
+  a click on the right-hand bag still takes. The window's hint says so in every built-in language.
+- **A fight goes on after a member was sent away in it:** its turn came round with nobody to play it, and the fight stood
+  still. It leaves the fight at once now ("stops fighting").
+- **The hero and the party members move and strike by one set of rules:**
+  - The hero in the shape of a flying beast crosses a chasm as a member in one does, instead of falling.
+  - A member's blow lands, and its shot leaves its hand, at the moment of the swing it is drawn with (a bow's owner striking
+    in melee, a thrown weapon).
+  - A spell that ends takes its effects from party members on another map too.
+- **The world waits under every window:** while the inventory, the journal, the map, a shop, a workbench, a dialog, a
+  script's window, the pause menu or any other window is open, timers (*Start timer*), move routes, the world's clock and
+  the minute of play in which *Revivify* works stand still. Until now a timer went on under everything but a dialog and
+  could run out while the player read the map, and the clock ran on under the inventory and in dialogs. **For creators:** a
+  timed puzzle is now paused by the inventory too; patrols and move routes stand (whoever is in the middle of a step or a
+  jump ends it), but a *Move route* the running scene started goes on under that scene's own dialogs, so someone can still
+  walk while a line is read; and a parallel event's *Wait* doesn't run down under a window.
+- **Whoever is on top gets the keys and the mouse:** a number asked, a rest, rolling text or a picture opened by a button of
+  a script's window lies over that window and is answered first; until now the window under it took the keys (Up and Down
+  moved its choice instead of the number, Esc closed it instead of skipping the credits), and lay over the text and the
+  picture. A picture shown by an entry of the title screen lies over the title's menu, not behind it. A dialog
+  said by a script window's button lies over the window too, and one said by an entry of the title screen can be read and
+  answered there: until now it lay behind the menu and nothing answered it. The dark of a night's
+  sleep covers an open window. A journey begun from the inventory closes it.
+- **A plugin's keys for exploring don't count while the menu of a chasm is open** (*Jump across*, *Climb out*), as under a lock's
+  menu, the orders and *Heal whom?*; a key that counts *Always* still does.
+- **The formation window keeps the HUD while the map changes under it**, as the other windows do; and a key pressed in it or
+  in a party member's window no longer reaches a workbench's window open under it.
+- **An event that moves someone outside the fight no longer holds a fight for ever:** the event waited for the walk, the
+  walk for the next round's time, and the round for the event. Whom an event sends now gets there at once.
+- **What a fight's rounds give the world is no longer lost under a window:** the six seconds a round gives timers and the
+  people outside the fight were used up while a window was open.
+- **What a playthrough of the whole example found:**
+  - A game saved on a map whose encounters come back on entering (a cleared rat den) no longer starts the fight again
+    when it is loaded: those who stood when it was saved are there, a respawn's countdown goes on.
+  - Someone to talk to behind a market stall or another prop is seen (it turns see-through) and can be clicked.
+  - A party member's chat asks whether to send it away with *No, stay with us* first: E pressed through the
+    talk sends nobody away.
+  - The spells of a feat or a race (Magic Initiate's Light, Cure Wounds…) are cast outside fights too, from the action
+    bar's *Class* and the *Spells* tab, which lists them with their uses.
+  - A right-click's order still under way when a fight starts is dropped instead of carried out after it.
+  - A click on a small animal reaches it, also when a party member stands beside it or on its spot.
+  - Messages at the top of the screen and *Achievement unlocked* wait while a window or the menu is open instead of
+    covering its text.
+  - Speech bubbles stand beside each other and beside the clock, none over another.
+  - The *Show FPS* counter stands below the calendar's date.
+  - Key names in the controls list and the hints are translated in every built-in language, and the
+    calendar's date changes with the language at once.
+  - The achievements page counts the achievements alone ("1-7 of 10").
+  - A fight's line of movement, Action, Bonus and Reaction has a backing and is read over bright ground; the level-up
+    window's *Done* is a button like the others.
+  - Class feature texts no longer end in "(text)"; the village's east gate is called "Gate".
+  - Out of fights a two-handed weapon (greatsword, greataxe, maul) is slung across the back; it stuck out
+    level ahead of the figure, through what stood there.
+  - Magical contagions are met in the example again: one of the rats in the mine's rat nest is diseased (the starter
+    library's *Diseased Giant Rat*), and its bite can give Rat-Bite Fever, which Brother Ansel heals for 25 gold.
+  - *Overwrite*, *Delete*, *Quit without saving* and the reset of the achievements start on *No* or *Cancel*: a key
+    pressed twice loses nothing.
+  - An open chest's or body's window closes when the map changes.
+  - What lasts until someone's next turn (*Shield*) ends with the fight, also when the party flees.
+  - Leaving a fight on the road by the map's edge writes no error about a world map to the log.
+  - The deck a sea fight is played on has room for all six of its monsters.
+  - The action bar is hidden while the character window lies over it; its buttons stuck out below the window.
+  - The sheet names a contagion the hero or a member has ("Contagion: Rat-Bite Fever").
+  - A shop's window is titled with the trader's own name ("Beth", not "Farmer (female)"); the harbour's is a *Market Stall*.
+  - Two recipes of a station that make the same thing say from what ("Iron Sword from Iron Ingot").
+  - Five item descriptions no longer point to pages of the rule book.
+  - Someone lying in a bed or on the ground is clicked where they are drawn, before the bed.
+  - The party arrives on a map beside those who stand there, not on top of them.
+  - The Save page counts the saves alone, without the row *New save*.
+  - No speech bubble's tail runs behind another bubble.
+- **For scripts and tests:** the script hook `language` (the player chose another language); autoplay `lootslot ITEM`;
+  `talkto` says when its click lands on something else, and reaches who lies in a bed; `bar` / `barpick` refuse under
+  the pause menu; `lootbody [ITEM]` opens the nearest body; `use` says when the use was refused; the console's
+  `infect WHO ID` gives the hero or a member a contagion; `seed N` repeats a whole fight (the AI's choice between
+  equally good tiles was different in every run, and loot and wanderers had random numbers of their own).
+- **A party member's concentration is kept:** the spell a party member concentrates on is saved with the game. Until now
+  loading ended the concentration but not the spell, so the member could hold a second one beside it. When another
+  member had left the party, the next map change made the member lose hold of its spell in the same way (or somebody
+  else took it over); now each member stays itself on every map. A member who leaves the party ends the spell it
+  concentrated on. The game's `status` says it: `:conc=SPELL` in `companions=`.
+- **The editor never leaves half a file:** models made smaller, pictures from the pixel editor, icons, scripts, imported
+  files, a rename's changes and their undo, and what goes into the asset library are written beside the old file and take
+  its place when they are complete. A full disk or a crash leaves the old file as it was; until now it could leave a cut
+  one. An undo that can't write a file back says so, and *Store model files tightly* names the model files it could not read.
+- **A failed save is said:** when a map, a list of definitions or the project's settings can't be written, the message
+  names the file and why, also when a rename, a plugin, a new model or an agent's tool was what saved; until now the
+  next message ("Renamed …", "Saved definitions") covered it. What could not be saved stays unsaved, and *Play* and
+  the export don't start without it.
+- **A transition undone waits no more:** when the first side of a pair of transitions was undone (or deleted, or
+  renamed) the editor went on waiting for its other side; a transition then drawn on another map failed and left the
+  editor working on the first map behind the tab in front, so the next change went to the map nobody saw. Now the next
+  transition drawn is a first side, and two sides that can't be linked change nothing.
+- **A call of a function that does not exist is said:** a script that calls a function neither the project's scripts,
+  its plugins nor the engine have (`give_itme(…)`) is a problem in its tab at the line, in the project check and for
+  agents (`check_script`). Until now it failed only in play.
+- **F1 on a settings page is about that page:** *Hero & party*, *Rules*, *World*, *Look & feel*, *Title & menus*,
+  *Languages* and *Scripts & plugins* opened the top of the chapter about definitions.
+- **An export whose package failed is not called done:** when the AppImage or the Flatpak could not be made, the export
+  ends as failed, says first which package and why, and the page scrolls to that line; what was written is listed.
+- **The Console's wrapped lines:** with the errors beside it the Play tab's Console spread the words of a long line
+  over the whole width.
+- **Installing a pack says what was there:** with *Keep* the report counts what the library had already and names what
+  it has with other content (it said "0 added, 0 already present").
+- **The Project browser's filter:** what fits nothing is said (*Nothing in the project matches …*) instead of a lone
+  empty heading; a script's name, *World view* and *Flags and variables* are found on their own too; the field has a
+  name for screen readers, as has the filter over a kind's cards.
+- **The History names the definition** a tag, a folder, a favourite, notes or a deletion was of (*Potion of Healing:
+  tag "walk"*, *Apple: deleted*).
+- **The Overview in a narrow window:** what a tour is about goes on in a new line; it was cut off.
+- **Cards of the same name:** 3D models called *Slim*, *Strong* or *Heavy* (and anything else several share a name of)
+  show their ids under the name.
+- **The test setup's party:** a companion nobody on the maps is called is marked in the window.
+- **A new game checks clean:** the hero of *Start with the basics* is a level 1 fighter with a stat block, so a game made
+  with the home screen's defaults, without the character creator, no longer starts with a warning. (The class comes from
+  the asset library with what it gives; change or remove it in the hero's tab.)
+- **Whole numbers of a plugin** are written as such on its page (*Days per season* 28, not 28.0).
+- **Ctrl+Z in a script** takes back typing also after the cursor was moved about or the find bar was used; it only
+  stepped back through the places of the cursor. A click below a script's last line puts the cursor at its end; it
+  took the keyboard away from the text.
+- **Time that goes by at once goes by for all that lasts:** a ritual, a search, the hours slept off after a poison or
+  until the hero comes to after a fight, a night's sleep and a journey moved the clock on, but conditions, spells concentrated
+  on, shapes, poisoned blades, lasting areas and lights were left as they were (a night ran down only the resting party's
+  conditions, and one too soon for a long rest nothing at all). All of them run down by that time now.
+- **A scene's next line no longer waits for a walk it doesn't wait for:** after a *Move route* with *Wait* off the first line
+  came at once, but the second only when the walker had arrived.
+- **Move routes in a fight:** the waits, jumps and clips of someone who doesn't fight ran on while the player thought about a
+  turn, though their steps stood. The whole route takes the rounds' time now.
+- **Loading a game in a fight** ended that fight in the loaded one: its clock moved on, by hours when the hero was down, and
+  the hero came to with 1 hit point.
+- **A new game and a loaded one start clean:** lasting areas on the same map, sneaking, a jammed lock, an open shop, workbench
+  or window, an unanswered question, a hidden HUD and events not yet run came along from the game left, and a loaded save showed its
+  old rolls again.
+- **Leaving a map** leaves its open shop, workbench and lock, damage numbers and an unfinished leap behind; a wall made by a spell
+  no longer stands there on coming back.
+- **Furniture** can be placed facing up right after a script's `place()`; it said "There's no room there."
+- **A saved game remembers the music:** a track an event started plays again after loading, silence stays silent. On a map without
+  music of its own a load kept whatever had played before it: the title's music, or the other game's.
+- **The quarterstaff's icon** is drawn as strongly as the other weapons': in the lists it was a thin dark line.
+- **`scripts/perf/measure.sh`** (developers): the row *map entered* is the whole of it, not the median of its parts, a fight that was
+  lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
+
+### Changed
+- **The character creator gives nothing twice and says what is left:** skills and cantrips the hero has from elsewhere are grey, with
+  where they are from, and can't be picked; points and picks not used are said once before going on (missing cantrips and spells were
+  refused until now). Of gear the class and the background both give one of (robes, a staff, a book, thieves' tools), the hero gets one.
+- **A wizard's starting gold follows the SRD 5.2.1:** the whole equipment and 5 GP, or 55 GP; new for creators: **Equipment gold** of a
+  class. A cart that costs more than the gold can't leave the store.
+- **The example's heroes** no longer all know Athletics, Perception, Persuasion and Thieves' Tools: class and background give their skills.
+- **The script API is version 0.45** (`api_version()`): a plugin that uses a function new in this release can ask for it; until now
+  it still said 0.44.
+- **The figure kit's build** (developers only): a full build ends with a table of its parts and the files that differ from the
+  manifest, `--jobs N` sets how many processes work side by side (the mesh bodies four by default, not one), a mistyped flag is
+  refused, a process that dies ends the build instead of leaving it waiting, caches and the manifest are written whole, `--full`
+  and `--check` really bake the light meshes and creatures again, and `reshape.py` and `tails.py` are among the sources whose
+  change the kit's test notices. The built files are the same.
+- **What you save while playing a project in the editor is no longer in the project file:** the Play tab, *Own window* and
+  the agents' `play_test` save in a folder of the project's own, `~/.local/share/rustpg/games/<project>/saves` (Windows:
+  `%LOCALAPPDATA%\rustpg\games\…`, macOS: `~/Library/Application Support/rustpg/games/…`), with the log of the own window. Until now
+  every save had the whole `.rpgproject` file written again, and whoever got the file got the saves. A file that is moved
+  or renamed finds its saves again; a copy of it starts without saves, and the original keeps its own. Saves in a file
+  are moved to the new place when it is opened, and the status bar says so. The Overview says where they are. New for
+  this: `id` in `project.ron` (made by the editor) and the game's option `--saves DIR`. Projects worked on as folders and
+  exported games save where they did.
+- **The inventory window stays open** after a pack is unpacked or something is eaten from it, for the hero and for a party
+  member alike (it used to close for the hero).
+- **The title screen's and the dialog box's previews show beside a running game:** they no longer wait until the game in the
+  Play tab ends. Each game in the editor has its own skin, fonts, language, keys and dice.
+- **Breaking:** projects, project files, maps, save games and packs written before 0.45.0 no longer load: the editor and the game refuse them with
+  one message (*This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.*) and leave
+  the file as it is. There is no converter; such a project stays with the version that made it. The formats change once for all of
+  0.45.0: a map is format 5 (the angle of a freely turned decoration has its place in it, and there is room for later properties), a
+  save game version 4 (the hero's own things together in `hero: (…)`, a party member's in `sheet: (…)`, its hit points among them;
+  the rest in parts: `place`, `clock`, `person`, `party`, `story`, `travel`, `maps`, `dice`, `on_screen`), a pack format 3, and
+  `project.ron` carries a number (`format: 2`). The names inside the files are the project's of today (`RPGMAP`, `RPGPAK2`, the pack
+  `rustpg.starter`), and words older versions wrote in definitions are gone (`max_hp` of a character, `reach` of a weapon, the
+  encounter levels Easy to Deadly, an alignment as `"lawful good"`). An asset library is still read: its starter library gets updates as before.
+- **A condition that is none of the SRD's is said:** a mistyped name (`Posioned`) still counts as *any condition* in the game,
+  which now says so once in its log; the project check and the agent server's tools name it with the one that may be meant.
+- **Script functions mean the one who speaks or acts:** in an event a party member set off, `attune`, `end_attunement`,
+  `item_charges`, `set_item_charges`, `exhaustion`, `set_exhaustion`, `save`, `hit_dice`, `concentrating`, `has_curse`,
+  `has_disease` and the three of Heroic Inspiration mean that member (they meant the hero). The script hook `item_use` gets `user` and
+  `level_up` gets `who`: `"player"` or the member's name.
+- **The hero's end of the day and march go by the members' rule:** at 0 hit points he neither hungers nor marches, and his saves
+  against hunger, the march and conditions count what helps any other saving throw.
+- **A party member's window is the hero's inventory, opened for the member:** the same character sheet (the figure with
+  the slots around it, the attack with its bonus, speed, reach or range) and the same keys and clicks, with the bag to
+  hand things over beside it as before. New in it: G or a drag out of the window drops a stack at the member's feet
+  (Shift+G one item); T attunes to an item in its bag too, not only to one it wears; Shift with Enter or a
+  double-click holds a light weapon in the left hand; the arrow keys walk around the figure; a worn stack shows its
+  count; the details line says which items the member (not the hero) is attuned to. A click on something it wears now
+  selects it, as in the hero's window (a double-click, right-click or Enter takes it off), and a double-click on a
+  staff casts its spell (drag it into the hand to wield it). The names of what it wears are in the details line. A
+  summoned creature, which carries nothing of its own, has no such window.
+- **Saving writes only what changed:** the editor leaves the definition files whose content is the same alone, where it
+  wrote all 27 lists at each save. Version control and backups see only the files that really changed.
+- **For developers: the example keeps its shared files in git once.** 3,115 models, pictures and sounds of `example_project/` are
+  the starter library's and are kept there only. The game, the editor, the tests and the scripts put them in place by
+  themselves (hard links); `cargo xtask fill-example` does it by hand, and with `--list` brings the list up to date
+  (`example_project/.gitignore`). A checkout takes 829 MB where it took 1,318 MB.
+
 ## 0.44.0-beta.1 — 2026-12-23
 
 ### What players see

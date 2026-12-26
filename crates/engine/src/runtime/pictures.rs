@@ -34,7 +34,7 @@ pub(super) fn additive() -> Option<Material> {
                         ..Default::default()
                     },
                 )
-                .map_err(|e| eprintln!("[pictures] additive shader: {e}"))
+                .map_err(|e| crate::say!(Pictures, "additive shader: {e}"))
                 .ok()
             })
             .clone()
@@ -46,19 +46,19 @@ impl Game {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn show_picture(&mut self, layer: u32, sheet: &str, frame: u32, anchor: crate::script_ui::Anchor, on_map: bool, blend: Blend, look: PictureLook) {
         if layer == 0 || layer > MAX_LAYER {
-            eprintln!("[pictures] Show picture: layer {layer} is not 1 to {MAX_LAYER}");
+            crate::say!(Pictures, "Show picture: layer {layer} is not 1 to {MAX_LAYER}");
             return;
         }
         if !self.assets.sheets.contains_key(sheet) {
-            eprintln!("[pictures] Show picture: there is no texture '{sheet}'");
+            crate::say!(Pictures, "Show picture: there is no texture '{sheet}'");
         }
-        self.world.pictures.insert(layer, Picture { texture: sheet.to_string(), frame, anchor, on_map, blend, look, moving: None });
+        self.world.on_screen.pictures.insert(layer, Picture { texture: sheet.to_string(), frame, anchor, on_map, blend, look, moving: None });
     }
 
     /// *Move picture*; false when the layer is empty.
     pub(super) fn move_picture(&mut self, layer: u32, to: &PictureTargets, seconds: f32, easing: crate::pictures::Easing) -> bool {
-        let Some(p) = self.world.pictures.get_mut(&layer) else {
-            eprintln!("[pictures] Move picture: layer {layer} shows no picture");
+        let Some(p) = self.world.on_screen.pictures.get_mut(&layer) else {
+            crate::say!(Pictures, "Move picture: layer {layer} shows no picture");
             return false;
         };
         let target = to.applied(&p.look);
@@ -69,29 +69,29 @@ impl Game {
     /// *Erase picture* (0 = all).
     pub(super) fn erase_picture(&mut self, layer: u32) {
         if layer == 0 {
-            self.world.pictures.clear();
+            self.world.on_screen.pictures.clear();
         } else {
-            self.world.pictures.remove(&layer);
+            self.world.on_screen.pictures.remove(&layer);
         }
     }
 
     /// Advances the pictures' moves.
     pub(super) fn update_pictures(&mut self, dt: f32) {
-        for p in self.world.pictures.values_mut() {
+        for p in self.world.on_screen.pictures.values_mut() {
             p.update(dt);
         }
     }
 
     /// Draws the pictures (screen coordinates; map pictures through `cam`).
     pub(super) fn draw_pictures(&self, cam: &Camera2D) {
-        if self.world.pictures.is_empty() {
+        if self.world.on_screen.pictures.is_empty() {
             return;
         }
         let (sw, sh) = (screen_width(), screen_height());
         let ts = self.assets.tile_size;
         // Screen pixels per world pixel.
         let zoom = (cam.world_to_screen(vec2(1.0, 0.0)) - cam.world_to_screen(vec2(0.0, 0.0))).x.abs();
-        for p in self.world.pictures.values() {
+        for p in self.world.on_screen.pictures.values() {
             let Some(s) = self.assets.sheets.get(&p.texture) else { continue };
             let l = &p.look;
             if l.opacity <= 0.0 {
@@ -129,7 +129,7 @@ impl Game {
     /// For `Game::status()`: `layer:sheet@x,y:alpha` (`>` while moving).
     pub(super) fn pictures_status(&self) -> Vec<String> {
         self.world
-            .pictures
+            .on_screen.pictures
             .iter()
             .map(|(k, p)| format!("{k}:{}@{:.0},{:.0}:{:.2}{}", p.texture, p.look.x, p.look.y, p.look.opacity, if p.moving.is_some() { ">" } else { "" }))
             .collect()

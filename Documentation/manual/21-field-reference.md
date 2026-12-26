@@ -80,7 +80,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Faction** `faction` | Basics | a faction name | Its faction (ProjectConfig::factions; "" = its race's). |
 | **Walking speed outside fights** `speed` | Basics | a number in px/s | How fast it walks about outside fights, in world pixels per second (a tile is 32; fights move it by its stat block's speed in feet). Default: 120.0. |
 | **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |
-| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (villagers, animals). The player's character: off = the game has no fights (no hit points, no attacks). (Files before 0.42 said max_hp: a number above 0 reads as on.) Default: false. |
+| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (villagers, animals). The player's character: off = the game has no fights (no hit points, no attacks). Default: false. |
 | **Hostile** `hostile` | Basics | true or false | Hostile to the player (with factions: also by its faction's attitude): it attacks the hero on sight. Default: false. |
 | **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
@@ -119,6 +119,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Skills a later class gives** `multiclass_skills` | Multiclassing | a whole number, 0 to 18 | How many skills of skill_options a character taking this class later picks (the bard's, ranger's and rogue's one). |
 | **Equipment** `equipment` | Starting gear | a list of ItemStack | Starting equipment (the library's items for the SRD's). |
 | **Starting gold** `starting_gold` | Starting gear | a text | The gold a new hero of the class starts with instead of its equipment (the SRD 5.2.1's option B: 75 gold pieces; dice and a multiplier such as 5d4x10 give their average): the creator's starter store spends it, its cart filled with equipment (option A) to begin with; "" = the equipment, no store. |
+| **Equipment gold** `equipment_gold` | Starting gear | a whole number | Gold pieces that come with the equipment (the SRD 5.2.1's option A: a wizard's 5 GP). Only needed where the equipment is worth more than the starting gold: else what the starter store leaves of the starting gold is the same. |
 | **Levels** `levels` | Levels | a list of ClassLevel | Levels 1 to 20 (index 0 = level 1). |
 | **Features** `features` | Levels | a list of ClassFeature | Every feature of the class and its subclasses (and their options, such as the fighting styles), by id. |
 | **Spellcasting** `spellcasting` | Levels | a Spellcasting or null | How it casts spells (None = it doesn't); its slots, cantrips and prepared spells are the level's numbers (spellcasting.spell_slots_level_1, spellcasting.cantrips_known, spellcasting.prepared_spells). |
@@ -143,7 +144,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text |  |
 | **Description** `description` | Basics | a text |  |
 | **Save** `save` | Catching it | one of Str, Dex, Con, Int, Wis, Cha | The saving throw against catching it and of its course (DC 0 = none: it is caught). Default: "Con". |
-| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 40 | Default: 11. |
+| **Difficulty (DC)** `dc` | Catching it | a whole number in DC, 0 to 99 | Default: 11. |
 | **Onset** `onset` | Catching it | a text | Dice of hours (or days) until its effects show ("" = at once). |
 | **Onset days** `onset_days` | Catching it | true or false |  |
 | **Exhaustion** `exhaustion` | While sick | a whole number | Exhaustion levels when its effects show. |
@@ -176,6 +177,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Name** `name` | Basics | a text |  |
 | **Category** `category` | Basics | one of Origin, General, FightingStyle, EpicBoon | Origin, General, Fighting Style or Epic Boon: where it can be taken. Default: "General". |
 | **Description** `description` | Basics | a text | What it does, as the player reads it when choosing. |
+| **Text only (not played out)** `text_only` | Basics | true or false | Only told: the game doesn't play it out. The player's windows say so before its description (the level-up window, the creator, the character sheet). |
 | **Icon** `icon` | Basics | a file of the project | Its icon: a picture file of the project (icons/feats/<id>.png). |
 | **Prerequisite** `prerequisite` | Who can take it | a Prerequisite | What a character needs to take it. |
 | **Can be taken more than once** `repeatable` | Who can take it | true or false | It can be taken more than once (Ability Score Improvement, Skilled). Default: false. |
@@ -244,7 +246,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Silvered** `silvered` | Rules | true or false | A silvered weapon or ammunition: gets through resistances "from nonmagical attacks that aren't silvered" (a werewolf's). |
 | **Poison** `poison` | Rules | a PoisonDef or null | A poison (the SRD's): injury and contact ones coat the weapon in hand when used, ingested and inhaled ones are given by *Expose to poison*. |
 | **Crop** `crop` | Farming and homes | a Crop or null | A seed: what grows from it on a farm plot (PropDef::plot). |
-| **Furniture** `furniture` | Farming and homes | the id of a prop | Furniture: using the item in a home of the player's (WorldState::homes) places this prop on the free tile in front; picking the prop up gives the item back. "" = not furniture. |
+| **Furniture** `furniture` | Farming and homes | the id of a prop | Furniture: using the item in a home of the player's (WorldState.maps.homes) places this prop on the free tile in front; picking the prop up gives the item back. "" = not furniture. |
 
 ### Materials
 
@@ -276,7 +278,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Chasm depth** `depth` | Chasm | a number in px, 0 to 4096 | How deep the ground falls away where this material is painted, in world pixels (a tile is 32 px, 5 ft): above 0 it is a chasm, a ravine or a pit. The ground is cut out along the painted edge, rock walls go down from it and the floor lies this deep. Nobody walks onto a chasm, whatever *Walk* says, but sight and shots cross it. Seen from the game's camera the floor of a narrow, deep chasm is never seen (only its far wall, fading into the dark); a shallow one (64 px or so) shows its floor. 0 = flat ground. |
 | **Chasm floor** `floor` | Chasm | one of Dark, Lava, Water | What lies at the bottom of the chasm (only with a depth). |
 | **A fall kills** `deadly` | Chasm | true or false | A fall into the chasm kills (a deep chasm); else it deals falling damage and the one who fell climbs out (a shallow ravine). |
-| **Save DC to catch the edge** `fall_dc` | Chasm | a whole number in DC, 0 to 40 | The Dexterity saving throw's DC to catch the edge for one who would be moved into the chasm against their will and whose push has no DC of its own. Default: 12. |
+| **Save DC to catch the edge** `fall_dc` | Chasm | a whole number in DC, 0 to 99 | The Dexterity saving throw's DC to catch the edge for one who would be moved into the chasm against their will and whose push has no DC of its own. Default: 12. |
 | **Wall picture** `wall_texture` | Chasm | a file of the project | A seamless picture of rock for the chasm's walls: one repeat of it covers 256 world pixels (8 tiles) along the wall and as far down; the walls still darken with depth over it. Empty = the built-in rock. |
 
 ### Props
@@ -313,7 +315,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Difficult** `difficult` | Terrain | true or false | Difficult terrain where it stands (undergrowth, rubble): moving there costs double in fights (as scenery or a placed prop's tile). |
 | **Obscures** `obscures` | Terrain | true or false | Lightly obscures where it stands (bushes, tall grass, reeds): fighters there are seen dimly and can hide. |
 | **Climb** `climb` | Terrain | true or false | A ladder: the player climbs it (characters keep off), placed as scenery. |
-| **Climbing difficulty (DC)** `climb_dc` | Terrain | a whole number in DC, 0 to 40 | A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no check). A failed check finds no hold; a hero with a climb speed needs none. |
+| **Climbing difficulty (DC)** `climb_dc` | Terrain | a whole number in DC, 0 to 99 | A climbable wall or rope rather than a ladder: the Athletics DC to get onto it (0 = no check). A failed check finds no hold; a hero with a climb speed needs none. |
 | **Gather** `gather` | Gathering and farming | a Gather or null | Gathering: hitting it with a tool gives items (ore veins, trees, bushes). |
 | **Regrow** `regrow` | Gathering and farming | a Regrow or null | A state that changes back after some in-game time (a depleted vein refills). |
 | **Plot** `plot` | Gathering and farming | true or false | A farm plot: seeds (items with a crop) are planted on it and grow over in-game time. |
@@ -590,7 +592,9 @@ The pages of the *Game* group of the Project browser, each a section here.
 | Field | Section | Holds | What it is for |
 |---|---|---|---|
 | **The game's name** `name` | Game | a text |  |
-| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). A project without it was made before 0.41.0 and is refused (refuse_older). Default: "0.44.0-beta.1". |
+| **Engine version** `engine_version` | Game *(advanced)* | a text | The version of R(ust)PG that wrote the file (written by the editor whenever it saves the settings). Default: "0.44.0-beta.1". |
+| **Format** `format` | Game *(advanced)* | a whole number | The number of the project's format (written by the editor whenever it saves the settings). A project with a lower one, or without it, was made before 0.45.0 and is refused. Default: 2. |
+| **Id** `id` | Game *(advanced)* | a text | What tells this project from every other, whatever its file is called and wherever it lies (made by the editor): the folder its play-tests' save games are kept in is named after it. Empty in a project kept as a folder. |
 | **Tile size** `tile_size` | Game *(advanced)* | a whole number | Always TILE_SIZE. Default: 32. |
 | **It starts on** `start_map` | Game *(advanced)* | the id of a map |  |
 | **At the spawn point** `start_spawn` | Game *(advanced)* | a text |  |
@@ -608,6 +612,8 @@ The pages of the *Game* group of the Project browser, each a section here.
 | **A day lasts (minutes)** `day_minutes` | World | a number in min | Real minutes one in-game day lasts (day / night on outdoor maps). Default: 24.0. |
 | **The game starts at (hour)** `start_hour` | World | a number in h, 0 to 24 | Time of day a new game starts at (hours, 0..24). Default: 8.0. |
 | **Factions** `factions` | World *(advanced)* | a Factions | Factions and their attitudes (who fights whom); empty = only hostile decides. |
+| **Standing lost for an unseen kill** `kill_standing` | World | a whole number, 0 to 200 | How much the player's standing with a faction falls when the player or the party kills one of its characters and nobody of that faction sees it. Knocking one out costs nothing. 0 = a kill nobody saw changes nothing. Default: 1. |
+| **Standing lost for a witnessed kill** `kill_standing_seen` | World | a whole number, 0 to 200 | How much it falls instead when another character of that faction is near (within 12 tiles) and sees who did it. 0 = a kill that was seen changes nothing. Default: 5. |
 | **Corpses lie for (minutes)** `corpse_minutes` | World | a whole number in min, 0 to 1440 | How long a defeated character's corpse lies where it fell, holding its loot, in minutes of game time (it also goes when the hero leaves the map). What it still holds then lies on the ground. 0 = no corpses: the loot falls to the ground at once. Default: 90. |
 | **Loot on the ground lasts (hours)** `ground_loot_hours` | World | a whole number in h | How long loot left behind on the ground (by a corpse that went, a knocked-out character) lies there before it goes, in hours of game time. Quest items stay until taken; what the player dropped or a creator placed stays too. 0 = it never goes. Default: 24. |
 | **Maps' titles** `map_titles` | World | named entries of a text | Maps' names as players read them (map name -> title, e.g. "home_mira" -> "Mira's Home"): the map screen, its exits and the save list (translated like other content). A map without one shows its name with spaces. |

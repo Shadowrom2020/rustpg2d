@@ -39,6 +39,7 @@
                     (
                         condition: Some(Poisoned),
                         rounds: 1,
+                        until: SourceStart,
                     ),
                 ],
             ),
@@ -571,6 +572,23 @@
             ),
         ],
         multiattack: 3,
+        multiattack_of: [
+            (
+                times: 1,
+                attacks: [
+                    "Spear",
+                ],
+                actions: [
+                    "Shield Bash",
+                ],
+            ),
+            (
+                times: 2,
+                attacks: [
+                    "Spear",
+                ],
+            ),
+        ],
         creature_type: "humanoid",
         senses: "Passive Perception 11",
         features: [
@@ -604,6 +622,7 @@
                 dice: "2d4+4",
                 damage_type: Some(Bludgeoning),
                 condition: Some(Prone),
+                effect_size: Some(Medium),
             ),
         ],
         initiative: Some(5),
@@ -891,7 +910,7 @@
                 ),
                 (
                     spell: "fireball",
-                    level: 3,
+                    level: 4,
                     innate: true,
                     per_day: 2,
                 ),
@@ -1039,13 +1058,13 @@
                 ),
                 (
                     spell: "lightning-bolt",
-                    level: 3,
+                    level: 7,
                     innate: true,
                     per_day: 2,
                 ),
                 (
                     spell: "cone-of-cold",
-                    level: 5,
+                    level: 9,
                     innate: true,
                     per_day: 1,
                 ),
@@ -1138,6 +1157,23 @@
             ),
         ],
         multiattack: 2,
+        multiattack_of: [
+            (
+                times: 1,
+                attacks: [
+                    "Dagger",
+                ],
+                actions: [
+                    "Enthralling Panache",
+                ],
+            ),
+            (
+                times: 1,
+                attacks: [
+                    "Dagger",
+                ],
+            ),
+        ],
         creature_type: "humanoid",
         senses: "Passive Perception 11",
         features: [
@@ -1165,6 +1201,7 @@
                 dc: 12,
                 condition: Some(Charmed),
                 rounds: 1,
+                until: SourceStart,
             ),
         ],
         initiative: Some(5),
@@ -1311,6 +1348,39 @@
                 text: "The priest casts Bless, Healing Word, or Sanctuary, using the same spellcasting ability as Spellcasting.",
             ),
         ],
+        spellcasting: Some((
+            ability: Wis,
+            dc: 12,
+            attack: 4,
+            spells: [
+                (
+                    spell: "light",
+                    level: 0,
+                    innate: true,
+                ),
+                (
+                    spell: "bless",
+                    level: 1,
+                    innate: true,
+                    per_day: 1,
+                    aid: true,
+                ),
+                (
+                    spell: "healing-word",
+                    level: 1,
+                    innate: true,
+                    per_day: 1,
+                    aid: true,
+                ),
+                (
+                    spell: "sanctuary",
+                    level: 1,
+                    innate: true,
+                    per_day: 1,
+                    aid: true,
+                ),
+            ],
+        )),
         initiative: Some(0),
         gear: [
             "Chain Shirt",
@@ -1410,6 +1480,34 @@
                     level: 3,
                     innate: true,
                     per_day: 1,
+                ),
+                (
+                    spell: "bless",
+                    level: 1,
+                    innate: true,
+                    per_day: 3,
+                    aid: true,
+                ),
+                (
+                    spell: "dispel-magic",
+                    level: 3,
+                    innate: true,
+                    per_day: 3,
+                    aid: true,
+                ),
+                (
+                    spell: "healing-word",
+                    level: 1,
+                    innate: true,
+                    per_day: 3,
+                    aid: true,
+                ),
+                (
+                    spell: "lesser-restoration",
+                    level: 2,
+                    innate: true,
+                    per_day: 3,
+                    aid: true,
                 ),
             ],
         )),
@@ -1732,13 +1830,14 @@
                 ],
                 on_hit: [
                     (
+                        when_dropped: true,
                         condition: Some(Poisoned),
-                    ),
-                    (
-                        condition: Some(Poisoned),
-                    ),
-                    (
-                        condition: Some(Paralyzed),
+                        rounds: 600,
+                        after: (
+                            also: [
+                                Paralyzed,
+                            ],
+                        ),
                     ),
                 ],
             ),

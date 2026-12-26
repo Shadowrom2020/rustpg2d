@@ -57,7 +57,7 @@ impl Game {
     fn doorway_taken(&self, i: usize) -> bool {
         let r = self.loaded.entities[i].body.rect();
         let uid = self.loaded.entities[i].uid;
-        self.player.rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
+        self.player().rect().overlaps(&r) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && e.body.rect().overlaps(&r))
     }
 
     /// Whether the player or a character stands in the opening of door `i`: their feet on a tile
@@ -68,7 +68,7 @@ impl Game {
         let tiles: Vec<TilePos> = Occupancy::covered(self.loaded.entities[i].body.rect(), ts).collect();
         let uid = self.loaded.entities[i].uid;
         let inside = |feet: Vec2| tiles.contains(&crate::grid::feet_tile(feet, ts));
-        inside(self.player.pos) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && inside(e.body.pos))
+        inside(self.player().pos) || self.loaded.entities.iter().any(|e| e.active && e.uid != uid && e.kind == EntityKind::Character && inside(e.body.pos))
     }
 
     /// E at door `i`: opens it (unlocking it first: its key or a lockpick) or closes it (with its
@@ -79,7 +79,7 @@ impl Game {
         }
         let e = &self.loaded.entities[i];
         if self.project.db.prop(&e.def).and_then(|d| d.state_index(OPEN)).is_none() {
-            eprintln!("[game] door '{}' has no \"{OPEN}\" state", e.def);
+            crate::say!(Game, at e.said_as(), "door '{}' has no \"{OPEN}\" state", e.def);
             return false;
         }
         let (uid, at) = (e.uid, e.body.pos);
@@ -142,7 +142,7 @@ impl Game {
     fn npc_may_open(&self, i: usize, d: usize) -> bool {
         match self.active_lock(d) {
             None => true,
-            Some(l) => !l.key.is_empty() && self.loaded.entities[i].inventory.iter().any(|s| s.item == l.key),
+            Some(l) => !l.key.is_empty() && self.bag_of(&self.loaded.entities[i]).iter().any(|s| s.item == l.key),
         }
     }
 
@@ -169,7 +169,7 @@ impl Game {
         let Some((d, _)) = self.npc_doors_for(i).into_iter().find(|(_, tiles)| tiles.contains(&tile)) else { return };
         let relock = self.active_lock(d).is_some();
         if relock {
-            self.loaded.entities[d].unlocked = true;
+            self.loaded.entities[d].prop.unlocked = true;
         }
         self.set_prop_state(d, OPEN);
         let (uid, at) = (self.loaded.entities[d].uid, self.loaded.entities[d].body.pos);

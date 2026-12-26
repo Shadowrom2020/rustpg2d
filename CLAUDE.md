@@ -13,7 +13,9 @@ Reference read when it is needed (the rules below stay here):
 | `Documentation/dev/editor-script.md` | Every word of the editor's script (`RUSTPG_STUDIO_SCRIPT`) and what its `status` prints (test `every_script_word_is_in_the_reference`) |
 | `Documentation/dev/workspace-map.md` | The crates and their modules: what lives where (test `the_workspace_map_names_real_files`) |
 | `Documentation/dev/game-autoplay.md` | The game's autoplay commands and `status` fields as sessions use them (the manual's `17-testing.md` is complete: test `autoplay_docs_are_complete`) |
-| `Documentation/architecture.md` | How the pieces work together, decisions, known gaps |
+| `Documentation/dev/test-coverage.md` | The coverage map of the tests by names: which files each kind of test reaches and what nothing names (`scripts/coverage/map.py` makes its tables again) |
+| `Documentation/architecture.md` | How the pieces work together, decisions, known gaps (test `the_architecture_names_real_things`: every file, type and function it names exists) |
+| `Documentation/dev/measurements.md` | The latest measured numbers of each kind (loading, frames, memory, builds), with date and how taken; a new one replaces the old one there |
 | `Documentation/manual/` | What creators and players see |
 
 ## The editor
@@ -42,19 +44,20 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `tests/every_command.rs` (`UNDONE`, `UNCHANGED` or `NOT_RUN`), or those tests fail. Started in the repository's root without `RUSTPG_REPO=0` it is in repository mode:
   `--headless example_project` edits the real example and `library_send` the real starter
   library (see *Example content*).
-- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: dock,
-  Project browser, command palette, Go to anything, Problems, History, Overview) and the game in
-  a tab (`play.rs`). Definitions have forms made from the field schema (`form.rs` over
+- **The window is `crates/studio`** (binary `rustpg-editor`): the shell (`shell.rs`: the window, its dock
+  and tabs; `menus.rs`, `palette.rs`, `leaving.rs`, `layouts.rs` are more of `impl Shell`; `browser.rs`, `overview.rs`, `homepage.rs`,
+  `problemspage.rs`, `historypage.rs`, `kindpage.rs`, `settingspage.rs`, `definitionpage.rs` are pages as `impl Viewer`) and the game in
+  a tab (`play.rs`). Definitions have forms made from the field schema (the folder `form/` over
   `editor-core/src/schema.rs`); pictures of assets are the engine's own textures shown by egui
   (`thumbs.rs`: `Thumbs::of(kind, id)`, `texture`, `figure`; ask through `thumbs::boxed` so only
   what is on screen is fetched); `Tab::Kind` (script `tab kind:item`) is everything of a kind
-  as cards or a list. A map is a tab (`mapview.rs`: `MapView` per map with camera, tool,
-  selection; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
+  as cards or a list. A map is a tab (the folder `mapview/`: `MapView` per map with camera, tool,
+  selection in `mod.rs`, its input, drawing, Outliner, Inspector and panels in a file each; `scene.rs` draws it with the engine's renderer into a `gfx::Screen`, the Outliner
   and the Inspector's form beside it); a placed thing's Inspector shows its definition's events read only under its own (`sheet::set_inherited`), each with *Try it* (`clickon Try it #K`: the placed ones first, then the definition's); a prop's or a character's own tab has *Try it* too (`clickon Try it`: the event played for a placed one, `Workspace::placed_one`, start map first; placed nowhere: for a stand-in beside the hero on the start map, `Workspace::start_tile`, `Game::add_stand_in`, in that game alone); what changes a map is in `editor-core/src/mapedit.rs` (also `create_map` / `resize_map` / `delete_map`: commands `map.new NAME [W H] [GROUND]`, `map.resize W H` (on a structure's map `@structure:ID` it resizes the structure), `map.delete_map NAME [force]` (a whole map: never the start map, one led to or named only with `force`; one step of the history, `Extra::Written` writing the file back on undo, a copy in `editor/backup/<time>/maps/`; `map.delete` deletes placed things); `new map` opens *New…* on a map).
   The window is driven by `RUSTPG_STUDIO_SCRIPT` (real clicks, keys and typing, controls by
   name, the map view by tiles, every page's and workshop's words, the `status` lines): every
   word is in **`Documentation/dev/editor-script.md`** (a test fails when `run_script` knows a word
-  it lacks). Form behaviour is tested in `form.rs` (`ui_tests`: egui_kittest clicks and types
+  it lacks). Form behaviour is tested in the files of `form/` (`ui_tests`, their harnesses in `form/tests.rs`: egui_kittest clicks and types
   through AccessKit; every control must have a name, so pass a row's label id on with
   `labelled_by`).
 - **The field schema** (`crates/editor-core/src/schema.rs`): shapes come from the engine's types
@@ -65,19 +68,19 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   read them. The editor's tables are in `schema.rs`: `LABELS`, `SECTIONS` (a new field of a
   definition needs its section: test `every_field_has_its_section`), `REFERENCES` (a new field
   holding an id: test `references_agree_with_renames` prints the line to add; it must also be
-  followed in `refactor.rs`, or go to `NOT_FOLLOWED`), `FILES` (the fields that name a file of the project: a form puts *Browse…* beside them), `NAMES` (flags, variables, script
+  followed in the engine's `refactor.rs`, or go to `NOT_FOLLOWED`), `FILES` (the fields that name a file of the project: a form puts *Browse…* beside them), `NAMES` (flags, variables, script
   functions… offered where typed; a field naming a flag or variable must be there: the Flags and
   variables page and its rename find them through it), `PAGES` (the settings' pages: a new field of `ProjectConfig`
   needs its page, test `every_setting_is_on_one_page`), `UNITS` (a number's unit and range: test
   `units_are_on_number_fields`), `CHOSEN_NAMES` (names only chosen from what the project has: a
   recipe's tools, `Gather.tool`, `ItemDef.wear`), `LEFT_OUT_DEFAULTS` (defaults schemars doesn't
   write). Hand-made editors plug into the form by type (`form::body`: `StatBlock` = `statblock.rs`)
-  or by field (`form::hand_made`: `ClassDef.levels` = `classlevels.rs`). `schema::describe` /
+  or by field (`hand_made` in `form/rows.rs`: `ClassDef.levels` = `classlevels.rs`). `schema::describe` /
   `holds` feed the agents' `fields` tool and `def_template`, and `schema::reference_markdown` the
   manual's `21-field-reference.md`: after a schema change `RUSTPG_BLESS=1 cargo test -p
   rustpg-editor-core reference_chapter` writes it again (test `reference_chapter_is_the_schema`).
 - **The engine draws through `crates/gfx`** (wgpu, winit, kira), which keeps macroquad's drawing
-  names: `use gfx::prelude::*` where `macroquad::prelude` was. Shaders are WGSL
+  names: `use gfx::prelude::*` where `macroquad::prelude` was. Shaders are WGSL files, `render/shaders/*.wgsl`
   (`gfx::material`). The game is drawn into a picture (`gfx::Screen`); `gfx::with_screen` draws
   it into any view with its own input, `gfx::init_headless` / `gfx::window::run_headless` draw
   without a window (tests, `model_sheet`).
@@ -114,8 +117,11 @@ egui on wgpu) over `crates/editor-core` (its logic). How it is built, driven and
   `scripts/studio/compare.py BASE NEW SHEET.png` (`RUSTPG_FIXED_STEP` makes the frames equal;
   the 0.35 runner needs a macroquad patched for it, see `Documentation/architecture.md` §7).
 - **Environment:** `RUSTPG_ALLOW_SOFTWARE=1` lets the game draw on a software renderer (Xvfb,
-  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
-  `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux).
+  containers); `RUSTPG_GFX_INFO=1` prints the adapter; `RUSTPG_PERF=1` prints the loading report and a frame's time by system as `[perf]` lines (game, editor, Play tab; `engine/src/perf.rs`, the manual's `17-testing.md`), `scripts/perf/measure.sh PROJECT OUT.md` takes the numbers the same way each time and `scripts/perf/stress.py WORK` makes the big project to take them on; `RUSTPG_VSYNC=0`; `RUSTPG_LOG=0|PATH` (the game's log, by default `log.txt` beside its saves: `<project>/saves/`, so the real `example_project` gets one there; a `.rpgproject`'s play-tests save and log outside the file, in `<data>/rustpg/games/<project id>/saves`, `playsaves.rs`); `RUSTPG_MODELS=all` makes the editor load every 3D model when it opens a project (as before 0.42; by default a model is loaded when first shown);
+  `RUSTPG_WAYLAND=1` (windows are X11 by default on Linux);
+  `RUSTPG_OFFSCREEN=WxH` draws scripted runs of the game and of the editor (0.45, `studio/src/offscreen.rs`) without any window:
+  use it for every run that needs no real one; `RUSTPG_STRICT_SAVES=1` refuses a save with a field nothing reads (on in the play
+  tests, unit tests and the smoke run).
 
 ## Working with the user
 
@@ -181,11 +187,12 @@ What lives where (every crate and module, with the functions to start from) is
 **`Documentation/dev/workspace-map.md`**; `Documentation/architecture.md` explains how the
 pieces work together (the runtime's frame, the data model, formats and compatibility rules,
 caveats). Keep both current when the code's layout or its architecture changes (a new module: its
-line in the map; the test `the_workspace_map_names_real_files` fails when a file the map names is
-gone). The crates: `crates/engine` (the game and everything shared), `crates/gfx` (the platform
-layer), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
+line in the map; the tests `the_workspace_map_names_real_files` and `the_architecture_names_real_things` fail when what they
+name is gone). Write in the architecture document what is true today, in place of what was: history belongs in git and the CHANGELOG. The crates: `crates/engine` (the game and everything shared), `crates/gfx` (the platform
+layer), `crates/content` (what is done to a project's content outside the game: the asset library, packs,
+unused assets, exports; the engine must not depend on it), `crates/editor-core` (the editor without its UI, its agent server in `mcp/`),
 `crates/studio` (the editor's window, binary `rustpg-editor`), `crates/game` (the game binary and
-its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_library/` and
+its autoplay), `crates/packaging`, `crates/checkout` (the example's files that are the starter library's, put in place), `crates/xtask`; content in `assets/starter_library/` and
 `example_project/`; the figure kit and rig scripts in `scripts/art/`.
 
 ## Coding guide
@@ -193,7 +200,9 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
 - Match the surrounding style: long lines (~160 chars) are normal here, `///` doc comments on
   items, short comments that explain *why*. Rust 2021; clippy must pass with `-D warnings`.
 - Errors: `anyhow::Result` with `.context(...)` in IO code; the game never panics on bad
-  data — log with `eprintln!` (prefix like `[game]`, `[events]`) and carry on.
+  data — say it with `say!(Kind, "…")` (`engine/src/say.rs`; prints `[game] …`, `[events] …` and keeps the line for the Play tab,
+  the autoplay's `said` and the game's log; `rustpg_engine::say!` in the other crates, `logging::warn!` in `gfx`) and carry on. Never
+  `eprintln!` outside tests (test `every_message_is_said`); work handed to a thread that may say something: `spawn(say::carried(…))`.
 - Don't add dependencies without a good reason. The stack: wgpu 30 (the version egui-wgpu uses:
   the editor hands its device to `gfx`), egui / eframe 0.38 (the editor), egui_dock 0.23, egui_kittest 0.38, winit 0.30, kira 0.12 (without its default
   features), fontdue 0.9, glam 0.34 (`scalar-math`: the vertex layout needs unaligned `Vec4`; projections and views
@@ -209,20 +218,24 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
     at the end (map files store variant indices).
   - New fields get `#[serde(default)]` (or `default = "fn"`). New map object fields go in the
     RON `Meta` in `map/io.rs`. The postcard part of a map
-    (`Core3`: `Ground` / `GroundChunk`, `Decor`)
-    is stored by position without defaults and is frozen: a new property goes into `Meta`, or the
-    format version is bumped with a reader for the old one.
-  - Everything before 0.41.0 is refused with one message (`project::MADE_BEFORE_041`, decided 2026-12-15): `project.ron`
-    carries `engine_version` (a project or library without it is older: `project::made_before_041` / `refuse_older`), saves
-    `SAVE_VERSION` 3, maps `map::io::FORMAT_VERSION` 4, packs `packs::FORMAT` 2; a lower number is refused. There is no
+    (`Core`: `Ground` / `GroundChunk`, `FileDecor`)
+    is stored by position without defaults and is frozen: a new property goes into `Meta`, that of a decoration or a
+    ground chunk into its length-prefixed spare block, or the format version is raised.
+  - Everything before 0.45.0 is refused with one message (`project::MADE_BEFORE_045`, decided 2026-12-24): `project.ron`
+    carries `format` (`project::PROJECT_FORMAT` 2; a lower one or none is older: `project::made_before_045` / `refuse_older`;
+    `engine_version` only says who wrote it), saves `SAVE_VERSION` 4, maps `map::io::FORMAT_VERSION` 5, packs `packs::FORMAT` 3,
+    `data.pack` and `.rpgproject` the magic `RPGPAK2`; a lower number is refused. There is no
     converter: raise the number when a format breaks, so older files are refused plainly instead of half-read.
-  - Save games are `WorldState` RON: every new field needs a serde default.
+  - Save games are `WorldState` RON: every new field needs a serde default. What the hero and a party member both have is a
+    `CharacterState` (`character.rs`): `hero: (…)` in the save, a member's `sheet: (…)`.
+    Everything else goes into the part it belongs to (`state/parts.rs`: `place`, `clock`, `person`, `party`, `story`, `travel`,
+    `maps`, `dice`, `on_screen`), not on `WorldState` itself.
   - `crates/engine/tests/fixtures/` holds the smallest save (`saves/minimal.ron`, every other field defaulted), the
     smoke run's save (`saves/save-current.ron`) and a two-bone model; its README says what each is for. Never edit one
     without the user's word.
 - A tile is always 32 world pixels; sizes in code are in world pixels (`Game::u()` = ts/16 scales
   effects), which are no screen pixels: the view's scale follows the window (`render::iso::normal_scale`,
-  the player's *View size*). The world is drawn in three dimensions (`render/scene3d.rs`: figures are live
+  the player's *View size*). The world is drawn in three dimensions (`render/scene3d/`: figures are live
   poses skinned on the card; the editor's and the tools' pictures of poses are drawn by the same pass,
   `Models::picture`; a prop with `PropDef::shadow` off casts none). Rhai reserves `var`, hence `get_var` / `set_var`.
 - Game UI draws with the fonts built into the engine (`fonts::BUILTIN`, 0.37: Latin with every accent, Greek, Cyrillic, general punctuation, the CJK of the runtime's own texts); no emoji and no `∞` / `✔` in `draw_text`. A new Japanese or Chinese runtime text needs `scripts/fonts/build.py` run again (test `the_builtin_fonts_cover_the_runtime_texts`).
@@ -272,13 +285,13 @@ its autoplay), `crates/packaging`, `crates/xtask`; content in `assets/starter_li
 3. **Wiring** in `crates/studio/src/shell.rs`: a field of `Pages` in its alphabetical place
    (`Viewer` borrows `Pages` whole: nothing else to add for it; `Shell` and `Viewer` keep only
    what belongs to the window and the editor), and the call where it is shown, as
-   `self.pages.<name>` (`Viewer::definition` for a definition's tab, `Viewer::settings` for a
-   settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
+   `self.pages.<name>` (`Viewer::definition` in `definitionpage.rs` for a definition's tab, `Viewer::settings` in
+   `settingspage.rs` for a settings page, `impl TabViewer for Viewer` for a tab of its own). What a tab's UI wants from
    the window goes through the `Ask` enum (handled in `Shell::ui`).
 4. **Script word**: `mod <name>;` in its alphabetical place in `crates/studio/src/main.rs`; in
    the page's own file `pub fn script_word(shell: &mut crate::shell::Shell, args: &[String]) ->
    String` (the page's `word` on `shell.pages.<name>`, then its `status`, or `failed: …`); its line
-   `("word", |s, _, a| crate::<name>::script_word(s, a)),` in the alphabetical table of
+   `("word", Page(|s, _, a| crate::<name>::script_word(s, a))),` in the alphabetical table of
    `crates/studio/src/words.rs` (printed as `[word] …`; a test keeps it in order); and its entry
    in `Documentation/dev/editor-script.md` (`- \`word …\` what it does, what it prints`: a test
    fails without it).
@@ -337,7 +350,7 @@ assert_eq!(h.state().ws.plugins_status(), "…");
    editor or its AI agent server (`write_script` + `check_script`, `upsert_def`, `write_asset`,
    `capture_structure`, map and trigger tools). Hang script functions on assets (an item's, prop's
    or character's definition triggers, a skill / spell *Script* effect): the library carries the
-   functions an asset needs (`library.rs`, `Bundle::collect_with_scripts` into
+   functions an asset needs (`crates/content/src/library.rs`, `Bundle::collect_with_scripts` into
    `scripts/library.rhai`), so a feature travels as assets. Story-specific logic of the example
    (quest steps, dialogs) goes on placed entities, zones and map triggers instead, so the
    definitions stay reusable.
@@ -354,14 +367,15 @@ itself is still built as content on top of it. The checklist below is for that c
 ### Where a new feature usually has to touch (approved engine changes)
 
 - **New `Action` / `Cond` variant:** `events/mod.rs` (variant at the end, `label()`,
-  `templates()`), the action's group in `editor-core/src/events.rs` (`ACTION_GROUPS`: a test fails
+  `templates()`; an action also in `plays_on_title()`, whose match names every one: one the title screen can't play is
+  skipped there, and `Documentation/manual/05-database.md` lists those), the action's group in `editor-core/src/events.rs` (`ACTION_GROUPS`: a test fails
   until it is in one) and, when it deserves words of its own, its line in `action_summary` /
-  `condition_summary` there (the event sheet's rows), execution in `runtime/mod.rs` (`execute`) or `Condition::eval` /
+  `condition_summary` there (the event sheet's rows), execution in `runtime/execute/` (its name in the group's line of `execute` in `mod.rs`, its arm in the group's file: a test) or `Condition::eval` /
   `runner::conditions_met`; its fields in the event sheet are a form made from the field schema
-  (`studio/src/sheet.rs` over `form.rs`: doc comments on the variant's fields are its help, a field
+  (`studio/src/sheet.rs` over `studio/src/form/`: doc comments on the variant's fields are its help, a field
   holding an id needs its line in `schema.rs`'s `REFERENCES`, a flag or variable its line in
-  `NAMES`), `refactor.rs` if it references ids, and a Rhai function in `script.rs` if useful.
-- **New script function:** register it in `script.rs` and add it to the `API` table in
+  `NAMES`), `refactor.rs` if it references ids, and a Rhai function in `script/` if useful.
+- **New script function:** register it in its section's file in `engine/src/script/` and add it to the `API` table in
   `engine/src/script_api.rs` (parameters with their `Arg` kinds, description, `[since "X.Y"]` = the
   release's MAJOR.MINOR and *since X.Y* in its manual row; a renamed one keeps the old name with
   `[deprecated "new(args)"]` and a **Deprecated** manual row, tests check both); a removed function goes into `script_api::REMOVED` (name, release, replacement): the script check and the game's error line then name the replacement — that one table
@@ -377,7 +391,13 @@ itself is still built as content on top of it. The checklist below is for that c
   test), a label in `LABELS` when the field's name doesn't say it, and its line in `REFERENCES`
   (an id), `FILES` (a file) or `NAMES` (a flag, a variable) as it holds one. Then renames in
   `refactor.rs`, and dependencies in `refs_of_*` so library export carries what it needs.
-- **New defs file:** `project.rs` (`DEFS`, load, save), `release.rs` (exported files),
+- **New screen or window of the game:** one entry of the list in `runtime/screens.rs` (`screens!`, from the topmost
+  down: its place is both when it is asked for the keys and what it lies over, a test; time stands under every one): whether it is open, its update, its drawing and layer, whether plugins' keys count, and what it
+  holds back (`Rule`: the world, the running event, toasts, the HUD, Esc / M / P). The frame's update, the drawing, `modal`
+  and the other questions read that list: no second list is edited (only a window of play, `InPlay`, also has its call in
+  `Game::update`, among the others that hand the keys on). Then its lines in `runtime/screens_tests.rs` (how it is
+  opened, its place in the orders, its row of the table: the test prints it).
+- **New defs file:** `project.rs` (`DEFS`, load, save); in `crates/content/src`: `release.rs` (exported files),
   `library.rs` (`Database` literals).
 - **Player-facing text:** run it through `WorldState::expand_text` (`{player}`,
   `{sir|madam}`, `{var}`) like dialogs, choices and quest texts.
@@ -397,12 +417,19 @@ itself is still built as content on top of it. The checklist below is for that c
   must also be in the starter library, identical (test `starter_library_has_every_example_asset`, `crates/editor-core/tests/content.rs`):
   send new or changed ones with `library_send {assets, replace: true}`, adding
   `drop_script_triggers: true` for assets whose definition triggers run the example's story scripts.
+  The models, pictures and sounds both have are in git once, in the library: `example_project/.gitignore` lists them and
+  `rustpg_checkout::fill` (`crates/checkout`) puts them into the example as hard links, by itself when the game, the editor, a
+  test or a script of `scripts/` starts. After adding, sending or changing such a file: `cargo xtask fill-example --list`, then
+  `git add` / `git rm --cached` what it prints (test `the_example_lists_what_it_has_from_the_starter_library`; `git status` doesn't
+  show a changed listed file). A file is dropped from the example by taking its line out of the list. Never write *into* a file
+  there (PIL's `save`, `open(path, "w")`, `cp` over it): it may be a link, and the library's file would change with it; write
+  beside it and rename, or use the editor's tools, which do.
   Library-only assets: open the starter folder itself as a project (`RUSTPG_FOLDER_PROJECTS=1
   rustpg-editor assets/starter_library`, or `--headless assets/starter_library --mcp PORT`). Keep `lang/de.ron` complete and without leftovers
   (`translation_template de`, `write_translation`; tests in `lang.rs`). Existing entities keep
   their uids (saves reference them): add new ones, don't delete and recreate.
-- **Testing hooks:** add autoplay commands and editor script words (`run_script` in
-  `crates/studio/src/main.rs`, or `words.rs` for a page's) and extend `Game::status()` so the
+- **Testing hooks:** add autoplay commands and editor script words (a line in the tables
+  `crates/game/src/words.rs` and `crates/studio/src/words.rs`) and extend `Game::status()` so the
   feature can be verified from a script: a field is a line in `runtime/status.rs`, put beside the
   fields it belongs with (not at the end), its `*_status` function in its system's file, and a
   line of its own in the status paragraph of the manual's `17-testing.md` (a field a line).
@@ -424,13 +451,13 @@ the real starter library. Test runs always pass a scratch project and set `RUSTP
 `RUSTPG_REPO=0`); in repository mode the editor says so when it starts (`[editor] repository
 mode: …`).
 
-Use the session scratchpad for everything temporary: copy `example_project` (minus `saves/`)
-there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
+Use the session scratchpad for everything temporary: run `scripts/fill-example.sh` (git has only a part of the example's
+files, a fresh worktree too), copy `example_project` (minus `saves/`) there and test on the copy. Set `RUSTPG_MUTE=1` and `RUSTPG_SETTINGS_DIR=<scratch>/settings` (the game's Options menu saves there), and for the editor
 `RUSTPG_EDITOR_CONFIG=<scratch>/cfg RUSTPG_LIBRARY=<scratch>/lib` (project files' working copies then go to
-`<scratch>/cfg/work`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
+`<scratch>/cfg/work`, their play-tests' saves to `<scratch>/cfg/games/<project id>/saves`). The editor converts a project folder it opens into `<folder>.rpgproject` beside it: fine for a scratch
 copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
-- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor`
+- **Smoke run:** `scripts/ci/smoke.sh` (four starts of the game, two of the editor, 15 PASS lines; after `cargo build -p rustpg-game -p rustpg-editor -p xtask`
   and `cargo build -p rustpg-editor --example mcp_build`: `--example` builds
   only the examples, not the binaries) runs the game and the editor on a scratch
   copy of the example project and checks `status` fields (the editor: its agent server without a
@@ -445,7 +472,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 - **Editor:** `RUSTPG_STUDIO_SCRIPT="wait 2; map.open village; status; shot /path/b.png; quit" target/debug/rustpg-editor <project>`
   with the scratch folders above; the script's words (real clicks, typing and keys in the window,
   the map view by tiles, each page's and workshop's words) and the status lines they print are in
-  `Documentation/dev/editor-script.md`, and in `run_script` (`crates/studio/src/main.rs`); a line
+  `Documentation/dev/editor-script.md`, and in the table `crates/studio/src/words.rs`; a line
   that is no script word is a command of the editor (`crates/editor-core/src/commands.rs`). Find a
   control's place in a screenshot (crop it with PIL when small). Its agent server: `agents start
   PORT` in the window, `--headless [PROJECT] --mcp PORT` without one; drive it with
@@ -454,7 +481,7 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   `Accept: application/json, text/event-stream`, `initialize` returns `Mcp-Session-Id`,
   `tools/call`; `play_test` opens a game window).
 - **Editor UI tests** (part of `cargo test`): `egui_kittest` in a `#[cfg(test)] mod ui_tests` at
-  the end of each UI file of `crates/studio/src` (`form.rs` for forms, `sheet.rs`, `pluginspage.rs`,
+  the end of each UI file of `crates/studio/src` (those of `form/` for forms, `sheet.rs`, `pluginspage.rs`,
   `librarypage.rs`…): the harness draws a page's `show` over a `Workspace::new(dir, Gpu::No)` (no
   graphics device: what needs loaded models or textures is tested in the window) and clicks and
   types through egui's AccessKit tree (`get_by_label`, `query_all_by_label`, `type_text`); every
@@ -509,6 +536,10 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 
 ## Pitfalls seen before
 
+- `Game`'s fields are a struct per system, defined in the system's file (`turns::Turns`, `companions::Party`, `screens::Windows`…; the
+  list is in `Documentation/dev/workspace-map.md`): a new field goes into its system's struct, on `Game` itself only what is the whole game's.
+- `RtEntity`'s parts that only some have (`fighter`, `routine`, `person`, `prop`, `lying`…) are `Rare<T>`: reading one that isn't there gives
+  the defaults, writing makes it (on the heap). A loop that writes to every entity each frame asks `get_mut()` first, or every prop gets one.
 - Collision and planning read the per-frame occupancy grid (`runtime/occupancy.rs`, rebuilt at
   the start of `update` and when a map is entered): code that pushes an entity or sets
   `body.pos` directly by more than a tile (spawns, teleports, standing up) calls `occupy(i)`;
@@ -521,10 +552,14 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
   from them.
 
 - The editor shares loaded models, item models and texture pictures with its Play tab (`render::shared`, keyed by file stamps): code that
-  writes or deletes a project file the game loads calls `rustpg_engine::render::shared::forget(&path)` after the write.
+  writes or deletes a project file the game loads calls `rustpg_engine::sys::file_changed(&path)` after the write.
+- A game's language, fonts, skin, units, contrast, text size, key bindings, dice and 3D scene are its own (`runtime/look.rs`),
+  in the thread's place only while one of its functions runs: a new public function of `Game` that draws, says a text, asks for
+  a key or what the last frame drew, or rolls dice begins with `let _in = self.put_in_place();`. A test that calls such things
+  from outside holds `let _in = game.put_in_place();`, and seeds with `game.seed(N)` (or `dice::seed` before `Game::new`).
 - Only the main thread makes textures (gfx's context is a thread-local there; elsewhere `get_context` panics): work on a
-  thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model.rs` asks for a model
-  through `Models::get` / `item`, never the `loaded` / `items` maps directly (in the game a model may not have arrived yet).
+  thread (`render::loading`) makes `Image`s and other CPU data and hands them over; code in `render/model/` asks for a model
+  through `Models::get` / `item` (the maps are private to `loading.rs`: in the game a model may not have arrived yet).
 - egui refuses textures wider or taller than 2048 px (the pixel editor refuses larger pictures:
   `pixels::MAX_SIDE`; the Generate art page shrinks its previews): keep generated textures under that (icons and portraits are files
   of their own since 0.42, at most 64 x 64).
@@ -558,7 +593,8 @@ copy; set `RUSTPG_FOLDER_PROJECTS=1` to work on the folder itself.
 - Libraries take nothing by themselves: a new one is filled once by installing the starter pack
   (`editor-core/src/starter.rs` `open_library`, listed as *came with the editor*); a library filled
   before 0.41.0 (no `engine_version` in its `project.ron`) loses its starter record, its assets untouched
-  (`packs::forget_starter`), and is offered the starter whole (said once: `starter::older_news`); the starter's own folder, opened as the library in repository mode,
+  (`packs::forget_starter`), and is offered the starter whole (said once: `starter::older_news`); one of 0.41.0 to 0.44.0
+  has its record moved to the pack's present id `rustpg.starter` (`packs::take_over_starter`) and gets updates as usual; the starter's own folder, opened as the library in repository mode,
   is left alone. Newer starter assets arrive only as the pack's update, which the creator looks at
   first (the Library tab, asset by asset: `packs.rs` `update_in` / `update_pack`; the editor says
   once that it has a newer one: `starter_news`, `packs.ron`'s `told`). The update needs

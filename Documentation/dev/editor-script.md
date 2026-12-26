@@ -4,12 +4,11 @@ Reference for driving the editor's window from a script (`RUSTPG_STUDIO_SCRIPT`)
 and people verifying editor features. CLAUDE.md holds the rules (scratch folders, verification);
 this file holds the words. Every word `run_script` knows has its own entry here: the test
 `every_script_word_is_in_the_reference` in `main.rs` fails and names the word until it has one.
-The words live in two places: the pages' and workshops' words that answer with a line are a table,
-`crates/studio/src/words.rs` (`WORDS`, a word a line in alphabetical order, looked at first: a new
-page's word goes there, with what it does in the page's own file); the window's own words (input,
-tabs, the map view, the Play tab) and those that print more than an answer are the `match` of
-`fn word` in `crates/studio/src/main.rs`. A word is in one of them, never both (test
-`the_word_table_is_in_order_and_alone`).
+The words are one table, `crates/studio/src/words.rs` (`WORDS`, a word a line in alphabetical
+order: test `the_word_table_is_in_order`): a `Page(…)` is the word of a page or workshop that
+answers with a line (what it does is in the page's own file), a `Window(…)` one of the window's own
+(input, tabs, the map view, the Play tab) or one that prints more than an answer (what it does is a
+function in `crates/studio/src/windowwords.rs`).
 
 ## Running a script
 
@@ -23,6 +22,12 @@ RUSTPG_STUDIO_SCRIPT="wait 2; status; tab def:item:potion; goto elder; pick 0; p
   `defs.make prop file:"/a b/c.png" Name`, `commands::words`).
 - Set the scratch `RUSTPG_EDITOR_CONFIG` / `RUSTPG_LIBRARY` / `RUSTPG_SETTINGS_DIR`,
   `RUSTPG_REPO=0` and `RUSTPG_FOLDER_PROJECTS=1` (and `HOME`, `RUSTPG_MUTE=1`) for test runs.
+- `RUSTPG_OFFSCREEN=WxH` runs the same without a window (0.45, `offscreen.rs`): the editor draws every frame into a
+  picture of W x H pixels at scale 1, nothing opens or flashes on the desktop, no display is needed, and the script
+  works as in a window (clicks, keys, typing, `shot`, the map view, the Play tab). What is otherwise: a tab torn off into a
+  window of its own is drawn inside the picture, the clipboard is the script's own, links aren't opened,
+  and the frame rate is 60 whatever the screen's (`RUSTPG_VSYNC=0`: as fast as it can). *Own window* games
+  started from it inherit the variable.
 - A window a script drives keeps the keyboard whatever window has the system's focus.
 - Build first (`cargo build -p rustpg-editor`): the script runs the binary, not the sources.
 - Words that want something not given say so and do nothing: no word panics on what is left out
@@ -39,7 +44,7 @@ while the bar of what a load left out shows, `Workspace.notices`; `nav=K/N` = ba
 written), and then, when they apply:
 
 - `[game]` the running game's own line in full (its clock, flags, variables…; ends with
-  `consolelines=N scripterrors=N inspected=DEF#UID|- playsize=WxH`, the game's screen in its points,
+  `consolelines=N scripterrors=N messages=on|off:all|KIND:N[:ownwindow] inspected=DEF#UID|- playsize=WxH`, the game's screen in its points,
   at least 1024 x 720: a smaller tab is scaled; with a saved size other than 100 % the script's
   `size W H` is in points); `play=none` without a game.
 - `[mapview]` the map in front: `map=NAME size=WxH`, the tool, `at=X,Y` (the tile in the middle of
@@ -64,7 +69,8 @@ written), and then, when they apply:
 - `status` prints the lines above.
 - `shot PATH` a picture of the whole window.
 - `windowshot K PATH` a torn-off window through ImageMagick `import` (eframe takes no picture of
-  immediate viewports).
+  immediate viewports; with `RUSTPG_OFFSCREEN` the part of the picture it is drawn in). Failed when
+  the X server has no window of that title within 5 seconds (`wait` a moment after `tearoff`).
 - `mapshot X Y W H PATH [ZOOM]` a picture of tiles as agents get it.
 - `size W H` the window's size (in points with a saved size other than 100 %).
 - `quit` ends at once, never asks.
@@ -189,6 +195,7 @@ By tiles: a whole number is a tile's middle. With the map's tab not shown these 
 nothing.
 
 - `mapclick X Y [ctrl|shift|ctrlshift|right|double]` a click on the map (fractions of a tile allowed).
+  A tile outside the map view (a small window, a panel over it) isn't reached: `mapclick` and `mapdrag` say so.
 - `mapdrag X1 Y1 X2 Y2 [alt|ctrl|shift|ctrlshift] [hold]` a drag held with that key (`hold`: the button stays down at
   the end, for a `shot` of what is being dragged, e.g. the pieces of *Along a line*; `maprelease` lets go) (alt with the Select tool: a region of tiles, copied and pasted
   with its ground). Dragging or placing a thing: none = its own way (a prop that turns freely and
@@ -211,7 +218,7 @@ nothing.
   them (Esc), `mapalong back` takes the last one back (Backspace). The `[mapview]` status line says
   `along=on:STEP|on:own|off`, then `:cornersN` while corners are set.
 - `maprelease` the button a `mapdrag … hold` left down goes up where the pointer is.
-- `mapzone KIND [round]` the Zones tool's kind, and whether the zones it draws are round (the circle or
+- `mapzone KIND [round]` the Zones tool's kind (as the panel writes it, also of two words: `mapzone Fishing spot round`), and whether the zones it draws are round (the circle or
   ellipse in the rectangle dragged; the `[mapview]` status line says `zonekind=KIND:round`).
 - `mapground MATERIAL|erase [brush|line|rect|circle|ellipse|smooth|fill|water] [WIDTH] [square] [snap] [ring]` the
   Terrain tool (`ring`: circles and ellipses as a band WIDTH tiles wide; `smooth` rounds whatever is
@@ -220,7 +227,7 @@ nothing.
   *Still*, *Its own way* and *Runs north…* buttons). `mapdrag` paints: a circle or an ellipse from its middle
   to its edge (`mapdrag … ctrl` snaps it to tiles). The `[mapview]` status line says
   `ground=MATERIAL:MODE:WIDTH[:square][:snap][:ring]`.
-- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
+- `mapbuild walls [WALL] [door=DOOR] | room [WALL|-] [FLOOR|-] [all] [roof] [round] [door=DOOR|none] [window=WINDOW] | house [LOOK|-] [STOREYS] [round] [cone|dome|flat] | roof [LOOK|-] [gable|hip|shed|flat] [paint|fill] | doors door|window|gap [PROP] | level up|down [NAME…|-] [window=WINDOW] | make | clear | save [house=PROP] NAME`
   the Build tool's choices; then `mapdrag` / `mapclick [right]` build: walls follow the pointer,
   so drag them along one axis; `round`: the *Round* switch of the Room and House modes (the
   ellipse inside the dragged rectangle: a round room, a round house under a cone unless `dome` or
@@ -304,8 +311,8 @@ with the tab not shown these say so and do nothing.
 
 ## Pages
 
-- `names` the Flags and variables page: `names open flag|variable|text NAME`,
-  `names rename KIND OLD NEW`; `status` adds `[names]`.
+- `names` the Flags and variables page: `names open flag|variable|text NAME` (prints the page's
+  status, or `not opened: …` for a name the game has nowhere), `names rename KIND OLD NEW`; `status` adds `[names]`.
 - `publish` the Publishing page: `publish name|out VALUE`,
   `publish linux|windows|macos|zip|pack|appimage|flatpak on|off`, `publish check` = the
   pre-flight, `publish go` starts the export on its thread, `publish wait`, `publish cancel`,
@@ -321,8 +328,8 @@ with the tab not shown these say so and do nothing.
   the history, *Scale encounter ZONE*), *Cancel*; prints `encounter zone=Z@MAP difficulty= size= level=
   xp= rating=low|moderate|high|deadly budgets=L/M/H group=[…] list=[id:XPxN …] aim= proposal=-|id:OLD>NEW,…
   xp=A>B rating=… said="…"`.
-- `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly]`
-  prints `factions=[id:name …] player=ID table=[a/b:attitude …]`.
+- `factions [add NAME…|name ID NAME…|id OLD NEW|remove ID|set A B hostile|neutral|friendly|kills_dont_matter ID on|off]`
+  prints `factions=[id:name …] player=ID table=[a/b:attitude …] kills_dont_matter=[id …]`.
 - `hooks [add HOOK FUNCTION|new HOOK|on|off K|priority K N|function K F|up|down K|remove K]` (K = the
   entry's place in the settings' list, from 0; `new` refuses, as *+ New function* does in a toast,
   while a tab of `hooks.rhai` has changes not saved: `Shell::unsaved_scripts`) prints
@@ -334,8 +341,7 @@ with the tab not shown these say so and do nothing.
   game: `alt+q`, no key, turned off, back to the plugin's own); prints `[id:on|off:version …]
   keys=[plugin/name:KEY[!clash…] …] said=` (the enabled plugins' keys, `-` = none, `off`, each
   clash with the game's action or the other plugin key it names, spaces as `_`).
-- `titlepreview` the Title & menus page's preview: `shown|hidden|held|waiting WxH rebuilt=N live=L ms=M`,
-  `held` while the Play tab has a game.
+- `titlepreview` the Title & menus page's preview: `shown|hidden|waiting WxH rebuilt=N live=L ms=M`.
 - `findsetting TEXT…` prints the hits `K page pointer label`; `findsetting pick K` goes there and
   marks the field (command `settings.find TEXT`).
 - `cleanup` the clean-up of unused files: `cleanup open`, `cleanup pick KEY on|off` (keys
@@ -352,7 +358,7 @@ with the tab not shown these say so and do nothing.
   points at: `click` it; the tab the step is done in while that isn't in view), may end
   `[outside] [finished=ID,…]`; tours are kept per project in the scratch `RUSTPG_EDITOR_CONFIG`.
 - `help` the Help tab (the manual): `help topic` = F1 (the part for the tab in front),
-  `help open FILE [ANCHOR]`, `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
+  `help open FILE [ANCHOR]` (brings the tab in front, as F1 does), `help search TEXT…`, `help hit K`, `help back`, `help news [K]` =
   *What's new* (alone: as its button, the news then count as seen in the scratch
   `RUSTPG_EDITOR_CONFIG`); prints `chapter=FILE|news:VERSION at=ANCHOR hits=N [field=LABEL] pictures=N [zoom=FILE]`;
   F1 with the pointer on a field's label (`hover X Y; press F1`) is about that field.
@@ -367,7 +373,7 @@ with the tab not shown these say so and do nothing.
 - `testsetup` what a test-play starts with: prints it; `testsetup open|close` = its window
   (*Test setup…*), `testsetup level N|class ID|-|item ID N|flag NAME on|off|var NAME N|-|quest ID STAGE [done]|-|hour H|-|day N|party NAME on|off|clear`
   changes it (`day N` = the calendar's, 1 on the first day: stored as N - 1, the engine's days
-  passed).
+  passed; `party NAME on` is refused when nobody placed on a map is called so).
 
 ## The Library tab and packs
 
@@ -522,5 +528,8 @@ Each of these works while its tab is in front.
   `playconsole on|off` shows it.
 - `playerrors` prints `[scripterror] K: …`, also a failed Console or *Run in the game* line as
   `console LINE: …`; `playerrors K` goes to the K-th's script.
+- `playmessages` the game's messages shown in the Play tab's *Messages*, a line each (`[playmessages] K: 12.3 s  village, Mira  [events] …`), then
+  `all|KIND:N[:ownwindow]`; `playmessages on|off` shows the panel, `kind KIND|-` one kind alone, `clear` forgets them,
+  `ownwindow on|off` the log of the game in its own window instead, `playmessages K` goes to the K-th's place (`gone to`).
 - `playkeep [-]` the running game's state as the test setup (`testsetup` prints it).
 - `status` adds the game's own line in full as `[game]`.

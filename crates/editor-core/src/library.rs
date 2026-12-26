@@ -2,7 +2,7 @@
 //! into the project and from the project into it.
 
 use anyhow::{Context, Result};
-use rustpg_engine::library::{self, AssetRef, Bundle};
+use rustpg_content::library::{self, AssetRef, Bundle};
 use rustpg_engine::project::Project;
 use rustpg_engine::refactor::RefKind;
 
@@ -119,9 +119,41 @@ impl NewGame {
     }
 }
 
+/// The class a new game's hero has: the plainest to play, and the one whose choices of level 1
+/// are made below ([`classed`]), so a new game starts without asking for any.
+pub const HERO_CLASS: &str = "fighter";
+
+/// Makes `hero` a level 1 hero of [`HERO_CLASS`] with a stat block, where it has none: without
+/// them a game without the character creator starts with a plain hero, which the project check says.
+fn classed(hero: &mut rustpg_engine::defs::CharacterDef, class: &rustpg_engine::classes::ClassDef) {
+    use rustpg_engine::srd::Ability;
+    if hero.class.is_none() {
+        let picks = [("fighter-fighting-style".to_string(), vec!["feat:defense".to_string()])].into_iter().collect();
+        hero.class = Some(rustpg_engine::classes::HeroClass { class: class.id.clone(), picks, ..Default::default() });
+        hero.level = 1;
+    }
+    if hero.stats.is_none() {
+        let abilities = class.standard_array();
+        let bonus = |a: Ability| abilities.modifier(a);
+        hero.stats = Some(rustpg_engine::srd::StatBlock {
+            ac: 10 + bonus(Ability::Dex),
+            hp: class.hit_die as i32 + bonus(Ability::Con),
+            hit_dice: format!("1d{}+{}", class.hit_die, bonus(Ability::Con)),
+            speed_ft: 30,
+            proficiencies: vec!["athletics".into(), "perception".into()],
+            languages: "Common".into(),
+            cr: "1/8".into(),
+            xp: 25,
+            creature_type: "humanoid".into(),
+            abilities,
+            ..Default::default()
+        });
+    }
+}
+
 /// What a new game starts with, from the asset library (those it has): ground materials,
-/// scatter sets, walls, the hero and the heroine's figure, a few items and props.
-pub const BASICS: [(rustpg_engine::refactor::RefKind, &str); 25] = {
+/// scatter sets, walls, the hero with his class and the heroine's figure, a few items and props.
+pub const BASICS: [(rustpg_engine::refactor::RefKind, &str); 31] = {
     use rustpg_engine::refactor::RefKind::*;
     [
         (Material, "grass"),
@@ -137,6 +169,13 @@ pub const BASICS: [(rustpg_engine::refactor::RefKind, &str); 25] = {
         (Prop, "stone_wall"),
         (Prop, "wood_fence"),
         (Character, "hero"),
+        (Class, HERO_CLASS),
+        // (What that class chooses from as it goes up.)
+        (Feat, "archery"),
+        (Feat, "defense"),
+        (Feat, "great-weapon-fighting"),
+        (Feat, "two-weapon-fighting"),
+        (Feat, "ability-score-improvement"),
         (Model, "hero"),
         (Model, "heroine"),
         (Item, "coin"),
@@ -171,9 +210,9 @@ pub struct LibAsset {
 
 impl LibAsset {
     /// Its look is a stand-in, replaced in a later release: it has the tag
-    /// [`rustpg_engine::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
+    /// [`rustpg_content::packs::PLACEHOLDER_TAG`] (the starter's marks, or the creator's own).
     pub fn placeholder(&self) -> bool {
-        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg_engine::packs::PLACEHOLDER_TAG))
+        self.tags.iter().any(|t| t.eq_ignore_ascii_case(rustpg_content::packs::PLACEHOLDER_TAG))
     }
 }
 
@@ -183,7 +222,7 @@ impl LibAsset {
 pub struct LibDetail {
     pub asset: LibAsset,
     /// Its pack's manifest (`None`: the creator's own).
-    pub pack: Option<rustpg_engine::packs::PackManifest>,
+    pub pack: Option<rustpg_content::packs::PackManifest>,
     /// The creator's own tags (the others are the pack's).
     pub own_tags: Vec<String>,
     /// What comes into a project with it (pictures, sounds, models, what it uses).
@@ -328,7 +367,7 @@ impl Workspace {
         self.refresh_refs();
         self.stale = true;
         if std::env::var_os("RUSTPG_PERF").is_some() {
-            eprintln!("[perf] library: {} added in {} ms", new.len(), started.elapsed().as_millis());
+            eprintln!("[perf] library: {} added in {} ms", new.len(), started.elapsed().as_millis()); // (Printed: an answer of RUSTPG_PERF, no message.)
         }
         Ok(if had.is_empty() { said } else { format!("{} (the project had {} already: left as {} {})", said.trim_end_matches(" Save the definitions to keep them."), had.len(), if had.len() == 1 { "it" } else { "they" }, if had.len() == 1 { "is" } else { "are" }) })
     }
@@ -492,7 +531,7 @@ impl Workspace {
         self.lib.ensure_loaded();
         let mut said = Vec::new();
         let want: Vec<AssetRef> = match &self.lib.lib {
-            Some(lib) => BASICS.iter().map(|(k, id)| (*k, id.to_string())).filter(|a| rustpg_engine::library::exists(&lib.db, a)).collect(),
+            Some(lib) => BASICS.iter().map(|(k, id)| (*k, id.to_string())).filter(|a| rustpg_content::library::exists(&lib.db, a)).collect(),
             None => Vec::new(),
         };
         if want.is_empty() {
@@ -510,6 +549,11 @@ impl Workspace {
             let has = |id: &str| db.model(id).is_some();
             let (male, female) = (if has("hero") { "hero" } else { "" }, if has("heroine") { "heroine" } else { "" });
             let hero = db.character("hero").is_some();
+            let class = db.class(HERO_CLASS).cloned();
+            if let (Some(class), Some(hero)) = (class, self.project.db.characters.iter_mut().find(|c| c.id == "hero")) {
+                classed(hero, &class);
+            }
+            let db = &self.project.db;
             let c = &mut self.project.config;
             c.srd = !rustpg_engine::srd::rules::srd_content(db).is_empty();
             if hero {
@@ -532,7 +576,7 @@ impl Workspace {
             }
         }
         self.defs_dirty = true;
-        self.save_all();
+        self.save_all()?;
         Ok(said.join(", "))
     }
 
@@ -596,7 +640,7 @@ impl Workspace {
             }
         }
         self.defs_dirty = true;
-        self.save_all();
+        self.save_all()?;
         Ok(said.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))
     }
 
@@ -763,7 +807,7 @@ mod tests {
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
         }
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
         ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
@@ -819,7 +863,7 @@ mod tests {
             }
             lib.set_def_value(RefKind::Spell, &id, v).unwrap();
         }
-        lib.save_defs();
+        lib.save_defs().unwrap();
     }
 
     /// Spells of level 3 picked by the filter and added as ONE step: the project has exactly
@@ -882,7 +926,7 @@ mod tests {
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Item, "Coin", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
         }
         let mut ws = Workspace::new(dir.join("game"), crate::Gpu::No).unwrap();
         ws.lib.lib = Some(Project::load(&dir.join("library")).unwrap());
@@ -897,7 +941,7 @@ mod tests {
         (recipe.result, recipe.ingredients) = ("purse".into(), vec![rustpg_engine::inventory::ItemStack { item: "coin".into(), count: 3, spent: 0 }]);
         ws.project.db.reindex();
         std::fs::write(dir.join("game/scripts/main.rhai"), "fn count_coins() { say(\"many\"); }\n").unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         let recipe: AssetRef = (RefKind::Recipe, "purse".into());
         // The window asks about nothing: the library has the coin, but that one stays its own.
         assert!(ws.library_differing(std::slice::from_ref(&recipe)).unwrap().is_empty());
@@ -932,7 +976,7 @@ mod tests {
         {
             let mut lib = Workspace::new(dir.join("library"), crate::Gpu::No).unwrap();
             lib.make_def(RefKind::Prop, "Lantern", None).unwrap();
-            lib.save_defs();
+            lib.save_defs().unwrap();
             rustpg_engine::project::write_ron(&dir.join("library/lang/de.ron"), &file(&[("Lantern", "Laterne"), ("Barrel", "Fass")])).unwrap();
         }
         // The game is in German too, and has a text of its own translated.
@@ -952,7 +996,7 @@ mod tests {
         assert_eq!(de("game").get("Lantern").map(String::as_str), Some("Laterne"));
         // The game's own lantern translation, sent back.
         ws.make_def(RefKind::Prop, "Torch", None).unwrap();
-        ws.save_defs();
+        ws.save_defs().unwrap();
         rustpg_engine::project::write_ron(&dir.join("game/lang/de.ron"), &file(&[("Lantern", "Leuchte"), ("Torch", "Fackel")])).unwrap();
         ws.project_to_library(&[(RefKind::Prop, "lantern".into()), (RefKind::Prop, "torch".into())], true, false, false).unwrap();
         let lib = de("library");
@@ -1026,6 +1070,17 @@ mod tests {
         assert_eq!((made.config.name.as_str(), map.width, map.height), ("Plain", 40, 30));
         assert!(!made.config.creation.enabled && made.config.creation.sex == SexChoice::Both, "{said}");
         assert_eq!(made.db.character("hero").unwrap().appearance.model, "hero");
+        // The hero is somebody without the creator too: a class, whose choices of level 1 are made.
+        let hero = made.db.character("hero").unwrap();
+        let class = made.db.class(HERO_CLASS).expect("the class came along");
+        let (his, block) = (hero.class.clone().unwrap(), hero.stats.clone().unwrap());
+        assert_eq!((his.class.as_str(), hero.level, block.hp, block.ac, block.hit_dice.as_str()), (HERO_CLASS, 1, 11, 12, "1d10+1"));
+        for f in class.features.iter().filter(|f| f.level == 1 && f.choice.is_some() && !f.id.contains("mastery")) {
+            assert!(his.picks.contains_key(&f.id), "the choice {} of level 1 is open", f.id);
+        }
+        for feat in his.picks.values().flatten().filter_map(|p| p.strip_prefix("feat:")) {
+            assert!(made.db.has(RefKind::Feat, feat), "{feat}");
+        }
         assert!(!said.contains("tiles"), "the map kept its size: {said}");
         // Asked otherwise.
         let game = NewGame { name: "Hers".into(), sex: SexChoice::Female, creator: false, map: (64, 48), ..Default::default() };

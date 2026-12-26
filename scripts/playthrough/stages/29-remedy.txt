@@ -1,0 +1,26 @@
+# The Herbalist's Remedy to the end: three herbs gathered (the moonpetal at night), Wren, the brew at her table, Pip.
+@args --dev --no-title --map house --spawn entrance
+@from 28-home
+@save 29-remedy
+@timeout 290
+seed 9; wait 1; press f9; wait 4
+# (The bush by the path at 21,25; the cart's outlaws join on the way and are swept off with the console: their fight is stage 18's.
+# The one with the third sack falls on 20,33, where stage 30 looks for it: left alone it lies wherever the outlaw was wandering.)
+settime 9; console teleport("forest", "west"); waitmap forest; wait 3; answer; wait 1; click 14 24; wait 5; click 21 26; wait 6; status
+console place("outlaw", 20, 33); wait 1; console defeat_enemies(); wait 5; answer; wait 1; answer; wait 1; select player; click 21 26; wait 5; rclick 21 25; wait 6; status; shot {shots}/feverleaf.png; select party
+console teleport("village", "signpost_square"); waitmap village; wait 3; click 48 30; wait 6; click 55 40; wait 6; click 60 50; wait 6; status; rclick 61 50; wait 7; status; shot {shots}/bitterroot.png
+settime 23; wait 1; console teleport("village", "chapel_door"); waitmap village; wait 3; select player; click 44 42; wait 5; click 47 41; wait 6; status; rclick 47 40; wait 7; status; shot {shots}/moonpetal.png; answer; wait 1; select party
+settime 10; console teleport("apothecary", "entrance"); waitmap apothecary; wait 3; talkto wren; wait 7; status; shot {shots}/wren.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; press escape; wait 1
+rclick 5 3; wait 6; status; shot {shots}/table.png
+craft 3; wait 2; status; shot {shots}/brewed.png; press escape; wait 1
+# (Pip lies in his bed and is clicked there. At 10:00 Mira is at her stall.)
+settime 10; console teleport("home_mira", "entrance"); waitmap home_mira; wait 3; select player; talkto pip_sick; wait 8; status; shot {shots}/pip.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/cured.png
+press f5; wait 1; quit
+@expect * "feverleaf": 1
+@expect * "bitterroot": 1
+@expect * "moonpetal": 1
+@expect * herbal_remedy:1:Active
+@expect * "remedy": 1
+@expect * herbal_remedy:1:Completed

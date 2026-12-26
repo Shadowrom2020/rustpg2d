@@ -67,7 +67,7 @@ now.").
 down only, slower); a rough wall needs an Athletics check, and when you find no hold, try again a
 moment later. Walking into a pit or over a ledge is a fall (damage by its height, a moment prone).
 Run at a narrow crack (Shift, or a few steps up to it) to jump it: you clear your Strength score
-in feet, half from standing. A **chasm** is never walked into: click its far side and, when it is
+in feet, half from standing (a Thief of level 3 their Dexterity score, and climbs without a check). A **chasm** is never walked into: click its far side and, when it is
 narrow enough, you are asked *Jump across* or *Stay* (arrows and Enter, or a click); the hero walks
 the run-up and leaps. Pushed toward one, you may catch the edge; fallen into a shallow one, choose
 *Climb out* (an Athletics check, again after a slip); in a fight it takes your move. After *Stay*,
@@ -115,17 +115,18 @@ down. Sneak is still on or off for the whole party.
   gloves or bracers**. The **Ammo** slot under the left hand holds a whole stack of ammunition:
   bows, crossbows, slings and blowguns shoot it first when it is their kind (+1 Arrows into it to
   shoot them); without it they take plain ammunition of their kind from the bag. **T** attunes you to the selected magic item (an hour passes; at most three,
-  not in a fight) or ends it; attuned items show a gold dot. In a companion's window T attunes the
-  companion to an item it wears, and **Make leader** lets that companion lead the party (since 0.44): outside fights
+  not in a fight) or ends it; attuned items show a gold dot. **A companion's window** is this one opened for the
+  companion, with your bag beside its own: the same keys and clicks, for its things (G drops at its feet, T attunes the
+  companion), and **Make leader** lets that companion lead the party (since 0.44): outside fights
   the checks made for the party (talking someone round, picking a lock, searching) are then theirs. **Take the lead
   back** in the same window makes you the leader again; a leader who leaves, dies or falls hands the lead back to you.
   **Each companion carries for themselves** (since 0.44): under its bag the window shows what it carries against what
   it can (*Carried*, gold when over: it then drags along at 5 ft and falls behind; over twice it, it can't move).
   With two or more companions, the names above the right-hand panel show another companion's bag there instead of
-  yours (click a name, or Tab through them): click a stack to hand it straight from one companion to the other.
-  **Companions use their own things** (since 0.44, outside fights too): Enter on an item of a companion's bag uses
+  yours (click a name, or Tab through them): drag a stack over (or click one on the right) to hand it straight from one companion to the other.
+  **Companions use their own things** (since 0.44, outside fights too): a double-click or Enter on an item of a companion's bag uses
   it as you would (a starter pack unpacks into its bag, a potion asks whom to heal, a scroll is read) or puts it on.
-  Its gear has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
+  Its sheet has a **back** slot for a backpack and an **Ammo** slot: its bag is as big as your inventory without a
   backpack, and grows with the one it wears (it stays on while its extra slots hold things).
   **Furniture** (in a home of yours) is placed in front of you when used; E at it later asks
   whether to use it or pick it up again.
@@ -183,7 +184,8 @@ with a difficulty (DC). A line at the top of the screen says how it went ("Persu
 armor class, hit points and hit dice, languages and proficiencies; Up / Down picks one of your
 class's features, your race's traits and your feats and shows what it does. A human gets Heroic
 Inspiration after every long rest; a race's or a feat's spells (Magic Initiate's, a tiefling's) are
-in a fight's action bar under *Class*, a level 1 spell once a long rest without a spell slot.
+in the action bar under *Class*, in fights and outside them, and on the *Spells* tab, a level 1 spell once a long rest
+without a spell slot.
 
 Your **hit points** are the red bar at the top left (`34 / 44`; temporary hit points after them, `+4`,
 are lost first and end with a long rest); your **armor class** is beside your name above it (`AC 16`). Every level adds a d10's worth plus
@@ -195,7 +197,7 @@ Poison and fear give disadvantage on your checks, prone makes you crawl, stunned
 you still, blindness narrows what you see; a saving throw can keep one off when it shows up.
 
 **Resting**: press R on the sheet for a **short rest** when no enemy is near: spend hit
-dice (each heals d10 + CON) and an hour passes. Your companions rest with you: the window has a row for you and one
+dice (each heals d10 + CON) and an hour passes, also for spells and conditions that last. Your companions rest with you: the window has a row for you and one
 for each of them, with their hit points and hit dice; Enter or a click on a row spends one of that one's dice.
 Sleeping in a bed is a **long rest** of 8 hours,
 whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
@@ -283,6 +285,7 @@ near rolls **initiative**; the **turn order** bar at the top shows who acts when
 hit points (green: your side, red: your enemies). Then everyone acts **in turns**, on the tiles of
 the map (a tile is 5 feet, 1.5 m). Take your time: while you fight, the world's clock stands still, and
 each round moves it on by six seconds (people elsewhere in the village, timers, the time of day).
+Outside fights too the world waits while a window is open: no clock and no countdown runs while you look into the bag or the map.
 
 **Your turn** (and each companion's, unless you handed it to the AI):
 
@@ -320,7 +323,8 @@ each round moves it on by six seconds (people elsewhere in the village, timers, 
   One **bonus action**: *Off-hand* attacks with the weapon in your left hand after you attacked
   (both weapons must be light; its damage has no ability modifier unless you know the fighting
   style *Two-Weapon Fighting*; a dagger or a handaxe can also be thrown with it), and the class
-  actions that are bonus actions. A **smite spell** you know or prepared (*Divine Smite*, *Shining Smite*) is
+  actions that are bonus actions. A rogue of level 3 takes *Steady Aim* before moving (advantage on the next attack, no
+  movement this turn), and a Thief picks a lock, disarms a trap or uses an item with it (*Fast Hands*). A **smite spell** you know or prepared (*Divine Smite*, *Shining Smite*) is
   cast right after a melee hit: the Reaction window offers each once (a paladin's *Divine Smite (no slot)*
   once a long rest, else with a slot) or *Pass*. A spell that lasts and
   can be used again (*Spiritual Weapon*, *Flaming Sphere*, *Vampiric Touch*…) has a row *again* in
@@ -337,7 +341,7 @@ twice).
 (also one you told to stay): it walks towards the fight on its turn. You play every party member's turn as you play the hero's. On a member's turn the
 camera goes to it, its row under your portrait lights up and the line above the action bar starts
 with its name; you see the enemies as it sees them. Its items are its own: C / I (or a click on its
-row) opens its gear and bag, and a double-click or Enter uses an item (a potion is its bonus action).
+row) opens its gear and bag, and a double-click or Enter uses an item (a potion is its bonus action; who else stands next to it can have it instead: you are asked whom to heal).
 After the fight the camera comes back to the hero. A member's reactions ask you as the hero's do (the
 Reaction window names it), its bow shoots its own arrows, its race's actions (a dragonborn's breath) are
 in its Class window, and a druid member takes a beast's shape with its own Wild Shape. Summoned creatures fight on their own, and so do
@@ -350,6 +354,8 @@ drawn faded with a "?" over them: your attacks at them have disadvantage, theirs
 **Kill or knock out?** When your melee hit would drop an enemy to 0 hit points, a window asks:
 *Kill*, or *Knock out* (it lies unconscious and stays alive; you still get its experience and
 loot; after an hour it comes to, on 1 hit point). ↑/↓ and E / Enter or a click choose; the window waits for your answer.
+A kill is remembered: your standing with the dead one's faction falls a little, and more when one of its friends sees who did it.
+Knocking out costs you nothing.
 
 **At 0 hit points** you fall unconscious and roll a **death saving throw** at the start of each of
 your turns: 10 or more is a success. Three successes and you are stable, three failures and you
@@ -357,7 +363,7 @@ die; a 20 gets you back up. A companion's healing gets you up too, first aid (*H
 stable. A hit that leaves as much damage as your hit point maximum after you drop to 0 kills you at
 once (massive damage). If nobody of your side is left
 standing, the fight is lost. When the fight is won, those still down get up. **Outside a fight**
-the same holds: a trap or a fall that drops you to 0 hit points doesn't end the game at once; you
+the same holds: a trap, a fall, a poison or a burn that drops you to 0 hit points doesn't end the game at once; you
 roll your death saves turn by turn (the turn strip shows them), a companion's or a potion's healing
 gets you up, three successes and you come to after a few hours, three failures and the game is over.
 
@@ -384,7 +390,9 @@ You can't save during a fight; the game autosaves when it is over.
 shows under your HP bar. You walk at half speed and quietly and roll Stealth once: enemies in sight
 of you (less far in the dark: at night, in dark places, away from torches and lamps; your own
 lantern or light spell gives you away) notice you only when their passive Perception reaches your
-roll. One you bump into notices you anyway. Attack while sneaking: enemies whose passive Perception
+roll. One you bump into notices you anyway. E beside someone who means no harm asks whether you talk to them or pick their
+  pocket ([Picking pockets](09-gameplay.md#picking-pockets)); one who catches your hand is on guard, and who was fond of you is
+  less so. Attack while sneaking: enemies whose passive Perception
 is below your party's Stealth are **surprised** and roll their initiative with disadvantage, and if none noticed you,
 your first attack has advantage. A shot or a combat spell from where enemies haven't noticed you
 (far away, in the dark, around a corner) surprises them too. Starting a fight by an attack, a shot
@@ -431,9 +439,10 @@ with, the ones you chose in *Options › Gameplay › Controls* included.
 - **Title screen**: *New game*, *Continue* (the latest save), *Load game*, *Options*, *Achievements*
   (if the game has them), *Exit*. A game may order them differently, leave some out, add a
   *Credits* page (Up / Down or the wheel scroll it) and entries of its own.
-- **Pause menu** (Esc): *Resume*, *Photo mode*, *Save game* (a new named save or overwrite one), *Load game* (every
+- **Pause menu** (Esc): *Resume*, *Photo mode*, *Save game* (a new save, its name typed over the one offered, or overwrite one), *Load game* (every
   save with a small picture of the world, the map, the play time and its age; Del deletes), *Options*,
-  *Save and quit*, *Quit* (after a confirmation); here too a game may change the entries.
+  *Save and quit*, *Quit* (after a confirmation); here too a game may change the entries. The questions before
+  something is lost (*Overwrite*, *Delete*, *Quit*) start on *No* or *Cancel*.
 - Closing the window while playing asks *Save and exit*, *Exit without saving* or *Cancel*.
 
 ## Options
@@ -491,3 +500,13 @@ games.
 | Linux | `~/.local/share/<game-name>/saves` (Flatpak: `~/.var/app/<app id>/data/<game-name>/saves`) |
 | Windows | `%APPDATA%\<game-name>\saves` |
 | macOS | `~/Library/Application Support/<game-name>/saves` |
+
+(A game played in the editor saves in the editor's own folder for that project: [The
+editor › Play-testing](02-the-editor.md#play-testing).)
+
+### When something goes wrong: the log
+
+The game writes what it finds wrong into the file `log.txt` in that folder, also when it stops with an error: the first lines say the
+game, its version and your graphics card, then each message with the time you had played and the place. Each start begins the file
+anew, so copy it before you start again, and send it along when you report a problem to the game's maker. (It may name
+folders of your computer.) A game that writes no log: chapter 17, `RUSTPG_LOG`. *(Since 0.45.)*

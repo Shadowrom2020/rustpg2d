@@ -33,11 +33,20 @@ pub fn import_asset(root: &Path, file: &Path, subdir: &str) -> Result<String> {
     }
     let rel = to_slash(dest.strip_prefix(&root_c)?);
     if !dest.exists() {
-        std::fs::write(&dest, &data)?;
+        crate::files::write_file(&dest, &data)?;
         // (By the path the project reads it at.)
-        rustpg_engine::render::shared::forget(&root.join(&rel));
+        rustpg_engine::sys::file_changed(&root.join(&rel));
     }
     Ok(rel)
+}
+
+/// Writes a file of the project (or of the library) whole or not at all: beside it first, then over it, so a full disk or
+/// a crash leaves the old file as it was (its folder is made). Everything the editor writes into a project goes through
+/// this or through the engine's own writers of definitions and maps ([`rustpg_engine::sys::write`]); a plain
+/// `std::fs::write` says why in a comment beginning `(Plain:` (test `project_files_are_written_whole`). A file the game
+/// loads needs [`rustpg_engine::sys::file_changed`] after it.
+pub fn write_file(path: impl AsRef<Path>, data: impl AsRef<[u8]>) -> std::io::Result<()> {
+    rustpg_engine::sys::write_synced(path.as_ref(), data.as_ref())
 }
 
 /// Creates an empty project (config, empty definitions, one map outdoors (day and night) with a
@@ -71,7 +80,7 @@ pub fn create_project(dir: &Path) -> Result<()> {
     map.zones.push(Zone { uid, name: "start".into(), x: 20, y: 15, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: vec![], loot: None, shape: Default::default() });
     project.save_map(&map)?;
     std::fs::create_dir_all(project.scripts_dir())?;
-    std::fs::write(
+    crate::files::write_file(
         project.scripts_dir().join("main.rhai"),
         "// Functions here can be called with the 'Run script' action.\n\nfn hello() {\n    say(\"Hello!\");\n}\n",
     )?;
@@ -91,6 +100,7 @@ pub fn create_project_file(path: &Path) -> Result<PathBuf> {
     // The working copy's folder name isn't the game's.
     let mut p = Project::load(&pf.work)?;
     p.config.name = path.file_stem().map_or("New project".into(), |n| n.to_string_lossy().into_owned());
+    p.config.id = crate::playsaves::new_id(&p.config.name);
     p.save_config()?;
     pf.sync_now()?;
     Ok(pf.path.clone())
@@ -211,10 +221,10 @@ pub fn save_settings(s: &EditorSettings) {
     match rustpg_engine::project::ron_text(s) {
         Ok(text) => {
             if let Err(e) = rustpg_engine::sys::write(&dir.join("editor.ron"), text.as_bytes()) {
-                eprintln!("[editor] cannot save the editor settings: {e}");
+                rustpg_engine::say!(Editor, "cannot save the editor settings: {e}");
             }
         }
-        Err(e) => eprintln!("[editor] cannot serialize the editor settings: {e}"),
+        Err(e) => rustpg_engine::say!(Editor, "cannot serialize the editor settings: {e}"),
     }
 }
 
@@ -227,10 +237,11 @@ pub fn back_up_once(path: &Path) -> Option<PathBuf> {
     if bak.exists() {
         return Some(bak);
     }
-    match std::fs::copy(path, &bak) {
+    // (Whole: half a backup would be taken for one the next time.)
+    match std::fs::read(path).and_then(|b| write_file(&bak, b)) {
         Ok(_) => Some(bak),
         Err(e) => {
-            eprintln!("[editor] cannot back up {}: {e}", path.display());
+            rustpg_engine::say!(Editor, "cannot back up {}: {e}", path.display());
             None
         }
     }
@@ -267,7 +278,7 @@ pub fn remember_recent(root: &Path) {
     list.truncate(RECENT_MAX);
     if let Ok(s) = rustpg_engine::project::ron_text(&list) {
         if let Err(e) = rustpg_engine::sys::write(&dir.join("recent.ron"), s.as_bytes()) {
-            eprintln!("[editor] cannot save the recent projects list: {e}");
+            rustpg_engine::say!(Editor, "cannot save the recent projects list: {e}");
         }
     }
 }
@@ -359,6 +370,59 @@ pub fn typed_path(text: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The lines of a source file before its tests, which stand at its end: a module under a `cfg` with `test` in it, private
+    /// or not (`mod tests {`, `pub(crate) mod tests {`), other attributes between them allowed.
+    fn code_of(text: &str) -> Vec<&str> {
+        let lines: Vec<&str> = text.lines().collect();
+        let is_mod = |l: &str| {
+            let l = l.strip_prefix("pub").map_or(l, |r| r.strip_prefix('(').and_then(|r| r.split_once(')')).map_or(r, |(_, r)| r)).trim_start();
+            l.starts_with("mod ") && l.ends_with('{')
+        };
+        let tests = (0..lines.len()).find(|&i| lines[i].starts_with("#[cfg(") && lines[i].contains("test") && lines[i + 1..].iter().find(|l| !l.starts_with("#[")).is_some_and(|l| is_mod(l)));
+        lines[..tests.unwrap_or(lines.len())].to_vec()
+    }
+
+    #[test]
+    fn a_files_tests_are_known_however_their_module_is_written() {
+        for head in ["#[cfg(test)]\nmod tests {", "#[cfg(test)]\npub(crate) mod tests {", "#[cfg(test)]\npub mod tests {", "#[cfg(all(test, unix))]\npub(in crate::art) mod tests {", "#[cfg(test)]\n#[allow(dead_code)]\nmod ui_tests {"] {
+            assert_eq!(code_of(&format!("fn a() {{}}\n{head}\n    std::fs::write(p, b)\n}}")), ["fn a() {}"], "{head}");
+        }
+        for whole in ["#[cfg(test)]\nmod golden;\nfn a() {}", "#[cfg(test)]\nuse x as _;\npub mod doc;\nfn a() {}", "pub mod a {\n}\n#[cfg(test)]"] {
+            assert_eq!(code_of(whole).len(), whole.lines().count(), "{whole}");
+        }
+    }
+
+    /// The editor writes nothing in place: outside tests every `std::fs::write` of the two editor crates and of the content
+    /// crate is [`write_file`] (`sys::write` there), or says in a comment beginning `(Plain:` on its line why it needn't be.
+    #[test]
+    fn project_files_are_written_whole() {
+        fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).unwrap().flatten() {
+                if e.path().is_dir() {
+                    walk(&e.path(), out);
+                } else if e.path().extension().is_some_and(|x| x == "rs") {
+                    out.push(e.path());
+                }
+            }
+        }
+        let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut files = Vec::new();
+        walk(&here.join("src"), &mut files);
+        walk(&here.join("../studio/src"), &mut files);
+        walk(&here.join("../content/src"), &mut files);
+        // (Modules that are only built for tests; the export and its signing, which fill a new folder.)
+        files.retain(|f| !["golden.rs", "snapshots.rs", "content/src/release.rs", "content/src/macsign.rs"].iter().any(|n| f.ends_with(n)));
+        assert!(files.len() > 100, "the sources are found: {}", files.len());
+        let mut plain = Vec::new();
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap().replace("\r\n", "\n");
+            let code = code_of(&text);
+            let hits = code.iter().enumerate().filter(|(_, l)| l.contains("fs::write(") && !l.contains("(Plain:"));
+            plain.extend(hits.map(|(i, l)| format!("{}:{}: {}", f.display(), i + 1, l.trim())));
+        }
+        assert!(plain.is_empty(), "write these with files::write_file:\n{}", plain.join("\n"));
+    }
 
     /// The home folder is written as `~` wherever the editor shows a path, and read back from a
     /// field that shows one.

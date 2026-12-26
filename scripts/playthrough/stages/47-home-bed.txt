@@ -1,0 +1,8 @@
+# A night in the own bed of the stone house (bought in stage 28).
+@args --dev --no-title --map house --spawn entrance
+@from 28-home
+@timeout 200
+seed 9; wait 1; press f9; wait 4; console heal(-10); console teleport("stone_house", "entrance"); waitmap stone_house; wait 3; select player; console place("player", 1, 6); wait 2; status; rclick 1 4; wait 12; status; shot {shots}/bed.png; press e; wait 14; status; shot {shots}/woke.png
+quit
+@expect * rest=closed:long:0.0
+@expect * map=stone_house

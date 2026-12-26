@@ -64,9 +64,9 @@ pub fn rewrite_autoplay(script: &str, dir: &Path) -> Result<(String, Vec<PathBuf
 /// Main thread: saves, finds the game runner and builds the command (like F5's play-test).
 pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     ed.mcp_writable()?;
-    ed.save_all();
+    ed.save_all()?;
     ed.watch_resnapshot();
-    let runner = rustpg_engine::release::Platform::host().game_runner();
+    let runner = rustpg_content::release::Platform::host().game_runner();
     let exe = std::env::current_exe().ok().map(|e| e.with_file_name(runner)).filter(|e| e.is_file()).ok_or_else(|| format!("{runner} (the game) was not found next to the editor; from source run `cargo build -p rustpg-game`"))?;
     let n = RUNS.fetch_add(1, Ordering::Relaxed) + 1;
     let dir = std::env::temp_dir().join(format!("rustpg-mcp-{}-{n}", std::process::id()));
@@ -76,6 +76,9 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     let mut cmd = std::process::Command::new(exe);
     cmd.arg(ed.project.root.canonicalize().unwrap_or_else(|_| ed.project.root.clone()));
     cmd.arg("--dev");
+    if let Some(saves) = ed.play_saves() {
+        cmd.arg("--saves").arg(saves);
+    }
     if !p.title.unwrap_or(false) {
         cmd.arg("--no-title");
     }

@@ -1,13 +1,10 @@
 // A save of this version's layout with only the fields that have no default: everything else
 // must come from the defaults.
 (
-    version: 3,
-    flags: [],
-    vars: {},
-    inventory: (slots: []),
-    entities: {},
-    fired: [],
-    current_map: "village",
-    player_pos: (100.0, 200.0),
-    player_facing: Down,
+    version: 4,
+    place: (
+        map: "village",
+        pos: (100.0, 200.0),
+        facing: Down,
+    ),
 )

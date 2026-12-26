@@ -50,7 +50,7 @@ pub fn picture_reader<'a>(db: &'a Database, read: &'a (dyn Fn(&str) -> std::io::
     for shape in db.props.iter().filter_map(|p| p.building.as_ref()) {
         sheet_files(db, shape, &mut files);
     }
-    let decoded = crate::render::loading::run_side_by_side(&files, crate::render::loading::threads_now(), &|f: &String| decode_sheet(read, f));
+    let decoded = crate::threads::run_side_by_side(&files, crate::threads::threads_now(), &|f: &String| decode_sheet(read, f));
     let sheets: RefCell<HashMap<String, Option<Image>>> = RefCell::new(files.into_iter().zip(decoded).collect());
     // Each picture cut out and brought to the atlas's density once, for all the buildings showing it.
     type Cut = HashMap<(String, u32, u32, u32), Option<Picture>>;
@@ -1153,7 +1153,7 @@ impl Builder<'_> {
 /// A round room's faces, its atlas, its height (world pixels) and its parts: a ring of wall
 /// [`BuildingShape::room_wall`] thick inside the hitbox, no roof, its doors gaps to walk through
 /// with the wall going on above them, its windows on the inside; built in sectors
-/// ([`room_sectors`]), each whole and as a kerb [`crate::render::iso::STUB`] high.
+/// ([`room_sectors`]), each whole and as a kerb [`crate::grid::STUB`] high.
 fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&TextureRef) -> Option<Picture>) -> (Mesh, Image, f32, Vec<std::ops::Range<u32>>) {
     let (atlas, first_opening, _) = atlas_of(shape, picture);
     let c_wall = CELLS.0;
@@ -1161,7 +1161,7 @@ fn room_geometry(shape: &BuildingShape, hitbox: [f32; 2], picture: &dyn Fn(&Text
     let outer = vec2(hitbox[0].max(8.0), hitbox[1].max(8.0)) / U / 2.0;
     let thick = (shape.room_wall / U).clamp(1.0 / U, outer.min_element() - 1.0 / U);
     let h = shape.height.max(8.0) / U;
-    let stub = (crate::render::iso::STUB / U).min(h);
+    let stub = (crate::grid::STUB / U).min(h);
     let mid = outer - thick / 2.0;
     let gaps: Vec<Gap> = shape.openings.iter().filter(|o| o.sill <= 0.0).map(|o| {
         let a = o.angle.to_radians();
@@ -1306,9 +1306,9 @@ impl SeenWindow<'_> {
 
     /// The light it casts at `strength` (0..1, [`crate::render::lighting::window_light`]): on
     /// the ground in front of the wall, out from under it ([`Self::light_out`]).
-    pub fn light(&self, strength: f32) -> crate::render::lighting::Light {
+    pub fn light(&self, strength: f32) -> crate::light::Light {
         let spec = crate::defs::LightSpec { intensity: WINDOW_LIGHT.intensity * strength.clamp(0.0, 1.0), ..WINDOW_LIGHT };
-        crate::render::lighting::Light::new(self.foot + self.out * self.light_out(), &spec)
+        crate::light::Light::new(self.foot + self.out * self.light_out(), &spec)
     }
 
     /// The window of a building drawn mirrored (a picture flipped left to right) about `feet`:
@@ -1336,7 +1336,7 @@ pub fn glows(p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2
 /// A lit window ([`glows`]): its light at full strength (none where the view can't see the
 /// ground it falls on: [`map_glows`]) and, when the view shows the window, its pane's corners
 /// and picture.
-pub type Glow = (Option<crate::render::lighting::Light>, Option<([Vec2; 4], TextureRef)>);
+pub type Glow = (Option<crate::light::Light>, Option<([Vec2; 4], TextureRef)>);
 
 /// The buildings standing on `map` as scenery (those `keep` keeps), each with whether it is placed mirrored.
 pub fn map_buildings<'a>(map: &crate::map::Map, db: &'a Database, keep: impl Fn(&crate::decor::Decor) -> bool) -> Vec<(Placed<'a>, bool)> {
@@ -1432,7 +1432,7 @@ pub fn lit_picture(image: &Image) -> Image {
 /// A screen lift of one world pixel up: a point `z` world pixels up is seen where ground point
 /// `p - (z, z) * LIFT` is (the figure renderer's camera from 30° above, over the isometric
 /// ground; the editor's Build tool picks walls with the same).
-pub const LIFT: f32 = crate::render::iso::HEIGHT * crate::render::iso::UPRIGHT;
+pub const LIFT: f32 = crate::grid::HEIGHT * crate::grid::UPRIGHT;
 
 impl Placed<'_> {
     /// The footprint as placed (width and depth swapped when it is turned a quarter).
@@ -1958,7 +1958,7 @@ mod tests {
         assert!(w.faces_view());
         assert!((w.foot - (middle + vec2(64.0, -40.0))).length() < 1e-3, "{w:?}");
         // On the screen where the unmirrored one is, mirrored about the middle.
-        let (a, b) = (crate::render::iso::project(w.seen_at(0.3, 0.6) - middle), crate::render::iso::project(plain.seen_at(0.3, 0.6) - middle));
+        let (a, b) = (crate::grid::project(w.seen_at(0.3, 0.6) - middle), crate::grid::project(plain.seen_at(0.3, 0.6) - middle));
         assert!((a - vec2(-b.x, b.y)).length() < 1e-3, "{a} {b}");
     }
 
@@ -2259,7 +2259,7 @@ mod tests {
             if k % 2 == 0 {
                 assert!((top - 48.0 / U).abs() < 1e-4, "a whole sector: {top}");
             } else {
-                assert!((top - crate::render::iso::STUB / U).abs() < 1e-4, "a kerb: {top}");
+                assert!((top - crate::grid::STUB / U).abs() < 1e-4, "a kerb: {top}");
                 // (In from the whole wall on every side.)
                 assert!(pts.iter().all(|p| ring(*p).0 < 1.0 - 1e-4 && ring(*p).1 > 1.0 + 1e-4), "part {k}");
             }

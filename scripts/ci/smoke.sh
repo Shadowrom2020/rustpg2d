@@ -8,9 +8,10 @@
 # (crates/studio/examples/mcp_build.rs with `walk`), and the editor in a window opening a map.
 #
 # Needs target/debug/rustpg-game, rustpg-editor and examples/mcp_build:
-#   cargo build -p rustpg-game -p rustpg-editor && cargo build -p rustpg-editor --example mcp_build
+#   cargo build -p rustpg-game -p rustpg-editor -p xtask && cargo build -p rustpg-editor --example mcp_build
 #   scripts/ci/smoke.sh            # BIN=<dir> for other binaries, WORK=<dir> to keep the logs
-# Without a display (CI) every run goes through xvfb-run.
+# Without a display (CI) every run goes through xvfb-run. RUSTPG_OFFSCREEN=1280x720 in front of it opens
+# no window at all, neither the game's nor the editor's.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 BIN=${BIN:-$ROOT/target/debug}
@@ -19,9 +20,12 @@ PORT=${PORT:-7743}
 FIXTURES=$ROOT/crates/engine/tests/fixtures
 rm -rf "$WORK"
 mkdir -p "$WORK/proj" "$WORK/home" "$WORK/settings" "$WORK/cfg" "$WORK/lib"
+"$ROOT/scripts/fill-example.sh" || exit 1
 (cd "$ROOT/example_project" && find . -path ./saves -prune -o -type f -print | cpio -pdm "$WORK/proj" 2>/dev/null)
 # (RUSTPG_REPO=0: started in the checkout, the editor would otherwise be in repository mode.)
 export RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR=$WORK/settings RUSTPG_EDITOR_CONFIG=$WORK/cfg RUSTPG_LIBRARY=$WORK/lib HOME=$WORK/home XDG_CONFIG_HOME=$WORK/home/.config XDG_DATA_HOME=$WORK/home/.local/share XDG_CACHE_HOME=$WORK/home/.cache RUSTPG_REPO=0
+# (A field of the kept save that nothing reads any more is an error here, not passed over.)
+export RUSTPG_STRICT_SAVES=1
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xvfb-run >/dev/null; then
   X=(xvfb-run -a -s "-screen 0 1280x720x24")
   # No graphics card under Xvfb: the software renderer (lavapipe) is fine for a test.
@@ -70,8 +74,8 @@ fi
 # A map with the player; a new game starts on day 0 at 08:00, twenty hours later it is 04:00 of
 # day 1. The same start is the load measurement: RUSTPG_PERF's `load step=game_made` (everything the
 # game reads and makes before its first frame) stays within LOAD_LIMIT_MS. The limit is LOAD_FACTOR times
-# what a debug build took on lavapipe on the machine the baseline was taken on (Documentation/architecture.md,
-# §8 *Measured baselines*): CI's machines are slower and vary, so only a clear slowdown fails.
+# what a debug build took on lavapipe on the machine the baseline was taken on
+# (Documentation/dev/measurements.md): CI's machines are slower and vary, so only a clear slowdown fails.
 # Kept 2026-12-01: a lavapipe debug build took 283 to 343 ms once pictures and models were loaded on demand.
 # Kept again 2026-12-14 for 0.41.0: 2,750 to 2,810 ms on lavapipe (1,790 ms with a card) with this version's
 # figures and first-frame work, nine times the earlier number; why is on ROADMAP.md's 0.42.0 list.
@@ -95,14 +99,14 @@ fi
 # (The script waits for the maps themselves, `waitmap`: fixed waits were too short on CI's software renderer
 # whenever its machine was slow: 6 s after the load and 8 s after the step at 2 to 3 frames a second, 2026-12-18.)
 mkdir -p "$WORK/proj/saves"
-sed -e 's/current_map: "house"/current_map: "village"/' -e 's/player_pos: ([^)]*)/player_pos: (2524.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
+sed -e 's/^        map: "house"/        map: "village"/' -e 's/^        pos: ([^)]*)/        pos: (2524.0, 1008.0)/' "$FIXTURES/saves/save-current.ron" > "$WORK/proj/saves/quick.ron"
 touch -d "2000-01-01" "$WORK/proj/saves/quick.ron"
 rm -f "$WORK/proj/saves/autosave.ron"
 line=$(game "wait 1; press f9; waitmap village 90; wait 1; status; keydown right; waitmap forest 90; keyup right; wait 2; status; press f5; wait 1; quit" --no-title --map house --spawn start)
 expect "a save game loads" "$(status 1)" "map=village" "fixture_flag" '"potion": 2'
 expect "a map change with its autosave" "$(status 2)" "map=forest" "autosave=saved"
-if grep -q 'current_map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
-if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-current.ron" ] && grep -q "version: 3" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
+if grep -q '^        map: "forest"' "$WORK/proj/saves/autosave.ron" 2>/dev/null; then echo "PASS autosave file"; else echo "FAIL autosave file: saves/autosave.ron missing or not on the forest"; failed=$((failed + 1)); fi
+if [ "$WORK/proj/saves/quick.ron" -nt "$FIXTURES/saves/save-current.ron" ] && grep -q "version: 4" "$WORK/proj/saves/quick.ron"; then echo "PASS quick save written"; else echo "FAIL quick save written: saves/quick.ron was not written again"; failed=$((failed + 1)); fi
 
 # A turn-based fight: the giant rat asleep north of Whisperwood's path (10,15) notices the hero beside it and one starts; the AI plays the
 # enemy's turn (without pauses) until it is the player's turn again, and the player's attack is a roll.

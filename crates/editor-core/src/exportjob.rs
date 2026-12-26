@@ -10,8 +10,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
+use rustpg_content::release::{self, Platform};
 use rustpg_engine::project::Project;
-use rustpg_engine::release::{self, Platform};
 
 use crate::export::{game_binary, missing_runner, ExportOpts};
 use crate::package;
@@ -62,9 +62,10 @@ impl Workspace {
     /// Refused (with the reason) when something unsaved couldn't be saved, nothing is ticked or
     /// a runner is missing.
     pub fn export_job(&mut self, name: &str, out: &str, opts: &ExportOpts) -> Result<ExportJob, String> {
-        self.save_all();
-        if self.is_dirty() {
-            return Err("Unsaved changes could not be saved; nothing was exported.".into());
+        let saved = self.save_all();
+        if saved.is_err() || self.is_dirty() {
+            let why = saved.err().map_or(String::new(), |e| format!(" {e}"));
+            return Err(format!("Unsaved changes could not be saved; nothing was exported.{why}"));
         }
         let platforms = opts.platforms();
         if platforms.is_empty() {
@@ -105,10 +106,12 @@ impl Workspace {
 
 impl ExportJob {
     /// Writes the game, step by step, saying each step through `progress`; stops before the next
-    /// step once `cancel` is set. Returns what was written, a line each.
+    /// step once `cancel` is set. Returns what was written, a line each. A package that couldn't be
+    /// made keeps none of the other steps from being written, but the export is a failed one: the
+    /// error names it first, then what was written ([`WRITTEN_BEFORE`]).
     pub fn run(self, progress: &dyn Fn(Progress), cancel: &AtomicBool) -> Result<String, String> {
         let total = self.steps.len();
-        let slug = release::slug(&self.name);
+        let slug = rustpg_engine::paths::slug(&self.name);
         // Nothing is written where something else of that name stands (not an earlier export).
         for step in &self.steps {
             if let Some(target) = self.target(*step, &slug) {
@@ -119,6 +122,8 @@ impl ExportJob {
         }
         let mut staged: Option<Staging> = None;
         let mut lines = Vec::new();
+        // (The packages asked for that couldn't be made, and why.)
+        let mut unmade: Vec<String> = Vec::new();
         let mut linux_folder = None;
         let mut warnings = Vec::new();
         let mut debug = false;
@@ -159,18 +164,18 @@ impl ExportJob {
                 }
                 Step::AppImage | Step::Flatpak => {
                     let (Some(folder), Some(icon)) = (&linux_folder, icon) else {
-                        lines.push(format!("No {}: {}", step.label(), self.icon.as_ref().err().map_or("the Linux export is missing", String::as_str)));
+                        unmade.push(format!("{} failed: {}", step.label(), self.icon.as_ref().err().map_or("the Linux export is missing", String::as_str)));
                         continue;
                     };
                     if *step == Step::AppImage {
                         match package::appimage(folder, &slug, self.name.trim(), icon, out_dir).map_err(|e| format!("{e:#}")).and_then(|p| staging.place(&p, &self.out)) {
                             Ok(p) => lines.push(format!("AppImage: {} ({:.1} MB)", p.display(), size(&p))),
-                            Err(e) => lines.push(format!("AppImage failed: {e}")),
+                            Err(e) => unmade.push(format!("AppImage failed: {e}")),
                         }
                     } else {
                         match package::flatpak(folder, &slug, self.name.trim(), self.opts.app_id.trim(), &self.opts.runtime, icon, out_dir).map_err(|e| format!("{e:#}")).and_then(|p| staging.place(&p, &self.out)) {
                             Ok(p) => lines.push(format!("Flatpak: {} ({:.1} MB; install with: flatpak install --user {})", p.display(), size(&p), p.display())),
-                            Err(e) => lines.push(format!("Flatpak failed: {e}")),
+                            Err(e) => unmade.push(format!("Flatpak failed: {e}")),
                         }
                     }
                 }
@@ -182,6 +187,9 @@ impl ExportJob {
         }
         for w in warnings {
             lines.push(format!("Warning: {w}"));
+        }
+        if !unmade.is_empty() {
+            return Err(failed(&lines, &unmade.join("\n")));
         }
         Ok(lines.join("\n"))
     }
@@ -267,7 +275,7 @@ impl Drop for Staging {
     }
 }
 
-/// The failure, then what was written before the step failed (a line each, after a line
+/// The failure, then what was written all the same (a line each, after a line
 /// [`WRITTEN_BEFORE`]: the page shows those as done).
 fn failed(lines: &[String], e: &str) -> String {
     if lines.is_empty() {
@@ -277,8 +285,9 @@ fn failed(lines: &[String], e: &str) -> String {
     }
 }
 
-/// The line of a failed export's result after which come what was written before it failed.
-pub const WRITTEN_BEFORE: &str = "Written before it:";
+/// The line of a failed export's result after which comes what was written: before the step that
+/// ended it, or beside a package that couldn't be made.
+pub const WRITTEN_BEFORE: &str = "What was written:";
 
 /// An export running on its thread.
 pub struct Running {
@@ -391,6 +400,21 @@ mod tests {
     }
 
     #[test]
+    fn an_export_whose_package_failed_is_a_failed_one_that_says_which() {
+        let dir = std::env::temp_dir().join(format!("rustpg-exportjob-package-{}", std::process::id()));
+        let (_ws, mut job) = job(&dir, &[Platform::Linux]);
+        // (No icon in a test: a package can't be made without one.)
+        job.steps.push(Step::AppImage);
+        let e = job.run(&|_| {}, &AtomicBool::new(false)).unwrap_err();
+        let lines: Vec<&str> = e.lines().collect();
+        assert_eq!(lines[0], "AppImage failed: none in a test");
+        assert_eq!(lines[1], WRITTEN_BEFORE);
+        assert!(lines.iter().any(|l| l.starts_with("Linux export: ")), "{e}");
+        assert!(dir.join("out/thread-test/thread-test").is_file(), "the folder is written all the same");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_step_is_written_beside_the_target_and_moved_in_whole() {
         let dir = std::env::temp_dir().join(format!("rustpg-exportjob-staging-{}", std::process::id()));
         let (_ws, first) = job(&dir, &[Platform::Linux]);
@@ -431,11 +455,11 @@ mod tests {
         ws.project.config.name = "Changed".into();
         ws.defs_dirty = true;
         ws.exporting = true;
-        ws.save_all();
+        assert!(ws.save_all().unwrap_err().contains("being exported"));
         assert!(ws.is_dirty() && ws.status.0.contains("being exported"), "{}", ws.status.0);
         assert_ne!(Project::load(&dir.join("game")).unwrap().config.name, "Changed");
         ws.exporting = false;
-        ws.save_all();
+        ws.save_all().unwrap();
         assert!(!ws.is_dirty());
         assert_eq!(Project::load(&dir.join("game")).unwrap().config.name, "Changed");
         let _ = std::fs::remove_dir_all(&dir);

@@ -7,7 +7,11 @@
 //! - **difficult** tiles cost double (`difficult_for`), for the caster's foes only with
 //!   `foes_only`;
 //! - **repeat**: the spell's save, damage and condition act again on a creature that starts its
-//!   turn inside or enters (once a turn), with `per_tile` on every tile it moves in it;
+//!   turn inside or enters (once a turn; pushed, pulled or thrown in too, unless `enters` says otherwise), with `per_tile` on every tile it moves in it; **turn end** (Flaming
+//!   Sphere; with `repeat` also on whoever enters: Moonbeam): on one that ends its turn there, and it **rolls** into a creature with
+//!   the caster's bonus action, or is moved whole (`steered`: Moonbeam, Gust of Wind), or drifts by itself (`moves`: Cloudkill);
+//! - an **opaque** wall that can be passed (Wall of Fire) hides who is behind it (`wall_between`), and a **damage limit** ends an area
+//!   that has dealt so much (Guardian of Faith);
 //! - **silence**: no spell with a verbal component is cast inside;
 //! - **walls** stop walking and sight (the tiles become solid while it stands);
 //! - a **ward** (Globe of Invulnerability) keeps spells up to its level cast from outside from having an effect
@@ -20,11 +24,12 @@
 
 use gfx::prelude::*;
 
-use super::turns::{Side, Who};
+use super::turns::Side;
+use super::who::Who;
 use super::Game;
 use crate::grid::feet_tile;
 use crate::path::TilePos;
-use crate::skills::{Lasting, SpellDef};
+use crate::skills::{Enters, Lasting, SpellDef};
 
 /// A lasting area on the map.
 pub(super) struct LiveArea {
@@ -51,8 +56,16 @@ pub(super) struct LiveArea {
     pub decor: Vec<usize>,
     /// The creature types the spell (in the mode it was cast in) is for: types and `not` (`SpellDef::only_for`).
     pub only: Option<(Vec<String>, bool)>,
-    /// Which way a moving wall goes (a tile step away from the caster).
+    /// Which way a moving area goes (a tile step away from the caster).
     pub dir: (i32, i32),
+    /// The damage it has dealt so far (`Lasting::damage_limit`).
+    pub dealt: i32,
+    /// A wall that attacks can break: its ten-foot sections, their tiles and hit points left (`Lasting::section_hp`).
+    pub sections: Vec<(Vec<TilePos>, i32)>,
+    /// What a destroyed section left: the spell's parts after `SpellPart::Breached` act here.
+    pub breached: bool,
+    /// The action of a creature it is instead of a spell's (`StatAction::whirl_ft`: a djinni's whirlwind).
+    pub action: Option<Box<crate::srd::StatAction>>,
 }
 
 impl Game {
@@ -65,13 +78,17 @@ impl Game {
             if !effect.wall {
                 return t;
             }
-            let f = match caster {
-                Who::Player => self.player.facing,
-                w => self.who_index(w).map_or(self.player.facing, |i| self.loaded.entities[i].body.facing),
-            };
+            let f = self.body(caster).unwrap_or(self.player()).facing;
             let (dx, dy) = f.dir();
             (t.0 + dx.round() as i32 * 2, t.1 + dy.round() as i32 * 2)
         });
+        // (Flaming Sphere: in an unoccupied space; aimed at a creature, the free one beside it nearest the caster.)
+        let at = if effect.rolls > 0 && !self.hop_free(at) {
+            let from = self.who_tile(caster);
+            self.circle_tiles(at, 1).into_iter().filter(|t| self.hop_free(*t)).min_by_key(|t| (t.0 - from.0).pow(2) + (t.1 - from.1).pow(2)).unwrap_or(at)
+        } else {
+            at
+        };
         let radius = (effect.feet / 5) as i32;
         let mut tiles = if effect.cage {
             // (Forcecage: the bars round the aimed tile; whoever stands where they come down is pushed out.)
@@ -83,7 +100,13 @@ impl Game {
             }
             ring.into_iter().filter(|t| self.who_at(*t).is_none() && !self.tile_solid(t.0, t.1)).collect()
         } else if effect.wall {
-            self.wall_tiles(caster, at, (effect.feet / 5).max(2) as i32)
+            let len = (effect.feet / 5).max(2) as i32;
+            if effect.passable && !effect.later {
+                // (Blades, fire, thorns: also where somebody stands.)
+                self.wall_line(caster, at, len).into_iter().filter(|t| !self.tile_solid(t.0, t.1)).collect()
+            } else {
+                self.wall_tiles(caster, at, len)
+            }
         } else if d.area.is_some() && !effect.follows {
             self.area_tiles(caster, d, at)
         } else {
@@ -99,11 +122,140 @@ impl Game {
             self.end_area(k);
         }
         let decor = self.place_area_object(&effect.prop, &tiles);
+        // (An instantaneous spell's: until the end of the caster's next turn, Ice Storm's hail; `areas_turn_over`.)
+        let left = if d.duration_rounds == 0 { crate::srd::conditions::THROUGH_NEXT_TURN } else { seconds };
         let from = self.who_tile(caster);
         let dir = ((at.0 - from.0).signum(), (at.1 - from.1).signum());
         let dir = if dir == (0, 0) { (1, 0) } else { dir };
         let only = d.only_for().map(|(t, n)| (t.to_vec(), n));
-        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left: seconds, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir });
+        let sections = Self::wall_sections(&tiles, effect);
+        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir, dealt: 0, sections, breached: false, action: None });
+    }
+
+    /// `who`'s turn in a fight is over: its areas that lasted through that turn (less than a round left) are gone.
+    pub(super) fn areas_turn_over(&mut self, who: Who) {
+        while let Some(k) = self.areas.iter().position(|a| a.caster == who && a.left < crate::srd::conditions::ROUND - 1e-3) {
+            self.end_area(k);
+        }
+    }
+
+    /// `who` ends its turn (in a fight): the areas that act then (`Lasting::turn_end`: Flaming Sphere) on whom they reach.
+    pub(super) fn areas_turn_end(&mut self, who: Who) {
+        let space = self.who_space(who);
+        for k in 0..self.areas.len() {
+            // (One that acts on whoever enters it too: once a turn.)
+            if k < self.areas.len() && self.areas[k].effect.turn_end && !(self.areas[k].effect.repeat && self.areas[k].hit.contains(&who)) && self.areas[k].map == self.loaded.map.name && self.area_touches(k, who) && self.area_now(k).iter().any(|t| space.contains(t)) {
+                self.area_acts(k, who);
+            }
+        }
+    }
+
+    /// Where the rolling area of `source` goes when it is moved towards `to` (`Lasting::rolls`: Flaming Sphere): the tile it
+    /// stops on, before a wall or in the space of the first creature in its way, and that creature.
+    pub(super) fn roll_way(&self, source: &str, to: TilePos) -> Result<(TilePos, Option<Who>), &'static str> {
+        let a = self.areas.iter().find(|a| a.source == source && a.effect.rolls > 0 && a.map == self.loaded.map.name).ok_or("It is gone")?;
+        let from = a.center;
+        let d = (to.0 - from.0, to.1 - from.1);
+        let n = d.0.abs().max(d.1.abs());
+        if n == 0 {
+            return Err("It is there already");
+        }
+        if n > (a.effect.rolls / 5) as i32 {
+            return Err("Out of range");
+        }
+        let mut at = from;
+        for k in 1..=n {
+            let step = |v: i32| (v as f32 * k as f32 / n as f32).round() as i32;
+            let t = (from.0 + step(d.0), from.1 + step(d.1));
+            if let Some(w) = self.who_at(t) {
+                return Ok((t, Some(w)));
+            }
+            if !self.hop_free(t) {
+                break;
+            }
+            at = t;
+        }
+        if at == from { Err("Something is in its way") } else { Ok((at, None)) }
+    }
+
+    /// Whether the area of `source` can be moved to `to` by its caster now (`Lasting::steered`: Moonbeam, 60 feet a turn; a line
+    /// from the caster can be turned any way).
+    pub(super) fn can_steer(&self, source: &str, to: TilePos) -> Result<(), &'static str> {
+        let a = self.areas.iter().find(|a| a.source == source && a.effect.steered > 0 && a.map == self.loaded.map.name).ok_or("It is gone")?;
+        let turned = self.project.db.spell(&a.spell).is_some_and(|d| d.range == crate::skills::SpellRange::Caster);
+        if to == a.center {
+            return Err("It is there already");
+        }
+        if !turned && (to.0 - a.center.0).abs().max((to.1 - a.center.1).abs()) > (a.effect.steered / 5) as i32 {
+            return Err("Out of range");
+        }
+        Ok(())
+    }
+
+    /// Whether `who` stands in the area of `source`.
+    pub(super) fn in_area_of(&self, source: &str, who: Who) -> bool {
+        let space = self.who_space(who);
+        self.areas.iter().any(|a| a.source == source && a.map == self.loaded.map.name && space.iter().any(|t| a.tiles.contains(t)))
+    }
+
+    /// The area of `source`, spell `d`'s, is moved to tile `to` (turned that way): whom it comes over, for its parts to act on, when
+    /// it acts on whoever enters it.
+    pub(super) fn steer_area(&mut self, source: &str, d: &SpellDef, to: TilePos) -> Vec<Who> {
+        let Some(k) = self.areas.iter().position(|a| a.source == source && a.effect.steered > 0) else { return Vec::new() };
+        let caster = self.areas[k].caster;
+        let mut tiles = self.project.db.spell(&d.id).map_or(Vec::new(), |own| self.area_tiles(caster, &SpellDef { range: own.range, ..d.clone() }, to));
+        tiles.sort();
+        tiles.dedup();
+        self.area_goes(k, tiles, to)
+    }
+
+    /// Area `k` lies on `tiles` from now on, its middle on `to`: whom it came over and acts on (`Lasting::repeat`).
+    pub(super) fn area_goes(&mut self, k: usize, tiles: Vec<TilePos>, to: TilePos) -> Vec<Who> {
+        let old = std::mem::replace(&mut self.areas[k].tiles, tiles);
+        self.areas[k].center = to;
+        if !self.areas[k].effect.repeat {
+            return Vec::new();
+        }
+        let mut inside: Vec<Who> = match &self.fight {
+            Some(c) => c.order.iter().filter(|f| !f.out).map(|f| f.who).collect(),
+            None => Vec::new(),
+        };
+        inside.retain(|w| {
+            let space = self.who_space(*w);
+            self.area_touches(k, *w) && space.iter().any(|t| self.areas[k].tiles.contains(t)) && !space.iter().any(|t| old.contains(t))
+        });
+        self.areas[k].hit.retain(|w| !inside.contains(w));
+        self.areas[k].hit.extend(inside.iter().copied());
+        inside
+    }
+
+    /// Whether an area nobody sees through (`Lasting::opaque`: a Wall of Fire) stands between `viewer` and `target`.
+    pub(super) fn wall_between(&self, viewer: Who, target: Who) -> bool {
+        let here = &self.loaded.map.name;
+        if !self.areas.iter().any(|a| a.effect.opaque && a.map == *here) {
+            return false;
+        }
+        let ts = self.ts();
+        let (from, to) = (self.who_space(viewer), self.who_space(target));
+        let mid = |s: &[TilePos]| {
+            let n = s.len().max(1) as f32;
+            vec2(s.iter().map(|t| t.0 as f32 + 0.5).sum::<f32>() / n * ts, s.iter().map(|t| t.1 as f32 + 0.5).sum::<f32>() / n * ts)
+        };
+        let way: Vec<TilePos> = crate::grid::line_tiles(mid(&from), mid(&to), ts).filter(|t| !from.contains(t) && !to.contains(t)).collect();
+        self.areas.iter().any(|a| a.effect.opaque && a.map == *here && way.iter().any(|t| a.tiles.contains(t)))
+    }
+
+    /// The rolling area of `source` is moved to tile `to`.
+    pub(super) fn roll_area(&mut self, source: &str, to: TilePos) {
+        let Some(k) = self.areas.iter().position(|a| a.source == source && a.effect.rolls > 0) else { return };
+        let tiles = self.circle_tiles(to, self.areas[k].radius.max(1));
+        let a = &mut self.areas[k];
+        (a.center, a.tiles) = (to, tiles);
+    }
+
+    /// The rolling areas on this map (a ball of fire): the tile each is on and its picture (its spell's bolt).
+    pub(super) fn rolling_areas(&self) -> impl Iterator<Item = (TilePos, Option<crate::defs::TextureRef>)> + '_ {
+        self.areas.iter().filter(|a| a.effect.rolls > 0 && a.map == self.loaded.map.name).map(|a| (a.center, self.project.db.spell(&a.spell).and_then(|d| d.visual.projectile.clone())))
     }
 
     /// Makes `tiles` stop walking and sight (a wall), walking alone (a cage), or nothing (a passable wall, any
@@ -131,7 +283,7 @@ impl Game {
     }
 
     /// Puts the walls' tiles back as they were.
-    fn lower_walls(&mut self, walls: Vec<(usize, bool, bool, bool)>) {
+    pub(super) fn lower_walls(&mut self, walls: Vec<(usize, bool, bool, bool)>) {
         for (i, s, h, w) in walls {
             if let Some(x) = self.loaded.solid.get_mut(i) {
                 *x = s;
@@ -147,7 +299,7 @@ impl Game {
 
     /// The spell-made object's look (`Lasting::prop`): a decoration of the prop on each tile, added to the loaded
     /// map (never saved); their indices.
-    fn place_area_object(&mut self, prop: &str, tiles: &[TilePos]) -> Vec<usize> {
+    pub(super) fn place_area_object(&mut self, prop: &str, tiles: &[TilePos]) -> Vec<usize> {
         if prop.is_empty() || self.project.db.prop(prop).is_none() {
             return Vec::new();
         }
@@ -173,7 +325,7 @@ impl Game {
     }
 
     /// Takes a spell-made object's decorations off the loaded map again (the other objects' indices follow).
-    fn remove_area_object(&mut self, mut decor: Vec<usize>) {
+    pub(super) fn remove_area_object(&mut self, mut decor: Vec<usize>) {
         if decor.is_empty() {
             return;
         }
@@ -227,12 +379,26 @@ impl Game {
     /// way to their far side; the wall's parts act on those again.
     pub(super) fn areas_move(&mut self, caster: Who) {
         for k in 0..self.areas.len() {
-            let a = &self.areas[k];
+            let Some(a) = self.areas.get(k) else { break };
             if a.caster != caster || a.effect.moves == 0 || a.map != self.loaded.map.name {
                 continue;
             }
             let (n, dir) = ((a.effect.moves / 5).max(1) as i32, a.dir);
             let old = a.tiles.clone();
+            // (A cloud drifts over whoever is there: Cloudkill.)
+            if !a.effect.wall {
+                let on = |t: &TilePos| (t.0 + dir.0 * n, t.1 + dir.1 * n);
+                let (center, spell) = (on(&a.center), a.spell.clone());
+                let tiles = old.iter().map(on).filter(|t| self.loaded.map.in_bounds(t.0, t.1)).collect();
+                let name = self.project.db.spell(&spell).map_or(String::new(), |d| crate::lang::tr(&d.name));
+                self.fight_log(format!("{name}: {} {}", crate::lang::tr_ui("moves"), crate::lang::feet((n * 5) as f32)));
+                for w in self.area_goes(k, tiles, center) {
+                    if k < self.areas.len() && self.areas[k].spell == spell {
+                        self.area_acts(k, w);
+                    }
+                }
+                continue;
+            }
             let walls = std::mem::take(&mut self.areas[k].walls);
             self.lower_walls(walls);
             let decor = std::mem::take(&mut self.areas[k].decor);
@@ -283,7 +449,7 @@ impl Game {
     }
 
     /// Tiles within `r` of `c` (the grid's distance).
-    fn circle_tiles(&self, c: TilePos, r: i32) -> Vec<TilePos> {
+    pub(in crate::runtime) fn circle_tiles(&self, c: TilePos, r: i32) -> Vec<TilePos> {
         let mut out = Vec::new();
         for dy in -r..=r {
             for dx in -r..=r {
@@ -307,7 +473,7 @@ impl Game {
     fn wall_tiles(&self, caster: Who, at: TilePos, len: i32) -> Vec<TilePos> {
         self.wall_line(caster, at, len)
             .into_iter()
-            .filter(|t| self.who_at(*t).is_none() && feet_tile(self.player.pos, self.ts()) != *t && !self.tile_solid(t.0, t.1))
+            .filter(|t| self.who_at(*t).is_none() && feet_tile(self.player().pos, self.ts()) != *t && !self.tile_solid(t.0, t.1))
             .collect()
     }
 
@@ -330,6 +496,10 @@ impl Game {
     /// caster's own following area spares it).
     fn area_touches(&self, k: usize, who: Who) -> bool {
         let a = &self.areas[k];
+        // (The djinni is unaffected by its whirlwind.)
+        if who == a.caster && a.action.is_some() {
+            return false;
+        }
         if who == a.caster && (a.effect.follows || a.effect.foes_only) {
             return false;
         }
@@ -338,7 +508,7 @@ impl Game {
         }
         let side = |w: Who| match &self.fight {
             Some(c) => c.fighter(w).map(|f| f.side),
-            None => Some(if w == Who::Player || self.who_index(w).is_some_and(|i| self.loaded.entities[i].companion.is_some()) { Side::Party } else { Side::Enemy }),
+            None => Some(if self.in_party(w) { Side::Party } else { Side::Enemy }),
         };
         side(who) != side(a.caster)
     }
@@ -404,9 +574,28 @@ impl Game {
     /// The area's parts act again on `who` (a turn's start, entering, a step).
     fn area_acts(&mut self, k: usize, who: Who) {
         let (spell, slot, caster) = (self.areas[k].spell.clone(), self.areas[k].slot, self.areas[k].caster);
+        if let Some(a) = self.areas[k].action.clone() {
+            self.areas[k].hit.push(who);
+            self.action_area_acts(caster, &a, who);
+            return;
+        }
         let Some(d) = self.project.db.spell(&spell).cloned() else { return };
+        let d = if self.areas[k].breached { d.breached() } else { d };
+        // ("Whenever a creature you can see enters": Conjure Animals' pack.)
+        if !self.may_be_taken(caster, &d, who) {
+            return;
+        }
         self.areas[k].hit.push(who);
         self.spell_on(caster, &d, slot, &[who], None, true);
+        // (Guardian of Faith: gone when it has dealt its 60 damage.)
+        let dealt = self.resolving.dealt;
+        let Some(a) = self.areas.get_mut(k).filter(|a| a.effect.damage_limit > 0 && a.spell == spell) else { return };
+        a.dealt += dealt;
+        if a.dealt >= a.effect.damage_limit as i32 {
+            self.end_area(k);
+            let line = format!("{} {}", crate::lang::tr(&d.name), crate::lang::tr_ui("ends"));
+            if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
+        }
     }
 
     /// `who` starts its turn (in a fight) or six seconds pass (outside one): the repeating areas it
@@ -414,32 +603,79 @@ impl Game {
     pub(super) fn areas_turn(&mut self, who: Who) {
         let t = self.who_tile(who);
         for k in self.areas_at(t) {
-            if k < self.areas.len() && self.areas[k].effect.repeat && self.area_touches(k, who) {
+            // (Moonbeam: at the end of its turn instead.)
+            // (Nor what is left of a wall, which acts on whoever moves through, nor a whirlwind, which acts on whoever enters.)
+            if k < self.areas.len() && self.areas[k].effect.repeat && !self.areas[k].effect.turn_end && !self.areas[k].breached && self.areas[k].action.is_none() && self.area_touches(k, who) {
                 self.areas[k].hit.retain(|w| *w != who);
                 self.area_acts(k, who);
             }
         }
     }
 
-    /// `who` stepped onto `t`: the repeating areas there act (once a turn; every tile with
-    /// `per_tile`).
-    pub(super) fn areas_step(&mut self, who: Who, t: TilePos) {
-        for k in self.areas_at(t) {
-            if k >= self.areas.len() {
-                continue;
+    /// `who` came from the spaces `way` starts with through the others to where it is now, in a fight: the repeating areas it came into
+    /// on the way act on it, once a turn (with `per_tile` at every tile of its own walk). `own`: it walked itself; else it was pushed,
+    /// pulled, thrown, dragged or teleported, which counts for those that act on whoever enters them ([`crate::skills::Enters`]).
+    pub(super) fn areas_on_way(&mut self, who: Who, way: &[Vec<TilePos>], own: bool) {
+        if self.fight.is_none() || self.areas.is_empty() {
+            return;
+        }
+        // (In the middle of another spell or attack, a push: what holds for that one doesn't hold here.)
+        let held = std::mem::take(&mut self.resolving);
+        for step in way.windows(2) {
+            self.emanations_come_over(who, &step[0], &step[1]);
+            for k in 0..self.areas.len() {
+                let gone = self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.out);
+                let Some(a) = self.areas.get(k).filter(|_| !gone) else { break };
+                let takes = match a.effect.enters {
+                    Enters::AnyWay => true,
+                    Enters::OwnMove => own,
+                    Enters::Never => false,
+                };
+                if !takes || !a.effect.repeat || a.map != self.loaded.map.name || !self.area_touches(k, who) {
+                    continue;
+                }
+                let (each, hit) = (a.effect.per_tile && own, !a.effect.per_tile && a.hit.contains(&who));
+                let tiles = self.area_now(k);
+                let inside = |space: &[TilePos]| space.iter().any(|p| tiles.contains(p));
+                if !hit && inside(&step[1]) && (each || !inside(&step[0])) {
+                    self.area_acts(k, who);
+                }
             }
-            let a = &self.areas[k];
-            if !a.effect.repeat || !self.area_touches(k, who) || (!a.effect.per_tile && a.hit.contains(&who)) {
-                continue;
+        }
+        self.resolving = held;
+        self.whirl_lets_go();
+    }
+
+    /// `who` steps from the space `from` onto the space `to`: the areas that go with it (Spirit Guardians) act on whom they come
+    /// over by it, once a turn, as they do on whoever comes into them (SRD 5.2.1: "whenever the Emanation enters a creature's space").
+    fn emanations_come_over(&mut self, who: Who, from: &[TilePos], to: &[TilePos]) {
+        if !self.areas.iter().any(|a| a.effect.follows && a.caster == who) {
+            return;
+        }
+        // (Its feet in each space: where they are in the one it stands in now.)
+        let (here, feet) = (self.who_space(who), self.who_tile(who));
+        let (Some(h), Some(a), Some(b)) = (here.first(), from.first(), to.first()) else { return };
+        let at = |s: &TilePos| (feet.0 - h.0 + s.0, feet.1 - h.1 + s.1);
+        let (was, is) = (at(a), at(b));
+        for k in 0..self.areas.len() {
+            let Some(x) = self.areas.get(k).filter(|x| x.effect.follows && x.effect.repeat && x.caster == who && x.effect.enters == Enters::AnyWay && x.map == self.loaded.map.name) else { continue };
+            let r = x.radius.max(1);
+            let (old, new) = (self.circle_tiles(was, r), self.circle_tiles(is, r));
+            let all: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).collect());
+            for w in all {
+                let space = self.who_space(w);
+                let come = space.iter().any(|t| new.contains(t)) && !space.iter().any(|t| old.contains(t));
+                if come && self.areas.get(k).is_some_and(|x| !x.hit.contains(&w)) && self.area_touches(k, w) {
+                    self.area_acts(k, w);
+                }
             }
-            self.area_acts(k, who);
         }
     }
 
-    /// The `hit` lists start over with `who`'s turn.
-    pub(super) fn areas_new_turn(&mut self, who: Who) {
+    /// A turn starts: whom each area acted on starts over ("for the first time on a turn").
+    pub(super) fn areas_new_turn(&mut self) {
         for a in &mut self.areas {
-            a.hit.retain(|w| *w != who);
+            a.hit.clear();
         }
     }
 
@@ -467,7 +703,7 @@ impl Game {
             a.tick -= dt;
             if a.tick <= 0.0 {
                 a.tick += crate::srd::conditions::ROUND;
-                if a.effect.repeat {
+                if a.effect.repeat || a.effect.turn_end {
                     due.push(k);
                 }
                 // (A moving wall moves every six seconds while exploring, as on its caster's turns in a fight.)
@@ -480,8 +716,8 @@ impl Game {
             self.areas_move(w);
         }
         for k in due {
-            let mut inside: Vec<Who> = vec![Who::Player];
-            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && e.hp > 0).map(|e| Who::Npc(e.uid)));
+            let mut inside: Vec<Who> = vec![Who::HERO];
+            inside.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.max_hp > 0 && self.hp_of(e) > 0).map(|e| e.who()));
             let tiles = self.area_now(k);
             for w in inside {
                 if k < self.areas.len() && tiles.contains(&self.who_tile(w)) && self.area_touches(k, w) {
@@ -510,6 +746,14 @@ impl Game {
         }
     }
 
+    /// The map is left: its lasting areas end, what they made of its tiles and decorations is as before.
+    pub(super) fn end_areas_here(&mut self) {
+        while let Some(k) = self.areas.iter().position(|a| a.map == self.loaded.map.name) {
+            self.end_area(k);
+        }
+        self.areas.clear();
+    }
+
     /// Draws the areas on the map (world space): fog grey, darkness black, walls stone, the
     /// others a tint by what they do.
     pub(super) fn draw_areas(&self) {
@@ -530,7 +774,7 @@ impl Game {
             }
             let col = if e.dark {
                 Color::new(0.0, 0.0, 0.02, 0.85)
-            } else if e.wall {
+            } else if e.wall && !e.passable {
                 Color::new(0.45, 0.43, 0.4, 0.95)
             } else if e.obscures {
                 Color::new(0.78, 0.8, 0.82, 0.6)

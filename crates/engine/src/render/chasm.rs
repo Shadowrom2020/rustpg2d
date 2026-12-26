@@ -5,7 +5,7 @@
 //! deep for the floor (dark, lava or water: [`crate::ground::ChasmFloor`]), and rock walls go
 //! down along the painted edge: a mesh made here, by marching squares over the material's cells
 //! (the same half line the cut follows), roughened by noise that is nothing at the rim, with
-//! smooth normals, faded darker with depth by the shader (`chasm_wall` in `scene3d.rs`). Where a
+//! smooth normals, faded darker with depth by the shader (`chasm_wall` in `scene3d/`). Where a
 //! chasm meets the map's edge a flat rock face closes it there (the skirt), only along that stretch.
 //!
 //! The walls are made per chunk of the ground ([`build_chunk`]) and kept by the edits of the
@@ -27,7 +27,7 @@ const ROW: f32 = 14.0;
 /// How far the rock stands out of a wall's line or back from it at most (world pixels).
 const ROUGH: f32 = 30.0;
 /// How far a wall's rock stands back into the ground from its rim's line at most (world pixels):
-/// a chasm's floor is drawn two cells past its own cells (`chasm_floor_here` in `scene3d.rs`), and
+/// a chasm's floor is drawn two cells past its own cells (`chasm_floor_here` in `scene3d/`), and
 /// a point of the rim's line is half a cell from one of them, so the floor is always under it.
 const RECESS: f32 = CELL as f32;
 /// World pixels one repeat of a wall's picture covers (along the wall and down: `chasm_wall`).
@@ -376,7 +376,7 @@ pub fn build_chunk(g: &Ground, specs: &Specs, cx: u32, cy: u32) -> Built {
         }
         out.parts.extend(mesh.part(v));
         // The floor: the box of its own cells here and two cells round them (it reaches under the
-        // walls: [`RECESS`], `chasm_floor_here` in `scene3d.rs`).
+        // walls: [`RECESS`], `chasm_floor_here` in `scene3d/`).
         let (mut lo, mut hi2) = ((i32::MAX, i32::MAX), (i32::MIN, i32::MIN));
         for y in ys.clone() {
             for x in xs.clone() {
@@ -520,7 +520,7 @@ pub struct Drawn {
     /// The deepest chasm's depth: the shadow map reaches down to it.
     pub deepest: f32,
     /// The map's size (world pixels): nothing below the ground is drawn where it would only be
-    /// seen past the map's edge (`chasm_past_edge` in `scene3d.rs`).
+    /// seen past the map's edge (`chasm_past_edge` in `scene3d/`).
     pub size: Vec2,
     pub vertices: usize,
 }
@@ -651,7 +651,7 @@ fn picture(cache: &mut HashMap<String, Option<Texture2D>>, file: &str, assets: &
         match super::decode_file(path) {
             Ok(img) => Some(picture_texture(&img)),
             Err(e) => {
-                eprintln!("[assets] {e}");
+                crate::say!(Assets, "{e}");
                 None
             }
         }

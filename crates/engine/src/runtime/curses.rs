@@ -5,7 +5,7 @@
 //! attunement. What a curse does beyond that is content (events, scripts: `curse()`,
 //! `remove_curse()`, `has_curse()`).
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::srd::conditions::{self, Buff};
 
@@ -17,26 +17,24 @@ impl Game {
     pub(super) fn curse(&mut self, who: Who, name: &str, seconds: f32) {
         let shown = self.curse_name(name);
         let Some(l) = self.who_conditions_mut(who) else { return };
-        conditions::apply_buff(l, Buff::Curse { name: name.to_string() }, seconds, &format!("{SOURCE}{name}"));
-        if who == Who::Player {
-            self.ui.toast(crate::lang::tr_ui("You are cursed: {}.").replacen("{}", &shown, 1));
+        conditions::apply_buff(l, Buff::Curse { name: name.to_string(), does: Default::default() }, seconds, &format!("{SOURCE}{name}"));
+        if self.sheet(who).is_some() {
+            // (The name last: `said_of` puts a member's into the first place.)
+            self.ui.toast(self.said_of(who, "You are cursed: {}.", "{} is cursed: {}.").replacen("{}", &shown, 1));
         }
     }
 
-    /// Ends every curse on `who` (and the hero's attunement to cursed items): how many ended.
+    /// Ends every curse on `who` (and its attunement to cursed items): how many ended.
     pub(super) fn lift_curses(&mut self, who: Who) -> usize {
         let Some(l) = self.who_conditions_mut(who) else { return 0 };
         let before = l.len();
         l.retain(|a| !matches!(a.buff, Some(Buff::Curse { .. })));
         let n = before - l.len();
-        if who == Who::Player {
-            let cursed: Vec<String> = self.world.attuned.iter().filter(|a| self.item_is_cursed(a)).cloned().collect();
-            for item in &cursed {
-                self.end_attunement(item);
-            }
-            if n > 0 {
-                self.ui.toast(crate::lang::tr_ui("The curse is lifted.").into_owned());
-            }
+        for item in self.attuned_of(who).iter().filter(|a| self.item_is_cursed(a)).cloned().collect::<Vec<_>>() {
+            self.end_attunement(who, &item);
+        }
+        if n > 0 && self.sheet(who).is_some() {
+            self.ui.toast(self.said_of(who, "The curse is lifted.", "The curse on {} is lifted."));
         }
         n
     }
@@ -45,15 +43,10 @@ impl Game {
     pub(super) fn curses_of(&self, who: Who) -> Vec<String> {
         conditions::buffs(self.who_conditions(who))
             .filter_map(|b| match b {
-                Buff::Curse { name } => Some(name.clone()),
+                Buff::Curse { name, .. } => Some(name.clone()),
                 _ => None,
             })
             .collect()
-    }
-
-    /// Whether the hero has curse `name` ("" = any curse).
-    pub(super) fn has_curse(&self, name: &str) -> bool {
-        self.curses_of(Who::Player).iter().any(|c| name.is_empty() || c == name)
     }
 
     /// Whether item `item` bears a curse.
@@ -61,9 +54,9 @@ impl Game {
         self.project.db.item(item).and_then(|d| d.magic.as_ref()).is_some_and(|m| m.cursed)
     }
 
-    /// The hero is attuned to cursed item `item` and its curse holds them to it.
-    pub(super) fn cursed_item_holds(&self, item: &str) -> bool {
-        self.item_is_cursed(item) && self.has_curse(item)
+    /// `who` is attuned to cursed item `item` and its curse holds them to it.
+    pub(super) fn cursed_item_holds(&self, who: Who, item: &str) -> bool {
+        self.item_is_cursed(item) && self.curses_of(who).iter().any(|c| c == item)
     }
 
     /// A curse's name as shown: a cursed item's name, else the name itself (translated).
@@ -77,9 +70,9 @@ impl Game {
     /// `curse(target, name, seconds)`, `remove_curse(target)`: `target` is "player", "self" (the
     /// trigger's owner) or a character's name on this map.
     pub(super) fn curse_named(&mut self, target: &str, owner: Option<u32>, name: Option<(&str, f32)>) {
-        let who = if target == "player" { Some(Who::Player) } else { self.entity_index(target, owner).map(|i| Who::Npc(self.loaded.entities[i].uid)) };
+        let who = self.who_named(target, owner);
         let Some(who) = who else {
-            eprintln!("[events] curse: no character '{target}' on this map");
+            crate::say!(Events, "curse: no character '{target}' on this map");
             return;
         };
         match name {
@@ -92,7 +85,7 @@ impl Game {
 
     /// `curses=` for status: the hero's curses by name, `-` for none.
     pub(super) fn curses_status(&self) -> String {
-        let c = self.curses_of(Who::Player);
+        let c = self.curses_of(Who::HERO);
         if c.is_empty() {
             "-".into()
         } else {

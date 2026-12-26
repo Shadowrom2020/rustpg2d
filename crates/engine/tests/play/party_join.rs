@@ -32,7 +32,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/joinroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"joinroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"joinroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -43,19 +43,19 @@ fn room(tmp: &Scratch) -> Game {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "joinroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
-    game.world.xp = 900;
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
+    game.world.hero.xp = 900;
     game
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(0)
+    game.world.story.vars.get(name).copied().unwrap_or(0)
 }
 
 fn kit(game: &Game) -> Option<&rustpg_engine::state::Companion> {
-    game.world.companions.iter().find(|c| c.name == "kit")
+    game.world.party.members.iter().find(|c| c.name == "kit")
 }
 
 #[test]
@@ -67,33 +67,33 @@ fn joining_and_leaving_fire_once_each_and_give_xp_levels_the_member() {
     let mut game = room(&tmp);
     // Joined by a script: once.
     game.console_command(r#"follow("kit")"#);
-    assert!(until(&mut game, 30, |g| var(g, "joined") == 1), "Joined the party fired: {:?}", game.world.vars);
+    assert!(until(&mut game, 30, |g| var(g, "joined") == 1), "Joined the party fired: {:?}", game.world.story.vars);
     frames(&mut game, 10);
     assert_eq!((var(&game, "joined"), var(&game, "left")), (1, 0), "once, and no leave");
     // Its level and experience count from the join, at the hero's level (0.44: a level 1 member joining the level 3
     // hero is given exactly the least experience of level 3): xp("kit") reads them.
     let k = kit(&game).expect("Kit is a party member");
-    assert_eq!((k.level, k.xp), (3, 900), "a level 1 member joins at the hero's level 3");
+    assert_eq!((k.sheet.level, k.sheet.xp), (3, 900), "a level 1 member joins at the hero's level 3");
     game.console_command(r#"set_var("kit_xp", xp("kit")); set_var("nobody_xp", xp("nobody")); set_var("l3", xp_for_level(3))"#);
     frames(&mut game, 2);
     assert_eq!((var(&game, "kit_xp"), var(&game, "nobody_xp"), var(&game, "l3")), (900, -1, 900));
     // Her choices wait in the level-up window (a fighter's level 3: the subclass).
-    let waiting: Vec<u32> = game.world.levelups.iter().filter(|p| p.who != "player").map(|p| p.level).collect();
+    let waiting: Vec<u32> = game.world.party.levelups.iter().filter(|p| p.who != "player").map(|p| p.level).collect();
     assert!(waiting.contains(&3), "Kit's level 3 waits: {waiting:?}");
     // give_xp(amount, target): Kit to level 4, the hero's experience as it was.
     game.console_command(r#"give_xp(xp_for_level(4) - xp("kit"), "kit")"#);
-    assert!(until(&mut game, 30, |g| kit(g).is_some_and(|k| k.level == 4)), "Kit at level 4: {:?}", kit(&game).map(|k| (k.level, k.xp)));
-    assert_eq!(kit(&game).unwrap().xp, 2700);
-    assert_eq!((game.world.xp, game.world.level), (900, 3), "the hero's experience is untouched");
+    assert!(until(&mut game, 30, |g| kit(g).is_some_and(|k| k.sheet.level == 4)), "Kit at level 4: {:?}", kit(&game).map(|k| (k.sheet.level, k.sheet.xp)));
+    assert_eq!(kit(&game).unwrap().sheet.xp, 2700);
+    assert_eq!((game.world.hero.xp, game.world.hero.level), (900, 3), "the hero's experience is untouched");
     // (Her choices made with the first options, as the window's Done: the window open would hold the events back.)
-    while !game.world.levelups.is_empty() {
-        let who = game.world.levelups[0].who.clone();
+    while !game.world.party.levelups.is_empty() {
+        let who = game.world.party.levelups[0].who.clone();
         assert!(game.levelup_command("").starts_with(&who));
     }
     // Someone who is no party member gets nothing.
     game.console_command(r#"give_xp(500, "nobody")"#);
     frames(&mut game, 5);
-    assert_eq!((game.world.xp, kit(&game).unwrap().xp), (900, 2700));
+    assert_eq!((game.world.hero.xp, kit(&game).unwrap().sheet.xp), (900, 2700));
     // Saved and loaded with the party together: nothing fires.
     game.save_game("joined").expect("saved");
     game.load_game("joined").expect("loaded");
@@ -102,15 +102,15 @@ fn joining_and_leaving_fire_once_each_and_give_xp_levels_the_member() {
     assert_eq!((var(&game, "joined"), var(&game, "left")), (1, 0), "a loaded game fires neither");
     // Left by a script: once.
     game.console_command(r#"stop_following("kit")"#);
-    assert!(until(&mut game, 30, |g| var(g, "left") == 1), "Left the party fired: {:?} companions={}", game.world.vars, field(&game, "companions"));
+    assert!(until(&mut game, 30, |g| var(g, "left") == 1), "Left the party fired: {:?} companions={}", game.world.story.vars, field(&game, "companions"));
     frames(&mut game, 10);
     assert_eq!((var(&game, "joined"), var(&game, "left")), (1, 1));
     assert!(kit(&game).is_none());
     // Again (`follow()` is the *Companion* action): once each.
     game.console_command(r#"follow("kit")"#);
-    assert!(until(&mut game, 30, |g| var(g, "joined") == 2), "joined again: {:?}", game.world.vars);
+    assert!(until(&mut game, 30, |g| var(g, "joined") == 2), "joined again: {:?}", game.world.story.vars);
     game.console_command(r#"stop_following("kit")"#);
-    assert!(until(&mut game, 30, |g| var(g, "left") == 2), "left again: {:?}", game.world.vars);
+    assert!(until(&mut game, 30, |g| var(g, "left") == 2), "left again: {:?}", game.world.story.vars);
     frames(&mut game, 10);
     assert_eq!((var(&game, "joined"), var(&game, "left")), (2, 2));
 }

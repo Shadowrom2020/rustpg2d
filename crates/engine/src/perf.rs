@@ -6,7 +6,7 @@
 //!   materials, models, item models, buildings, fonts, sounds, scripts, the map, entering it),
 //!   `[perf] load model id=ID ms=N` the ten slowest models, `[perf] load first_frame ms=N` and
 //!   `[perf] load poses_settled ms=N` (since the program started);
-//! - `[perf] mem at=WHEN rss_mb=N peak_mb=N swap_mb=N` (Linux; `n/a` elsewhere), `[perf] held at=WHEN
+//! - `[perf] mem at=WHEN rss_mb=N peak_mb=N swap_mb=N heap_mb=N` (Linux; `n/a` elsewhere), `[perf] held at=WHEN
 //!   …` (what the loaded pictures and models hold, in memory and on the card), `[perf] held_more
 //!   at=WHEN …` (the rest that can be sized: the map, the ground and water, the map screen's
 //!   pictures, fonts, sounds, every texture on the card; each kind sized in its own system's file)
@@ -57,7 +57,7 @@ pub fn say(line: &str) {
     if !on() {
         return;
     }
-    eprintln!("[perf] {line}");
+    eprintln!("[perf] {line}"); // (Printed: an answer of RUSTPG_PERF, no message.)
 }
 
 /// `[perf] SCOPE step=NAME ms=MS[ EXTRA]`.
@@ -124,15 +124,17 @@ pub fn mb(bytes: usize) -> f64 {
     bytes as f64 / (1024.0 * 1024.0)
 }
 
-/// `[perf] mem at=AT rss_mb=N peak_mb=N swap_mb=N` (`n/a` where the system doesn't tell;
-/// `swap_mb`: what of the game's memory the system swapped out, held all the same).
+/// `[perf] mem at=AT rss_mb=N peak_mb=N swap_mb=N heap_mb=N` (`n/a` where the system doesn't tell;
+/// `swap_mb`: what of the game's memory the system swapped out, held all the same; `heap_mb`: what the
+/// allocator has handed out, [`crate::sys::heap_mb`]).
 pub fn memory(at: &str) {
     if !on() {
         return;
     }
+    let heap = crate::sys::heap_mb().map_or("n/a".into(), |mb| format!("{mb:.0}"));
     match crate::sys::resident_mb() {
-        Some((rss, peak, swap)) => say(&format!("mem at={at} rss_mb={rss:.0} peak_mb={peak:.0} swap_mb={swap:.0}")),
-        None => say(&format!("mem at={at} rss_mb=n/a peak_mb=n/a swap_mb=n/a")),
+        Some((rss, peak, swap)) => say(&format!("mem at={at} rss_mb={rss:.0} peak_mb={peak:.0} swap_mb={swap:.0} heap_mb={heap}")),
+        None => say(&format!("mem at={at} rss_mb=n/a peak_mb=n/a swap_mb=n/a heap_mb={heap}")),
     }
 }
 

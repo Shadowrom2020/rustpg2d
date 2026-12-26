@@ -63,7 +63,7 @@ fn the_inner_walls_of_other_rooms_stand_whole() {
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save_at = |name: &str, map: &str, x: f32, y: f32| {
         let (x, y) = (x * 32.0 + 16.0, y * 32.0 + 16.0);
-        let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"{map}\", player_pos: ({x:.1}, {y:.1}), player_facing: Up, hour: 12.0)");
+        let text = format!("(version: 4, place: (map: \"{map}\", pos: ({x:.1}, {y:.1}), facing: Up), clock: (hour: 12.0))");
         std::fs::write(root.join("saves").join(format!("{name}.ron")), text).unwrap();
     };
     rustpg_engine::map::io::save(&two_rooms(false), &root.join("maps").join("tworooms.map")).unwrap();

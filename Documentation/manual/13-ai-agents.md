@@ -22,7 +22,9 @@ The page also lists every call the agents made (tool, time, ok / error, the para
 keeps running when another project is opened in the window. Without a window (a server, a
 container): `rustpg-editor --headless PROJECT --mcp PORT`; without `PROJECT` (`rustpg-editor
 --headless --mcp PORT`) it starts with no project open and an agent makes one with
-`create_project`. Editor script words for tests: `agents
+`create_project`. A `PROJECT` that can't be opened (nothing there, or made by a version this one no
+longer reads) is said, the server doesn't start and the exit code is 1, as when the port is taken; an
+editor that ran until `--seconds N` was over ends with 0. Editor script words for tests: `agents
 start [PORT]`, `agents stop`, `agents autostart on|off`, `agents copy claude|cursor|desktop|ask`;
 `agents` prints `off` or the address and the number of calls.
 
@@ -56,6 +58,11 @@ bats and a chest".
 - **Writes** validate first (ids, files, trigger events allowed for the owner), then apply, save
   the project, refresh the editor's suggestions and return what changed plus the project check's
   warnings. Each write is one undo step; `undo` / `redo` then `save` are tools too.
+- **Unknown fields are named** (since 0.45): a field nobody reads in what `upsert_def`, `edit_world_map`,
+  `place_entity`, `update_entity`, `add_zone`, `update_zone`, `set_triggers`, `add_trigger`, `set_map_settings`
+  or `set_project_config` is given is left out, and the reply says so with the name that may be meant:
+  *Warning: unknown field `max_stak` (did you mean `max_stack`?): nothing reads it, so it was left out*. The rest is
+  written. `problems` lists the ones standing in the project's files.
 - **Replies are bounded**: grids at most 80x50 tiles per call (ask for regions), listings paged by
   200 rows (`offset`), text cut at 48 k characters, images at most 1280 px and 6 per play-test.
 - Writes are refused while the editor waits for the person to answer its *Unsaved changes*
@@ -149,7 +156,7 @@ bats and a chest".
 | `list_scripts` | Files in `scripts/` with their functions. |
 | `read_script {file, from_line, to_line}` | |
 | `write_script {file, text, force}` | Writes a whole `.rhai` file (refuses to overwrite a dirty file open in the editor unless `force`), then checks it. |
-| `check_script {file}` | Compile errors, unknown ids (items, maps, quests, …), duplicate functions. |
+| `check_script {file}` | Compile errors, unknown ids (items, maps, quests, …), calls of functions that are nowhere, duplicate functions. |
 | `problems {severity, area, models}` | The editor's *Problems* list: everything broken in the project (unknown ids in definitions, maps and scripts, missing files, broken portals, script errors, unreachable maps, characters without a body, untranslated texts), each with its place; `severity` `error` / `warning`, `area` `project`, `definitions`, `maps`, `scripts` or `translations`. The editor reads a 3D model when it is first shown, so a model that doesn't load is said once it was asked for; `models: true` reads every 3D model and item model once and adds which don't load (the command *Check every 3D model*, `check.models`). |
 | `scripting_api {filter}` | Every engine function with parameter kinds and description, plus the project's functions. The resource `rustpg://docs/scripting` is the full reference. |
 
@@ -164,7 +171,8 @@ bats and a chest".
 `play_test {script, map, spawn, pos, from_start, title, lang, timeout_secs}` saves everything and
 runs the game (`rustpg-game … --dev`) with an autoplay script: commands separated by `;` such as
 `wait 2`, `press e`, `hold right 1`, `click 6 3`, `type Name`, `status`, `shot NAME` — see the
-resource `rustpg://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. The reply has the game's output lines
+resource `rustpg://docs/autoplay` ([Testing your game](17-testing.md)). `quit` is appended. What it saves lands in the
+project's own saves folder outside the project file, which `project_info` names (loaded there again by the next one). The reply has the game's output lines
 (`[autoplay] …` status lines with the player's position, hp, quests, inventory, flags, …: kept
 whole, other lines are cut at 600 characters; the newest lines when there are many) and the
 screenshots as images. The game opens a real window on the person's screen for the run.

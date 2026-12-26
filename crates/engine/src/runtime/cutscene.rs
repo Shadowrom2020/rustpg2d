@@ -67,8 +67,8 @@ impl Game {
         match &mut self.cutscene.playing {
             Some(p) => p.depth += 1,
             None => {
-                self.cutscene.playing = Some(Playing { name: name.to_string(), depth: 1, ui_was_hidden: self.ui_hidden });
-                self.ui_hidden = true;
+                self.cutscene.playing = Some(Playing { name: name.to_string(), depth: 1, ui_was_hidden: self.hud.hidden });
+                self.hud.hidden = true;
                 // Windows and an aim in progress make way for the scene.
                 self.inv.close();
                 self.close_window();
@@ -81,7 +81,7 @@ impl Game {
         let Some(p) = &mut self.cutscene.playing else { return };
         p.depth = p.depth.saturating_sub(1);
         if p.depth == 0 {
-            self.ui_hidden = p.ui_was_hidden;
+            self.hud.hidden = p.ui_was_hidden;
             self.cutscene.playing = None;
             // A scene left dimmed brightens again.
             if self.cutscene.dim_target > 0.0 {
@@ -122,7 +122,7 @@ impl Game {
 
     /// Bars in / out; a cut-scene whose actions were dropped (e.g. by loading) ends.
     pub(super) fn update_cutscene(&mut self, dt: f32) {
-        if self.cutscene.playing.is_some() && !self.runner.busy() {
+        if self.cutscene.playing.is_some() && !self.events.runner.busy() {
             if let Some(p) = &mut self.cutscene.playing {
                 p.depth = 1;
             }
@@ -162,7 +162,7 @@ impl Game {
     /// Where a target ("player", "self", a name) stands.
     fn target_pos(&self, target: &str, ctx: &ActionCtx) -> Option<Vec2> {
         if target == "player" {
-            return Some(self.player.pos);
+            return Some(self.player().pos);
         }
         self.entity_index(target, ctx.owner).map(|i| self.loaded.entities[i].body.pos)
     }
@@ -171,7 +171,7 @@ impl Game {
     /// target.
     fn walk_target(&mut self, target: &str, ctx: &ActionCtx, dest: Vec2) -> bool {
         if target == "player" {
-            self.player.move_target = Some(dest);
+            self.player_mut().move_target = Some(dest);
             return true;
         }
         match self.entity_index(target, ctx.owner) {
@@ -180,7 +180,7 @@ impl Game {
                 true
             }
             None => {
-                eprintln!("[cutscene] no character '{target}' on this map");
+                crate::say!(Cutscene, "no character '{target}' on this map");
                 false
             }
         }
@@ -196,7 +196,7 @@ impl Game {
     /// axis); both face each other once all walking is done. True = wait for the arrival.
     pub(super) fn approach(&mut self, target: &str, to: &str, ctx: &ActionCtx) -> bool {
         let (Some(a), Some(b)) = (self.target_pos(target, ctx), self.target_pos(to, ctx)) else {
-            eprintln!("[cutscene] approach: '{target}' or '{to}' isn't on this map");
+            crate::say!(Cutscene, "approach: '{target}' or '{to}' isn't on this map");
             return false;
         };
         let d = a - b;
@@ -219,8 +219,8 @@ impl Game {
     pub(super) fn place(&mut self, target: &str, ctx: &ActionCtx, x: i32, y: i32) {
         let p = self.tile_spot((x, y));
         if target == "player" {
-            self.player.pos = p;
-            self.player.move_target = None;
+            self.player_mut().pos = p;
+            self.player_mut().move_target = None;
             return;
         }
         // A placed name first, then a character of that definition (one placed without a name, as the spawners' are).
@@ -233,7 +233,7 @@ impl Game {
                 self.occupy(i);
                 self.persist(i);
             }
-            None => eprintln!("[cutscene] place: no character named '{target}' or of that definition on this map"),
+            None => crate::say!(Cutscene, "place: no character named '{target}' or of that definition on this map"),
         }
     }
 
@@ -241,7 +241,7 @@ impl Game {
     pub(super) fn apply_face_after(&mut self) {
         for (target, uid, facing) in std::mem::take(&mut self.cutscene.face_after) {
             if target == "player" {
-                self.player.facing = facing;
+                self.player_mut().facing = facing;
             } else if let Some(e) = self.loaded.entities.iter_mut().find(|e| Some(e.uid) == uid) {
                 e.body.facing = facing;
             }

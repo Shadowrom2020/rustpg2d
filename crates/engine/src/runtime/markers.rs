@@ -44,7 +44,7 @@ impl Game {
         let m = &self.loaded.map;
         let ts = self.ts();
         let mut out = Vec::new();
-        let mut quests: Vec<(&String, &crate::quest::QuestProgress)> = self.world.quests.iter().filter(|(_, p)| p.status == QuestStatus::Active).collect();
+        let mut quests: Vec<(&String, &crate::quest::QuestProgress)> = self.world.story.quests.iter().filter(|(_, p)| p.status == QuestStatus::Active).collect();
         quests.sort_by_key(|q| std::cmp::Reverse(q.1.order));
         for (id, p) in quests {
             let Some(def) = self.project.db.quests.iter().find(|q| q.id == *id) else { continue };
@@ -53,10 +53,10 @@ impl Game {
             // don't hold yet (the loaf isn't baked), at what to fetch or make first instead.
             let mut target = def.target_of(p.stage);
             if let Some(who) = def.talk_to(p.stage) {
-                if self.talk_ready.contains(id) {
+                if self.quest_watch.talk_ready.contains(id) {
                     if let Some(e) = self.loaded.entities.iter().find(|e| e.active && e.kind == EntityKind::Character && (e.name == who || e.def == who)) {
-                        let look = self.look(&e.appearance);
-                        let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance);
+                        let look = self.look(&e.person.appearance);
+                        let h = self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.person.appearance);
                         out.push(Marker { quest: id.clone(), title, pos: e.body.pos, lift: h + ts * 0.25, via: None });
                         continue;
                     }
@@ -71,22 +71,22 @@ impl Game {
                 let entity = self.loaded.entities.iter().find(|e| e.active && e.name == name).map(|e| {
                     // Over a character's head (its model's standing height), a prop's top.
                     let h = if e.kind == EntityKind::Character {
-                        let look = self.look(&e.appearance);
-                        self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.appearance)
+                        let look = self.look(&e.person.appearance);
+                        self.project.db.model(&look.model).map_or(ts * 1.4, |m| m.height) * self.look_size(&e.person.appearance)
                     } else {
                         ts
                     };
-                    e.body.pos - vec2(0.0, h + ts * 0.25)
+                    (e.body.pos, h + ts * 0.25)
                 });
-                let zone = || m.zones.iter().find(|z| z.name == name).map(|z| z.pixel_rect(ts).center());
-                if let Some(pos) = entity.or_else(zone) {
-                    out.push(Marker { quest: id.clone(), title, pos, lift: 0.0, via: None });
+                let zone = || m.zones.iter().find(|z| z.name == name).map(|z| (z.pixel_rect(ts).center(), 0.0));
+                if let Some((pos, lift)) = entity.or_else(zone) {
+                    out.push(Marker { quest: id.clone(), title, pos, lift, via: None });
                 }
             } else {
                 // Elsewhere: the nearest exit leading to its map, else to the first map on the
                 // way there (two maps away: the village's gate to the forest for the mine).
-                let me = self.player.pos;
-                let way = self.marker_hops.get(map).map_or(map, String::as_str);
+                let me = self.player().pos;
+                let way = self.quest_watch.hops.get(map).map_or(map, String::as_str);
                 let exits = m.zones.iter().filter_map(|z| match &z.kind {
                     ZoneKind::Portal { target_map, .. } | ZoneKind::Transition { target_map, .. } if target_map == way => Some(z.pixel_rect(ts).center()),
                     _ => None,
@@ -107,7 +107,7 @@ impl Game {
     /// drawn: switched on in the options, and not while the interface is hidden (H, `hide_ui()`,
     /// a cut-scene) -- they are part of it.
     pub(super) fn quest_marks_shown(&self) -> bool {
-        self.settings.quest_markers && !self.on_title() && !self.cutscene_active() && !self.ui_hidden
+        self.settings.quest_markers && !self.on_title() && !self.cutscene_active() && !self.hud.hidden
     }
 
     /// The markers in the world (screen space, over the world; `cam` = the world's camera):

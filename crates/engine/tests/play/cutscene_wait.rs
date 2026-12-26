@@ -1,4 +1,4 @@
-//! A cut-scene's walk waits for the walkers that really move (`blocked` in `runtime/mod.rs`): a
+//! A cut-scene's walk waits for the walkers that really move (`blocked` in `runtime/execute/mod.rs`): a
 //! character switched off (or indoors on its schedule) keeps the target it was given but never
 //! gets there, and must not hold the events after it; one that walks holds them until it arrives.
 
@@ -24,7 +24,7 @@ fn a_walk_waits_for_walkers_that_move_only() {
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = root.join("saves").join("quick.ron");
     // (The village at noon, the hero on tile (40,30): no intro.)
-    std::fs::write(&save, "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1296.0, 976.0), player_facing: Up, hour: 12.0)").unwrap();
+    std::fs::write(&save, "(version: 4, place: (map: \"village\", pos: (1296.0, 976.0), facing: Up), clock: (hour: 12.0))").unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     let villager = project.db.characters.iter_mut().find(|d| d.id == "villager").expect("the example has a villager");
     let walk = |x, y| Action::WalkTo { target: "self".into(), x, y };

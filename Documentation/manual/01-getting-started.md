@@ -52,6 +52,7 @@ library it says so once, and the Library tab shows its update before anything ch
 |---|---|---|---|
 | Editor settings, recent projects | `~/.config/rustpg` | `%APPDATA%\rustpg` | `~/Library/Application Support/rustpg` |
 | Asset library | `~/.local/share/rustpg/library` | `%LOCALAPPDATA%\rustpg\library` | `~/Library/Application Support/rustpg/library` |
+| The games saved while you play a project in the editor | `~/.local/share/rustpg/games/<project>/saves` | `%LOCALAPPDATA%\rustpg\games\<project>\saves` | `~/Library/Application Support/rustpg/games/<project>/saves` |
 | The installed starter asset library | `~/.local/share/rustpg/starter` | `%LOCALAPPDATA%\rustpg\starter` | `~/Library/Application Support/rustpg/starter` |
 | Your projects | wherever you create them | | |
 
@@ -64,7 +65,7 @@ one, it **copies** that folder's contents into the new one (settings, recent pro
 installed starter library, working copies) and says so once in its log (`[paths] …`). The old folder is
 left exactly as it was, so an older editor still finds its things. If the copy fails the program goes on
 with an empty new folder. (Project files named `.r2dproject` and packs named `.r2dpack` were written by
-versions before 0.41.0, which this one no longer reads.)
+versions before 0.41.0, which this one does not read.)
 
 ## The home screen
 
@@ -98,11 +99,19 @@ You can also start the editor with a project file (or folder) as its argument.
 
 A project is a single file, `<name>.rpgproject`: copy it, mail it or back it up like any document.
 While it is open, the editor works on an unpacked copy of it (in `~/.local/share/rustpg/work`,
-on Windows `%APPDATA%\rustpg\work`, on macOS `~/Library/Application Support/rustpg/work`) and
+on Windows `%LOCALAPPDATA%\rustpg\work`, on macOS `~/Library/Application Support/rustpg/work`) and
 writes the project file again whenever something was saved there: within two seconds of a save,
 and before the project closes or the editor quits. The file is replaced in one step, so a crash
 never leaves half a file, and work saved shortly before a crash is recovered the next time the
 project opens.
+
+The games you save while playing the project in the editor are not in the file: they lie in a folder of the project's own
+(since 0.45; [Play-testing](02-the-editor.md#play-testing) says where), so a project you hand on holds none of them. The project
+finds them again after its file was moved or renamed. A copy of the file opened while the first one is still
+there is a project of its own: it starts without saves, and the first one keeps its own (so too with a file
+*(changed 1)*, below). On another computer
+a project starts without saves. Saves an earlier 0.45 kept in the file are moved into that folder when it is opened, and
+the status bar says so.
 
 A project folder is turned into a project file when you open it: the editor writes
 `<folder>.rpgproject` beside it and opens that. The folder itself is left as it was; delete it once
@@ -160,7 +169,7 @@ structures in your own games.
 |---|---|
 | **Its name** | The game's name, shown in its window title. The project file's name follows it (e.g. `knight-tales.rpgproject`). |
 | **Kept in** | The project file to make, with its whole path: `~/rustpg/<its name>.rpgproject` at first, following the name until you type another place. *Browse…* picks the folder and the file's name. |
-| **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character, a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
+| **Start with the basics from the asset library** | Ground to paint with (grass, meadow, dirt, sand, water, cobblestone, flagstones, wooden floor), the *Forest* and *Rocks* scatter sets, a stone wall and a wooden fence, a hero who is the player's character (a level 1 fighter; his tab changes the class), a few items (a coin, an apple, a potion, a sword, a key) and props (a chest, a sign, a barrel, a well, a boulder), and grass on the first map. Unticked, the project starts empty. |
 | **Players make their own character** | Ticked, a new game starts in the character creator (name, look, race, class, abilities). Off at first: the game starts with the hero as you made it. |
 | **The hero** | *Chosen by the player* (in the creator; without it the hero is male), *Always male* or *Always female*. A female hero made with the basics has the heroine's figure and is called *Heroine*. |
 | **The first map** | Its size in tiles, across and down: 40 x 30 at first, 8 to 1024 each way. The hero starts in its middle. It lies outdoors: day and night come with the clock (its *Lighting* in the map's settings; a new map you make later is always bright until you choose). |
@@ -200,10 +209,11 @@ From here, read [The editor](02-the-editor.md) for the whole window, then whatev
 
 ## Older projects
 
-This editor and its game read what R(ust)PG 0.41.0 and later wrote. A project's `project.ron` says
-which version wrote it (`engine_version`, written whenever its settings are saved); save games, maps
-and packs carry the number of their format. A project, library, save game, map or pack of an earlier
-version is refused with one message: *This was made with a version of R(ust)PG before 0.41.0, which
-this version can no longer read.* There is no converter: such a project stays with the version that
-made it. (An asset library an older editor filled is the exception: it is read, and the Library tab
-offers it the starter library whole, see [The asset library](11-asset-library.md).)
+This editor and its game read what R(ust)PG 0.45.0 and later wrote. A project's `project.ron` carries
+the number of its format (`format`, written whenever its settings are saved; `engine_version` beside it
+says which version wrote it), and so do save games, maps and packs. A project, project file, save game,
+map or pack of an earlier version is refused with one message: *This was made with a version of R(ust)PG
+before 0.45.0, which this version can no longer read.* There is no converter: such a project stays with
+the version that made it, and the file is left as it is. (An asset library an older editor filled is the
+exception: it is read, and gets the starter library's update as before, see
+[The asset library](11-asset-library.md).)

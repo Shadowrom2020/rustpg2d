@@ -1,0 +1,26 @@
+# Fight kind 1: an encounter zone (the rat den of Whisperwood), played by hand: move, attack, cast, menu, log,
+# the AI for the rest; counts for the rat quest.
+@args --dev --no-title --map house --spawn entrance
+@from 05-gate
+@save 06-rats
+@timeout 200
+seed 2; wait 1; press f9; wait 4; status
+keydown down; wait 1; keyup down; click 8 34; wait 14; status; shot {shots}/to-den.png
+waitparty 30; status; shot {shots}/turn1.png
+turn specs; turn menu; turn log 5; status
+turn move 7 34; wait 2; turn attack giant-rat; wait 3; status; shot {shots}/after-attack.png
+turn end; waitparty 30; status; shot {shots}/turn2.png
+turn action magic; wait 1; turn menu; status; shot {shots}/magic-menu.png
+press escape; wait 1; turn action attack; wait 1; turn menu; status; shot {shots}/attack-menu.png
+press escape; wait 1; turn action class; wait 1; turn menu; status; shot {shots}/class-menu.png
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; waitpeace 90; wait 3; status; shot {shots}/won.png
+# A healing potion for the downed member, chosen from the Use list of the action bar.
+console give_item("potion", 2); wait 1; click 10 33; wait 4; use potion; wait 1; status; shot {shots}/heal-aim.png
+press e; wait 2; status; shot {shots}/healed.png
+# (Out of the den before saving: a save loaded inside it meets the rats anew, finding G5.)
+console teleport("forest", "west"); wait 3; status
+press f5; wait 1; quit
+@expect * combat=1:
+@expect * "pest_rats": 3
+@expect * combat=off
+@reject 9 milo:0/10:down

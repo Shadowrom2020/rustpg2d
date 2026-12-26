@@ -6,12 +6,11 @@
 
 use crate::classes::{BonusTo, ClassTraits, FeatureEffect};
 use crate::defs::{EquipSlot, ItemDef};
-use crate::inventory::ItemStack;
 use crate::skills::{SpellDef, SpellRange};
-use crate::srd::magic_items::{ItemSpell, MAX_ATTUNED};
+use crate::srd::magic_items::ItemSpell;
 use crate::srd::Ability;
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 
 /// The slots whose items work while equipped (not the tool, which is only held while used).
@@ -31,13 +30,6 @@ const WORKING: [EquipSlot; 13] = [
     EquipSlot::Ring2,
 ];
 
-/// Where a stack of a character's items is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum StackAt {
-    Equip(EquipSlot),
-    Bag(usize),
-}
-
 /// A spell an item casts, as the Cast window offers it.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::runtime) struct ItemCast {
@@ -53,28 +45,18 @@ impl Game {
 
     /// The magic items `who` is attuned to.
     pub(super) fn attuned_of(&self, who: Who) -> Vec<String> {
-        match who {
-            Who::Player => self.world.attuned.clone(),
-            Who::Npc(uid) => self.member_save_index(uid).map_or(Vec::new(), |k| self.world.companions[k].attuned.clone()),
-        }
+        self.sheet(who).map_or(Vec::new(), |s| s.attuned.clone())
     }
 
-    /// Whether the hero is attuned to `item`.
-    pub(super) fn is_attuned(&self, item: &str) -> bool {
-        self.world.attuned.iter().any(|a| a == item)
-    }
-
-    fn equipment_of(&self, who: Who) -> Option<&crate::state::Equipment> {
-        match who {
-            Who::Player => Some(&self.world.equipment),
-            Who::Npc(_) => self.who_index(who).map(|i| &self.loaded.entities[i].equipment),
-        }
+    /// Whether `who` is attuned to `item`.
+    pub(super) fn is_attuned(&self, who: Who, item: &str) -> bool {
+        self.sheet(who).is_some_and(|s| s.attuned.iter().any(|a| a == item))
     }
 
     /// The magic items working for `who`: equipped (a weapon in hand, armor, rings…), attuned
     /// when they need it.
     pub(super) fn magic_in_effect(&self, who: Who) -> Vec<&ItemDef> {
-        let Some(eq) = self.equipment_of(who) else { return Vec::new() };
+        let Some(eq) = self.gear(who) else { return Vec::new() };
         let attuned = self.attuned_of(who);
         WORKING
             .iter()
@@ -108,7 +90,7 @@ impl Game {
     /// The +N of an item (its `magic.bonus`; 0 = none or not attuned when it must be).
     pub(super) fn item_bonus(&self, who: Who, item: &str) -> i32 {
         let Some(d) = self.project.db.item(item) else { return 0 };
-        if d.needs_attunement() && !self.attuned_of(who).iter().any(|a| a == item) {
+        if d.needs_attunement() && !self.is_attuned(who, item) {
             return 0;
         }
         d.magic_bonus()
@@ -118,12 +100,12 @@ impl Game {
     /// potion's): `world.abilities` holds the raised scores while `ability_base` keeps the base.
     /// Once a frame.
     pub(super) fn refresh_item_abilities(&mut self) {
-        let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::Player).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
-        floors.extend(crate::srd::conditions::buffs(&self.world.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
-        let base = self.world.ability_base.unwrap_or(self.world.abilities);
+        let mut floors: Vec<(Ability, i32)> = self.item_effects(Who::HERO).into_iter().filter_map(|e| if let FeatureEffect::AbilityScore { ability, score } = e { Some((ability, score)) } else { None }).collect();
+        floors.extend(crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::AbilityScore { ability, score } = b { Some((*ability, *score)) } else { None }));
+        let base = self.world.person.ability_base.unwrap_or(self.world.person.abilities);
         if floors.is_empty() {
-            if let Some(b) = self.world.ability_base.take() {
-                self.world.abilities = b;
+            if let Some(b) = self.world.person.ability_base.take() {
+                self.world.person.abilities = b;
             }
             return;
         }
@@ -133,8 +115,8 @@ impl Game {
                 raised.set(a, s);
             }
         }
-        self.world.ability_base = Some(base);
-        self.world.abilities = raised;
+        self.world.person.ability_base = Some(base);
+        self.world.person.abilities = raised;
     }
 
     /// Once a frame: ability scores raised by items, dawn, and the training (save advantages,
@@ -144,178 +126,79 @@ impl Game {
         self.check_dawn();
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        for s in self.world.equipment.stacks() {
+        for s in self.world.hero.equipment.stacks() {
             s.item.hash(&mut h);
         }
-        self.world.attuned.hash(&mut h);
+        self.world.hero.attuned.hash(&mut h);
         let key = h.finish();
-        if key != self.magic_key {
-            self.magic_key = key;
+        if key != self.seen.magic {
+            self.seen.magic = key;
             self.refresh_training();
         }
     }
 
     // ------------------------------------------------------------------ attunement
 
-    /// Whether the hero may attune to item `d` (`attune_by`: classes, races, `spellcaster`).
-    fn may_attune(&self, d: &ItemDef) -> bool {
-        let Some(m) = &d.magic else { return false };
-        if m.attune_by.is_empty() {
-            return true;
-        }
-        let class = self.world.class.as_ref().map(|c| c.class.clone()).unwrap_or_default();
-        m.attune_by.iter().any(|w| match w.as_str() {
-            "spellcaster" => self.spellcasting(Who::Player).is_some(),
-            w => w == class || (!self.world.player_race.is_empty() && self.world.player_race.contains(w)),
-        })
+    /// What an item's `attune_by` asks of `who`: every class it has levels in, its race, whether it casts spells.
+    pub(super) fn attuner(&self, who: Who) -> crate::srd::magic_items::Attuner {
+        let race = self.race_of(who).map_or(String::new(), |r| r.0.id.clone());
+        crate::srd::magic_items::Attuner { classes: self.who_classes(who).into_iter().map(|c| c.0.class).collect(), race, caster: self.spellcasting(who).is_some() }
     }
 
-    /// The hero attunes to `item` (carried or worn): an hour outside fights, at most three.
-    pub(super) fn attune(&mut self, item: &str) -> Result<(), &'static str> {
+    /// `who` attunes to `item` (carried or worn): an hour outside fights, at most three.
+    pub(super) fn attune(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
         let d = self.project.db.item(item).cloned().ok_or("No such item")?;
-        if !d.needs_attunement() {
-            return Err("It needs no attunement");
-        }
-        if self.is_attuned(item) {
-            return Err("Already attuned");
-        }
-        if self.world.item_count(item) == 0 {
-            return Err("You don't have it");
-        }
         if self.fight.is_some() {
             return Err("Not in a fight");
         }
-        if self.world.attuned.len() >= MAX_ATTUNED {
-            return Err("You can attune to at most three items");
-        }
-        if !self.may_attune(&d) {
-            return Err("You can't attune to this item");
-        }
-        self.world.attuned.push(item.to_string());
+        let by = self.attuner(who);
+        by.attune(self.sheet_mut(who).ok_or("Only party members attune")?, item, d.magic.as_ref().filter(|m| m.attunement).map(|m| m.attune_by.as_slice()))?;
         // (The SRD: a short rest focused on the item.)
-        self.world.advance_hours(1.0);
+        self.pass_hours(1.0);
         self.refresh_training();
-        self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &crate::lang::tr(&d.name), 1));
-        // (A cursed item: its curse falls on the hero, SRD 5.2.1 *Cursed Items*.)
+        let name = crate::lang::tr(&d.name);
+        self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));
+        // (A cursed item: its curse falls on whoever attunes, SRD 5.2.1 *Cursed Items*; `curse` says so.)
         if d.magic.as_ref().is_some_and(|m| m.cursed) {
-            self.curse(super::turns::Who::Player, item, 0.0);
+            self.curse(who, item, 0.0);
         }
         Ok(())
     }
 
-    /// The hero ends attunement to `item` (free); not to a cursed item while its curse holds.
-    pub(super) fn end_attunement(&mut self, item: &str) -> bool {
-        if self.cursed_item_holds(item) {
-            self.ui.toast(crate::lang::tr_ui("A curse binds you to it.").into_owned());
+    /// `who` ends attunement to `item` (free); not to a cursed item while its curse holds.
+    pub(super) fn end_attunement(&mut self, who: Who, item: &str) -> bool {
+        if self.cursed_item_holds(who, item) {
+            let line = crate::lang::tr_ui("A curse binds you to it.").into_owned();
+            self.ui.toast(self.named(who, line));
             return false;
         }
-        let before = self.world.attuned.len();
-        self.world.attuned.retain(|a| a != item);
-        let done = self.world.attuned.len() < before;
-        if done {
-            self.refresh_training();
-            let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
-            self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
+        if !self.is_attuned(who, item) {
+            return false;
         }
-        done
-    }
-
-    /// Attune / end attunement, whichever applies (the character window's key).
-    pub(super) fn toggle_attunement(&mut self, item: &str) {
-        if self.is_attuned(item) {
-            self.end_attunement(item);
-        } else if let Err(why) = self.attune(item) {
-            self.ui.toast(crate::lang::tr_ui(why).into_owned());
+        if let Some(s) = self.sheet_mut(who) {
+            s.attuned.retain(|a| a != item);
         }
-    }
-
-    /// A party member attunes to an item it wears or holds (an hour, outside fights, three at
-    /// most) or ends it (the companion window's key).
-    pub(super) fn toggle_member_attunement(&mut self, uid: u32, item: &str) {
-        let Some(k) = self.member_save_index(uid) else {
-            self.ui.toast(crate::lang::tr_ui("Only party members attune").into_owned());
-            return;
-        };
+        self.refresh_training();
         let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
-        if self.world.companions[k].attuned.iter().any(|a| a == item) {
-            self.world.companions[k].attuned.retain(|a| a != item);
-            self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
-            return;
-        }
-        let why = match self.project.db.item(item) {
-            None => Some("No such item"),
-            Some(d) if !d.needs_attunement() => Some("It needs no attunement"),
-            _ if self.fight.is_some() => Some("Not in a fight"),
-            _ if self.world.companions[k].attuned.len() >= MAX_ATTUNED => Some("You can attune to at most three items"),
-            Some(d) => {
-                let class = self.member_class(uid).map(|c| c.0.class).unwrap_or_default();
-                let ok = d.magic.as_ref().is_some_and(|m| m.attune_by.is_empty() || m.attune_by.iter().any(|w| *w == class || (w == "spellcaster" && self.spellcasting(Who::Npc(uid)).is_some())));
-                (!ok).then_some("You can't attune to this item")
-            }
-        };
-        if let Some(why) = why {
+        self.ui.toast(crate::lang::tr_ui("No longer attuned to {}").replacen("{}", &name, 1));
+        true
+    }
+
+    /// Attune / end attunement, whichever applies (the key of the character window and of a party member's).
+    pub(super) fn toggle_attunement(&mut self, who: Who, item: &str) {
+        if self.is_attuned(who, item) {
+            self.end_attunement(who, item);
+        } else if let Err(why) = self.attune(who, item) {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
-            return;
         }
-        self.world.companions[k].attuned.push(item.to_string());
-        self.world.advance_hours(1.0);
-        self.ui.toast(crate::lang::tr_ui("Attuned to {}").replacen("{}", &name, 1));
     }
 
     // ------------------------------------------------------------------ charges
 
-    /// The stacks of `item` `who` has (worn first, then the bag) with their charges left.
-    fn charged_stacks(&self, who: Who, item: &str) -> Vec<(StackAt, u32)> {
-        let max = self.project.db.item(item).map_or(0, |d| d.max_charges());
-        let mut out = Vec::new();
-        let left = |s: &ItemStack| max.saturating_sub(s.spent);
-        if let Some(eq) = self.equipment_of(who) {
-            for slot in EquipSlot::ALL {
-                if let Some(s) = eq.get(slot).filter(|s| s.item == item) {
-                    out.push((StackAt::Equip(slot), left(s)));
-                }
-            }
-        }
-        match who {
-            Who::Player => {
-                for (k, s) in self.world.inventory.slots.iter().enumerate() {
-                    if let Some(s) = s.as_ref().filter(|s| s.item == item) {
-                        out.push((StackAt::Bag(k), left(s)));
-                    }
-                }
-            }
-            Who::Npc(_) => {
-                if let Some(i) = self.who_index(who) {
-                    for (k, s) in self.loaded.entities[i].inventory.iter().enumerate().filter(|(_, s)| s.item == item) {
-                        out.push((StackAt::Bag(k), left(s)));
-                    }
-                }
-            }
-        }
-        out
-    }
-
     /// The most charges left on one of `who`'s stacks of `item` (None: it has none / no charges).
     pub(super) fn charges_left(&self, who: Who, item: &str) -> Option<u32> {
-        if self.project.db.item(item).is_none_or(|d| d.max_charges() == 0) {
-            return None;
-        }
-        self.charged_stacks(who, item).into_iter().map(|s| s.1).max()
-    }
-
-    fn stack_mut(&mut self, who: Who, at: StackAt) -> Option<&mut ItemStack> {
-        match (who, at) {
-            (Who::Player, StackAt::Equip(s)) => self.world.equipment.slot_mut(s).as_mut(),
-            (Who::Player, StackAt::Bag(k)) => self.world.inventory.slots.get_mut(k)?.as_mut(),
-            (Who::Npc(_), at) => {
-                let i = self.who_index(who)?;
-                let e = &mut self.loaded.entities[i];
-                match at {
-                    StackAt::Equip(s) => e.equipment.slot_mut(s).as_mut(),
-                    StackAt::Bag(k) => e.inventory.get_mut(k),
-                }
-            }
-        }
+        let max = self.project.db.item(item).map(|d| d.max_charges()).filter(|n| *n > 0)?;
+        self.gear(who)?.stacks().chain(self.bag(who)).filter(|s| s.item == item).map(|s| max.saturating_sub(s.spent)).max()
     }
 
     /// Spends `n` charges of `who`'s `item` (the stack with the most left). The last charge of
@@ -323,103 +206,58 @@ impl Game {
     pub(super) fn spend_charges(&mut self, who: Who, item: &str, n: u32) -> Result<(), &'static str> {
         let Some(d) = self.project.db.item(item).cloned() else { return Err("No such item") };
         let max = d.max_charges();
-        let Some((at, left)) = self.charged_stacks(who, item).into_iter().max_by_key(|s| s.1) else { return Err("You don't have it") };
+        let Some(s) = self.all_stacks_mut(who).into_iter().filter(|s| s.item == item).max_by_key(|s| max.saturating_sub(s.spent)) else { return Err("You don't have it") };
+        let left = max.saturating_sub(s.spent);
         if left < n {
             return Err("No charges left");
         }
-        if let Some(s) = self.stack_mut(who, at) {
-            s.spent = (s.spent + n).min(max);
+        s.spent = (s.spent + n).min(max);
+        let crumbles = left == n && d.magic.as_ref().is_some_and(|m| m.destroy_on_last) && crate::srd::dice::die(20) == 1;
+        // (A plain item's last use, a healer's kit's, uses it up.)
+        if crumbles || (left == n && d.magic.is_none() && d.uses > 0) {
+            s.count = s.count.saturating_sub(1);
+            self.drop_empty(who);
         }
-        if left == n && d.magic.as_ref().is_some_and(|m| m.destroy_on_last) && crate::srd::dice::die(20) == 1 {
-            self.destroy_stack(who, at);
+        if crumbles {
             self.ui.toast(crate::lang::tr_ui("The {} crumbles to dust").replacen("{}", &crate::lang::tr(&d.name), 1));
-        } else if left == n && d.magic.is_none() && d.uses > 0 {
-            // A plain item's last use (a healer's kit) uses it up.
-            self.destroy_stack(who, at);
         }
-        if let Some(i) = self.who_index(who) {
-            self.persist_npc_items(i);
-        }
+        self.things_changed(who);
         Ok(())
-    }
-
-    fn destroy_stack(&mut self, who: Who, at: StackAt) {
-        match (who, at) {
-            (Who::Player, StackAt::Equip(s)) => *self.world.equipment.slot_mut(s) = None,
-            (Who::Player, StackAt::Bag(k)) => {
-                self.world.inventory.take_from_slot(k, Some(1));
-            }
-            (Who::Npc(_), at) => {
-                let Some(i) = self.who_index(who) else { return };
-                let e = &mut self.loaded.entities[i];
-                match at {
-                    StackAt::Equip(s) => *e.equipment.slot_mut(s) = None,
-                    StackAt::Bag(k) => {
-                        if k < e.inventory.len() {
-                            e.inventory.remove(k);
-                        }
-                    }
-                }
-                crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-            }
-        }
     }
 
     /// Sets the charges left on the hero's first stack of `item` (scripts, the console).
     pub(super) fn set_charges(&mut self, item: &str, left: u32) -> bool {
         let max = self.project.db.item(item).map_or(0, |d| d.max_charges());
-        let Some((at, _)) = self.charged_stacks(Who::Player, item).into_iter().next() else { return false };
-        if let Some(s) = self.stack_mut(Who::Player, at) {
-            s.spent = max.saturating_sub(left.min(max));
-            return true;
-        }
-        false
+        let Some(s) = self.all_stacks_mut(Who::HERO).into_iter().find(|s| s.item == item) else { return false };
+        s.spent = max.saturating_sub(left.min(max));
+        true
     }
 
-    /// Dawn: every charged item the hero and the party here carry regains its charges.
+    /// Dawn: every charged item the hero and the party members carry regains its charges.
     pub(super) fn recharge_items(&mut self) {
         let db = &self.project.db;
-        let regain = |s: &mut ItemStack| {
-            if s.spent == 0 {
-                return;
+        let members = self.world.party.members.iter_mut().map(|c| &mut c.sheet);
+        for sheet in std::iter::once(&mut self.world.hero).chain(members) {
+            for s in sheet.equipment.stacks_mut().chain(sheet.inventory.slots.iter_mut().flatten()).filter(|s| s.spent > 0) {
+                if let Some(m) = db.item(&s.item).and_then(|d| d.magic.as_ref()) {
+                    s.spent = m.recharged(s.spent, |dice| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0) as u32).unwrap_or(0));
+                }
             }
-            if let Some(m) = db.item(&s.item).and_then(|d| d.magic.as_ref()) {
-                s.spent = m.recharged(s.spent, |dice| crate::srd::Expr::parse(dice).map(|e| e.roll(&crate::srd::dice::NoMods).total.max(0) as u32).unwrap_or(0));
-            }
-        };
-        for s in self.world.equipment.stacks_mut() {
-            regain(s);
-        }
-        for s in self.world.inventory.slots.iter_mut().flatten() {
-            regain(s);
-        }
-        let members: Vec<usize> = (0..self.loaded.entities.len()).filter(|&i| self.loaded.entities[i].companion.is_some()).collect();
-        for &i in &members {
-            let e = &mut self.loaded.entities[i];
-            for s in e.equipment.stacks_mut() {
-                regain(s);
-            }
-            for s in e.inventory.iter_mut() {
-                regain(s);
-            }
-        }
-        for i in members {
-            self.persist_npc_items(i);
         }
     }
 
     /// Recharges the items when the clock passed dawn (6:00) since the last check. Once a frame.
     pub(super) fn check_dawn(&mut self) {
         let dawn = ((self.world.total_hours() - 6.0) / 24.0).floor() as i64;
-        match self.world.last_dawn {
+        match self.world.clock.last_dawn {
             Some(d) if dawn > d => {
-                self.world.last_dawn = Some(dawn);
+                self.world.clock.last_dawn = Some(dawn);
                 self.recharge_items();
                 // (Monsters' slots and innate spells come back too.)
                 self.skills.monster_spent.clear();
             }
             Some(_) => {}
-            None => self.world.last_dawn = Some(dawn),
+            None => self.world.clock.last_dawn = Some(dawn),
         }
     }
 
@@ -444,24 +282,6 @@ impl Game {
         self.project.db.item(item).and_then(Self::use_spell).is_some_and(|s| s.heals())
     }
 
-    /// Uses a magic item's parts on `target` (the hero or a party member). False when it has none.
-    pub(super) fn use_magic_item(&mut self, item: &str, target: Who) -> bool {
-        let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
-        self.resolve_spell(Who::Player, &s, 1, &[target], None);
-        if self.fight.is_some() {
-            let name = self.who_name(Who::Player);
-            self.fight_log(format!("{name}: {}", crate::lang::tr(&s.name)));
-        }
-        true
-    }
-
-    /// [`Game::use_magic_item`] given by `by` (a potion a party member gives an ally), without its log line.
-    pub(super) fn use_magic_item_by(&mut self, item: &str, by: Who, target: Who) -> bool {
-        let Some(s) = self.project.db.item(item).and_then(Self::use_spell) else { return false };
-        self.resolve_spell(by, &s, 1, &[target], None);
-        true
-    }
-
     // ------------------------------------------------------------------ spells from items
 
     /// The spells `who`'s items cast now: each slot level it can reach with the charges left
@@ -469,13 +289,10 @@ impl Game {
     /// (a wand is held to use it: drawn as the action).
     pub(super) fn item_casts(&self, who: Who) -> Vec<(ItemCast, Option<&'static str>)> {
         let mut ids: Vec<String> = Vec::new();
-        if let Some(eq) = self.equipment_of(who) {
+        if let Some(eq) = self.gear(who) {
             ids.extend(EquipSlot::ALL.iter().filter_map(|s| eq.item(*s).map(str::to_string)));
         }
-        match who {
-            Who::Player => ids.extend(self.world.inventory.item_ids()),
-            Who::Npc(_) => ids.extend(self.who_index(who).map(|i| self.loaded.entities[i].inventory.iter().map(|s| s.item.clone()).collect::<Vec<_>>()).unwrap_or_default()),
-        }
+        ids.extend(self.bag_ids(who));
         let mut seen = Vec::new();
         let attuned = self.attuned_of(who);
         let mut out = Vec::new();
@@ -487,7 +304,7 @@ impl Game {
             let Some(d) = self.project.db.item(&id) else { continue };
             let Some(m) = &d.magic else { continue };
             let left = if m.charges == 0 { u32::MAX } else { self.charges_left(who, &id).unwrap_or(0) };
-            let why = (m.attunement && !attuned.contains(&id)).then_some("Not attuned");
+            let why = self.raging(who).then_some("No spells while raging").or((m.attunement && !attuned.contains(&id)).then_some("Not attuned"));
             // (Hat of Many Spells: a class list's spells the user doesn't know, each of a level it has a slot for.)
             let mut spells: Vec<ItemSpell> = Vec::new();
             for sp in &m.spells {
@@ -523,7 +340,7 @@ impl Game {
     /// The spells `who` knows (the hero's learned ones, a character's by its class or stat block).
     fn known_spells(&self, who: Who) -> Vec<String> {
         match who {
-            Who::Player => self.world.spells.iter().cloned().collect(),
+            Who::HERO => self.world.hero.spells.iter().cloned().collect(),
             w => self.cast_options(w).into_iter().map(|(s, _)| s).collect(),
         }
     }
@@ -584,20 +401,24 @@ impl Game {
             d.duration_rounds = 1;
             self.resolve_spell(who, &d, 1, &[who], None);
         }
-        if !m.item.is_empty() && who == Who::Player {
-            self.world.give_item(&m.item, 1);
+        // (What doesn't fit into its bag lies at its feet.)
+        if !m.item.is_empty() && self.sheet(who).is_some() {
+            if self.who_gets(who, &m.item, 1) > 0 {
+                let feet = self.body(who).map_or(self.player().pos, |b| b.pos);
+                self.place_drop(&m.item, 1, feet);
+            }
             let what = self.project.db.item(&m.item).map_or(m.item.clone(), |d| crate::lang::tr(&d.name));
             let line = format!("{name}: +{what}");
             if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
         }
     }
 
-    /// Use on a wand in a fight: the Cast window with its spells (on the hero's turn).
+    /// Use on a wand in a fight: the Cast window with its spells (on a turn the player plays).
     pub(super) fn open_item_casts(&mut self, item: &str) {
         if !self.players_turn() {
             return;
         }
-        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
         let rows = self.item_cast_rows(who, Some(item));
         if !self.open_fight_menu(super::turns::menu::MenuKind::Cast, rows) {
             self.ui.toast(crate::lang::tr_ui("Nothing happens").into_owned());
@@ -606,15 +427,10 @@ impl Game {
 
     /// Casting a spell from an item: its DC (0 = the caster's own) while it resolves.
     pub(super) fn item_dc(&self) -> Option<u32> {
-        self.casting_item.as_ref().map(|c| c.spell.dc).filter(|dc| *dc > 0)
+        self.resolving.item.as_ref().map(|c| c.spell.dc).filter(|dc| *dc > 0)
     }
 
-    /// Casts an item's spell outside a fight (Use on a wand, a staff): charges instead of a slot.
-    pub(super) fn cast_from_item_now(&mut self, item: &str) -> Result<(), &'static str> {
-        self.cast_from_item_by(Who::Player, item)
-    }
-
-    /// [`Self::cast_from_item_now`] by `who` (a party member's own wand or staff, 0.44).
+    /// `who` casts the first spell of the wand or staff `item` it carries outside a fight, with its charges.
     pub(super) fn cast_from_item_by(&mut self, who: Who, item: &str) -> Result<(), &'static str> {
         let (cast, why) = self.item_casts(who).into_iter().find(|(c, _)| c.item == item).ok_or("Nothing happens")?;
         if let Some(why) = why {
@@ -624,9 +440,9 @@ impl Game {
         if !self.item_spell_check(who, &cast, None) {
             return Ok(());
         }
-        self.casting_item = Some(cast.clone());
+        self.resolving.item = Some(cast.clone());
         let r = self.cast_out_of_fight_by(who, &cast.spell.spell, Some(cast.slot), true);
-        self.casting_item = None;
+        self.resolving.item = None;
         r?;
         if cast.spell.slot_cost {
             self.spend_slot(who, cast.slot);
@@ -641,53 +457,60 @@ impl Game {
 
     /// Autoplay `attune ITEM`, `unattune ITEM`, `use ITEM`, `equip ITEM`: what happened.
     pub fn item_command(&mut self, cmd: &str, item: &str) -> String {
+        let _in = self.put_in_place();
         match cmd {
-            "attune" => match self.attune(item) {
+            "attune" => match self.attune(Who::HERO, item) {
                 Ok(()) => "ok".into(),
                 Err(why) => why.into(),
             },
-            "unattune" => if self.end_attunement(item) { "ok".into() } else { "not attuned".into() },
-            "equip" => if self.equip_item(item) { "ok".into() } else { "can't".into() },
+            "unattune" => if self.end_attunement(Who::HERO, item) { "ok".into() } else { "not attuned".into() },
+            "equip" => if self.equip_item(Who::HERO, item) { "ok".into() } else { "can't".into() },
             _ => {
-                // (A party member who acts uses its own bag's, 0.44.)
+                let (before, toasts) = (self.use_trace(), self.ui.toast_count());
+                // (The one who acts uses its own; what it doesn't carry, the hero.)
                 let actor = self.actor();
-                if let (Who::Npc(uid), true) = (actor, self.bag_count(actor, item) > 0) {
-                    return match self.member_use_outside(uid, item) {
-                        Ok(()) => "used".into(),
-                        Err(why) => why.into(),
-                    };
-                }
-                if self.world.item_count(item) == 0 {
+                let who = if self.carried_count(actor, item) > 0 { actor } else { Who::HERO };
+                if self.carried_count(who, item) == 0 {
                     return "you don't have it".into();
                 }
-                self.use_item_by_id(item);
-                "used".into()
+                if let Err(why) = self.use_item_said(who, item) {
+                    return format!("refused: {why}");
+                }
+                // (Nothing is different after it: the use was refused, for what the game said, "There's no room there.")
+                if self.use_trace() != before {
+                    return "used".into();
+                }
+                match self.ui.toasts_after(toasts) {
+                    said if said.is_empty() => "refused: nothing changed".into(),
+                    said => format!("refused: {}", said.join(" ")),
+                }
             }
         }
+    }
+
+    /// What using an item can change, as text (autoplay's `use` compares it): the saved game, an event begun, a question
+    /// asked (whom to heal, where to aim), the turn's actions.
+    fn use_trace(&self) -> String {
+        let bags: Vec<String> = self.loaded.entities.iter().filter(|e| e.companion.is_some()).map(|e| self.hp_of(e).to_string()).collect();
+        let turn = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus, c.menu.is_some(), c.aim.clone(), c.log.len()));
+        format!("{} {bags:?} {turn:?} {} {} {}", ron::to_string(&self.world).unwrap_or_default(), self.events.runner.busy(), self.heal_picking(), self.furniture.seat.is_some())
     }
 
     // ------------------------------------------------------------------ status
 
     /// `attuned=` for status: the hero's attuned items.
     pub(super) fn attuned_status(&self) -> String {
-        if self.world.attuned.is_empty() { "-".into() } else { self.world.attuned.join(",") }
+        if self.world.hero.attuned.is_empty() { "-".into() } else { self.world.hero.attuned.join(",") }
     }
 
     /// `charges=` for status: item:left/max of the hero's charged items.
     pub(super) fn charges_status(&self) -> String {
-        let mut ids: Vec<String> = self.world.equipment.stacks().map(|s| s.item.clone()).chain(self.world.inventory.item_ids()).collect();
-        ids.dedup();
-        let mut seen = Vec::new();
-        let v: Vec<String> = ids
+        let v: Vec<String> = self
+            .carried_all(Who::HERO)
             .into_iter()
-            .filter(|id| {
-                let new = !seen.contains(id);
-                seen.push(id.clone());
-                new
-            })
             .filter_map(|id| {
                 let max = self.project.db.item(&id)?.max_charges();
-                (max > 0).then(|| format!("{id}:{}/{max}", self.charges_left(Who::Player, &id).unwrap_or(0)))
+                (max > 0).then(|| format!("{id}:{}/{max}", self.charges_left(Who::HERO, &id).unwrap_or(0)))
             })
             .collect();
         if v.is_empty() { "-".into() } else { v.join(",") }

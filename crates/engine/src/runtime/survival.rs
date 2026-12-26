@@ -1,17 +1,37 @@
-//! The survival rules in play (`srd/survival.rs`): the hero's load (always: the carrying capacity), food and water at
-//! the end of each day and the forced march (each an option of the *Rules* settings page), the travel pace's checks.
+//! The survival rules in play (`srd/survival.rs`), the same for the hero and every party member on the map: the load
+//! (always: the carrying capacity), food and water at the end of each day and the forced march (each an option of the
+//! *Rules* settings page), by each one's own sheet, saves and exhaustion; the travel pace's checks.
 
+use super::who::Who;
 use super::Game;
-use crate::srd::survival::{capacity, capacity_sized, Load};
-use crate::srd::{Ability, Condition, ConditionSpec, Mode};
+use crate::srd::survival::{capacity, capacity_sized, Load, Survival};
+use crate::srd::{Ability, Condition, ConditionSpec};
 
 impl Game {
-    /// Pounds the hero carries: the bag's stacks and what they wear and hold (the purse holds a
-    /// value, not coins: it weighs nothing).
+    /// The party members on this map as the rests and the survival rules count them: (entity index, save index).
+    /// Summoned creatures are no members.
+    pub(super) fn members_here(&self) -> Vec<(usize, usize)> {
+        (0..self.loaded.entities.len())
+            .filter(|&i| self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()) && !self.loaded.entities[i].gone)
+            .filter_map(|i| Some((i, self.member_save_index(self.loaded.entities[i].uid)?)))
+            .collect()
+    }
+
+    /// The hero and the party members on this map ([`Game::members_here`]).
+    pub(super) fn party_here(&self) -> Vec<Who> {
+        std::iter::once(Who::HERO).chain(self.members_here().into_iter().map(|(i, _)| self.loaded.entities[i].who())).collect()
+    }
+
+    /// Pounds the hero carries.
     pub(super) fn carried_weight(&self) -> f32 {
+        self.carried_by(Who::HERO)
+    }
+
+    /// Pounds `who` carries: the bag's stacks and what they wear and hold (the purse holds a
+    /// value, not coins: it weighs nothing).
+    pub(super) fn carried_by(&self, who: Who) -> f32 {
         let db = &self.project.db;
-        let weigh = |s: &crate::inventory::ItemStack| db.item(&s.item).map_or(0.0, |d| d.weight * s.count as f32);
-        self.world.inventory.slots.iter().flatten().map(weigh).sum::<f32>() + self.world.equipment.stacks().map(weigh).sum::<f32>()
+        self.bag(who).into_iter().chain(self.gear(who).into_iter().flat_map(|g| g.stacks())).map(|s| db.item(&s.item).map_or(0.0, |d| d.weight * s.count as f32)).sum()
     }
 
     /// The hero's load now (worked out once a frame by [`Game::refresh_load`]).
@@ -23,15 +43,15 @@ impl Game {
     /// capacity: what one carries never counts for another).
     pub(super) fn refresh_load(&mut self) {
         let weight = self.carried_weight();
-        let load = Load::of(weight, self.world.abilities.score(Ability::Str));
+        let load = Load::of(weight, self.world.person.abilities.score(Ability::Str));
         self.moves.carried = weight;
         self.moves.load = load;
-        self.world.training.pace = self.hero_pace();
+        self.world.person.training.pace = self.hero_pace();
         for i in 0..self.loaded.entities.len() {
             if !self.loaded.entities[i].companion.as_ref().is_some_and(|l| !l.map.is_empty()) {
                 continue;
             }
-            let (carried, cap) = (self.member_carried(i), self.member_capacity(i));
+            let (carried, cap) = (self.carried_by(self.loaded.entities[i].who()), self.member_capacity(i));
             let load = Load::within(carried, cap);
             let Some(l) = self.loaded.entities[i].companion.as_mut() else { continue };
             // (Over twice its capacity now, not before: it says so once, as the hero's "You carry too much to move.")
@@ -44,25 +64,17 @@ impl Game {
         }
     }
 
-    /// Pounds party member `i` carries: its bag's stacks and what it wears and holds.
-    pub(super) fn member_carried(&self, i: usize) -> f32 {
-        let db = &self.project.db;
-        let e = &self.loaded.entities[i];
-        let weigh = |s: &crate::inventory::ItemStack| db.item(&s.item).map_or(0.0, |d| d.weight * s.count as f32);
-        e.inventory.iter().map(weigh).sum::<f32>() + e.equipment.stacks().map(weigh).sum::<f32>()
-    }
-
     /// Party member `i`'s carrying capacity: its own STR and size (its stat block, a member with a class as its levels
     /// raised it; without one the SRD's commoner).
     pub(super) fn member_capacity(&self, i: usize) -> f32 {
-        let b = self.who_block(super::turns::Who::Npc(self.loaded.entities[i].uid)).unwrap_or_else(crate::srd::commoner);
+        let b = self.who_block(self.loaded.entities[i].who()).unwrap_or_else(crate::srd::commoner);
         capacity_sized(b.abilities.score(Ability::Str), b.size)
     }
 
     /// Party member `i`'s pounds carried, its capacity and the load they make, worked out now (the window, `status`,
     /// scripts: the frame's [`Game::refresh_load`] may not have run since its items changed).
     pub(super) fn member_load(&self, i: usize) -> (f32, f32, Load) {
-        let (carried, cap) = (self.member_carried(i), self.member_capacity(i));
+        let (carried, cap) = (self.carried_by(self.loaded.entities[i].who()), self.member_capacity(i));
         (carried, cap, Load::within(carried, cap))
     }
 
@@ -74,17 +86,17 @@ impl Game {
             .map(|i| {
                 let e = &self.loaded.entities[i];
                 let (carried, capacity, _) = self.member_load(i);
-                let items = e.inventory.iter().chain(e.equipment.stacks()).map(|s| (s.item.clone(), s.count)).collect();
-                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity }
+                let items = self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).map(|s| (s.item.clone(), s.count)).collect();
+                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity, features: self.who_features(Who::of(e.uid)) }
             })
             .collect()
     }
 
     /// The load `who` carries: the hero's, a party member's (its own); anyone else carries nothing that slows it.
-    pub(super) fn who_load(&self, who: super::turns::Who) -> Load {
-        match who {
-            super::turns::Who::Player => self.moves.load,
-            super::turns::Who::Npc(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map_or(Load::Light, |l| l.load),
+    pub(super) fn who_load(&self, who: Who) -> Load {
+        match who.npc() {
+            None => self.moves.load,
+            Some(uid) => self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.companion.as_ref()).map_or(Load::Light, |l| l.load),
         }
     }
 
@@ -98,7 +110,7 @@ impl Game {
             Pace::Slow
         } else if self.hero_fast_pace() {
             Pace::Fast
-        } else if self.player.moving {
+        } else if self.player().moving {
             Pace::Normal
         } else {
             Pace::Still
@@ -115,7 +127,7 @@ impl Game {
 
     /// Whether the hero travels at the fast pace (running): −5 to their passive Perception.
     pub(super) fn hero_fast_pace(&self) -> bool {
-        !self.sneaking() && self.player.moving && super::input::act_down(super::input::Act::Run)
+        !self.sneaking() && self.player().moving && super::input::act_down(super::input::Act::Run)
     }
 
     /// The hero's passive Perception: 10 + Perception (±5 for advantage / disadvantage: dim
@@ -124,11 +136,13 @@ impl Game {
         self.world.passive("perception").unwrap_or(10) as i32
     }
 
-    /// The hero eats `food` and drinks `water` days' worth (*Eat / drink*, `eat()`, `drink()`; a party member's own use of
-    /// an item feeds that member: [`Game::nourish_member`]).
-    pub(super) fn nourish(&mut self, food: f32, water: f32) {
-        self.world.survival.food += food.max(0.0);
-        self.world.survival.water += water.max(0.0);
+    /// `who` eats `food` and drinks `water` days' worth (*Eat / drink* on an item it used from its own bag, `eat()`,
+    /// `drink()`).
+    pub(super) fn nourish(&mut self, who: Who, food: f32, water: f32) {
+        if let Some(sheet) = self.sheet_mut(who) {
+            sheet.survival.food += food.max(0.0);
+            sheet.survival.water += water.max(0.0);
+        }
     }
 
     /// The hero walked for `dt` seconds out of fights: the forced march's hours.
@@ -140,78 +154,108 @@ impl Game {
         self.march_hours(dt * 24.0 / (day * 60.0));
     }
 
-    /// `hours` more on the march (walking on a map, a journey's hours on the road): the forced
-    /// march's saves past eight hours, when that rule is on.
+    /// `hours` more on the march (walking on a map, a journey's hours on the road), when that rule is on: each one's own
+    /// CON saves past eight hours. Who lies at 0 hit points is carried.
     pub(super) fn march_hours(&mut self, hours: f32) {
         if !self.project.config.rules.forced_march || hours <= 0.0 {
             return;
         }
-        self.world.survival.march += hours;
-        for dc in self.world.survival.march_saves_due() {
-            let ok = self.world.check("con", dc, Mode::Normal, true).is_some_and(|r| r.success == Some(true));
-            if !ok {
-                self.ui.toast(crate::lang::tr_ui("The march wears you out.").into_owned());
-                self.add_exhaustion(1);
+        for who in self.party_here() {
+            if self.who_hp(who).0 <= 0 {
+                continue;
+            }
+            let Some(sheet) = self.sheet_mut(who) else { continue };
+            sheet.survival.march += hours;
+            for dc in sheet.survival.march_saves_due() {
+                if !self.who_check(who, "con", dc, true).is_some_and(|r| r.success == Some(true)) {
+                    self.ui.toast(self.said_of(who, "The march wears you out.", "The march wears {} out."));
+                    self.tire(who, 1);
+                }
             }
         }
-        // (Each party member marches too, with its own saves, 0.44.)
-        self.members_march(hours);
     }
 
-    /// A long rest: the march is over; exhaustion goes down only after some food and water that
-    /// day (when they count). Returns whether the rest lowers exhaustion.
-    pub(super) fn rest_survival(&mut self) -> bool {
-        let fed = self.world.survival.fed();
-        self.world.survival.rested();
-        !self.project.config.rules.food_water || fed
-    }
-
-    /// Once a frame: the end of each day that passed (food and water, when they count).
+    /// Once a frame: the end of each day that passed for the hero and each party member here, by its own food and water
+    /// (when they count), its own CON save and exhaustion. Nobody hungers at 0 hit points.
     pub(super) fn update_survival(&mut self) {
-        // (Each party member's own food and water, 0.44: `member_state.rs`.)
-        self.update_members_survival();
-        let today = self.world.day;
-        if !self.project.config.rules.food_water || self.on_title() {
-            self.world.survival.day = Some(today);
-            return;
+        let today = self.world.clock.day;
+        let on = self.project.config.rules.food_water && !self.on_title();
+        for who in self.party_here() {
+            let Some(sheet) = self.sheet_mut(who) else { continue };
+            let s = &mut sheet.survival;
+            let Some(mut day) = s.day.filter(|_| on) else {
+                // (A game begins with the hero's day, which is still to be eaten for; a member joins in the middle of one
+                // and has had its meals.)
+                if on && who != Who::HERO {
+                    (s.food, s.water) = (s.food.max(1.0), s.water.max(1.0));
+                }
+                s.day = Some(today);
+                continue;
+            };
+            if day >= today {
+                continue;
+            }
+            while day < today && self.game_over.is_none() && self.who_hp(who).0 > 0 {
+                day += 1;
+                let Some(sheet) = self.sheet_mut(who) else { break };
+                sheet.survival.day = Some(day);
+                let end = sheet.survival.end_day();
+                let mut levels = end.exhaustion;
+                if end.food_save && !self.who_check(who, "con", 10, true).is_some_and(|r| r.success == Some(true)) {
+                    levels += 1;
+                }
+                if end.hungry {
+                    self.ui.toast(self.said_of(who, "You go hungry.", "{} goes hungry."));
+                }
+                if end.thirsty {
+                    self.ui.toast(self.said_of(who, "You are parched.", "{} is parched."));
+                }
+                if levels > 0 {
+                    self.tire(who, levels);
+                }
+            }
+            if let Some(sheet) = self.sheet_mut(who) {
+                sheet.survival.day = Some(today.max(day));
+            }
         }
-        let Some(mut day) = self.world.survival.day else {
-            self.world.survival.day = Some(today);
-            return;
-        };
-        while day < today && self.game_over.is_none() {
-            day += 1;
-            let end = self.world.survival.end_day();
-            let mut levels = end.exhaustion;
-            if end.food_save && !self.world.check("con", 10, Mode::Normal, true).is_some_and(|r| r.success == Some(true)) {
-                levels += 1;
-            }
-            if end.hungry {
-                self.ui.toast(crate::lang::tr_ui("You go hungry.").into_owned());
-            }
-            if end.thirsty {
-                self.ui.toast(crate::lang::tr_ui("You are parched.").into_owned());
-            }
-            if levels > 0 {
-                self.add_exhaustion(levels);
-            }
-            self.world.survival.day = Some(day);
-        }
-        self.world.survival.day = Some(today.max(day));
     }
 
-    /// Gives the hero `levels` of exhaustion.
-    fn add_exhaustion(&mut self, levels: u8) {
-        let mut spec = ConditionSpec::new(Condition::Exhaustion, 0.0);
-        spec.level = levels;
-        self.apply_player_effect(&spec);
+    /// Gives `who` `levels` of exhaustion.
+    fn tire(&mut self, who: Who, levels: u8) {
+        self.give_condition(who, &ConditionSpec { level: levels, ..ConditionSpec::new(Condition::Exhaustion, 0.0) });
     }
 
     /// `survival=` for status: `food:1.0 water:0.5 unfed:0 march:3.2h` (the parts whose rule is
     /// on), `-` with both off.
     pub(super) fn survival_status(&self) -> String {
+        let said = self.survival_said(&self.world.hero.survival);
+        if said.is_empty() {
+            "-".into()
+        } else {
+            said
+        }
+    }
+
+    /// `membersurvival=` for status: each party member's as `survival=` says the hero's (`fen:food:1.00 water:0.50
+    /// unfed:0`, a member a comma); `-` without members or with both rules off.
+    pub(super) fn member_survival_status(&self) -> String {
+        let said: Vec<String> = self
+            .members_here()
+            .into_iter()
+            .map(|(i, k)| (&self.loaded.entities[i], self.survival_said(&self.world.party.members[k].sheet.survival)))
+            .filter(|(_, said)| !said.is_empty())
+            .map(|(e, said)| format!("{}:{said}", if e.name.is_empty() { &e.def } else { &e.name }))
+            .collect();
+        if said.is_empty() {
+            "-".into()
+        } else {
+            said.join(",")
+        }
+    }
+
+    /// Food and water today with the days unfed, the hours marched: the parts whose rule is on.
+    fn survival_said(&self, s: &Survival) -> String {
         let r = &self.project.config.rules;
-        let s = &self.world.survival;
         let mut parts = Vec::new();
         if r.food_water {
             parts.push(format!("food:{:.2} water:{:.2} unfed:{}", s.food, s.water, s.unfed));
@@ -219,17 +263,13 @@ impl Game {
         if r.forced_march {
             parts.push(format!("march:{:.1}h", s.march));
         }
-        if parts.is_empty() {
-            "-".into()
-        } else {
-            parts.join(" ")
-        }
+        parts.join(" ")
     }
 
     /// `load=` for status: pounds carried / capacity and the load's word (`42/240`,
     /// `300/240:dragging`).
     pub(super) fn load_status(&self) -> String {
-        let cap = capacity(self.world.abilities.score(Ability::Str));
+        let cap = capacity(self.world.person.abilities.score(Ability::Str));
         load_said(self.moves.carried, cap, self.moves.load)
     }
 
@@ -259,5 +299,25 @@ fn load_said(carried: f32, cap: f32, load: Load) -> String {
     match load.word() {
         "" => base,
         word => format!("{base}:{word}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// A member's own state goes into a save and comes back the same; a record without a sheet reads with
+    /// nothing spent, no conditions and no food counted.
+    #[test]
+    fn a_members_own_state_is_saved() {
+        use crate::srd::{conditions, Condition, ConditionSpec};
+        let mut c = crate::state::Companion { map: "village".into(), uid: 7, name: "fen".into(), sheet: crate::character::CharacterState { temp_hp: 5, ..Default::default() }, ..Default::default() };
+        c.sheet.hit_dice_spent.insert(6, 1);
+        conditions::apply(&mut c.sheet.effects, &ConditionSpec::new(Condition::Poisoned, 30.0));
+        c.sheet.coating = Some(crate::srd::poisons::Coating { poison: "poison-basic-vial".into(), ..Default::default() });
+        c.sheet.survival.food = 0.5;
+        let text = ron::to_string(&c).unwrap();
+        let back: crate::state::Companion = ron::from_str(&text).unwrap();
+        assert_eq!(back, c, "{text}");
+        let old: crate::state::Companion = ron::from_str("(map: \"village\", uid: 7, number: 0)").unwrap();
+        assert!(old.sheet.hit_dice_spent.is_empty() && old.sheet.effects.is_empty() && old.sheet.coating.is_none() && old.sheet.temp_hp == 0 && old.sheet.survival == Default::default());
     }
 }

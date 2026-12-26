@@ -15,8 +15,10 @@ use anyhow::{Context, Result};
 
 /// The pack's file name.
 pub const PACK_FILE: &str = "data.pack";
-/// Start of a pack (the version is part of it).
-const MAGIC: &[u8; 8] = b"R2DPAK1\0";
+/// Start of a pack (the version is part of it): 2 since 0.45.0.
+const MAGIC: &[u8; 8] = b"RPGPAK2\0";
+/// How packs began before 0.45.0: known only to refuse them with the one message.
+const OLD_MAGIC: &[u8; 8] = b"R2DPAK1\0";
 
 /// The keystream's 8 bytes of block `block` (bytes `8 * block` to `8 * block + 7`).
 fn key_block(block: u64, salt: u64) -> u64 {
@@ -73,10 +75,22 @@ pub fn write(files: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
     Ok(out)
 }
 
+/// A file that begins as a pack does; else why not (one of before 0.45.0: `project::MADE_BEFORE_045`).
+fn begins_as_pack(head: &[u8]) -> Result<()> {
+    if head.starts_with(OLD_MAGIC) {
+        bail!(crate::project::MADE_BEFORE_045);
+    }
+    if !head.starts_with(MAGIC) {
+        bail!("not an R(ust)PG data.pack (or from another version)");
+    }
+    Ok(())
+}
+
 /// The index of a pack whose first bytes are `head` (at least the header and the index): the
 /// entries and where the file data starts.
 fn read_index(head: &[u8]) -> Result<(Vec<Entry>, u64)> {
-    let rest = head.strip_prefix(MAGIC.as_slice()).context("not an R(ust)PG data.pack (or from another version)")?;
+    begins_as_pack(head)?;
+    let rest = &head[MAGIC.len()..];
     let len = u64::from_le_bytes(rest.get(..8).context("data.pack is cut short")?.try_into().unwrap());
     let mut idx = rest.get(8..8 + len as usize).context("data.pack is cut short")?.to_vec();
     scramble(&mut idx, 0, INDEX_SALT);
@@ -112,9 +126,7 @@ impl Pack {
         let mut f = std::fs::File::open(path).with_context(|| format!("opening {}", path.display()))?;
         let mut head = [0u8; 16];
         f.read_exact(&mut head).with_context(|| format!("{} is cut short", path.display()))?;
-        if &head[..8] != MAGIC {
-            bail!("{} is not an R(ust)PG data.pack (or from another version)", path.display());
-        }
+        begins_as_pack(&head).with_context(|| path.display().to_string())?;
         let len = u64::from_le_bytes(head[8..].try_into().unwrap());
         let mut bytes = head.to_vec();
         bytes.resize(16 + len as usize, 0);
@@ -162,12 +174,27 @@ impl Pack {
 /// The files under `dir` for a pack: relative paths with `/` (sorted) and their contents. Hidden
 /// files and folders (a leading `.`) are left out.
 pub fn read_dir_files(dir: &Path) -> Result<Vec<(String, Vec<u8>)>> {
-    let mut out = Vec::new();
-    for rel in dir_files(dir)? {
+    read_files(dir, dir_files(dir)?)
+}
+
+/// The files `rels` of `dir` with their contents.
+fn read_files(dir: &Path, rels: Vec<String>) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut out = Vec::with_capacity(rels.len());
+    for rel in rels {
         let data = std::fs::read(dir.join(&rel)).with_context(|| format!("reading {}", dir.join(&rel).display()))?;
         out.push((rel, data));
     }
     Ok(out)
+}
+
+/// A project folder's place for save games ([`crate::project::Project::saves_dir`]): the player's, no part of the project.
+pub const SAVES: &str = "saves";
+
+/// [`dir_files`] of a project folder: without its save games (and the log beside them), which no project file holds.
+pub fn project_files(dir: &Path) -> Result<Vec<String>> {
+    let mut files = dir_files(dir)?;
+    files.retain(|rel| rel.split('/').next() != Some(SAVES));
+    Ok(files)
 }
 
 /// The relative paths (with `/`, sorted) of the files under `dir`, without hidden ones.
@@ -198,20 +225,18 @@ pub fn dir_files(dir: &Path) -> Result<Vec<String>> {
 /// Writes `bytes` to `path` through a temporary file beside it that is then renamed, so `path`
 /// is either the old or the new file, never half of one.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<()> {
-    use std::io::Write;
-    let name = path.file_name().context("no file name")?.to_string_lossy();
-    let tmp = path.with_file_name(format!(".{name}.writing"));
-    let mut f = std::fs::File::create(&tmp).with_context(|| format!("writing {}", tmp.display()))?;
-    f.write_all(bytes).with_context(|| format!("writing {}", tmp.display()))?;
-    f.sync_all().with_context(|| format!("writing {}", tmp.display()))?;
-    drop(f);
-    std::fs::rename(&tmp, path).with_context(|| format!("replacing {}", path.display()))
+    crate::sys::write_synced(path, bytes).with_context(|| format!("writing {}", path.display()))
 }
 
-/// Packs the files under `dir` (see [`read_dir_files`]) into the pack file `dest` (written
+/// A project folder's files ([`project_files`]) as a pack's bytes.
+pub fn project_pack(dir: &Path) -> Result<Vec<u8>> {
+    write(&read_files(dir, project_files(dir)?)?)
+}
+
+/// Packs the project folder `dir` ([`project_files`]) into the pack file `dest` (written
 /// atomically). Returns how many files it holds.
 pub fn pack_dir(dir: &Path, dest: &Path) -> Result<usize> {
-    let files = read_dir_files(dir)?;
+    let files = read_files(dir, project_files(dir)?)?;
     write_atomic(dest, &write(&files)?)?;
     Ok(files.len())
 }
@@ -239,11 +264,11 @@ pub fn unpack(pack: &Path, dir: &Path) -> Result<usize> {
     Ok(files.len())
 }
 
-/// Whether `path` is a pack file (it starts with the pack's magic).
+/// Whether `path` is a pack file (it starts with the pack's magic, or with the one of before 0.45.0: reading it says so).
 pub fn is_pack_file(path: &Path) -> bool {
     use std::io::Read;
     let mut head = [0u8; 8];
-    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head == MAGIC
+    std::fs::File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && (&head == MAGIC || &head == OLD_MAGIC)
 }
 
 #[cfg(test)]
@@ -264,6 +289,9 @@ mod tests {
         let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
         assert!(!has(b"Test Quest") && !has(b"defs/items.ron") && !has(b"Sword"));
         assert!(read_all(b"not a pack").is_err());
+        // One of before 0.45.0: the one message.
+        let old = [OLD_MAGIC.as_slice(), &bytes[8..]].concat();
+        assert_eq!(read_all(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         // From disk: the index, then single files.
         let dir = std::env::temp_dir().join(format!("rustpg_pack_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -314,13 +342,17 @@ mod tests {
         std::fs::write(src.join("maps/start.map"), [1u8, 2, 3]).unwrap();
         std::fs::write(src.join(".git/HEAD"), "x").unwrap();
         std::fs::write(src.join(".hidden"), "x").unwrap();
+        // (The saves of whoever played it there are no part of it, nor the log beside them.)
+        std::fs::create_dir_all(src.join("saves")).unwrap();
+        std::fs::write(src.join("saves/quick.ron"), "()").unwrap();
+        std::fs::write(src.join("saves/log.txt"), "/home/somebody").unwrap();
         let file = base.join("game.rpgproject");
         assert_eq!(pack_dir(&src, &file).unwrap(), 2);
         assert!(is_pack_file(&file) && !is_pack_file(&src.join("project.ron")));
         let out = base.join("out");
         assert_eq!(unpack(&file, &out).unwrap(), 2);
         assert_eq!(std::fs::read(out.join("maps/start.map")).unwrap(), [1u8, 2, 3]);
-        assert!(!out.join(".git").exists() && !out.join(".hidden").exists());
+        assert!(!out.join(".git").exists() && !out.join(".hidden").exists() && !out.join("saves").exists());
         // A pack with a path leading out of its folder is refused.
         let evil = base.join("evil.rpgproject");
         std::fs::write(&evil, write(&[("../escape.txt".to_string(), b"x".to_vec())]).unwrap()).unwrap();

@@ -15,7 +15,7 @@ use eframe::egui_wgpu::RenderState;
 use editor_core::libfilter::{LibQuery, Offer};
 use editor_core::library::{LibAsset, LibDetail};
 use editor_core::Workspace;
-use rustpg_engine::library::{AssetRef, KINDS};
+use rustpg_content::library::{AssetRef, KINDS};
 use rustpg_engine::refactor::RefKind;
 
 #[derive(Default)]
@@ -292,7 +292,7 @@ impl LibraryPage {
             let started = std::time::Instant::now();
             let list = ws.library_assets();
             if std::env::var_os("RUSTPG_PERF").is_some() {
-                eprintln!("[perf] library: {} assets read with their filters' values in {} ms", list.len(), started.elapsed().as_millis());
+                eprintln!("[perf] library: {} assets read with their filters' values in {} ms", list.len(), started.elapsed().as_millis()); // (Printed: an answer of RUSTPG_PERF, no message.)
             }
             self.choices = Choices::of(&list);
             self.list = Some(Arc::new(list));
@@ -1312,7 +1312,7 @@ mod ui_tests {
                 }
                 lib.set_def_value(RefKind::Spell, &id, v).unwrap();
             }
-            lib.save_defs();
+            lib.save_defs().unwrap();
         }
         editor_core::files::create_project(&dir.join("game")).unwrap();
         let mut ws = Workspace::new(dir.join("game"), editor_core::Gpu::No).unwrap();
@@ -1382,7 +1382,7 @@ mod ui_tests {
     /// of the creator's own is put on and taken off there.
     #[test]
     fn the_library_is_filtered_by_pack_licence_and_tag_and_an_asset_looked_at_closely() {
-        use rustpg_engine::packs::PackManifest;
+        use rustpg_content::packs::PackManifest;
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let dir = std::env::temp_dir().join(format!("rustpg-library-filters-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);

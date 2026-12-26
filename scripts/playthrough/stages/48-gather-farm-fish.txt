@@ -1,0 +1,16 @@
+# Mining a vein, felling a tree, sowing and harvesting a plot and fishing in the village pond.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 290
+@expect * "copper_ore": 
+@expect * "log": 
+@expect * "wheat": 
+@expect * "trout": 
+seed 9; wait 1; press f9; wait 4; console take parchment-one-sheet 10; console take javelin 8; console take robes 1; console take book 1; console take amulet 1; console take dungeoneers-pack 1; console take flail 1; console take apple_pie 1; console give_item("pickaxe", 1); console give_item("woodcutter_axe", 1); console give_item("wheat_seeds", 2); console give_item("fishing_rod", 1); settime 10
+console teleport("mine", "entrance"); waitmap mine; wait 3; console defeat_enemies(); wait 1; select player; console place("player", 4, 5); wait 2; hold up 0.1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 2; status; shot {shots}/mined.png
+console teleport("forest", "west"); waitmap forest; wait 4; answer; wait 1; answer; wait 1; console place("player", 54, 29); wait 2; hold up 0.1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 1; press e; wait 2; status; shot {shots}/felled.png
+console teleport("village", "signpost_square"); waitmap village; wait 3; console place("player", 3, 35); wait 2; hold up 0.1; press e; wait 2; status; shot {shots}/sown.png
+settime +96; wait 4; status; press e; wait 2; status; shot {shots}/harvest.png
+console place("player", 67, 55); wait 2; hold up 0.1; press e; wait 2; minigame bite; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; status; wait 2; press e; wait 2; minigame bite; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; status; wait 2; press e; wait 2; minigame bite; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; status; wait 2; press e; wait 2; minigame bite; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; keydown e; wait 0.6; keyup e; wait 0.3; status; wait 2; status; shot {shots}/caught.png
+select party
+quit

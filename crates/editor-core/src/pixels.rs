@@ -106,9 +106,9 @@ impl PixelDoc {
         if let Some(dir) = root.join(&self.rel).parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
-        std::fs::write(root.join(&self.rel), bytes).map_err(|e| format!("writing {}: {e}", self.rel))?;
+        crate::files::write_file(root.join(&self.rel), bytes).map_err(|e| format!("writing {}: {e}", self.rel))?;
         // (The game in the Play tab reads the new picture, not the one loaded before.)
-        rustpg_engine::render::shared::forget(&root.join(&self.rel));
+        rustpg_engine::sys::file_changed(&root.join(&self.rel));
         self.saved = self.img.clone();
         self.dirty_at.set(None);
         Ok(())

@@ -2,7 +2,8 @@
 
 Guidelines for anyone (people and coding agents) working on R(ust)PG: a Rust isometric RPG
 engine (`crates/engine`), the game runner (`crates/game`) and the editor (`crates/studio`, the
-binary `rustpg-editor`, over `crates/editor-core`).
+binary `rustpg-editor`, over `crates/editor-core`; the asset library, packs and exports are
+`crates/content`).
 
 ## Branching concept
 
@@ -137,7 +138,7 @@ gh pr merge --merge                          # after CI: the Release workflow ta
 only report success, without running, on a push to `master` whose tree is the merged pull
 request's (that pull request tested it) and on a pull request that changes only documents no check
 reads (`ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, the root `README.md`,
-`Documentation/architecture.md`, the issue and pull request templates; the manual, `CHANGELOG.md`
+the issue and pull request templates; the manual, `Documentation/architecture.md`, `CHANGELOG.md`
 and the workflows are read by tests, so they are checked): `scripts/ci/needed.sh` decides. Such a
 push to `master` still compiles (without testing) when `master` has no cache for its `Cargo.lock`
 yet: caches of a pull request are its own, `master`'s are read by every branch, so new branches,
@@ -151,13 +152,13 @@ by surprise: bump the three together in a `feature/` branch. Its jobs are the re
 | Check | What it does | Runs for |
 |---|---|---|
 | *Branch policy* | `cargo xtask check-branch HEAD BASE` (seconds: xtask without the engine) | every PR (required) |
-| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace without the editor, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own: of its 97 (2026-12-16) CI runs the eight named in `scripts/ci/play-tests.txt` (`scripts/ci/engine-tests.sh`, two at a time: `RUSTPG_PLAY_TESTS=2`; the 77 of 2026-12-14 took 75 minutes on its software renderer, and all run in the *Checks before merging*)) and the editor's tests each in a process of its own (`scripts/ci/editor-tests.sh`): on the software renderer a texture is main memory, and four games at once or all the editor's tests in one process pass the runner's 16 GB (2026-12-14), and clippy of the game for Windows (`--target x86_64-pc-windows-gnu -p rustpg-game`, no linking) | every PR (required) |
+| *Build, lint, test* | `cargo clippy --all-targets --all-features -D warnings`, the binaries and examples (`cargo build --workspace --bins --examples`, uploaded for *Runtime smoke*), `cargo test` (workspace without the editor, `--locked`; the repository's dev profile without debug info: the dependencies, optimized, come from the cache; the tests that start a game are one binary, `play`, each test in a process of its own: CI runs only those named in `scripts/ci/play-tests.txt` (`scripts/ci/engine-tests.sh`, two at a time: `RUSTPG_PLAY_TESTS=2`; the 77 of 2026-12-14 took 75 minutes on its software renderer, and all run in the *Checks before merging*)) and the editor's tests each in a process of its own (`scripts/ci/editor-tests.sh`): on the software renderer a texture is main memory, and four games at once or all the editor's tests in one process pass the runner's 16 GB (2026-12-14), and clippy of the game for Windows (`--target x86_64-pc-windows-gnu -p rustpg-game`, no linking) | every PR (required) |
 | *Runtime smoke* | `scripts/ci/smoke.sh` on the binaries *Build, lint, test* built (it compiles nothing; it runs after that job, also when a test there failed): the game and the editor on a copy of the example project under Xvfb (four starts of the game, 15 PASS lines: the title and a clean quit; a map, the clock and how long loading takes, one start; an old save loaded, a map change with its autosave and a quick save, one start; a fight; a game built by an agent client through the editor's agent server without a window and that server's other tools walked on it (one editor for both), the editor in a window opening a map) | every PR (advisory) |
 | *Version* | `cargo xtask check-version BRANCH` | release PRs (required) |
 | *Release builds* | `builds.yml`, all at the same time: macOS editor + game per architecture (two `macos-latest` jobs), Linux editor + game + the packaging tool (`xtask` with `dist`), Windows editor + game (MinGW-w64) | release PRs, manual runs |
 | *Packages* | assembles the release builds without compiling: universal macOS binaries (`llvm-lipo`), `xtask dist` (AppImage, Flatpak, Windows zip, unsigned macOS app), the smoke run of the AppImage's game and editor under Xvfb (`scripts/ci/package-smoke.sh`, as on macOS below; plus the editor's home screen, the starter pack and the downloads' contents), downloads as artifact (kept 30 days: the release publishes them) | release PRs (required) |
 | *Windows* | clippy and tests on `windows-latest` (MSVC; the runner has no Vulkan device, so the tests that draw are skipped) | release PRs, manual runs |
-| *macOS* | clippy for editor and game, the engine's tests on `macos-latest` | release PRs, manual runs |
+| *macOS* | clippy for editor and game, the tests of the engine and of `crates/content` (export, signing) on `macos-latest` | release PRs, manual runs |
 | *macOS app* | signs the app ad hoc (`codesign --deep`), verifies, zips it (`macos-app.yml`) | release PRs, manual runs |
 | *macOS package* | the signed app's zip unpacked on `macos-latest`, `codesign --verify --deep --strict`, then `scripts/ci/package-smoke.sh` on its game (title screen, a map with its picture, a clean exit) and its editor (the agent server drawing a map off screen, the window opening a map, a clean exit), each run with a time limit (the runner's paravirtual Metal device) | release PRs, manual runs (advisory) |
 
@@ -182,7 +183,7 @@ wgpu and winit get only patch updates (the engine draws on egui-wgpu's device) a
 with egui by hand.
 
 `cargo xtask` (crates/xtask) runs the same tasks locally: `check-version BRANCH`,
-`check-branch HEAD BASE`, `release-notes X.Y.Z` (no engine: builds in seconds), and
+`check-branch HEAD BASE`, `fill-example [--list]`, `release-notes X.Y.Z` (no engine: builds in seconds), and
 `cargo xtask-dist [--out DIR]` (xtask with the `dist` feature; needs `cargo build --release`
 first; refuses binaries that need glibc > 2.35).
 
@@ -194,13 +195,15 @@ CI runs them only on pull requests into `master` (once for a version, on `develo
 cargo build --workspace                      # also rebuilds rustpg-game for editor play-tests
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo clippy --locked --target x86_64-pc-windows-gnu -p rustpg-game -- -D warnings   # the game for Windows
-cargo test --workspace                       # every test, the 97 play tests too: CI runs only eight of those (scripts/ci/play-tests.txt)
+cargo test --workspace                       # every test, all the play tests too: CI runs only those of scripts/ci/play-tests.txt
 ```
 
 - `example_project/` and the editor's starter asset library (`assets/starter_library/`)
   are plain files, edited with the editor (or through its AI agent server). An asset the example
   gains or changes goes to the starter library too (*Send to library*, or `library_send` with
-  `replace`); the tests check that both agree (`starter_library_has_every_example_asset` and `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`) and that the German translation is complete.
+  `replace`); the models, pictures and sounds both have are in git only once, in the library, and are put into the example from the
+  list `example_project/.gitignore` (by the game, the editor, the tests and the scripts themselves, or `cargo xtask fill-example`;
+  `--list` writes the list again: test `the_example_lists_what_it_has_from_the_starter_library`); the tests check that both agree (`starter_library_has_every_example_asset` and `starter_library_is_consistent` in `crates/editor-core/tests/content.rs`) and that the German translation is complete.
   Never delete or commit `example_project/saves/` (it is ignored; it may hold the user's saves).
 - Build the game in release mode (`cargo build --release --workspace`) before testing
   the editor's *Publishing* page or `cargo xtask-dist`.
@@ -223,11 +226,11 @@ cargo test --workspace                       # every test, the 97 play tests too
   enum variants at the end, and give new fields `#[serde(default)]`. From 1.0.0 on every
   format change comes with a migration. `crates/engine/tests/fixtures/`
   holds files that the tests load; they are changed or removed only with the maintainer's word. Everything a
-  version before 0.41.0 wrote (projects, maps, saves, packs) is refused with one message naming 0.41.0.
+  version before 0.45.0 wrote (projects, maps, saves, packs) is refused with one message naming 0.45.0.
 - A tile is always 32 world pixels (`project::TILE_SIZE`); the screen shows it at the view's scale, which follows
   the window's size (0.37: no longer a fixed number of screen pixels).
 - Features are verified end to end with scripted runs: `RUSTPG_AUTOPLAY` for the game and
-  `RUSTPG_STUDIO_SCRIPT` for the editor (see `crates/game/src/main.rs` and
-  `crates/studio/src/main.rs` for the commands), plus screenshots. Run destructive tests on a
+  `RUSTPG_STUDIO_SCRIPT` for the editor (see `crates/game/src/words.rs` and
+  `crates/studio/src/words.rs` for the commands), plus screenshots. Run destructive tests on a
   copy of `example_project`, and set `RUSTPG_EDITOR_CONFIG` / `RUSTPG_LIBRARY` to scratch folders
   so the user's recent-projects list and asset library are not touched.

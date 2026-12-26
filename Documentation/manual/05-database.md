@@ -387,7 +387,7 @@ Alert, Magic Initiate, Savage Attacker, Skilled (origin); Ability Score Improvem
 Archery, Defense, Great Weapon Fighting, Two-Weapon Fighting (fighting style); the boons of Combat
 Prowess, Dimensional Travel, Fate, Irresistible Offense, Spell Recall, the Night Spirit and Truesight
 (epic boons). Some of them do in play only part of what their text says (*Alert*'s initiative but not
-its swap, *Magic Initiate*'s spells not yet): see [Gameplay › Feats](09-gameplay.md#feats). The script
+its swap): see [Gameplay › Feats](09-gameplay.md#feats). The script
 functions `give_feat`, `has_feat` and `feats()`, the condition *Has feat* and the action *Give feat*
 work with them ([Scripting](08-scripting.md), [Events](07-events.md)).
 
@@ -419,7 +419,9 @@ player's faction marked, and the standing the player starts at with each (their 
 read), **Change the id** (every character, race, placed character, event and script that names it
 follows, one step) and **Remove** (says what still names it). A race, a character definition or a placed character joins
 one by its *Faction* field (a placed one's in the map's Inspector), which offers the factions in
-use. See
+use. Below the table, **Standing lost for an unseen kill** (1) and **Standing lost for a witnessed kill** (5) say what
+it costs the player when the party kills one of a faction's characters; 0 = nothing. The table's last column, **Kills don't
+matter**, is for a faction that nobody holds a kill against (wild beasts, monsters): no standing is lost for it. See
 [Characters › Factions](06-characters.md#factions).
 
 ## Materials
@@ -615,9 +617,8 @@ the settings as they are, saved or not). What the title reads while it is drawn 
 the logo and its place, the entries, the menu's side and panel, the darkening, the game's name.
 Another background (a map, its tile or hour, a picture), skin or font makes the preview again half
 a second after the last change (on the example that takes one to three seconds in a debug build).
-It plays no sound and takes no keys; the pointer lights up the row under it. While a game runs in
-the Play tab the preview waits (both would share the game's look, fonts and language): *Stop that
-game* ends it.
+It plays no sound and takes no keys; the pointer lights up the row under it. It shows beside a game
+running in the Play tab too: each has its own look, fonts and language.
 
 - **Background**: *A map* (empty = the start map) with the tile the **camera** looks at, the
   **hour** it shows (the clock stands still there) and **Drift** (the camera wanders slowly), or *A
@@ -634,9 +635,14 @@ game* ends it.
   quit* and *Quit* to the pause menu. A **custom entry** has a label (translated like dialogs), a
   line under it, and the script function it runs. In the pause menu, the menu closes and the
   function runs as from an event (dialogs included). On the title screen, the title stays: what the
-  function does at once (variables, sounds, a toast) happens, and anything that waits (a dialog, a
-  cut-scene) runs once the game starts; *Scroll text* is the exception: it rolls over the title
-  screen at once. The example's title screen has a custom *Credits* entry that runs
+  function does at once (variables, sounds, a toast) happens, and a dialog, a question, a number asked,
+  a picture or *Scroll text* it opens lies over the title and is read and answered there. When it is closed, and after a
+  *Wait*, the function's next action follows. Some actions need a game that runs and are **skipped** on the title screen: the
+  log (and the Play tab) says which, and the function goes on with its next action. They are what walks somebody (*Move*, *Move
+  route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Short rest* and
+  *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Expose to
+  poison*, *Start timer*, *Autosave*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
+  map*). A cut-scene plays without its skipped actions. The example's title screen has a custom *Credits* entry that runs
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
 - **Credits** (on the *Game* page): the text of the Credits page, which a menu with a *Credits* entry shows (scrolling
   with Up / Down or the wheel). It is translated like dialogs.
@@ -752,6 +758,77 @@ number of targets, a boon or bane, light, unlocking, *ends* conditions (the firs
 the target has: Lesser Restoration, Protection from Poison), a magical contagion, every curse (*Remove Curse*, *Greater Restoration*), a script function `(caster, x, y, slot)`), its
 **look** (a projectile, an impact effect (a sprite sheet) and its scale or an [animation](#animations), a sound) and an icon.
 
+A condition, a boon or a bane that lasts **one round** (a part's *Rounds* 1, or a spell of one round or without a duration) ends
+when its **Until** says (since 0.45): *Source end*, the default, holds through the caster's next turn (the SRD's *until the end
+of your next turn*: Color Spray), *Source start* ends as that turn begins (*until the start of your next turn*: Shield, Ray of
+Frost), *Target start* and *Target end* go by the next turn of the one who has it. Of several rounds it only says whose turns
+are counted. The class actions and hits that give a condition (Turn Undead, Stunning Strike), a stat block's save actions and
+its attacks' effects have the same field.
+
+What a target that **makes** the save gets stands after an **On save** part (since 0.45: *Flesh to Stone*, *Ray of
+Enfeeblement*); an **Only** part's *Hp over* is for those with more hit points than that (*Power Word Stun*).
+
+More parts and fields since 0.45: **Ends** says what ends the spell on a target before its time, *damage* or *another's action*
+(*Sleep*, *Hypnotic Pattern*); **Spares** names the creature types that always make its saves (*Flesh to Stone*: constructs);
+**Repeat**'s *Saves that decide* asks for so many of a kind (*Flesh to Stone*, *Contagion*: 3); a **Lasting**
+area *Acts at the end of a turn* instead of at its start (with *repeat* also on whoever enters it: *Moonbeam*, *Grease*), and with *Rolls* the spell's later uses move it (*Flaming Sphere*).
+**Moved (with Again)** moves the whole area by so many feet with the spell's *Again* (*Moonbeam*: 60) or turns a line from the caster (*Gust of Wind*);
+**Acts on whoever comes in** says whether being pushed, thrown or pulled into the area counts as entering it (*However they come in*, the usual), only walking
+in does (*Only walking in themselves*: *Spike Growth*, "moves into or within") or coming in does nothing (*Not on coming in*: *Stinking Cloud*).
+*moves* lets a cloud drift away from the caster each turn, as it does a wall; **Nobody sees through it** is for a wall that can be walked through (*Wall of
+Fire*); **Gone after damage in all** ends it after so much damage dealt (*Guardian of Faith*: 60).
+
+More parts, each for one sentence of a spell's text (since 0.45):
+
+| Part | What it is for |
+|---|---|
+| **Area grows** | The radius is so many feet more for each slot level above the spell's own (*Fog Cloud*: 20). |
+| **Raise max HP** | The hit point maximum and the hit points rise by the dice for the spell's duration (*Aid*, *Heroes' Feast*). |
+| **Short rest** | The targets have a short rest's benefits, each once until its next long rest (*Prayer of Healing*). |
+| **Save of** | Creatures of these types, or of this size and larger, *fail* the save, or make it with *disadvantage* or *advantage* (*Blight*: plants fail). |
+| **Escape** | The spell's condition ends when the target's action, a Strength (Athletics) check against the spell's DC, breaks free (*Entangle*, *Web*). |
+| **Willing** | One of the caster's side lets it happen and makes no save (*Calm Emotions*). |
+| **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
+| **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
+| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). |
+| **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
+| **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
+| **Reach** | Its range by the caster's level (a cantrip) or the slot's (*Spare the Dying*: 30 ft at level 5, 60 at 11, 120 at 17). |
+| **Later** | More damage at the end of the target's next turn, once and without another save (*Acid Arrow*, *Vitriolic Sphere*). |
+| **Leaps** | On two equal damage dice it leaps to another foe within so many feet (*Chromatic Orb*). |
+| **Breached** | The parts after it act where a broken section of the spell's wall stood (*Wall of Ice*); a **Lasting** wall has *Hit points a ten-foot section*, their armor class, and what they are immune and vulnerable to. |
+
+More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*); a **Push**'s *Feet more per point of the modifier*; a
+**Mode**'s *From slot level*; **Only**'s *Up to size* and *Only one it holds*; **Ends**' *Its own side is hurt*. More buffs: *Commanded* (a word of *Command*),
+*Indifferent*, *Interposed* (half cover against one foe), *Attacks on* (disadvantage against the caster), *Falters* (a save each turn or only the Dodge
+action) and *Check loss* (dice off ability checks).
+
+A **Buff** has *Dice by slot level* (*Magic Weapon*: 1, 2, 3; *Conjure Minor Elementals*: 2d8 to 7d8), and **Kill** *To 0 hit points instead of dead*.
+
+**Repeat** has *Its own damage dice* where they are not the spell's first (*Weird*: 5d10) and *Damage only, no save* (*Ensnaring Strike*). Two more buffs:
+*More max HP*, and *Confused*, which rolls *Confusion*'s d10 at the start of each turn.
+A poison's *An action wakes a sleeper* is for *Essence of Ether* and *Spider's Sting*. A class action may name what pays
+for it when its own uses are gone (*Used up: paid from*: Intimidating Presence from *Rage*).
+
+**Then a save** asks whoever took the spell's damage for a saving throw that takes nothing off it: the parts after it are for
+those who fail (*Heat Metal*: Constitution, then the disadvantage). With *Drops the metal it holds* one that fails drops the metal weapon in its hand
+and is spared the rest, unless it wears metal armor. **Repeat**'s *Stays after the full duration* makes the condition last for good
+when the caster concentrates for the spell's whole duration (*Flesh to Stone*); its *Save again when hurt* asks for the save whenever the
+target takes damage, with *Not at its turns* only then (*Dominate Person*). **Ends**' *Only from the caster's side* counts only damage
+the caster or its allies do (*Charm Person*), and **Save**'s *Advantage in a fight with the caster* is for "if you or your allies are fighting
+it". Damage parts that follow each other are one hit of their sum (*Flame Strike*: fire and radiant). A feature's or trait's *Condition immunity* can
+hold only *Only while raging* (Mindless Rage).
+
+**Lower max hp** takes hit points off the target's maximum on a failed save: *As much as the damage taken* from the parts before it
+(*Harm*; *Only damage of type* counts one kind), or dice, and *Never below* a number (*Harm*: 1; 0 = down to nothing, and the
+target dies). It comes back with a long rest, or through a **Cure** part with *Gives back lowered maximum HP* (*Greater
+Restoration*); the buff **Max hp kept** keeps it from being lowered (*Aura of Life*).
+
+**Targets** with a count of 0 takes any number (*Mass Heal*); with an **area** it takes so many in it of the caster's choice: foes for a spell
+that harms, else friends (*Slow*: 6; *Weird*: 0). **Heal**'s *Divided among them* makes its dice one amount for all of them (*Mass Heal*). A **line**'s
+*Width* is 5 feet when 0. New buffs: **Save bonus** (a number on saves, all or one ability's), **One attack** (the Attack action
+gives one) and **Somatic fails** (a chance that a spell with gestures fails), all three *Slow*'s (since 0.45).
+
 A spell with an area shows it at the top of its tab (since 0.36): the tiles it covers drawn on the
 game's isometric grid, with the caster (the blue ring) and the tile it is aimed at (outlined), as
 *Range* and *Area* are changed below. They are the tiles a fight hits: a sphere or cylinder of a
@@ -823,7 +900,7 @@ as a trigger, and **Runs**:
   the caller's *self* (so `self_name()` and `"self"` targets mean the caller); a script calls it
   with `call_common("id")`.
 - **Parallel while flag**: while the flag is set, its actions run again and again beside play, in a
-  queue of their own (put a *Wait* in it); clearing the flag stops it at once. For a clock that
+  queue of their own (put a *Wait* in it; it doesn't run down while a window or dialog is open); clearing the flag stops it at once. For a clock that
   ticks, a rain dance, a bell every minute.
 - **Autorun while flag**: while the flag is set, its actions run whenever no other event is
   running, and the player waits for them. Clear the flag in its actions to end it, or it starts
@@ -849,7 +926,7 @@ story: they aren't sent to the asset library.
 The game's own settings are pages under *Game* in the Project browser, each a tab: **Game** (its
 name, where it starts, credits), **Hero & party** (the player's character and
 portrait, the character creator, the bag, the party's size and how it is built (the step *Your party*: [Gameplay › Building the party](09-gameplay.md#building-the-party)), companions, levels), **Rules** (the SRD's options,
-magic), **World** (the day's length, the hour new games start at, factions, the maps' titles),
+magic), **World** (the day's length, the hour new games start at, factions and what killing one of theirs costs, the maps' titles),
 **Look & feel** (the UI skin, fonts, dialog portraits, emotions, facings, the shadows' softness in
 the world drawn in three dimensions, the sign on a long map change), **Title & menus** (the
 title screen, the pause menu, the action bar), **Sound** (the game's own sounds, battle music),

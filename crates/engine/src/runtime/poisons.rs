@@ -4,7 +4,7 @@
 //! hero or a character: a Constitution save (with advantage from Antitoxin, Protection from
 //! Poison or a dwarf's resilience), the damage and the conditions.
 
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::srd::conditions::{self, Buff, Condition};
 
@@ -28,12 +28,12 @@ impl Game {
     pub(super) fn coat_with(&mut self, who: Who, item: &str) -> bool {
         let Some(p) = self.poison_of(item).filter(|p| p.kind.coats()) else { return false };
         let db = &self.project.db;
-        let weapon = self.weapon_of(who);
+        let weapon = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string);
         let w = weapon.as_deref().and_then(|id| db.item(id)).and_then(|d| d.weapon.clone());
         let ammo = w.as_ref().is_some_and(|w| w.ranged.as_ref().is_some_and(|r| !r.ammo.is_empty()));
         let on = match (&weapon, &w) {
             // A bow or crossbow: the ammunition it shoots next.
-            (Some(_), Some(w)) if ammo => w.ranged.as_ref().and_then(|r| self.ammo_of(who, &r.ammo)),
+            (Some(_), Some(w)) if ammo => w.ranged.as_ref().and_then(|r| self.next_ammo(who, &r.ammo).map(|(a, ..)| a)),
             (Some(id), Some(w)) if matches!(w.damage_type, Some(DamageType::Piercing | DamageType::Slashing)) => Some(id.clone()),
             _ => None,
         };
@@ -43,15 +43,14 @@ impl Game {
         };
         // In a fight it is the turn's Bonus Action (SRD 5.2.1: injury poison "can be applied as a
         // Bonus Action").
-        if let Err(why) = self.fight_bonus_item_use_by(who) {
+        if let Err(why) = self.fight_use(who, true) {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
             return true;
         }
         let more = if ammo { p.ammunition.saturating_sub(1) } else { 0 };
         let coating = Coating { poison: item.into(), on: on.clone(), left: (p.minutes > 0.0).then_some(p.minutes * 60.0), more };
-        match self.who_index(who) {
-            Some(i) => self.loaded.entities[i].coating = Some(coating),
-            None => self.world.coating = Some(coating),
+        if let Some(s) = self.sheet_mut(who) {
+            s.coating = Some(coating);
         }
         if self.fight.is_some() {
             let name = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
@@ -60,34 +59,17 @@ impl Game {
         self.bag_take(who, item, 1);
         let name = crate::lang::tr(&self.project.db.item(&on).map_or(on.clone(), |d| d.name.clone())).to_string();
         let said = match who {
-            Who::Player => crate::lang::tr_ui("You coat your {}.").replacen("{}", &name, 1),
+            Who::HERO => crate::lang::tr_ui("You coat your {}.").replacen("{}", &name, 1),
             w => crate::lang::tr_ui("{} coats the {}.").replacen("{}", &self.who_name(w), 1).replacen("{}", &name, 1),
         };
         self.ui.toast(said);
         true
     }
 
-    /// The weapon in `who`'s hand (its item).
-    fn weapon_of(&self, who: Who) -> Option<String> {
-        match self.who_index(who) {
-            Some(i) => self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-            None => self.world.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-        }
-    }
-
-    /// The ammunition `who` shoots next from a weapon that takes `weapon_ammo`: the hero's ([`Game::next_ammo`]), a
-    /// member's ammunition slot, else the first that fits in its bag.
-    fn ammo_of(&self, who: Who, weapon_ammo: &str) -> Option<String> {
-        let Some(i) = self.who_index(who) else { return self.next_ammo(weapon_ammo).map(|(a, ..)| a) };
-        let db = &self.project.db;
-        let e = &self.loaded.entities[i];
-        e.equipment.ammo.as_ref().filter(|q| q.count > 0 && db.ammo_fits(&q.item, weapon_ammo)).map(|q| q.item.clone()).or_else(|| e.inventory.iter().find(|s| s.count > 0 && db.ammo_fits(&s.item, weapon_ammo)).map(|s| s.item.clone()))
-    }
-
     /// The poison on an attack made of `made_of` (the weapon, the ammunition shot): the coating's
     /// item when it is on one of them.
     pub(super) fn coated_attack(&self, made_of: &[String]) -> String {
-        match &self.world.coating {
+        match &self.world.hero.coating {
             Some(c) if made_of.contains(&c.on) => c.poison.clone(),
             _ => String::new(),
         }
@@ -98,11 +80,11 @@ impl Game {
     pub(super) fn member_coated(&self, who: Who, ranged: bool) -> String {
         let Some(i) = self.who_index(who) else { return String::new() };
         let e = &self.loaded.entities[i];
-        let Some(c) = &e.coating else { return String::new() };
-        let weapon = e.equipment.item(crate::defs::EquipSlot::Weapon);
+        let Some(c) = self.sheet(who).and_then(|s| s.coating.as_ref()) else { return String::new() };
+        let weapon = self.gear_of(e).item(crate::defs::EquipSlot::Weapon);
         let ammo = weapon.and_then(|id| self.project.db.item(id)).and_then(|d| d.weapon.as_ref()?.ranged.as_ref().map(|r| r.ammo.clone())).filter(|a| !a.is_empty());
         let on = match (&ammo, ranged) {
-            (Some(a), true) => self.ammo_of(who, a),
+            (Some(a), true) => self.next_ammo(who, a).map(|(a, ..)| a),
             (None, false) => weapon.map(str::to_string),
             _ => None,
         };
@@ -113,53 +95,37 @@ impl Game {
         }
     }
 
-    /// `dt` seconds pass for the coating (frames outside fights, rounds on the hero's turns).
-    pub(super) fn tick_coating(&mut self, dt: f32) {
-        if self.world.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
-            self.world.coating = None;
-            self.ui.toast(crate::lang::tr_ui("The poison on your weapon has dried.").into_owned());
+    /// `dt` seconds pass for `who`'s coating (frames outside fights, rounds on its turns); it is said when it dried.
+    pub(super) fn tick_coating(&mut self, who: Who, dt: f32) {
+        let Some(s) = self.sheet_mut(who) else { return };
+        if s.coating.as_mut().is_some_and(|c| !c.tick(dt)) {
+            s.coating = None;
+            self.ui.toast(self.said_of(who, "The poison on your weapon has dried.", "The poison on {}'s weapon has dried."));
         }
     }
 
-    /// `dt` seconds pass for party member `who`'s coating (frames outside fights for every member, rounds on its turns).
-    pub(super) fn tick_member_coating(&mut self, who: Who, dt: f32) {
-        let Some(i) = self.who_index(who) else { return };
-        if self.loaded.entities[i].coating.as_mut().is_some_and(|c| !c.tick(dt)) {
-            self.loaded.entities[i].coating = None;
-        }
-    }
-
-    /// Outside fights: every party member's coating dries as time passes.
-    pub(super) fn tick_member_coatings(&mut self, dt: f32) {
-        let coated: Vec<Who> = self.loaded.entities.iter().filter(|e| e.coating.is_some()).map(|e| Who::Npc(e.uid)).collect();
+    /// Outside fights: everyone's coating of the party here dries as time passes.
+    pub(super) fn tick_coatings(&mut self, dt: f32) {
+        self.tick_coating(Who::HERO, dt);
+        let coated: Vec<Who> = self.loaded.entities.iter().map(|e| e.who()).filter(|w| self.sheet(*w).is_some_and(|s| s.coating.is_some())).collect();
         for who in coated {
-            self.tick_member_coating(who, dt);
+            self.tick_coating(who, dt);
         }
     }
 
     /// A hit with a coated weapon: the dose goes into `target` and the coating is used up (coated
     /// ammunition: one piece of it).
     pub(super) fn deliver_coating(&mut self, who: Who, target: Who, item: &str) {
-        self.spend_coating_of(who, item);
-        self.expose_to_poison(target, item, Some(who));
+        self.spend_coating(who, item);
+        self.blamed(Some(who), |g| g.expose_to_poison(target, item, Some(who)));
     }
 
-    /// One hit's dose of `who`'s coating of poison `item` is spent (the hero's, a party member's).
-    pub(super) fn spend_coating_of(&mut self, who: Who, item: &str) {
-        let Some(i) = self.who_index(who) else { return self.spend_coating(item) };
-        let e = &mut self.loaded.entities[i];
-        match &mut e.coating {
+    /// One hit's dose of `who`'s coating of poison `item` is spent.
+    pub(super) fn spend_coating(&mut self, who: Who, item: &str) {
+        let Some(s) = self.sheet_mut(who) else { return };
+        match &mut s.coating {
             Some(c) if c.poison == item && c.more > 0 => c.more -= 1,
-            Some(c) if c.poison == item => e.coating = None,
-            _ => {}
-        }
-    }
-
-    /// One hit's dose of the hero's coating of poison `item` is spent.
-    pub(super) fn spend_coating(&mut self, item: &str) {
-        match &mut self.world.coating {
-            Some(c) if c.poison == item && c.more > 0 => c.more -= 1,
-            Some(c) if c.poison == item => self.world.coating = None,
+            Some(c) if c.poison == item => s.coating = None,
             _ => {}
         }
     }
@@ -169,11 +135,7 @@ impl Game {
     pub(super) fn poison_save_mode(&self, who: Who) -> Mode {
         let buff = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, Buff::PoisonSaves));
         let resists = |r: &crate::races::RaceDef| r.resistances.iter().any(|t| t.eq_ignore_ascii_case("poison"));
-        let race = match who {
-            Who::Player => self.player_race().is_some_and(|r| resists(&r)),
-            // (A party member's race, 0.44.)
-            Who::Npc(uid) => self.member_race(uid).is_some_and(|(r, _)| resists(&r)),
-        };
+        let race = self.race_of(who).is_some_and(|(r, _)| resists(&r));
         if buff || race {
             Mode::Advantage
         } else {
@@ -186,7 +148,7 @@ impl Game {
     /// such poison.
     pub(super) fn expose_to_poison(&mut self, target: Who, item: &str, by: Option<Who>) -> bool {
         let Some(p) = self.poison_of(item) else {
-            eprintln!("[events] Expose to poison: '{item}' is no poison");
+            crate::say!(Events, "Expose to poison: '{item}' is no poison");
             return false;
         };
         // A bystander (`CharacterDef::combatant` off: no hit points) is left alone: no save, no
@@ -197,9 +159,9 @@ impl Game {
         let name = self.who_name(target);
         // (Basic Poison: no save, its damage only.)
         let rec = if p.has_save() {
-            self.poison_save = true;
+            self.resolving.poison_save = true;
             let rec = self.who_check(target, "con", p.dc, true);
-            self.poison_save = false;
+            self.resolving.poison_save = false;
             rec
         } else {
             None
@@ -211,36 +173,37 @@ impl Game {
         if self.fight.is_some() {
             let poison = self.project.db.item(item).map_or(item.to_string(), |d| crate::lang::tr(&d.name));
             let save_text = rec.as_ref().map_or(String::new(), |r| format!(", CON {}/{} {}", r.total, p.dc, crate::lang::tr_ui(if saved { "saved" } else { "failed" })));
-            self.fight_log(format!("{name}: {poison}{save_text}{}", if dmg > 0 { format!(", {dmg}") } else { String::new() }));
+            let line = format!("{name}: {poison}{save_text}");
+            if dmg > 0 {
+                self.resolving.said = Some(super::turns::Said::Line(format!("{line}, ")));
+            } else {
+                self.fight_log(line);
+            }
         }
         if dmg > 0 {
             self.poison_damage(target, dmg, by);
         }
         // The hero passing out outside a fight sleeps it off: the hours go by at once.
         let out = given.iter().filter(|c| c.condition == Some(Condition::Unconscious)).map(|c| c.seconds).fold(0.0, f32::max);
-        if target == Who::Player && self.fight.is_none() && out > 0.0 && !given.is_empty() {
-            self.world.advance_hours(out / 3600.0);
+        if target == Who::HERO && self.fight.is_none() && out > 0.0 && !given.is_empty() {
+            // (Unconscious for those hours, though the condition itself is never on the hero: concentration is broken.)
+            self.end_concentration(target);
+            self.pass_hours(out / 3600.0);
             let hours = (out / 3600.0).round().max(1.0) as i64;
             self.ui.toast(crate::lang::tr_ui("You pass out and wake {} hours later.").replacen("{}", &hours.to_string(), 1));
-            // (What lasted no longer than the sleep is over.)
-            for spec in given.iter().filter(|c| c.seconds > out) {
-                self.apply_player_effect(spec);
+            // (What lasted no longer than the sleep is over, the rest has run on by it.)
+            for mut spec in given.into_iter().filter(|c| c.seconds > out) {
+                spec.seconds -= out;
+                self.give_condition(target, &spec);
             }
             return true;
         }
         for spec in given {
-            match target {
-                Who::Player => self.apply_player_effect(&spec),
-                Who::Npc(_) => {
-                    if let Some(i) = self.who_index(target) {
-                        self.apply_entity_effect(i, &spec);
-                    }
-                }
-            }
+            self.give_condition(target, &spec);
             // (A poison's sleep: damage wakes it, `wake_poisoned`.)
             if spec.condition == Some(Condition::Unconscious) {
                 if let Some(a) = self.who_conditions_mut(target).and_then(|l| l.iter_mut().find(|a| a.condition == Some(Condition::Unconscious) && a.source.is_empty())) {
-                    a.source = POISON_SLEEP.into();
+                    (a.source, a.shaken) = (POISON_SLEEP.into(), p.shaken);
                 }
             }
         }
@@ -270,40 +233,25 @@ impl Game {
             self.combat_damage_parts(target, &[(dmg, Some(DamageType::Poison))], false, by, crate::srd::HitKind::Plain);
             return;
         }
-        match target {
-            Who::Player => {
-                self.hurt_player_by(dmg, Some(DamageType::Poison));
-            }
-            Who::Npc(_) => {
-                let Some(i) = self.who_index(target) else { return };
-                let n = self.who_block(target).map_or(dmg, |b| b.defenses().apply(dmg, Some(DamageType::Poison)));
-                if n > 0 {
-                    self.damage_entity(i, n);
-                }
-            }
-        }
+        self.hurt_who(target, dmg, Some(DamageType::Poison));
     }
 
     /// *Expose to poison*: `target` is "player", "self" (the trigger's owner) or a character's
     /// name.
     pub(super) fn poison_named(&mut self, target: &str, owner: Option<u32>, item: &str) {
-        let who = if target == "player" {
-            Some(Who::Player)
-        } else {
-            self.entity_index(target, owner).map(|i| Who::Npc(self.loaded.entities[i].uid))
-        };
+        let who = self.who_named(target, owner);
         match who {
             Some(w) => {
                 self.expose_to_poison(w, item, None);
             }
-            None => eprintln!("[events] Expose to poison: no character '{target}' on this map"),
+            None => crate::say!(Events, "Expose to poison: no character '{target}' on this map"),
         }
     }
 
     /// `coating=` for status: `POISON>ITEM[xN][:SECONDSs]` (`xN`: hits it still delivers, when
     /// more than one) or `-`.
     pub(super) fn coating_status(&self) -> String {
-        match &self.world.coating {
+        match &self.world.hero.coating {
             Some(c) => Self::coating_word(c),
             None => "-".into(),
         }
@@ -312,7 +260,7 @@ impl Game {
     /// `membercoating=` for status: each party member's coating as `coating=` says it (`kit:POISON>ITEM`, comma
     /// separated; 0.44), `-` = none.
     pub(super) fn member_coating_status(&self) -> String {
-        let v: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).filter_map(|e| Some(format!("{}:{}", self.who_key(Who::Npc(e.uid)), Self::coating_word(e.coating.as_ref()?)))).collect();
+        let v: Vec<String> = self.loaded.entities.iter().filter(|e| e.active && e.companion.is_some()).filter_map(|e| Some(format!("{}:{}", self.who_key(e.who()), Self::coating_word(self.sheet(e.who())?.coating.as_ref()?)))).collect();
         if v.is_empty() { "-".into() } else { v.join(",") }
     }
 

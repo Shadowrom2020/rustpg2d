@@ -2,7 +2,7 @@
 //! hero and on characters, with their rules, and ongoing damage or healing per round (6 seconds).
 //! They replaced the status effects of 0.27 (poison per second, haste, strength…). Weapons and
 //! touches apply them, so do the *Apply condition* / *Remove condition* actions and scripts. The
-//! hero's are in the save game (`WorldState::effects`); the runtime part is `runtime/effects.rs`.
+//! hero's are in the save game (`CharacterState::effects`); the runtime part is `runtime/effects.rs`.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,9 +11,68 @@ use super::damage::DamageType;
 /// Seconds of a round: ongoing damage and healing come once per round.
 pub const ROUND: f32 = 6.0;
 
+/// When something that lasts one round ends (the SRD's "until the start of your next turn", "until the end of its next
+/// turn"): whose turn ends it, and whether as that turn begins or once it is over. Of several rounds (a minute: 10) it only
+/// says whose turns are counted: they end as the turn after the last one begins.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum LastsUntil {
+    /// Until the end of the next turn of the one who did it (Color Spray, Guiding Bolt, a mummy's glare).
+    #[default]
+    SourceEnd,
+    /// Until the start of the next turn of the one who did it (Shield, Ray of Frost, Stunning Strike).
+    SourceStart,
+    /// Until the end of the next turn of the one it was done to (a ghoul's claw).
+    TargetEnd,
+    /// Until the start of the next turn of the one it was done to.
+    TargetStart,
+}
+
+/// What lasts until the end of somebody's next turn: a round, and the half that is left over in that turn, whose end drops it.
+pub const THROUGH_NEXT_TURN: f32 = ROUND * 1.5;
+
+impl LastsUntil {
+    pub fn is_default(&self) -> bool {
+        *self == LastsUntil::default()
+    }
+
+    /// The seconds `rounds` last (0 counts as 1: an instantaneous spell's effect), counted when the turns of
+    /// [`LastsUntil::on_target`] begin (`Game::rounds_run`).
+    pub fn secs(self, rounds: u32) -> f32 {
+        if rounds <= 1 && matches!(self, LastsUntil::SourceEnd | LastsUntil::TargetEnd) { THROUGH_NEXT_TURN } else { rounds.max(1) as f32 * ROUND }
+    }
+
+    /// Whether the turns of whoever has it are counted, not those of the one who did it.
+    pub fn on_target(self) -> bool {
+        matches!(self, LastsUntil::TargetStart | LastsUntil::TargetEnd)
+    }
+}
+
+/// Whether what somebody laid on a creature also ends with that one: a cleric's Turn Undead when the cleric can't act any
+/// more, an aboleth's domination when it dies. A spell held by concentration ends with the concentration anyway.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum LastsWhile {
+    /// It goes on without the one who did it (a poison, a web).
+    #[default]
+    Always,
+    /// Until the one who did it is defeated.
+    Alive,
+    /// Until the one who did it is defeated or incapacitated.
+    Able,
+    /// Until its bearer ends a turn with the one who did it out of its line of sight (a nalfeshnee's Horror Nimbus), or that one is defeated.
+    Seen,
+}
+
+impl LastsWhile {
+    pub fn is_default(&self) -> bool {
+        *self == LastsWhile::default()
+    }
+}
+
 /// The SRD's conditions. `Any` stands for "every condition" in *Has condition* / *Remove
-/// condition*, and for a name that is none of them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+/// condition*, and for a name that is none of them (read as such and said: its `Deserialize`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Condition {
     Blinded,
@@ -32,11 +91,62 @@ pub enum Condition {
     Unconscious,
     /// Levels 1 to 6 ([`ActiveCondition::level`]).
     Exhaustion,
-    #[serde(other)]
     Any,
 }
 
+/// Reads the variant's name. One that is none of the SRD's reads as `Any` (what holds it still loads), and is said once: an
+/// effect that names it does nothing, a condition or a cure that names it means every one.
+impl<'de> Deserialize<'de> for Condition {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Condition, D::Error> {
+        struct Name;
+        impl<'de> serde::de::DeserializeSeed<'de> for Name {
+            type Value = Condition;
+            fn deserialize<D: serde::Deserializer<'de>>(self, d: D) -> Result<Condition, D::Error> {
+                d.deserialize_identifier(self)
+            }
+        }
+        impl serde::de::Visitor<'_> for Name {
+            type Value = Condition;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a condition's name (Poisoned, Prone…)")
+            }
+            fn visit_str<E: serde::de::Error>(self, name: &str) -> Result<Condition, E> {
+                Ok(Condition::named(name).unwrap_or_else(|| {
+                    say_unknown(name);
+                    Condition::Any
+                }))
+            }
+        }
+        struct Variant;
+        impl<'de> serde::de::Visitor<'de> for Variant {
+            type Value = Condition;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("a condition")
+            }
+            fn visit_enum<A: serde::de::EnumAccess<'de>>(self, a: A) -> Result<Condition, A::Error> {
+                let (condition, rest) = a.variant_seed(Name)?;
+                serde::de::VariantAccess::unit_variant(rest)?;
+                Ok(condition)
+            }
+        }
+        d.deserialize_enum("Condition", &[], Variant)
+    }
+}
+
+/// Says a condition's name that is none of the SRD's, once a run.
+fn say_unknown(name: &str) {
+    static SAID: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+    if SAID.lock().is_ok_and(|mut s| s.insert(name.to_string())) {
+        crate::say!(Events, "condition {name:?} is none of the SRD's (Poisoned, Prone, …): read as Any");
+    }
+}
+
 impl Condition {
+    /// By its name in files (`Poisoned`, `Any`).
+    fn named(name: &str) -> Option<Condition> {
+        Condition::ALL.into_iter().chain([Condition::Any]).find(|c| format!("{c:?}") == name)
+    }
+
     /// The conditions (without `Any`).
     pub const ALL: [Condition; 15] = [
         Condition::Blinded,
@@ -198,9 +308,9 @@ impl Ongoing {
 }
 
 /// What a weapon, a touch, an action or a script applies.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(from = "SpecRepr")]
+#[serde(default)]
 pub struct ConditionSpec {
     /// `None` = only the ongoing damage or healing.
     pub condition: Option<Condition>,
@@ -267,34 +377,10 @@ impl ConditionSpec {
     }
 }
 
-#[derive(Deserialize)]
+/// A condition that is running.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
-struct SpecRepr {
-    condition: Option<Condition>,
-    seconds: f32,
-    level: u8,
-    save: Option<SaveDc>,
-    ongoing: Option<Ongoing>,
-    buff: Option<Buff>,
-}
-
-impl Default for SpecRepr {
-    fn default() -> Self {
-        SpecRepr { condition: None, seconds: 0.0, level: 0, save: None, ongoing: None, buff: None }
-    }
-}
-
-impl From<SpecRepr> for ConditionSpec {
-    fn from(r: SpecRepr) -> Self {
-        ConditionSpec { condition: r.condition, seconds: r.seconds.max(0.0), level: r.level, save: r.save, ongoing: r.ongoing, buff: r.buff }
-    }
-}
-
-/// A condition that is running.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(from = "ActiveRepr")]
 pub struct ActiveCondition {
     pub condition: Option<Condition>,
     /// Exhaustion's level (1-6).
@@ -317,6 +403,10 @@ pub struct ActiveCondition {
     /// the grappler); "" = unknown.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub by: String,
+    /// On whose turns its rounds are counted in a fight: `player`, or a character's uid (a monk's Stunning Strike: the monk's);
+    /// "" = on the caster's of the spell `source` names, else on those of whoever has it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub turns_of: String,
     /// A grapple's or restraint's escape DC (a monster's bite: "escape DC 13"); 0 = none.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub escape: i32,
@@ -324,6 +414,32 @@ pub struct ActiveCondition {
     /// (`SpellPart::Repeat`: Hold Person).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub repeat: Option<RepeatSave>,
+    /// Damage ends it, with everything else its `source` gave (Turn Undead, a Sleep Breath).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hurt_ends: bool,
+    /// With `hurt_ends`: only damage done by the one who gave it or somebody of that one's side (Charm Person).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hurt_by_giver: bool,
+    /// It ends when its bearer sees somebody of its own side take damage (Calm Emotions' indifference).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ally_hurt_ends: bool,
+    /// Whether it ends with the one its `source` names.
+    #[serde(default, skip_serializing_if = "LastsWhile::is_default")]
+    pub lasts_while: LastsWhile,
+    /// Another creature next to its bearer can end it with an action (Sleep, Hypnotic Pattern; with an `escape` DC by a check:
+    /// a cloaker torn off).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shaken: bool,
+    /// Its ongoing damage falls at the start of the turns of the one who gave it (`by`), not of its bearer's (a gelatinous
+    /// cube's acid): `Game::damage_on_own_turn`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub on_source_turn: bool,
+    /// The one its `source` names takes half of any damage while it lasts, and its bearer as much (a cloaker's Attach).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shares: bool,
+    /// A curse that takes hit points off the maximum every 24 hours: when it last did, or was laid (game hours).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<f64>,
 }
 
 /// A spell's saving throw repeated at the end of each of the bearer's turns (an
@@ -346,6 +462,44 @@ pub struct RepeatSave {
     /// At the start of the bearer's turns instead of the end: the damage first, then the save (Searing Smite).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub start: bool,
+    /// Whenever the bearer takes damage too (a harpy's song).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub hurt: bool,
+    /// Not on the bearer's turns (an aboleth's Dominate Mind: only when it is hurt).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_turns: bool,
+    /// The saves go on after `then` (a Paralyzing Breath: incapacitated, then paralyzed until a save).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub then_repeats: bool,
+    /// Made again when a long rest is finished (an otyugh's bite).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rest: bool,
+    /// So many successes end it, so many failures turn it into `then` (Flesh to Stone: 3; 0 or 1 = the first of either).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub of: u32,
+    /// The saves made and failed so far (with `of`).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub made: u32,
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub failed: u32,
+    /// How many seconds `then` lasts from that failed save on (0 = what is left of the first condition).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub then_secs: f32,
+    /// What it turned into stays when the spell was concentrated on for its whole duration (Flesh to Stone).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub kept: bool,
+    /// With `rest`: the dice a failed save takes off the bearer's hit point maximum, and what they took so far; it is back when
+    /// the condition ends (an otyugh's bite: 1d10).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub max_hp_dice: String,
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub max_hp_lost: i32,
+    /// No save at all, only the damage each time (Ensnaring Strike's vines, until they are broken).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_save: bool,
+    /// Its damage falls once, at the end of the bearer's next turn, and nothing is left of it then (Acid Arrow).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -464,8 +618,13 @@ pub enum Buff {
     /// A curse (SRD 5.2.1, *Curses*): it lasts its time or until magic that ends curses ends it
     /// (Remove Curse, Greater Restoration: a *Cure* part with *Curse*). `name` says which (a cursed
     /// magic item's id, a story's curse); what it does is the creator's (events and scripts test
-    /// it with `has_curse`).
-    Curse { name: String },
+    /// it with `has_curse`), besides what `does` says.
+    Curse {
+        name: String,
+        /// What it does by itself (a mummy's Rotting Fist).
+        #[serde(default, skip_serializing_if = "CurseDoes::is_none")]
+        does: CurseDoes,
+    },
     /// On each of its turns in a fight it first uses all its movement: walking straight away from the creature
     /// `mark` names (the caster, set when the spell lands: Compulsion, Eyebite's panic), toward it with `toward`,
     /// or dancing where it stands with `in_place` (Irresistible Dance).
@@ -505,6 +664,150 @@ pub enum Buff {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         fall: String,
     },
+    /// Its speed is `times` as much: 0 = it can't move (Power Word Stun above 150 hit points, Flesh to Stone's successful
+    /// save), 0.5 = half (Stunning Strike's successful save).
+    SpeedTimes { times: f32 },
+    /// Disadvantage on its D20 tests of these kinds: its saving throws (`saves`), its attack rolls (`attacks`) and its
+    /// ability checks (`checks`; Heat Metal the last two); with `ability` only on those made with that ability (Ray of
+    /// Enfeeblement: Strength). With `once` only on its next attack roll, then it ends (Vicious Mockery).
+    Disadvantage {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        saves: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        attacks: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        checks: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        once: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ability: Option<crate::srd::Ability>,
+    },
+    /// It can't make opportunity attacks (Shocking Grasp).
+    NoOpportunity,
+    /// It glows: it can't benefit from being invisible, and darkness doesn't hide it (Starry Wisp, Faerie Fire).
+    Outlined,
+    /// On each of its turns it can do only one of these: move, take an action, or take a bonus action (Abjure Foes).
+    OneThing,
+    /// Its hit point maximum is `hp` lower (a wight's Life Drain, Harm): until it finishes a long rest or magic gives it back
+    /// (a *Cure* part with *Hit point maximum*); one a spell gives as its boon or bane, no longer than the spell.
+    LessMaxHp { hp: i32 },
+    /// Its hit point maximum can't be lowered (Aura of Life).
+    MaxHpKept,
+    /// It can't take reactions (a copper dragon's Slowing Breath).
+    NoReactions,
+    /// On each of its turns it takes either an action or a bonus action, not both (a copper dragon's Slowing Breath).
+    OneAction,
+    /// `bonus` on its saving throws, below 0 a penalty; with `ability` only on those made with that ability (Slow: -2 on
+    /// Dexterity).
+    SaveBonus {
+        bonus: i32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ability: Option<crate::srd::Ability>,
+    },
+    /// The Attack action gives it one attack only, whatever Extra Attack it has (Slow). A monster's Multiattack is an action of
+    /// its own and stays.
+    OneAttack,
+    /// So many of a hundred of its spells with a Somatic component come to nothing: the action and the slot are gone (Slow: 25).
+    SomaticFails { percent: u32 },
+    /// Its hit point maximum is `hp` higher (Aid, Heroes' Feast): set by the spell. The same spell from two casters counts once,
+    /// the higher one.
+    MoreMaxHp { hp: i32 },
+    /// Confused (Confusion): no bonus actions and no reactions, and a d10 at the start of each of its turns says what it does:
+    /// 1 it walks off in a random direction, 2 to 6 nothing, 7 or 8 one melee attack against a random creature in reach, 9 or
+    /// 10 what it likes.
+    Confused,
+    /// On its next turn it does what it was told and nothing else, then the turn is over (Command). `mark`: who told it (the
+    /// caster, set when the spell lands).
+    Commanded {
+        word: CommandWord,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
+    /// Something stands between it and the creature `mark` names: at least half cover against that one (Arcane Hand's
+    /// Interposing Hand).
+    Interposed {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
+    /// Disadvantage on its attack rolls against the creature `mark` names (the caster, set when the spell lands: Bestow Curse).
+    AttacksOn {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        mark: String,
+    },
+    /// At the start of each of its turns in a fight a saving throw of `ability` against `dc` (the caster's spell save DC, set when the
+    /// spell lands); on a failure it takes the Dodge action that turn (Bestow Curse).
+    Falters {
+        ability: crate::srd::Ability,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        dc: i32,
+    },
+    /// It doesn't care about its foes: in a fight the computer's creature takes no part in it (Calm Emotions).
+    Indifferent,
+    /// These dice come off its ability checks (a copper dragon's Giggling Magic, with a die off its attack rolls).
+    CheckLoss { dice: String },
+}
+
+/// The words of the spell Command (`Buff::Commanded`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum CommandWord {
+    /// It moves toward the caster by the shortest way and stops within 5 feet.
+    Approach,
+    /// It drops what it holds.
+    Drop,
+    /// It moves away from the caster as fast as it can.
+    Flee,
+    /// It falls prone.
+    Grovel,
+    /// It doesn't move and does nothing.
+    Halt,
+}
+
+impl CommandWord {
+    pub fn name(self) -> &'static str {
+        match self {
+            CommandWord::Approach => "Approach",
+            CommandWord::Drop => "Drop",
+            CommandWord::Flee => "Flee",
+            CommandWord::Grovel => "Grovel",
+            CommandWord::Halt => "Halt",
+        }
+    }
+}
+
+/// What a curse does to whoever bears it, besides what events and scripts make of it (a mummy's Rotting Fist).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct CurseDoes {
+    /// The cursed can't regain hit points.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_healing: bool,
+    /// A long rest doesn't bring back its hit point maximum.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_max_hp: bool,
+    /// It gains nothing at all from a long rest (a mummy lord's).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_rest: bool,
+    /// These dice come off its hit point maximum every 24 hours (`3d6`; "" = nothing); at 0 it dies.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub max_hp_dice: String,
+}
+
+impl CurseDoes {
+    pub fn is_none(&self) -> bool {
+        *self == CurseDoes::default()
+    }
+
+    /// Both: the same curse laid again by another (a mummy's after its lord's).
+    fn with(&mut self, o: &CurseDoes) {
+        self.no_healing |= o.no_healing;
+        self.keeps_max_hp |= o.keeps_max_hp;
+        self.no_rest |= o.no_rest;
+        if self.max_hp_dice.is_empty() {
+            self.max_hp_dice = o.max_hp_dice.clone();
+        }
+    }
 }
 
 /// The SRD's special senses (a stat block's `senses` text names them; spells and items give the
@@ -581,6 +884,11 @@ fn english_cut(_what: BadgeWord, word: &str) -> String {
     badge_cut(word)
 }
 
+/// `word` of kind `what` cut to a badge, unless that reads like an ability's short name (Confusion: `CON`, Intimidation: `INT`).
+fn cut_apart(fixed: BadgeFixed, cut: BadgeCut, what: BadgeWord, word: &str) -> Option<String> {
+    Some(cut(what, word)).filter(|b| !super::Ability::ALL.iter().any(|a| fixed(a.short(), a.short()) == *b))
+}
+
 impl Buff {
     /// A short badge of what it does (an item's boon: `STR`, `FIR`, `HST`), in English.
     pub fn badge(&self) -> String {
@@ -596,7 +904,7 @@ impl Buff {
             Buff::Ac { .. } | Buff::AcBase { .. } => f("AC"),
             Buff::Speed { .. } => f("SPD"),
             Buff::Haste => f("HST"),
-            Buff::Resistance { types } => types.first().map_or_else(|| f("RES"), |t| cut(BadgeWord::DamageType, t)),
+            Buff::Resistance { types } => types.first().and_then(|t| cut_apart(fixed, cut, BadgeWord::DamageType, t)).unwrap_or_else(|| f("RES")),
             Buff::AbilityScore { ability, .. } => f(ability.short()),
             Buff::PoisonSaves => f("PSN"),
             Buff::HitDamage { .. } => f("DMG"),
@@ -617,7 +925,7 @@ impl Buff {
             Buff::SpiderClimb => f("CLM"),
             Buff::Fly { .. } => f("FLY"),
             Buff::Tongues => f("LNG"),
-            Buff::SkillBonus { skill, .. } => cut(BadgeWord::Skill, skill),
+            Buff::SkillBonus { skill, .. } => cut_apart(fixed, cut, BadgeWord::Skill, skill).unwrap_or_else(|| f("CHK")),
             Buff::Detect { .. } => f("DET"),
             Buff::NoHealing => f("-HP"),
             Buff::Exposed { .. } => f("EXP"),
@@ -630,6 +938,25 @@ impl Buff {
             Buff::Advantage { .. } => f("ADV"),
             Buff::Guarded => f("GRD"),
             Buff::Levitated { .. } => f("LEV"),
+            Buff::SpeedTimes { .. } => f("SPD"),
+            Buff::Disadvantage { .. } => f("DIS"),
+            Buff::NoOpportunity => f("-OA"),
+            Buff::Outlined => f("GLO"),
+            Buff::OneThing => f("ONE"),
+            Buff::LessMaxHp { hp } => format!("{}-{hp}", f("MAX")),
+            Buff::MaxHpKept => f("MAX"),
+            Buff::NoReactions => f("-RE"),
+            Buff::OneAction => f("ONE"),
+            Buff::SaveBonus { bonus, .. } => f(if *bonus < 0 { "-SAV" } else { "SAV" }),
+            Buff::OneAttack => f("ONE"),
+            Buff::SomaticFails { .. } => f("-SP"),
+            Buff::MoreMaxHp { hp } => format!("{}+{hp}", f("MAX")),
+            Buff::Confused => f("CNF"),
+            Buff::Commanded { .. } => f("CMP"),
+            Buff::Interposed { .. } => f("AC"),
+            Buff::AttacksOn { .. } | Buff::Falters { .. } => f("DIS"),
+            Buff::Indifferent => f("SNC"),
+            Buff::CheckLoss { .. } => f("-CHK"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),
@@ -642,8 +969,19 @@ impl Buff {
     }
 }
 
+/// What the source of a stat block's action or hit begins with (`action:Sleep Breath@130`).
+pub const ACTION: &str = "action:";
+
+/// Whether `source` is a spell's (`id@caster`), no action's of a stat block and no attack's.
+pub fn is_spell(source: &str) -> bool {
+    source.contains('@') && !source.starts_with(ACTION) && !source.starts_with("act:")
+}
+
 /// The source of a boon an effect gave (*Apply effect*: Antitoxin); its badge tells what it does.
 pub const BOON: &str = "boon";
+
+/// The source of what hits and spells took off a hit point maximum until a long rest ([`lower_max_hp`]).
+pub const MAX_HP: &str = "max-hp";
 
 /// The buffs running in `list`.
 pub fn buffs(list: &[ActiveCondition]) -> impl Iterator<Item = &Buff> {
@@ -662,6 +1000,7 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
             Buff::Hope if save && ability == crate::srd::Ability::Wis => adv = true,
             Buff::Advantage { saves, checks, .. } if (save && *saves) || (!save && *checks) => adv = true,
             Buff::CheckDie { dice: d } if !save => dice.push(d.clone()),
+            Buff::CheckLoss { dice: d } if !save => dice.push(format!("-{d}")),
             // (Pass without Trace: a fixed bonus, not spent.)
             Buff::SkillBonus { skill: s, bonus } if !save && !skill.is_empty() && s.eq_ignore_ascii_case(skill) => dice.push(bonus.to_string()),
             _ => {}
@@ -669,6 +1008,24 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
     }
     let spent = buffs(list).any(|b| matches!(b, Buff::CheckDie { .. })) && !save;
     (adv, dice, spent)
+}
+
+/// The fixed bonus the boons and banes in `list` give a saving throw `what` (`dex`, `save:dex`): Slow's -2.
+pub fn save_bonus(list: &[ActiveCondition], what: &str) -> i32 {
+    let what = what.trim_start_matches("save:");
+    buffs(list).map(|b| if let Buff::SaveBonus { bonus, ability } = b { if ability.is_none_or(|a| a.id().eq_ignore_ascii_case(what)) { *bonus } else { 0 } } else { 0 }).sum()
+}
+
+/// Whether the banes in `list` give disadvantage on an ability check (`save` = false) or a saving throw made with `ability`
+/// (Heat Metal, Ray of Enfeeblement).
+pub fn check_banes(list: &[ActiveCondition], ability: crate::srd::Ability, save: bool) -> bool {
+    buffs(list).any(|b| matches!(b, Buff::Disadvantage { saves, checks, ability: a, .. } if (if save { *saves } else { *checks }) && a.is_none_or(|a| a == ability)))
+}
+
+/// Whether bane `b` gives disadvantage on an attack roll made with `ability` (None: a monster's, Strength's when `strength`).
+pub fn attack_bane(b: &Buff, ability: Option<crate::srd::Ability>, strength: bool) -> bool {
+    use crate::srd::Ability;
+    matches!(b, Buff::Disadvantage { attacks, once, ability: a, .. } if (*attacks || *once) && a.is_none_or(|a| ability.map_or(strength && a == Ability::Str, |x| x == a)))
 }
 
 /// Ends the one-use check dice (Guidance) once a check used them.
@@ -681,46 +1038,36 @@ pub fn spend_check_dice(list: &mut Vec<ActiveCondition>) {
 pub fn apply_buff(list: &mut Vec<ActiveCondition>, buff: Buff, seconds: f32, source: &str) {
     // (A curse is kept by its name: several stand side by side, the same one is renewed.)
     let named;
+    let mut buff = buff;
     let source = match &buff {
-        Buff::Curse { name } => {
+        Buff::Curse { name, .. } => {
             named = format!("curse:{name}");
             named.as_str()
         }
         _ => source,
     };
-    list.retain(|a| !(a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff))));
-    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), escape: 0, repeat: None });
-}
-
-#[derive(Deserialize)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[serde(default)]
-struct ActiveRepr {
-    condition: Option<Condition>,
-    level: u8,
-    remaining: Option<f32>,
-    ongoing: Option<Ongoing>,
-    next_round: f32,
-    source: String,
-    buff: Option<Buff>,
-    by: String,
-    escape: i32,
-    repeat: Option<RepeatSave>,
-}
-
-impl Default for ActiveRepr {
-    fn default() -> Self {
-        ActiveRepr { condition: None, level: 0, remaining: None, ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None }
+    let same = |a: &ActiveCondition| a.source == source && a.buff.as_ref().is_some_and(|b| std::mem::discriminant(b) == std::mem::discriminant(&buff));
+    // (A curse laid again: all it does, and its days go on.)
+    let before = list.iter().find(|a| same(a)).cloned();
+    list.retain(|a| !same(a));
+    let since = before.as_ref().and_then(|a| a.since);
+    if let (Buff::Curse { does, .. }, Some(Buff::Curse { does: old, .. })) = (&mut buff, before.and_then(|a| a.buff)) {
+        does.with(&old);
     }
+    list.push(ActiveCondition { condition: None, level: 0, remaining: (seconds > 0.0).then_some(seconds), ongoing: None, next_round: 0.0, source: source.to_string(), buff: Some(buff), by: String::new(), turns_of: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, ally_hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, on_source_turn: false, shares: false, since });
 }
 
-impl From<ActiveRepr> for ActiveCondition {
-    fn from(r: ActiveRepr) -> Self {
-        ActiveCondition { condition: r.condition, level: r.level, remaining: r.remaining, ongoing: r.ongoing, next_round: r.next_round, source: r.source, buff: r.buff, by: r.by, escape: r.escape, repeat: r.repeat }
-    }
+/// Whose spell an effect's source names (`bless@130`: `130`, a `Game::who_tag`); None = no spell's.
+pub fn caster_tag(source: &str) -> Option<&str> {
+    source.rsplit_once('@').map(|(_, tag)| tag)
 }
 
 impl ActiveCondition {
+    /// The one whose turns count its rounds (`player` or a uid); None: whoever has it.
+    pub fn counter(&self) -> Option<&str> {
+        if self.turns_of.is_empty() { caster_tag(&self.source) } else { Some(&self.turns_of) }
+    }
+
     /// `poisoned:11.2`, `exhaustion2`, `ongoing:1d4fire:5.0` (status lines).
     pub fn status(&self) -> String {
         if self.buff.is_some() {
@@ -757,14 +1104,20 @@ impl ActiveCondition {
         let label = match (self.condition, &self.ongoing) {
             // (A magic item's boon: what it does, STR for a potion of giant strength.)
             // (… and a boon of an effect, Antitoxin's PSN.)
-            _ if (self.source.starts_with("item:") || self.source == BOON) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
-            _ if self.buff.is_some() => cut(BadgeWord::Source, self.source.split('@').next().unwrap_or("")),
+            _ if (self.source.starts_with("item:") || self.source == BOON || self.source == MAX_HP) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
+            // (… and what a feature or a stat block's action or hit gave: they are no spells, whose names a badge is cut from.)
+            _ if (self.source.starts_with("act:") || self.source.starts_with(ACTION)) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
+            // (A spell's: its name cut, or what it does when that reads like an ability, Confusion's CON.)
+            _ if self.buff.is_some() => cut_apart(fixed, cut, BadgeWord::Source, self.source.split('@').next().unwrap_or("")).unwrap_or_else(|| self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut))),
             (Some(Condition::Exhaustion), _) => format!("{}{}", fixed("EXH", "EXH"), self.level),
             (Some(c), _) if c != Condition::Any => fixed(c.badge(), c.badge()),
-            (_, Some(o)) => o.damage_type.map_or_else(|| fixed("REG", "REG"), |t| cut(BadgeWord::DamageType, t.id())),
+            (_, Some(o)) => o.damage_type.map_or_else(|| fixed("REG", "REG"), |t| cut_apart(fixed, cut, BadgeWord::DamageType, t.id()).unwrap_or_else(|| fixed("DMG", "DMG"))),
             _ => "?".into(),
         };
+        // (Over a minute in minutes, from an hour on in hours: Aid's eight.)
         match self.remaining {
+            Some(r) if r >= 3600.0 => format!("{label} {}{}", (r / 3600.0).ceil() as i32, fixed("h", "h")),
+            Some(r) if r > 60.0 => format!("{label} {}{}", (r / 60.0).ceil() as i32, fixed("min", "min")),
             Some(r) => format!("{label} {}", r.ceil() as i32),
             None => label,
         }
@@ -817,6 +1170,10 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
     };
     match list.iter_mut().find(|a| same(a)) {
         Some(a) => {
+            // (The longer one's turns count it.)
+            if remaining.is_none_or(|y| a.remaining.is_some_and(|x| y >= x)) {
+                a.turns_of.clear();
+            }
             a.remaining = match (a.remaining, remaining) {
                 (None, _) | (_, None) => None,
                 (Some(x), Some(y)) => Some(x.max(y)),
@@ -840,9 +1197,31 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
             source: source.to_string(),
             buff: None,
             by: String::new(),
+            turns_of: String::new(),
             escape: 0,
             repeat: None,
+            hurt_ends: false,
+            hurt_by_giver: false, ally_hurt_ends: false,
+            lasts_while: LastsWhile::Always,
+            shaken: false,
+            on_source_turn: false,
+            shares: false,
+            since: None,
         }),
+    }
+}
+
+/// [`apply_from`] with its rounds counted on the turns of `turns_of` (`player` or a uid; `ActiveCondition::turns_of`); one
+/// that is there already and lasts longer keeps its own.
+pub fn apply_counted(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source: &str, turns_of: &str) {
+    let same = |a: &ActiveCondition| if spec.buff.is_some() { a.buff == spec.buff } else { a.buff.is_none() && a.condition == spec.condition };
+    let longer = spec.buff.is_none() && list.iter().any(|a| same(a) && a.remaining.is_none_or(|r| spec.seconds > 0.0 && r > spec.seconds));
+    apply_from(list, spec, source);
+    if longer {
+        return;
+    }
+    if let Some(a) = list.iter_mut().rev().find(|a| same(a)) {
+        a.turns_of = turns_of.to_string();
     }
 }
 
@@ -862,11 +1241,76 @@ pub fn origin_of(list: &[ActiveCondition], c: Condition) -> &str {
     list.iter().find(|a| a.condition == Some(c)).map_or("", |a| a.by.as_str())
 }
 
+/// What was taken off the hit point maximum of who has `list`: by the conditions on it (an otyugh's bite), by hits and spells
+/// ([`lower_max_hp`]); less what a spell adds to it ([`max_hp_more`]: below 0 when that is more).
+pub fn max_hp_lost(list: &[ActiveCondition]) -> i32 {
+    let bites: i32 = list.iter().filter_map(|a| a.repeat.as_ref()).map(|r| r.max_hp_lost).sum();
+    bites + buffs(list).map(|b| if let Buff::LessMaxHp { hp } = b { *hp } else { 0 }).sum::<i32>() - max_hp_more(list)
+}
+
+/// What spells add to the hit point maximum of who has `list` (`Buff::MoreMaxHp`: Aid, Heroes' Feast): the same spell from several
+/// casters once, the highest.
+pub fn max_hp_more(list: &[ActiveCondition]) -> i32 {
+    let mut best: std::collections::BTreeMap<&str, i32> = Default::default();
+    for a in list {
+        if let Some(Buff::MoreMaxHp { hp }) = &a.buff {
+            let n = best.entry(a.source.split('@').next().unwrap_or("")).or_insert(0);
+            *n = (*n).max(*hp);
+        }
+    }
+    best.values().sum()
+}
+
+/// `n` more off the hit point maximum, until a long rest (SRD 5.2.1: a wight's Life Drain, Harm).
+pub fn lower_max_hp(list: &mut Vec<ActiveCondition>, n: i32) {
+    if let Some(Buff::LessMaxHp { hp }) = list.iter_mut().find(|a| a.source == MAX_HP).and_then(|a| a.buff.as_mut()) {
+        *hp += n;
+        return;
+    }
+    apply_buff(list, Buff::LessMaxHp { hp: n }, 0.0, MAX_HP);
+}
+
+/// A long rest is finished: what was taken off the hit point maximum is back, unless a curse (a mummy's) or a poison that takes
+/// it (an otyugh's, a death dog's) keeps it away.
+pub fn max_hp_rested(list: &mut Vec<ActiveCondition>) {
+    let kept = curses(list).any(|d| d.keeps_max_hp || d.no_rest) || list.iter().filter_map(|a| a.repeat.as_ref()).any(|r| r.rest && !r.max_hp_dice.is_empty());
+    if !kept {
+        list.retain(|a| a.source != MAX_HP);
+    }
+}
+
+/// Magic gives back all that was taken off the hit point maximum (Greater Restoration); what goes on taking it goes on.
+pub fn restore_max_hp(list: &mut Vec<ActiveCondition>) {
+    list.retain(|a| !matches!(a.buff, Some(Buff::LessMaxHp { .. })));
+    list.iter_mut().filter_map(|a| a.repeat.as_mut()).for_each(|r| r.max_hp_lost = 0);
+}
+
+/// What the curses in `list` do.
+pub fn curses(list: &[ActiveCondition]) -> impl Iterator<Item = &CurseDoes> {
+    buffs(list).filter_map(|b| if let Buff::Curse { does, .. } = b { Some(does) } else { None })
+}
+
+/// Whether who has `list` can't regain hit points (Chill Touch, a mummy's curse).
+pub fn no_healing(list: &[ActiveCondition]) -> bool {
+    buffs(list).any(|b| matches!(b, Buff::NoHealing)) || curses(list).any(|d| d.no_healing)
+}
+
 /// Ends the conditions `source` gave (a spell whose concentration ended). Returns how many.
 pub fn remove_source(list: &mut Vec<ActiveCondition>, source: &str) -> usize {
     let before = list.len();
     list.retain(|a| source.is_empty() || a.source != source);
     before - list.len()
+}
+
+/// Ends a grapple with what was only for as long as it (a constricting snake's Restrained): what the same action gave, and
+/// the restraint without an end of its own that the grappler laid on with its hit.
+pub fn end_grapple(list: &mut Vec<ActiveCondition>) {
+    let Some(g) = list.iter().find(|a| a.condition == Some(Condition::Grappled)).cloned() else { return };
+    remove(list, Condition::Grappled);
+    if g.source.starts_with(ACTION) {
+        remove_source(list, &g.source);
+    }
+    list.retain(|a| g.by.is_empty() || a.by != g.by || a.condition != Some(Condition::Restrained) || a.remaining.is_some() || a.escape > 0);
 }
 
 /// Ends a condition (`Any` = everything, ongoing damage too). Returns how many ended.
@@ -916,17 +1360,25 @@ pub type Tick = (i32, Option<DamageType>);
 /// Advances the conditions by `dt` seconds, drops those that ran out and returns the ongoing
 /// damage and healing that came due (once when it starts, then every round while it lasts).
 pub fn tick(list: &mut Vec<ActiveCondition>, dt: f32) -> Vec<Tick> {
+    tick_where(list, dt, |_| true)
+}
+
+/// [`tick`] where only what `runs` says loses time (a spell's effect counts its rounds on its caster's turns, not on those of
+/// whoever has it); ongoing damage and healing come for all of them.
+pub fn tick_where(list: &mut Vec<ActiveCondition>, dt: f32, runs: impl Fn(&ActiveCondition) -> bool) -> Vec<Tick> {
     // (A little slack: a 12 second condition gives two rounds, not a third at its very end.)
     const EPS: f32 = 1e-3;
     let mut out = Vec::new();
     for a in list.iter_mut() {
-        if let Some(r) = &mut a.remaining {
+        let runs = runs(a);
+        if let Some(r) = a.remaining.as_mut().filter(|_| runs) {
             *r -= dt;
         }
         if a.remaining.is_some_and(|r| r <= EPS) {
             continue;
         }
-        if let Some(o) = &a.ongoing {
+        // (One that falls on its giver's turns: `Game::damage_on_own_turn`.)
+        if let Some(o) = a.ongoing.as_ref().filter(|_| !a.on_source_turn) {
             a.next_round -= dt;
             if a.next_round <= EPS {
                 a.next_round += ROUND;
@@ -1065,6 +1517,28 @@ mod tests {
         assert_eq!(badges, ["-HP", "EXP", "-DMG", "AGN"]);
     }
 
+    /// What a failed save leaves (SRD 5.2.1): its bane reaches what it names, a grapple takes the restraint of the same action
+    /// along, and what ends it is kept in a save game.
+    #[test]
+    fn a_failed_saves_banes_reach_what_they_name_and_a_grapple_ends_whole() {
+        use crate::srd::Ability;
+        let bane = |ability: Option<Ability>, once: bool| Buff::Disadvantage { saves: false, attacks: !once, checks: !once, once, ability };
+        let mut list = Vec::new();
+        apply_buff(&mut list, bane(Some(Ability::Str), false), 6.0, "ray-of-enfeeblement@player");
+        assert!(check_banes(&list, Ability::Str, false) && !check_banes(&list, Ability::Dex, false) && !check_banes(&list, Ability::Str, true));
+        assert!(attack_bane(&bane(Some(Ability::Str), false), Some(Ability::Str), false) && !attack_bane(&bane(Some(Ability::Str), false), Some(Ability::Dex), true));
+        assert!(attack_bane(&bane(None, true), None, false) && !check_banes(&[], Ability::Str, false));
+        list.clear();
+        apply_from(&mut list, &ConditionSpec::new(Condition::Grappled, 0.0), "action:Constrict@5");
+        apply_from(&mut list, &ConditionSpec::new(Condition::Restrained, 0.0), "action:Constrict@5");
+        apply_from(&mut list, &ConditionSpec::new(Condition::Poisoned, 60.0), "sting@7");
+        (list[2].hurt_ends, list[2].lasts_while) = (true, LastsWhile::Able);
+        end_grapple(&mut list);
+        assert_eq!(list.iter().map(|a| a.condition).collect::<Vec<_>>(), [Some(Condition::Poisoned)]);
+        let back: Vec<ActiveCondition> = ron::from_str(&ron::to_string(&list).unwrap()).unwrap();
+        assert_eq!(back, list);
+    }
+
     #[test]
     fn item_boons_are_badged_by_what_they_do() {
         let mut list = Vec::new();
@@ -1072,7 +1546,13 @@ mod tests {
         apply_buff(&mut list, Buff::Resistance { types: vec!["fire".into()] }, 60.0, "item:potion-of-resistance-fire@player");
         apply_buff(&mut list, Buff::AttackDie { dice: "1d4".into(), minus: false }, 60.0, "bless@player");
         let badges: Vec<String> = list.iter().map(|a| a.badge()).collect();
-        assert_eq!(badges, vec!["STR 3600", "FIR 60", "BLE 60"]);
+        assert_eq!(badges, vec!["STR 1h", "FIR 60", "BLE 60"]);
+        let long = |secs| {
+            let mut list = Vec::new();
+            apply_buff(&mut list, Buff::AttackDie { dice: "1d4".into(), minus: false }, secs, "bless@player");
+            list[0].badge()
+        };
+        assert_eq!((long(8.0 * 3600.0), long(600.0)), ("BLE 8h".to_string(), "BLE 10min".to_string()), "a long one is said in hours or minutes, not in thousands of seconds");
     }
 
     fn with(c: Condition) -> Vec<ActiveCondition> {
@@ -1196,7 +1676,7 @@ mod tests {
         assert_eq!(ron::from_str::<ConditionSpec>(&ron::to_string(&spec).unwrap()).unwrap(), spec);
         let mut l = Vec::new();
         apply(&mut l, &spec);
-        assert_eq!(l[0].badge(), "TRU 3600");
+        assert_eq!(l[0].badge(), "TRU 1h");
         assert_eq!(Sense::ALL.map(Sense::id), ["darkvision", "blindsight", "tremorsense", "truesight", "see invisibility"]);
     }
 
@@ -1208,19 +1688,28 @@ mod tests {
         assert!(!spec.is_nothing() && spec.summary().contains("PSN"));
         let mut l = Vec::new();
         apply(&mut l, &spec);
-        assert_eq!((l.len(), l[0].buff.clone(), l[0].badge()), (1, Some(Buff::PoisonSaves), "PSN 3600".to_string()));
-        // (Old files without a boon read as before.)
+        assert_eq!((l.len(), l[0].buff.clone(), l[0].badge()), (1, Some(Buff::PoisonSaves), "PSN 1h".to_string()));
         assert_eq!(ron::from_str::<ConditionSpec>("(condition: Some(Poisoned), seconds: 6.0)").unwrap().buff, None);
+    }
+
+    /// Every name reads back; one that is none of them is `Any` (and said).
+    #[test]
+    fn a_condition_that_is_none_reads_as_any() {
+        for c in Condition::ALL.into_iter().chain([Condition::Any]) {
+            assert_eq!(ron::from_str::<Condition>(&ron::to_string(&c).unwrap()).unwrap(), c);
+        }
+        let spec: ConditionSpec = ron::from_str("(condition: Some(Posioned), seconds: 6.0)").unwrap();
+        assert!(spec.condition == Some(Condition::Any) && spec.is_nothing());
+        assert!(ron::from_str::<Condition>("Poisoned(3)").is_err());
     }
 
     #[test]
     fn conditions_round_trip() {
-        // The new format round-trips.
         let s = ConditionSpec { level: 2, save: Some(SaveDc { ability: "con".into(), dc: 10 }), ongoing: Some(Ongoing { dice: "1d4".into(), damage_type: Some(DamageType::Acid) }), ..ConditionSpec::new(Condition::Exhaustion, 0.0) };
         let back: ConditionSpec = ron::from_str(&ron::to_string(&s).unwrap()).unwrap();
         assert_eq!(back, s);
         assert_eq!(s.summary(), "Exhaustion +2 + 1d4 acid per round (CON DC 10)");
-        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None };
+        let a = ActiveCondition { condition: Some(Condition::Poisoned), level: 0, turns_of: String::new(), remaining: Some(3.0), ongoing: None, next_round: 0.0, source: String::new(), buff: None, by: String::new(), escape: 0, repeat: None, hurt_ends: false, hurt_by_giver: false, ally_hurt_ends: false, lasts_while: LastsWhile::Always, shaken: false, shares: false, since: None, on_source_turn: false };
         let back: ActiveCondition = ron::from_str(&ron::to_string(&a).unwrap()).unwrap();
         assert_eq!(back, a);
     }
@@ -1260,5 +1749,23 @@ mod tests {
         assert!(check_boons(&l, crate::srd::Ability::Str, "athletics", false).0);
         assert_eq!(Buff::Advantage { saves: true, attacks: false, checks: false }.badge(), "ADV");
         assert_eq!(Buff::Guarded.badge(), "GRD");
+    }
+    /// What lasts until the end of a turn has a half round more than what ends at its start; a condition given again keeps
+    /// the longer time, and the turns that count it.
+    #[test]
+    fn the_longer_of_two_keeps_whose_turns_count_it() {
+        assert_eq!([LastsUntil::SourceStart, LastsUntil::SourceEnd, LastsUntil::TargetStart, LastsUntil::TargetEnd].map(|u| (u.secs(0), u.secs(1), u.secs(10), u.on_target())), [(6.0, 6.0, 60.0, false), (9.0, 9.0, 60.0, false), (6.0, 6.0, 60.0, true), (9.0, 9.0, 60.0, true)]);
+        let mut list = Vec::new();
+        let stunned = |secs: f32| ConditionSpec::new(Condition::Stunned, secs);
+        apply_counted(&mut list, &stunned(60.0), "", "7");
+        apply_counted(&mut list, &stunned(6.0), "", "player");
+        assert_eq!((list.len(), list[0].remaining, list[0].counter()), (1, Some(60.0), Some("7")));
+        // (A spell's for longer: counted on its caster's.)
+        apply_from(&mut list, &stunned(600.0), "hold@9");
+        assert_eq!((list[0].remaining, list[0].counter()), (Some(600.0), Some("9")));
+        // (Until removed: nobody counts it.)
+        apply(&mut list, &stunned(0.0));
+        apply_counted(&mut list, &stunned(6.0), "", "player");
+        assert_eq!((list[0].remaining, list[0].turns_of.as_str()), (None, ""));
     }
 }

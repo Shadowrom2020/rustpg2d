@@ -145,9 +145,9 @@ fn double_damage(m) {
 |---|---|---|
 | `damage` | `attacker`, `target`, `target_def`, `amount`, `crit` | A hit on the player or a character: `amount` is the damage after resistances; set it (0 = no damage). `attacker` is `"player"` for the player's own hits, else `""`; `target` is `"player"` or the character's name, `target_def` its definition. Poison and burning aren't hits. |
 | `heal` | `target`, `amount` | Healing of the player or a character (items, spells, *Heal* actions); 0 = none. |
-| `item_use` | `item`, `cancel` | The player uses an item from the inventory (also equipping it): `cancel = true` stops it. |
+| `item_use` | `item`, `cancel`, `user` | The hero or a party member uses an item from its bag (also equipping it; `user`: `"player"`, the member's name): `cancel = true` stops it. |
 | `xp` | `amount` | Experience the player is about to gain (or lose). |
-| `level_up` | `level`, `hp`, `mana` | What reaching `level` gives: HP healed (max HP follows *Experience and levels*). `mana` is always 0 and does nothing (spells use slots since 0.30). |
+| `level_up` | `level`, `hp`, `mana`, `who` | What reaching `level` gives the hero or a party member (`who`: `"player"`, the member's name; members since 0.45): HP healed (max HP follows *Experience and levels*). `mana` is always 0 and does nothing (spells use slots since 0.30). |
 | `buy` | `item`, `price`, `merchant` | The price of one item in a merchant's stock. Asked when the trade window opens and after each trade, so the window shows it. `merchant` is the merchant's name on the map. |
 | `sell` | `item`, `price`, `merchant` | What a merchant pays for one item; -1 = not interested (it may be -1 coming in, too). |
 | `craft` | `recipe`, `count`, `cancel` | Making a recipe: `count` results per make; `cancel = true` stops it ("You can't make that now."). |
@@ -155,6 +155,7 @@ fn double_damage(m) {
 | `new_game` | (empty) | A new game starts, before the start map is entered: give items, set flags and variables. |
 | `save` | `slot` | The game is about to be saved; variables set here are saved with it. |
 | `load` | `slot` | A game was loaded. |
+| `language` | `code` | The player chose another language in the options (`code`: `"de"`; 0.44), the menu still open: make texts a script keeps (`set_text`) again in it. Nothing to change. |
 | `menu_open` | `menu`, `cancel` | `"pause"`, `"character"`, `"skills"`, `"spells"`, `"journal"` or `"map"` is about to open: `cancel = true` keeps it shut. |
 | `damage_number` | `value`, `kind`, `text`, `color`, `size` | A damage number appears (`kind`: `"hit"`, `"crit"` or `"hurt"` = the player's side hurt): change its `text`, `color` (a colour name or `"#rrggbb"`; `""` = the usual) or `size` (× the usual). Asked once per number. |
 | `effect_apply` | `target`, `effect`, `strength`, `seconds`, `cancel` | A status effect (`"poison"`, `"stun"`…) is about to start on `"player"` or a character: change its strength or length, or cancel it. |
@@ -178,7 +179,9 @@ player" mean that member: its bag (`has_item`, `item_count(item)`, `give_item`, 
 purse), its hit points (`player_hp`, `player_max_hp`), its abilities, proficiencies and checks (`ability`, `modifier`,
 `is_proficient`, `check`, `passive`), its spells (`knows_spell`, `cast_spell(spell)` casts with its slot on itself), its
 level and classes (`level`, `class`, `subclass`, `class_level`, `classes`), feats (`has_feat`, `feats`), attunement
-(`attuned`), race (`player_race`), conditions (`has_condition(id)`) and alignment (`alignment`, `alignment_law`,
+(`attuned`, and since 0.45 `attune`, `end_attunement`, `item_charges`, `set_item_charges`), race (`player_race`), conditions (`has_condition(id)`, since 0.45 `exhaustion`,
+`set_exhaustion`, `has_curse`, `concentrating`), saving throws (`save`), hit dice (`hit_dice`) and Heroic Inspiration
+(`give_heroic_inspiration`…; all since 0.45) and alignment (`alignment`, `alignment_law`,
 `alignment_morality`, `alignment_is`), sex (`player_sex`, `is_female`, `is_male`, `{speaker:sir|madam}` in texts) and
 contagions (`has_disease`, `infect`, `cure_disease`); a member worships no god (`god()` is `""`, `worships(..)` false).
 What belongs to the party stays the party's: money, quests, flags, variables, reputation, experience; and what only the
@@ -326,8 +329,11 @@ file. The text is checked as you type; *Save all* (Ctrl+S) writes it.
   makes upper and lower case count, Escape closes the bar. **In all scripts** lists the places in
   every script of the project (file, line and the line's text); a click goes there, in another
   file's tab too.
-- **Problems**: what doesn't compile and ids that don't exist in the project (a misspelled item, a
-  missing spawn point, an unknown texture) are said at their line, underlined in red.
+- **Problems**: what doesn't compile, ids that don't exist in the project (a misspelled item, a
+  missing spawn point, an unknown texture) and calls of functions that neither your scripts, an
+  enabled plugin, the engine nor Rhai have are said at their line, underlined in red; the project
+  check says them too. (Not checked: a function of a module, `m::f()`, and one you ask for first with
+  `is_def_fn("f", 0)`.)
 - **Renames**: renaming an item, map, sound or texture in the editor also updates the ids in
   scripts, where they are passed directly to an API function.
 
@@ -468,7 +474,7 @@ definition. These functions let a story attune the hero or play with an item's c
 | Function | Description |
 |---|---|
 | `attuned(item)` | Whether the hero is attuned to the magic item. *(since 0.31)* |
-| `attune(item)` | Attunes the hero to a magic item they carry at once: a story's attunement, with no hour passing and no class asked. `false` when they don't have it, already are attuned, or have three items. A cursed item curses them ([Gameplay › Curses](09-gameplay.md#curses)). *(since 0.31)* |
+| `attune(item)` | Attunes the hero ([whoever speaks](#whoever-speaks)) to a magic item they carry at once: no hour passes, else the rules are those of T in the window. `false` when they don't have it, it needs no attunement, it is for other classes or races (`attune_by`; until 0.45 not asked), they are attuned to it already, or to three items. A cursed item curses them ([Gameplay › Curses](09-gameplay.md#curses)). *(since 0.31)* |
 | `knocked_out(name)` | Whether a fight knocked out a character of this name (or definition id) instead of killing it: the player chose *Knock out* at its finishing blow. A bandit to bring in alive: `if knocked_out("Bandit Chief") { … }`. *(since 0.32)* |
 | `end_attunement(item)` | Ends the hero's attunement to a magic item; `false` when they weren't attuned, or while a cursed item's curse binds them. *(since 0.31)* |
 | `item_charges(item)` | The charges left on the hero's first stack of a magic item (worn first, then the bag); `-1` when they don't have it or it has no charges. *(since 0.31)* |
@@ -571,6 +577,7 @@ fn shrine_blessing() {
 | `sleep(hours)` | The player sleeps (camping, an inn keeper's "Rest"): the screen fades, the clock moves on, HP and spell slots are restored, timed effects end, then *Woke up* triggers run. Refused with enemies nearby. *(queued, blocks)* |
 | `is_sitting()` / `is_sleeping()` | Whether the player sits on furniture / lies in a bed (or the night is passing). |
 | `lockpick(dc, var)` | Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable, e.g. `lockpick(15, "vault"); then_call("vault_result");`. Until 0.27 the lockpicking game. *(queued)* |
+| `pick_pocket(name)` | The one who acts tries the pocket of that character: a DEX (Sleight of Hand) check against its passive Perception ([Picking pockets](09-gameplay.md#picking-pockets)). Unnoticed they get all its coins, else one of the first thing it carries. Its *Pocket picked* or *Pocket: caught* triggers say how it went *(queued)* *(since 0.45)*. |
 | `unlock_achievement(id)` | Unlocks an achievement (*Story › Achievements*) for the player: a toast, kept across save games. *(queued)* |
 | `achievement_unlocked(id)` | Whether the player has unlocked an achievement (in any game). |
 | `open_crafting(station)` | Opens the crafting window with the recipes of a station (*Items › Recipes*), e.g. `open_crafting("alchemy")` on an alchemy table's trigger. *(queued)* |
@@ -717,8 +724,8 @@ themselves, choices waiting.
 | Function | Description |
 |---|---|
 | `cutscene(function)` | Plays a cut-scene: the timeline of that id, else a script function of that name. *(queued)* |
-| `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y`. *(queued, blocks until it arrives)* |
-| `approach(target, other)` | Walks a character up to another one, stopping a tile before it (along the longer axis); then both face each other. *(queued, blocks)* |
+| `walk_to(target, x, y)` | Walks a character (`"player"` too) onto tile `x`, `y` in a straight line, through walls and whatever else stands in the way: one `walk_to` for each corner goes round them. *(queued, blocks until it arrives)* |
+| `approach(target, other)` | Walks a character up to another one in a straight line, through walls and whatever else stands in the way, stopping a tile before it (along the longer axis); then both face each other. *(queued, blocks)* |
 | `place(target, x, y)` | Puts a character on tile `x`, `y` at once: `"player"`, `SELF`, a placed character's name, or a character definition's id (the first on the map of that definition: one placed without a name, as a spawner's, e.g. `place("giant-rat", 12, 8)`). Saved for NPCs. *(queued)* |
 | `camera_to(x, y)` | Pans the camera to tile `x`, `y` over a second (easing in and out) and waits. It stays there while the event or cut-scene runs, then glides back to the player; a map change returns it at once. *(queued)* |
 | `camera_to(x, y, options)` | Options `#{ seconds: 2, easing: "in_out", zoom: 2, wait: false }`: easing `linear`, `in`, `out` or `in_out`; zoom 1 = usual, 2 = twice as close (0.25 to 4); `wait: false` goes on at once, e.g. a pan while a title card shows. *(queued)* |
@@ -832,6 +839,8 @@ fn meet_tilda() {
 
 Options `#{ repeat: true` (again and again; the event doesn't wait) `, skip: false` (wait until a
 taken tile is free instead of leaving the step out) `, wait: false }`. *(queued)*
+A route stands while any window, menu or dialog is open, and goes on after it; only the routes the running event itself
+started go on under its dialogs (`wait: false`, then `say(…)`: someone walks while the line is read, and the next line too).
 
 ```rust
 fn guard_greets() {
@@ -844,7 +853,8 @@ fn guard_greets() {
 #### Timers
 
 A named countdown, shown at the top of the screen or hidden; when it runs out it runs a function
-and / or fires a custom event. Timers pause while a menu or a dialog is open, and are saved.
+and / or fires a custom event. Timers pause while any window, menu or dialog is open (the inventory, the map, a script's
+window…), and are saved.
 
 | Function | Description |
 |---|---|
@@ -943,7 +953,8 @@ A **window** is a panel in the middle of the screen with a title and rows: lines
 pictures and buttons. It pauses the game; Up / Down or the pointer choose a button, E, Enter or a
 click press it, Esc closes the window. A button runs a script function and
 the window stays open: the function can open it again with the same id to show new values (the
-selection stays), or close it. A pause-menu entry of your own
+selection stays), or close it. What the function opens itself (a dialog, a number asked, rolling text, a picture, a rest, a
+sleep) lies over the window and takes the keys and the mouse until it is done. A pause-menu entry of your own
 ([Title screen and menus](05-database.md#title-screen-and-menus)) can open a window as a page of
 the pause menu. Windows aren't saved.
 
@@ -1024,7 +1035,8 @@ one name space with the project's.
 | `hour()` | Time of day in hours, `0` to `24` (`13.5` = half past one in the afternoon). |
 | `is_night()` | Whether it is night (dark on outdoor maps). |
 | `is_sneaking()` | Whether the player is sneaking (the sneak key: Left Ctrl or V). |
-| `set_hour(hour)` | Sets the time of day, e.g. `set_hour(22)`. *(queued)* |
+| `set_hour(hour)` | Sets the time of day, e.g. `set_hour(22)`. No time goes by: nothing runs down. *(queued)* |
+| `pass_time(hours)` | Lets hours of the world's time go by at once, e.g. `pass_time(3)` or `pass_time(0.5)`, past midnight too: the clock moves on, crops grow, and conditions, spells, shapes and [everything else that lasts](09-gameplay.md#time-of-day) run down, as on a journey. Nobody rests. *(queued)* *since 0.45* |
 | `day()` | The in-game day: `0` on the first day; midnight and sleeping move it on. For things that happen once a day (see the recipe *A stall that sells what was made*). |
 
 ### Weather
@@ -1103,7 +1115,7 @@ tool (`"dex:thieves-tools"`, `"int:smiths-tools"`).
 | `trap_state(name)` | The state of the trap of the zone or prop of that name on this map: `"armed"`, `"found"` (noticed, still armed), `"disarmed"`, `"sprung"`; `""` without such a trap. *(since 0.32)* |
 | `disarm_trap(name)` | Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch): it no longer springs. *(since 0.32)* |
 | `change_shape(who, form)` | The character `who` (its name or `"self"`) takes the shape of the character definition `form` and keeps its hit points ([Events › Shapes](07-events.md#shapes)): a lycanthrope's animal. `""` as the form brings back its own. *(queued, since 0.35)* |
-| `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape its own hit points and brings the old ones back with its own shape, as *Polymorph* does. *(queued, since 0.35)* |
+| `change_shape(who, form, keep_hp)` | Like `change_shape`; `keep_hp` false gives the shape hit points of its own (its definition's, in full) and brings the old ones back with its own shape; at 0 in the shape it is itself again, the rest of the damage taken from the old ones. *(queued, since 0.35)* |
 | `own_shape(who)` | The character `who` in another shape is itself again. *(queued, since 0.35)* |
 | `poison(target, item)` | Exposes the hero (`"player"`), the script's owner (`"self"`) or a character to the poison of an item: its Constitution save, then its damage and conditions ([Gameplay › Poisons](09-gameplay.md#poisons)); a bystander is left alone. A drugged ale, a gas trap. *(since 0.32)* |
 | `infect(disease)` | Exposes the speaker (*since 0.44*; else the hero) to a magical contagion (*Rules › Contagions*): its saving throw, then its onset ([Gameplay › Magical contagions](09-gameplay.md#magical-contagions)); nothing while that one is immune to it after an earlier one. A dirty well, a sick villager's cough. *(since 0.32)* |
@@ -1148,7 +1160,7 @@ Spells are the SRD's (since 0.30): casters cast them with spell slots by their c
 | `spell_slots(level)` | How many spell slots of a level (1-9) the hero has at their class level. *(since 0.30)* |
 | `slots_left(level)` | The hero's spell slots of a level left until a rest. *(since 0.30)* |
 | `restore_slots()` | Gives the hero all their spell slots back (a potion, a shrine). *(since 0.30)* |
-| `prepare_spell(spell)` | Prepares a spell for a preparing caster (cleric, druid, paladin, wizard) as far as their count allows; `false` when it can't. *(since 0.30)* |
+| `prepare_spell(spell)` | Prepares a spell for a preparing caster (cleric, druid, paladin, wizard) as far as their count allows (the spells a class always has prepared don't count, since 0.45); `false` when it can't. It only fills a free place and takes no spell off, so it uses up none of the changes a long rest or a level allows, as on the *Spells* tab. *(since 0.30)* |
 | `is_prepared(spell)` | Whether the hero has the spell prepared. *(since 0.30)* |
 | `concentrating()` | The id of the spell the hero concentrates on, `""` when none. *(since 0.30)* |
 | `cast_spell(spell)` | The hero casts a spell outside a fight on themselves, with a slot; in an event a party member set off, that member casts it on itself with its own slot (since 0.44). *(queued; since 0.30)* |
@@ -1234,13 +1246,14 @@ running keeps the longer duration; exhaustion adds a level.
 | `subclass()` | The hero's subclass id (`"champion"`, `"thief"`), `""` before they chose one. *(since 0.30)* |
 | `class_level()` / `class_level(class)` | The hero's level in their (first) class (0 without a class); `level()` is the character level, all classes together. With a class: the level in that one of their classes, `class_level("wizard")` (0 when it is not one of theirs). *(since 0.30; with a class since 0.42)* |
 | `resource(resource)` | Uses left of one of the hero's class resources: `resource("rage")`, `resource("ki")`, `resource("second-wind")`, `resource("lay-on-hands")` (its hit points); 0 without it. A short rest gives back those that recharge on one, a long rest all. *(since 0.30)* |
-| `has_feature(feature)` | Whether the hero has a class feature at their level, by its id (*Characters › Classes*, the class's features): `has_feature("second-wind")`; chosen options count too (a subclass's); a feat taken there is `has_feat`. *(since 0.30)* |
+| `has_feature(feature)` | Whether the hero has a class feature or a racial trait at their level, by its id (*Characters › Classes*, the class's features; the race's traits): `has_feature("second-wind")`, `has_feature("thieves-cant")`; chosen options count too (a subclass's); a feat taken there is `has_feat`. In an event a party member set off: that member's (`speaker()`, *since 0.45*). *(since 0.30)* |
+| `has_feature(feature, target)` | The same for one of the party by name: `"player"` = the hero, a party member's name, `"self"` in a member's own events; false when nobody of that name is in the party. `has_feature("thieves-cant", "Wren")`. *(since 0.45)* |
 | `give_feat(feat)` | The hero takes a **feat** (SRD 5.2.1; *Rules › Feats*), whatever its prerequisite asks; one it has already only when the feat is *Repeatable*. What the feat asks to choose (an ability score increase, Skilled's proficiencies) takes the first options: the first abilities it allows (Strength first) still below its maximum, the first skills and tools the hero lacks. A background's origin feat, a reward, a story's gift: `give_feat("alert")` (the *Give feat* action). *(queued, since 0.42)* |
 | `has_feat(feat)` | Whether the hero has taken a feat: at a level-up, in the creator or given (`has_feat("alert")`). *(since 0.42)* |
 | `feats()` | The feats the hero has taken, as their ids (a repeatable one as often as it was taken). *(since 0.42)* |
 | `level_up_pending()` | Whether level-up choices (the hero's or a party member's) wait for the level-up window. *(since 0.30)* |
 | `set_class(target, class)` | Gives the hero (`"player"`) or a party member on this map a class: its saving throws and proficiencies; the choices of the levels it has open the level-up window (the *Set class* action). *(queued, since 0.30)* |
-| `set_class(target, class, level)` | Like above; a party member also gets this level (it joins at it: its experience and hit points follow). `set_class("scout", "ranger", level())` makes the character `scout` a ranger at the hero's level. *(queued, since 0.30)* |
+| `set_class(target, class, level)` | Like above, at this level: its experience and hit points follow (the hero too since 0.45). `set_class("scout", "ranger", level())` makes the character `scout` a ranger at the hero's level. *(queued, since 0.30)* |
 
 ```rust
 fn swamp_gas() {
@@ -1268,7 +1281,7 @@ Use these to build spells (and traps, cut-scenes, …) in scripts.
 | `fly(texture, x, y, function, options)` | Like above with [options](#options-maps): `speed`, `frames` or `tag`, `fps`, `scale`, `light`, `color`. *(queued)* |
 | `effect(texture, x, y)` | Plays the frames of a sprite sheet once, centered on `x, y` (explosions, sparkles); an [animation](05-database.md#animations)'s id plays the animation there. *(queued)* |
 | `effect(texture, x, y, options)` | Like above with options: `frames` or `tag` (a named animation, e.g. `#{ tag: "explode" }`), `fps`, `scale`, `light`, `color`, `shake` (seconds the screen shakes as it starts). *(queued)* |
-| `damage_area(x, y, radius, damage)` / `damage_area(x, y, radius, damage, damage_type)` | Damages every character within `radius` tiles of `x, y`, of a damage type when one is given (`"fire"`, `"cold"`…: resistances halve it, immunities stop it). Never hurts the player. *(queued; the damage type since 0.28)* |
+| `damage_area(x, y, radius, damage)` / `damage_area(x, y, radius, damage, damage_type)` | Damages every hostile character within `radius` tiles of `x, y`, of a damage type when one is given (`"fire"`, `"cold"`…: resistances halve it, immunities stop it). Never hurts the player, the party or peaceful characters. *(queued; the damage type since 0.28)* |
 | `damage_around(damage, radius)` / `damage_around(damage, radius, damage_type)` | The same around the player. *(queued; the damage type since 0.28)* |
 
 A spell's *Script* part calls its function with the caster (`"player"` or a name), the aimed tile
@@ -1600,7 +1613,8 @@ read as conditions.
   (with `RUSTPG_PERF=1` the count begins again with each `[perf]` line).
 - **Errors never crash the game**. A script error (a typo in a function name, a wrong argument
   type, calling a function that doesn't exist) is printed on the game's console as
-  `[script] error: …` and the call is skipped; the game goes on.
+  `[script] error: …` and the call is skipped; the game goes on. It is also listed in the Play tab (*Script errors*, *Messages*)
+  and written into the game's log (`log.txt` beside its saves).
 - **Syntax errors** are reported by *Save & check* in the editor (and on the console when the
   game starts). A file with a syntax error is not loaded at all, so its functions are missing.
 - **`print(…)`** writes `[script] …` to the console: start the game from a terminal to see it.

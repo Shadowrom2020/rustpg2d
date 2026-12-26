@@ -6,7 +6,8 @@ use super::{Game, RtEntity};
 use crate::defs::{EquipSlot, LightSpec, TextureRef};
 use crate::entity::EntityKind;
 use crate::map::LightMode;
-use crate::render::lighting::{self, Light, LitPane};
+use crate::light::Light;
+use crate::render::lighting::{self, LitPane};
 use super::text::{draw_text, measure_text};
 
 /// A building on the current map: scenery (its number in the map's decorations) or a placed prop
@@ -29,7 +30,7 @@ impl Game {
             // (A party member's torch or lantern lights as the hero's does, 0.44.)
             EntityKind::Character => {
                 let own = db.character(&e.def).and_then(|d| d.light.clone());
-                let gear = e.companion.as_ref().and_then(|_| EquipSlot::ALL.iter().filter_map(|s| e.equipment.item(*s)).filter_map(|id| db.item(id)?.light.clone()).max_by(|a, b| a.radius.total_cmp(&b.radius)));
+                let gear = e.companion.as_ref().and_then(|_| EquipSlot::ALL.iter().filter_map(|s| self.gear_of(e).item(*s)).filter_map(|id| db.item(id)?.light.clone()).max_by(|a, b| a.radius.total_cmp(&b.radius)));
                 own.into_iter().chain(gear).max_by(|a, b| a.radius.total_cmp(&b.radius))
             }
             EntityKind::Item => db.item(&e.def).and_then(|d| d.light.clone()),
@@ -40,7 +41,7 @@ impl Game {
     pub(super) fn player_light(&self) -> Option<LightSpec> {
         EquipSlot::ALL
             .iter()
-            .filter_map(|s| self.world.equipment.item(*s))
+            .filter_map(|s| self.world.hero.equipment.item(*s))
             .filter_map(|id| self.project.db.item(id)?.light.clone())
             .chain(self.spell_light())
             .max_by(|a, b| a.radius.total_cmp(&b.radius))
@@ -53,7 +54,7 @@ impl Game {
         out.extend(self.loaded.hours.lights.iter().cloned());
         if !self.on_title() {
             if let Some(l) = self.player_light() {
-                out.push(Light::of(self.player.pos, ts * 0.6, &l));
+                out.push(Light::of(self.player().pos, ts * 0.6, &l));
             }
             // (A party member's Light spell goes with it.)
             if let Some((at, l)) = self.member_light() {
@@ -86,7 +87,7 @@ impl Game {
 
     /// How brightly the windows of lived-in buildings glow now ([`lighting::window_light`]).
     pub(super) fn window_strength(&self) -> f32 {
-        lighting::window_light(self.loaded.map.lighting, self.world.hour)
+        lighting::window_light(self.loaded.map.lighting, self.world.clock.hour)
     }
 
     /// How brightly building `b`'s windows glow now: as every building's
@@ -105,7 +106,7 @@ impl Game {
     /// the hero has seen ([`Game::floors_of`], [`crate::building::windows_dark`] over
     /// [`Game::inside_lit`]).
     pub(super) fn dark_windows_of(&self, map: &crate::map::Map, entities: &[RtEntity]) -> Vec<WindowsOf> {
-        if self.world.lit_inside.is_empty() {
+        if self.world.maps.lit_inside.is_empty() {
             return Vec::new();
         }
         let db = &self.project.db;
@@ -139,18 +140,18 @@ impl Game {
     }
 
     /// The other floors of the building whose inside is map `door` (its upper floors, its cellar):
-    /// the insides the hero has seen (`WorldState::lit_inside`) that the ways out of `door` lead
-    /// to, and theirs in turn (`WorldState::inside_ways`); not `door` itself, nor a map outside.
+    /// the insides the hero has seen (`WorldState.maps.lit_inside`) that the ways out of `door` lead
+    /// to, and theirs in turn (`WorldState.maps.inside_ways`); not `door` itself, nor a map outside.
     pub(super) fn floors_of(&self, door: &str) -> Vec<String> {
         let w = &self.world;
-        if !w.lit_inside.contains_key(door) {
+        if !w.maps.lit_inside.contains_key(door) {
             return Vec::new();
         }
         let mut seen: std::collections::BTreeSet<&str> = std::collections::BTreeSet::from([door]);
         let mut todo = vec![door];
         while let Some(m) = todo.pop() {
-            for next in w.inside_ways.get(m).into_iter().flatten() {
-                if w.lit_inside.contains_key(next) && seen.insert(next.as_str()) {
+            for next in w.maps.inside_ways.get(m).into_iter().flatten() {
+                if w.maps.lit_inside.contains_key(next) && seen.insert(next.as_str()) {
                     todo.push(next.as_str());
                 }
             }
@@ -160,11 +161,11 @@ impl Game {
     }
 
     /// Whether a light burns now in inside `map` as the hero last left it: one that doesn't follow
-    /// the clock (`WorldState::lit_inside`), or one that does at this hour (`WorldState::lit_hours`);
+    /// the clock (`WorldState.maps.lit_inside`), or one that does at this hour (`WorldState.maps.lit_hours`);
     /// None where the hero hasn't been.
     pub(super) fn inside_lit(&self, map: &str) -> Option<bool> {
-        let hour = self.world.hour;
-        self.world.lit_inside.get(map).map(|&lit| lit || self.world.lit_hours.get(map).is_some_and(|h| h.iter().any(|r| crate::defs::in_hours(hour, *r))))
+        let hour = self.world.clock.hour;
+        self.world.maps.lit_inside.get(map).map(|&lit| lit || self.world.maps.lit_hours.get(map).is_some_and(|h| h.iter().any(|r| crate::defs::in_hours(hour, *r))))
     }
 
     /// The lights burning inside now (props with a light in their state: a lamp, a candle, a
@@ -203,27 +204,27 @@ impl Game {
     }
 
     /// Inside a building (a map lit *Indoors*): keeps whether a light burns in it now
-    /// (`WorldState::lit_inside`, `lit_hours`), for its windows seen from outside.
+    /// (`WorldState.maps.lit_inside`, `lit_hours`), for its windows seen from outside.
     pub(super) fn note_lit_inside(&mut self) {
         if !self.indoors() || self.loaded.map.name.is_empty() {
             return;
         }
         let (lit, hours) = self.lights_inside_now();
         let name = &self.loaded.map.name;
-        if self.world.lit_inside.get(name) != Some(&lit) {
-            self.world.lit_inside.insert(name.clone(), lit);
+        if self.world.maps.lit_inside.get(name) != Some(&lit) {
+            self.world.maps.lit_inside.insert(name.clone(), lit);
         }
         if hours.is_empty() {
-            if self.world.lit_hours.contains_key(name) {
-                self.world.lit_hours.remove(name);
+            if self.world.maps.lit_hours.contains_key(name) {
+                self.world.maps.lit_hours.remove(name);
             }
-        } else if self.world.lit_hours.get(name) != Some(&hours) {
-            self.world.lit_hours.insert(name.clone(), hours);
+        } else if self.world.maps.lit_hours.get(name) != Some(&hours) {
+            self.world.maps.lit_hours.insert(name.clone(), hours);
         }
     }
 
     /// Entering an inside (a map lit *Indoors*): keeps where its ways out lead
-    /// (`WorldState::inside_ways`), so its building's other floors are known from outside.
+    /// (`WorldState.maps.inside_ways`), so its building's other floors are known from outside.
     pub(super) fn note_inside_ways(&mut self) {
         let m = &self.loaded.map;
         if !self.indoors() || m.name.is_empty() {
@@ -239,16 +240,16 @@ impl Game {
             .filter(|t| !t.is_empty() && *t != m.name)
             .collect();
         if ways.is_empty() {
-            self.world.inside_ways.remove(&m.name);
+            self.world.maps.inside_ways.remove(&m.name);
         } else {
-            self.world.inside_ways.insert(m.name.clone(), ways);
+            self.world.maps.inside_ways.insert(m.name.clone(), ways);
         }
     }
 
     /// Outside, once an in-game minute: the windows of houses whose lamps inside follow the clock
-    /// go dark or light up as those lamps do (`WorldState::lit_hours`), without the hero going in.
+    /// go dark or light up as those lamps do (`WorldState.maps.lit_hours`), without the hero going in.
     pub(super) fn windows_follow_the_hour(&mut self) {
-        if self.indoors() || self.world.lit_hours.is_empty() {
+        if self.indoors() || self.world.maps.lit_hours.is_empty() {
             return;
         }
         let dark = self.dark_windows_of(&self.loaded.map, &self.loaded.entities);
@@ -260,7 +261,7 @@ impl Game {
 
     /// `status()`: `lit_windows=` the buildings whose windows glow now of those with lit windows
     /// on the map (`3/5`), then `,out:` the insides the hero left with every light out (those that
-    /// follow the clock out at this hour), on any map (`WorldState::lit_inside`; `3/5,out:house|mill`).
+    /// follow the clock out at this hour), on any map (`WorldState.maps.lit_inside`; `3/5,out:house|mill`).
     pub(super) fn lit_windows_status(&self) -> String {
         let db = &self.project.db;
         let m = &self.loaded.map;
@@ -268,7 +269,7 @@ impl Game {
         let mut all: Vec<WindowsOf> = m.decor.iter().enumerate().filter(|(_, d)| m.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)).is_some_and(lit)).map(|(i, _)| WindowsOf::Decor(i)).collect();
         all.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && db.prop(&e.def).is_some_and(lit)).map(|e| WindowsOf::Entity(e.uid)));
         let glowing = all.iter().filter(|b| self.windows_strength(**b) > 0.0).count();
-        let out: Vec<&str> = self.world.lit_inside.keys().filter(|name| self.inside_lit(name) == Some(false)).map(|name| name.as_str()).collect();
+        let out: Vec<&str> = self.world.maps.lit_inside.keys().filter(|name| self.inside_lit(name) == Some(false)).map(|name| name.as_str()).collect();
         let mut s = format!("{glowing}/{}", all.len());
         if !out.is_empty() {
             s.push_str(&format!(",out:{}", out.join("|")));
@@ -306,20 +307,22 @@ impl Game {
 
     /// Sets the time of day (automated play-throughs, debugging).
     pub fn set_hour(&mut self, hour: f32) {
-        self.world.hour = hour.rem_euclid(24.0);
+        let _in = self.put_in_place();
+        self.world.clock.hour = hour.rem_euclid(24.0);
     }
 
     /// "Hh:mm" of the in-game clock.
     pub fn clock_text(&self) -> String {
-        crate::entity::hour_text(self.world.hour)
+        let _in = self.put_in_place();
+        crate::entity::hour_text(self.world.clock.hour)
     }
 
     /// `clock=`: the world's clock to the second, `DAY:HH:MM:SS` (days passed), and in a fight
     /// `+Ns`: the seconds the rounds' ends gave the world outside it that it hasn't played yet.
     pub(super) fn clock_status(&self) -> String {
-        let secs = (self.world.hour as f64 * 3600.0).round() as u64;
-        let owed = if self.fight.is_some() { format!("+{:.1}s", self.round_clock.owed) } else { String::new() };
-        format!("{}:{:02}:{:02}:{:02}{owed}", self.world.day, secs / 3600, secs / 60 % 60, secs % 60)
+        let secs = (self.world.clock.hour as f64 * 3600.0).round() as u64;
+        let owed = if self.fight.is_some() { format!("+{:.1}s", self.turns.clock.owed) } else { String::new() };
+        format!("{}:{:02}:{:02}:{:02}{owed}", self.world.clock.day, secs / 3600, secs / 60 % 60, secs % 60)
     }
 
     /// Small clock (top right) on maps with day and night.
@@ -328,7 +331,7 @@ impl Game {
         if !matches!(self.loaded.map.lighting.mode, LightMode::Outdoor | LightMode::Indoors) {
             return;
         }
-        let night = crate::render::lighting::is_night(self.world.hour);
+        let night = crate::light::is_night(self.world.clock.hour);
         let text = format!("{} {}", if night { "Night" } else { "Day" }, self.clock_text());
         let size = 20.0;
         let w = measure_text(&text, None, size as u16, 1.0).width;

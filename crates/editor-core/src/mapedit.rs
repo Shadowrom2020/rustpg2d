@@ -300,11 +300,11 @@ impl Workspace {
             }
         }
         self.load_doc(map);
-        self.save_map();
+        let saved = self.save_map();
         if !self.maps.iter().any(|m| m == name) {
             // (Its file couldn't be written: the status says why.)
             self.close_map(name);
-            return Err(self.status.0.clone());
+            return Err(saved.err().unwrap_or_else(|| self.status.0.clone()));
         }
         self.search_stale = true;
         Ok(format!("Made the map {name} ({width} x {height} tiles{})", fill.map_or(String::new(), |f| format!(", its ground {f}"))))
@@ -345,12 +345,12 @@ impl Workspace {
             Workspace::save_doc(project, doc).map_err(|e| format!("{name} can't be written before it goes: {e:#}"))?;
         }
         let bytes = std::fs::read(&path).map_err(|e| format!("{} can't be read: {e}", path.display()))?;
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let stamp = format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}");
         let kept = self.project.root.join("editor").join("backup").join(&stamp).join("maps").join(format!("{name}.map"));
-        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| std::fs::write(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
+        std::fs::create_dir_all(kept.parent().expect("a folder")).and_then(|_| crate::files::write_file(&kept, &bytes)).map_err(|e| format!("a copy of {name} can't be kept in {}: {e}", kept.display()))?;
         std::fs::remove_file(&path).map_err(|e| format!("{} can't be deleted: {e}", path.display()))?;
-        rustpg_engine::render::shared::forget(&path);
+        rustpg_engine::sys::file_changed(&path);
         self.close_map(name);
         self.maps.retain(|m| m != name);
         // (Its tabs close in the window.)
@@ -1973,7 +1973,7 @@ mod map_tests {
         ws.create_map("yard", 12, 10, None).unwrap();
         let ts = ws.ts();
         let uid = ws.place_entity(EntityKind::Character, &id, gfx::math::vec2(5.5 * ts, 4.0 * ts)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         let (map, at, tile) = ws.placed_one(EntityKind::Character, &id).expect("placed on yard");
         assert_eq!((map.as_str(), at), ("yard", uid));
         assert_eq!(tile, (5, 4), "south of it, where nothing stands: {tile:?}");
@@ -1998,7 +1998,7 @@ mod map_tests {
         ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "in".into() }, (1, 1, 1, 2)).unwrap();
         ws.open_map("cave");
         ws.add_zone(ZoneKind::Transition { target_map: "cave".into(), target_zone: "back".into() }, (2, 2, 1, 1)).unwrap();
-        ws.save_all();
+        ws.save_all().unwrap();
         ws.history_frame(None);
         assert!(ws.run_line("map.delete_map start force").unwrap_err().contains("start map"));
         assert!(ws.delete_map("nowhere", false).unwrap_err().contains("not a map"));

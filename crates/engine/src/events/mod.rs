@@ -58,6 +58,9 @@ pub enum GameEvent {
     /// Someone fell into a chasm (map triggers: anyone, the hero too; a character's own when it
     /// fell).
     Fell,
+    /// Someone of the party picked a character's pocket unnoticed / was caught trying (its triggers).
+    PocketPicked,
+    PocketNoticed,
 }
 
 /// Which events a trigger reacts to.
@@ -115,6 +118,12 @@ pub enum TriggerOn {
     /// before *Defeated*. `in_chasm("player")` in a script says whether the hero lies down there.
     /// Since 0.43.
     Fell,
+    /// Someone of the party picked the owning character's pocket and it noticed nothing (even when nothing was in it): the
+    /// Sleight of Hand check reached its passive Perception. Good for a purse missed later. Since 0.45.
+    PocketPicked,
+    /// The owning character caught a hand in its pocket: what it says, whom it calls, what its faction thinks of the hero
+    /// now. By itself it only stays on guard against a second try. Since 0.45.
+    PocketNoticed,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -144,7 +153,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd | T::Fell) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell | T::PocketPicked | T::PocketNoticed) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -209,7 +218,9 @@ impl TriggerOn {
             | (TriggerOn::Looted, GameEvent::Looted)
             | (TriggerOn::JoinedParty, GameEvent::JoinedParty)
             | (TriggerOn::LeftParty, GameEvent::LeftParty)
-            | (TriggerOn::Fell, GameEvent::Fell) => true,
+            | (TriggerOn::Fell, GameEvent::Fell)
+            | (TriggerOn::PocketPicked, GameEvent::PocketPicked)
+            | (TriggerOn::PocketNoticed, GameEvent::PocketNoticed) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -255,6 +266,8 @@ impl TriggerOn {
             TriggerOn::JoinedParty => "Joined the party",
             TriggerOn::LeftParty => "Left the party",
             TriggerOn::Fell => "Fell into a chasm",
+            TriggerOn::PocketPicked => "Pocket picked",
+            TriggerOn::PocketNoticed => "Pocket: caught",
         }
     }
 
@@ -281,6 +294,8 @@ impl TriggerOn {
             TriggerOn::JoinedParty,
             TriggerOn::LeftParty,
             TriggerOn::Fell,
+            TriggerOn::PocketPicked,
+            TriggerOn::PocketNoticed,
         ]
     }
 }
@@ -434,6 +449,9 @@ pub enum Cond {
     },
     /// Whoever set the event off worships the god (0.42; "" = any god): the hero's god; a party member worships none.
     Worships { god: String },
+    /// Whoever set the event off (a party member who talks; else the hero) has this class feature or racial trait at its
+    /// level (0.45), by its id: *thieves-cant*, *second-wind*. Chosen options count (a subclass's).
+    HasFeature { feature: String },
 }
 
 fn cmp_ge() -> CmpOp {
@@ -487,6 +505,7 @@ impl Cond {
             Cond::HasFeat { .. } => "Has feat",
             Cond::Alignment { .. } => "Alignment is",
             Cond::Worships { .. } => "Worships",
+            Cond::HasFeature { .. } => "Has feature",
         }
     }
     pub fn templates() -> Vec<Cond> {
@@ -521,6 +540,7 @@ impl Cond {
             Cond::HasFeat { feat: String::new() },
             Cond::Alignment { law: Vec::new(), morality: vec![crate::alignment::Morality::Good] },
             Cond::Worships { god: String::new() },
+            Cond::HasFeature { feature: String::new() },
         ]
     }
 }
@@ -544,23 +564,23 @@ impl Condition {
             Cond::Var { name, op, value } => op.apply(world.var(name), *value),
             Cond::HasItem { item, count } => world.item_count(item) >= *count,
             Cond::Script { function } => script(function),
-            Cond::PlayerHp { op, value } => op.apply(world.player_hp.unwrap_or(0) as i64, *value),
+            Cond::PlayerHp { op, value } => op.apply(world.hero.hp.unwrap_or(0) as i64, *value),
             // Needs the running game (see `conditions_met`).
             Cond::PropState { .. } => false,
             Cond::Quest { quest, check, stage } => world.check_quest(quest, *check, *stage),
-            Cond::PlayerSex { sex } => world.player_sex == *sex,
-            Cond::TimeBetween { from, to } => hour_between(world.hour, *from, *to),
+            Cond::PlayerSex { sex } => world.person.sex == *sex,
+            Cond::TimeBetween { from, to } => hour_between(world.clock.hour, *from, *to),
             Cond::Skill { skill, op, level } => op.apply(world.lead_proficient(skill) as i64, *level),
-            Cond::KnowsSpell { spell } => world.spells.contains(spell) || world.prepared.iter().any(|s| s == spell),
+            Cond::KnowsSpell { spell } => world.hero.spells.contains(spell) || world.hero.prepared.iter().any(|s| s == spell),
             Cond::Level { op, value } => op.apply(world.player_level() as i64, *value),
-            Cond::HasEffect { kind } => crate::srd::conditions::has(&world.effects, *kind),
+            Cond::HasEffect { kind } => crate::srd::conditions::has(&world.hero.effects, *kind),
             Cond::Defeated { character, op, count } => op.apply(world.defeated(character) as i64, *count),
             // Needs the running game (see `conditions_met`).
             Cond::Pose { .. } => false,
-            Cond::PlayerRace { race } => world.player_race == *race || (!race.is_empty() && world.player_race_parent == *race),
+            Cond::PlayerRace { race } => world.person.race == *race || (!race.is_empty() && world.person.race_parent == *race),
             // The saved standing; the running game adds the starting one (see `conditions_met`).
-            Cond::FactionStanding { faction, op, value } => op.apply(world.standing.get(faction).copied().unwrap_or(0) as i64, *value),
-            Cond::Timer { name, op, seconds } => op.apply(world.timers.get(name).map_or(0, |t| t.left.ceil() as i64), *seconds),
+            Cond::FactionStanding { faction, op, value } => op.apply(world.story.standing.get(faction).copied().unwrap_or(0) as i64, *value),
+            Cond::Timer { name, op, seconds } => op.apply(world.story.timers.get(name).map_or(0, |t| t.left.ceil() as i64), *seconds),
             Cond::TextVar { name, value, ignore_case } => {
                 let (a, b) = (world.text(name).trim(), value.trim());
                 if *ignore_case {
@@ -569,7 +589,7 @@ impl Condition {
                     a == b
                 }
             }
-            Cond::CheckPassed { by } => world.last_check.as_ref().is_some_and(|r| r.success == Some(true) && r.margin() >= *by),
+            Cond::CheckPassed { by } => world.dice.last_check.as_ref().is_some_and(|r| r.success == Some(true) && r.margin() >= *by),
             Cond::Class { class, op, level } => {
                 // (Any of the hero's classes; its level in that class, the character level when
                 // none is named.)
@@ -578,14 +598,16 @@ impl Condition {
                 found.is_some_and(|(_, l)| op.apply(if class.is_empty() { world.player_level() } else { *l } as i64, *level))
             }
             Cond::Money { op, cp } => op.apply(world.money_cp() as i64, *cp),
-            Cond::Attuned { item } => world.attuned.iter().any(|a| a == item),
+            Cond::Attuned { item } => world.hero.attuned.iter().any(|a| a == item),
             Cond::KnockedOut { name } => world.was_knocked_out(name),
             Cond::Passive { what, dc } => world.lead_passive(what).is_some_and(|v| v >= *dc as i64),
-            Cond::SearchRoll { dc } => world.last_search.is_some_and(|v| v >= *dc as i64),
-            Cond::HasDisease { disease } => world.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
+            Cond::SearchRoll { dc } => world.person.last_search.is_some_and(|v| v >= *dc as i64),
+            Cond::HasDisease { disease } => world.hero.diseases.iter().any(|d| disease.is_empty() || d.id == *disease),
             Cond::HasFeat { feat } => world.has_feat(feat),
-            Cond::Alignment { law, morality } => crate::alignment::matches(world.alignment, law, morality),
-            Cond::Worships { god } => !world.god.is_empty() && (god.is_empty() || world.god == *god),
+            Cond::Alignment { law, morality } => crate::alignment::matches(world.person.alignment, law, morality),
+            Cond::Worships { god } => !world.person.god.is_empty() && (god.is_empty() || world.person.god == *god),
+            // Needs the running game (see `conditions_met`).
+            Cond::HasFeature { .. } => false,
         };
         v != self.negate
     }
@@ -694,7 +716,8 @@ pub enum Action {
     /// Teaches a spell to whoever set the event off (a party member who talks: when its class lists the spell; else
     /// the hero).
     LearnSpell { spell: String },
-    /// Damages every character within `radius` tiles of the player (spell effects).
+    /// Damages every hostile character within `radius` tiles of the player (spell effects); the player, the party and
+    /// peaceful characters are never hurt.
     DamageAround {
         damage: i32,
         radius: f32,
@@ -719,8 +742,8 @@ pub enum Action {
     Fly { sprite: FxSprite, x: f32, y: f32, speed: f32, function: String },
     /// Plays an animated sprite once, centered on tile point (`x`, `y`) (explosions, sparkles).
     Effect { sprite: FxSprite, x: f32, y: f32 },
-    /// Damages every character within `radius` tiles of tile point (`x`, `y`) (scaled by the
-    /// player's spell damage skills).
+    /// Damages every hostile character within `radius` tiles of tile point (`x`, `y`); the player, the party and peaceful
+    /// characters are never hurt.
     DamageArea {
         x: f32,
         y: f32,
@@ -759,10 +782,11 @@ pub enum Action {
     Cutscene { function: String },
     /// Ends a cut-scene (queued after its actions by `Cutscene`).
     EndCutscene,
-    /// Walks a character (or the player) to the middle of tile (`x`, `y`); blocks until it arrives.
+    /// Walks a character (or the player) to the middle of tile (`x`, `y`) in a straight line, through walls and whatever else
+    /// stands in the way (one *Walk to tile* for each corner goes round); blocks until it arrives.
     WalkTo { target: TargetName, x: i32, y: i32 },
-    /// Walks a character (or the player) up to another one (`to`), stopping a tile before it;
-    /// then both face each other. Blocks until it arrives.
+    /// Walks a character (or the player) up to another one (`to`) in a straight line, through walls and whatever else
+    /// stands in the way, stopping a tile before it; then both face each other. Blocks until it arrives.
     Approach { target: TargetName, to: TargetName },
     /// Puts a character (or the player) on tile (`x`, `y`) at once (no walking).
     Place { target: TargetName, x: i32, y: i32 },
@@ -961,8 +985,8 @@ pub enum Action {
         wait: bool,
     },
     /// Starts (or restarts) a named timer of `seconds`; `shown`: at the top of the screen. When it
-    /// runs out it runs `function` and / or fires the custom event `event`. Timers pause while a
-    /// menu or a dialog is open, and are saved.
+    /// runs out it runs `function` and / or fires the custom event `event`. Timers pause while
+    /// any window, menu or dialog is open, and are saved.
     StartTimer {
         name: String,
         seconds: f32,
@@ -1078,8 +1102,8 @@ pub enum Action {
     /// any, or during one).
     StartCombat,
     /// Gives the hero (`target` "player") or a party member a class: its saving throws and
-    /// proficiencies; the level's choices open the level-up window. `level` 0 keeps the level
-    /// (a party member's is set when above 0).
+    /// proficiencies; the level's choices open the level-up window. `level` 0 keeps the level,
+    /// another gives that one with its experience and hit points.
     SetClass {
         target: TargetName,
         class: String,
@@ -1155,8 +1179,9 @@ pub enum Action {
     Parallel { actions: Vec<Action> },
     /// The character `who` ("self" = the trigger's owner, else its name) takes the shape of the
     /// character definition `form` (a lycanthrope's animal), or its own again (`form` empty).
-    /// `keep_hp`: its hit points go with it (the SRD's shapechangers), else the shape has its own
-    /// and the old ones come back with its own shape (as *Polymorph*).
+    /// `keep_hp`: its hit points go with it (the SRD's shapechangers), else the shape has hit points of its own
+    /// (its definition's, in full) and the old ones come back with its own shape: at 0 in the shape it is itself again,
+    /// the rest of the damage taken from the old ones.
     ChangeShape {
         who: TargetName,
         form: String,
@@ -1233,6 +1258,15 @@ pub enum Action {
     /// climber or a flier needs none); in a fight only on its turn, and it takes its movement.
     /// Nothing when it lies in none.
     ClimbOut { #[serde(default = "player_target")] target: TargetName },
+    /// Lets this many hours of the world's time go by at once (0.45; `0.5` = half an hour), as a rest or a journey does: the
+    /// clock moves on, past midnight too, crops grow, and everything that lasts (conditions, spells, contagions) runs down.
+    /// Nobody rests. (*Set time of day* only turns the clock: nothing runs down.)
+    PassTime { hours: f32 },
+    /// The one who acts (the hero, or the party member walked or on its turn) tries to pick the pocket of character `target`
+    /// (0.45): a Dexterity (Sleight of Hand) check against its passive Perception, 5 less asleep. Unnoticed they get all the
+    /// coins it carries, else one of the first thing (never what it wears or holds). Then the character's *Pocket picked* or
+    /// *Pocket: caught* triggers run. Only characters outside the party (a beast only when it carries something); one who caught a hand is on guard until the map is left.
+    PickPocket { target: TargetName },
 }
 
 fn player_target() -> TargetName {
@@ -1505,6 +1539,42 @@ impl Action {
             Action::SetGod { .. } => "Set god",
             Action::SetWind { .. } => "Set wind",
             Action::ClimbOut { .. } => "Climb out",
+            Action::PassTime { .. } => "Let time pass",
+            Action::PickPocket { .. } => "Pick a pocket (DEX check)",
+        }
+    }
+
+    /// Whether the title screen can play it (an entry of its own runs a script there): not what needs somebody to walk, a
+    /// clock that runs, a fight, another map or a window of play. Such an action is skipped there with a message, and its
+    /// event goes on. (Every action is named: a new one is decided on. The manual's `05-database.md` lists those skipped.)
+    #[rustfmt::skip]
+    pub fn plays_on_title(&self) -> bool {
+        match self {
+            Action::Teleport { .. } | Action::Move { .. } | Action::MoveRoute { .. } | Action::WalkTo { .. } | Action::Approach { .. }
+            | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::ShortRest
+            | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
+            | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
+            | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
+            Action::Dialog { .. } | Action::Choice { .. } | Action::GiveItem { .. } | Action::TakeItem { .. } | Action::SetFlag { .. }
+            | Action::SetVar { .. } | Action::SetActive { .. } | Action::Face { .. } | Action::Wait { .. } | Action::Emit { .. }
+            | Action::RunScript { .. } | Action::If { .. } | Action::PlaySound { .. } | Action::PlayMusic { .. } | Action::Heal { .. }
+            | Action::SetLocked { .. } | Action::SetState { .. } | Action::Quest { .. } | Action::SetTime { .. } | Action::SetSkill { .. }
+            | Action::LearnSpell { .. } | Action::PlayerLight { .. } | Action::Effect { .. } | Action::LightAt { .. } | Action::HealArea { .. }
+            | Action::Equip { .. } | Action::Unequip { .. } | Action::GiveItemTo { .. } | Action::TakeItemFrom { .. } | Action::SetUiVisible { .. }
+            | Action::Cutscene { .. } | Action::EndCutscene | Action::Place { .. } | Action::Dim { .. } | Action::SetSpawners { .. }
+            | Action::DefeatEnemies | Action::GiveXp { .. } | Action::ApplyEffect { .. } | Action::CureEffect { .. } | Action::Shake { .. }
+            | Action::SetWeather { .. } | Action::Schedule { .. } | Action::Companion { .. } | Action::UnlockAchievement { .. }
+            | Action::Lockpick { .. } | Action::HealCharacter { .. } | Action::CompanionOrder { .. } | Action::Mood { .. } | Action::ShowImage { .. }
+            | Action::HideImage | Action::ShopStock { .. } | Action::TeachSpell { .. } | Action::Emote { .. } | Action::ClearEmote { .. }
+            | Action::ChangeStanding { .. } | Action::Carry { .. } | Action::Bark { .. } | Action::ShowPicture { .. } | Action::MovePicture { .. }
+            | Action::ErasePicture { .. } | Action::TintScreen { .. } | Action::FlashScreen { .. } | Action::FadeOut { .. } | Action::FadeIn { .. }
+            | Action::StopTimer { .. } | Action::InputNumber { .. } | Action::InputText { .. } | Action::CallCommon { .. } | Action::Camera { .. }
+            | Action::ScrollText { .. } | Action::PlayMusicEffect { .. } | Action::SetFaction { .. } | Action::Check { .. } | Action::Roll { .. }
+            | Action::SetClass { .. } | Action::GiveMoney { .. } | Action::TakeMoney { .. } | Action::Nourish { .. } | Action::GroupCheck { .. }
+            | Action::Contest { .. } | Action::DamageProp { .. } | Action::DisarmTrap { .. } | Action::ExposeDisease { .. }
+            | Action::CureDisease { .. } | Action::Parallel { .. } | Action::ChangeShape { .. } | Action::Off { .. } | Action::GiveVehicle { .. }
+            | Action::TakeVehicle { .. } | Action::HeroicInspiration | Action::GiveFeat { .. } | Action::LiftCurse { .. }
+            | Action::SetAlignment { .. } | Action::SetGod { .. } | Action::SetWind { .. } => true,
         }
     }
 
@@ -1643,6 +1713,8 @@ impl Action {
             Action::SetGod { god: String::new() },
             Action::SetWind { map: s(), wind: Some(crate::map::Wind { toward: 90.0, strength: 0.8 }) },
             Action::ClimbOut { target: "player".into() },
+            Action::PassTime { hours: 1.0 },
+            Action::PickPocket { target: String::new() },
         ]
     }
 }
@@ -1748,7 +1820,7 @@ mod tests {
     fn text_variables_show_and_compare() {
         let mut w = WorldState::default();
         w.set_var("house_name", 3);
-        w.texts.insert("house_name".into(), "Rosehill".into());
+        w.story.texts.insert("house_name".into(), "Rosehill".into());
         assert_eq!(w.expand_text("Welcome home to {house_name}!"), "Welcome home to Rosehill!", "a text variable wins");
         let c = |value: &str, ignore_case: bool| Condition::new(Cond::TextVar { name: "house_name".into(), value: value.into(), ignore_case }).eval(&w, &mut |_| false);
         assert!(c("Rosehill", false) && c(" rosehill ", true) && !c("rosehill", false) && !c("", false));
@@ -1758,9 +1830,9 @@ mod tests {
     /// `{speaker}` (0.44): the member who set the event off, else the hero; `{player}` stays the hero's.
     #[test]
     fn the_speaker_is_whoever_set_the_event_off() {
-        let mut w = WorldState { player_name: "Ada".into(), ..Default::default() };
+        let mut w = WorldState { person: crate::state::HeroPerson { name: "Ada".into(), ..Default::default() }, ..Default::default() };
         assert_eq!(w.expand_text("{speaker} and {player}"), "Ada and Ada");
-        w.speaker = "Fenwick".into();
+        w.speaking.name = "Fenwick".into();
         assert_eq!(w.expand_text("{speaker}, friend of {player}."), "Fenwick, friend of Ada.");
     }
 
@@ -1769,10 +1841,10 @@ mod tests {
         use crate::state::WorldState;
         assert!(hour_between(22.0, 20.0, 6.0) && hour_between(3.0, 20.0, 6.0) && !hour_between(12.0, 20.0, 6.0));
         assert!(hour_between(9.0, 8.0, 18.0) && !hour_between(18.0, 8.0, 18.0));
-        let mut w = WorldState { hour: 23.5, ..Default::default() };
+        let mut w = WorldState { clock: crate::state::Clock { hour: 23.5, ..Default::default() }, ..Default::default() };
         let night = Condition::new(Cond::TimeBetween { from: 20.0, to: 6.0 });
         assert!(night.eval(&w, &mut |_| false));
-        w.hour = 10.0;
+        w.clock.hour = 10.0;
         assert!(!night.eval(&w, &mut |_| false));
     }
 
@@ -1826,11 +1898,11 @@ mod tests {
         let mut w = WorldState::default();
         let found = |w: &WorldState| Condition::new(Cond::SearchRoll { dc: 15 }).eval(w, &mut |_| false);
         assert!(!found(&w), "no search yet");
-        w.last_search = Some(15);
+        w.person.last_search = Some(15);
         assert!(found(&w));
-        w.last_search = Some(14);
+        w.person.last_search = Some(14);
         assert!(!found(&w));
-        w.training.sight = crate::srd::check::Sight::Dark;
+        w.person.training.sight = crate::srd::check::Sight::Dark;
         let r = w.roll_check("perception").unwrap();
         assert_eq!((r.total, r.success), (0, None), "searching in the dark finds nothing");
         assert_eq!(TriggerOwner::Map.replacement(&TriggerOn::Enter), TriggerOn::MapEnter);
@@ -1913,17 +1985,17 @@ mod tests {
         // A fresh world (and an old save) is level 1.
         let level = |op, value| Condition::new(Cond::Level { op, value });
         assert!(met(&[level(CmpOp::Eq, 1)], &w, &mut no_script));
-        w.level = 3;
+        w.hero.level = 3;
         assert!(met(&[level(CmpOp::Ge, 3)], &w, &mut no_script));
         assert!(!met(&[level(CmpOp::Lt, 3)], &w, &mut no_script));
         let poisoned = [Condition::new(Cond::HasEffect { kind: crate::srd::Condition::Poisoned })];
         let any = [Condition::new(Cond::HasEffect { kind: crate::srd::Condition::Any })];
         assert!(!met(&poisoned, &w, &mut no_script) && !met(&any, &w, &mut no_script));
-        crate::srd::conditions::apply(&mut w.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 3.0));
+        crate::srd::conditions::apply(&mut w.hero.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 3.0));
         assert!(met(&poisoned, &w, &mut no_script) && met(&any, &w, &mut no_script));
         let slimes = |count| [Condition::new(Cond::Defeated { character: "slime".into(), op: CmpOp::Ge, count })];
         assert!(met(&slimes(0), &w, &mut no_script) && !met(&slimes(1), &w, &mut no_script));
-        w.bestiary.insert("slime".into(), 3);
+        w.story.bestiary.insert("slime".into(), 3);
         assert!(met(&slimes(3), &w, &mut no_script) && !met(&slimes(4), &w, &mut no_script));
     }
 

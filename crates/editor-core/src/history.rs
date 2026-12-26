@@ -374,10 +374,11 @@ impl Workspace {
             std::mem::swap(&mut self.meta, other);
             self.meta.keep_view_of(other);
         }
+        let mut failed = Vec::new();
         if let Some(Extra::Written(was) | Extra::Copied(was)) = &mut step.extra {
-            self.swap_written(was);
+            failed = self.swap_written(was);
         }
-        let label = match &step.extra {
+        let mut label = match &step.extra {
             Some(Extra::Meta(_)) => {
                 self.restore_defs(&mut step.part);
                 self.save_meta();
@@ -386,7 +387,7 @@ impl Workspace {
             // (The step wrote the definitions too: they are written as they are now again.)
             Some(Extra::Written(_)) => {
                 self.restore_defs(&mut step.part);
-                self.save_defs();
+                failed.extend(self.save_defs().err());
                 "a change written across the project".to_string()
             }
             Some(Extra::Rename { kind, old, new }) => {
@@ -431,6 +432,10 @@ impl Workspace {
             }
         }
         self.db_hist.replaying = false;
+        // (What did not work goes into the same message: the one that is seen.)
+        if !failed.is_empty() {
+            label = format!("{label}, but not all of it: {}", failed.join("; "));
+        }
         label
     }
 

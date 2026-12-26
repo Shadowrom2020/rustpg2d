@@ -81,37 +81,37 @@ impl Game {
     /// frame was started already, unless the map is kept in the cache).
     pub(super) fn start_arrival(&mut self, name: &str, arrival: &super::Arrival) {
         if name.is_empty() || name == self.loaded.map.name {
-            self.arrival_prep = None;
+            self.map_change.prep = None;
             return;
         }
         let mut prep = ArrivalPrep { map: name.to_string(), arrival: Some(arrival.clone()), started: crate::sys::now_secs(), ..Default::default() };
         // (A coarser plan waiting for the view to settle is taken now: the map ahead is made with it.)
         self.settle_detail();
         self.start_atlas(&mut prep);
-        self.arrival_prep = Some(prep);
+        self.map_change.prep = Some(prep);
     }
 
     /// The ground's atlas of the map ahead made on a thread, once the map is here (read or kept in
     /// the cache), when the card hasn't one for its materials.
     fn start_atlas(&self, prep: &mut ArrivalPrep) {
-        if let Some(m) = self.cache.iter().find(|m| m.name == prep.map) {
-            if !m.ground.is_empty() && self.ground_draw.wants(m, &self.project.db, self.assets.generation) {
+        if let Some(m) = self.map_change.cache.iter().find(|m| m.name == prep.map) {
+            if !m.ground.is_empty() && self.painters.ground.wants(m, &self.project.db, self.assets.generation) {
                 let (materials, inputs) = (m.materials.clone(), render::ground::AtlasInputs::of(&self.assets, &self.project.db));
-                prep.atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(move || render::ground::build_atlas(&materials, &inputs)).ok();
+                prep.atlas = std::thread::Builder::new().name("rustpg-ground-atlas".into()).spawn(crate::say::carried(move || render::ground::build_atlas(&materials, &inputs))).ok();
             }
         }
     }
 
     /// Whether the map ahead is ready (or nothing is being made ready).
     pub(super) fn arrival_ready(&self) -> bool {
-        self.arrival_prep.as_ref().is_none_or(|p| p.done)
+        self.map_change.prep.as_ref().is_none_or(|p| p.done)
     }
 
     /// One step of making the map ahead ready, in a frame of the fade-out (see the module's notes).
     pub(super) fn prepare_arrival(&mut self) {
-        let Some(mut prep) = self.arrival_prep.take() else { return };
+        let Some(mut prep) = self.map_change.prep.take() else { return };
         self.arrival_step(&mut prep);
-        self.arrival_prep = Some(prep);
+        self.map_change.prep = Some(prep);
     }
 
     fn arrival_step(&mut self, prep: &mut ArrivalPrep) {
@@ -128,12 +128,12 @@ impl Game {
     fn arrival_work(&mut self, prep: &mut ArrivalPrep) {
         // The map read beside the frame: into the cache, where the change takes it; its atlas to
         // the card.
-        if self.map_read.as_ref().is_some_and(|r| r.name() == prep.map && r.done()) {
-            let read = self.map_read.take().map(|r| r.take());
+        if self.map_change.read.as_ref().is_some_and(|r| r.name() == prep.map && r.done()) {
+            let read = self.map_change.read.take().map(|r| r.take());
             match read {
                 Some(Ok((map, grids))) => {
-                    self.map_grids = Some((prep.map.clone(), grids));
-                    self.cache.push_front(map);
+                    self.map_change.grids = Some((prep.map.clone(), grids));
+                    self.map_change.cache.push_front(map);
                     self.start_atlas(prep);
                     prep.stage(if prep.atlas.is_some() { "read" } else { "read_atlas_kept" });
                 }
@@ -144,14 +144,14 @@ impl Game {
         }
         if prep.atlas.as_ref().is_some_and(|t| t.is_finished()) {
             if let Some(made) = prep.atlas.take().and_then(|t| t.join().ok()) {
-                self.ground_draw.adopt(made);
+                self.painters.ground.adopt(made);
             }
             prep.stage("atlas");
             return;
         }
-        let Some(i) = self.cache.iter().position(|m| m.name == prep.map) else {
+        let Some(i) = self.map_change.cache.iter().position(|m| m.name == prep.map) else {
             // (Not read beside the frame: it is read at the black point.)
-            if !self.map_read.as_ref().is_some_and(|r| r.name() == prep.map) {
+            if !self.map_change.read.as_ref().is_some_and(|r| r.name() == prep.map) {
                 prep.done = true;
             }
             return;
@@ -160,21 +160,21 @@ impl Game {
         // (`minipre::start`; the map out of the cache for a moment, as the start borrows the game).
         if !prep.minimap {
             prep.minimap = true;
-            if let Some(m) = self.cache.remove(i) {
+            if let Some(m) = self.map_change.cache.remove(i) {
                 self.start_minimap_pre(&m);
-                self.cache.insert(i, m);
+                self.map_change.cache.insert(i, m);
             }
             prep.stage("minimap");
             return;
         }
-        let Some(map) = self.cache.get(i) else { return };
+        let Some(map) = self.map_change.cache.get(i) else { return };
         // Its water field, made on a thread of its own beside its atlas (what it reads of the
         // materials comes from their definitions: `ground::atlas_kinds`); the arrival is ready once
         // something of it can be drawn: a large map's coarse field, the detailed one coming after the
         // map shows.
         if !prep.water {
             prep.water = true;
-            self.ground_draw.prepare_water(map, &self.project.db, self.assets.generation);
+            self.painters.ground.prepare_water(map, &self.project.db, self.assets.generation);
             prep.stage("water");
         }
         let Some(needs) = &prep.needs else {
@@ -182,7 +182,7 @@ impl Game {
             let mut n = super::needs::Needs::default();
             n.map(&self.project.db, map);
             if let Some(a) = self.player_appearance() {
-                n.look(&self.project.db, &a, &self.world.equipment);
+                n.look(&self.project.db, &a, &self.world.hero.equipment);
             }
             let list = n.into_list();
             self.assets.models.need_beside(&list, LOADING_THREADS);
@@ -205,7 +205,7 @@ impl Game {
                 prep.texturing = std::thread::Builder::new()
                     .name("rustpg-arrival-textures".into())
                     .spawn(move || {
-                        let made = render::loading::run_side_by_side(&jobs, render::loading::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
+                        let made = crate::threads::run_side_by_side(&jobs, crate::threads::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
                         made.into_iter().flatten().collect()
                     })
                     .ok();
@@ -257,7 +257,7 @@ impl Game {
         }
         // (Done once the water can be drawn too, its field being made on its thread (a large map's
         // detailed field may come after), and the atlas is on the card.)
-        let water = prep.water && self.ground_draw.water_drawable(&prep.map);
+        let water = prep.water && self.painters.ground.water_drawable(&prep.map);
         if water {
             prep.stage("water_drawable");
         }
@@ -277,7 +277,7 @@ impl Game {
             out.push((e.appearance.clone().unwrap_or_else(|| d.appearance.clone()), render::model::Gear::of(e.equipment.as_ref().unwrap_or(&d.equipment), "", tool)));
         }
         if let Some(a) = self.player_appearance() {
-            out.push((a, render::model::Gear::of(&self.world.equipment, "", None)));
+            out.push((a, render::model::Gear::of(&self.world.hero.equipment, "", None)));
         }
         out
     }
@@ -286,12 +286,12 @@ impl Game {
     /// still making, the meshes' or the textures', is waited for: it is nearer done than starting
     /// again).
     pub(super) fn finish_arrival(&mut self) {
-        let Some(mut prep) = self.arrival_prep.take() else { return };
+        let Some(mut prep) = self.map_change.prep.take() else { return };
         if !prep.done {
             crate::perf::step("map", "arrival_unready", (crate::sys::now_secs() - prep.started) * 1000.0, &format!("map={} models={} left={}", prep.map, prep.models, prep.made.len()));
         }
         if let Some(made) = prep.atlas.take().and_then(|t| t.join().ok()) {
-            self.ground_draw.adopt(made);
+            self.painters.ground.adopt(made);
         }
         if let Some(made) = prep.making.take().and_then(|t| t.join().ok()) {
             prep.made.extend(made);
@@ -352,10 +352,10 @@ impl Game {
     pub(super) fn prepare_view(&mut self) {
         let watch = crate::perf::Watch::start();
         // (The view the next frame shows, not the one the last frame kept: that was the map left.)
-        let kept = self.frame_view.take();
+        let kept = self.view.iso.take();
         let view = render::camera_view(&self.camera());
-        self.frame_view.set(kept);
-        let _ = self.ground_draw.scene_ground(&self.loaded.map, &self.project.db, &self.assets, view);
+        self.view.iso.set(kept);
+        let _ = self.painters.ground.scene_ground(&self.loaded.map, &self.project.db, &self.assets, view);
         let ids = self.models_in(&self.loaded.map, Rect::new(view.x - view.w, view.y - view.h, view.w * 3.0, view.h * 3.0), true);
         let unmade = if crate::perf::on() { render::scene3d::models_unprepared(self.assets.generation, &ids) } else { Vec::new() };
         render::scene3d::prepare_models(&self.assets.models, self.assets.generation, &ids);
@@ -363,7 +363,7 @@ impl Game {
         let jobs = self.assets.models.texture_jobs(&self.project.db, &self.figure_looks(&self.loaded.map), &[]);
         if !jobs.is_empty() {
             let jobs: Vec<std::sync::Mutex<Option<render::model::TextureJob>>> = jobs.into_iter().map(|j| std::sync::Mutex::new(Some(j))).collect();
-            let made = render::loading::run_side_by_side(&jobs, render::loading::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
+            let made = crate::threads::run_side_by_side(&jobs, crate::threads::threads_now(), &|j| j.lock().ok().and_then(|mut j| j.take()).map(render::model::TextureJob::make));
             for t in made.into_iter().flatten() {
                 self.assets.models.adopt_texture(t);
             }
@@ -393,7 +393,7 @@ impl Game {
     /// leaves none for the first frame).
     pub fn ground_ready(&self) -> bool {
         let view = render::camera_view(&self.camera());
-        self.ground_draw.chunks_ready(&self.loaded.map, view)
+        self.painters.ground.chunks_ready(&self.loaded.map, view)
     }
 
     /// Whether the textures of the figures the map entered places (in their colours, with what
@@ -405,6 +405,7 @@ impl Game {
     /// Whether the still models of the props and decorations in view are made for the scene
     /// (tests: entering a map leaves none for the first frame).
     pub fn models_ready(&self) -> bool {
+        let _in = self.put_in_place();
         let view = render::camera_view(&self.camera());
         render::scene3d::models_unprepared(self.assets.generation, &self.models_in(&self.loaded.map, view, true)).is_empty()
     }
@@ -422,7 +423,7 @@ pub(super) fn arrival_point(m: &Map, arrival: Option<&super::Arrival>, ts: f32, 
         Some(Arrival::Spawn(name)) => {
             let spawn = m.spawn_point(name).or_else(|| m.zones.iter().find(|z| matches!(z.kind, ZoneKind::Spawn)));
             if spawn.is_none() && say {
-                eprintln!("[game] map '{}' has no spawn '{name}', using center", m.name);
+                crate::say!(Game, "map '{}' has no spawn '{name}', using center", m.name);
             }
             spawn.map_or(center, |z| z.arrival_point(ts))
         }
@@ -431,7 +432,7 @@ pub(super) fn arrival_point(m: &Map, arrival: Option<&super::Arrival>, ts: f32, 
             Some(z) => z.beside_point(m.width, m.height, ts),
             None => {
                 if say {
-                    eprintln!("[game] map '{}' has no transition zone '{name}', using center", m.name);
+                    crate::say!(Game, "map '{}' has no transition zone '{name}', using center", m.name);
                 }
                 center
             }

@@ -1,0 +1,18 @@
+# A thing made at each crafting station: smelter, anvil, mill, sawhorse and a campfire (alchemy and the oven are
+# stages 29 and 30).
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@save 45-crafted
+@timeout 250
+@expect * "copper_ingot": 1
+@expect * "bread": 1
+@expect * "fine_iron_sword": 1
+@expect * "flour": 1
+@expect * "plank": 
+seed 9; wait 1; press f9; wait 4; settime 10; console take parchment-one-sheet 10; console take javelin 8; console take robes 1; console take book 1; console take amulet 1; console take dungeoneers-pack 1; console take flail 1; console take apple_pie 1; console give_item("copper_ore", 2); console give_item("coal", 1); console give_item("iron_ingot", 3); console give_item("wheat", 4); console give_item("log", 3); console give_item("hammer", 1); console give_item("tongs", 1)
+console teleport("forest", "west"); waitmap forest; wait 4; answer; wait 1.5; answer; wait 1.5; console place("player", 38, 10); wait 2; rclick 38 8; wait 4; status; craft 0; wait 5; status; shot {shots}/smelter.png; press escape; wait 1
+select player; console place("player", 17, 21); wait 2; rclick 17 20; wait 4; answer; wait 1; hold up 0.1; use log; wait 3; status; answer; wait 1.5; rclick 17 20; wait 4; status; answer; wait 2; status; craft 1; wait 6; status; shot {shots}/campfire.png; press escape; wait 1; select party
+console teleport("smithy", "entrance"); waitmap smithy; wait 3; console place("player", 8, 7); wait 2; rclick 8 5; wait 4; status; craft 0; wait 6; status; shot {shots}/anvil.png; press escape; wait 1
+console teleport("mill", "entrance"); waitmap mill; wait 3; console place("player", 5, 6); wait 2; rclick 5 4; wait 4; status; craft 0; wait 5; status; shot {shots}/mill.png; press escape; wait 1
+console teleport("village", "signpost_square"); waitmap village; wait 3; console place("player", 15, 18); wait 2; rclick 15 16; wait 4; status; craft 0; wait 5; status; shot {shots}/sawhorse.png; press escape; wait 1
+press f5; wait 1; quit

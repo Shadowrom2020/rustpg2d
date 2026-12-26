@@ -1,0 +1,19 @@
+# The game's own contagion, which the mine's diseased rat gives (the console exposes the hero and Milo here): caught, the
+# badge, named on the sheet, a long rest's save; Brother Ansel heals the hero, then Milo who asks him alone, for 25 gold each.
+@args --dev --no-title --map house --spawn entrance
+@from 38-level5
+@timeout 200
+seed 4; wait 1; press f9; wait 4
+console infect player rat_bite_fever; console infect milo rat_bite_fever; wait 2; status; shot {shots}/sick.png
+press c; wait 1; wintab sheet; wait 1; status; shot {shots}/sheet.png; press escape; wait 1
+console give_item("bedroll", 1); console teleport("forest", "signpost_mine"); waitmap forest; wait 4; answer; wait 1; answer; wait 1; bar rest; wait 1; barpick 1; wait 12; status; shot {shots}/rested.png
+settime 10; console money 10000; console teleport("chapel", "entrance"); waitmap chapel; wait 3; talkto ansel; wait 8; status; answer; wait 2.5; answer; wait 2.5
+press down; wait 0.5; answer; wait 3; status; shot {shots}/ansel.png; answer; wait 3; status; answer; wait 1; answer; wait 1; status
+select milo; wait 1; talkto ansel; wait 8; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; press down; wait 0.5; answer; wait 3; status; answer; wait 3; answer; wait 1; status; shot {shots}/cured.png; select party
+quit
+@expect 1 diseases=rat_bite_fever:sick
+@expect 1 milo[rat_bite_fever:sick
+@expect * :long:
+@expect * Please heal me (25 gold)
+@expect 7 diseases=-
+@expect 9 milo[-]

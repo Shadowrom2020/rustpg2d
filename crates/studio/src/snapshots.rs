@@ -11,10 +11,9 @@
 //! Without a graphics adapter the tests are skipped (`RUSTPG_GPU_TESTS=1`: they fail instead).
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use eframe::egui;
-use eframe::egui_wgpu::{self, wgpu, RenderState};
+use eframe::egui_wgpu::{wgpu, RenderState};
 use editor_core::search::Target;
 use editor_core::{Gpu, Workspace};
 use egui_kittest::kittest::Queryable;
@@ -49,22 +48,17 @@ const PICTURE: Tolerance = Tolerance { channel: 24, percent: 0.5 };
 
 /// The graphics device of a test: made as the engine makes one (`gfx::gpu::headless_parts`), given
 /// to `gfx` on this thread and to each harness's egui renderer.
-struct Graphics {
-    instance: wgpu::Instance,
-    adapter: wgpu::Adapter,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-}
+pub(crate) struct Graphics(wgpu::Instance, wgpu::Adapter, wgpu::Device, wgpu::Queue);
 
 impl Graphics {
     /// `None` (the test is skipped) without a graphics adapter, unless `RUSTPG_GPU_TESTS=1`.
-    fn start() -> Option<Graphics> {
+    pub(crate) fn start() -> Option<Graphics> {
         match gfx::gpu::headless_parts() {
             Ok((instance, adapter, device, queue)) => {
                 eprintln!("[snapshots] drawn on {:?} ({:?})", adapter.get_info().name, adapter.get_info().backend);
                 gfx::init(device.clone(), queue.clone(), 16, 16, &gfx::conf::Conf::default());
                 gfx::time::set_fixed_step(Some(0.25));
-                Some(Graphics { instance, adapter, device, queue })
+                Some(Graphics(instance, adapter, device, queue))
             }
             Err(e) => {
                 assert!(!crate::golden::gpu_required(), "RUSTPG_GPU_TESTS=1, but: {e}");
@@ -74,30 +68,20 @@ impl Graphics {
         }
     }
 
-    /// egui's renderer on this device, as eframe makes it for a window (a new one for each
+    /// egui's renderer on this device, as the run off screen has it (a new one for each
     /// harness: the harness wants one nothing was drawn with yet).
     fn render_state(&self) -> RenderState {
-        let format = wgpu::TextureFormat::Rgba8Unorm;
-        let renderer = egui_wgpu::Renderer::new(&self.device, format, egui_wgpu::RendererOptions::PREDICTABLE);
-        RenderState {
-            adapter: self.adapter.clone(),
-            available_adapters: vec![self.adapter.clone()],
-            instance: self.instance.clone(),
-            device: self.device.clone(),
-            queue: self.queue.clone(),
-            target_format: format,
-            renderer: Arc::new(egui::mutex::RwLock::new(renderer)),
-        }
+        crate::offscreen::render_state((self.0.clone(), self.1.clone(), self.2.clone(), self.3.clone()))
     }
 }
 
 /// What the harness draws: the window's shell with its renderer.
-struct Window {
-    shell: Shell,
+pub(crate) struct Window {
+    pub(crate) shell: Shell,
     rs: RenderState,
 }
 
-fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
+pub(crate) fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
     let rs = g.render_state();
     Harness::builder()
         .with_size(egui::vec2(SIZE.0, SIZE.1))
@@ -121,7 +105,7 @@ fn window(g: &Graphics, shell: Shell) -> Harness<'static, Window> {
 /// frame: what moves on a screen is where it is after that many). After each, what the window
 /// asked for beside its frames (the models of figures' pictures, `Thumbs::figure`) is waited for,
 /// in time and not in frames: the next frame takes it, however fast the machine.
-fn settle(h: &mut Harness<'static, Window>) {
+pub(crate) fn settle(h: &mut Harness<'static, Window>) {
     for _ in 0..8 {
         h.run_steps(1);
         let start = std::time::Instant::now();

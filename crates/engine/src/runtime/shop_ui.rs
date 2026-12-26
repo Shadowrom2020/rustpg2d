@@ -12,6 +12,7 @@ use gfx::prelude::*;
 
 use super::input::{self, Act};
 use super::ui::{panel, ListClick, ScrollList, PAD};
+use super::who::Who;
 use super::{skin, Game};
 use crate::defs::{ShopEntry, ShopSpec};
 use super::text::{draw_text, measure_text};
@@ -173,7 +174,7 @@ impl Game {
         let uid = self.loaded.entities[i].uid;
         match self.shop_stock(uid) {
             Some(stock) => apply_stock(stock, item, op, count, price),
-            None => eprintln!("[game] Shop stock: {} is no merchant", self.loaded.entities[i].def),
+            None => crate::say!(Game, at self.loaded.entities[i].said_as(), "Shop stock: {} is no merchant", self.loaded.entities[i].def),
         }
     }
 
@@ -196,10 +197,10 @@ impl Game {
     /// placed instance. A character visiting from another map (its daily schedule) is placed
     /// on its home map, and so are its shop and saved stock, the same wherever it stands.
     fn merchant_home(&self, uid: u32) -> Option<(&str, u32, &crate::entity::EntityInstance)> {
-        let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.visitor.as_deref());
+        let visitor = self.loaded.entities.iter().find(|e| e.uid == uid).and_then(|e| e.routine.visitor.as_deref());
         match visitor {
             Some(v) => {
-                let def = self.visitor_defs.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;
+                let def = self.other_maps.visitors.as_deref()?.iter().find(|d| d.home == v.map && d.inst.uid == v.uid)?;
                 Some((def.home.as_str(), v.uid, &def.inst))
             }
             None => Some((self.loaded.map.name.as_str(), uid, self.loaded.map.entity(uid)?)),
@@ -215,18 +216,18 @@ impl Game {
     /// A merchant's saved stock, if it has traded yet.
     fn saved_stock(&self, uid: u32) -> Option<&Vec<ShopEntry>> {
         let (map, home_uid, _) = self.merchant_home(uid)?;
-        self.world.shops.get(map)?.get(&home_uid)
+        self.world.maps.shops.get(map)?.get(&home_uid)
     }
 
     /// Current stock of a merchant (created from its spec the first time).
     pub(super) fn shop_stock(&mut self, uid: u32) -> Option<&mut Vec<ShopEntry>> {
         let (map, home_uid) = self.merchant_home(uid).map(|(m, u, _)| (m.to_string(), u))?;
-        if self.world.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
+        if self.world.maps.shops.get(&map).is_none_or(|m| !m.contains_key(&home_uid)) {
             let spec = self.shop_spec(uid)?;
             let stock = spec.items.into_iter().filter(|e| !e.item.is_empty() || !e.vehicle.is_empty()).collect();
-            self.world.shops.entry(map.clone()).or_default().insert(home_uid, stock);
+            self.world.maps.shops.entry(map.clone()).or_default().insert(home_uid, stock);
         }
-        self.world.shops.get_mut(&map)?.get_mut(&home_uid)
+        self.world.maps.shops.get_mut(&map)?.get_mut(&home_uid)
     }
 
     /// Queues the trade window of a merchant (opens once the current events have finished).
@@ -243,13 +244,21 @@ impl Game {
         }
     }
 
-    fn merchant_name(&self, uid: u32) -> String {
-        let def = self.merchant_home(uid).map(|(_, _, e)| e.def.clone()).unwrap_or_default();
-        self.project.db.character(&def).map_or("Merchant".into(), |d| d.name.clone())
+    /// Who trades: the placed character's own name (`beth` reads "Beth"), or its definition's where it has none or only a
+    /// technical one (`farmer_2`).
+    pub fn merchant_name(&self, uid: u32) -> String {
+        let _in = self.put_in_place();
+        let Some((_, _, e)) = self.merchant_home(uid) else { return "Merchant".into() };
+        let name = e.name.trim();
+        if !name.is_empty() && !name.contains('_') {
+            return super::journal::display_name(name);
+        }
+        self.project.db.character(&e.def).map_or("Merchant".into(), |d| d.name.clone())
     }
 
     /// Window title: the shop's title (in the player's language) or the merchant's name.
-    fn shop_title(&self, uid: u32) -> String {
+    pub fn shop_title(&self, uid: u32) -> String {
+        let _in = self.put_in_place();
         match self.shop_spec(uid) {
             Some(s) if !s.title.is_empty() => crate::lang::tr(&s.title),
             _ => self.merchant_name(uid),
@@ -301,12 +310,7 @@ impl Game {
             ShopSide::Player => {
                 let mut rows: Vec<Row> = Vec::new();
                 let purse = self.currency_worth(&spec.currency) > 0;
-                let member_bag = self.trader_index().map(|i| self.loaded.entities[i].inventory.clone()).unwrap_or_default();
-                let bag: Vec<&crate::inventory::ItemStack> = match self.trader_index() {
-                    Some(_) => member_bag.iter().filter(|s| s.count > 0).collect(),
-                    None => self.world.inventory.slots.iter().flatten().collect(),
-                };
-                for s in bag {
+                for s in self.bag(self.trader()) {
                     // (The money itself isn't for sale: the currency, any coin in a purse shop.)
                     // (Nor is a dead member's body.)
                     if s.item == spec.currency || (purse && db.item(&s.item).is_some_and(|d| d.coin_cp > 0)) || crate::state::body_of(&s.item).is_some() {
@@ -555,26 +559,19 @@ impl Game {
         self.loaded.entities.iter().position(|e| e.uid == uid && e.active && e.companion.is_some())
     }
 
+    /// Who trades.
+    fn trader(&self) -> Who {
+        self.trader_index().map_or(Who::HERO, |i| self.loaded.entities[i].who())
+    }
+
     /// One `item` bought into the trader's bag. True when it didn't fit (nothing changed then).
     fn trader_give(&mut self, item: &str) -> bool {
-        let Some(i) = self.trader_index() else { return self.world.give_item(item, 1) > 0 };
-        let mut bag = self.member_bag(i);
-        if bag.add(item, 1) > 0 {
-            return true;
-        }
-        self.set_member_bag(i, &bag);
-        false
+        self.who_gets(self.trader(), item, 1) > 0
     }
 
     /// One `item` sold out of the trader's bag (not what it wears). False when it has none.
     fn trader_take(&mut self, item: &str) -> bool {
-        let Some(i) = self.trader_index() else { return self.world.take_item(item, 1) > 0 };
-        let mut bag = self.member_bag(i);
-        if bag.remove(item, 1) == 0 {
-            return false;
-        }
-        self.set_member_bag(i, &bag);
-        true
+        self.bag_remove(self.trader(), item, 1) > 0
     }
 
     /// Who of the party may trade from their bag here: the hero, then each member on its feet, standing within
@@ -583,7 +580,7 @@ impl Game {
         let Some(at) = self.shop.open.and_then(|u| self.loaded.entities.iter().find(|e| e.uid == u)).map(|e| e.body.pos) else { return vec![self.shop.bag] };
         let near = NEAR_TILES * self.ts();
         let mut v: Vec<Option<u32>> = Vec::new();
-        if self.player.pos.distance(at) <= near || self.shop.bag.is_none() {
+        if self.player().pos.distance(at) <= near || self.shop.bag.is_none() {
             v.push(None);
         }
         for (i, e) in self.loaded.entities.iter().enumerate() {
@@ -622,6 +619,7 @@ impl Game {
 
     /// Screen position of the right-hand list's title (autoplay's `shop bag`): a click passes the trading on.
     pub fn shop_bag_pos(&self) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.shop.open?;
         Some(self.trader_title_rect(&layout()).center())
     }
@@ -662,6 +660,7 @@ impl Game {
     /// Screen position of a filter tab (`all`, `weapons`…) of the open shop's merchant list or,
     /// with `sell`, of the player's (for automated play-throughs).
     pub fn shop_tab_pos(&self, id: &str, sell: bool) -> Option<Vec2> {
+        let _in = self.put_in_place();
         self.shop.open?;
         let side = if sell { ShopSide::Player } else { ShopSide::Merchant };
         self.shop_tab_rects(side, &layout()).into_iter().find(|(t, _)| t.id() == id).map(|(_, r)| r.center())
@@ -689,7 +688,7 @@ impl Game {
             "{} [{}] msg={msg:?} bag={} side={:?} sel={:?} scroll={:?} tabs={}|{} buttons={}|{}",
             self.shop_title(uid),
             list.join(" "),
-            self.trader_index().map_or_else(|| "player".to_string(), |i| self.who_key(super::turns::Who::Npc(self.loaded.entities[i].uid))),
+            self.trader_index().map_or_else(|| "player".to_string(), |i| self.who_key(self.loaded.entities[i].who())),
             self.shop.side,
             self.shop.lists.each_ref().map(|l| l.sel),
             self.shop.lists.each_ref().map(|l| l.scroll),
@@ -703,6 +702,7 @@ impl Game {
     /// Screen position of a row's trade button (for automated play-throughs):
     /// side "buy" or "sell", `k` = row index.
     pub fn shop_button_pos(&self, side: &str, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
         let side = if side == "sell" { ShopSide::Player } else { ShopSide::Merchant };
         let l = layout();
         let vis = k.checked_sub(self.shop.lists[side.idx()].scroll).filter(|v| *v < ROWS)?;
@@ -718,10 +718,7 @@ impl Game {
             self.inv.close();
             self.shop.open = Some(uid);
             // (Whoever opened it trades from its own bag: the one who acts.)
-            self.shop.bag = match self.actor() {
-                super::turns::Who::Npc(m) if self.loaded.entities.iter().any(|e| e.uid == m && e.companion.is_some()) => Some(m),
-                _ => None,
-            };
+            self.shop.bag = self.actor().npc().filter(|m| self.in_party(Who::of(*m)));
             self.shop.side = Some(ShopSide::Merchant);
             self.shop.lists = Default::default();
             self.shop.tabs = Default::default();
@@ -775,7 +772,7 @@ impl Game {
         // active side; the list scrolls along to keep it in view.
         // (Over the details' description when it scrolls, the wheel scrolls that.)
         let wheel = input::wheel();
-        if wheel != 0.0 && !self.scrolls.over(m) {
+        if wheel != 0.0 && !self.windows.scrolls.over(m) {
             let side = [ShopSide::Merchant, ShopSide::Player].into_iter().find(|sd| l.lists[sd.idx()].contains(m)).unwrap_or(side);
             self.shop.side = Some(side);
             let sel = &mut self.shop.lists[side.idx()].sel;
@@ -935,7 +932,7 @@ impl Game {
             let (size, first, width) = (18.0, f.y + 46.0, f.w - 190.0);
             let fit = (((hint_top - 5.0 - first) / size).floor().max(0.0) as usize + 1).min(2);
             let panel = Rect::new(f.x, f.y, width + 10.0, hint_top - 4.0 - f.y);
-            self.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &super::hints::expand_keys(&description), size, size, skin::dim());
+            self.windows.scrolls.text("shop", &key, panel, f.x + 10.0, first, first + (fit - 1) as f32 * size, width, &crate::keys::expand_keys(&description), size, size, skin::dim());
         }
         if let Some((text, ok, t)) = &self.shop.msg {
             let age = (get_time() - t) as f32;

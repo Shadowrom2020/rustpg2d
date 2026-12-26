@@ -15,7 +15,7 @@ const REACH: f32 = 6.0;
 impl Game {
     /// What the hero senses now (the Detect boons' kinds).
     fn detect_kinds(&self) -> Vec<String> {
-        crate::srd::conditions::buffs(&self.world.effects).filter_map(|b| if let crate::srd::conditions::Buff::Detect { what } = b { Some(what.clone()) } else { None }).flatten().map(|w| w.to_ascii_lowercase()).collect()
+        crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::Detect { what } = b { Some(what.clone()) } else { None }).flatten().map(|w| w.to_ascii_lowercase()).collect()
     }
 
     /// Whether item `id` is what `kind` senses (magic, poison).
@@ -38,20 +38,20 @@ impl Game {
         (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                if !e.active || e.body.pos.distance(self.player.pos) > reach {
+                if !e.active || e.body.pos.distance(self.player().pos) > reach {
                     return false;
                 }
                 kinds.iter().any(|k| match e.kind {
                     EntityKind::Item => self.item_sensed(&e.def, k),
                     EntityKind::Character => {
-                        let carried = e.inventory.iter().any(|s| self.item_sensed(&s.item, k)) || crate::defs::EquipSlot::ALL.iter().any(|s| e.equipment.item(*s).is_some_and(|id| self.item_sensed(id, k)));
+                        let carried = self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).any(|s| self.item_sensed(&s.item, k));
                         let block = self.stat_block(e);
                         let kind = block.map(|b| b.creature_type.to_ascii_lowercase()).unwrap_or_default();
                         let poisonous = k == "poison" && block.is_some_and(|b| b.attacks.iter().any(|a| a.damage_type == Some(crate::srd::DamageType::Poison) || a.extra.iter().any(|x| x.damage_type == Some(crate::srd::DamageType::Poison))));
                         carried || poisonous || (!kind.is_empty() && kind.contains(k.as_str()))
                     }
                     EntityKind::Prop => {
-                        let opened = self.world.containers.get(&map).and_then(|m| m.get(&e.uid));
+                        let opened = self.world.maps.containers.get(&map).and_then(|m| m.get(&e.uid));
                         match opened {
                             Some(inv) => inv.slots.iter().flatten().any(|s| self.item_sensed(&s.item, k)),
                             None => self.loaded.map.entity(e.uid).and_then(|p| self.project.db.container_of(p)).is_some_and(|c| c.items.iter().any(|s| self.item_sensed(&s.item, k))),

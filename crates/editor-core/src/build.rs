@@ -1618,7 +1618,7 @@ impl Workspace {
             let (ax, ay) = if sy < y1 && !rises_south { (sx, sy + 1) } else if sx < x1 { (sx + 1, sy) } else { (sx - 1, sy) };
             doc.map.zones.push(Zone { uid, name: from_here.clone(), x: ax as u32, y: ay as u32, w: 1, h: 1, kind: ZoneKind::Spawn, triggers: Vec::new(), loot: None, shape: Default::default() });
         }
-        self.save_map();
+        self.save_map()?;
         self.open_map(&here);
         self.stale = true;
         let room = built.map(|s| format!(" ({})", s.to_lowercase())).unwrap_or_default();

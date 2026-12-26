@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Fell into a chasm*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Pocket picked*, *Pocket: caught*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -125,6 +125,7 @@ and the placeholders in their texts, as one step.
 | **Woke up** | The player woke up after sleeping: the map's triggers (anywhere on it) and the bed's own. |
 | **Searched** | The player used *Search* on the [action bar](09-gameplay.md#the-action-bar): a Perception roll, then the *Searched* triggers of the zones they stand in and of the props and characters within 2 tiles. Pair it with *Search found* (the roll against a DC); "You find nothing." when none runs. *Since 0.32* |
 | **Trap sprung** / **Trap disarmed** | The [trap](09-gameplay.md#traps) of the zone or prop sprang on the hero (walked in, used, a disarming failed by 5 or more) / was disarmed (by the hero, or by *Disarm trap*). An alarm bell, guards coming, a hidden door opening once the plate is safe. *Since 0.32* |
+| **Pocket picked** / **Pocket: caught** | Someone of the party tried the character's [pocket](09-gameplay.md#picking-pockets): it noticed nothing (also when nothing was in it), or it caught the hand (it has said so over its head by then). The one who tried is the one who set it off. *Since 0.45* |
 | **Time reached** | The clock reached that hour (12.0 = noon, 5.5 = 5:30) while the player is on the map, every day; also when time jumps past it by sleeping or *Set time*. The map's triggers, and since 0.35 those of the characters on it (a lycanthrope at dusk). |
 | **Fight starts** / **Fight ends** | A [turn-based fight](09-gameplay.md#health-and-combat) started on the map / is over (won or fled; not when lost: the *defeated* menu comes). The map's triggers, and a character's own when it takes part (a boss's words when its fight starts; one that joins later fires *Fight starts* as it joins). |
 | **Fell into a chasm** | Someone fell into a [chasm](09-gameplay.md#chasms-and-ravines) (pushed, shoved, swept in by a spell, or no longer flying over one): the map's triggers for anyone who falls, a character's own when it is the one falling. It runs as the fall begins, before the damage, and also for a fall into a deadly chasm (the character is lost right after, and still counts as defeated for quests). `in_chasm("player")` / `in_chasm(SELF)` tell who lies at the bottom afterwards. *Since 0.43* |
@@ -153,6 +154,7 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Has feat** | The speaker (*since 0.44*) has taken a [feat](09-gameplay.md#feats) (at a level-up, in the creator or given): *alert*, *grappler*. *Since 0.42* |
 | **Alignment is** | The speaker's (*since 0.44*) [alignment](09-gameplay.md#alignment-and-gods) passes a test: ticked law words (lawful, neutral, chaotic) and morality words (good, neutral, evil), none ticked on an axis = any. *Lawful* + *good* = lawful good; *good* alone = any good; *lawful* and *neutral* + *good* = lawful or neutral good; negated *evil* = not evil. A hero without an alignment passes none (nothing ticked: has one at all). `alignment_is("any good")` in scripts. *Since 0.42* |
 | **Worships** | The hero worships a [god](09-gameplay.md#alignment-and-gods) (a party member who speaks worships none: false, *since 0.44*; *Characters › Gods*; empty = any god, negated: none). `worships("solenna")` in scripts. *Since 0.42* |
+| **Has feature** | The speaker has a class feature or a racial trait at its level, by its id: *thieves-cant* (a rogue's), *second-wind*; a subclass's and chosen options count. `has_feature("thieves-cant")` in scripts. The way to give a line or an answer only to those who understand it. *Since 0.45* |
 | **Faction standing** | The player's standing with a faction (-100 to 100) compared with a value; at -20 or below its characters attack the player |
 | **Time of day** | Between two hours; wraps around midnight (20 to 6 = at night) |
 | **Proficient in** | The hero is proficient in a skill, tool or saving throw (`stealth`, `thieves-tools`, `save:dex`; skills and tools outside fights: the party member who leads; a member who speaks: its own, *since 0.44*). Until 0.27 *Skill level* |
@@ -253,11 +255,13 @@ across map changes and in save games.
   example the bandit chief's *Lads, to me!* brings his two men out of the trees to him.
 - **Open shop**, **Shop stock** (add to or set a merchant's stock), **Open crafting**,
   **Pick a lock (DEX check)** (a DEX (Thieves' Tools) check against a DC; 1 or 0 into a variable),
+  **Pick a pocket (DEX check)** (since 0.45: the one who acts tries the pocket of a character, DEX (Sleight of Hand) against its passive
+  Perception; its *Pocket picked* or *Pocket: caught* events say how it went),
   **Sleep** (hours).
-- **Set time of day**, **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
+- **Let time pass** (*since 0.45*: hours of the world's time go by at once, half an hour too: the clock moves on, past midnight as well, and everything that lasts runs down, as on a journey; nobody rests; `pass_time(hours)` in scripts), **Set time of day** (turns the clock only: nothing runs down), **Set weather**, **Set wind** (since 0.42: a map's wind, the way it blows in degrees, 0 north, 90 east, and its strength 0 calm to 1 a storm; none set = back to the map's own; kept in the save game), **Spawners on / off**, **Defeat all enemies**. (*Defeat all enemies* during a fight takes the defeated foes out of it; the fight ends when none is left.)
 
 **Cut-scenes and effects**
-- **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile**, **Walk up to character**, **Place at tile**, **Dim the
+- **Play cutscene** (a [cut-scene](#cut-scene-timelines) or a script function), **Run alongside** (its actions run next to the event's, which goes on at once), **Walk to tile** (in a straight line, through walls and whatever else stands in the way: one for each corner goes round), **Walk up to character** (the same), **Place at tile**, **Dim the
   scene**, **Show / hide UI**, **Wait**.
 - **Move route**: a character (or the player) walks a list of steps, added with one button each:
   *Move* (tiles in a direction), *Toward player* / *Away from player* (tiles), *Turn*, *Face
@@ -267,7 +271,14 @@ across map changes and in save games.
   blocked**: a step whose tile is taken (a wall, a prop, someone) is left out; off, it waits until
   the tile is free. **Repeat**: from the start again (the event doesn't wait for it); **Wait**:
   the event goes on when it is done. A new route replaces the character's current one; routes end
-  when the map changes. The example's guard hops for joy in the intro.
+  when the map changes. The example's guard hops for joy in the intro. Under every window, menu and dialog a
+  route **stands** (since 0.45): whoever is in the middle of a step or a jump ends it under a dialog or a window like the
+  inventory, and the route goes on when it is closed. One exception: **while a dialog of a scene is read, the routes that
+  scene started go on**, so someone can walk off or hop while a line is on the screen: *Move route* with *Wait* off, then
+  *Dialog*. The scene's next line comes when the last one is read, also while they still walk; with *Wait* on it comes when they
+  are there. Patrols, schedules and routes other events began stand meanwhile, and so does the scene's own once the scene is over.
+  **In a fight** the whole route of someone who doesn't fight, its waits and jumps as its steps, goes on in the six seconds
+  a round gives the world (since 0.45); only while an event runs does it go on at once, for the fight waits for the event.
 - **Camera**: the camera pans to **a tile**, to **a character** it then follows (*self* or a name),
   or back to **the player**, over some seconds with an easing, and can **zoom** (1 = usual, 2 =
   twice as close); **Wait** holds the event until it is there. It stays where the event put it
@@ -295,9 +306,10 @@ across map changes and in save games.
   asks for its name once it is yours (*Input text*, shown as `{house_name}`).
 - **Start timer** / **Stop timer**: a named countdown, **shown** at the top of the screen (minutes
   and seconds, the last ten in red) or hidden; when it runs out it runs a script function and / or
-  fires a custom event. Timers pause while a menu or a dialog is open and are saved; starting one
-  again restarts it; *Stop timer* ends it without running anything. The example's *Hot Soup*
-  errand (Greta, in the tavern) starts a shown timer in its first quest step: Elder Rowan's
+  fires a custom event. **Timers pause while any window, menu or dialog is open** (since 0.45 under the inventory, the
+  journal, the map, a shop, a script's window… too, not only the pause menu and dialogs) and are saved: a timed puzzle
+  waits while the player looks into the bag. So does the world's clock. Starting one again restarts it; *Stop timer*
+  ends it without running anything. The example's *Hot Soup* errand (Greta, in the tavern) starts a shown timer in its first quest step: Elder Rowan's
   *Talk* step only counts while the timer runs, and running out calls `soup_gone_cold()`, which
   fails the quest.
 - **Tint screen** (a colour over the whole screen, its opacity = how strongly, changing over some
@@ -378,8 +390,8 @@ across map changes and in save games.
   An ambush: *Set active* shows the bandits, *Start fight* begins it.
 - **Set class** (target, class, level): gives the hero (*player*) or a party member on this map a
   [class](09-gameplay.md#classes-and-levels): its saving throws and proficiencies; the choices of the
-  levels it has open the level-up window. *Level* 0 keeps the level; a party member joins at a
-  higher one with its experience and hit points to match.
+  levels it has open the level-up window. *Level* 0 keeps the level; a higher one comes
+  with the experience and hit points to match, for a party member who joins and (since 0.45) for the hero.
 
 In the example, Tilda's quest reward offers "Ask for a bit more": an *Ability check* (Persuasion,
 DC 13) whose success gives ten more coins. Brom the smith, on his stool at the tavern in the evening,
@@ -492,8 +504,10 @@ its name) the shape of a character definition until it is changed back: a new lo
 speed, attacks and triggers (the shape's definition's), the same name, side and conditions. An empty
 shape brings back its own. With **keeps its hit points** (the default) the hit points go with it
 into the shape and back, as with the SRD's shapechangers; dying in the shape, it dies in its own (its
-loot and *Defeat* triggers are its own definition's). Without it the shape has its own hit points
-and the old ones come back with its own shape, as with *Polymorph*. Shapes aren't kept in save games:
+loot and *Defeat* triggers are its own definition's). Without it the shape has hit points of its own, its
+definition's in full, and the old ones come back with its own shape; at 0 in the shape it is itself again, and what is left
+of the damage is taken from the old ones: for a story's transformation that is to be beaten twice. (Neither is the SRD
+5.2.1's *Wild Shape* or *Polymorph*, which give temporary hit points: they are class actions and spells.) Shapes aren't kept in save games:
 a map loaded again shows everyone in their own shape, and their *Map enter* triggers set the shape
 again. `change_shape()` and `own_shape()` in scripts. *Since 0.35*
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/gfx", "crates/engine", "crates/game", "crates/editor-core", "crates/studio", "crates/packaging", "crates/xtask"]
+members = ["crates/checkout", "crates/checkout-filled", "crates/gfx", "crates/engine", "crates/content", "crates/game", "crates/editor-core", "crates/studio", "crates/packaging", "crates/xtask"]
 
 [workspace.package]
 version = "0.44.0-beta.1"
@@ -10,7 +10,11 @@ license = "MIT"
 rust-version = "1.100"
 
 [workspace.dependencies]
+# The example project filled from the starter library: the function, and the dev-dependency that does it for tests.
+rustpg-checkout = { path = "crates/checkout" }
+rustpg-checkout-filled = { path = "crates/checkout-filled" }
 rustpg-engine = { path = "crates/engine" }
+rustpg-content = { path = "crates/content" }
 gfx = { package = "rustpg-gfx", path = "crates/gfx" }
 editor-core = { package = "rustpg-editor-core", path = "crates/editor-core" }
 rustpg-packaging = { path = "crates/packaging" }

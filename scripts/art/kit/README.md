@@ -806,15 +806,19 @@ in `kit.py`.
 ```sh
 python3 scripts/art/kit/build.py --out DIR            # everything: DIR/models/*.glb, DIR/kit.json
 python3 scripts/art/kit/build.py --out DIR hero kit_hair_bun_10   # only these
-python3 scripts/art/kit/build.py --check              # do the outputs still match manifest.json? (all smoothed again)
-python3 scripts/art/kit/build.py --out DIR --full     # everything smoothed again, nothing taken as it was
+python3 scripts/art/kit/build.py --check              # do the outputs still match manifest.json? (all smoothed and baked again)
+python3 scripts/art/kit/build.py --out DIR --full     # everything smoothed and baked again (fitted and Meshy files still come from the library)
+python3 scripts/art/kit/build.py --out DIR --jobs 8   # Blender processes and mesh bodies' processes side by side
 python3 scripts/art/kit/build.py --out DIR --voxel    # without the smoothing (quick tries)
 python3 scripts/art/kit/apply.py PORT [DIR]           # into the project open in an editor
 ```
 
 Needs `python3` with numpy and Blender (`blender` on the PATH, or `$BLENDER`; built with 5.x) for
 the smoothing, which runs in `$KIT_JOBS` Blender processes side by side (4 by default: at the
-kit's grain each takes a few GB). The same sources and the
+kit's grain each takes a few GB). Most of a full build's time is the mesh bodies (numpy only, `$KIT_MESH_JOBS` side by side, 4 by
+default). A build ends with a table of its parts (seconds, built, taken as they were) and the files that differ from the manifest; a
+failed one says in which part, and the same command with the same `DIR` takes the smoothed and baked models it made already (the
+mesh bodies are built again). A new module the build imports goes into `SOURCES` in `build.py` (it refuses to build otherwise). The same sources and the
 same Blender give the same bytes, so a build smooths only the models whose smoothing would come
 out differently: each smoothed file's line in `manifest.json` keeps `smoothed_from`, the hash of
 its voxel model, its mode, the plain head a piece is smoothed with, `smooth.py` and Blender's
@@ -841,7 +845,8 @@ builds only the gear in the editor (`kit_build`: seconds, no Blender), when only
 Building everything also writes `manifest.json`: the hash of the sources and of every output. A
 test (`the_figure_kit_is_built_and_applied` in `crates/editor-core/tests/content.rs`) compares it with the files in the
 starter library and the example, so a change to the kit that was not rebuilt and applied fails CI.
-After applying, run `cargo run -p rustpg-editor-core --example starter_history`.
+After applying, run `cargo run -p rustpg-editor-core --example starter_history` and `cargo xtask fill-example --list` (the example's
+files that are the library's are on a list and in git only once).
 
 **A rebuild of an unchanged kit changes nothing** (checked 2026-12-18: two full builds in a row, manifest and every output byte for byte
 the same). What once made it drift, and what keeps it still:
@@ -890,6 +895,39 @@ what is not the kit's before applying and puts it back after):
 
 An agent connected to the editor can do the same without a shell: `kit_build` builds and imports,
 `model_sheet` shows a figure as the game draws it, `model_check` lists what is wrong with a model.
+
+## One command: what applying would change
+
+`sync.py` builds the kit, shows what putting it into the example and the starter library would change, and does it only when told:
+
+```sh
+python3 scripts/art/kit/sync.py                       # build everything, show the differences, write nothing
+python3 scripts/art/kit/sync.py --built DIR           # the same with a folder build.py --out made
+python3 scripts/art/kit/sync.py sword wares_travel    # build only these (as build.py takes them)
+python3 scripts/art/kit/sync.py --built DIR --yes     # put the differences into both
+python3 scripts/art/kit/sync.py --jobs 8              # eight processes side by side while building (4 by default)
+```
+
+It needs the editor built (`cargo build -p rustpg-editor`) and takes several minutes (a full build first, about half an hour). It applies the build with `apply.py` to copies of the two projects in
+`target/kit-sync/` (an editor without a window for each, on port 7850 or `--port`; the example with `--used-creatures --used-items`),
+checks that the kit's model files, models and wares came out equal in both, and lists what differs from the real folders: files, and
+each definition as `kind:id` (`--all` lists the unchanged ones too). `-` = that project has no such asset. The size is the library's.
+
+```text
+what applying changes (nothing is written without --yes):
+WARNING: applying REMOVES 1 definition(s): characters:werewolf-hybrid
+asset                       example    library    size before -> after
+characters:werewolf-hybrid  -          removed    4.6 KB -> -
+models/human_m_clothes.glb  changed    changed    179.8 KB -> 179.8 KB
+no longer built, left where it is: nothing
+total: 0 new, 1 changed, 1 removed, 8498 unchanged; 538.9 MB -> 538.9 MB
+```
+
+`--yes` writes those files into both projects (`--example DIR`, `--library DIR` name others) and checks they then hold what was
+applied; on the repository's own two it also writes `manifest.json` (with others, `target/kit-sync/manifest.json`). `saves/` and
+`editor/` are never read or written. The exit code is 0 when the comparison was made, with or without differences. A `WARNING:` line above
+the table names the definitions applying would remove: **read it before `--yes`** (a retired name, `kit.RETIRED`; a piece the build no
+longer makes).
 
 ## Adding to the kit
 

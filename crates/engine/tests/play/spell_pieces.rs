@@ -22,19 +22,19 @@ use crate::common::{example_copy, field, frames, until, Scratch};
 /// The test room: the hero at 3,6, a goblin beside them at 4,6, two giant rats at 10,6 and 10,7; the hero a `class`
 /// of level `level` with `spells` known and prepared, hit points to spare; the goblin with 300 hit points, the rats
 /// with `hp`.
-fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Game {
+pub(crate) fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32) -> Game {
     room_with(tmp, class, level, spells, hp, |_| {})
 }
 
 /// [`room`] with the project changed first (`tweak`: a creature's spells, a spell of the test's own).
-fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
+pub(crate) fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
     room_prep(tmp, class, level, spells, hp, tweak, "", |_| {})
 }
 
 /// [`room_with`] and the hero made ready: `save` adds fields to the save it starts from (gear worn before the fight
 /// starts, which the foes in sight start at once), `prep` runs before `start_combat()`.
 #[allow(clippy::too_many_arguments)]
-fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project), save: &str, prep: impl FnOnce(&mut Game)) -> Game {
+pub(crate) fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project), save: &str, prep: impl FnOnce(&mut Game)) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(11);
@@ -50,7 +50,7 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
     rustpg_engine::map::io::save(&m, &root.join("maps/spellroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"spellroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0{save})");
+    let text = format!("(version: 4, place: (map: \"spellroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0){save})");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -63,16 +63,16 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
     tweak(&mut project);
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "spellroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: class.into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = level;
+    game.world.hero.class = Some(HeroClass { class: class.into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = level;
     // (STR 16, INT, WIS and CHA 20: a spell save DC the foes' 1s never meet; CON 30 keeps concentration.)
-    game.world.abilities = Abilities([16, 12, 30, 20, 20, 20]);
-    game.world.slots_spent = [0; 9];
-    game.world.spells = spells.iter().map(|s| s.to_string()).collect();
-    game.world.prepared = spells.iter().map(|s| s.to_string()).collect();
-    game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.person.abilities = Abilities([16, 12, 30, 20, 20, 20]);
+    game.world.hero.slots_spent = [0; 9];
+    game.world.hero.spells = spells.iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = spells.iter().map(|s| s.to_string()).collect();
+    game.world.person.own.max_hp = 1000;
+    game.world.hero.hp = Some(1000);
     game.console_command(r#"give_item("component-pouch", 1)"#);
     frames(&mut game, 3);
     prep(&mut game);
@@ -83,12 +83,12 @@ fn room_prep(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, t
 }
 
 /// Plays on until it is the hero's turn (the foes' AI plays theirs).
-fn my_turn(game: &mut Game) {
+pub(crate) fn my_turn(game: &mut Game) {
     assert!(until(game, 20_000, |g| field(g, "combat").split(':').nth(1) == Some("player") && field(g, "react") == "-"), "the hero's turn: {}", field(game, "combat"));
 }
 
 /// The hero ends the turn and the next one comes.
-fn next_turn(game: &mut Game) {
+pub(crate) fn next_turn(game: &mut Game) {
     assert_eq!(game.turn_command("end"), "ok");
     frames(game, 2);
     my_turn(game);
@@ -99,7 +99,7 @@ fn log(game: &mut Game) -> String {
 }
 
 /// The status's `npc_effects=[…]` whole (its entries hold spaces).
-fn npc_effects(game: &Game) -> String {
+pub(crate) fn npc_effects(game: &Game) -> String {
     let status = game.status();
     let at = status.find("npc_effects=[").map(|i| i + "npc_effects=[".len()).unwrap_or(status.len());
     status[at..].split(']').next().unwrap_or_default().to_string()
@@ -210,7 +210,7 @@ fn power_word_kill_kills_at_100_hit_points_and_hurts_above() {
     assert!(hp > 0 && hp < 300, "hurt, alive: {gob} | {l}");
     next_turn(&mut game);
     // A rat's 100: it dies. (A level-17 wizard has one 9th-level slot: given back for the test.)
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     assert_eq!(game.turn_command("cast power-word-kill RatA"), "ok");
     frames(&mut game, 4);
     let l = log(&mut game);
@@ -310,7 +310,7 @@ fn a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back() {
     game.console_command("defeat_enemies()");
     assert!(until(&mut game, 600, |g| field(g, "combat") == "off"), "the fight over: {}", game.status());
     // The trip asks where to go in the action bar's list, and the party goes.
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     let mut cast = false;
     for _ in 0..600 {
         if game.cast_spell("trip") {
@@ -325,7 +325,7 @@ fn a_travel_spell_takes_the_party_away_and_word_of_recall_brings_it_back() {
     assert!(until(&mut game, 600, |g| field(g, "map") == "harbour" && !g.fading()), "in the harbour: {}", game.status());
     // Outside the fight Word of Recall asks for its mode in the action bar's list, and takes the hero back to the
     // marked spot.
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     // (Once the arrival has played: map events keep the hero busy for a moment.)
     let mut cast = false;
     for _ in 0..600 {
@@ -654,10 +654,10 @@ fn wear(game: &mut Game, id: &str) {
     game.console_command(&format!(r#"give_item("{id}", 1)"#));
     frames(game, 2);
     game.console_command(&format!(r#"attune("{id}")"#));
-    let stack = game.world.inventory.slots.iter_mut().find(|s| s.as_ref().is_some_and(|s| s.item == id)).and_then(|s| s.take());
+    let stack = game.world.hero.inventory.slots.iter_mut().find(|s| s.as_ref().is_some_and(|s| s.item == id)).and_then(|s| s.take());
     assert!(stack.is_some(), "{id} given");
     let slot = game.project.db.slot_of(id).expect("a slot");
-    *game.world.equipment.slot_mut(slot) = stack;
+    *game.world.hero.equipment.slot_mut(slot) = stack;
     frames(game, 4);
 }
 
@@ -668,14 +668,14 @@ fn the_weapon_of_warning_and_the_gloves_of_thievery_help_their_wearer() {
     }
     let tmp = Scratch::new("pieces_warning");
     // (Worn and attuned in the save the room starts from: the fight begins as the game does.)
-    let worn = r#", equipment: (weapon: Some((item: "weapon-of-warning", count: 1)), hands: Some((item: "gloves-of-thievery", count: 1))), attuned: ["weapon-of-warning"]"#;
+    let worn = r#", hero: (equipment: (weapon: Some((item: "weapon-of-warning", count: 1)), hands: Some((item: "gloves-of-thievery", count: 1))), attuned: ["weapon-of-warning"])"#;
     let mut game = room_prep(&tmp, "rogue", 5, &[], 300, |_| {}, worn, |_| {});
     // The weapon: Advantage on Initiative for its wearer (and the allies within 30 ft), said in the log.
     let l = log(&mut game);
     assert!(l.contains("Warned, advantage on Initiative: Alex"), "{l}");
     // The gloves: +5 to Sleight of Hand checks, in the roll's modifier; taken off, the 5 is gone.
     let with = game.world.check("sleight-of-hand", 10, rustpg_engine::srd::Mode::Normal, false).expect("a check").modifier;
-    *game.world.equipment.slot_mut(rustpg_engine::defs::EquipSlot::Hands) = None;
+    *game.world.hero.equipment.slot_mut(rustpg_engine::defs::EquipSlot::Hands) = None;
     frames(&mut game, 3);
     let without = game.world.check("sleight-of-hand", 10, rustpg_engine::srd::Mode::Normal, false).expect("a check").modifier;
     assert_eq!(with, without + 5, "with the gloves {with}, without {without}");
@@ -702,7 +702,7 @@ fn the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_a
     next_turn(&mut game);
     // The hat: a wizard spell the hero doesn't know, from the Cast window; the Arcana check comes first and a 3rd-level
     // slot is spent either way.
-    let spent = game.world.slots_spent[2];
+    let spent = game.world.hero.slots_spent[2];
     assert_eq!(game.turn_command("use hat-of-many-spells"), "ok");
     frames(&mut game, 2);
     let k = row_of(&mut game, "Fireball");
@@ -713,5 +713,5 @@ fn the_energy_bow_shoots_force_without_arrows_and_the_hat_of_many_spells_tries_a
     frames(&mut game, 6);
     let l = log(&mut game);
     assert!(l.contains("Hat of Many Spells: Arcana ") && l.contains("/13 "), "{l}");
-    assert_eq!(game.world.slots_spent[2], spent + 1, "a 3rd-level slot: {l}");
+    assert_eq!(game.world.hero.slots_spent[2], spent + 1, "a 3rd-level slot: {l}");
 }

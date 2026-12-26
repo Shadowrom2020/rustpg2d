@@ -188,6 +188,14 @@ fn no_assets() -> Assets {
     Assets { tile_size: rustpg_engine::project::TILE_SIZE as f32, sheets: Default::default(), materials: Default::default(), material_frames: Default::default(), material_colors: Default::default(), ground_pictures: Default::default(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: Default::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() }
 }
 
+/// `msg` (what was done), and after it what could not be saved.
+pub(crate) fn and_saved(msg: String, saved: Result<(), String>) -> String {
+    match saved {
+        Ok(()) => msg,
+        Err(e) => format!("{msg}. {e}"),
+    }
+}
+
 impl Workspace {
     /// No project open.
     pub fn empty() -> Workspace {
@@ -209,9 +217,11 @@ impl Workspace {
     }
 
     /// A workspace on the project folder `root` (`file`: the project file it is the working copy
-    /// of). Projects of versions before 0.41.0 are refused (`project::refuse_older`).
+    /// of). Projects of versions before 0.45.0 are refused (`project::refuse_older`).
     pub fn new(root: PathBuf, gpu: Gpu) -> Result<Workspace> {
         rustpg_engine::project::refuse_older(&root)?;
+        // (A checkout's example_project has most of its files in the starter library; every other project is left alone.)
+        rustpg_checkout::fill_opened(&root, "editor");
         let (project, warnings) = Project::load_with_warnings(&root)?;
         let mut ws = Workspace::with_project(project, true, gpu);
         ws.note_defs_warnings(warnings);
@@ -267,8 +277,17 @@ impl Workspace {
                 }
             };
             files::forget_recent(&path);
+            // (Its save games come along, as a copy.)
+            let to = ws.project.saves_dir();
+            let saves = made.then(|| crate::playsaves::take_over(&path.join(rustpg_engine::pack::SAVES), &to)).and_then(|taken| match taken {
+                Ok(t) => t.said("The folder", &to),
+                Err(e) => Some(format!("The folder's saved games could not be copied to {}: {e:#}", files::said_path(&to))),
+            });
+            if let Some(pf) = ws.project_file.as_mut().filter(|_| saves.is_some()) {
+                pf.on_open = saves.clone();
+            }
             ws.set_status(if made {
-                format!("Converted the project folder {} into the project file {} (the folder is left as it was)", path.display(), file.display())
+                format!("Converted the project folder {} into the project file {} (the folder is left as it was){}", path.display(), file.display(), saves.map_or(String::new(), |s| format!(". {s}")))
             } else {
                 format!("{} was converted before: opened its project file {}", path.display(), file.display())
             });
@@ -278,7 +297,8 @@ impl Workspace {
         let mut ws = Workspace::new(pf.work.clone(), gpu)?;
         files::remember_recent(&pf.path);
         if let Some(n) = pf.note.take() {
-            ws.set_status(n);
+            ws.set_status(n.clone());
+            pf.on_open = Some(n);
         }
         ws.project_file = Some(pf);
         Ok(ws)
@@ -368,7 +388,7 @@ impl Workspace {
         // (Definition warnings already start with their file.)
         let details: Vec<&str> = warnings.iter().map(|w| w.strip_prefix(rel.as_str()).map_or(w.as_str(), str::trim_start)).collect();
         for d in &details {
-            eprintln!("[editor] {rel}: {d}");
+            rustpg_engine::say!(Editor, "{rel}: {d}");
         }
         let backup = files::back_up_once(file).map(|b| format!(" (backup: {})", b.file_name().unwrap_or_default().to_string_lossy())).unwrap_or_default();
         let n = warnings.len();
@@ -475,10 +495,10 @@ impl Workspace {
         Ok(doc.map.name.clone())
     }
 
-    /// Writes the map being worked on.
-    pub fn save_map(&mut self) {
+    /// Writes the map being worked on. What went wrong is the status message too.
+    pub fn save_map(&mut self) -> Result<(), String> {
         // (A structure's map has no file: it is saved with the definitions it is part of.)
-        let Some(doc) = self.doc.as_mut().filter(|d| !crate::structdoc::is_scratch(&d.map.name)) else { return };
+        let Some(doc) = self.doc.as_mut().filter(|d| !crate::structdoc::is_scratch(&d.map.name)) else { return Ok(()) };
         match Workspace::save_doc(&self.project, doc) {
             Ok(name) => {
                 self.watch_note(&self.project.map_path(&name));
@@ -488,15 +508,23 @@ impl Workspace {
                 }
                 self.stale = true;
                 self.set_status(format!("Saved map {name}"));
+                Ok(())
             }
-            Err(e) => self.set_status(format!("Save failed: {e:#}")),
+            Err(e) => {
+                let e = format!("Save failed: {e:#}");
+                self.set_status(e.clone());
+                Err(e)
+            }
         }
     }
 
-    /// Writes the definitions and the project settings.
-    pub fn save_defs(&mut self) {
-        match self.project.save_defs().and_then(|_| self.project.save_config()) {
-            Ok(()) => {
+    /// Writes the definitions and the project settings (the files whose content changed). What went wrong is the status
+    /// message too, and stays unsaved: a caller with a message of its own afterwards passes it on (`?`, [`and_saved`]).
+    pub fn save_defs(&mut self) -> Result<(), String> {
+        let (defs, config) = (self.project.save_defs(), self.project.save_config());
+        let failed: Vec<String> = [defs.err(), config.err()].into_iter().flatten().map(|e| format!("{e:#}")).collect();
+        match failed.is_empty() {
+            true => {
                 self.defs_dirty = false;
                 *self.defs_saved = (self.project.db.clone(), self.project.config.clone());
                 // The files written are the editor's own: a change made before the watcher looks
@@ -506,8 +534,15 @@ impl Workspace {
                 self.defs_warnings.clear();
                 self.stale = true;
                 self.set_status("Saved definitions");
+                Ok(())
             }
-            Err(e) => self.set_status(format!("Saving definitions failed: {e:#}")),
+            false => {
+                // (What could be written is the editor's own too.)
+                self.watch_note_defs();
+                let e = format!("Saving definitions failed: {}", failed.join("; "));
+                self.set_status(e.clone());
+                Err(e)
+            }
         }
     }
 
@@ -517,39 +552,45 @@ impl Workspace {
     }
 
     /// Writes everything that changed: every open map, the definitions, then (soon, on a thread)
-    /// the project file.
-    pub fn save_all(&mut self) {
+    /// the project file. What could not be saved is the status message too.
+    pub fn save_all(&mut self) -> Result<(), String> {
         // (The export copies the maps, pictures and scripts as it goes: nothing is written under it.)
         if self.exporting {
             if self.is_dirty() {
-                self.set_status("Not saved yet: the game is being exported from the project's files. Save once it is done.");
+                let e = "Not saved yet: the game is being exported from the project's files. Save once it is done.";
+                self.set_status(e);
+                return Err(e.into());
             }
-            return;
+            return Ok(());
         }
         self.sync_structures();
-        if self.doc.as_ref().is_some_and(|d| d.is_dirty()) {
-            self.save_map();
-        }
         let mut failed = Vec::new();
+        if self.doc.as_ref().is_some_and(|d| d.is_dirty()) {
+            failed.extend(self.save_map().err());
+        }
         let mut written = Vec::new();
         for doc in self.parked.values_mut().filter(|d| d.is_dirty() && !crate::structdoc::is_scratch(&d.map.name)) {
             match Workspace::save_doc(&self.project, doc) {
                 Ok(name) => written.push(self.project.map_path(&name)),
-                Err(e) => failed.push(format!("{}: {e:#}", doc.map.name)),
+                Err(e) => failed.push(format!("Save failed: {}: {e:#}", doc.map.name)),
             }
         }
         for path in written {
             self.watch_note(&path);
         }
-        if !failed.is_empty() {
-            self.set_status(format!("Save failed: {}", failed.join("; ")));
-        }
         if self.defs_dirty {
-            self.save_defs();
+            failed.extend(self.save_defs().err());
         }
         if let Some(pf) = &mut self.project_file {
             pf.check_soon();
         }
+        if failed.is_empty() {
+            return Ok(());
+        }
+        // (Said last: a map's failure isn't covered by "Saved definitions".)
+        let e = failed.join("; ");
+        self.set_status(e.clone());
+        Err(e)
     }
 
     /// Loads textures and models again (art or asset definitions changed). The models loaded now
@@ -574,5 +615,48 @@ impl Workspace {
         }
         let n = self.assets.errors.len();
         self.set_status(if n == 0 { "Assets reloaded".to_string() } else { format!("Assets reloaded with {}", crate::words::count_of(n, "error")) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustpg_engine::refactor::RefKind;
+
+    /// What can't be saved is said by whoever saved it, and stays unsaved: a list of definitions, a map (whose failure
+    /// the definitions' *Saved* must not cover), a change that saves by itself; the project's old files are whole.
+    #[test]
+    fn a_failed_save_is_said() {
+        let dir = std::env::temp_dir().join(format!("rustpg-failed-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let sword = ws.make_def(RefKind::Item, "Sword", None).unwrap();
+        ws.defs_dirty = true;
+        // (A folder stands where the file beside items.ron goes, as a full disk would refuse it.)
+        let blocked = dir.join("defs/.items.ron.writing");
+        std::fs::create_dir(&blocked).unwrap();
+        let e = ws.run("file.save_all", &[]).unwrap_err();
+        assert!(e.starts_with("Saving definitions failed") && e.contains("items.ron"), "{e}");
+        assert!(ws.status.0.ends_with(&e), "the status line says it too: {}", ws.status.0);
+        assert!(ws.is_dirty(), "still unsaved");
+        assert!(rustpg_engine::project::Project::load(&dir).unwrap().db.items.is_empty(), "the old file is whole");
+        // A rename writes the definitions at once: its message says that they weren't.
+        let said = ws.try_rename_id(RefKind::Item, &sword, "blade").unwrap();
+        assert!(said.contains("Saving definitions failed"), "{said}");
+        std::fs::remove_dir(&blocked).unwrap();
+        // A map that can't be written, with definitions that can.
+        ws.open_map("start");
+        ws.doc.as_mut().unwrap().mark_changed();
+        let blocked = dir.join("maps/.start.map.writing");
+        std::fs::create_dir(&blocked).unwrap();
+        let e = ws.save_all().unwrap_err();
+        assert!(e.starts_with("Save failed") && e.contains("start.map") && ws.status.0 == e, "{e} / {}", ws.status.0);
+        assert!(!ws.defs_dirty && ws.is_dirty(), "the definitions are saved, the map isn't");
+        std::fs::remove_dir(&blocked).unwrap();
+        ws.save_all().unwrap();
+        assert!(!ws.is_dirty());
+        assert!(rustpg_engine::project::Project::load(&dir).unwrap().db.item("blade").is_some());
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

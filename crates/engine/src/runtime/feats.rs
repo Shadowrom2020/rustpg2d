@@ -12,11 +12,11 @@ impl Game {
     /// the first list, cast with the first ability it allows.
     pub(super) fn give_feat(&mut self, id: &str) {
         let Some(f) = self.project.db.feat(id).cloned() else {
-            eprintln!("[feats] no feat '{id}'");
+            crate::say!(Feats, "no feat '{id}'");
             return;
         };
         if !f.repeatable && self.world.has_feat(id) {
-            eprintln!("[feats] the hero has the feat '{id}' already");
+            crate::say!(Feats, "the hero has the feat '{id}' already");
             return;
         }
         let mut abilities = *self.world.base_abilities_mut();
@@ -37,8 +37,8 @@ impl Game {
         picks.extend(rows.iter().enumerate().filter(|(_, r)| r.options.first().is_some_and(|o| o.0.contains(':') && !o.0.starts_with(crate::feats::ABILITY_PICK))).filter_map(|(k, r)| r.options.get(super::levelup::default_pick(&rows, k)).map(|o| o.0.clone())));
         let taken = crate::feats::TakenFeat { id: id.to_string(), picks };
         crate::feats::raise(&self.project.db, &mut abilities, &taken.as_picks());
-        self.world.abilities = abilities;
-        self.world.feats.push(taken);
+        self.world.person.abilities = abilities;
+        self.world.person.feats.push(taken);
         self.refresh_training();
         self.ui.toast(format!("{}: {}", crate::lang::tr_ui("New feat"), crate::lang::tr(&f.name)));
     }
@@ -54,7 +54,7 @@ impl Game {
             .iter()
             .filter(|e| e.companion.is_some())
             .filter_map(|e| {
-                let v = ids(self.who_feats(super::turns::Who::Npc(e.uid)));
+                let v = ids(self.who_feats(e.who()));
                 (!v.is_empty()).then(|| format!("{}={v}", if e.name.is_empty() { &e.def } else { &e.name }))
             })
             .collect();

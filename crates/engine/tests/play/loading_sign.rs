@@ -41,7 +41,7 @@ fn change(game: &mut Game, to: &str) -> Vec<(usize, (String, f32), String)> {
 
 #[test]
 fn a_long_black_shows_the_maps_name_and_a_short_one_nothing() {
-    if !crate::common::start("loading_sign::a_long_black_shows_the_maps_name_and_a_short_one_nothing", 640, 360, 1.0 / 20.0) {
+    if !crate::common::start_whole("loading_sign::a_long_black_shows_the_maps_name_and_a_short_one_nothing", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("loading_sign");
@@ -84,7 +84,7 @@ fn a_long_black_shows_the_maps_name_and_a_short_one_nothing() {
 
 /// The screen now, top row first (RGBA).
 fn screen() -> (usize, usize, Vec<u8>) {
-    let shot = rustpg_engine::gfx::texture::get_screen_data();
+    let shot = crate::common::picture();
     let (w, h) = (shot.width as usize, shot.height as usize);
     let mut rgba = Vec::with_capacity(shot.bytes.len());
     for y in (0..h).rev() {
@@ -100,7 +100,7 @@ fn lit(w: usize, rgba: &[u8], y0: usize, y1: usize) -> usize {
 
 #[test]
 fn the_hud_goes_with_the_black_of_a_map_change() {
-    if !crate::common::start("loading_sign::the_hud_goes_with_the_black_of_a_map_change", 640, 360, 1.0 / 20.0) {
+    if !crate::common::start_whole("loading_sign::the_hud_goes_with_the_black_of_a_map_change", 640, 360, 1.0 / 20.0) {
         return;
     }
     let tmp = Scratch::new("loading_sign_hud");

@@ -81,6 +81,12 @@ pub fn set_skin_colors(colors: Vec<(String, [u8; 3])>) {
     SKIN_COLORS.with(|c| *c.borrow_mut() = colors);
 }
 
+/// Puts `colors` in place on this thread and the names that were there into `colors` (a game's
+/// while it runs: `runtime::look`).
+pub fn exchange_skin_colors(colors: &mut Vec<(String, [u8; 3])>) {
+    SKIN_COLORS.with_borrow_mut(|c| std::mem::swap(c, colors));
+}
+
 /// The colour of a name (the skin's names first) or `#rrggbb`.
 pub fn color(s: &str) -> Option<[u8; 3]> {
     let s = s.trim();

@@ -100,15 +100,15 @@ impl Game {
             new
         }
         let cycle = self.player_appearance().map_or(DEFAULT_CYCLE, |a| self.walk_cycle(&a));
-        if landed(&mut self.player, cycle) {
-            if let Some(s) = self.step_sound(self.player.pos) {
+        if landed(self.player_mut(), cycle) {
+            if let Some(s) = self.step_sound(self.player().pos) {
                 // Sneaking steps are soft.
                 let soft = if self.sneaking() { 0.35 } else { 1.0 };
                 self.audio.play_at(&s, rand::gen_range(0.8, 1.0) * soft);
             }
         }
-        let (me, ts) = (self.player.pos, self.ts());
-        let cycles: Vec<f32> = self.loaded.entities.iter().map(|e| if e.body.moving && e.active && e.kind == crate::entity::EntityKind::Character { self.walk_cycle(&e.appearance) } else { DEFAULT_CYCLE }).collect();
+        let (me, ts) = (self.player().pos, self.ts());
+        let cycles: Vec<f32> = self.loaded.entities.iter().map(|e| if e.body.moving && e.active && e.kind == crate::entity::EntityKind::Character { self.walk_cycle(&e.person.appearance) } else { DEFAULT_CYCLE }).collect();
         let mut steps = Vec::new();
         for (e, cycle) in self.loaded.entities.iter_mut().zip(cycles) {
             if !landed(&mut e.body, cycle) || !e.active || e.kind != crate::entity::EntityKind::Character {

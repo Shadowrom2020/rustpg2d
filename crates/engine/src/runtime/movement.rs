@@ -7,7 +7,7 @@
 use gfx::prelude::*;
 
 use super::occupancy::OCC_DROP;
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
 use crate::map::ZoneKind;
 use crate::routes::RouteStep;
@@ -114,8 +114,8 @@ impl Game {
         }
         let Some(dc) = on_dc(self, to) else { return true };
         // (Spider Climb, a climbing speed: no check.)
-        let who = self.walked().map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid));
-        if crate::srd::conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, crate::srd::conditions::Buff::SpiderClimb)) || (who != Who::Player && self.who_block(who).is_some_and(|b| b.speeds.climb > 0)) {
+        let who = self.walked_who();
+        if self.who_climbs(who) {
             return true;
         }
         if self.moves.holding || from == to {
@@ -135,22 +135,17 @@ impl Game {
     }
 
     /// The one walked (the hero, a member walked alone: 0.44) walked into Drop zone `uid`: a long jump over it when it
-    /// is narrow enough and it ran (or has the run-up), by its own Strength, else a fall. True = it left the spot (fell
+    /// is narrow enough and it ran (or has the run-up), by its own Strength (or Dexterity: `who_jump_score`), else a fall. True = it left the spot (fell
     /// or jumps).
     pub(super) fn enter_drop(&mut self, uid: u32, running: bool) -> bool {
         let Some(z) = self.loaded.map.zones.iter().find(|z| z.uid == uid) else { return false };
         let ZoneKind::Drop { height_ft, target_map, target_spawn } = z.kind.clone() else { return false };
-        let (walker, member) = (self.walked_walker(), self.walked());
-        let who = member.map_or(Who::Player, |i| Who::Npc(self.loaded.entities[i].uid));
-        if self.route_jumping(walker) {
+        let (who, member) = (self.walked_who(), self.walked());
+        if self.route_jumping(who) {
             return false;
         }
         // (Flying: over it.)
-        let flies = match who {
-            Who::Player => self.hero_buff(|b| matches!(b, crate::srd::conditions::Buff::Fly { .. })),
-            w => self.who_flies(w),
-        };
-        if flies {
+        if self.who_flies(who) {
             return false;
         }
         let ts = self.ts();
@@ -164,7 +159,7 @@ impl Game {
         let run_up = running || self.moves.run_up >= RUN_UP_FT / 5.0 * ts;
         // (Jump: three times as far.)
         let times = self.who_jump_times(who);
-        let jump = (long_jump_ft(self.who_abilities(who).score(crate::srd::Ability::Str), run_up) as f32 * times) as u32;
+        let jump = (long_jump_ft(self.who_jump_score(who), run_up) as f32 * times) as u32;
         // The landing: the tile past the gap, else one beside it (room for the jumper's feet: open
         // ground, nothing standing there).
         let perp = (step.1, step.0);
@@ -174,7 +169,7 @@ impl Game {
         if let (true, Some(land)) = (n > 0 && (n as u32) * 5 <= jump, landing) {
             // The hop: a short route over the gap (through what lies between).
             let (dx, dy) = (land.0 - here.0, land.1 - here.1);
-            self.start_route_for(walker, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
+            self.start_route_for(who, &[RouteStep::Through { on: true }, RouteStep::Jump { dx, dy }], false, false, false);
             self.moves.run_up = 0.0;
             return true;
         }
@@ -189,12 +184,12 @@ impl Game {
 
     /// Whether one of the hero's boons is like `f` (Feather Fall, Fly, Spider Climb).
     pub(super) fn hero_buff(&self, f: impl Fn(&crate::srd::conditions::Buff) -> bool) -> bool {
-        crate::srd::conditions::buffs(&self.world.effects).any(f)
+        crate::srd::conditions::buffs(&self.world.hero.effects).any(f)
     }
 
     /// Whether the hero is in the air (a jump of a route).
     pub(super) fn hero_jumping(&self) -> bool {
-        self.route_jumping(super::routes::Walker::Player)
+        self.route_jumping(Who::HERO)
     }
 
     /// A fall of `feet`: the damage (rolled into the roll log), prone for a moment, and the
@@ -212,11 +207,11 @@ impl Game {
         if !map.is_empty() && map != self.loaded.map.name {
             self.transition(map, super::Arrival::Spawn(spawn.to_string()));
         } else if !spawn.is_empty() {
-            let at = self.player.pos;
+            let at = self.player().pos;
             let spot = self.loaded.map.zones.iter().filter(|z| matches!(z.kind, ZoneKind::Spawn) && z.name == spawn).map(|z| z.arrival_point(ts)).min_by(|a, b| a.distance_squared(at).total_cmp(&b.distance_squared(at)));
             match spot {
                 Some(p) => self.land_at(p),
-                None => eprintln!("[game] Drop: map '{}' has no spawn '{spawn}'", self.loaded.map.name),
+                None => crate::say!(Game, "Drop: map '{}' has no spawn '{spawn}'", self.loaded.map.name),
             }
         } else if let Some(t) = beyond {
             self.land_at(crate::grid::feet_spot(t, ts));
@@ -226,16 +221,16 @@ impl Game {
         }
         // (SRD 5.2.1, *Falling*: prone on landing unless the fall did no damage.)
         if self.game_over.is_none() && !feather && dmg > 0 {
-            self.apply_player_effect(&crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, FALL_PRONE));
+            self.give_condition(Who::HERO, &crate::srd::conditions::ConditionSpec::new(crate::srd::Condition::Prone, FALL_PRONE));
         }
     }
 
     /// Puts the hero down at `pos` on this map (a free spot near it; the zones there don't fire).
     fn land_at(&mut self, pos: Vec2) {
-        self.player.pos = self.free_spot(&self.player, pos, super::Mover::Player);
-        self.player.move_target = None;
-        self.order = None;
-        self.zones_inside = self.zones_at(self.player.pos);
+        self.player_mut().pos = self.free_spot(self.player(), pos, super::Mover::HERO);
+        self.player_mut().move_target = None;
+        self.mouse.order = None;
+        self.events.zones_inside = self.zones_at(self.player().pos);
         self.place_companions();
     }
 

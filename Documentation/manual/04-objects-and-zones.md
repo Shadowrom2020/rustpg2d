@@ -188,7 +188,8 @@ on a map (not by a spawner) stay dead once defeated.
 
 An **Encounter** zone spawns a group of monsters when the map is entered, on random walkable tiles
 inside it (never right next to the player), and respawns them like a spawner (*Never*, *Each time
-the map is entered*, *After time* in minutes of the game's clock). It lists **monsters** with counts and has a **difficulty**:
+the map is entered*, *After time* in minutes of the game's clock). A saved game brings back who stood when it was
+saved: loading isn't entering the map. It lists **monsters** with counts and has a **difficulty**:
 
 - **Fixed group:** the listed monsters, as many as listed (2 wolves and a giant rat).
 - **Low, Moderate, High:** the SRD 5.2.1's three encounter difficulties (since 0.42). The list is a
@@ -227,9 +228,7 @@ tactics and some luck.
 | 20 | 6,400 XP | 13,200 XP | 22,000 XP |
 
 The figures are per member: a companion doubles the budget, two triple it (a level 3 hero with two
-companions, Moderate: 3 x 225 = 675 XP). Zones made before 0.42 named the levels Easy, Medium, Hard
-and Deadly with a budget of the engine's own; they are read as Low (Easy and Medium), Moderate
-(Hard) and High (Deadly) and saved under the new names.
+companions, Moderate: 3 x 225 = 675 XP).
 
 ### How hard it is for the party
 

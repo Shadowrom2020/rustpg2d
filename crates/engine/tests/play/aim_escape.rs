@@ -37,7 +37,7 @@ fn escape_cancels_the_aim_and_does_not_open_the_menu() {
     rustpg_engine::map::io::save(&m, &root.join("maps/esctest.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"esctest\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"esctest\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     // (The example's guard as a foe.)

@@ -8,7 +8,30 @@ use gfx::prelude::*;
 use super::Game;
 use crate::defs::LightSpec;
 use crate::events::FxSprite;
-use crate::render::lighting::Light;
+use crate::light::Light;
+
+/// What flies, flashes and glows for a moment over the map.
+#[derive(Default)]
+pub(super) struct Effects {
+    /// Short-lived visual effects: (position, age).
+    pub(super) puffs: Vec<(Vec2, f32)>,
+    /// Shots and thrown things in the air (`combat.rs`).
+    pub(super) projectiles: Vec<super::Projectile>,
+    /// Scripted effects (Fly / Effect actions).
+    pub(super) scripted: Vec<Fx>,
+    /// Animation assets playing (`animations.rs`) and the target flashes they started.
+    pub(super) anims: Vec<super::animations::AnimRun>,
+    pub(super) tint_flashes: Vec<super::animations::TintFlash>,
+    /// Lights at a point for a while (Light at point action).
+    pub(super) lights: Vec<TimedLight>,
+}
+
+impl Effects {
+    /// Another map is entered: what flew and glowed over the one before is gone.
+    pub(super) fn entering_map(&mut self) {
+        *self = Effects::default();
+    }
+}
 
 pub(super) struct Fx {
     sprite: FxSprite,
@@ -18,11 +41,14 @@ pub(super) struct Fx {
     kind: FxKind,
 }
 
+/// How far (tiles) the ball of a rolling area shines (Flaming Sphere: bright 20 ft, dim 20 ft more).
+const BALL_LIGHT: f32 = 6.0;
+
 /// A light at a point for a while (`light_at`).
 pub(super) struct TimedLight {
     pos: Vec2,
     spec: LightSpec,
-    left: f32,
+    pub(super) left: f32,
 }
 
 enum FxKind {
@@ -47,7 +73,7 @@ impl Game {
 
     /// Where spells leave the player (about chest height).
     pub(super) fn cast_origin(&self) -> Vec2 {
-        self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0 + 2.0)
+        self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0 + 2.0)
     }
 
     /// Sends an animated sprite from the player to tile point `tile`; `function(x, y)` runs when
@@ -57,7 +83,7 @@ impl Game {
         if !sprite.tag.is_empty() {
             match self.project.db.texture(&sprite.texture).and_then(|d| d.tags.iter().find(|t| t.name == sprite.tag)) {
                 Some(t) => (sprite.first, sprite.last, sprite.fps) = (t.first, t.last.max(t.first), t.fps.max(0.1)),
-                None => eprintln!("[fx] sheet '{}' has no animation '{}'", sprite.texture, sprite.tag),
+                None => crate::say!(Fx, "sheet '{}' has no animation '{}'", sprite.texture, sprite.tag),
             }
         }
         sprite
@@ -66,21 +92,21 @@ impl Game {
     pub(super) fn spawn_fly(&mut self, sprite: FxSprite, tile: Vec2, speed_tiles: f32, function: String) {
         let sprite = self.resolve_tag(sprite);
         if !self.assets.sheets.contains_key(&sprite.texture) {
-            eprintln!("[fx] fly: unknown sprite sheet '{}'", sprite.texture);
+            crate::say!(Fx, "fly: unknown sprite sheet '{}'", sprite.texture);
         }
         let ts = self.ts();
         let origin = self.cast_origin();
         let target = tile * ts;
         if let Some(f) = crate::entity::Facing::from_vec(target.x - origin.x, target.y - origin.y) {
-            self.player.facing = f;
+            self.player_mut().facing = f;
         }
         // Drawn from the hero's hand (its way over the ground and so its time as before), down to the
         // ground, or a deck's top, at the target.
-        let (hand, _) = self.body_points(super::turns::Who::Player, false);
+        let (hand, _) = self.body_points(super::who::Who::HERO, false);
         let h = crate::render::iso::HEIGHT;
         let lift = (crate::render::iso::lay(hand.ground - origin) - vec2(0.0, hand.height * h), vec2(0.0, -self.deck_height(target) * h));
         let kind = FxKind::Fly { target, tile, speed: speed_tiles.max(0.5) * ts, function, lift, len: (target - origin).length() };
-        self.fx.push(Fx { sprite, pos: origin, age: 0.0, kind });
+        self.effects.scripted.push(Fx { sprite, pos: origin, age: 0.0, kind });
     }
 
     /// Plays an animated sprite once, centered on tile point `tile` (an animation asset when
@@ -91,24 +117,24 @@ impl Game {
         }
         let sprite = self.resolve_tag(sprite);
         if !self.assets.sheets.contains_key(&sprite.texture) {
-            eprintln!("[fx] effect: unknown sprite sheet '{}'", sprite.texture);
+            crate::say!(Fx, "effect: unknown sprite sheet '{}'", sprite.texture);
         }
         let pos = tile * self.ts();
         // Explosions and the like can shake the screen (a bit harder than a hit).
         self.shake_screen(sprite.shake, 1.3);
-        self.fx.push(Fx { sprite, pos, age: 0.0, kind: FxKind::Once });
+        self.effects.scripted.push(Fx { sprite, pos, age: 0.0, kind: FxKind::Once });
     }
 
     /// A light at `pos` (world pixels) for `seconds`; it fades out during its last second.
     pub(super) fn light_at(&mut self, pos: Vec2, radius: f32, seconds: f32, color: [u8; 3], flicker: bool) {
-        self.timed_lights.push(TimedLight { pos, spec: LightSpec::new(radius.max(0.1), color, flicker), left: seconds.max(0.05) });
+        self.effects.lights.push(TimedLight { pos, spec: LightSpec::new(radius.max(0.1), color, flicker), left: seconds.max(0.05) });
     }
 
     /// Heals the player and friendly characters (not hostile ones) within `radius` tiles of
     /// `center` (world pixels).
     pub(super) fn heal_area(&mut self, center: Vec2, radius: f32, amount: i32) {
         let r = radius.max(0.5) * self.ts();
-        if self.player.pos.distance(center) <= r {
+        if self.player().pos.distance(center) <= r {
             self.heal(amount);
         }
         for i in 0..self.loaded.entities.len() {
@@ -116,8 +142,7 @@ impl Game {
             if e.active && !e.hostile && e.max_hp > 0 && e.body.pos.distance(center) <= r {
                 let target = e.name.clone();
                 let amount = self.heal_hook(&target, amount);
-                let e = &mut self.loaded.entities[i];
-                e.hp = (e.hp + amount).min(e.max_hp);
+                self.gain_hp(self.loaded.entities[i].who(), amount);
                 self.companion_healed(i);
             }
         }
@@ -128,20 +153,20 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player.pos.x / ts, y: self.player.pos.y / ts, max_hp: self.player_max_hp(), facing: self.player.facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_left(), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.hero_features(), resources: self.hero_uses(), slots: {
-            let (max, left) = (self.slot_max(super::turns::Who::Player), self.slots_left(super::turns::Who::Player));
+        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.person.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.who_features(super::who::Who::HERO), resources: self.hero_uses(), slots: {
+            let (max, left) = (self.slot_max(super::who::Who::HERO), self.slots_left(super::who::Who::HERO));
             std::array::from_fn(|k| (max[k], left[k]))
-        }, prepared: self.prepared_of(super::turns::Who::Player), preparable: self.preparable(super::turns::Who::Player), prepare_max: self.prepare_max(super::turns::Who::Player) };
+        }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) + { let always = self.always_prepared(super::who::Who::HERO); self.prepared_of(super::who::Who::HERO).iter().filter(|s| always.contains(s)).count() } };
         self.scripts.set_player(info);
         self.scripts.set_party_max(self.party_max());
         let leads = self.lead_options();
         self.scripts.set_leads(leads);
-        let chars = self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0).map(|e| (e.uid, e.name.clone(), e.hp)).collect();
+        let chars = self.loaded.entities.iter().filter(|e| e.active && e.max_hp > 0).map(|e| (e.uid, e.name.clone(), self.hp_of(e))).collect();
         self.scripts.set_characters(chars);
         let factions = self.loaded.entities.iter().filter(|e| e.kind == crate::entity::EntityKind::Character).map(|e| (e.uid, e.name.clone(), self.faction_id(e))).collect();
         self.scripts.set_character_factions(factions);
         let blocks = self.loaded.entities.iter().filter_map(|e| Some((e.uid, e.name.clone(), self.stat_block(e)?.clone()))).collect();
-        let conds = self.loaded.entities.iter().filter(|e| !e.effects.is_empty()).map(|e| (e.uid, e.name.clone(), e.effects.clone())).collect();
+        let conds = self.loaded.entities.iter().filter(|e| !self.effects_of(e).is_empty()).map(|e| (e.uid, e.name.clone(), self.effects_of(e).to_vec())).collect();
         self.scripts.set_npc_conditions(conds);
         self.scripts.set_stat_blocks(blocks);
         let locks = self.lock_list();
@@ -152,7 +177,7 @@ impl Game {
         self.scripts.set_traps(traps);
         let merchants = self.merchant_stock();
         self.scripts.set_merchants(merchants);
-        let bottom = self.loaded.entities.iter().filter(|e| e.active && e.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
+        let bottom = self.loaded.entities.iter().filter(|e| e.active && e.lying.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
         self.scripts.set_chasms(bottom, self.loaded.chasms.clone(), self.loaded.bridged.clone());
         let casters = (0..self.loaded.entities.len())
             .filter(|&i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character)
@@ -174,20 +199,21 @@ impl Game {
 
     /// Runs a script function and queues its actions (automated play-throughs).
     pub fn run_script(&mut self, function: &str) {
+        let _in = self.put_in_place();
         self.sync_script_player();
         let actions = self.scripts.call(&mut self.world, function, None);
-        self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+        self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
     }
 
     pub(super) fn update_fx(&mut self, dt: f32) {
-        for l in &mut self.timed_lights {
+        for l in &mut self.effects.lights {
             l.left -= dt;
         }
-        self.timed_lights.retain(|l| l.left > 0.0);
+        self.effects.lights.retain(|l| l.left > 0.0);
         let mut arrived = Vec::new();
-        let frames: Vec<u32> = self.fx.iter().map(|f| self.fx_frames(&f.sprite)).collect();
+        let frames: Vec<u32> = self.effects.scripted.iter().map(|f| self.fx_frames(&f.sprite)).collect();
         let mut k = 0;
-        self.fx.retain_mut(|f| {
+        self.effects.scripted.retain_mut(|f| {
             let n = frames[k];
             k += 1;
             f.age += dt;
@@ -213,30 +239,37 @@ impl Game {
             let args = vec![rhai::Dynamic::from(tile.x as f64), rhai::Dynamic::from(tile.y as f64)];
             let actions = self.scripts.call_args(&mut self.world, &function, args, None);
             if !actions.is_empty() {
-                self.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
             }
         }
     }
 
-    /// Draws the effects (world space).
     /// Draws the effects played once (explosions, bursts) over the scene; flying sprites are
     /// depth-sorted with characters and props instead ([`Self::flying_fx`]).
     pub(super) fn draw_fx(&self) {
-        for (k, f) in self.fx.iter().enumerate() {
+        for (k, f) in self.effects.scripted.iter().enumerate() {
             if matches!(f.kind, FxKind::Once) {
                 self.upright(f.pos, || self.draw_one_fx(k));
             }
+        }
+        // (Flaming Sphere: the ball lies where it is.)
+        for (t, look) in self.rolling_areas() {
+            let Some(look) = look else { continue };
+            let pos = crate::grid::feet_spot(t, self.ts());
+            self.upright(pos, || {
+                self.assets.draw_frame_scaled(&look.texture, look.frame, pos - vec2(0.0, self.ts() * 0.4), 0.0, 1.0, WHITE);
+            });
         }
     }
 
     /// Flying sprites: index and position (their height in the air is added by the caller).
     pub(super) fn flying_fx(&self) -> impl Iterator<Item = (usize, Vec2)> + '_ {
-        self.fx.iter().enumerate().filter(|(_, f)| matches!(f.kind, FxKind::Fly { .. })).map(|(k, f)| (k, f.pos))
+        self.effects.scripted.iter().enumerate().filter(|(_, f)| matches!(f.kind, FxKind::Fly { .. })).map(|(k, f)| (k, f.pos))
     }
 
     /// Draws effect `k`.
     pub(super) fn draw_one_fx(&self, k: usize) {
-        if let Some(f) = self.fx.get(k) {
+        if let Some(f) = self.effects.scripted.get(k) {
             let n = self.fx_frames(&f.sprite);
             let step = (f.age * f.sprite.fps) as u32;
             let (frame, angle, at) = match &f.kind {
@@ -260,8 +293,8 @@ impl Game {
 
     /// Lights of glowing effects (an effect played once fades out) and timed lights.
     pub(super) fn fx_lights(&self) -> Vec<Light> {
-        let timed = self.timed_lights.iter().map(|l| Light::new(l.pos, &LightSpec { intensity: l.spec.intensity * l.left.min(1.0), ..l.spec.clone() }));
-        self.fx
+        let timed = self.effects.lights.iter().map(|l| Light::new(l.pos, &LightSpec { intensity: l.spec.intensity * l.left.min(1.0), ..l.spec.clone() }));
+        self.effects.scripted
             .iter()
             .filter(|f| f.sprite.light > 0.0)
             .map(|f| {
@@ -273,19 +306,20 @@ impl Game {
                 Light::new(f.pos, &spec)
             })
             .chain(timed)
+            .chain(self.rolling_areas().map(|(t, _)| Light::new(crate::grid::feet_spot(t, self.ts()), &LightSpec::new(BALL_LIGHT, [255, 150, 60], true))))
             .collect()
     }
 
     /// Effect state for `Game::status()`: "fly:SHEET@x,y" / "once:SHEET" (tiles).
     pub(super) fn fx_status(&self) -> Vec<String> {
         let ts = self.ts();
-        self.fx
+        self.effects.scripted
             .iter()
             .map(|f| match f.kind {
                 FxKind::Fly { .. } => format!("fly:{}@{:.1},{:.1}", f.sprite.texture, f.pos.x / ts, f.pos.y / ts),
                 FxKind::Once => format!("once:{}[{}-{}@{}fps]", f.sprite.texture, f.sprite.first, f.sprite.last, f.sprite.fps),
             })
-            .chain(self.timed_lights.iter().map(|l| format!("light@{:.1},{:.1}", l.pos.x / ts, l.pos.y / ts)))
+            .chain(self.effects.lights.iter().map(|l| format!("light@{:.1},{:.1}", l.pos.x / ts, l.pos.y / ts)))
             .chain(self.animation_status())
             .collect()
     }

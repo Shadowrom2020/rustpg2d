@@ -1,12 +1,12 @@
 //! A project's plugins as the editor works with them: what each is (its `plugin.ron`), on or
 //! off, its parameters' values, its place in the order; one added from the asset library or a
 //! plugin file, one taken out (its folder kept aside first). The engine's `plugins.rs` is the
-//! format and what the game does with them.
+//! format and what the game does with them, `rustpg-content`'s puts their files into a project and takes them out.
 
 use std::path::{Path, PathBuf};
 
 use rustpg_engine::plugins::{self, ParamValue, PluginDef};
-use rustpg_engine::runtime::input;
+use rustpg_engine::keys;
 
 use crate::workspace::Workspace;
 
@@ -36,7 +36,7 @@ pub struct PluginKeyRow {
 impl PluginKeyRow {
     /// The key in this game (`off`, "" = none, else a key with its modifiers).
     pub fn now(&self) -> String {
-        self.set.clone().unwrap_or_else(|| input::Chord::parse(&self.def.key).map_or(self.def.key.trim().to_ascii_lowercase(), |c| c.name()))
+        self.set.clone().unwrap_or_else(|| keys::Chord::parse(&self.def.key).map_or(self.def.key.trim().to_ascii_lowercase(), |c| c.name()))
     }
 
     pub fn off(&self) -> bool {
@@ -91,21 +91,23 @@ impl Workspace {
 
     /// What a plugin's arrival or leaving changes around it: its scripts are the game's now
     /// (or no longer), and the settings are written (its files are in the project already).
-    fn plugins_changed(&mut self) {
+    fn plugins_changed(&mut self) -> Result<(), String> {
         self.defs_dirty = true;
-        self.save_defs();
+        let saved = self.save_defs();
         self.refresh_refs();
         self.problems.stale = true;
         self.scripts_rev += 1;
+        saved
     }
 
-    fn plugin_installed(&mut self, done: plugins::Installed) -> String {
-        self.plugins_changed();
-        match done.replaced {
+    fn plugin_installed(&mut self, done: rustpg_content::plugins::Installed) -> String {
+        let saved = self.plugins_changed();
+        let said = match done.replaced {
             Some(old) if old != done.version => format!("{} {} replaces {old}; its place, on or off and its values stay", done.name, done.version),
             Some(_) => format!("{} {} is in the project again as it came", done.name, done.version),
             None => format!("{} {} is in the project, switched on", done.name, done.version),
-        }
+        };
+        crate::workspace::and_saved(said, saved)
     }
 
     /// Adds the library's plugin `id` to the project (a newer version replaces the one there).
@@ -117,7 +119,7 @@ impl Workspace {
         }
         self.keep_plugin_aside(id)?;
         self.begin(&format!("Add the plugin {id}"));
-        let done = plugins::install_from(&mut self.project, &root, id).map_err(|e| format!("{e:#}"))?;
+        let done = rustpg_content::plugins::install_from(&mut self.project, &root, id).map_err(|e| format!("{e:#}"))?;
         Ok(self.plugin_installed(done))
     }
 
@@ -125,7 +127,7 @@ impl Workspace {
     /// as; a pack holding several adds each).
     pub fn add_plugin_file(&mut self, file: &Path) -> Result<String, String> {
         let bytes = std::fs::read(file).map_err(|e| format!("reading {}: {e}", file.display()))?;
-        let found = plugins::from_file(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
+        let found = rustpg_content::plugins::from_file(&bytes).map_err(|e| format!("{}: {e:#}", file.display()))?;
         if let Some((id, ..)) = found.iter().find(|(id, ..)| !plugins::valid_id(id)) {
             return Err(format!("\"{id}\" is no plugin's id"));
         }
@@ -134,7 +136,7 @@ impl Workspace {
         let mut said = Vec::new();
         for (id, def, files) in &found {
             self.keep_plugin_aside(id)?;
-            let done = plugins::install(&mut self.project, id, def, files).map_err(|e| format!("{e:#}"))?;
+            let done = rustpg_content::plugins::install(&mut self.project, id, def, files).map_err(|e| format!("{e:#}"))?;
             said.push(self.plugin_installed(done));
         }
         Ok(said.join("; "))
@@ -147,12 +149,12 @@ impl Workspace {
         if !dir.is_dir() {
             return Ok(None);
         }
-        let (y, mo, d, h, mi, s) = rustpg_engine::starter_update::utc_now();
+        let (y, mo, d, h, mi, s) = rustpg_content::starter_update::utc_now();
         let to = self.project.root.join("editor").join("backup").join(format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}")).join("plugins").join(id);
         for (rel, bytes) in rustpg_engine::pack::read_dir_files(&dir).map_err(|e| format!("{e:#}"))? {
             let p = to.join(&rel);
             std::fs::create_dir_all(p.parent().unwrap_or(&to)).map_err(|e| e.to_string())?;
-            std::fs::write(&p, bytes).map_err(|e| format!("keeping {rel}: {e}"))?;
+            crate::files::write_file(&p, bytes).map_err(|e| format!("keeping {rel}: {e}"))?;
         }
         Ok(Some(to))
     }
@@ -164,12 +166,13 @@ impl Workspace {
         }
         let kept = self.keep_plugin_aside(id)?;
         self.begin(&format!("Remove the plugin {id}"));
-        plugins::remove(&mut self.project, id).map_err(|e| format!("{e:#}"))?;
-        self.plugins_changed();
-        Ok(match kept {
+        rustpg_content::plugins::remove(&mut self.project, id).map_err(|e| format!("{e:#}"))?;
+        let saved = self.plugins_changed();
+        let said = match kept {
             Some(to) => format!("{id} is out of the project; its files are kept in {}", to.strip_prefix(&self.project.root).unwrap_or(&to).display().to_string().replace('\\', "/")),
             None => format!("{id} is out of the project"),
-        })
+        };
+        Ok(crate::workspace::and_saved(said, saved))
     }
 
     fn plugin_ref(&mut self, id: &str) -> Result<&mut plugins::PluginRef, String> {
@@ -234,7 +237,7 @@ impl Workspace {
         let Some(r) = self.project.config.plugins.iter().find(|r| r.id == id) else { return Vec::new() };
         let Ok(def) = plugins::read_def(&self.project.root, id) else { return Vec::new() };
         let game = plugins::game_keys(&self.project);
-        let (clashes, _) = input::default_clashes(&game);
+        let (clashes, _) = keys::default_clashes(&game);
         def.keys
             .iter()
             .map(|k| {
@@ -243,8 +246,8 @@ impl Workspace {
                     found
                         .iter()
                         .map(|c| match c {
-                            input::Clash::Act(a) => a.label().to_string(),
-                            input::Clash::Plugin(other) => game.iter().find(|g| g.id() == *other).map_or(other.clone(), |g| format!("{}: {}", g.plugin_name, g.def.shown_label())),
+                            keys::Clash::Act(a) => a.label().to_string(),
+                            keys::Clash::Plugin(other) => game.iter().find(|g| g.id() == *other).map_or(other.clone(), |g| format!("{}: {}", g.plugin_name, g.def.shown_label())),
                         })
                         .collect()
                 });
@@ -261,7 +264,7 @@ impl Workspace {
         let key = def.keys.iter().find(|k| k.name == name).cloned().ok_or_else(|| format!("{} has no key \"{name}\" (it has: {})", def.name, def.keys.iter().map(|k| k.name.as_str()).collect::<Vec<_>>().join(", ")))?;
         let value = value.map(|v| v.trim().to_ascii_lowercase());
         let value = match value {
-            Some(v) if !v.is_empty() && v != plugins::KEY_OFF => match input::Chord::parse(&v) {
+            Some(v) if !v.is_empty() && v != plugins::KEY_OFF => match keys::Chord::parse(&v) {
                 // (Written as the game reads it back.)
                 Some(c) => Some(c.name()),
                 None => return Err(format!("\"{v}\" is no key: a key's name with ctrl, shift or alt before it (n, f6, alt+q, ctrl+shift+m)")),
@@ -269,7 +272,7 @@ impl Workspace {
             other => other,
         };
         // (The plugin's own key isn't kept as the project's: the plugin's next version may change it.)
-        let own = input::Chord::parse(&key.key).map_or(key.key.trim().to_ascii_lowercase(), |c| c.name());
+        let own = keys::Chord::parse(&key.key).map_or(key.key.trim().to_ascii_lowercase(), |c| c.name());
         let value = value.filter(|v| *v != own);
         if self.plugin_ref(id)?.keys.get(&key.name) == value.as_ref() {
             return Ok(String::new());
@@ -373,7 +376,7 @@ mod tests {
         assert!(ws.remove_plugin("calendar").is_err());
         // A plugin file brings one in too.
         let file = dir.join("hard_mode.rpgpack");
-        std::fs::write(&file, plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
+        std::fs::write(&file, rustpg_content::plugins::pack(&root.join("assets/starter_library"), "hard_mode").unwrap()).unwrap();
         let said = ws.add_plugin_file(&file).unwrap();
         assert!(said.ends_with("switched on"), "{said}");
         assert!(ws.plugins().iter().any(|p| p.id == "hard_mode" && p.def.is_ok()));
@@ -381,7 +384,7 @@ mod tests {
         // A pack without a plugin brings none.
         let chest = dir.join("chest.rpgpack");
         ws.make_def(rustpg_engine::refactor::RefKind::Prop, "Chest", None).unwrap();
-        std::fs::write(&chest, ws.make_pack(&rustpg_engine::packs::PackManifest::new("Chest"), &[(rustpg_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
+        std::fs::write(&chest, ws.make_pack(&rustpg_content::packs::PackManifest::new("Chest"), &[(rustpg_engine::refactor::RefKind::Prop, "chest".into())], &[], Vec::new()).unwrap().to_bytes().unwrap()).unwrap();
         assert!(ws.add_plugin_file(&chest).unwrap_err().contains("holds no plugin"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -431,7 +434,7 @@ mod tests {
         assert!(ws.plugin_keys("minimap")[0].off());
         assert!(rustpg_engine::plugins::game_keys(&ws.project).iter().all(|k| k.plugin != "minimap"), "a binding turned off isn't the game's");
         // Saved with the project's settings; undone as a step; the plugin's own key isn't kept as the project's.
-        ws.save_defs();
+        ws.save_defs().unwrap();
         assert_eq!(rustpg_engine::project::Project::load(&dir).unwrap().config.plugins[0].keys.get("toggle").map(String::as_str), Some("off"));
         ws.undo().unwrap();
         assert!(!ws.plugin_keys("minimap")[0].off());

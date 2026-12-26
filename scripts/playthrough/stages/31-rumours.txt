@@ -1,0 +1,18 @@
+# Rumours at the Tavern to the end: a round bought from Greta, Brom, down the mine's crack (a fall), Halvar's locket, Brom.
+@args --dev --no-title --map house --spawn entrance
+@from 30-bread
+@save 31-rumours
+@timeout 290
+seed 9; wait 1; press f9; wait 4
+settime 18; console teleport("tavern", "entrance"); waitmap tavern; wait 3; talkto greta; wait 7; status
+press down; press down; wait 0.3; press e; wait 4; answer; wait 3; answer; wait 3; answer; wait 3; answer; wait 3; answer; wait 3; answer; wait 3; status; shot {shots}/rumour.png
+console teleport("smithy", "entrance"); waitmap smithy; wait 3; talkto brom; wait 8; status; shot {shots}/brom.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; press escape; wait 1; status
+console teleport("mine", "from_depths"); waitmap mine; wait 3; console defeat_enemies(); wait 3; status; talkto halvar_locket; wait 6; status; shot {shots}/locket.png; select party
+console teleport("mine", "entrance"); waitmap mine; wait 3; status; select player; click 9 10; wait 5; status; click 5 10; wait 4; answer; wait 2; status; shot {shots}/crack-fall.png; select party
+console teleport("smithy", "entrance"); waitmap smithy; wait 3; talkto brom; wait 8; status; answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; shot {shots}/thanks.png
+press f5; wait 1; quit
+@expect * tavern_rumours:0:Active
+@expect * tavern_rumours:1:Active
+@expect * "locket": 1
+@expect * tavern_rumours:1:Completed

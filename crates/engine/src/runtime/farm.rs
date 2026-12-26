@@ -22,7 +22,7 @@ impl Game {
 
     /// The crop growing on entity `i` and how long it has grown (hours, rain included).
     fn crop_of(&self, i: usize) -> Option<(Crop, f64, String)> {
-        let p = self.loaded.entities[i].planted.as_ref()?;
+        let p = self.loaded.entities[i].prop.planted.as_ref()?;
         let d = self.project.db.item(&p.seed)?;
         let crop = d.crop.clone()?;
         Some((crop, self.world.total_hours() - p.at + p.bonus, d.name.clone()))
@@ -43,13 +43,13 @@ impl Game {
             }
             return true;
         }
-        if self.loaded.entities[i].planted.is_some() {
+        if self.loaded.entities[i].prop.planted.is_some() {
             // An unknown seed (its item was removed): clear the plot.
-            self.loaded.entities[i].planted = None;
+            self.loaded.entities[i].prop.planted = None;
             self.persist(i);
         }
         // (The seeds of the one who acts: a member walked alone plants from its own bag, 0.44.)
-        let seed = self.carried_ids(self.actor()).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.crop.as_ref().is_some_and(|c| !c.stages.is_empty())));
+        let seed = self.bag_ids(self.actor()).into_iter().find(|id| self.project.db.item(id).is_some_and(|d| d.crop.as_ref().is_some_and(|c| !c.stages.is_empty())));
         match seed {
             Some(seed) => {
                 self.plant(i, &seed, self.actor());
@@ -60,7 +60,7 @@ impl Game {
     }
 
     /// `who` uses a seed item of its bag: planted on the empty plot in front of the one walked. Returns true if so.
-    pub(super) fn plant_on_facing(&mut self, item: &str, who: super::turns::Who) -> bool {
+    pub(super) fn plant_on_facing(&mut self, item: &str, who: super::who::Who) -> bool {
         if !self.project.db.item(item).is_some_and(|d| d.crop.is_some()) {
             return false;
         }
@@ -68,7 +68,7 @@ impl Game {
             self.ui.toast("Stand in front of a farm plot to plant it.".into());
             return true;
         };
-        if self.loaded.entities[i].planted.is_some() {
+        if self.loaded.entities[i].prop.planted.is_some() {
             self.ui.toast("Something already grows there.".into());
             return true;
         }
@@ -76,12 +76,12 @@ impl Game {
     }
 
     /// Plants `seed` out of `who`'s bag on plot `i`.
-    fn plant(&mut self, i: usize, seed: &str, who: super::turns::Who) -> bool {
+    fn plant(&mut self, i: usize, seed: &str, who: super::who::Who) -> bool {
         if self.bag_take(who, seed, 1) == 0 {
             return false;
         }
         let now = self.world.total_hours();
-        self.loaded.entities[i].planted = Some(Planted { seed: seed.to_string(), at: now, bonus: 0.0 });
+        self.loaded.entities[i].prop.planted = Some(Planted { seed: seed.to_string(), at: now, bonus: 0.0 });
         self.persist(i);
         let name = self.project.db.item(seed).map_or(seed.to_string(), |d| d.name.clone());
         self.ui.toast(format!("Planted {name}."));
@@ -90,7 +90,7 @@ impl Game {
 
     fn harvest(&mut self, i: usize, crop: &Crop) {
         let drops = crate::defs::roll_loot(&crop.harvest, || rand::gen_range(0.0, 1.0), |a, b| rand::gen_range(a, b + 1));
-        self.loaded.entities[i].planted = None;
+        self.loaded.entities[i].prop.planted = None;
         self.persist(i);
         self.audio.play(&self.project.config.sfx.pickup);
         if drops.is_empty() {
@@ -109,7 +109,7 @@ impl Game {
         }
         for i in 0..self.loaded.entities.len() {
             if self.crop_of(i).is_some_and(|(c, grown, _)| !c.is_ripe(grown)) {
-                if let Some(p) = &mut self.loaded.entities[i].planted {
+                if let Some(p) = &mut self.loaded.entities[i].prop.planted {
                     p.bonus += hours as f64 * RAIN_BONUS;
                 }
             }
@@ -117,7 +117,7 @@ impl Game {
         // (Saved with the plot's other state when it changes; on a long jump save it now.)
         if hours >= 1.0 {
             for i in 0..self.loaded.entities.len() {
-                if self.loaded.entities[i].planted.is_some() {
+                if self.loaded.entities[i].prop.planted.is_some() {
                     self.persist(i);
                 }
             }
@@ -138,7 +138,7 @@ impl Game {
             .filter_map(|i| {
                 let (crop, grown, _) = self.crop_of(i)?;
                 let e = &self.loaded.entities[i];
-                let seed = &e.planted.as_ref()?.seed;
+                let seed = &e.prop.planted.as_ref()?.seed;
                 let stage = if crop.is_ripe(grown) { "ripe".to_string() } else { format!("{}/{}", crop.stage_at(grown)? + 1, crop.stages.len()) };
                 Some(format!("{seed}:{stage}@{},{}", (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor()))
             })

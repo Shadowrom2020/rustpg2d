@@ -35,7 +35,7 @@ pub(super) enum NumberKind {
 }
 
 /// A damage number floating up from a hit.
-struct Number {
+pub(super) struct Number {
     /// Where it was dealt (the feet) and how high over them it starts.
     pos: Vec2,
     lift: f32,
@@ -58,7 +58,7 @@ pub(super) struct Juice {
     strength: f32,
     /// Seconds of the red hurt flash left.
     flash: f32,
-    numbers: Vec<Number>,
+    pub(super) numbers: Vec<Number>,
     /// The last damage numbers, for `status`.
     recent: std::collections::VecDeque<String>,
     /// Draws a texture's frame as a white silhouette (the hit flash); made on first use.
@@ -70,26 +70,20 @@ pub(super) struct Juice {
 }
 
 /// The texture's shape in white (the vertex color's alpha fades it).
-const WHITE_SHADER: &str = r#"
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
-};
+const WHITE_SHADER: &str = include_str!("../render/shaders/white.wgsl");
 
-@vertex
-fn vs_main(v: VertexInput) -> VertexOutput {
-    var out: VertexOutput;
-    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
-    out.color = v.color0;
-    out.uv = v.texcoord;
-    return out;
+impl Juice {
+    /// Another game takes this one's place: nothing shakes, flashes or rises any more.
+    pub(super) fn forget(&mut self) {
+        (self.shake, self.flash, self.screen_flash) = (0.0, 0.0, None);
+        self.forget_numbers();
+    }
+
+    /// The damage numbers stand where a map was hit: they stay behind with it.
+    pub(super) fn forget_numbers(&mut self) {
+        self.numbers.clear();
+    }
 }
-
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return vec4<f32>(in.color.rgb, textureSample(Texture, TextureSampler, in.uv).a * in.color.a);
-}"#;
 
 impl Game {
     /// Shakes the view for `seconds` (`strength` 1 = like a hit; a stronger shake replaces a
@@ -122,7 +116,7 @@ impl Game {
                 j.screen_flash = None;
             }
         }
-        self.world.screen.update(dt);
+        self.world.on_screen.screen.update(dt);
         for n in &mut j.numbers {
             n.t += dt;
         }
@@ -255,7 +249,7 @@ impl Game {
                 let blend = BlendState::new(Equation::Add, BlendFactor::Value(BlendValue::SourceAlpha), BlendFactor::OneMinusValue(BlendValue::SourceAlpha));
                 let params = MaterialParams { pipeline_params: PipelineParams { color_blend: Some(blend), alpha_blend: Some(blend), ..Default::default() }, ..Default::default() };
                 load_material(ShaderSource::Wgsl { source: WHITE_SHADER }, params)
-                    .map_err(|e| eprintln!("[render] hit flash shader: {e}"))
+                    .map_err(|e| crate::say!(Render, "hit flash shader: {e}"))
                     .ok()
             })
             .as_ref()
@@ -294,7 +288,7 @@ impl Game {
 
     /// The tint (over the world and the pictures).
     pub(super) fn draw_screen_tint(&self) {
-        if let Some(t) = &self.world.screen.tint {
+        if let Some(t) = &self.world.on_screen.screen.tint {
             let [r, g, b, a] = t.now();
             if a > 0.0 {
                 draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(r, g, b, a));
@@ -307,7 +301,7 @@ impl Game {
         if let Some(([r, g, b, a], left, total)) = self.juice.screen_flash {
             draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(r, g, b, a * (left / total).clamp(0.0, 1.0)));
         }
-        if let Some(c) = &self.world.screen.cover {
+        if let Some(c) = &self.world.on_screen.screen.cover {
             let [r, g, b, a] = c.now();
             if a > 0.0 {
                 draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(r, g, b, a));
@@ -319,13 +313,13 @@ impl Game {
     pub(super) fn screen_status(&self) -> String {
         let f = |c: [f32; 4]| format!("{:.0},{:.0},{:.0},{:.2}", c[0] * 255.0, c[1] * 255.0, c[2] * 255.0, c[3]);
         let mut parts = Vec::new();
-        if let Some(t) = &self.world.screen.tint {
+        if let Some(t) = &self.world.on_screen.screen.tint {
             parts.push(format!("tint:{}", f(t.now())));
         }
         if let Some((c, left, total)) = self.juice.screen_flash {
             parts.push(format!("flash:{:.2}", c[3] * left / total));
         }
-        if let Some(c) = &self.world.screen.cover {
+        if let Some(c) = &self.world.on_screen.screen.cover {
             parts.push(format!("cover:{:.2}", c.now()[3]));
         }
         if parts.is_empty() {

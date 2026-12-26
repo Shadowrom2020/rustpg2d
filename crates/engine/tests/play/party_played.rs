@@ -60,7 +60,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/playedroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"playedroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"playedroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -77,11 +77,11 @@ fn room(tmp: &Scratch) -> Game {
     }
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "playedroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 3;
-    game.world.hero_own.max_hp = 200;
-    game.world.player_hp = Some(200);
+    game.world.hero.class = Some(HeroClass { class: "fighter".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 3;
+    game.world.person.own.max_hp = 200;
+    game.world.hero.hp = Some(200);
     for who in ["kit", "lin", "max"] {
         game.console_command(&format!(r#"follow("{who}")"#));
         frames(&mut game, 3);
@@ -89,18 +89,18 @@ fn room(tmp: &Scratch) -> Game {
     let party = companions(&game);
     assert!(party.contains("kit:") && party.contains("lin:") && party.contains("max:"), "all three follow: {party}");
     // Their classes: Kit a fighter (1), Lin a wizard (3) with Magic Missile, Max a fighter (2: Action Surge).
-    for c in game.world.companions.iter_mut() {
+    for c in game.world.party.members.iter_mut() {
         let (class, level) = match c.name.as_str() {
             "lin" => ("wizard", 3),
             "max" => ("fighter", 2),
             _ => ("fighter", 1),
         };
-        c.class = Some(HeroClass { class: class.into(), ..Default::default() });
-        c.level = level;
+        c.sheet.class = Some(HeroClass { class: class.into(), ..Default::default() });
+        c.sheet.level = level;
         if c.name == "lin" {
-            c.spells = vec!["magic-missile".into()];
-            c.prepared = vec!["magic-missile".into()];
-            c.slots_spent = [0; 9];
+            c.sheet.spells = ["magic-missile".to_string()].into();
+            c.sheet.prepared = vec!["magic-missile".into()];
+            c.sheet.slots_spent = [0; 9];
         }
     }
     // A potion each for the hero and Max (his in his own bag), and a pouch for Lin's spells.
@@ -173,8 +173,8 @@ fn every_member_is_played_by_the_player_and_the_camera_follows() {
                 assert!(until(&mut game, 400, |g| g.party_turn()), "her spell lands: {}", combat(&game));
                 let after = combat(&game).split("-Gob:").nth(1).and_then(|s| s.split('/').next()).and_then(|n| n.parse::<i32>().ok()).expect("the goblin's hit points");
                 assert!(after < gob, "Magic Missile hurt the goblin: {gob} -> {after} | {}", game.turn_command("log 6"));
-                let lin = game.world.companions.iter().find(|c| c.name == "lin").expect("Lin");
-                assert_eq!(lin.slots_spent[0], 1, "a level 1 slot of hers spent");
+                let lin = game.world.party.members.iter().find(|c| c.name == "lin").expect("Lin");
+                assert_eq!(lin.sheet.slots_spent[0], 1, "a level 1 slot of hers spent");
             }
             "max" if !done.contains(&who) => {
                 // (Action Surge comes after the action: a Dodge first.)
@@ -191,7 +191,12 @@ fn every_member_is_played_by_the_player_and_the_camera_follows() {
                 inject(&[], &[KeyCode::Enter]);
                 frames(&mut game, 1);
                 inject(&[], &[]);
-                assert!(until(&mut game, 20, |g| field(g, "compwin") == "-"), "the window closes once he drank: {}", field(&game, "compwin"));
+                assert!(until(&mut game, 20, |g| field(g, "compwin") == "-"), "the window closes: {}", field(&game, "compwin"));
+                // (Whom to heal, as the hero is asked: himself, the one hurt most.)
+                assert_eq!(field(&game, "aim"), "heal:max", "{}", game.status());
+                inject(&[], &[KeyCode::E]);
+                frames(&mut game, 1);
+                inject(&[], &[]);
                 frames(&mut game, 4);
                 let log = game.turn_command("log 4");
                 assert!(log.contains("drinks Potion of Healing"), "the log says it: {log}");

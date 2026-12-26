@@ -85,8 +85,8 @@ impl Game {
             return;
         }
         let n = spec.ability_mod;
-        self.mastery_log(who, Mastery::Graze, &format!(" > {}: {n}", self.who_name(target)));
-        self.combat_damage_parts(target, &[(n, spec.damage_type)], false, Some(who), spec.hit);
+        let line = format!("{}: {} > {}: ", self.who_name(who), crate::runtime::mastery::mastery_name(Mastery::Graze), self.who_name(target));
+        self.damage_said_of(line, target, &[(n, spec.damage_type)], Some(who), spec.hit);
     }
 
     /// A hit of `who`'s on `target` that dealt `dealt` damage: the property of its weapon acts.
@@ -122,6 +122,7 @@ impl Game {
             }
             Mastery::Topple if standing => {
                 let dc = 8 + spec.ability_mod + self.who_prof(who);
+                self.forces_save(who, target);
                 let saved = self.who_check(target, "con", dc, true).is_some_and(|r| r.success == Some(true));
                 let result = if saved {
                     crate::lang::tr_ui("saved").into_owned()
@@ -176,20 +177,18 @@ impl Game {
     /// Nick it can use, not yet this turn): then it costs no bonus action.
     pub(super) fn nick_ready(&self, who: Who) -> bool {
         let Some(c) = &self.fight else { return false };
-        if c.once.contains(&(who, "nick")) {
+        // (Slow: the extra attack Nick makes part of the Attack action would be its second.)
+        if c.once.contains(&(who, "nick")) || self.one_attack(who) {
             return false;
         }
-        let right = match who {
-            Who::Player => self.world.equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string),
-            Who::Npc(_) => self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string)),
-        };
+        let right = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string);
         right.into_iter().chain(self.offhand_item(who)).any(|id| self.mastery_for(who, &id) == Some(Mastery::Nick))
     }
 
     /// The mastery and ability modifier of the attacks of a party member with a class, from the
     /// weapon in its right hand (monsters use none).
     pub(super) fn member_mastery(&self, who: Who, specs: &mut [AttackSpec]) {
-        let Some(item) = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(crate::defs::EquipSlot::Weapon).map(str::to_string)) else { return };
+        let Some(item) = self.worn(who, crate::defs::EquipSlot::Weapon).map(str::to_string) else { return };
         let Some(m) = self.mastery_for(who, &item) else { return };
         let Some(b) = self.who_block(who) else { return };
         for s in specs.iter_mut().filter(|s| !s.spell) {

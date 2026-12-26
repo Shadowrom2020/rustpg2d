@@ -73,7 +73,8 @@ started again.
 
 ![The Overview: the tours, the checklist to a playable game and what is in the project](../images/editor-overview.webp)
 
-**F1** opens the manual in the Help tab at the part about the tab in front; with the pointer on a
+**F1** opens the manual in the Help tab at the part about the tab in front (each settings page has
+its own); with the pointer on a
 field's label it explains that field. The Help tab shows the manual with its pictures (built into
 the editor: it works offline), each as wide as the text at most, its caption beneath; a click shows
 a picture at its full size (*Close*, Escape or a click beside it puts it away).
@@ -218,7 +219,8 @@ added* (or *removed*, *moved*), *Game settings: It starts on*; a change in a map
 by what was changed there: *elder: Facing*, *Zone bark_well: Width*, *village: Darkness* (the
 map's own settings); a change in an event sheet in its own words: *guard: an event added (When it
 is defeated)*, *…: an action added to When the player uses it or talks to it (Dialog)*, *…: a condition removed*, *…: an
-action moved*. What
+action moved*; a tag, a folder or a deletion by whose it was: *Potion: tag "food"*, *Apple:
+deleted*. What
 you type into one field is one step (until you move to another field), named once. A text field you are typing in keeps Ctrl+Z
 for its own text, and a picture being painted has its own undo while the pointer is over it.
 Renaming a definition renames it in the maps and scripts too, and its tab follows it; undoing
@@ -284,7 +286,12 @@ in the tab or on the Overview) lists what is broken in the project, grouped by w
   no doorway, on a map that has a way away), a door between two walls with no room on either side,
   a map with no lamp, candle, fire or window (dark but for the dim fill), a window on an inner
   wall (one with a room on both sides: no day comes through it), and a stair or portal up or down
-  to another indoor map with nothing there leading back.
+  to another indoor map with nothing there leading back;
+  and **unknown fields** (since 0.45): a field in `project.ron`, a file of `defs/` or a map that the game
+  doesn't know, mostly a name mistyped in a hand edit or by a tool. It is said where it stands, with the
+  name that may be meant: *items.ron, potion: unknown field `max_stak` (did you mean `max_stack`?)*. The game
+  ignores such a field, and the editor leaves it out the next time it saves the file: put its value
+  under the right name first.
 
 A click on the place goes there: a definition opens, a thing or zone is selected on its map, a
 script opens at the line. Errors come first, then warnings, each by area; more than twenty of one
@@ -323,11 +330,21 @@ count, and shown by themselves when a new one comes; a click on one opens the sc
 a line run in the Console or by *Run in the game…* that fails is listed there too, as
 `console LINE: …`, at the line of the function it failed in; so is a script function whose
 calls keep taking more than 4 ms, as `calling NAME(): slow, …`: chapter 8, *Limits, errors and
-debugging*),
+debugging*), **Messages** (what the game found wrong while it ran, and why an event did nothing: *Show emotion: no character
+'Mira'*, *no world map 'north'*, a picture that can't be read; since 0.45. The newest is at the end, with the play time, how often it
+was said, and where: a click on the place opens the script function that ran, the character or prop whose event it was on
+its map, or the map. *Kind* shows one kind alone, *Clear* forgets them, and **From the own window** shows the log of a game
+started with *Own window* instead),
 *Test setup…* and *Own window* (the same start in the
 game's own window, as players run it: for the last check). *Own window* refuses a game runner
 built from another engine version than the editor (a build from source whose game wasn't
 rebuilt): the message line says so, and `cargo build -p rustpg-game` mends it.
+
+What you **save while you play** here, in the Play tab or in *Own window*, is no part of the project file: it goes to a
+folder of the project's own, `~/.local/share/rustpg/games/<project>/saves` (Windows: `%LOCALAPPDATA%\rustpg\games\<project>\saves`,
+macOS: `~/Library/Application Support/rustpg/games/<project>/saves`), with autosaves, the pictures of the saves and the log of
+the own window (`log.txt`). `<project>` is the name the file had when it was made with some letters and digits behind it;
+the Overview says the whole path under the file's. A project worked on as a folder (`RUSTPG_FOLDER_PROJECTS=1`) saves in its own `saves/`.
 
 **Closing the Play tab stops the game**: its music and sounds end with it, and opening the tab
 again starts a new game. The same happens when the tab goes with a window of its own (closed by
@@ -354,11 +371,12 @@ its real size.
 The **test setup** holds the hero's **level** and **class**, **items** (into the bag), **flags**,
 **variables**, **quests** at a stage (or done), the **time** (hour and day; off = the project's
 start hour; the day as the game counts it, 1 on the first day: a calendar shows *Spring 3* for
-day 3) and the **party**: placed characters by name, on any map, who join as companions.
+day 3) and the **party**: placed characters by name, on any map, who join as companions (a name
+nobody on the maps has is marked).
 Every change in the window is kept at once (*Forget it* empties it); the Play tab's *State* panel
 also keeps what a running game holds as the setup (*Keep as the test setup*). It is kept per
 project in the editor's settings (not in the project). The editor writes it as
-a save game (in its own settings folder, not the project's `saves/`) and starts the game with
+a save game (in its own settings folder, not among the project's saves) and starts the game with
 it, so the map's *Map enter* triggers don't run, as when a game is loaded.
 
 Play-tests run in developer mode:
@@ -406,8 +424,10 @@ textures/, materials/ the images (tilesets/: pictures of tiles from before 0.21,
 sounds/               WAV and Ogg Vorbis files
 fonts/                TTF / OTF fonts and their licence texts
 lang/<code>.ron       translations
-saves/                save games of play-tests (never exported)
 ```
+
+The games saved in play-tests are not among them ([Play-testing](#play-testing) says where they are); only a project worked on as
+a folder has them in it, in `saves/` (never exported).
 
 All text files are plain RON. To keep a project in version control as files, develop it as a
 folder: with the environment variable `RUSTPG_FOLDER_PROJECTS=1` the editor opens project
@@ -422,7 +442,9 @@ Library tab and the agent server's `library_send` change the repository's files.
 on the command line opens instead of the example; `RUSTPG_LIBRARY` still picks another library,
 and `RUSTPG_REPO=0` turns the mode off. The starter library isn't filled from a starter set in
 this mode (it is the starter set), so assets deleted there stay deleted; after changing it, run
-`cargo run -p rustpg-editor-core --example starter_history`. Releases publish it as
+`cargo run -p rustpg-editor-core --example starter_history`. The example's models, pictures and sounds that are the
+library's are not in git a second time: opening the example puts them in place. After changing one, or adding one that the
+library has too, run `cargo xtask fill-example --list`. Releases publish it as
 the pack `rustpg-starter-library-X.Y.Z.rpgpack` with the `index.ron` that offers it
 (`cargo xtask-dist` writes them, or `cargo run -p xtask --features dist -- starter-pack DIR` alone).
 

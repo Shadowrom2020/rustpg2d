@@ -63,6 +63,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -171,6 +181,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -924,6 +944,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: Some((
             title: "",
@@ -1047,6 +1077,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -1195,6 +1235,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -1383,6 +1433,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -1448,6 +1508,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Mace",
+                        "Radiant Flame",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (cleric)",
             senses: "Passive Perception 15",
             features: [
@@ -1498,6 +1567,34 @@
                         level: 3,
                         innate: true,
                         per_day: 1,
+                    ),
+                    (
+                        spell: "bless",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "dispel-magic",
+                        level: 3,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "healing-word",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
                     ),
                 ],
             )),
@@ -1559,6 +1656,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -1703,6 +1810,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: Some((
             title: "",
@@ -1833,6 +1950,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -1936,6 +2063,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -2102,6 +2239,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -2208,6 +2355,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -2371,6 +2528,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -2471,6 +2638,16 @@
                 actions: [
                     RunScript(
                         function: "give_gift",
+                    ),
+                ],
+                once: false,
+            ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
                     ),
                 ],
                 once: false,
@@ -2974,6 +3151,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Prone),
                         ),
                     ],
@@ -4021,6 +4199,7 @@
                     reach_ft: 10,
                     on_hit: [
                         (
+                            max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 12,
                         ),
@@ -4820,6 +4999,12 @@
                     price: 0,
                 ),
                 (
+                    item: "quiver",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
                     item: "component-pouch",
                     count: 1,
                     unlimited: true,
@@ -4887,6 +5072,12 @@
                 ),
                 (
                     item: "spellbook",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "book",
                     count: 1,
                     unlimited: true,
                     price: 0,
@@ -5049,6 +5240,12 @@
                 ),
                 (
                     item: "wool_hood",
+                    count: 1,
+                    unlimited: true,
+                    price: 0,
+                ),
+                (
+                    item: "robes",
                     count: 1,
                     unlimited: true,
                     price: 0,
@@ -5983,6 +6180,7 @@
                     reach_ft: 5,
                     on_hit: [
                         (
+                            max_size: Some(Large),
                             condition: Some(Prone),
                         ),
                     ],
@@ -6228,11 +6426,20 @@
                             dc: 10,
                             condition: Some(Paralyzed),
                             rounds: 1,
+                            until: TargetEnd,
                         ),
                     ],
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             senses: "Darkvision 60 ft.; Passive Perception 10",
             features: [
@@ -6757,6 +6964,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Breath Weapon",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon",
             speeds: (
@@ -7025,6 +7246,16 @@
                 ],
                 once: false,
             ),
+            (
+                on: PocketNoticed,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "pocket_caught",
+                    ),
+                ],
+                once: false,
+            ),
         ],
         shop: None,
         appearance: (
@@ -7090,6 +7321,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Mace",
+                        "Radiant Flame",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (cleric)",
             senses: "Passive Perception 15",
             features: [
@@ -7140,6 +7380,34 @@
                         level: 3,
                         innate: true,
                         per_day: 1,
+                    ),
+                    (
+                        spell: "bless",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "dispel-magic",
+                        level: 3,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "healing-word",
+                        level: 1,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
+                    ),
+                    (
+                        spell: "lesser-restoration",
+                        level: 2,
+                        innate: true,
+                        per_day: 3,
+                        aid: true,
                     ),
                 ],
             )),
@@ -8520,5 +8788,550 @@
             },
         )),
         level: 1,
+    ),
+    (
+        id: "diseased_rat",
+        name: "Diseased Giant Rat",
+        speed: 120.0,
+        hitbox: (24.0, 16.0),
+        behavior: Chase(
+            sight: 8.0,
+            leash: 20.0,
+            flee_below: 0.0,
+            keep_distance: 0.0,
+            group: true,
+            alert: 6.0,
+        ),
+        combatant: true,
+        hostile: true,
+        description: "Small beast, challenge 1/8 (25 XP), unaligned. Its bite carries Rat-Bite Fever.",
+        triggers: [
+            (
+                on: Defeat,
+                conditions: [],
+                actions: [
+                    RunScript(
+                        function: "rat_defeated",
+                    ),
+                ],
+                once: false,
+            ),
+        ],
+        shop: None,
+        loot: [
+            (
+                item: "cheese",
+                chance: 30.0,
+                min: 1,
+                max: 1,
+            ),
+            (
+                item: "coin",
+                chance: 20.0,
+                min: 1,
+                max: 2,
+            ),
+        ],
+        appearance: (
+            model: "demo_rat",
+            size: 75,
+        ),
+        stats: Some((
+            template: "",
+            name: "Diseased Giant Rat",
+            abilities: (7, 16, 11, 2, 10, 4),
+            ac: 13,
+            hp: 7,
+            hit_dice: "2d6",
+            speed_ft: 30,
+            darkvision_ft: 60,
+            proficiencies: [
+                "perception",
+                "save:dex",
+            ],
+            languages: "",
+            cr: "1/8",
+            xp: 25,
+            attacks: [
+                (
+                    name: "Bite",
+                    bonus: 5,
+                    dice: "1d4+3",
+                    damage_type: Some(Piercing),
+                    reach_ft: 5,
+                    on_hit: [
+                        (
+                            save: Some(Con),
+                            dc: 10,
+                            disease: "rat_bite_fever",
+                        ),
+                    ],
+                ),
+            ],
+            size: Small,
+            creature_type: "beast",
+            speeds: (
+                climb: 30,
+            ),
+            senses: "Darkvision 60 ft.; Passive Perception 12",
+            features: [
+                (
+                    kind: Trait,
+                    name: "Pack Tactics",
+                    text: "The rat has Advantage on an attack roll against a creature if at least one of the rat\'s allies is within 5 feet of the creature and the ally doesn\'t have the Incapacitated condition.",
+                ),
+                (
+                    kind: Action,
+                    name: "Bite",
+                    text: "Melee Attack Roll: +5, reach 5 feet. Hit: 5 (1d4 + 3) Piercing damage. The target makes a DC 10 Constitution saving throw. On a failed save it catches Rat-Bite Fever.",
+                ),
+            ],
+            pack_tactics: true,
+            initiative: Some(3),
+        )),
+    ),
+    (
+        id: "ghast",
+        name: "Ghast",
+        speed: 120.0,
+        hitbox: (24.0, 16.0),
+        behavior: Chase(
+            sight: 8.0,
+            leash: 20.0,
+            flee_below: 0.0,
+            keep_distance: 0.0,
+            group: true,
+            alert: 6.0,
+        ),
+        combatant: true,
+        hostile: true,
+        description: "Medium undead, challenge 2 (450 XP), chaotic evil.",
+        triggers: [],
+        shop: None,
+        appearance: (
+            model: "skeleton",
+        ),
+        stats: Some((
+            template: "ghast",
+            name: "Ghast",
+            abilities: (16, 17, 10, 11, 10, 8),
+            ac: 13,
+            hp: 36,
+            hit_dice: "8d8",
+            speed_ft: 30,
+            darkvision_ft: 60,
+            proficiencies: [
+                "save:wis",
+            ],
+            languages: "Common",
+            alignment: ChaoticEvil,
+            cr: "2",
+            xp: 450,
+            resistances: [
+                "necrotic",
+            ],
+            immunities: [
+                "poison",
+            ],
+            condition_immunities: [
+                "charmed",
+                "exhaustion",
+                "poisoned",
+            ],
+            attacks: [
+                (
+                    name: "Bite",
+                    bonus: 5,
+                    dice: "1d8+3",
+                    damage_type: Some(Piercing),
+                    reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "2d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                ),
+                (
+                    name: "Claw",
+                    bonus: 5,
+                    dice: "2d6+3",
+                    damage_type: Some(Slashing),
+                    reach_ft: 5,
+                    on_hit: [
+                        (
+                            save: Some(Con),
+                            dc: 10,
+                            condition: Some(Paralyzed),
+                            rounds: 1,
+                            until: TargetEnd,
+                        ),
+                    ],
+                ),
+            ],
+            creature_type: "undead",
+            senses: "Darkvision 60 ft.; Passive Perception 10",
+            features: [
+                (
+                    kind: Trait,
+                    name: "Stench",
+                    text: "Constitution Saving Throw: DC 10, any creature that starts its turn in a 5-foot Emanation originating from the ghast. Failure: The target has the Poisoned condition until the start of its next turn. Success: The target is immune to this ghast\'s Stench for 24 hours.",
+                ),
+                (
+                    kind: Action,
+                    name: "Bite",
+                    text: "Melee Attack Roll: +5, reach 5 ft. Hit: 7 (1d8 + 3) Piercing damage plus 9 (2d8) Necrotic damage.",
+                ),
+                (
+                    kind: Action,
+                    name: "Claw",
+                    text: "Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Slashing damage. If the target is a non-Undead creature, it is subjected to the following effect. Constitution Saving Throw: DC 10. Failure: The target has the Paralyzed condition until the end of its next turn.",
+                ),
+            ],
+            initiative: Some(3),
+        )),
+    ),
+    (
+        id: "mummy",
+        name: "Mummy",
+        speed: 80.0,
+        hitbox: (24.0, 16.0),
+        behavior: Chase(
+            sight: 8.0,
+            leash: 20.0,
+            flee_below: 0.0,
+            keep_distance: 0.0,
+            group: true,
+            alert: 6.0,
+        ),
+        combatant: true,
+        hostile: true,
+        description: "Medium undead, challenge 3 (700 XP), lawful evil.",
+        triggers: [],
+        shop: None,
+        appearance: (
+            model: "mummy",
+        ),
+        stats: Some((
+            template: "mummy",
+            name: "Mummy",
+            abilities: (16, 8, 15, 6, 12, 12),
+            ac: 11,
+            hp: 58,
+            hit_dice: "9d8+18",
+            speed_ft: 20,
+            darkvision_ft: 60,
+            proficiencies: [
+                "save:wis",
+            ],
+            languages: "Common plus two other languages",
+            alignment: LawfulEvil,
+            cr: "3",
+            xp: 700,
+            immunities: [
+                "necrotic",
+                "poison",
+            ],
+            vulnerabilities: [
+                "fire",
+            ],
+            condition_immunities: [
+                "charmed",
+                "exhaustion",
+                "frightened",
+                "paralyzed",
+                "poisoned",
+            ],
+            attacks: [
+                (
+                    name: "Rotting Fist",
+                    bonus: 5,
+                    dice: "1d10+3",
+                    damage_type: Some(Bludgeoning),
+                    reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "3d6",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Rotting Fist",
+                                    does: (
+                                        no_healing: true,
+                                        keeps_max_hp: true,
+                                        max_hp_dice: "3d6",
+                                    ),
+                                )),
+                            ),
+                        ),
+                    ],
+                ),
+            ],
+            multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rotting Fist",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Dreadful Glare",
+                    ],
+                ),
+            ],
+            creature_type: "undead",
+            senses: "Darkvision 60 ft.; Passive Perception 11",
+            features: [
+                (
+                    kind: Action,
+                    name: "Multiattack",
+                    text: "The mummy makes two Rotting Fist attacks and uses Dreadful Glare.",
+                ),
+                (
+                    kind: Action,
+                    name: "Rotting Fist",
+                    text: "Melee Attack Roll: +5, reach 5 ft. Hit: 8 (1d10 + 3) Bludgeoning damage plus 10 (3d6) Necrotic damage. If the target is a creature, it is cursed. While cursed, the target can\'t regain Hit Points, its Hit Point maximum doesn\'t return to normal when finishing a Long Rest, and its Hit Point maximum decreases by 10 (3d6) every 24 hours that elapse. A creature dies and turns to dust if reduced to 0 Hit Points by this attack.",
+                ),
+                (
+                    kind: Action,
+                    name: "Dreadful Glare",
+                    text: "Wisdom Saving Throw: DC 11, one creature the mummy can see within 60 feet. Failure: The target has the Frightened condition until the end of the mummy\'s next turn. Success: The target is immune to this mummy\'s Dreadful Glare for 24 hours.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Dreadful Glare",
+                    range_ft: 60,
+                    save: Wis,
+                    dc: 11,
+                    condition: Some(Frightened),
+                    rounds: 1,
+                    immune_saved: true,
+                ),
+            ],
+            initiative: Some(-1),
+        )),
+    ),
+    (
+        id: "wight",
+        name: "Wight",
+        speed: 120.0,
+        hitbox: (24.0, 16.0),
+        behavior: Chase(
+            sight: 8.0,
+            leash: 20.0,
+            flee_below: 0.0,
+            keep_distance: 0.0,
+            group: true,
+            alert: 6.0,
+        ),
+        combatant: true,
+        hostile: true,
+        description: "Medium undead, challenge 3 (700 XP), neutral evil.",
+        triggers: [],
+        shop: None,
+        appearance: (
+            model: "wight",
+        ),
+        stats: Some((
+            template: "wight",
+            name: "Wight",
+            abilities: (15, 14, 16, 10, 13, 15),
+            ac: 14,
+            hp: 82,
+            hit_dice: "11d8+33",
+            speed_ft: 30,
+            darkvision_ft: 60,
+            proficiencies: [
+                "perception",
+                "stealth",
+            ],
+            languages: "Common plus one other language",
+            alignment: NeutralEvil,
+            cr: "3",
+            xp: 700,
+            resistances: [
+                "necrotic",
+            ],
+            immunities: [
+                "poison",
+            ],
+            condition_immunities: [
+                "exhaustion",
+                "poisoned",
+            ],
+            attacks: [
+                (
+                    name: "Necrotic Sword",
+                    bonus: 4,
+                    dice: "1d8+2",
+                    damage_type: Some(Slashing),
+                    reach_ft: 5,
+                    extra: [
+                        (
+                            dice: "1d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                ),
+                (
+                    name: "Necrotic Bow",
+                    bonus: 4,
+                    dice: "1d8+2",
+                    damage_type: Some(Piercing),
+                    range_ft: 150,
+                    long_ft: 600,
+                    extra: [
+                        (
+                            dice: "1d8",
+                            damage_type: Some(Necrotic),
+                        ),
+                    ],
+                ),
+            ],
+            multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Necrotic Sword",
+                        "Necrotic Bow",
+                    ],
+                    actions: [
+                        "Life Drain",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Necrotic Sword",
+                        "Necrotic Bow",
+                    ],
+                ),
+            ],
+            creature_type: "undead",
+            senses: "Darkvision 60 ft.; Passive Perception 13",
+            features: [
+                (
+                    kind: Trait,
+                    name: "Sunlight Sensitivity",
+                    text: "While in sunlight, the wight has Disadvantage on ability checks and attack rolls.",
+                ),
+                (
+                    kind: Action,
+                    name: "Multiattack",
+                    text: "The wight makes two attacks, using Necrotic Sword or Necrotic Bow in any combination. It can replace one attack with a use of Life Drain.",
+                ),
+                (
+                    kind: Action,
+                    name: "Necrotic Sword",
+                    text: "Melee Attack Roll: +4, reach 5 ft. Hit: 6 (1d8 + 2) Slashing damage plus 4 (1d8) Necrotic damage.",
+                ),
+                (
+                    kind: Action,
+                    name: "Necrotic Bow",
+                    text: "Ranged Attack Roll: +4, range 150/600 ft. Hit: 6 (1d8 + 2) Piercing damage plus 4 (1d8) Necrotic damage.",
+                ),
+                (
+                    kind: Action,
+                    name: "Life Drain",
+                    text: "Constitution Saving Throw: DC 13, one creature within 5 feet. Failure: 6 (1d8 + 2) Necrotic damage, and the target\'s Hit Point maximum decreases by an amount equal to the damage taken. A Humanoid slain by this attack rises 24 hours later as a Zombie under the wight\'s control, unless the Humanoid is restored to life or its body is destroyed. The wight can have no more than twelve zombies under its control at a time.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Life Drain",
+                    range_ft: 5,
+                    save: Con,
+                    dc: 13,
+                    dice: "1d8+2",
+                    damage_type: Some(Necrotic),
+                    max_hp: (
+                        by_damage: true,
+                    ),
+                ),
+            ],
+            initiative: Some(4),
+            gear: [
+                "Studded Leather Armor",
+            ],
+        )),
+    ),
+    (
+        id: "zombie",
+        name: "Zombie",
+        speed: 80.0,
+        hitbox: (24.0, 16.0),
+        behavior: Chase(
+            sight: 8.0,
+            leash: 20.0,
+            flee_below: 0.0,
+            keep_distance: 0.0,
+            group: true,
+            alert: 6.0,
+        ),
+        combatant: true,
+        hostile: true,
+        description: "Medium undead, challenge 1/4 (50 XP), neutral evil.",
+        triggers: [],
+        shop: None,
+        appearance: (
+            model: "skeleton",
+        ),
+        stats: Some((
+            template: "zombie",
+            name: "Zombie",
+            abilities: (13, 6, 16, 3, 6, 5),
+            ac: 8,
+            hp: 15,
+            hit_dice: "2d8+6",
+            speed_ft: 20,
+            darkvision_ft: 60,
+            proficiencies: [
+                "save:wis",
+            ],
+            languages: "Understands Common plus one other language but can\'t speak",
+            alignment: NeutralEvil,
+            cr: "1/4",
+            xp: 50,
+            immunities: [
+                "poison",
+            ],
+            condition_immunities: [
+                "exhaustion",
+                "poisoned",
+            ],
+            attacks: [
+                (
+                    name: "Slam",
+                    bonus: 3,
+                    dice: "1d8+1",
+                    damage_type: Some(Bludgeoning),
+                    reach_ft: 5,
+                ),
+            ],
+            creature_type: "undead",
+            senses: "Darkvision 60 ft.; Passive Perception 8",
+            features: [
+                (
+                    kind: Trait,
+                    name: "Undead Fortitude",
+                    text: "If damage reduces the zombie to 0 Hit Points, it makes a Constitution saving throw (DC 5 plus the damage taken) unless the damage is Radiant or from a Critical Hit. On a successful save, the zombie drops to 1 Hit Point instead.",
+                ),
+                (
+                    kind: Action,
+                    name: "Slam",
+                    text: "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Bludgeoning damage.",
+                ),
+            ],
+            initiative: Some(-2),
+        )),
     ),
 ]

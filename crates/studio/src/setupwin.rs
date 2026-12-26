@@ -131,7 +131,11 @@ impl SetupWindow {
                 ui.add_space(4.0);
                 changed |= list(ui, "Party", "Placed characters (on any map, by name) who join the hero", &mut s.party, String::new(), |ui, k, name| {
                     let l = ui.label(format!("Companion {}", k + 1));
-                    form::named(ui, &placed, name, l.id)
+                    let c = form::named(ui, &placed, name, l.id);
+                    if !name.trim().is_empty() && !placed.contains(name) {
+                        ui.colored_label(ui.visuals().warn_fg_color, "nobody of this name is placed on a map");
+                    }
+                    c
                 });
             });
             ui.separator();
@@ -182,7 +186,13 @@ pub fn word(ws: &mut Workspace, args: &[String]) -> Result<String, String> {
             }
         }
         "flag" => set(&mut s.flags, arg(1), arg(2) != "off"),
-        "party" => set(&mut s.party, arg(1), arg(2) != "off"),
+        "party" => {
+            let on = arg(2) != "off";
+            if on && !ws.refs.placed_characters.iter().any(|(name, _)| !name.is_empty() && name == arg(1)) {
+                return Err(format!("nobody called \"{}\" is placed on a map", arg(1)));
+            }
+            set(&mut s.party, arg(1), on)
+        }
         "var" => {
             s.vars.retain(|(v, _)| v != arg(1));
             if arg(2) != "-" {
@@ -286,5 +296,40 @@ mod ui_tests {
         editor_core::files::config_dir_here(None);
         let _ = std::fs::remove_dir_all(base);
     }
-}
 
+    /// A companion nobody on the maps is called: refused by the word, marked in the window (E14
+    /// of the editor's complete test).
+    #[test]
+    fn a_companion_who_is_nowhere_is_refused_and_marked() {
+        let base = std::env::temp_dir().join(format!("rustpg-setup-party-{}", std::process::id()));
+        editor_core::files::config_dir_here(Some(base.join("config")));
+        let dir = base.join("game");
+        std::fs::create_dir_all(&dir).unwrap();
+        editor_core::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir, editor_core::Gpu::No).unwrap();
+        ws.refs.placed_characters = vec![("mira".into(), "villager".into())];
+        let party = |ws: &mut Workspace, name: &str, on: &str| word(ws, &["party".into(), name.into(), on.into()]);
+        assert_eq!(party(&mut ws, "nobody_at_all", "on").unwrap_err(), "nobody called \"nobody_at_all\" is placed on a map");
+        assert!(ws.test_setup().party.is_empty());
+        party(&mut ws, "mira", "on").unwrap();
+        // (One kept from before who is gone since: said, and can be turned off.)
+        let mut s = ws.test_setup();
+        s.party.push("gone".into());
+        ws.set_test_setup(s);
+        let win = SetupWindow::open(&ws);
+        let mut h = Harness::builder().with_size(egui::vec2(800.0, 900.0)).build_ui_state(
+            |ui, s: &mut State| {
+                if let Some(w) = &mut s.win {
+                    w.show(ui.ctx(), &mut s.ws, &s.lists, &mut Vec::new());
+                }
+            },
+            State { ws, win: Some(win), lists: Vec::new() },
+        );
+        h.run();
+        assert_eq!(h.query_all_by_label("nobody of this name is placed on a map").count(), 1);
+        party(&mut h.state_mut().ws, "gone", "off").unwrap();
+        assert_eq!(h.state().ws.test_setup().party, ["mira"]);
+        editor_core::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(base);
+    }
+}

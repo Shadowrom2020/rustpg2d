@@ -62,7 +62,7 @@ fn room(tmp: &Scratch) -> (Game, u32) {
     m.entities.push(EntityInstance::new(uid, EntityKind::Prop, "locked_chest", 5.0 * 32.0 + 16.0, 6.0 * 32.0 + 31.0));
     rustpg_engine::map::io::save(&m, &root.join("maps/lockroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let text = "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"lockroom\", player_pos: (144.0, 208.0), player_facing: Right, day: 1, hour: 12.0)";
+    let text = "(version: 4, place: (map: \"lockroom\", pos: (144.0, 208.0), facing: Right), clock: (day: 1, hour: 12.0))";
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -80,7 +80,7 @@ fn again(game: &mut Game, abilities: [i32; 6], items: &[&str]) {
     game.load_game("start").expect("the save loads");
     assert!(until(game, 300, |g| field(g, "map") == "lockroom" && field(g, "tile") == "(4,6)" && !g.fading()), "the test room: {}", game.status());
     frames(game, 10);
-    game.world.abilities = Abilities(abilities);
+    game.world.person.abilities = Abilities(abilities);
     for item in items {
         game.world.give_item(item, 1);
     }
@@ -155,18 +155,18 @@ fn the_lock_menu_offers_what_works_and_waits_for_the_choice() {
 
     // Knock, prepared by a wizard of level 5: its level 2 slot spent.
     again(&mut game, [1, 10, 10, 20, 10, 10], &["component-pouch"]);
-    game.world.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 5;
-    game.world.slots_spent = [0; 9];
-    game.world.spells = ["knock".to_string()].into();
-    game.world.prepared = ["knock".to_string()].into();
+    game.world.hero.class = Some(HeroClass { class: "wizard".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 5;
+    game.world.hero.slots_spent = [0; 9];
+    game.world.hero.spells = ["knock".to_string()].into();
+    game.world.hero.prepared = ["knock".to_string()].into();
     frames(&mut game, 2);
     press(&mut game, "e");
     assert_eq!(field(&game, "lock_menu"), format!("locked_chest#{uid}:knock,force:12,leave>knock"));
     choose(&mut game, "knock");
     assert!(until(&mut game, 60, |g| field(g, "props") == opened), "Knock opens it: {} {}", field(&game, "props"), field(&game, "toasts"));
-    assert_eq!(game.world.slots_spent[1], 1, "a level 2 slot spent");
+    assert_eq!(game.world.hero.slots_spent[1], 1, "a level 2 slot spent");
 
     // A failed force (Strength 1) jams it: nothing left to try, the popup says why.
     again(&mut game, [1, 10, 10, 10, 10, 10], &[]);
@@ -195,7 +195,7 @@ fn the_lock_menu_offers_what_works_and_waits_for_the_choice() {
     press(&mut game, "escape");
     // Not jammed and nothing to try: the lock's own words are the reason.
     again(&mut game, [10; 6], &[]);
-    game.world.day += 1;
+    game.world.clock.day += 1;
     game.project.db.props.iter_mut().find(|p| p.id == "locked_chest").and_then(|p| p.lock.as_mut()).unwrap().pick_dc = 0;
     if let Some(o) = game.project.db.props.iter_mut().find(|p| p.id == "locked_chest").and_then(|p| p.object.as_mut()) {
         o.force_dc = 0;

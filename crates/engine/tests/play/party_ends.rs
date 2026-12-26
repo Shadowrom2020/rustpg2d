@@ -8,7 +8,6 @@ use std::path::Path;
 use rustpg_engine::diseases::{Course, DiseaseDef};
 use rustpg_engine::entity::{EntityInstance, EntityKind};
 use rustpg_engine::events::{Action, Cond, Condition, Trigger, TriggerOn};
-use rustpg_engine::gfx;
 use rustpg_engine::gfx::prelude::{KeyCode, MouseButton};
 use rustpg_engine::inventory::ItemStack;
 use rustpg_engine::map::{Map, Zone, ZoneKind, ZoneShape};
@@ -37,7 +36,7 @@ fn room(tmp: &Scratch, edit: impl FnOnce(&mut Project, &mut Map)) -> Game {
     rustpg_engine::map::io::save(&m, &root.join("maps/endsroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"endsroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"endsroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     project.config.creation.enabled = false;
     project.config.party_size = 4;
@@ -49,10 +48,10 @@ fn room(tmp: &Scratch, edit: impl FnOnce(&mut Project, &mut Map)) -> Game {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "endsroom" && !g.fading()), "the test room: {}", game.status());
-    game.world.hero_own.max_hp = 40;
-    game.world.player_hp = Some(40);
+    game.world.person.own.max_hp = 40;
+    game.world.hero.hp = Some(40);
     game.console_command(r#"join_party("edda")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == "edda")), "Edda joins: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == "edda")), "Edda joins: {}", game.status());
     frames(&mut game, 4);
     for _ in 0..6 {
         if field(&game, "dialog") != "true" {
@@ -76,7 +75,7 @@ fn press(game: &mut Game, key: KeyCode) {
 fn keep(name: &str) {
     if let Some(dir) = std::env::var_os("RUSTPG_PARTY_SHOT") {
         std::fs::create_dir_all(&dir).unwrap();
-        gfx::texture::get_screen_data().export_png(&Path::new(&dir).join(name).to_string_lossy());
+        crate::common::picture().export_png(&Path::new(&dir).join(name).to_string_lossy());
     }
 }
 
@@ -253,8 +252,8 @@ fn a_greeting_names_the_member_who_talks() {
         e.triggers = vec![Trigger { on: TriggerOn::Interact, conditions: vec![], actions: vec![Action::RunScript { function: "guard_talk".into() }], once: false }];
         m.entities.push(e);
     });
-    game.world.player_name = "Alex".into();
-    game.world.player_sex = Sex::Male;
+    game.world.person.name = "Alex".into();
+    game.world.person.sex = Sex::Male;
     game.walk_alone("edda").expect("Edda walks alone");
     frames(&mut game, 3);
     assert!(game.raise(&TriggerOn::Interact, EventOwner::Entity(guard)), "the guard's talk runs");
@@ -305,7 +304,7 @@ fn a_quest_step_is_met_by_a_members_key() {
     frames(&mut game, 3);
     click_tile(&mut game, 8, 6, MouseButton::Right);
     assert!(until(&mut game, 300, |g| g.status().contains("Edda takes ")), "Edda picks the key up: {}", toasts_text(&game));
-    assert_eq!(game.world.inventory.count("key"), 0, "into her bag, not the hero's");
+    assert_eq!(game.world.hero.inventory.count("key"), 0, "into her bag, not the hero's");
     let mut moved = false;
     for _ in 0..12 {
         frames(&mut game, 10);

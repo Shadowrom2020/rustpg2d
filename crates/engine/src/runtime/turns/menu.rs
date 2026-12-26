@@ -167,11 +167,21 @@ impl Game {
     /// does; empty when the spell has no modes.
     pub(in crate::runtime) fn mode_rows(&self, id: &str, slot: u32) -> Vec<MenuRow> {
         let Some(d) = self.project.db.spell(id) else { return Vec::new() };
-        let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+        let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
+        // (Used again: the slot it was cast with.)
+        let level = if slot == 0 && d.level > 0 { self.again_slot(who, id).unwrap_or(d.level) } else { slot };
+        let holds = |m: &crate::skills::SpellDef| self.fight.as_ref().is_some_and(|c| c.order.iter().any(|f| !f.out && self.holds_with(who, m, f.who)));
         d.modes()
             .iter()
             .enumerate()
-            .map(|(k, m)| MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, slot), why: None, pick: MenuPick::Mode(id.to_string(), slot, k) })
+            .map(|(k, m)| {
+                let why = if level < d.mode_from(k) {
+                    Some("A higher spell slot is needed")
+                } else {
+                    d.in_mode(k).for_held().then_some(()).filter(|_| !holds(d)).map(|_| "It holds nobody")
+                };
+                MenuRow { label: crate::lang::tr(m), detail: self.mode_summary(who, d, k, level), why, pick: MenuPick::Mode(id.to_string(), slot, k) }
+            })
             .collect()
     }
 
@@ -198,7 +208,8 @@ impl Game {
     /// A spell's range and what it rolls, short ("120 ft  2d10").
     fn spell_detail(&self, id: &str) -> String {
         let Some(d) = self.project.db.spell(id) else { return String::new() };
-        let mut s = crate::lang::tr_ui(&d.range.label()).into_owned();
+        let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
+        let mut s = crate::lang::tr_ui(&self.spell_range(who, d).label()).into_owned();
         if let Some(a) = d.area {
             s += &format!("  {}", a.label());
         }
@@ -216,6 +227,11 @@ impl Game {
                 if let Some((left, max)) = (!a.resource.is_empty()).then(|| self.uses(who, &a.resource)).flatten() {
                     detail += &format!("  {left}/{max}");
                 }
+                // (None left: a use of another resource pays, Intimidating Presence's of Rage.)
+                if let Some((id, _)) = self.paid_by(who, &a).filter(|(id, _)| *id == a.instead) {
+                    let name = self.class_acts(who).iter().find(|x| x.resource == id).map_or(id.to_string(), |x| crate::lang::tr(&x.name));
+                    detail += &self.uses(who, id).map_or(String::new(), |(left, max)| format!("  {name} {left}/{max}"));
+                }
                 MenuRow { label: crate::lang::tr(&a.name), detail, why: self.class_act_ready(who, &a).err(), pick: MenuPick::Class(a.id.clone()) }
             })
             .collect();
@@ -225,7 +241,7 @@ impl Game {
             rows.push(MenuRow { label: crate::lang::tr_ui("Heroic Inspiration").into_owned(), detail: crate::lang::tr_ui("Reroll your next failed d20 test").into_owned(), why, pick: MenuPick::Inspiration });
         }
         // (A party member's Tactical Master, 0.44: its own choice, free.)
-        if who != Who::Player && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
+        if who != Who::HERO && self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::TacticalMaster)) {
             let now = self.tactical_of(who).map_or_else(|| crate::lang::tr_ui("the weapon's own").into_owned(), crate::runtime::mastery::mastery_name);
             rows.push(MenuRow { label: crate::lang::tr_ui("Tactical Master").into_owned(), detail: now, why: None, pick: MenuPick::Tactical });
         }
@@ -345,7 +361,7 @@ impl Game {
             // (A spell with modes: which one first, then it is aimed.)
             MenuPick::Cast(id, slot) => {
                 let rows = self.mode_rows(&id, slot);
-                self.cast_mode = 0;
+                self.resolving.mode = 0;
                 if !rows.is_empty() {
                     self.open_fight_menu(MenuKind::Mode, rows);
                     return Ok(());
@@ -353,7 +369,7 @@ impl Game {
                 self.aim_spell(&id, slot)
             }
             MenuPick::Mode(id, slot, k) => {
-                self.cast_mode = k;
+                self.resolving.mode = k;
                 self.aim_spell(&id, slot);
             }
             MenuPick::Class(id) => self.set_aim(Aim::Feature(id)),
@@ -364,7 +380,7 @@ impl Game {
                 }
             }
             MenuPick::ItemCast { item, spell, slot } => {
-                let who = self.fight.as_ref().map_or(Who::Player, |c| c.current().who);
+                let who = self.fight.as_ref().map_or(Who::HERO, |c| c.current().who);
                 let cast = self.item_casts(who).into_iter().map(|c| c.0).find(|c| c.item == item && c.spell.spell == spell && c.slot == slot).ok_or("No charges left")?;
                 if let Some(c) = &mut self.fight {
                     c.item_cast = Some(cast);
@@ -440,10 +456,10 @@ impl Game {
                 self.resume_reaction(super::reactions::ReactChoice::Pass);
             }
             if menu.kind == MenuKind::Shape {
-                self.shape_pick = None;
+                self.leave_shape_pick();
             }
             if menu.kind == MenuKind::Place {
-                self.spell_places = None;
+                self.windows.spell_places = None;
             }
         }
         true
@@ -481,6 +497,16 @@ impl Game {
         let panel = Rect::new((screen_width() - w) / 2.0, (self.fight_menu_bottom() - h).max(60.0), w, h);
         let rows = (0..shown).map(|k| Rect::new(panel.x + inset, panel.y + head + k as f32 * ROW_H, panel.w - 2.0 * inset, ROW_H)).collect();
         (panel, rows)
+    }
+
+    /// Where row `k` of the open choice window is on the screen (its middle; for tests). None when no window is
+    /// open or the row is scrolled out of it.
+    pub fn fight_menu_row_pos(&self, k: usize) -> Option<Vec2> {
+        let _in = self.put_in_place();
+        let menu = self.fight.as_ref()?.menu.as_ref()?;
+        let (_, rects) = self.fight_menu_layout(menu);
+        let first = menu.scroll.min(menu.rows.len().saturating_sub(rects.len()));
+        rects.get(k.checked_sub(first)?).map(|r| r.center())
     }
 
     /// The window's title: the Reaction window's names the party member asked (0.44).

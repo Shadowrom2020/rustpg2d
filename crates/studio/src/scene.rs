@@ -642,8 +642,8 @@ impl Scene<'_> {
     /// The lights of `map` for the lighting preview: decorations, placed props, characters and
     /// items. What `hide` leaves out of the picture gives no light either (a lamp hidden in the
     /// Outliner, the scenery or the things switched off as layers).
-    pub fn lights(&self, map: &Map, hide: &Hide) -> Vec<render::lighting::Light> {
-        use render::lighting::Light;
+    pub fn lights(&self, map: &Map, hide: &Hide) -> Vec<rustpg_engine::light::Light> {
+        use rustpg_engine::light::Light;
         let ts = self.ts();
         let db = self.db;
         let mut out = Vec::new();
@@ -689,7 +689,7 @@ impl Scene<'_> {
 
     /// Every lit window of `map`'s buildings (scenery and placed props `hide` leaves in) at full
     /// strength: its light and, on a wall the view shows, its pane.
-    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<render::lighting::Light>, Option<([Vec2; 4], rustpg_engine::defs::TextureRef)>)) {
+    fn each_window(&self, map: &Map, hide: &Hide, mut f: impl FnMut(Option<rustpg_engine::light::Light>, Option<([Vec2; 4], rustpg_engine::defs::TextureRef)>)) {
         use rustpg_engine::building::{glows, map_glows};
         // (The scenery's as the game finds them when the map is entered.)
         if !hide.scenery {

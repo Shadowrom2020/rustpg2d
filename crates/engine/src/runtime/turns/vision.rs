@@ -74,7 +74,7 @@ impl Game {
     /// senses text's), a spell on a character.
     pub(in crate::runtime) fn darkvision_of(&self, who: Who) -> u32 {
         let own = match who {
-            Who::Player if self.world.shape.is_none() => self.darkvision_ft(),
+            Who::HERO if self.world.hero.shape.is_none() => self.darkvision_ft(),
             w => self.who_block(w).map_or(0, |b| b.darkvision_ft.max(sense_ft(&b.senses, "darkvision"))),
         };
         own.max(self.sense_of(who, Sense::Darkvision))
@@ -86,10 +86,10 @@ impl Game {
         let wide = |feet: u32| if feet == 0 { u32::MAX } else { feet };
         let spells = conditions::buffs(self.who_conditions(who)).filter_map(|b| if let conditions::Buff::Sense { sense: s, feet } = b { (*s == sense).then(|| wide(*feet)) } else { None }).max().unwrap_or(0);
         let own = match who {
-            Who::Player if self.world.shape.is_none() => {
+            Who::HERO if self.world.hero.shape.is_none() => {
                 let traits = self.hero_traits().map_or(0, |t| t.senses.iter().filter(|(s, _)| *s == sense).map(|(_, f)| wide(*f)).max().unwrap_or(0));
                 // (And the game's creator's own for the hero, written as a stat block writes them.)
-                let own = &self.world.hero_own.senses;
+                let own = &self.world.person.own.senses;
                 traits.max(if sense == Sense::SeeInvisible { sense_ft(own, "see invisib") } else { sense_ft(own, sense.id()) })
             }
             w if sense == Sense::SeeInvisible => self.who_block(w).map_or(0, |b| sense_ft(&b.senses, "see invisib")),
@@ -144,20 +144,30 @@ impl Game {
             let r = self.sense_of(viewer, s);
             r > 0 && feet <= r
         };
-        if within(Sense::Blindsight) || within(Sense::Truesight) || within(Sense::Tremorsense) {
+        if within(Sense::Blindsight) || within(Sense::Tremorsense) {
+            return Sight::Clear;
+        }
+        // (A wall of fire, of thorns: opaque, truesight doesn't see through it either.)
+        if viewer != target && self.wall_between(viewer, target) {
+            return Sight::Unseen("wall");
+        }
+        if within(Sense::Truesight) {
             return Sight::Clear;
         }
         if conditions::rules(self.who_conditions(viewer)).blinded {
             return Sight::Unseen("blind");
         }
         // (See Invisibility: the invisible are seen like anyone else.)
-        if conditions::has(self.who_conditions(target), Condition::Invisible) && !within(Sense::SeeInvisible) {
+        // (Starry Wisp, Faerie Fire: what glows can't be invisible, and the dark doesn't hide it.)
+        let glows = conditions::buffs(self.who_conditions(target)).any(|b| matches!(b, conditions::Buff::Outlined));
+        if conditions::has(self.who_conditions(target), Condition::Invisible) && !within(Sense::SeeInvisible) && !glows {
             return Sight::Unseen("invisible");
         }
         let best = self.who_space(target).into_iter().map(|t| self.tile_obscured(viewer, t)).min_by_key(|o| o.0).unwrap_or((Obscured::None, ""));
         match best.0 {
             Obscured::None => Sight::Clear,
             Obscured::Light => Sight::Dim(best.1),
+            Obscured::Heavy if glows && best.1 == "dark" => Sight::Dim("dim"),
             Obscured::Heavy => Sight::Unseen(best.1),
         }
     }
@@ -171,7 +181,7 @@ impl Game {
     /// faded, with a question mark, and isn't outlined): seen through the eyes of the party member whose turn the
     /// player plays, else the hero's ([`Game::acting`]).
     pub(in crate::runtime) fn unseen_foe(&self, uid: u32) -> bool {
-        let who = Who::Npc(uid);
+        let who = Who::of(uid);
         self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.side != super::Side::Party && !f.out) && !self.can_see(self.acting(), who)
     }
 

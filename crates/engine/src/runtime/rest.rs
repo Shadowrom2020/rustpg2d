@@ -1,7 +1,7 @@
 //! Rests (SRD): the short rest's window, where the party spends **hit dice** (the hero's each heal its die + CON, a
 //! member's its own die + its CON, 0.44; rolled into the roll log) before an hour passes, and what a long rest does (a
 //! night's sleep, the *Long rest* action): as the SRD 5.2.1 says, full HP, all the hit dice back, one level of
-//! exhaustion less, for the hero and every member (`member_state.rs`); the conditions with a duration count the hours
+//! exhaustion less, for the hero and every member (`Game::long_rest_of`); the conditions with a duration count the hours
 //! rested down like any other time.
 
 use gfx::prelude::*;
@@ -9,8 +9,9 @@ use gfx::prelude::*;
 use super::input::{self, Act};
 use super::skin;
 use super::text::{draw_text, measure_text, role, Role};
-use super::turns::Who;
+use super::who::Who;
 use super::Game;
+use crate::entity::EntityKind;
 
 /// The short rest's window.
 pub(super) struct ShortRest {
@@ -18,6 +19,8 @@ pub(super) struct ShortRest {
     sel: usize,
     /// The hit dice each one spent in this rest and the HP they gave.
     got: Vec<(Who, u32, i32)>,
+    /// Whom a spell gives its benefits (Prayer of Healing): they alone rest, and no hour passes. None: a rest of the whole party.
+    by_spell: Option<Vec<Who>>,
 }
 
 impl ShortRest {
@@ -49,7 +52,7 @@ impl Game {
     /// Why the hero can't rest now (None = they can): enemies close or a fight going on.
     pub(super) fn cant_rest(&self) -> Option<&'static str> {
         let ts = self.ts();
-        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && e.hp > 0 && e.body.pos.distance(self.player.pos) < 8.0 * ts);
+        let danger = self.loaded.entities.iter().any(|e| e.active && e.hostile && e.max_hp > 0 && self.hp_of(e) > 0 && e.body.pos.distance(self.player().pos) < 8.0 * ts);
         if danger || self.player_in_combat() {
             Some("You can't rest with enemies nearby.")
         } else {
@@ -68,74 +71,48 @@ impl Game {
         }
         // (On the first one who can spend a die, else on *Done*.)
         let party = self.rest_party();
-        let sel = party.iter().position(|w| self.can_spend(*w)).unwrap_or(party.len());
-        self.rest = Some(ShortRest { sel, got: Vec::new() });
+        let sel = party.iter().position(|w| self.can_spend_hit_die(*w)).unwrap_or(party.len());
+        self.windows.rest = Some(ShortRest { sel, got: Vec::new(), by_spell: None });
     }
 
-    pub(super) fn rest_open(&self) -> bool {
-        self.rest.is_some()
-    }
-
-    /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44).
-    fn rest_party(&self) -> Vec<Who> {
-        let mut v = vec![Who::Player];
-        v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.loaded.entities[i].hp > 0 && !self.is_down(i)).map(|(i, _)| Who::Npc(self.loaded.entities[i].uid)));
-        v
-    }
-
-    fn can_spend(&self, who: Who) -> bool {
-        match who {
-            Who::Player => self.can_spend_hit_die(),
-            Who::Npc(uid) => self.member_can_spend_hit_die(uid),
+    /// A spell gives `whom` the benefits of a short rest (Prayer of Healing): the window for the hit dice of those here who can
+    /// spend some; without any, or in a fight, what comes back comes back at once.
+    pub(super) fn short_rest_by_spell(&mut self, whom: Vec<Who>) {
+        let sel = self.rest_party().into_iter().filter(|w| whom.contains(w)).position(|w| self.can_spend_hit_die(w));
+        self.windows.rest = Some(ShortRest { sel: sel.unwrap_or(0), got: Vec::new(), by_spell: Some(whom) });
+        if sel.is_none() || self.fight.is_some() || !self.combat.enabled() {
+            self.finish_short_rest();
         }
     }
 
-    fn can_spend_hit_die(&self) -> bool {
-        self.hit_dice_left() > 0 && self.hp() < self.player_max_hp()
+    pub(super) fn rest_open(&self) -> bool {
+        self.windows.rest.is_some()
     }
 
-    /// `who` spends a hit die in the window: the hero's (below), a member's ([`Game::member_spend_hit_die`]).
+    /// Who rests in the window: the hero, then each party member on this map that is on its feet (0.44); those a spell rests alone.
+    fn rest_party(&self) -> Vec<Who> {
+        let mut v = vec![Who::HERO];
+        v.extend(self.members_here().into_iter().filter(|&(i, _)| self.loaded.entities[i].active && self.hp_of(&self.loaded.entities[i]) > 0 && !self.is_down(i)).map(|(i, _)| self.loaded.entities[i].who()));
+        if let Some(whom) = self.windows.rest.as_ref().and_then(|r| r.by_spell.as_ref()) {
+            v.retain(|w| whom.contains(w));
+        }
+        v
+    }
+
+    /// `who` spends a hit die in the window ([`Game::spend_hit_die`]).
     fn spend_hit_die_of(&mut self, who: Who) {
-        let gain = match who {
-            Who::Player => self.spend_hit_die(),
-            Who::Npc(uid) => self.member_spend_hit_die(uid),
-        };
-        if let (Some(gain), Some(r)) = (gain, &mut self.rest) {
+        let gain = self.spend_hit_die(who);
+        if let (Some(gain), Some(r)) = (gain, &mut self.windows.rest) {
             let g = r.got(who);
             g.1 += 1;
             g.2 += gain;
         }
     }
 
-    /// Spends a hit die of the hero's: d10 + CON (at least 0) HP, into the roll log. The HP gained (None: none to spend).
-    fn spend_hit_die(&mut self) -> Option<i32> {
-        if !self.can_spend_hit_die() {
-            return None;
-        }
-        let left = self.hit_dice_left();
-        self.world.hit_dice = Some(left - 1);
-        // (Several classes' hit dice: the largest left first.)
-        let by_die = self.hit_dice_left_by_die();
-        let die = if by_die.len() > 1 {
-            let d = by_die.iter().find(|x| x.1 > 0).map_or(self.hit_die() as u32, |x| x.0);
-            *self.world.hit_dice_spent.entry(d).or_default() += 1;
-            d as i32
-        } else {
-            self.hit_die()
-        };
-        let gain = self.world.roll_dice(&format!("1d{die}+CON")).map_or(0, |r| r.total.max(0) as i32);
-        // (A disease halves it, or lets only magic heal.)
-        let gain = self.disease_hit_dice_heal(super::turns::Who::Player, gain);
-        let max = self.player_max_hp();
-        let hp = (self.hp() + gain).min(max);
-        self.world.player_hp = Some(hp);
-        Some(gain)
-    }
-
-    /// Ends the short rest: an hour passes.
+    /// Ends the short rest: an hour passes (not when a spell gave it).
     fn finish_short_rest(&mut self) {
         // (Song of Rest: each one who spent hit dice heals one die more.)
-        let got = self.rest.as_ref().map(|r| r.got.clone()).unwrap_or_default();
+        let got = self.windows.rest.as_ref().map(|r| r.got.clone()).unwrap_or_default();
         let die = self.song_of_rest_die();
         for (who, spent, _) in got {
             let (hp, max) = self.who_hp(who);
@@ -143,37 +120,74 @@ impl Game {
                 continue;
             }
             let n = self.world.roll_dice(&format!("1d{die}")).map_or(0, |r| r.total.max(0) as i32);
-            match who {
-                Who::Player => self.world.player_hp = Some((self.hp() + n).min(self.player_max_hp())),
-                Who::Npc(_) => {
-                    if let Some(i) = self.who_index(who) {
-                        let e = &mut self.loaded.entities[i];
-                        e.hp = (e.hp + n).min(e.max_hp);
-                        self.sync_companion_hp(i);
-                    }
-                }
-            }
-            let name = if who == Who::Player { String::new() } else { format!("{}: ", self.who_name(who)) };
-            self.ui.toast(format!("{name}{} +{n}", crate::lang::tr_ui("Song of Rest")));
+            self.gain_hp(who, n);
+            self.ui.toast(self.named(who, format!("{} +{n}", crate::lang::tr_ui("Song of Rest"))));
         }
         // (Arcane / Natural Recovery: before the resources come back.)
-        self.slot_recovery();
-        self.rest = None;
-        self.rest_resources(false);
-        self.rest_slots(false);
-        self.world.advance_hours(1.0);
+        let spell = self.windows.rest.take().and_then(|r| r.by_spell);
+        let by_spell = spell.is_some();
+        let whom = spell.unwrap_or_else(|| self.who_rests(false));
+        for &who in &whom {
+            self.slot_recovery(who);
+        }
+        self.rest_resources(&whom, false);
+        self.rest_slots(&whom, false);
+        if by_spell {
+            return;
+        }
+        self.pass_hours(1.0);
         self.ui.toast("An hour passes.".into());
+    }
+
+    /// `hours` go by at once: every place that takes the game's time at one go calls this (a rest, a night's sleep, attuning,
+    /// a ritual, a search, a journey's step, coming to after a fight or a poison, [`Game::advance_time`]). On the
+    /// clock, for the crops, and for all that lasts: everyone's conditions and spells on them (no ongoing damage is
+    /// dealt), concentration, shapes and summons, poison on weapons, lasting areas, spells' lights.
+    pub(super) fn pass_hours(&mut self, hours: f32) {
+        let hours = hours.max(0.0);
+        let secs = hours * 3600.0;
+        self.world.advance_hours(hours);
+        self.water_crops(hours);
+        let mut all = vec![Who::HERO];
+        // (Party members on another map too.)
+        all.extend(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));
+        for w in self.loaded.entities.iter().filter(|e| e.kind == EntityKind::Character).map(|e| e.who()) {
+            if !all.contains(&w) {
+                all.push(w);
+            }
+        }
+        for w in all {
+            if self.who_conditions(w).is_empty() {
+                continue;
+            }
+            if let Some(list) = self.who_conditions_mut(w) {
+                crate::srd::conditions::pass_hours(list, hours);
+            }
+        }
+        self.tick_concentration(secs);
+        self.tick_shapes(secs, None);
+        self.tick_coatings(secs);
+        // (What has run out ends on the next frame; an area left over doesn't make up for the rounds.)
+        for a in &mut self.areas {
+            a.left -= secs;
+        }
+        for l in &mut self.effects.lights {
+            l.left -= secs;
+        }
+        if let Some(l) = &mut self.skills.light {
+            l.1 -= secs;
+        }
     }
 
     /// The window's input; true while it is open (it pauses the game).
     pub(super) fn update_rest(&mut self) -> bool {
-        if self.rest.is_none() {
+        if self.windows.rest.is_none() {
             return false;
         }
         let m = input::mouse_pos();
         let party = self.rest_party();
         let rows = self.rest_rows(party.len());
-        let Some(r) = &mut self.rest else { return false };
+        let Some(r) = &mut self.windows.rest else { return false };
         let n = rows.len();
         r.sel = r.sel.min(n - 1);
         if input::act_pressed(Act::Up) {
@@ -213,7 +227,7 @@ impl Game {
 
     /// The window.
     pub(super) fn draw_rest(&self) {
-        let Some(r) = &self.rest else { return };
+        let Some(r) = &self.windows.rest else { return };
         let _font = role(Role::Dialog);
         let party = self.rest_party();
         let p = self.rest_panel(party.len());
@@ -230,7 +244,7 @@ impl Game {
                 continue;
             };
             // Its name and hit points (what this rest gave in green), below its hit dice and CON.
-            let can = self.can_spend(who);
+            let can = self.can_spend_hit_die(who);
             let name_color = if !can { skin::disabled() } else if k == r.sel { skin::highlight() } else { skin::normal() };
             let (hp, max) = self.who_hp(who);
             let hp_text = format!("{} {} / {max}", crate::lang::tr_ui("Hit points"), hp.max(0));
@@ -245,7 +259,7 @@ impl Game {
                 draw_text(&plus, row.right() - 12.0 - pw + 12.0, row.y + 19.0, 18.0, skin::text(skin::Text::Positive, Color::new(0.6, 0.95, 0.6, 1.0)));
             }
             let con = self.who_mod(who, crate::srd::Ability::Con);
-            let dice = format!("{} {}   ({} {})", crate::lang::tr_ui("Hit dice"), self.who_hit_dice_shown(who), crate::srd::Ability::Con.shown(), crate::srd::abilities::signed(con as i64));
+            let dice = format!("{} {}   ({} {})", crate::lang::tr_ui("Hit dice"), self.hit_dice_shown(who), crate::srd::Ability::Con.shown(), crate::srd::abilities::signed(con as i64));
             super::text::draw_plain(&dice, row.x + 12.0, row.y + 37.0, 15.0, skin::dim());
         }
         super::hints::draw_hint_in("{key:up}/{key:down} + {key:confirm} or click · {key:cancel}: done", p.x + 24.0, skin::hint_baseline(p.bottom()), 16.0, W - 48.0, skin::disabled());
@@ -254,72 +268,55 @@ impl Game {
     /// For `status()`: `closed`, or `short:LEFT/LEVEL` while the window is open (the hero's hit dice), then `>NAME` the row
     /// chosen (`player`, a member's name, `done`).
     pub(super) fn rest_status(&self) -> String {
-        let long = self.world.last_long_rest.map_or(String::new(), |t| format!(":long:{:.1}", self.world.total_hours() - t));
-        match &self.rest {
+        let long = self.world.person.last_long_rest.map_or(String::new(), |t| format!(":long:{:.1}", self.world.total_hours() - t));
+        match &self.windows.rest {
             None => format!("closed{long}"),
             Some(r) => {
                 let party = self.rest_party();
                 let at = match party.get(r.sel) {
-                    Some(Who::Player) => "player".to_string(),
+                    Some(&Who::HERO) => "player".to_string(),
                     Some(w) => self.who_index(*w).map_or("?".into(), |i| self.loaded.entities[i].name.replace(' ', "_")),
                     None => "done".into(),
                 };
-                format!("short:{}/{}{long}>{at}", self.hit_dice_left(), self.world.player_level())
+                let (left, all) = self.hit_dice_count(Who::HERO);
+                format!("short:{left}/{all}{long}>{at}")
             }
         }
     }
 
     /// A long rest's effect (a night's sleep of `hours`; nothing when the last one ended less than
     /// 16 hours before this one began), by the SRD 5.2.1's *Long Rest*: HP full, temporary hit points gone, all the hit dice back,
-    /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful); the conditions with a duration run on by the hours rested (those
-    /// shorter than the rest end, nothing else). False when it gave nothing (too soon after the last one).
+    /// one level of exhaustion less, Heroic Inspiration for a human (Resourceful). The hours themselves are passed before
+    /// ([`Game::pass_hours`]: what lasts runs on by them, also when the rest gives nothing). False when it gave nothing (too soon after the last one).
     pub(super) fn long_rest_effects(&mut self, hours: f32) -> bool {
         // One long rest in 24 hours: this one starts at least 16 hours after the last one ended.
         // (A minute's leeway: a journey's camps are exactly a day apart, give or take the clock's rounding.)
         let now = self.world.total_hours();
-        if self.world.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
+        if self.world.person.last_long_rest.is_some_and(|t| now - hours as f64 - t < AWAKE_BETWEEN - 1.0 / 60.0) {
             self.ui.toast(crate::lang::tr_ui("You rested less than a day ago.").into_owned());
             return false;
         }
-        self.world.last_long_rest = Some(now);
-        // (Temporary hit points last until a long rest.)
-        self.world.temp_hp = 0;
-        if self.combat.enabled() {
-            // (None: all of them.)
-            self.world.hit_dice = None;
-            self.world.hit_dice_spent.clear();
+        self.world.person.last_long_rest = Some(now);
+        let party = self.who_rests(true);
+        self.rest_resources(&party, true);
+        for &who in &party {
+            self.long_rest_of(who);
         }
-        self.rest_resources(true);
-        // (With food and water counting, only after eating and drinking that day.)
-        // (A disease can keep its exhaustion: Cackle Fever's, Sewer Plague's.)
-        if self.rest_survival() && !self.disease_keeps_exhaustion(super::turns::Who::Player) {
-            crate::srd::conditions::lower_exhaustion(&mut self.world.effects, 1);
-        }
-        crate::srd::conditions::pass_hours(&mut self.world.effects, hours);
-        if self.combat.enabled() {
-            // (A disease can keep natural healing away: only magic heals.)
-            if !self.disease_blocks_rest_healing(super::turns::Who::Player) {
-                self.world.player_hp = Some(self.player_max_hp());
-            }
-        }
-        // (The party members rest as the hero does, 0.44.)
-        self.members_long_rest(hours);
         // Diseases run their course: a save against each one's DC (or worse sight), the hero's and each member's here.
-        self.rest_diseases(super::turns::Who::Player);
-        for (i, _) in self.members_here() {
-            let uid = self.loaded.entities[i].uid;
-            self.rest_diseases(super::turns::Who::Npc(uid));
+        for &who in party.iter().filter(|w| self.loaded.entities.who(**w).is_some()).collect::<Vec<_>>() {
+            self.rest_diseases(who);
         }
-        self.rest_slots(true);
+        self.rest_slots(&party, true);
         // (A night's rest lasts past dawn: the items' charges come back.)
         self.recharge_items();
-        // (A human's Resourceful: Heroic Inspiration.)
-        if self.hero_traits().is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
-            self.world.give_inspiration();
+        for &who in &party {
+            // (A human's Resourceful: Heroic Inspiration.)
+            if self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::InspirationOnLongRest)) {
+                self.give_inspiration(who);
+            }
+            // (Weapon Mastery: its choices may change.)
+            self.mastery_after_long_rest(who);
         }
-        self.members_inspiration_on_rest();
-        // (Weapon Mastery: its choices may change.)
-        self.mastery_after_long_rest();
         true
     }
 }

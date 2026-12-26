@@ -33,7 +33,7 @@ fn wolf_hp(game: &Game) -> i32 {
 }
 
 fn hero_hp(game: &Game) -> i32 {
-    game.world.player_hp.unwrap_or(-1)
+    game.world.hero.hp.unwrap_or(-1)
 }
 
 /// `numbers=`: the last damage numbers shown.
@@ -92,8 +92,8 @@ fn attacks_in_a_fight_play_the_attack_clip_and_poison_leaves_bystanders_alone() 
     rustpg_engine::map::io::save(&m, &root.join("maps/strikes.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save_at = |x: f32, y: f32, weapon: &str| {
-        let eq = if weapon.is_empty() { String::new() } else { format!("equipment: (weapon: Some((item: \"{weapon}\", count: 1))), ") };
-        format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"strikes\", player_pos: ({:.1}, {:.1}), player_facing: Right, {eq}day: 1, hour: 12.0)", x * 32.0 + 16.0, y * 32.0 + 16.0)
+        let eq = if weapon.is_empty() { String::new() } else { format!("hero: (equipment: (weapon: Some((item: \"{weapon}\", count: 1)))), ") };
+        format!("(version: 4, place: (map: \"strikes\", pos: ({:.1}, {:.1}), facing: Right), {eq}clock: (day: 1, hour: 12.0))", x * 32.0 + 16.0, y * 32.0 + 16.0)
     };
     let save = |x: f32| save_at((x - 16.0) / 32.0, 6.0, "");
     std::fs::write(root.join("saves/start.ron"), save(43.0 * 32.0 + 16.0)).unwrap();
@@ -287,7 +287,7 @@ fn attacks_in_a_fight_play_the_attack_clip_and_poison_leaves_bystanders_alone() 
     assert!(until(&mut game, 600, |g| field(g, "combat").contains("Target")), "the target fights: {}", game.status());
     assert!(until(&mut game, 2000, |g| g.heros_turn()), "the hero's turn: {}", game.status());
     let said = game.turn_command("attack Target throw");
-    let weapon = game.world.equipment.item(rustpg_engine::defs::EquipSlot::Weapon).map(str::to_string);
+    let weapon = game.world.hero.equipment.item(rustpg_engine::defs::EquipSlot::Weapon).map(str::to_string);
     assert_eq!(weapon, None, "the dagger left the inventory at the roll ({said}): {}", game.status());
     let held = |g: &Game| g.status().contains("player:dagger@");
     assert!(held(&game), "but it is seen in the hand ({said}): {}", game.status());

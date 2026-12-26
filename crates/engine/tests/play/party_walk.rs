@@ -54,7 +54,7 @@ fn room(tmp: &Scratch) -> Game {
     rustpg_engine::map::io::save(&next, &root.join("maps/walkroom2.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"walkroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"walkroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -125,7 +125,7 @@ fn press(game: &mut Game, key: KeyCode) {
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(-1)
+    game.world.story.vars.get(name).copied().unwrap_or(-1)
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn one_member_walks_alone() {
     let tmp = Scratch::new("party_walk");
     let mut game = room(&tmp);
     game.console_command(r#"join_party("kit"); join_party("pip")"#);
-    assert!(until(&mut game, 30, |g| g.world.companions.len() == 2), "both join: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.members.len() == 2), "both join: {}", game.status());
     frames(&mut game, 4);
     assert_eq!(field(&game, "walking"), "party", "the whole party walks at first");
 
@@ -167,12 +167,12 @@ fn one_member_walks_alone() {
 
     // A right click on the chest: Kit walks to it and takes the apples into its own bag.
     click_tile(&mut game, 12, 3, MouseButton::Right);
-    assert!(until(&mut game, 300, |g| g.world.containers.get("walkroom").is_some_and(|m| !m.is_empty())), "Kit opens the chest: {}", game.status());
+    assert!(until(&mut game, 300, |g| g.world.maps.containers.get("walkroom").is_some_and(|m| !m.is_empty())), "Kit opens the chest: {}", game.status());
     frames(&mut game, 4);
     game.console_command(r#"set_var("kit_apples", item_count("apple", "kit"))"#);
     frames(&mut game, 2);
     assert_eq!(var(&game, "kit_apples"), 3, "the apples are in Kit's bag: {}", game.status());
-    assert!(!game.world.inventory.slots.iter().flatten().any(|s| s.item == "apple"), "none in the hero's");
+    assert!(!game.world.hero.inventory.slots.iter().flatten().any(|s| s.item == "apple"), "none in the hero's");
     assert_eq!((hero_tile(&game), member_tile(&game, "pip")), (hero.clone(), Some(pip)), "the others stay");
 
     // Kit walks into the trap: it springs on Kit.
@@ -306,7 +306,7 @@ fn a_seated_visitor_joins_and_walks_alone() {
     rustpg_engine::map::io::save(&m, &root.join("maps/visitroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (10.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"visitroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"visitroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;

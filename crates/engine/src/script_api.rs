@@ -1,9 +1,9 @@
 //! The script API as the editor and the tools see it: every function the engine registers
-//! (`script.rs`), its parameters with what each expects, and a one-line description. One table
+//! (the files of `script/`), its parameters with what each expects, and a one-line description. One table
 //! feeds the script editor's completion and signature hints, the agent server's API resource,
 //! the renames and the script check (which arguments are ids: [`api_ids`]), the translation
 //! templates (which arguments are texts) and the editor's flag / variable collectors. A test
-//! keeps it complete against `script.rs` and `Documentation/manual/08-scripting.md`.
+//! keeps it complete against `script/` and `Documentation/manual/08-scripting.md`.
 
 use std::sync::LazyLock;
 
@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.44";
+pub const API_VERSION: &str = "0.45";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,6 +154,28 @@ pub const REMOVED: &[(&str, &str, &str)] = &[
     ("set_frame", "0.42", "set_state(target, state)"),
 ];
 
+/// Rhai's own words that may stand before a bracket without being a function's name.
+pub const RHAI_WORDS: &[&str] = &[
+    "let", "const", "if", "else", "switch", "while", "loop", "do", "until", "for", "in", "break", "continue", "return", "throw", "try", "catch", "fn", "private", "import", "export",
+    "as", "global", "this", "true", "false",
+];
+
+/// The functions Rhai brings itself (its standard packages and what its parser knows), for the
+/// script check (a test asks Rhai for them).
+pub const RHAI_FUNCTIONS: &[&str] = &[
+    "E", "Fn", "PI", "abs", "acos", "acosh", "all", "append", "as_string", "asin", "asinh", "atan", "atanh", "bits", "blob", "bytes", "call",
+    "ceiling", "chars", "chop", "clear", "contains", "cos", "cosh", "crop", "curry", "debug", "dedup", "drain", "elapsed", "end", "ends_with", "eval",
+    "exit", "exp", "extract", "fill_with", "filter", "find", "find_map", "floor", "for_each", "fraction", "get", "get_bit", "get_bits", "hypot",
+    "index_of", "insert", "int", "is_anonymous", "is_def_fn", "is_def_var", "is_empty", "is_even", "is_exclusive", "is_finite", "is_inclusive",
+    "is_infinite", "is_nan", "is_odd", "is_shared", "is_zero", "keys", "len", "ln", "log", "make_lower", "make_upper", "map", "max", "min", "mixin",
+    "name", "order", "order_by", "order_desc", "pad", "parse_be_float", "parse_be_int", "parse_float", "parse_int", "parse_json", "parse_le_float",
+    "parse_le_int", "pop", "print", "push", "range", "reduce", "reduce_rev", "remove", "replace", "retain", "reverse", "round", "set", "set_bit",
+    "set_bits", "set_tag", "shift", "sign", "sin", "sinh", "sleep", "some", "sort", "sort_by", "sort_desc", "splice", "split", "split_rev", "sqrt",
+    "start", "starts_with", "sub_string", "tag", "take", "tan", "tanh", "timestamp", "to_array", "to_binary", "to_blob", "to_chars", "to_debug",
+    "to_degrees", "to_float", "to_hex", "to_int", "to_json", "to_lower", "to_octal", "to_radians", "to_string", "to_upper", "trim", "truncate",
+    "type_of", "values", "write_ascii", "write_be", "write_le", "write_utf8", "zip",
+];
+
 /// The deprecated functions a script calls: (line, 1-based; function; what to use instead).
 /// Comments and strings are skipped.
 pub fn deprecated_calls(src: &str) -> Vec<(usize, &'static str, &'static str)> {
@@ -268,7 +290,8 @@ pub const API: &[ApiFn] = api! {
     "day"() -> Num "The in-game day (0 on the first day; sleeping and midnight move it on), e.g. for things that happen once a day";
     "is_night"() -> Bool "Whether it is night (dark outdoors)";
     "is_sneaking"() -> Bool "Whether the player is sneaking (the sneak key: Left Ctrl or V)";
-    "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22) (queued)";
+    "set_hour"(hour: Num) "Sets the time of day, e.g. set_hour(22); no time goes by: nothing runs down (pass_time() lets it pass) (queued)";
+    [since "0.45"] "pass_time"(hours: Num) "Lets hours of the world's time go by at once (0.5 = half an hour), past midnight too: the clock moves on, crops grow, and conditions, spells, shapes and everything else that lasts run down, as on a journey; nobody rests (queued)";
     [since "0.28"] "roll"(dice: Text) => Num "Rolls dice such as \"2d6+3\", \"1d20+DEX\" or \"8d6\" (STR to CHA = the hero's ability modifier, PROF = the proficiency bonus) and returns the total; the roll goes into the roll log (immediately)";
     [since "0.32"] "trap_state"(target: Text) -> Text "The state of the trap of the zone or prop of that name on this map: \"armed\", \"found\", \"disarmed\", \"sprung\" (\"\" = no such trap)";
     [since "0.32"] "disarm_trap"(target: Text) "Disarms the trap of the zone or prop of that name on this map (a lever, a hidden switch) (queued)";
@@ -278,9 +301,9 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "curse"(target: Target, name: Text) "Curses \"player\", \"self\" or a character with a curse of that name (SRD 5.2.1, Curses) until magic ends it: Remove Curse, Greater Restoration, remove_curse(); what it does is up to the game's events (queued)";
     [since "0.42"] "curse"(target: Target, name: Text, seconds: Num) "Like curse(), for seconds (0 = until magic ends it) (queued)";
     [since "0.42"] "remove_curse"(target: Target) "Ends every curse on \"player\", \"self\" or a character, as Remove Curse does; the hero's attunement to cursed magic items ends with it (queued)";
-    [since "0.42"] "has_curse"(name: Text) -> Bool "Whether the hero has the curse of that name (a cursed item's curse is named by the item's id; \"\" = any curse) (immediately)";
+    [since "0.42"] "has_curse"(name: Text) -> Bool "Whether the hero has the curse of that name (a cursed item's curse is named by the item's id; \"\" = any curse) (immediately); in an event a party member set off: that member (speaker(), 0.45)";
     [since "0.35"] "change_shape"(who: Target, form: Character) "A character (its name or \"self\") takes the shape of a character definition (a lycanthrope's animal) and keeps its hit points; change_shape(who, \"\") or own_shape(who) changes it back (queued)";
-    [since "0.35"] "change_shape"(who: Target, form: Character, keep_hp: Bool) "Like change_shape(); keep_hp false gives the shape its own hit points and the old ones back with its own shape, as Polymorph (queued)";
+    [since "0.35"] "change_shape"(who: Target, form: Character, keep_hp: Bool) "Like change_shape(); keep_hp false gives the shape hit points of its own (its definition's, full) and brings the old ones back with its own shape; at 0 in the shape it is itself again, the rest of the damage taken from the old ones (queued)";
     [since "0.35"] "own_shape"(who: Target) "A character (its name or \"self\") in another shape is itself again (queued)";
     [since "0.32"] "poison"(target: Target, item: Item) "Exposes the hero (\"player\") or a character to the poison of an item (the SRD's poisons): its Constitution save, damage and conditions (a drugged ale, a gas trap) (queued)";
     [since "0.32"] "prop_hp"(target: Target) -> Num "A prop's hit points as an object (its name or \"self\"; -1 without object statistics)";
@@ -293,8 +316,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.32"] "contest"(what: Skill, name: Text, against: Skill) => Bool "Like contest(), the character rolling another check: contest(\"stealth\", \"Guard\", \"perception\") (immediately)";
     [since "0.28"] "check"(what: Skill, dc: Num) => Bool "An ability check of the hero (outside fights of the party member who leads: leader()) against a DC: a skill (\"persuasion\"), an ability (\"str\") or ability:tool (\"dex:thieves-tools\"); true on a success. Rolled at once, shown on screen and in the roll log; Check passed conditions see it (immediately); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "check"(what: Skill, dc: Num, mode: Text) => Bool "Like check(); mode \"advantage\" or \"disadvantage\" rolls two d20s and keeps the higher or lower (immediately)";
-    [since "0.28"] "save"(ability: Text, dc: Num) => Bool "A saving throw of the hero (\"dex\", \"wis\", ...) against a DC; true on a success (immediately)";
-    [since "0.28"] "save"(ability: Text, dc: Num, mode: Text) => Bool "Like save(); mode \"advantage\" or \"disadvantage\" (immediately)";
+    [since "0.28"] "save"(ability: Text, dc: Num) => Bool "A saving throw of the hero (\"dex\", \"wis\", ...) against a DC; true on a success (immediately); in an event a party member set off: that member's (speaker(), 0.45)";
+    [since "0.28"] "save"(ability: Text, dc: Num, mode: Text) => Bool "Like save(); mode \"advantage\" or \"disadvantage\" (immediately); in an event a party member set off: that member's (speaker(), 0.45)";
     [since "0.28"] "modifier"(what: Skill) -> Num "The hero's bonus: an ability's modifier (\"str\"), a skill's or ability:tool's check bonus with proficiency (outside fights the leader's), or a saving throw's (\"save:dex\"); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "ability"(ability: Text) -> Num "The hero's ability score: \"str\", \"dex\", \"con\", \"int\", \"wis\" or \"cha\" (1 to 30); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "set_ability"(ability: Text, score: Num) "Sets one of the hero's ability scores (1 to 30) (immediately)";
@@ -302,7 +325,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "is_proficient"(what: Skill) -> Bool "Whether the hero is proficient in a skill (\"stealth\"), a tool (\"thieves-tools\") or a saving throw (\"save:dex\"); skills and tools outside fights: the leader; in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "set_proficient"(what: Skill, on: Bool) "Makes the hero proficient in a skill, tool or saving throw, or takes it away (immediately)";
     [since "0.28"] "armor_class"() -> Num "The hero's armor class by the SRD: the body armor's (10 + the DEX modifier without), a shield's bonus, unarmored defense, magic";
-    [since "0.28"] "hit_dice"() -> Num "The hit dice the hero has left (one per level; spent and regained by resting)";
+    [since "0.28"] "hit_dice"() -> Num "The hit dice the hero has left (one per level; spent and regained by resting); in an event a party member set off: that member's (speaker(), 0.45)";
     [since "0.28"] "npc_stat"(target: Target, field: Text) -> Num "A value of a character's SRD stat block: \"str\" to \"cha\", \"ac\", \"hp\", \"speed\" (feet), \"darkvision\" (feet) or \"xp\"; target \"self\" (also SELF) or a name on this map; -1 without a stat block";
     "knows_spell"(spell: Spell) -> Bool "Whether the hero knows the spell (a cantrip or a known spell, the spellbook's) or has it prepared; in an event a party member set off: that member's (speaker(), 0.44)";
     "learn_spell"(spell: Spell) "Teaches the hero a spell: only when their class's spell list has it (the SRD's rule; a wizard adds it to the spellbook) (queued)";
@@ -325,7 +348,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.30"] "restore_slots"() "Gives the hero all their spell slots back (a potion, a shrine)";
     [since "0.30"] "prepare_spell"(spell: Spell) => Bool "Prepares a spell for the hero (a preparing caster: cleric, druid, paladin, wizard), as far as their count allows; false when it can't";
     [since "0.30"] "is_prepared"(spell: Spell) -> Bool "Whether the hero has a spell prepared";
-    [since "0.30"] "concentrating"() -> Text "The id of the spell the hero concentrates on, \"\" when none";
+    [since "0.30"] "concentrating"() -> Text "The id of the spell the hero concentrates on, \"\" when none; in an event a party member set off: that member's (speaker(), 0.45)";
     [since "0.30"] "cast_spell"(spell: Spell) "The hero casts a spell outside a fight on themselves, with a slot; in an event a party member set off, that member casts it on itself (queued)";
     [since "0.30"] "cast_spell"(spell: Spell, target: Target, free: Bool) "The hero (in an event a party member set off: that member) casts a spell on a target (\"\" = the caster, \"player\" = the hero, or a character on this map), free = without a slot (queued)";
     "xp"() -> Num "All the experience points the player has gained (experience and levels)";
@@ -338,11 +361,11 @@ pub const API: &[ApiFn] = api! {
     [since "0.28"] "has_condition"(condition: Effect) -> Bool "Whether the hero has a condition (\"any\" = any); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.28"] "has_condition"(target: Target, condition: Effect) -> Bool "Whether \"player\", \"self\" (also SELF) or a character on this map has a condition";
     [since "0.28"] "srd_attribution"() -> Text "The SRD 5.2.1's attribution (CC BY 4.0) when the project uses SRD content (its checkbox on the Rules page), else \"\": for credits a script shows";
-    [since "0.28"] "exhaustion"() -> Num "The hero's level of exhaustion (0-6)";
-    [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death); each level takes 2 off every d20 test and 5 ft off the speed (SRD 5.2.1) (immediately)";
-    [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately)";
-    [since "0.42"] "has_heroic_inspiration"() -> Bool "Whether the hero holds Heroic Inspiration";
-    [since "0.42"] "take_heroic_inspiration"() -> Bool "Takes the hero's Heroic Inspiration away unspent; whether there was one (immediately)";
+    [since "0.28"] "exhaustion"() -> Num "The hero's level of exhaustion (0-6); in an event a party member set off: that member's (speaker(), 0.45)";
+    [since "0.28"] "set_exhaustion"(level: Num) "Sets the hero's exhaustion (0 = none, 6 = death); each level takes 2 off every d20 test and 5 ft off the speed (SRD 5.2.1) (immediately); in an event a party member set off: that member's (speaker(), 0.45)";
+    [since "0.42"] "give_heroic_inspiration"() -> Bool "Gives the hero Heroic Inspiration (SRD 5.2.1: one at a time); false when it is held already (immediately); in an event a party member set off: that member (speaker(), 0.45)";
+    [since "0.42"] "has_heroic_inspiration"() -> Bool "Whether the hero holds Heroic Inspiration; in an event a party member set off: that member (speaker(), 0.45)";
+    [since "0.42"] "take_heroic_inspiration"() -> Bool "Takes the hero's Heroic Inspiration away unspent; whether there was one (immediately); in an event a party member set off: that member's (speaker(), 0.45)";
     [since "0.28"] "short_rest"() "Opens the rest window: the hero and the party members spend hit dice (each its die + CON), an hour passes (queued)";
     [since "0.28"] "long_rest"() "A long rest of 8 hours for the whole party: full HP, all the hit dice back, one level of exhaustion less (SRD 5.2.1), conditions with a shorter duration over (queued)";
     [since "0.28"] "long_rest"(hours: Num) "Like long_rest(), for some hours (queued)";
@@ -355,7 +378,8 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "class_level"(class: Class) -> Num "The hero's level in one of their classes, e.g. class_level(\"wizard\") (0: not one of theirs; multiclassing); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.42"] "classes"() -> List "The hero's classes as their ids, the first one first (several after multiclassing; empty without a class); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.30"] "resource"(resource: Text) -> Num "Uses left of one of the hero's class resources, e.g. resource(\"rage\"), resource(\"ki\"), resource(\"lay-on-hands\") (its hit points); 0 without it. A short or long rest gives them back";
-    [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature at their level, e.g. has_feature(\"second-wind\"); chosen options count (a subclass's); a feat taken there is has_feat()";
+    [since "0.30"] "has_feature"(feature: Text) -> Bool "Whether the hero has a class feature or racial trait at their level, e.g. has_feature(\"second-wind\"); chosen options count (a subclass's); a feat taken there is has_feat(); in an event a party member set off: that member's (speaker(), 0.45)";
+    [since "0.45"] "has_feature"(feature: Text, target: Target) -> Bool "Whether one of the party has a class feature or racial trait: \"player\" = the hero, a party member's name, \"self\" on a member's own events (false: no such member), e.g. has_feature(\"thieves-cant\", \"Wren\")";
     [since "0.42"] "give_feat"(feat: Feat) "The hero takes a feat (SRD 5.2.1), whatever its prerequisite asks; one it has already only when the feat is repeatable. What it asks to choose takes the first options (queued)";
     [since "0.42"] "has_feat"(feat: Feat) -> Bool "Whether the hero has taken a feat, at a level-up, in the creator or given, e.g. has_feat(\"alert\"); in an event a party member set off: that member's (speaker(), 0.44)";
     [since "0.42"] "feats"() -> List "The feats the hero has taken, as their ids (a repeatable one as often as taken); in an event a party member set off: that member's (speaker(), 0.44)";
@@ -372,7 +396,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.42"] "god_alignment"(god: God) -> Text "A god's alignment as words (\"lawful good\"; \"\" for an unknown god or one without): a temple compares it with alignment()";
     [since "0.30"] "level_up_pending"() -> Bool "Whether level-up choices (the hero's or a party member's) wait for the level-up window";
     [since "0.30"] "set_class"(target: Target, class: Class) "Gives the hero (\"player\") or a party member a class: its saving throws and proficiencies; the level's choices open the level-up window (queued)";
-    [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class); a party member also gets this level (queued)";
+    [since "0.30"] "set_class"(target: Target, class: Class, level: Num) "Like set_class(target, class), at this level, with its experience and hit points (the hero too since 0.45) (queued)";
     "defeated_count"(character: Character) -> Num "How many characters of this definition the player has defeated (the bestiary's count), e.g. defeated_count(\"slime\")";
     "shake"(seconds: Num) "Shakes the screen like a hit for a while: earthquakes, explosions (queued)";
     "shake"(seconds: Num, strength: Num) "Shakes the screen; strength 1 = like a hit, 2 = twice as hard (queued)";
@@ -391,7 +415,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.38"] "loot_left"(corpse: Num) -> Num "How many items a corpse on this map still holds (0 = emptied), by its uid from corpses() or SELF in its *Looted* trigger; -1 when there is no such corpse (gone, or not on this map)";
     "give_xp"(amount: Num) "Gives experience; enough of it raises the level (negative takes it away, the level never drops) (queued)";
     [since "0.42"] "give_xp"(amount: Num, target: Target) "Gives experience to a party member: the amount first, then who, give_xp(50, \"dagny\") (\"self\" on the member's own triggers, \"player\" = the hero); it levels up from it as the hero does, its choices wait in the level-up window. Not shared with the hero; someone who is no party member gets nothing (queued)";
-    "damage_around"(damage: Num, radius: Num) "Damages every character within radius tiles of the player (queued)";
+    "damage_around"(damage: Num, radius: Num) "Damages every hostile character within radius tiles of the player; the player, the party and peaceful characters are never hurt (queued)";
     [since "0.28"] "damage_around"(damage: Num, radius: Num, damage_type: Text) "Like damage_around(), of a damage type (\"fire\", \"cold\"…; resistances halve it) (queued)";
     "player_light"(radius: Num, seconds: Num) "Lights the player's surroundings for a while (queued)";
     "player_light"(radius: Num, seconds: Num, options: Opts) "Like player_light(); options #{ color: [r, g, b], flicker: true } (queued)";
@@ -416,7 +440,7 @@ pub const API: &[ApiFn] = api! {
     "input_number"(text: Line, var: Var, min: Num, max: Num) "Asks the player for a whole number between min and max (a window with the text) and puts it into a variable; the event waits (queued)";
     "input_text"(text: Line, var: Text, max_length: Num) "Asks the player for a text (a name, a password; prefilled with the text variable's value) and puts it into a text variable; the event waits (queued)";
     "call_common"(id: Common) "Runs a common event's actions (Story \u{203A} Common events in the Project browser), as an action of this event would (queued)";
-    "timer_start"(name: Text, seconds: Num) "Starts (or restarts) a hidden timer; when it runs out nothing runs (check it with timer_left()). Timers pause while a menu or a dialog is open, and are saved (immediately)";
+    "timer_start"(name: Text, seconds: Num) "Starts (or restarts) a hidden timer; when it runs out nothing runs (check it with timer_left()). Timers pause while any window, menu or dialog is open, and are saved (immediately)";
     "timer_start"(name: Text, seconds: Num, options: Opts) "Like timer_start(); options #{ shown: true (at the top of the screen), run: \"function\" (runs when it runs out), event: \"name\" (fires that custom event) } (immediately)";
     "timer_left"(name: Text) -> Num "Seconds left on a timer (0 when it isn't running)";
     "timer_stop"(name: Text) "Stops a timer: nothing runs (immediately)";
@@ -463,7 +487,7 @@ pub const API: &[ApiFn] = api! {
     "fly"(texture: Texture, x: Num, y: Num, function: Func, options: Opts) "Like fly(); options #{ speed: tiles/s, frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b] } (queued)";
     "effect"(texture: Texture, x: Num, y: Num) "Plays a sprite sheet's frames once, centered on tile x, y (explosions) (queued)";
     "effect"(texture: Texture, x: Num, y: Num, options: Opts) "Like effect(); options #{ frames: [first, last] or tag: \"animation\", fps, scale, light: radius, color: [r, g, b], shake: seconds } (queued)";
-    "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every character within radius tiles of tile x, y (queued)";
+    "damage_area"(x: Num, y: Num, radius: Num, damage: Num) "Damages every hostile character within radius tiles of tile x, y; the player, the party and peaceful characters are never hurt (queued)";
     [since "0.28"] "damage_area"(x: Num, y: Num, radius: Num, damage: Num, damage_type: Text) "Like damage_area(), of a damage type (\"fire\"…; resistances halve it) (queued)";
     "text"(text: Line) -> Text "Fills in {player}, {speaker}, {sir|madam}, {speaker:sir|madam} and {variable} placeholders";
     "random"(n: Num) => Num "Random integer from 0 to n-1";
@@ -505,8 +529,8 @@ pub const API: &[ApiFn] = api! {
     "emit"(event: Event) "Fires a custom event (queued)";
     "then_call"(function: Func) "Calls another script function after the queued actions";
     "cutscene"(function: Func) "Plays a script function as a cut-scene: HUD hidden, black bars, everyone else waits until its actions are done (queued)";
-    "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y (queued, blocks until it arrives)";
-    "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it; then both face each other (queued, blocks)";
+    "walk_to"(target: Target, x: Num, y: Num) "Walks a character (or the player) onto tile x, y in a straight line, through walls and whatever else stands in the way: go round with one walk_to() for each corner (queued, blocks until it arrives)";
+    "approach"(target: Target, other: Target) "Walks a character up to another one, a tile before it, in a straight line, through walls and whatever else stands in the way; then both face each other (queued, blocks)";
     "place"(target: Target, x: Num, y: Num) "Puts a character (by its name, else the first of that character definition; or the player) on tile x, y at once (queued)";
     "dim"(amount: Num, seconds: Num) "Darkens the scene to amount (0 = normal, 1 = deep night) over seconds, so lights show by day; a cut-scene's end brightens it again (queued)";
     "disable_spawners"(map: Map) "Switches off every enemy spawner of a map (\"\" = this one); their characters here vanish. Saved (queued)";
@@ -526,11 +550,11 @@ pub const API: &[ApiFn] = api! {
     [since "0.36"] "self_text"() -> Text "What the placed prop or character whose trigger runs the script says where it stands: its Text in the map's Inspector (a sign's words; \"\" if it has none). A definition's event reads it, so one sign definition says something else at every place: if self_text() != \"\" { say(self_text()); }";
     "is_consumable"(item: Item) -> Bool "Whether an item is used up when used (the game already took one when a 'Use item' trigger reacted to it)";
     [since "0.31"] "attuned"(item: Item) -> Bool "Whether the hero is attuned to the magic item; in an event a party member set off: that member's (speaker(), 0.44)";
-    [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (a story's attunement: no hour passes, anyone may); false when they don't have it, already are, or have three; a cursed item curses them";
-    [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned or its curse binds them";
-    [since "0.31"] "item_charges"(item: Item) -> Num "The charges left on the hero's first stack of a magic item (worn first, then the bag); -1 when they don't have it or it has no charges";
+    [since "0.31"] "attune"(item: Item) => Bool "Attunes the hero to a magic item they carry at once (no hour passes; else by the rules of the window); false when they don't have it, it needs no attunement or isn't for their classes or race, they are attuned to it already, or to three; a cursed item curses them; in an event a party member set off: that member (speaker(), 0.45)";
+    [since "0.31"] "end_attunement"(item: Item) => Bool "Ends the hero's attunement to a magic item; false when they weren't attuned or its curse binds them; in an event a party member set off: that member's (speaker(), 0.45)";
+    [since "0.31"] "item_charges"(item: Item) -> Num "The charges left on the hero's first stack of a magic item (worn first, then the bag); -1 when they don't have it or it has no charges; in an event a party member set off: that member's (speaker(), 0.45)";
     [since "0.32"] "knocked_out"(name: Text) -> Bool "Whether a fight knocked out a character of this name (or definition id) instead of killing it: the player chose Knock out at its finishing blow";
-    [since "0.31"] "set_item_charges"(item: Item, charges: Num) => Bool "Sets the charges left on the hero's first stack of a magic item (at most its charges); false when they don't have it or it has no charges";
+    [since "0.31"] "set_item_charges"(item: Item, charges: Num) => Bool "Sets the charges left on the hero's first stack of a magic item (at most its charges); false when they don't have it or it has no charges; in an event a party member set off: that member's (speaker(), 0.45)";
     "rush_to"(target: Target, to: Target) "A fighting character (Chase behaviour) runs to where another character (or \"player\") is, following it for 15 s, and fights whoever it sees on the way: a chief calling his men (queued)";
     "bark"(target: Target, text: Line) "A short line in a speech bubble over a character's head (\"player\" too) that doesn't stop play; it stays by its length (queued)";
     "bark"(target: Target, text: Line, seconds: Num) "Like bark(), for `seconds` (queued)";
@@ -555,6 +579,7 @@ pub const API: &[ApiFn] = api! {
     "is_sitting"() -> Bool "Whether the player sits on a chair or bench";
     "is_sleeping"() -> Bool "Whether the player lies in a bed or the night is passing";
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";
+    [since "0.45"] "pick_pocket"(target: Target) "The one who acts tries a character's pocket: a DEX (Sleight of Hand) check against its passive Perception; unnoticed they get all its coins, else one of the first thing it carries. Its Pocket picked or Pocket: caught triggers say how it went (queued)";
     "unlock_achievement"(id: Achievement) "Unlocks an achievement for the player (queued; kept across save games)";
     "achievement_unlocked"(id: Achievement) -> Bool "Whether the player has unlocked an achievement";
     "open_crafting"(station: Station) "Opens the crafting window with the station's recipes (queued)";
@@ -689,10 +714,29 @@ mod tests {
 
     use super::*;
 
+    /// [`RHAI_FUNCTIONS`] is what a Rhai engine without the script API has (and the functions its
+    /// parser handles itself, which it doesn't list).
+    #[test]
+    fn rhais_own_functions_are_known() {
+        let mut names: std::collections::BTreeSet<String> = rhai::Engine::new()
+            .gen_fn_signatures(true)
+            .iter()
+            .filter_map(|s| s.split('(').next())
+            .map(|n| n.trim().rsplit("::").next().unwrap().to_string())
+            .filter(|n| n.chars().next().is_some_and(|c| c.is_ascii_alphabetic()) && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .collect();
+        names.extend(["Fn", "call", "curry", "is_shared", "eval", "is_def_fn", "is_def_var", "type_of", "print", "debug"].map(String::from));
+        // (Only with Rhai's feature `metadata`, which the tests alone have.)
+        names.remove("get_fn_metadata_list");
+        let mine: std::collections::BTreeSet<String> = RHAI_FUNCTIONS.iter().map(|n| n.to_string()).collect();
+        assert_eq!(mine, names, "{}", names.iter().map(|n| format!("\"{n}\", ")).collect::<String>());
+    }
+
     /// Every function the engine registers for scripts is in the completion table.
     #[test]
     fn api_table_is_complete() {
-        let src = include_str!("script.rs");
+        // (Every file of `script/`: the sections register their own.)
+        let src: String = std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/script")).unwrap().map(|f| std::fs::read_to_string(f.unwrap().path()).unwrap()).collect();
         let registered: std::collections::BTreeSet<&str> = src.split("register_fn(\"").skip(1).filter_map(|s| s.split('"').next()).collect();
         assert!(registered.len() > 60, "{registered:?}");
         let missing: Vec<&&str> = registered.iter().filter(|n| !API.iter().any(|f| f.name == **n)).collect();

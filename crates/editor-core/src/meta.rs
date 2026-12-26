@@ -201,7 +201,7 @@ impl Meta {
         let path = root.join(FILE);
         match std::fs::read_to_string(&path) {
             Ok(text) => ron::from_str(&text).unwrap_or_else(|e| {
-                eprintln!("[editor] {}: {e}", path.display());
+                rustpg_engine::say!(Editor, "{}: {e}", path.display());
                 Meta::default()
             }),
             Err(_) => Meta::default(),
@@ -431,8 +431,10 @@ impl Workspace {
         if self.meta == before {
             return false;
         }
+        let what = noted(before.of(kind, id), self.meta.of(kind, id));
         self.db_hist.record(Extra::Meta(Box::new(before)));
-        self.begin_unnamed("Tags, folders and notes");
+        let step = self.def_step_name(kind, id, Some(&what));
+        self.begin_unnamed(&step);
         self.save_meta();
         self.stale = true;
         true
@@ -521,6 +523,27 @@ impl Workspace {
             new.origin = m.origin;
         });
     }
+}
+
+/// What was noted about an asset, from what differs between `was` and `is`: the words of its
+/// step in the history (`tag "walk"`, `in the folder Village`).
+fn noted(was: Option<&AssetMeta>, is: Option<&AssetMeta>) -> String {
+    let none = AssetMeta::default();
+    let (was, is) = (was.unwrap_or(&none), is.unwrap_or(&none));
+    let mut what = Vec::new();
+    let lacks = |tags: &[String], t: &String| !tags.iter().any(|x| x.eq_ignore_ascii_case(t));
+    what.extend(is.tags.iter().filter(|t| lacks(&was.tags, t)).map(|t| format!("tag \"{t}\"")));
+    what.extend(was.tags.iter().filter(|t| lacks(&is.tags, t)).map(|t| format!("tag \"{t}\" removed")));
+    if was.folder != is.folder {
+        what.push(if is.folder.is_empty() { "out of its folder".into() } else { format!("in the folder {}", is.folder) });
+    }
+    if was.favorite != is.favorite {
+        what.push(if is.favorite { "a favourite" } else { "no favourite any more" }.into());
+    }
+    if was.notes != is.notes {
+        what.push("notes".into());
+    }
+    if what.is_empty() { "tags, folder and notes".into() } else { what.join(", ") }
 }
 
 #[cfg(test)]
@@ -618,7 +641,7 @@ mod tests {
         assert_eq!(ws.clear_view_marks("start", true), 1);
         assert!(Meta::load(&dir).of(RefKind::Map, "start").is_none(), "nothing left noted for the map");
         // The map's file knows nothing of it.
-        ws.save_all();
+        ws.save_all().unwrap();
         let bytes = std::fs::read(ws.project.map_path("start")).unwrap();
         assert!(!bytes.windows(6).any(|w| w == b"hidden") && !bytes.windows(6).any(|w| w == b"locked"));
         let _ = std::fs::remove_dir_all(&dir);

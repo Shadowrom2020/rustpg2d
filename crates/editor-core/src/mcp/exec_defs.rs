@@ -5,13 +5,13 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+use rustpg_content::library::{self, AssetRef};
 use rustpg_engine::achievements::AchievementDef;
 use rustpg_engine::crafting::RecipeDef;
 use rustpg_engine::defs::*;
 use rustpg_engine::defs::Def;
 use rustpg_engine::entity::EntityKind;
 use rustpg_engine::events::{Action, Cond, Trigger, TriggerOn, TriggerOwner};
-use rustpg_engine::library::{self, AssetRef};
 use rustpg_engine::quest::QuestDef;
 use rustpg_engine::refactor::RefKind;
 use rustpg_engine::skills::SpellDef;
@@ -19,6 +19,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::workspace::Workspace;
+use crate::{schema, unknownfields};
 
 use super::exec::{page, suggestions, text, Reply};
 use super::exec_maps::parse_ref_kind;
@@ -521,8 +522,8 @@ impl Workspace {
             }
             other => return Err(format!("unknown op \"{other}\": copy_row, clear_row, duplicate, nudge or replace_color")),
         };
-        std::fs::write(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
-        rustpg_engine::render::shared::forget(&path);
+        crate::files::write_file(&path, img.encode().map_err(|e| format!("{e:#}"))?).map_err(|e| e.to_string())?;
+        rustpg_engine::sys::file_changed(&path);
         self.reload_assets();
         text(format!("{msg} in {} ({}); the art was reloaded.", d.id, d.image))
     }
@@ -826,6 +827,7 @@ impl Workspace {
     pub(crate) fn mcp_upsert_def(&mut self, p: UpsertDefParams) -> Result<Reply, String> {
         self.mcp_writable()?;
         let kind = parse_def_kind(&p.kind)?;
+        let unknown = schema::of_kind(kind).map(|n| unknownfields::warnings(n, &p.def)).unwrap_or_default();
         let mut copy = self.project.db.clone();
         let db = &mut copy;
         let (id, replaced) = on_defs!(db, kind, upsert(p.def, p.merge.unwrap_or(false)))?;
@@ -838,7 +840,7 @@ impl Workspace {
         for w in warnings {
             msg += &format!("\nWarning: {w}");
         }
-        self.mcp_after_write(msg)
+        self.mcp_after_write(msg + unknown.as_str())
     }
 
     /// `edit_world_map`: the world map document's changes (`worldedit.rs`), in order, each a step.
@@ -848,6 +850,7 @@ impl Workspace {
         self.world_def(w)?;
         let mut said = Vec::new();
         for (k, c) in p.changes.into_iter().enumerate() {
+            let mut unknown = String::new();
             let need = |v: Option<String>, what: &str| v.filter(|s| !s.is_empty()).ok_or_else(|| format!("change {}: {} needs `{what}`", k + 1, c.what));
             let xy = || c.x.zip(c.y).ok_or_else(|| format!("change {}: {} needs `x` and `y`", k + 1, c.what));
             let point = || c.point.and_then(|n| n.checked_sub(1)).ok_or_else(|| format!("change {}: {} needs `point` (counted from 1)", k + 1, c.what));
@@ -873,15 +876,19 @@ impl Workspace {
                     };
                     let pointer = need(c.pointer.clone(), "pointer")?;
                     let value = c.value.clone().unwrap_or(Value::Null);
+                    if let Some(n) = schema::of_kind(RefKind::WorldMap) {
+                        let list = if c.place.is_some() { "places" } else { "routes" };
+                        unknown = unknownfields::warnings(n, &unknownfields::at_pointer(&format!("/{list}/0{pointer}"), value.clone()));
+                    }
                     crate::worldedit::set(self, &[w.to_string(), thing, pointer, value.to_string()])
                 }
                 other => Err(format!("change {}: no change \"{other}\" (place_add, place_move, place_remove, place_rename, route_add, route_remove, route_rename, point_add, point_move, point_remove, set)", k + 1)),
             };
             self.history_frame(None);
             match done {
-                Ok(s) => said.push(s),
+                Ok(s) => said.push(s + unknown.as_str()),
                 Err(e) => {
-                    said.push(format!("Stopped at change {}: {e}", k + 1));
+                    said.push(format!("Stopped at change {}: {e}{unknown}", k + 1));
                     break;
                 }
             }
@@ -964,7 +971,8 @@ impl Workspace {
         Ok(())
     }
 
-    /// Adds a fresh definition (the values a new one starts with).
+    /// Adds a fresh definition (the values a new one starts with): the project has a change to save, and the
+    /// step the history finds next is named after it unless what called this gave it a name (a command's).
     pub fn new_def(&mut self, kind: RefKind, id: &str) -> Result<(), String> {
         if !crate::rename::valid_name(id) {
             return Err("ids use letters, digits, '_' and '-'".into());
@@ -980,10 +988,21 @@ impl Workspace {
         on_defs_opt!(db, kind, upsert(value, false)).ok_or_else(|| format!("{} has no definitions", kind.name()))??;
         self.project.db.reindex();
         self.def_changed(kind, id, true);
+        self.defs_step(&format!("New {} \"{id}\"", kind.label().to_lowercase()));
         Ok(())
     }
 
-    /// Adds a copy of definition `id` as `new_id`.
+    /// The definitions were changed by a direct call: there is something to save, the pages look again, and the step the
+    /// history finds next is `label` unless what called gave it a name (a command's).
+    fn defs_step(&mut self, label: &str) {
+        self.begin_unnamed(label);
+        self.defs_dirty = true;
+        self.stale = true;
+        self.search_stale = true;
+        self.problems.stale = true;
+    }
+
+    /// Adds a copy of definition `id` as `new_id`: a change to save and one step, as [`Workspace::new_def`].
     pub fn duplicate_def(&mut self, kind: RefKind, id: &str, new_id: &str) -> Result<(), String> {
         if !crate::rename::valid_name(new_id) {
             return Err("ids use letters, digits, '_' and '-'".into());
@@ -998,10 +1017,12 @@ impl Workspace {
         self.project.db.reindex();
         self.def_changed(kind, new_id, true);
         self.meta_copied(kind, id, new_id);
+        self.defs_step(&format!("New {} \"{new_id}\" from \"{id}\"", kind.label().to_lowercase()));
         Ok(())
     }
 
-    /// Removes definition `id`. Refused while something uses it, unless `force`.
+    /// Removes definition `id`: a change to save and one step, as [`Workspace::new_def`]. Refused while something uses it,
+    /// unless `force`.
     pub fn delete_def(&mut self, kind: RefKind, id: &str, force: bool) -> Result<(), String> {
         if !self.project.db.has(kind, id) {
             return Err(format!("there is no {} \"{id}\"", kind.name()));
@@ -1010,10 +1031,13 @@ impl Workspace {
         if !users.is_empty() && !force {
             return Err(format!("{} \"{id}\" is used by {}: its Delete… button lists where and deletes it anyway (for scripts and agents: the word force)", kind.name(), users.join(", ")));
         }
+        // (The step says which one it was: its name is asked for while it is there.)
+        let step = self.def_step_name(kind, id, Some("deleted"));
         let db = &mut self.project.db;
         on_defs_opt!(db, kind, remove(id));
         self.project.db.reindex();
         self.gone.push((kind, id.to_string(), None));
+        self.defs_step(&step);
         Ok(())
     }
 
@@ -1199,11 +1223,12 @@ impl Workspace {
         text(format!("{} lines {from}-{to} of {}:\n{}", path.file_name().unwrap_or_default().to_string_lossy(), lines.len(), body.join("\n")))
     }
 
-    /// Checks `files` (all scripts when empty): unknown ids, compile errors, duplicate functions.
+    /// Checks one script file (`None`: all): unknown ids, calls of functions that are nowhere, compile errors, duplicate functions.
     fn check_scripts_text(&self, only: Option<&PathBuf>) -> String {
         let mut out = Vec::new();
         let files = self.mcp_script_files();
         let mut seen: BTreeMap<String, String> = BTreeMap::new();
+        let known = self.known_functions();
         for f in &files {
             let Ok(src) = std::fs::read_to_string(f) else { continue };
             let name = f.file_name().unwrap_or_default().to_string_lossy().to_string();
@@ -1217,7 +1242,7 @@ impl Workspace {
             if only.is_some_and(|o| o != f) {
                 continue;
             }
-            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns) {
+            for issue in rustpg_engine::script_refs::check_script(&src, &self.project.db, &self.refs.maps, &self.refs.spawns).into_iter().chain(rustpg_engine::script_refs::unknown_calls(&src, &known)) {
                 out.push(format!("{name}:{}: {}{}", issue.line, if issue.warning { "warning: " } else { "" }, issue.message));
             }
         }
@@ -1242,7 +1267,7 @@ impl Workspace {
         }
         std::fs::create_dir_all(self.project.scripts_dir()).map_err(|e| e.to_string())?;
         let existed = path.exists();
-        std::fs::write(&path, &p.text).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        crate::files::write_file(&path, &p.text).map_err(|e| format!("writing {}: {e}", path.display()))?;
         if open {
             self.db.script_text = p.text.clone();
             self.db.script_saved = p.text.clone();
@@ -1339,7 +1364,7 @@ impl Workspace {
         }
         // The template over the current project (saved first): texts written since the file was
         // made become keys, existing translations are kept.
-        self.save_all();
+        self.save_all()?;
         let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
         let (mut file, _) = rustpg_engine::lang::template(&self.project, &code, existing);
         let mut unknown = Vec::new();
@@ -1503,7 +1528,7 @@ impl Workspace {
             return Err("give at least one asset".into());
         }
         // Unsaved definitions would be sent as they are in memory, files from disk: save first.
-        self.save_all();
+        self.save_all()?;
         let msg = self.project_to_library(&assets, p.replace.unwrap_or(false), p.drop_script_triggers.unwrap_or(false), p.replace_dependencies.unwrap_or(false)).map_err(|e| format!("{e:#}"))?;
         text(msg)
     }
@@ -1565,8 +1590,8 @@ impl Workspace {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
         }
-        std::fs::write(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
-        rustpg_engine::render::shared::forget(&path);
+        crate::files::write_file(&path, &bytes).map_err(|e| format!("writing {}: {e}", path.display()))?;
+        rustpg_engine::sys::file_changed(&path);
         let db = &self.project.db;
         let users: Vec<String> = db
             .materials

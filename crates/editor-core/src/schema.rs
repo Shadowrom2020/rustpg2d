@@ -24,6 +24,7 @@ struct Store {
     zone: Value,
     trigger: Value,
     map_settings: Value,
+    map_file: Value,
 }
 
 /// A schema as the forms read it: a plain value that may be left out (`"type": ["string",
@@ -143,6 +144,7 @@ fn store() -> &'static Store {
             zone: read(schema::zone().to_value()),
             trigger: read(schema::trigger().to_value()),
             map_settings: read(schema::map_settings().to_value()),
+            map_file: read(schema::map_file().to_value()),
         }
     })
 }
@@ -174,6 +176,11 @@ pub fn zone() -> Node<'static> {
 /// A map's settings.
 pub fn map_settings() -> Node<'static> {
     root(&store().map_settings)
+}
+
+/// The objects and settings of a map as its file holds them.
+pub fn map_file() -> Node<'static> {
+    root(&store().map_file)
 }
 
 /// A trigger.
@@ -231,6 +238,8 @@ const VARIANT_LABELS: &[(&str, &str)] = &[
     ("StepGoal.Conditions", "These conditions hold"),
     ("StepGoal.Talk", "The player talks to…"),
     ("StepGoal.Reach", "The player reaches the marker target"),
+    ("TargetState.GrappledByIt", "Grappled by it"),
+    ("TargetState.CharmedByIt", "Charmed by it"),
 ];
 
 impl Variant<'_> {
@@ -587,6 +596,111 @@ const LABELS: &[(&str, &str)] = &[
     ("*.darkvision_ft", "Darkvision (feet)"),
     ("*.offset_y", "Line offset"),
     ("PoisonDef.always", "Full damage whatever the save"),
+    ("PoisonDef.shaken", "An action wakes a sleeper"),
+    ("Aftermath.shaken", "Another's action ends it"),
+    ("Aftermath.hurt_ends", "Damage ends it"),
+    ("Aftermath.also", "Also gives"),
+    ("Aftermath.ongoing", "Damage each turn"),
+    ("Aftermath.on_own_turn", "Damage on its own turns"),
+    ("Aftermath.repeat", "Save again each turn"),
+    ("Aftermath.repeat_hurt", "Save again when hurt"),
+    ("Aftermath.then", "Second failure gives"),
+    ("Aftermath.then_repeats", "Saves go on after it"),
+    ("Aftermath.worse", "Failed by 5 also gives"),
+    ("Aftermath.worse_rounds", "Failed by 5: rounds"),
+    ("Aftermath.rest_dc", "Save after a long rest (DC)"),
+    ("Aftermath.rest_max_hp", "Failed then: off its maximum HP"),
+    ("Aftermath.shares_damage", "Shares its damage"),
+    ("Aftermath.buffs", "More banes"),
+    ("StatAction.no_save", "Without a saving throw"),
+    ("StatAction.pull_ft", "Pulls the target closer"),
+    ("StatAction.at_will", "As often as it likes"),
+    ("StatAction.dashes", "Dash and Disengage for itself"),
+    ("StatAction.more_attacks", "Attacks more this turn"),
+    ("StatAction.foes_only", "Only its enemies"),
+    ("StatAction.only_types", "Only creature types"),
+    ("StatAction.not_types", "Not on creature types"),
+    ("StatAction.push_ft", "Pushes the target away"),
+    ("StatAction.effect_size", "Condition and push up to size"),
+    ("StatAction.immune_saved", "Immune after a save"),
+    ("StatAction.fling_ft", "Throws whom it holds"),
+    ("SpellPart.AreaGrows.per_slot", "Feet more per slot level"),
+    ("SpellPart.SaveOf.types", "Creature types"),
+    ("SpellPart.SaveOf.from_size", "Or of this size and larger"),
+    ("SpellPart.SaveOf.how", "They make the save"),
+    ("SpellPart.Repeat.no_save", "Damage only, no save"),
+    ("SpellPart.Repeat.by_level", "Its own damage dice"),
+    ("Lasting.opaque", "Nobody sees through it"),
+    ("Lasting.damage_limit", "Gone after damage in all"),
+    ("Lasting.steered", "Moved (with Again)"),
+    ("Lasting.enters", "Acts on whoever comes in"),
+    ("Enters.AnyWay", "However they come in"),
+    ("Enters.OwnMove", "Only walking in themselves"),
+    ("Enters.Never", "Not on coming in"),
+    ("StatAction.push_size", "Pull and push up to size"),
+    ("StatAction.push_on_save", "Pushes on a successful save"),
+    ("StatAction.kill_hp", "Kills at (hit points)"),
+    ("StatAction.kill_falls", "To 0 hit points instead of dead"),
+    ("SpellPart.Kill.falls", "To 0 hit points instead of dead"),
+    ("SpellPart.Attack.miss_half", "Half damage on a miss"),
+    ("SpellPart.Again.one_at_a_time", "One thing at a time"),
+    ("SpellPart.Push.per_mod", "Feet more per point of the modifier"),
+    ("SpellPart.Mode.from_slot", "From slot level"),
+    ("SpellPart.Only.up_to_size", "Up to size"),
+    ("SpellPart.Only.held", "Only one it holds"),
+    ("SpellPart.Ends.allies_hurt", "Its own side is hurt"),
+    ("SpellPart.Leaps.feet", "Within"),
+    ("Lasting.section_hp", "Hit points a ten-foot section"),
+    ("Lasting.section_ac", "Armor class of a section"),
+    ("Lasting.section_immune", "Sections are immune to"),
+    ("Lasting.section_weak", "Sections are vulnerable to"),
+    ("StatAction.spell_level", "Slot level of the spell"),
+    ("StatAction.on_itself", "On itself"),
+    ("StatAction.rusts", "Rusts metal"),
+    ("StatAction.when_hit", "Also as a reaction when hit"),
+    ("StatAction.in_water", "Only in water"),
+    ("StatAction.leaps", "Leaps to its target"),
+    ("StatAction.whirl_ft", "Its area moves a turn"),
+    ("StatSpell.aid", "Divine Aid"),
+    ("SpellPart.InSight", "Only at whom the caster sees"),
+    ("SpellPart.NotCaster", "Not on the caster"),
+    ("SpellPart.Lasts", "Lasts longer from a higher slot"),
+    ("SpellPart.Lasts.by_slot", "Rounds by slot level"),
+    ("SpellPart.Lasts.free_from", "No concentration from slot level"),
+    ("SpellPart.Buff.by_slot", "Dice by slot level"),
+    ("StatLegendary.once", "Once until its next turn"),
+    ("HitRider.holds", "Creatures it holds at once"),
+    ("SpellPart.Repeat.kept", "Stays after the full duration"),
+    ("SpellPart.ThenSave.lets_go", "Drops the metal it holds"),
+    ("FeatureEffect.ConditionImmunity.raging", "Only while raging"),
+    ("SpellPart.Ends.hurt", "Damage ends it"),
+    ("SpellPart.Ends.shaken", "Another's action ends it"),
+    ("SpellPart.Ends.by_caster", "Only from the caster's side"),
+    ("SpellPart.Repeat.hurt", "Save again when hurt"),
+    ("SpellPart.Heal.divided", "Divided among them"),
+    ("SpellPart.Repeat.no_turns", "Not at its turns"),
+    ("SpellPart.Save.fought", "Advantage in a fight with the caster"),
+    ("SpellPart.Repeat.of", "Saves that decide"),
+    ("Lasting.turn_end", "Acts at the end of a turn"),
+    ("Lasting.rolls", "Rolls (with Again)"),
+    ("StatAction.extra", "More damage"),
+    ("*.escape_dc", "Escape DC"),
+    ("StatAction.bonus", "Takes its Bonus Action"),
+    ("*.max_size", "Largest size"),
+    ("StatAction.only_on", "Only on a target that is"),
+    ("StatAction.drains", "Regains the damage taken of type"),
+    ("StatAction.spell", "Casts the spell"),
+    ("StatAction.spares_charm", "Doesn't end its own charm"),
+    ("StatBlock.multiattack_of", "Multiattack's parts"),
+    ("MultiPart.times", "Times"),
+    ("MultiPart.spells", "Spells instead"),
+    ("MultiPart.actions", "Actions with a save"),
+    ("MultiPart.way", "Way (0 = the only one)"),
+    ("HitRider.when_dropped", "Only at 0 hit points"),
+    ("HitRider.with_advantage", "Only with advantage"),
+    ("HitRider.then_attack", "Then makes the attack"),
+    ("*.moved_ft", "After a straight move of"),
+    ("FeatureEffect.Act.instead", "Used up: paid from"),
     ("PoisonDef.ammunition", "Pieces of ammunition a dose coats"),
     ("TrapSpec.times", "Damage rolled (times)"),
     ("TrapSpec.scales", "Scales with the hero's level"),
@@ -597,6 +711,20 @@ const LABELS: &[(&str, &str)] = &[
     ("MagicItem.cursed", "Cursed (binds whoever attunes to it)"),
     ("SpellPart.Cure.contagion", "Ends a magical contagion"),
     ("SpellPart.Cure.curse", "Ends every curse"),
+    ("SpellPart.Cure.max_hp", "Gives back lowered maximum HP"),
+    ("SpellPart.LowerMaxHp.loss", "Off the maximum HP"),
+    ("HitRider.max_hp", "Off the target's maximum HP"),
+    ("StatAction.max_hp", "Off the target's maximum HP"),
+    ("MaxHpLoss.by_damage", "As much as the damage taken"),
+    ("MaxHpLoss.damage_type", "Only damage of type"),
+    ("MaxHpLoss.dice", "Dice or a number"),
+    ("MaxHpLoss.on_save", "On a successful save too"),
+    ("MaxHpLoss.least", "Never below"),
+    ("Buff.Curse.does", "What it does"),
+    ("CurseDoes.no_healing", "No hit points back"),
+    ("CurseDoes.keeps_max_hp", "Maximum HP stays lowered after a rest"),
+    ("CurseDoes.no_rest", "No benefit from a long rest"),
+    ("CurseDoes.max_hp_dice", "Off its maximum HP every 24 hours"),
     ("ItemDef.max_stack", "Stack size"),
     ("ItemDef.on_use", "When used"),
     ("ItemDef.use_on", "Used on"),
@@ -707,6 +835,8 @@ const LABELS: &[(&str, &str)] = &[
     ("ProjectConfig.day_minutes", "A day lasts (minutes)"),
     ("ProjectConfig.start_hour", "The game starts at (hour)"),
     ("ProjectConfig.corpse_minutes", "Corpses lie for (minutes)"),
+    ("ProjectConfig.kill_standing", "Standing lost for an unseen kill"),
+    ("ProjectConfig.kill_standing_seen", "Standing lost for a witnessed kill"),
     ("ProjectConfig.ground_loot_hours", "Loot on the ground lasts (hours)"),
     ("ProjectConfig.map_titles", "Maps' titles"),
     ("ProjectConfig.skin", "UI skin"),
@@ -757,6 +887,9 @@ const LABELS: &[(&str, &str)] = &[
     ("FeatSpells.cantrips", "Cantrips"),
     ("FeatSpells.spells", "Level 1 spells (once a long rest)"),
     ("FeatSpells.abilities", "Spellcasting abilities (empty: INT, WIS, CHA)"),
+    ("ClassFeature.text_only", "Text only (not played out)"),
+    ("RaceTrait.text_only", "Text only (not played out)"),
+    ("FeatDef.text_only", "Text only (not played out)"),
     ("ClassFeature.requires", "Features it needs first"),
     ("FeatureChoice.Spells.lists", "Spell lists (classes; empty: its own)"),
     ("FeatureEffect.Act.spend", "Uses it spends (0: one)"),
@@ -964,7 +1097,7 @@ const SECTIONS: &[(&str, Sections)] = &[
             ("Basics", "id name description hit_die ability_order build"),
             ("Training", "saves proficiencies skill_choices skill_options"),
             ("Multiclassing", "multiclass multiclass_any multiclass_proficiencies multiclass_skills"),
-            ("Starting gear", "equipment starting_gold"),
+            ("Starting gear", "equipment starting_gold equipment_gold"),
             ("Levels", "levels features spellcasting"),
             ("Subclasses", "subclass_level subclass_title subclasses"),
         ],
@@ -984,17 +1117,17 @@ const SECTIONS: &[(&str, Sections)] = &[
     ("WorldMapDef", &[("Basics", "id name"), ("Picture", "picture width height"), ("Places", "places"), ("Routes", "routes"), ("Terrains and their battle maps", "terrains")]),
     ("VehicleDef", &[("Basics", "id name description kind"), ("Travel", "speed seats load picture"), ("Price and upkeep", "price upkeep"), ("Encounters on its journeys", "encounters table")]),
     ("GodDef", &[("Basics", "id name title pantheon description"), ("Faith", "alignment domains icon")]),
-    ("FeatDef", &[("Basics", "id name category description icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
+    ("FeatDef", &[("Basics", "id name category description text_only icon"), ("Who can take it", "prerequisite repeatable"), ("What it gives", "ability_increase proficiencies spells effects")]),
 ];
 
 /// The pages of the game's settings (the *Game* group of the Project browser): `(title, what
 /// is on it, fields)`, the fields of the project's settings (`ProjectConfig`) separated by
 /// spaces, one with `~` before it for advanced use. Every field is on one page (a test).
 pub const PAGES: &[(&str, &str, &str)] = &[
-    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version"),
+    ("Game", "What the game is called and where it starts.", "name ~start_map ~start_spawn credits ~tile_size ~engine_version ~format ~id"),
     ("Hero & party", "The player's character, the character creator, the bag, the party's size and how it is built, companions, levels.", "player player_portrait creation inventory_size party_size party_building progression"),
     ("Rules", "The SRD's options, magic, and what the game says about the rules it uses.", "rules skills srd"),
-    ("World", "The day, how long corpses and the loot left on the ground last, the factions and how they stand to each other, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions map_titles"),
+    ("World", "The day, how long corpses and the loot left on the ground last, the factions, how they stand to each other and what killing one of theirs costs, the maps' titles.", "day_minutes start_hour corpse_minutes ground_loot_hours ~factions kill_standing kill_standing_seen map_titles"),
     ("Look & feel", "The UI's skin and fonts, portraits and emotions in dialogs, how characters face, how soft shadows are, the sign on a long map change's black.", "skin fonts dialog_portraits auto_emotions eight_facings shadow_softness loading_sign"),
     ("Title & menus", "The title screen, the pause menu, the action bar.", "title menu action_bar"),
     ("Sound", "The sounds the game itself plays, and the music of fights.", "sfx battle_music"),
@@ -1193,6 +1326,8 @@ const REFERENCES: &[(&str, &[RefKind])] = {
         ("TextureRef.texture", &[Texture]),
         ("StatAttack.anim", &[Animation]),
         ("StatSpell.spell", &[Spell]),
+        ("StatAction.spell", &[Spell]),
+        ("MultiPart.spells", &[Spell]),
         ("StepGoal.Talk.character", &[Character]),
         ("StructureDef.decor_defs", &[Prop]),
         ("StructureDef.materials", &[Material]),
@@ -1219,10 +1354,10 @@ const REFERENCES: &[(&str, &[RefKind])] = {
 #[cfg(test)]
 const BY_CONTEXT: &[&str] = &["Value.Text"];
 
-/// Texts the engine writes itself whatever they held (the engine's version stamp): every probe
+/// Texts the engine writes itself whatever they held (the engine's version stamp, the format's number): every probe
 /// would see them change.
 #[cfg(test)]
-const WRITTEN_BY_THE_ENGINE: &[&str] = &["ProjectConfig.engine_version"];
+const WRITTEN_BY_THE_ENGINE: &[&str] = &["ProjectConfig.engine_version", "ProjectConfig.format"];
 
 /// Names a project makes up as it goes, which a text field takes one of: the form offers the
 /// ones in use, and a new one is typed.
@@ -1282,8 +1417,8 @@ pub const STYLES_TOO: &[&str] = &["Appearance.parts"];
 const UNITS: &[(&str, &str, f64, f64)] = &[
     // Distances of the SRD's rules, in feet.
     ("*.speed_ft", "ft", 0.0, f64::NAN), ("*.walk_ft", "ft", 0.0, f64::NAN), ("*.darkvision_ft", "ft", 0.0, f64::NAN),
-    ("*.reach_ft", "ft", 0.0, f64::NAN), ("*.range_ft", "ft", 0.0, f64::NAN), ("*.long_ft", "ft", 0.0, f64::NAN),
-    ("*.feet", "ft", 0.0, f64::NAN), ("*.height_ft", "ft", 0.0, f64::NAN), ("*.fall_ft", "ft", 0.0, f64::NAN),
+    ("*.reach_ft", "ft", 0.0, f64::NAN), ("StatAction.pull_ft", "ft", 0.0, f64::NAN), ("StatAction.whirl_ft", "ft", 0.0, f64::NAN), ("SpellPart.Push.per_mod", "ft", 0.0, f64::NAN), ("StatAction.push_ft", "ft", 0.0, f64::NAN), ("StatAction.fling_ft", "ft", 0.0, f64::NAN), ("SpellPart.AreaGrows.per_slot", "ft", 0.0, f64::NAN), ("Lasting.steered", "ft", 0.0, f64::NAN), ("*.range_ft", "ft", 0.0, f64::NAN), ("*.long_ft", "ft", 0.0, f64::NAN),
+    ("*.feet", "ft", 0.0, f64::NAN), ("Area.width", "ft", 0.0, 100.0), ("Buff.SomaticFails.percent", "%", 0.0, 100.0), ("*.height_ft", "ft", 0.0, f64::NAN), ("Lasting.rolls", "ft", 0.0, f64::NAN), ("*.fall_ft", "ft", 0.0, f64::NAN), ("*.moved_ft", "ft", 0.0, f64::NAN),
     ("Weapon.thrown_ft", "ft", 0.0, f64::NAN),
     ("Speeds.fly", "ft", 0.0, f64::NAN), ("Speeds.swim", "ft", 0.0, f64::NAN), ("Speeds.climb", "ft", 0.0, f64::NAN), ("Speeds.burrow", "ft", 0.0, f64::NAN),
     // Money and weight.
@@ -1298,6 +1433,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("Cond.TimeBetween.from", "h", 0.0, 24.0), ("Cond.TimeBetween.to", "h", 0.0, 24.0),
     ("ProjectConfig.day_minutes", "min", 0.0, f64::NAN), ("PoisonDef.minutes", "min", 0.0, f64::NAN), ("Respawn.After.minutes", "min", 0.0, f64::NAN), ("DiseaseDef.immunity_days", "days", 0.0, f64::NAN),
     ("ProjectConfig.corpse_minutes", "min", 0.0, 1440.0), ("ProjectConfig.ground_loot_hours", "h", 0.0, f64::NAN),
+    ("ProjectConfig.kill_standing", "", 0.0, 200.0), ("ProjectConfig.kill_standing_seen", "", 0.0, 200.0),
     ("*.rounds", "rounds", 0.0, f64::NAN), ("SpellDef.duration_rounds", "rounds", 0.0, f64::NAN),
     ("*.fps", "per s", 0.0, f64::NAN),
     // Tiles.
@@ -1320,7 +1456,7 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     ("BoneScale.width", "x", 0.5, 2.0), ("BoneScale.depth", "x", 0.5, 2.0), ("ItemModel.size", "px", 0.0, f64::NAN), ("ScatterDef.spacing", "px", 0.0, f64::NAN),
     ("MaterialDef.edge_noise", "px", 0.0, 4.0), ("MaterialDef.texels", "per px", 0.25, 8.0), ("Rim.width", "px", 1.0, 8.0),
     ("MaterialDef.patch_size", "tiles", 0.5, 60.0), ("MaterialDef.second_share", "", 0.0, 1.0), ("MaterialDef.detail_size", "tiles", 1.0, 255.0),
-    ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0), ("MaterialDef.depth", "px", 0.0, 4096.0), ("MaterialDef.fall_dc", "DC", 0.0, 40.0),
+    ("Shore.width", "tiles", 0.25, 15.0), ("Shore.strength", "", 0.0, 1.0), ("MaterialDef.depth", "px", 0.0, 4096.0), ("MaterialDef.fall_dc", "DC", 0.0, 99.0),
     ("EntityInstance.x", "px", f64::NAN, f64::NAN), ("EntityInstance.y", "px", f64::NAN, f64::NAN), ("Decor.x", "px", f64::NAN, f64::NAN), ("Decor.y", "px", f64::NAN, f64::NAN),
     ("LightSpec.offset", "px", f64::NAN, f64::NAN), ("PropState.hours", "h", 0.0, 24.0), ("ParallaxLayer.offset", "px", f64::NAN, f64::NAN), ("Emitter.size", "px", 0.0, f64::NAN), ("Emitter.size_end", "px", 0.0, f64::NAN),
     ("NineSlice.corner", "px", 0.0, f64::NAN),
@@ -1336,10 +1472,10 @@ const UNITS: &[(&str, &str, f64, f64)] = &[
     // Angles.
     ("RigFit.turn", "deg", f64::NAN, f64::NAN), ("Opening.angle", "deg", 0.0, 360.0),
     // Difficulties, scores, levels.
-    ("*.dc", "DC", 0.0, 40.0), ("*.pick_dc", "DC", 0.0, 40.0), ("*.detect_dc", "DC", 0.0, 40.0), ("*.disarm_dc", "DC", 0.0, 40.0),
-    ("*.force_dc", "DC", 0.0, 40.0), ("*.escape_dc", "DC", 0.0, 40.0), ("PropDef.climb_dc", "DC", 0.0, 40.0),
+    ("*.dc", "DC", 0.0, 99.0), ("*.pick_dc", "DC", 0.0, 99.0), ("*.detect_dc", "DC", 0.0, 99.0), ("*.disarm_dc", "DC", 0.0, 99.0),
+    ("*.force_dc", "DC", 0.0, 99.0), ("*.escape_dc", "DC", 0.0, 99.0), ("Aftermath.rest_dc", "DC", 0.0, 99.0), ("MaxHpLoss.least", "HP", 0.0, 9999.0), ("PropDef.climb_dc", "DC", 0.0, 99.0),
     ("Buff.AbilityScore.score", "", 1.0, 30.0), ("FeatureEffect.AbilityScore.score", "", 1.0, 30.0),
-    ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
+    ("SpellDef.level", "", 0.0, 9.0), ("StatSpell.level", "", 0.0, 9.0), ("StatAction.spell_level", "", 0.0, 9.0), ("SpellPart.Mode.from_slot", "", 0.0, 9.0), ("ItemSpell.slot", "", 0.0, 9.0), ("ItemSpell.upcast_to", "", 0.0, 9.0),
     ("Progression.max_level", "", 1.0, 20.0), ("CharacterDef.level", "", 0.0, 20.0), ("ZoneKind.Encounter.level", "", 0.0, 20.0), ("Action.SetClass.level", "", 1.0, 20.0), ("ClassFeature.level", "", 1.0, 20.0), ("ClassDef.multiclass_skills", "", 0.0, 18.0), ("HeroClass.level", "", 0.0, 20.0),
     // The rest.
     ("ProjectConfig.shadow_softness", "", 0.0, 3.0), ("LoadingSign.after", "s", 0.0, 10.0), ("ProjectConfig.inventory_size", "slots", 1.0, f64::NAN), ("ProjectConfig.party_size", "characters", 1.0, 8.0),

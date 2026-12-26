@@ -1,6 +1,6 @@
 //! The Build tool's choices and its panel: what it builds (walls, a room, a house, a roof, doors
 //! and windows) and of which props. The building itself is `editor-core`'s (`build.rs`); the
-//! map tab (`mapview.rs`) says where the pointer pressed and dragged.
+//! map tab (`mapview/`) says where the pointer pressed and dragged.
 
 use std::collections::BTreeSet;
 
@@ -241,7 +241,7 @@ impl BuildTool {
     }
 
     /// The script's `mapbuild MODE …`: `walls [WALL] [door=DOOR]`, `room [WALL|-] [FLOOR|-] [all|back] [roof] [round] [door=DOOR|none] [window=WINDOW]`,
-    /// `level up|down [NAME|-] [window=WINDOW]`,
+    /// `level up|down [NAME…|-] [window=WINDOW]`,
     /// `house [LOOK|-] [STOREYS] [round] [cone|dome|flat]`, `roof [LOOK|-] [gable|hip|shed|flat] [rectangle|paint|fill]`,
     /// `doors door|window|gap [PROP]`, `make` (the marked tiles' roof), `clear`, `save NAME…`
     /// (the house built last saved as a structure; `save house=PROP NAME…` another one of the map).
@@ -295,7 +295,9 @@ impl BuildTool {
                             "down" => false,
                             o => return Err(format!("level up|down [NAME]: not '{o}'")),
                         };
-                        self.level_name = arg(2).to_string();
+                        // (A name of several words needs no quotes, as `save NAME…`.)
+                        let name = args[2.min(args.len())..].join(" ");
+                        self.level_name = if name == "-" { String::new() } else { name };
                         self.room_window = window_word.unwrap_or_default();
                     }
                     BuildMode::House => {
@@ -720,6 +722,8 @@ mod ui_tests {
         assert!(t.status().ends_with(":door=room_door"), "{}", t.status());
         t.script(&["level".into(), "down".into(), "cellar".into()]).unwrap();
         assert!(!t.level_up && t.level_name == "cellar" && t.mode == BuildMode::Level);
+        t.script(&["level".into(), "up".into(), "Walk".into(), "attic".into(), "window=window_plain".into()]).unwrap();
+        assert_eq!((t.level_name.as_str(), t.room_window.as_str()), ("Walk attic", "window_plain"));
         assert!(t.script(&["level".into(), "sideways".into()]).is_err());
         let _ = std::fs::remove_dir_all(dir);
     }

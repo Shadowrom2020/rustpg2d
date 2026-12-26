@@ -9,7 +9,8 @@
 //!   the editor draw with Vulkan there, and a software renderer isn't used for players), else the
 //!   error.
 //!
-//! Elsewhere [`startup`] does nothing.
+//! Elsewhere [`startup`] only tells the allocator to give back what is let go
+//! ([`crate::sys::keep_memory_together`]: Linux).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -27,6 +28,7 @@ pub fn catch_panic<R>(f: impl FnOnce() -> R) -> Result<R, String> {
 
 /// Call first thing in `window_conf`; `app` names the program in the message box.
 pub fn startup(app: &'static str) {
+    crate::sys::keep_memory_together();
     #[cfg(windows)]
     windows::startup(app);
     #[cfg(not(windows))]
@@ -37,7 +39,11 @@ pub fn startup(app: &'static str) {
 /// driver) and exits: on the terminal, and on Windows in a message box too (the GUI program has no
 /// console a player sees).
 pub fn fatal(app: &str, msg: &str) -> ! {
-    eprintln!("[{}] error: {msg}", app.to_lowercase().split_whitespace().last().unwrap_or("game"));
+    if app.to_lowercase().ends_with("editor") {
+        crate::say!(Editor, "error: {msg}");
+    } else {
+        crate::say!(Game, "error: {msg}");
+    }
     #[cfg(windows)]
     windows::message_box(&if graphics_failure(msg) { windows::graphics_text(app, msg) } else { format!("{app} can't start:\n\n{msg}") });
     std::process::exit(1)
@@ -113,6 +119,6 @@ mod tests {
         assert!(super::graphics_failure(&gfx::Error::Gpu("only a software renderer was found (llvmpipe); a graphics driver is needed".into()).to_string()));
         assert!(super::graphics_failure("wgpu error: No suitable graphics adapter found; vulkan: found no adapters"));
         assert!(super::graphics_failure("WGPU error: Failed to create surface for any enabled backend: {}"));
-        assert!(!super::graphics_failure(crate::project::MADE_BEFORE_041));
+        assert!(!super::graphics_failure(crate::project::MADE_BEFORE_045));
     }
 }

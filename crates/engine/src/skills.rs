@@ -165,9 +165,12 @@ pub enum Shape {
     Cube,
     /// From the caster toward the point: as long as the size, as wide at its end.
     Cone,
-    /// From the caster toward the point, 5 ft wide.
+    /// From the caster toward the point, 5 ft wide unless the area says another width.
     Line,
 }
+
+/// The target count of a spell for any number of creatures ([`SpellDef::target_count`]).
+pub const ANY_NUMBER: u32 = 9999;
 
 /// A spell's area: its shape and size in feet (a sphere's radius, a cube's side, a cone's or
 /// line's length).
@@ -176,6 +179,9 @@ pub enum Shape {
 pub struct Area {
     pub shape: Shape,
     pub feet: u32,
+    /// How wide a line is, in feet (an ancient black dragon's breath: 10); 0 = 5 ft, as most are. Nothing to the other shapes.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub width: u32,
 }
 
 impl Area {
@@ -205,7 +211,7 @@ impl Area {
             Shape::Cone | Shape::Line => {
                 let (dx, dy) = (point.0 - origin.0, point.1 - origin.1);
                 let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
-                let tiles = if self.shape == Shape::Cone { cone_tiles(n, dx, dy) } else { line_tiles(n, dx, dy) };
+                let tiles = if self.shape == Shape::Cone { cone_tiles(n, dx, dy) } else { line_tiles(n, (self.width / 5).max(1) as i32, dx, dy) };
                 out.extend(tiles.into_iter().map(|(x, y)| (origin.0 + x, origin.1 + y)));
             }
         }
@@ -220,8 +226,9 @@ impl Area {
             Shape::Cone => "cone",
             Shape::Line => "line",
         };
-        // (In the player's units and language: `6 m Radius`.)
-        format!("{} {}", crate::lang::feet(self.feet as f32), crate::lang::tr_ui(shape))
+        // (In the player's units and language: `6 m Radius`, `27 m x 3 m Linie`.)
+        let wide = if self.shape == Shape::Line && self.width > 5 { format!(" x {}", crate::lang::feet(self.width as f32)) } else { String::new() };
+        format!("{}{wide} {}", crate::lang::feet(self.feet as f32), crate::lang::tr_ui(shape))
     }
 }
 
@@ -295,19 +302,22 @@ fn covered_part(polygon: &[(f64, f64)], x: f64, y: f64) -> f64 {
     twice.abs() / 2.0
 }
 
-/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): one tile wide and `n`
+/// A line of `n` tiles from the caster's tile (0, 0) toward (dx, dy): `wide` tiles wide and `n`
 /// tiles in every direction (the maintainer's choice, 2026-11-30: a 15 ft line is 3 tiles
 /// straight ahead and 3 along a diagonal, each touching the one before at a side or a corner).
-fn line_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
+/// Each step's tiles lie side by side across the aim; of an even width the odd one is to the south (or
+/// the east, of a line that runs up or down).
+fn line_tiles(n: i32, wide: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
     // One tile wide and as many tiles as straight ahead (a diagonal step is a tile, as the grid
     // counts distance): a tile a step along the longer side of the aim, the other side following
     // it (a half rounds away from the caster's row, so mirrored aims give mirrored lines).
     let (ax, ay) = (dx.abs(), dy.abs());
     let long = ax.max(ay) as f64;
     (1..=n)
-        .map(|i| {
+        .flat_map(|i| {
             let along = |d: i32| (i as f64 * d as f64 / long).abs().round() as i32 * d.signum();
-            (along(dx), along(dy))
+            let (x, y) = (along(dx), along(dy));
+            (0..wide).map(move |k| k - (wide - 1) / 2).map(move |k| if ax >= ay { (x, y + k) } else { (x + k, y) })
         })
         .collect()
 }
@@ -318,10 +328,21 @@ fn line_tiles(n: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
 pub enum SpellPart {
     /// A spell attack roll (spellcasting modifier + proficiency) against each target; the parts
     /// after it act on a hit (a critical hit doubles the dice).
-    Attack { ranged: bool },
+    Attack {
+        ranged: bool,
+        /// A miss still does half of the first damage, nothing else (Acid Arrow's splash).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        miss_half: bool,
+    },
     /// Each target saves `ability` against the caster's spell DC; damage is halved on a success
     /// (`half`) or none, conditions only on a failure.
-    Save { ability: crate::srd::Ability, half: bool },
+    Save {
+        ability: crate::srd::Ability,
+        half: bool,
+        /// The target has advantage on it in a fight against the caster ("if you or your allies are fighting it": Charm Person).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        fought: bool,
+    },
     /// Damage dice by slot level (by character level for a cantrip): the entry of the highest
     /// level reached; `MOD` = the spellcasting modifier.
     Damage {
@@ -330,7 +351,13 @@ pub enum SpellPart {
         damage_type: Option<crate::srd::DamageType>,
     },
     /// Healing by slot level (`1d8 + MOD`).
-    Heal { by_level: Vec<(u32, String)> },
+    Heal {
+        by_level: Vec<(u32, String)>,
+        /// It is one amount for all the targets together, divided among them: each as much as it lacks, the one who lacks the
+        /// most first, until it is used up (Mass Heal's 700). Off: each target regains it.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        divided: bool,
+    },
     /// Temporary hit points by slot level.
     TempHp { by_level: Vec<(u32, String)> },
     /// A condition for the spell's duration (with concentration: until it ends); `on_fail`:
@@ -343,9 +370,15 @@ pub enum SpellPart {
         /// the caster's next turn; Divine Word: 600, an hour); 0 = the spell's duration.
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         rounds: u32,
+        /// One round: whether it ends as the caster's next turn begins (the SRD's "until the start of your next turn"), when
+        /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
     },
     /// How many creatures it affects (`count` + `per_slot` for each slot level above the
-    /// spell's: Bless 3 + 1); for an attack without a save, separate hits (Magic Missile's darts).
+    /// spell's: Bless 3 + 1); 0 = any number (Mass Heal). For an attack without a save, separate hits (Magic Missile's
+    /// darts). With an area: so many of those in it, of the caster's choice (Slow's six): foes for a spell that harms, its
+    /// own side for any other; without this part an area takes everyone in it.
     Targets { count: u32, #[serde(default)] per_slot: u32 },
     /// A boon or bane for the duration (Bless, Bane, Shield of Faith, Mage Armor, Longstrider).
     Buff {
@@ -354,6 +387,17 @@ pub enum SpellPart {
         /// senses what is around it; Conjure Minor Elementals' extra damage).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         on_caster: bool,
+        /// How many rounds it lasts when that isn't the spell's whole duration (Heat Metal: 1); 0 = the spell's duration.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        rounds: u32,
+        /// One round: whether it ends as the caster's next turn begins (the SRD's "until the start of your next turn"), when
+        /// that turn is over, or on the target's own next turn. Also for a spell without a duration, whose effect lasts a round.
+        #[serde(default, skip_serializing_if = "crate::srd::conditions::LastsUntil::is_default")]
+        until: crate::srd::conditions::LastsUntil,
+        /// The dice of an attack die, a save die or extra damage by the slot level the spell is cast at, where they grow with it
+        /// (Magic Weapon: 1, from level 3 on 2, from level 6 on 3); empty = the same at every slot.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        by_slot: Vec<(u32, String)>,
     },
     /// A light around the caster (or the target) for the duration (radius in tiles).
     Light { radius: f32 },
@@ -380,11 +424,15 @@ pub enum SpellPart {
         /// Curse, Greater Restoration; SRD 5.2.1, *Curses*).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         curse: bool,
+        /// And whatever was taken off the target's hit point maximum (Greater Restoration).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        max_hp: bool,
     },
     /// The target takes a beast's shape for the spell's duration (Polymorph): one of the project's
     /// characters whose stat block is a beast, of a challenge rating up to `max_cr` (`""` = the
     /// target's level or challenge rating). The hero casting it on themselves chooses the beast
-    /// among the ones they know; a foe becomes the weakest, an ally the strongest.
+    /// among the ones they know; a foe becomes the weakest, an ally the strongest. It keeps its hit points and gets as many
+    /// temporary ones as the beast has hit points; the shape ends when they are gone (SRD 5.2.1).
     Shape {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         max_cr: String,
@@ -457,11 +505,35 @@ pub enum SpellPart {
         then: Option<crate::srd::conditions::Condition>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         damage: bool,
+        /// So many successes end it and so many failures turn it into `then`, in any order (Flesh to Stone: 3); 0 = the
+        /// first of either.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        of: u32,
         /// At the start of each of its turns instead of the end: the spell's damage first (with `damage`), then the
         /// save (Searing Smite's burning). With nothing else of the spell on the target to hold it (no condition,
         /// no boon or bane), the spell stays on it as a mark of its own until a save ends it.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         start: bool,
+        /// With `then`: concentrated on for the spell's whole duration, what the target turned into stays when the spell ends,
+        /// until magic ends it (Flesh to Stone: petrified until Greater Restoration).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        kept: bool,
+        /// Whenever it takes damage too (Dominate Person).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        hurt: bool,
+        /// Not at its turns: only when it takes damage (Dominate Person).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        no_turns: bool,
+        /// With `damage`: these dice by slot level instead of the spell's own (Weird: 10d10 at first, then 5d10); empty = the
+        /// spell's damage again.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        by_level: Vec<(u32, String)>,
+        /// The type of those dice (none = that of the spell's damage).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<crate::srd::DamageType>,
+        /// Only the damage, turn after turn: there is no save that ends it (Ensnaring Strike's vines, until it breaks free).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        no_save: bool,
     },
     /// Until the spell ends the caster may use it again on later turns with `casting` (an action
     /// or a bonus action) and without a slot: its attack or save, damage and conditions on a new
@@ -476,6 +548,10 @@ pub enum SpellPart {
         at_once: bool,
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         feet: u32,
+        /// It does one thing at a time: used again, what it gave before (a grapple, cover) is over, but in a mode for one it
+        /// holds already (`Only`'s `held`: Arcane Hand's crushing).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        one_at_a_time: bool,
     },
     /// The caster regains hit points equal to half the damage the spell's attack dealt (Vampiric
     /// Touch).
@@ -488,6 +564,9 @@ pub enum SpellPart {
         feet: u32,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         toward: bool,
+        /// So many feet more for each point of the caster's spellcasting ability modifier (Arcane Hand's Forceful Hand: 5).
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        per_mod: u32,
     },
     /// One of the spell's modes, chosen by the caster when it is cast (the Cast window asks for it; the
     /// computer's casters take the first): the parts after it, up to the next `Mode`, act only in this mode;
@@ -499,6 +578,9 @@ pub enum SpellPart {
         damage_type: Option<crate::srd::DamageType>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         range: Option<SpellRange>,
+        /// Only with a slot of this level or higher (Create Undead's Ghasts: 8); 0 = with any.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        from_slot: u32,
     },
     /// The parts after it, up to the next `Only` or `Mode`, act only on a target of these creature types (`beast`,
     /// `fiend`: a stat block's type; the hero and characters without a stat block are `humanoid`), with `not`
@@ -512,11 +594,25 @@ pub enum SpellPart {
         not: bool,
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         hp_at_most: u32,
+        /// Only on one with more than that many hit points now (Power Word Stun's other effect: 150; 0 = any).
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        hp_over: u32,
+        /// Only on one of this size or smaller (Arcane Hand's Grasping Hand: Huge); none = any size.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        up_to_size: Option<crate::srd::Size>,
+        /// Only on one this spell of the caster's holds already with a condition it gave (Arcane Hand's crushing: Grappled).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        held: bool,
     },
     /// A target with `hp` hit points or fewer (its current ones) dies at once, with no saving throw of its own;
     /// the parts after it act only on those it didn't kill (Power Word Kill: 100, else 12d12 psychic). After a
-    /// failed save when the spell has one (Divine Word: 20).
-    Kill { hp: u32 },
+    /// failed save when the spell has one (Divine Word: 20). With `falls` it drops to 0 hit points instead, as damage would
+    /// bring it there: a party member is down and makes death saves (a sea hag's Death Glare: 20).
+    Kill {
+        hp: u32,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        falls: bool,
+    },
     /// The caster and the party go to another place, as through a portal: the screen fades, the companions come
     /// along, the arrival is autosaved, and a fight going on is left behind. The hero chooses where in a window
     /// (in a fight the Cast window, outside one the action bar's list): one of `places`, or, with none listed,
@@ -552,6 +648,126 @@ pub enum SpellPart {
     /// else acts meanwhile, and no time passes for the others (their effects don't tick). They end early when the caster affects another
     /// creature: an attack at one, a spell that reaches one, damage to one.
     ExtraTurns { dice: String },
+    /// The parts after it, up to the next `Only` or `Mode`, act on a target that made the spell's saving throw, not on one that
+    /// failed it (Flesh to Stone: can't move until the start of the caster's next turn; Ray of Enfeeblement).
+    OnSave,
+    /// What ends the spell on a target before its time (Sleep, Hypnotic Pattern): `hurt`, when it takes any damage; `shaken`,
+    /// when another creature next to it uses its action to shake it out of it (*Help* on it).
+    Ends {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        hurt: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        shaken: bool,
+        /// With `hurt`: only damage the caster or somebody of its side does to it (Charm Person: "until you or your allies damage it").
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        by_caster: bool,
+        /// Also when it sees somebody of its own side take damage (Calm Emotions' indifference).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        allies_hurt: bool,
+    },
+    /// Creatures of these types succeed automatically on the spell's saving throws (Flesh to Stone: `construct`).
+    Spares { types: Vec<String> },
+    /// After the spell's damage, for whoever took it: a saving throw of `ability` against the caster's spell save DC, which takes
+    /// nothing off that damage; the parts after it act only on a failure (Heat Metal: Constitution). With `lets_go` one that
+    /// fails drops the metal weapon in its hand if it can, and is spared the parts after it: it can't when it wears Medium or
+    /// Heavy metal armor (that is what is heated then) or holds no such weapon.
+    ThenSave {
+        ability: crate::srd::Ability,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lets_go: bool,
+    },
+    /// Takes hit points off the target's maximum, on a failed save or a hit: as much as the damage of the parts before, or dice
+    /// (Harm: the damage, never below 1). It comes back when the target finishes a long rest, or by magic.
+    LowerMaxHp { loss: crate::srd::MaxHpLoss },
+    /// The spell's area grows by so many feet for each slot level above the spell's own (Fog Cloud's radius: 20, Confusion's: 5).
+    AreaGrows { per_slot: u32 },
+    /// The target's hit point maximum is higher by these dice for the spell's duration, and it gains as many hit points (Aid,
+    /// Heroes' Feast). Cast on it again, the higher one counts, not both.
+    RaiseMaxHp { by_level: Vec<(u32, String)> },
+    /// The target gains the benefits of a short rest at once, no hour passes: what recharges on one is back, and the rest window
+    /// opens for its hit dice. The spell does nothing more for it until its next long rest (Prayer of Healing).
+    ShortRest,
+    /// How creatures of these types, or of `from_size` and larger, make the spell's saving throw: Blight's plants fail it, a
+    /// construct has disadvantage against Shatter, a Large creature advantage against Ensnaring Strike.
+    SaveOf {
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        types: Vec<String>,
+        /// Creatures of this size or larger, whatever their type (none = the types alone).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from_size: Option<crate::srd::Size>,
+        how: SaveHow,
+    },
+    /// What the spell holds somebody with can be broken: an action and a Strength (Athletics) check against the caster's spell
+    /// save DC (Entangle, Web, Black Tentacles).
+    Escape,
+    /// The caster's own side lets the spell act on it and makes no saving throw against it; it may be cast at friends, and
+    /// outside a fight (Calm Emotions).
+    Willing,
+    /// Only on those who can see it: not on a blinded creature, nor on one in fog or magical darkness (Hypnotic Pattern).
+    Seen,
+    /// The other targets are within so many feet of the first one, wherever that is (Chain Lightning: 30).
+    NearFirst { feet: u32 },
+    /// Only at creatures its caster can see ("a creature that you can see within range"): not at an invisible one, nor by a
+    /// blinded caster or into fog. The caster itself can always be its target.
+    InSight,
+    /// Never on its caster ("each creature other than you", "another creature"): one standing in its own area is left out
+    /// (Entangle).
+    NotCaster,
+    /// The spell lasts longer from a higher slot: the rounds by slot level (Dominate Person: 10 minutes at 6, 1 hour at 7);
+    /// from slot level `free_from` on it needs no concentration (Bestow Curse: 5; 0 = never).
+    Lasts {
+        by_slot: Vec<(u32, u32)>,
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        free_from: u32,
+    },
+    /// Its range in feet by the caster's level for a cantrip, by the slot's level for any other spell, instead of the spell's own
+    /// from that level on (Spare the Dying: 30 at level 5, 60 at 11, 120 at 17).
+    Reach { by_level: Vec<(u32, u32)> },
+    /// On a hit or a failed save more damage at the end of the target's next turn, once and without another save (Acid Arrow,
+    /// Vitriolic Sphere).
+    Later {
+        by_level: Vec<(u32, String)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<crate::srd::DamageType>,
+    },
+    /// Whenever two of the damage dice of the spell's attack show the same number it leaps to another foe within so many feet of
+    /// the one it hit, the nearest: a new attack roll and new damage. As many leaps as the slot's level, nobody twice (Chromatic
+    /// Orb: 30).
+    Leaps { feet: u32 },
+    /// The parts after it do nothing when the spell is cast: they are what a destroyed section of its wall leaves in its place
+    /// (`Lasting`'s `section_hp`: Wall of Ice's frigid air), once a turn on whoever moves through.
+    Breached,
+}
+
+/// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Enters {
+    /// However it comes in: on its own feet, pushed, pulled or thrown ("enters the area").
+    #[default]
+    AnyWay,
+    /// Only when it walks in itself ("moves into the area": Spike Growth).
+    OwnMove,
+    /// Never: the area acts only at a turn's start or end (Stinking Cloud).
+    Never,
+}
+
+impl Enters {
+    pub fn is_default(&self) -> bool {
+        *self == Enters::default()
+    }
+}
+
+/// How somebody makes a spell's saving throw ([`SpellPart::SaveOf`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum SaveHow {
+    /// It fails the save without a roll.
+    Fails,
+    /// It has disadvantage on it.
+    Disadvantage,
+    /// It has advantage on it.
+    Advantage,
 }
 
 /// How a summoned creature's numbers grow with the slot a spell is cast at ([`SpellPart::Summon`]): each number is
@@ -617,6 +833,10 @@ impl SummonScale {
         }
         if self.half_level_attacks {
             b.multiattack = (slot / 2).max(1);
+            // (Named in parts, a draconic spirit's Rends beside its breath: the attacks' part.)
+            if let Some(p) = b.multiattack_of.iter_mut().find(|p| !p.attacks.is_empty()) {
+                p.times = b.multiattack;
+            }
         }
     }
 
@@ -719,10 +939,47 @@ pub struct Lasting {
     /// (with `repeat` and `per_tile`: Prismatic Wall).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub passable: bool,
-    /// With `wall`: it moves this many feet a round straight away from the caster, at the start of the caster's
-    /// turns, sweeping the creatures in its way along to its far side; its parts act on them again (Tsunami: 50).
+    /// It moves this many feet a round straight away from the caster, at the start of the caster's turns; its parts act on those
+    /// it comes over (Cloudkill: 10). With `wall` it sweeps the creatures in its way along to its far side (Tsunami: 50).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub moves: u32,
+    /// The spell's parts act on a creature that ends its turn in it, not on one that starts there or enters it (Flaming
+    /// Sphere: within 5 feet of it, *feet* 5). With `repeat`: on one that enters it or ends its turn there, once a turn (Moonbeam).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub turn_end: bool,
+    /// With *Again*: the later uses roll it up to this many feet along the ground instead of acting on a target; it stops at
+    /// the first creature in its way, on which the spell's parts act (Flaming Sphere: 30). It appears in an unoccupied
+    /// space the caster aims at.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub rolls: u32,
+    /// Nobody sees through it, from one side to the other (Wall of Fire, Wall of Thorns). A wall that isn't `passable` stops sight
+    /// anyway.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub opaque: bool,
+    /// It is gone when it has dealt this much damage in all (Guardian of Faith: 60); 0 = no such end.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub damage_limit: u32,
+    /// With *Again*: the later uses move it up to this many feet, over whatever is in its way, and its parts act on those it
+    /// comes over (Moonbeam: 60). One that starts at the caster (a line of wind) is turned another way instead.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub steered: u32,
+    /// Whom it acts on when they come into it (with `repeat`): those who come in any way, being pushed or thrown there too ("enters"), those
+    /// who walk in themselves ("moves into"), or nobody before a turn's start or end.
+    #[serde(skip_serializing_if = "Enters::is_default")]
+    pub enters: Enters,
+    /// With `wall`: every ten feet of it are an object with so many hit points that attacks can destroy (Wall of Ice: 30); what the
+    /// parts after `Breached` do stays in its place. 0 = nothing breaks it.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub section_hp: u32,
+    /// The armor class of those sections (Wall of Ice: 12).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub section_ac: i32,
+    /// The damage types that do nothing to them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub section_immune: Vec<crate::srd::DamageType>,
+    /// The damage types that do twice as much to them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub section_weak: Vec<crate::srd::DamageType>,
 }
 
 /// An HP pool's victims (Sleep): of `(hit points, who)`, the lowest first while `pool` covers
@@ -783,19 +1040,56 @@ impl SpellDef {
     /// cube of one in front of it, cones and lines from it toward the point; without an area the
     /// point alone. (The fights and the editor's preview of a spell both ask this.)
     pub fn area_tiles(&self, origin: (i32, i32), point: (i32, i32)) -> Vec<(i32, i32)> {
+        self.area_tiles_from(origin, 1, point)
+    }
+
+    /// [`Self::area_tiles`] of a caster whose space is `size` tiles across, `anchor` its top-left tile (a dragon's three or
+    /// four): what starts at the caster starts at the edge of its space, on the side of the point, and an area around it
+    /// extends from its whole space (SRD 5.2.1, *Emanation*: "extends in straight lines from a creature … in all
+    /// directions"); none of it is in the space itself but for one tile's sphere, whose middle that is.
+    pub fn area_tiles_from(&self, anchor: (i32, i32), size: i32, point: (i32, i32)) -> Vec<(i32, i32)> {
         let Some(area) = self.area else { return vec![point] };
+        if self.range != SpellRange::Caster {
+            return area.tiles(anchor, point);
+        }
         let n = (area.feet / 5).max(1) as i32;
-        let point = match (self.range, area.shape) {
-            (SpellRange::Caster, Shape::Sphere | Shape::Cylinder) => origin,
-            (SpellRange::Caster, Shape::Cube) => {
-                // (A cube from the caster: its near side next to it, toward the point.)
-                let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
-                let (dx, dy) = if dx == 0 && dy == 0 { (1, 0) } else { (dx, dy) };
-                (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
-            }
-            _ => point,
+        let last = (anchor.0 + size - 1, anchor.1 + size - 1);
+        let inside = |t: (i32, i32)| t.0 >= anchor.0 && t.1 >= anchor.1 && t.0 <= last.0 && t.1 <= last.1;
+        if matches!(area.shape, Shape::Sphere | Shape::Cylinder) {
+            let gap = |v: i32, lo: i32, hi: i32| (lo - v).max(v - hi).max(0);
+            let row = |y: i32| (anchor.0 - n..=last.0 + n).map(move |x| (x, y));
+            return (anchor.1 - n..=last.1 + n)
+                .flat_map(row)
+                .filter(|t| {
+                    let (dx, dy) = (gap(t.0, anchor.0, last.0), gap(t.1, anchor.1, last.1));
+                    dx * dx + dy * dy <= n * n + n / 2 && (size == 1 || !inside(*t))
+                })
+                .collect();
+        }
+        // (The tile of its space nearest the point.)
+        // (Somebody standing in its space, a small one between a giant's feet: caught too when aimed at.)
+        let between = (size > 1 && inside(point)).then_some(point);
+        let origin = (point.0.clamp(anchor.0, last.0), point.1.clamp(anchor.1, last.1));
+        // (Aimed into its own space: outwards from the middle there, from the middle itself to the east.)
+        let out = ((2 * point.0 - anchor.0 - last.0).signum(), (2 * point.1 - anchor.1 - last.1).signum());
+        let point = if !inside(point) {
+            point
+        } else if out == (0, 0) {
+            (point.0 + 1, point.1)
+        } else {
+            (point.0 + out.0, point.1 + out.1)
         };
-        area.tiles(origin, point)
+        let point = if area.shape == Shape::Cube {
+            // (A cube from the caster: its near side next to it, toward the point.)
+            let (dx, dy) = ((point.0 - origin.0).signum(), (point.1 - origin.1).signum());
+            (origin.0 + dx * (n / 2 + 1), origin.1 + dy * (n / 2 + 1))
+        } else {
+            point
+        };
+        let mut tiles = area.tiles(origin, point);
+        tiles.retain(|t| size == 1 || !inside(*t));
+        tiles.extend(between);
+        tiles
     }
 
     pub fn new(id: &str, name: &str, description: &str, icon: &str) -> Self {
@@ -838,12 +1132,11 @@ impl SpellDef {
         self.parts.iter().filter_map(|p| if let SpellPart::Script { function } = p { Some(function.as_str()) } else { None }).collect()
     }
 
-    /// Whether it heals (its parts have healing and no damage).
+    /// Whether it heals (its parts have healing, or a higher maximum, and no damage).
     pub fn heals(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Heal { .. })) && !self.parts.iter().any(|p| matches!(p, SpellPart::Damage { .. }))
+        self.parts.iter().any(|p| matches!(p, SpellPart::Heal { .. } | SpellPart::RaiseMaxHp { .. })) && !self.parts.iter().any(|p| matches!(p, SpellPart::Damage { .. }))
     }
 
-    /// Whether it is cast at foes (an attack, a save, damage).
     /// Whether it has a verbal component (Silence stops it).
     pub fn verbal(&self) -> bool {
         self.components.split(',').any(|c| c.trim() == "V")
@@ -859,7 +1152,7 @@ impl SpellDef {
     /// Its [`SpellPart::Again`]: how it is used again on later turns, whether the casting attacks
     /// too, the later uses' reach in feet (0 = the spell's range).
     pub fn again(&self) -> Option<(SpellCast, bool, u32)> {
-        self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet } = p { Some((*casting, *at_once, *feet)) } else { None })
+        self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet, .. } = p { Some((*casting, *at_once, *feet)) } else { None })
     }
 
     /// Whether, cast in a fight, it moves the caster to a square it aims at: a `Teleport` part (Misty Step), or a
@@ -873,14 +1166,100 @@ impl SpellDef {
         matches!(self.range, SpellRange::Caster | SpellRange::Sight) && self.parts.iter().any(|p| matches!(p, SpellPart::Travel { mark: false, .. }))
     }
 
-    /// Whether it may be aimed at an empty tile (a summons, a teleport, Dispel Magic on an area, a wall or a cage).
+    /// Whether it may be aimed at an empty tile: a summons, a teleport, Dispel Magic on an area, whatever stays where it is
+    /// cast (a web, a fog, a wall, a cage), a light at a distance.
     pub fn aims_at_tile(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. }))
-            || self.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.wall || effect.cage))
+        self.parts.iter().any(|p| {
+            matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. } | SpellPart::Lasting { .. })
+                || (matches!(p, SpellPart::Light { .. }) && !matches!(self.range, SpellRange::Caster | SpellRange::Touch))
+        })
     }
 
+    /// A wall whose parts act on those in its line when it appears (Tsunami, Blade Barrier): its length in feet.
+    pub fn wall_acts(&self) -> Option<u32> {
+        let acts = self.area.is_none() && self.parts.iter().any(|p| matches!(p, SpellPart::Save { .. } | SpellPart::Damage { .. }));
+        self.parts.iter().find_map(|p| if let SpellPart::Lasting { effect } = p { (acts && effect.wall && !effect.later).then_some(effect.feet) } else { None })
+    }
+
+    /// Whether it has a somatic component (a slowed caster may fail its gestures).
+    pub fn somatic(&self) -> bool {
+        self.components.split(',').any(|c| c.trim() == "S")
+    }
+
+    /// The spell as cast at slot level `slot`: its area as large as it is then (`SpellPart::AreaGrows`), as long as it lasts and
+    /// whether it needs concentration (`SpellPart::Lasts`), the dice of its boons (`Buff`'s `by_slot`). Asked again at the same slot it stays as it is.
+    pub fn at_slot(mut self, slot: u32) -> SpellDef {
+        let more: u32 = self.parts.iter().map(|p| if let SpellPart::AreaGrows { per_slot } = p { per_slot * slot.saturating_sub(self.level.max(1)) } else { 0 }).sum();
+        if let Some(a) = self.area.as_mut().filter(|_| more > 0) {
+            a.feet += more;
+            // (Grown once: the spell asked again stays as it is.)
+            self.parts.retain(|p| !matches!(p, SpellPart::AreaGrows { .. }));
+        }
+        for p in &mut self.parts {
+            match p {
+                SpellPart::Lasts { by_slot, free_from } => {
+                    if let Some((_, rounds)) = by_slot.iter().rev().find(|x| x.0 <= slot) {
+                        self.duration_rounds = *rounds;
+                    }
+                    if *free_from > 0 && slot >= *free_from {
+                        self.concentration = false;
+                    }
+                }
+                SpellPart::Buff { buff, by_slot, .. } => {
+                    if let (Some(x), crate::srd::conditions::Buff::AttackDie { dice, .. } | crate::srd::conditions::Buff::SaveDie { dice, .. } | crate::srd::conditions::Buff::HitDamage { dice, .. }) = (dice_at(by_slot, slot), buff) {
+                        *dice = x.to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+        self
+    }
+
+    /// The slot level mode `k` asks for (`SpellPart::Mode`'s `from_slot`; 0 = any).
+    pub fn mode_from(&self, k: usize) -> u32 {
+        self.parts.iter().filter_map(|p| if let SpellPart::Mode { from_slot, .. } = p { Some(*from_slot) } else { None }).nth(k).unwrap_or(0)
+    }
+
+    /// Whether it acts only on one it holds already (`Only`'s `held`: Arcane Hand's crushing).
+    pub fn for_held(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p, SpellPart::Only { held: true, .. }))
+    }
+
+    /// The largest creature the whole spell, in the mode it is cast in, may take (its first `Only`'s `up_to_size`).
+    pub fn up_to_size(&self) -> Option<crate::srd::Size> {
+        self.parts.iter().find_map(|p| if let SpellPart::Only { up_to_size, .. } = p { Some(*up_to_size) } else { None }).flatten()
+    }
+
+    /// The spell as it is cast: without what a destroyed section of its wall leaves (`SpellPart::Breached`).
+    pub fn standing(mut self) -> SpellDef {
+        if let Some(k) = self.parts.iter().position(|p| *p == SpellPart::Breached) {
+            self.parts.truncate(k);
+        }
+        self
+    }
+
+    /// What a destroyed section of its wall leaves: the parts after `Breached` alone (none without it).
+    pub fn breached(mut self) -> SpellDef {
+        let k = self.parts.iter().position(|p| *p == SpellPart::Breached).map_or(self.parts.len(), |k| k + 1);
+        self.parts.drain(..k);
+        self
+    }
+
+    /// The area of the spell that its later uses move (`Lasting::steered`), and how far.
+    pub fn steered(&self) -> Option<u32> {
+        self.parts.iter().find_map(|p| if let SpellPart::Lasting { effect } = p { (effect.steered > 0).then_some(effect.steered) } else { None })
+    }
+
+    /// Whether it is cast at foes (an attack, a save, damage); not one the caster's side lets act on it (Calm Emotions).
     pub fn offensive(&self) -> bool {
-        self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. }))
+        !self.parts.contains(&SpellPart::Willing) && self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. }))
+    }
+
+    /// Whether it is cast at a foe (outside a fight it starts one): it harms and doesn't heal, and isn't one whose casting
+    /// only begins it (Produce Flame's flame: cast now, used in a fight).
+    pub fn starts_fight(&self) -> bool {
+        self.offensive() && !self.heals() && self.again().is_none_or(|a| a.1)
     }
 
     /// The names of its modes (`SpellPart::Mode`), in order; empty: it has none.
@@ -929,10 +1308,21 @@ impl SpellDef {
     /// The creature types the whole spell is for (its first part an `Only` with types): the types and whether
     /// it is for all others (`not`).
     pub fn only_for(&self) -> Option<(&[String], bool)> {
-        match self.parts.first() {
+        // (How it is aimed and how long it lasts doesn't count: Magic Circle's.)
+        match self.parts.iter().find(|p| !matches!(p, SpellPart::InSight | SpellPart::NotCaster | SpellPart::Lasts { .. })) {
             Some(SpellPart::Only { types, not, .. }) if !types.is_empty() => Some((types.as_slice(), *not)),
             _ => None,
         }
+    }
+
+    /// How many creatures (darts, rays) it takes cast at slot level `slot` (`SpellPart::Targets`: one more a slot level above its
+    /// own where it says so), [`ANY_NUMBER`] where it takes as many as there are; None: it says nothing of it.
+    pub fn target_count(&self, slot: u32) -> Option<u32> {
+        self.parts.iter().find_map(|p| match p {
+            SpellPart::Targets { count: 0, .. } => Some(ANY_NUMBER),
+            SpellPart::Targets { count, per_slot } => Some(count + per_slot * slot.saturating_sub(self.level.max(1))),
+            _ => None,
+        })
     }
 
     /// Whether it may be cast at a creature of type `kind` (`only_for`).
@@ -960,6 +1350,11 @@ impl SpellDef {
                     on = true;
                     false
                 }
+                // (A lasting area's later saves: nothing for those who make them.)
+                SpellPart::OnSave => {
+                    on = false;
+                    false
+                }
                 _ => on,
             })
             .collect()
@@ -969,10 +1364,15 @@ impl SpellDef {
 impl SpellPart {
     /// An `Only` part: whether the parts after it act on a creature of type `kind` with `hp` hit points now
     /// (None: another part).
+    /// Whether the parts after this one hang on something new: whom they act on, or another save.
+    pub fn gates(&self) -> bool {
+        matches!(self, SpellPart::Only { .. } | SpellPart::OnSave | SpellPart::ThenSave { .. })
+    }
+
     pub fn admits(&self, kind: &str, hp: i32) -> Option<bool> {
-        let SpellPart::Only { types, not, hp_at_most } = self else { return None };
+        let SpellPart::Only { types, not, hp_at_most, hp_over, .. } = self else { return None };
         let typed = types.is_empty() || type_matches(kind, types) != *not;
-        Some(typed && (*hp_at_most == 0 || hp <= *hp_at_most as i32))
+        Some(typed && (*hp_at_most == 0 || hp <= *hp_at_most as i32) && (*hp_over == 0 || hp > *hp_over as i32))
     }
 }
 
@@ -997,15 +1397,15 @@ mod tests {
     #[test]
     fn new_spell_parts_read_with_their_defaults() {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
-        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, start: false });
-        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, start: false });
-        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false });
+        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;
         d.parts = vec![SpellPart::WeaponAttack];
         // (True Strike: Self, but at a foe in the weapon's reach.)
         assert!(!d.self_only() && d.offensive());
-        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false }];
+        d.parts = vec![SpellPart::Buff { buff: crate::srd::conditions::Buff::Haste, on_caster: false, rounds: 0, until: Default::default(), by_slot: Vec::new() }];
         assert!(d.self_only());
         assert_eq!(d.again(), None);
         d.parts.push(parts[4].clone());
@@ -1029,7 +1429,7 @@ mod tests {
         let cold = d.in_mode(1);
         assert_eq!(cold.parts.len(), 3);
         assert_eq!(cold.range, SpellRange::Touch);
-        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1 });
+        assert_eq!(cold.parts[2], SpellPart::Condition { condition: crate::srd::conditions::Condition::Restrained, on_fail: true, rounds: 1, until: Default::default() });
         assert_eq!(d.in_mode(7).parts, acid.parts, "a mode past the last: the first");
         let plain = SpellDef::fresh("plain");
         assert_eq!(plain.in_mode(1), plain, "no modes: the spell itself");
@@ -1047,12 +1447,12 @@ mod tests {
         let mut f = SpellDef::fresh("friend");
         f.parts = ron::from_str(r#"[Only(types: ["beast"]), Save(ability: Wis, half: false)]"#).unwrap();
         assert!(f.allows_type("Beast") && !f.allows_type("humanoid"));
-        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0 };
+        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0, hp_over: 0, up_to_size: None, held: false };
         assert!(f.allows_type("beast") && !f.allows_type("undead"));
         let k: SpellPart = ron::from_str("Kill(hp: 100)").unwrap();
-        assert_eq!(k, SpellPart::Kill { hp: 100 });
+        assert_eq!(k, SpellPart::Kill { hp: 100, falls: false });
         let p: SpellPart = ron::from_str("Push(feet: 10)").unwrap();
-        assert_eq!(p, SpellPart::Push { feet: 10, toward: false });
+        assert_eq!(p, SpellPart::Push { feet: 10, toward: false, per_mod: 0 });
         let b: SpellPart = ron::from_str("Buff(buff: Detect(what: [\"magic\"]), on_caster: true)").unwrap();
         assert!(matches!(b, SpellPart::Buff { on_caster: true, .. }));
     }
@@ -1061,17 +1461,17 @@ mod tests {
     fn areas_cover_their_tiles() {
         let caster = (0, 0);
         // A 20 ft sphere: 4 tiles around the point, round.
-        let sphere = Area { shape: Shape::Sphere, feet: 20 }.tiles(caster, (10, 10));
+        let sphere = Area { shape: Shape::Sphere, feet: 20, width: 0 }.tiles(caster, (10, 10));
         assert!(sphere.contains(&(10, 10)) && sphere.contains(&(14, 10)) && sphere.contains(&(10, 6)) && !sphere.contains(&(14, 14)) && !sphere.contains(&(15, 10)));
         // A 15 ft cube: 3 x 3 tiles on the point.
-        let cube = Area { shape: Shape::Cube, feet: 15 }.tiles(caster, (5, 5));
+        let cube = Area { shape: Shape::Cube, feet: 15, width: 0 }.tiles(caster, (5, 5));
         assert_eq!(cube.len(), 9);
         assert!(cube.contains(&(4, 4)) && cube.contains(&(6, 6)));
         // A 15 ft cone toward the east: 3 tiles long, widening, not behind the caster.
-        let cone = Area { shape: Shape::Cone, feet: 15 }.tiles(caster, (5, 0));
+        let cone = Area { shape: Shape::Cone, feet: 15, width: 0 }.tiles(caster, (5, 0));
         assert!(cone.contains(&(1, 0)) && cone.contains(&(3, 1)) && cone.contains(&(3, -1)) && !cone.contains(&(-1, 0)) && !cone.contains(&(4, 0)) && !cone.contains(&(1, 2)));
         // A 30 ft line toward the south: 6 tiles, one wide.
-        let line = Area { shape: Shape::Line, feet: 30 }.tiles(caster, (0, 3));
+        let line = Area { shape: Shape::Line, feet: 30, width: 0 }.tiles(caster, (0, 3));
         assert_eq!(line.len(), 6);
         assert!(line.iter().all(|t| t.0 == 0 && t.1 > 0));
     }
@@ -1094,11 +1494,50 @@ mod tests {
         seen.len() == set.len() + 1
     }
 
+    /// A line of 10 feet is two tiles wide all along, straight, turned and across a corner; one without a width is one.
+    #[test]
+    fn a_wide_line_is_two_tiles_wide() {
+        for (dx, dy) in EIGHT.into_iter().chain([(7, 3), (-2, 9)]) {
+            let tiles = |width: u32| Area { shape: Shape::Line, feet: 60, width }.tiles((0, 0), (dx, dy));
+            let (one, two) = (tiles(0), tiles(10));
+            assert_eq!((one.len(), tiles(5).len(), two.len()), (12, 12, 24), "{dx},{dy}");
+            let all: std::collections::HashSet<_> = two.iter().collect();
+            assert!(all.len() == 24 && one.iter().all(|t| all.contains(t)) && !all.contains(&(0, 0)), "{dx},{dy}: {two:?}");
+        }
+    }
+
+    /// What a big creature breathes starts at the edge of its space, on the side it breathes to, and holds none of the space;
+    /// what lies around it reaches as far from every side.
+    #[test]
+    fn a_big_casters_area_starts_at_the_edge_of_its_space() {
+        let spell = |shape: Shape, feet: u32| SpellDef { area: Some(Area { shape, feet, width: 0 }), range: SpellRange::Caster, ..SpellDef::fresh("breath") };
+        // (A dragon three tiles across, its space 10..=12.)
+        let inside = |t: &(i32, i32)| (10..=12).contains(&t.0) && (10..=12).contains(&t.1);
+        let line = spell(Shape::Line, 60);
+        assert_eq!(line.area_tiles_from((10, 10), 3, (0, 11)), (1..=12).map(|i| (10 - i, 11)).collect::<Vec<_>>());
+        assert_eq!(line.area_tiles_from((10, 10), 3, (20, 12)), (1..=12).map(|i| (12 + i, 12)).collect::<Vec<_>>());
+        for d in [&line, &spell(Shape::Cone, 60), &spell(Shape::Sphere, 10), &spell(Shape::Cube, 15)] {
+            for at in [(0, 0), (11, 0), (30, 13), (12, 25), (9, 11)] {
+                let tiles = d.area_tiles_from((10, 10), 3, at);
+                assert!(!tiles.is_empty() && !tiles.iter().any(inside), "{:?} at {at:?}: {tiles:?}", d.area);
+            }
+        }
+        let around = spell(Shape::Sphere, 10).area_tiles_from((10, 10), 3, (11, 11));
+        assert!([(8, 11), (14, 11), (11, 8), (11, 14)].iter().all(|t| around.contains(t)) && !around.contains(&(7, 11)) && !around.contains(&(15, 11)), "{around:?}");
+        // (Somebody who stands between its feet is caught when it is aimed at, and what lies beyond.)
+        let under = line.area_tiles_from((10, 10), 3, (10, 11));
+        assert!(under.contains(&(10, 11)) && under.contains(&(9, 11)), "{under:?}");
+        // (For a caster of one tile nothing changes.)
+        for d in [&line, &spell(Shape::Sphere, 10)] {
+            assert_eq!(d.area_tiles_from((3, 3), 1, (9, 5)), d.area_tiles((3, 3), (9, 5)));
+        }
+    }
+
     #[test]
     fn cones_are_solid_and_as_large_in_every_direction() {
         for feet in [15, 30, 60] {
             let n = (feet / 5) as i32;
-            let cone = Area { shape: Shape::Cone, feet };
+            let cone = Area { shape: Shape::Cone, feet, width: 0 };
             let straight = cone.tiles((0, 0), (1, 0));
             // Straight ahead: the tiles whose middle lies in the cone, as before 0.36.
             let by_middle: Vec<(i32, i32)> = (1..=n).flat_map(|x| (-n..=n).map(move |y| (x, y))).filter(|&(x, y)| y.abs() as f32 <= x as f32 * 0.5 + 0.5).collect();
@@ -1137,14 +1576,14 @@ mod tests {
             }
         }
         // Burning Hands along a diagonal: 11 or 12 tiles where the old shape gave 8.
-        assert!(Area { shape: Shape::Cone, feet: 15 }.tiles((4, 4), (5, 5)).len() >= 11);
+        assert!(Area { shape: Shape::Cone, feet: 15, width: 0 }.tiles((4, 4), (5, 5)).len() >= 11);
     }
 
     #[test]
     fn lines_have_no_gaps_in_any_direction() {
         for feet in [15, 30, 100] {
             let n = (feet / 5) as i32;
-            let line = Area { shape: Shape::Line, feet };
+            let line = Area { shape: Shape::Line, feet, width: 0 };
             assert_eq!(line.tiles((0, 0), (1, 0)), (1..=n).map(|x| (x, 0)).collect::<Vec<_>>());
             for aim in EIGHT.into_iter().chain([(2, 1), (3, 1), (-1, 3), (4, -3)]) {
                 let hit = line.tiles((0, 0), aim);
@@ -1162,7 +1601,7 @@ mod tests {
             }
         }
         // Along a diagonal: the diagonal's tiles alone.
-        assert_eq!(Area { shape: Shape::Line, feet: 15 }.tiles((0, 0), (1, 1)), vec![(1, 1), (2, 2), (3, 3)]);
+        assert_eq!(Area { shape: Shape::Line, feet: 15, width: 0 }.tiles((0, 0), (1, 1)), vec![(1, 1), (2, 2), (3, 3)]);
     }
 
     #[test]
@@ -1173,8 +1612,8 @@ mod tests {
         assert_eq!(dice_at(&[], 3), None);
         // A new spell round-trips through its file.
         let mut d = SpellDef::fresh("x");
-        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0 }];
-        d.area = Some(Area { shape: Shape::Cone, feet: 30 });
+        d.parts = vec![SpellPart::Save { ability: crate::srd::Ability::Wis, half: false, fought: false }, SpellPart::Condition { condition: crate::srd::conditions::Condition::Frightened, on_fail: true, rounds: 0, until: Default::default() }];
+        d.area = Some(Area { shape: Shape::Cone, feet: 30, width: 0 });
         let back: SpellDef = ron::from_str(&ron::to_string(&d).unwrap()).unwrap();
         assert_eq!((back.parts, back.area, back.level), (d.parts, d.area, d.level));
     }

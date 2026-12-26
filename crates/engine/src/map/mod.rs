@@ -58,11 +58,11 @@ pub struct Map {
     pub lighting: MapLighting,
     /// Fog of war: the map screen only shows what the player has explored.
     pub fog: bool,
-    /// Rain, snow or fog over the map (a save game can override it: `WorldState::weather`).
+    /// Rain, snow or fog over the map (a save game can override it: `WorldState.maps.weather`).
     pub weather: Weather,
     /// Image layers moving at their own speed behind or over the map (sky, mist, clouds).
     pub parallax: Vec<ParallaxLayer>,
-    /// The wind over the map (a save game can override it: `WorldState::wind`): it moves still
+    /// The wind over the map (a save game can override it: `WorldState.maps.wind`): it moves still
     /// water, sways the trees and slants the rain.
     pub wind: Wind,
     /// The ways bodies of running water flow, set by the creator (0.42): one a body of water.

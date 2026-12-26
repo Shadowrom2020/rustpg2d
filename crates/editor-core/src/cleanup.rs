@@ -1,14 +1,14 @@
 //! Clean up unused files: the pictures, models, sounds, ground and fonts nothing in the game
 //! names, and files in the asset folders no definition names. What is ticked is deleted after
 //! a copy of it is put beside the project; what isn't is remembered as kept, so it isn't
-//! offered ticked again. What counts as unused is the engine's (`unused.rs`: the same list
+//! offered ticked again. What counts as unused is `rustpg-content`'s (`unused.rs`: the same list
 //! leaves the files out of an exported game).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use rustpg_content::unused::{self, Unused};
 use rustpg_engine::refactor::RefKind;
-use rustpg_engine::unused::{self, Unused};
 
 use crate::workspace::Workspace;
 
@@ -142,7 +142,7 @@ impl Workspace {
             return Err("no project is open".into());
         }
         if self.is_dirty() {
-            self.save_all();
+            self.save_all()?;
         }
         let kept = crate::files::load_settings().cleanup_kept.get(&self.cleanup_key()).cloned().unwrap_or_default();
         let project = rustpg_engine::project::Project { root: self.project.root.clone(), config: self.project.config.clone(), db: self.project.db.clone() };
@@ -168,7 +168,7 @@ impl Workspace {
         let found = match found {
             Ok(u) => u.deletable(),
             Err(e) => {
-                eprintln!("[editor] the clean-up on leaving: {e:#}");
+                rustpg_engine::say!(Editor, "the clean-up on leaving: {e:#}");
                 return None;
             }
         };
@@ -359,7 +359,7 @@ mod tests {
             std::fs::write(&file, b"OggS").unwrap();
             ws.make_from_file(RefKind::Sound, &file, name).unwrap();
             ws.history_frame(None);
-            ws.save_all();
+            ws.save_all().unwrap();
         };
         // A few spare things aren't worth asking about on leaving.
         for n in 1..OFFER_FROM {

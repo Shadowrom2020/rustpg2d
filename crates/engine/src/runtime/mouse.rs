@@ -63,6 +63,10 @@ impl Order {
 /// Mouse bookkeeping (hover display only shows while the mouse is in use).
 #[derive(Default)]
 pub(super) struct MouseState {
+    /// Click-to-move / click-to-act order (of whoever is walked: `walking.rs`).
+    pub(super) order: Option<Order>,
+    /// Where the last click landed (marker, age).
+    pub(super) click_marker: Option<(Vec2, f32)>,
     last: Vec2,
     idle: f32,
     /// What the last right-click was on: worked again while the button stays down (hold to repeat).
@@ -87,7 +91,8 @@ pub struct Pointed {
 impl Game {
     /// Debug description of the current order.
     pub fn order_debug(&self) -> String {
-        match &self.order {
+        let _in = self.put_in_place();
+        match &self.mouse.order {
             Some(o) => format!("{:?} path={} cd={:.2}", o.goal, o.path.len(), self.combat.cooldown),
             None => "none".into(),
         }
@@ -111,7 +116,7 @@ impl Game {
     /// on the face of a wall standing whole inside a building, the floor at the wall's foot in
     /// front of it (the room the view sees), not the floor of the room hidden behind it.
     pub(super) fn floor_seen(&self, p: Vec2) -> Vec2 {
-        let walls = self.walls_standing.borrow();
+        let walls = self.view.walls_standing.borrow();
         // (The wall drawn last there: the one nearest the viewer.)
         let Some(r) = walls.iter().filter(|(r, h)| crate::render::iso::covers(*r, *h, p)).map(|(r, _)| *r).max_by(|a, b| (a.right() + a.bottom()).total_cmp(&(b.right() + b.bottom()))) else { return p };
         foot_in_front(r, p)
@@ -135,7 +140,7 @@ impl Game {
                 None => None,
             },
             // (A corpse lies: wider than it is high.)
-            EntityKind::Character if e.corpse.is_some() => Some(vec2(ts * 1.25, ts * 0.75)),
+            EntityKind::Character if e.lying.corpse.is_some() => Some(vec2(ts * 1.25, ts * 0.75)),
             EntityKind::Character => None,
             EntityKind::Item => match db.item(&e.def) {
                 Some(d) => return self.assets.item_rect(db, d, e.body.facing, e.body.pos, ts),
@@ -236,7 +241,7 @@ impl Game {
     pub(super) fn building_under(&self, p: Vec2) -> Option<(crate::render::iso::Footprint, crate::building::SightHit)> {
         use crate::render::iso::Footprint;
         let db = &self.project.db;
-        let cover = self.cover.borrow();
+        let cover = self.view.cover.borrow();
         let mut best: Option<(Footprint, crate::building::SightHit)> = None;
         // (`flip`: a building placed mirrored is drawn with its width and depth swapped about its
         // middle: its walls, its door and its place in the drawing order are too.)
@@ -281,7 +286,7 @@ impl Game {
     pub(super) fn entity_print(&self, i: usize) -> crate::render::iso::Footprint {
         use crate::render::iso::Footprint;
         let e = &self.loaded.entities[i];
-        let feet = e.npc_seat.as_ref().map_or(e.body.pos, |s| vec2(e.body.pos.x, s.prop_feet.y + 0.5));
+        let feet = e.routine.npc_seat.as_ref().map_or(e.body.pos, |s| vec2(e.body.pos.x, s.prop_feet.y + 0.5));
         let prop = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten();
         let big = self.ts() * 1.25;
         let print = match prop.map(|d| (d, d.hitbox_facing(e.body.facing))) {
@@ -294,7 +299,8 @@ impl Game {
     /// The entity drawn under the screen point over ground point `p` that `take` keeps: among
     /// those whose picture is there ([`Self::entity_screen_rect`]), the one drawn last (in the
     /// isometric order: in front of the others); none drawn behind the building the pointer is on ([`Self::building_under`]):
-    /// its walls and roof are what is seen there; none faded see-through over someone.
+    /// its walls and roof are what is seen there; none faded see-through over someone. (One faded only for someone to
+    /// talk to behind it, a market stall, still counts where no character is under the pointer.)
     fn under(&self, p: Vec2, take: impl Fn(usize) -> bool) -> Option<usize> {
         let s = self.seen_on_screen(p);
         let wall = self.building_under(p).map(|(print, _)| print);
@@ -307,24 +313,86 @@ impl Game {
             .filter(|(i, e)| (e.active || self.openable_corpse(*i)) && e.body.pos.distance(p) < ts * NEAR_TILES)
             // (Nor what is see-through now, faded over someone behind it (a front door over the
             // hero standing in its doorway): the floor seen through it is what the pointer is on.)
-            .filter(|(i, e)| self.entity_screen_holds(e, s) && take(*i) && !self.gone_with_walls.borrow().contains(i) && !self.cover.borrow().contains_key(&(1, *i)))
+            .filter(|(i, e)| (self.entity_screen_holds(e, s) || self.lies_under(*i, s)) && take(*i) && !self.view.gone_with_walls.borrow().contains(i) && (!self.view.cover.borrow().contains_key(&(1, *i)) || self.view.cover_talkers.borrow().contains(&(1, *i))))
             .map(|(i, _)| (i, self.entity_print(i)))
             .filter(|(_, print)| wall.as_ref().is_none_or(|w| crate::render::iso::drawn_over(w, print)))
-            .reduce(|a, b| if crate::render::iso::drawn_over(&a.1, &b.1) { b } else { a })
+            .reduce(|a, b| {
+                let person = |i: usize| self.loaded.entities[i].kind == EntityKind::Character;
+                // (Who lies there, before the bed or the rug under them.)
+                if person(a.0) != person(b.0) {
+                    if let Some(i) = [a.0, b.0].into_iter().find(|&i| self.lies_under(i, s)) {
+                        return if i == a.0 { a } else { b };
+                    }
+                }
+                if let Some(i) = (person(a.0) && person(b.0)).then(|| self.nearer_figure(a.0, b.0, s)).flatten() {
+                    return if i == a.0 { a } else { b };
+                }
+                let through = |a: usize, b: usize| self.view.cover_talkers.borrow().contains(&(1, a)) && self.loaded.entities[b].kind == EntityKind::Character;
+                if through(a.0, b.0) || (!through(b.0, a.0) && crate::render::iso::drawn_over(&a.1, &b.1)) { b } else { a }
+            })
             // Furniture in use: its user (clicking a bed talks to the sleeper).
             .map(|(i, _)| self.user_of(i).unwrap_or(i))
+    }
+
+    /// How surely screen point `s` is on character `i` as it was drawn last frame: 2 on the middle of the box round its
+    /// pose, 1 on the box (its reach: an arm, a held weapon), 0 beside or above it. None when it wasn't drawn.
+    fn on_figure(&self, i: usize, s: Vec2) -> Option<u8> {
+        let (lo, hi) = crate::render::scene3d::drawn_figure(self.loaded.entities[i].body.pos)?.0;
+        let v = self.view();
+        let holds = |k: f32| {
+            let (c, half) = ((lo + hi) / 2.0, (hi - lo) / 2.0 * vec3(k, 1.0, k));
+            let corners: Vec<Vec2> = (0..8)
+                .map(|n| {
+                    let p = c + half * vec3(if n & 1 == 0 { -1.0 } else { 1.0 }, if n & 2 == 0 { -1.0 } else { 1.0 }, if n & 4 == 0 { -1.0 } else { 1.0 });
+                    v.above(vec2(p.x, p.z), p.y * crate::render::iso::HEIGHT)
+                })
+                .collect();
+            crate::render::in_hull(&corners, s)
+        };
+        Some(if holds(0.5) { 2 } else { u8::from(holds(1.0)) })
+    }
+
+    /// Whether character `i` was drawn lying (in a bed, on the ground) and screen point `s` is on its body: its picture is
+    /// beside the upright box others are found in.
+    fn lies_under(&self, i: usize, s: Vec2) -> bool {
+        let e = &self.loaded.entities[i];
+        e.kind == EntityKind::Character && crate::render::scene3d::drawn_figure(e.body.pos).is_some_and(|(_, lying)| lying) && self.on_figure(i, s).is_some_and(|on| on > 0)
+    }
+
+    /// Which of two characters found under screen point `s` the pointer is really on (each is found in a tile-sized box,
+    /// wider than most figures): a much smaller one (a cat at someone's feet), which can be clicked nowhere else; else
+    /// the one whose figure is there; of two there on the same spot, who isn't of the party. None: the drawing order
+    /// says it.
+    fn nearer_figure(&self, a: usize, b: usize, s: Vec2) -> Option<usize> {
+        let (on_a, on_b) = (self.on_figure(a, s)?, self.on_figure(b, s)?);
+        let (v, e) = (self.view(), |i: usize| &self.loaded.entities[i]);
+        let tall = |i: usize| self.character_frame_size(&e(i).person.appearance).1;
+        let small = |i: usize, on: u8, other: usize| tall(i) < tall(other) * 0.7 && on > 0 && s.y >= v.above(e(i).body.pos, tall(i)).y;
+        let guest = |i: usize, other: usize| e(i).companion.is_none() && e(other).companion.is_some() && e(i).body.pos.distance(e(other).body.pos) < self.ts() / 2.0;
+        if small(a, on_a, b) || small(b, on_b, a) {
+            return Some(if tall(a) < tall(b) { a } else { b });
+        }
+        if on_a != on_b {
+            return Some(if on_a > on_b { a } else { b });
+        }
+        // (Above the small one's head: the tall one behind it.)
+        if on_a > 0 && tall(a).min(tall(b)) < tall(a).max(tall(b)) * 0.7 {
+            return Some(if tall(a) > tall(b) { a } else { b });
+        }
+        [(a, b), (b, a)].into_iter().find(|&(i, other)| guest(i, other)).map(|(i, _)| i)
     }
 
     /// What stands under the pointer on the map being played: for an editor showing the game,
     /// where a click on a character or a prop opens what it is.
     pub fn thing_under_pointer(&self) -> Option<Pointed> {
+        let _in = self.put_in_place();
         let e = &self.loaded.entities[self.entity_under(self.mouse_world())?];
         Some(Pointed { map: self.loaded.map.name.clone(), kind: e.kind, def: e.def.clone(), name: e.name.clone(), uid: e.uid })
     }
 
     pub(super) fn uid_index(&self, uid: u32) -> Option<usize> {
         // (A corpse too: it is walked to and opened.)
-        self.loaded.entities.iter().position(|e| e.uid == uid && (e.active || e.corpse.is_some()))
+        self.loaded.entities.iter().position(|e| e.uid == uid && (e.active || e.lying.corpse.is_some()))
     }
 
     /// Close enough for the walked one (the hero, or a member walked alone) to talk to / hit an entity (also from a
@@ -382,7 +450,7 @@ impl Game {
         // on the way: `Game::hero_doors`.)
         let doors: Vec<TilePos> = self.hero_doors().into_iter().flat_map(|(_, tiles)| tiles).collect();
         // (Flying: over chasms, never stopping over one: `chasms.rs`; the one walked, a member walked alone too.)
-        let flier = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+        let flier = self.walked_who();
         let fly = !self.loaded.chasms.is_empty() && self.who_flies(flier);
         // (Not over a chasm's tile the collision layer paints *Solid*: nobody crosses it.)
         let over = |x: i32, y: i32| fly && self.loaded.chasms.contains_key(&(x, y)) && self.loaded.map.collision_at(x as u32, y as u32) != crate::map::CollisionOverride::Solid;
@@ -466,9 +534,9 @@ impl Game {
         let occ = &self.loaded.occupancy;
         let cut = |a: TilePos, b: TilePos| occ.step_cut(a, b);
         let is_drop = |t: TilePos| occ.has(t.0, t.1, OCC_DROP);
-        let who = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+        let who = self.walked_who();
         let times = self.who_jump_times(who);
-        let reach_ft = (super::movement::long_jump_ft(self.who_abilities(who).score(crate::srd::Ability::Str), true) as f32 * times) as u32;
+        let reach_ft = (super::movement::long_jump_ft(self.who_jump_score(who), true) as f32 * times) as u32;
         // Where the hero can walk (breadth first, as far as clicks look): tile -> steps.
         let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);
         let mut queue = VecDeque::from([start]);
@@ -537,9 +605,9 @@ impl Game {
         }
         let start = self.walked_tile();
         // (By the Strength of the one walked: a member walked alone jumps by its own.)
-        let who = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+        let who = self.walked_who();
         let times = self.who_jump_times(who);
-        let strength = self.who_abilities(who).score(crate::srd::Ability::Str);
+        let strength = self.who_jump_score(who);
         let reach = |run_up: bool| (super::movement::long_jump_ft(strength, run_up) as f32 * times) as u32;
         // Where the hero can walk: tile -> steps.
         let mut dist: std::collections::HashMap<TilePos, u32> = std::collections::HashMap::from([(start, 0)]);
@@ -620,14 +688,14 @@ impl Game {
 
     /// The hero sets off on a leap: the walk to the edge (the jump follows there, `chasms.rs`).
     pub(super) fn start_leap(&mut self, path: Vec<TilePos>, leap: super::chasms::Leap) {
-        self.order = Some(Order::new(Goal::Walk(leap.edge), VecDeque::from(path), self.walked_body().pos));
+        self.mouse.order = Some(Order::new(Goal::Walk(leap.edge), VecDeque::from(path), self.walked_body().pos));
         self.chasms.leap = Some(leap);
     }
 
     /// The hero walks to tile `t` (a click's walk, said when there is no way).
     pub(super) fn hero_walk_to(&mut self, t: TilePos) {
         if let Some(path) = self.plan_or_say(Goal::Walk(t)) {
-            self.order = Some(Order::new(Goal::Walk(t), path, self.walked_body().pos));
+            self.mouse.order = Some(Order::new(Goal::Walk(t), path, self.walked_body().pos));
         }
     }
 
@@ -635,7 +703,7 @@ impl Game {
     /// the HUD's ([`Self::hud_has_pointer`]). Each part says it with what it really drew.
     pub(super) fn hud_part(&self, r: Rect) {
         if r.w > 0.0 && r.h > 0.0 {
-            self.hud_parts.borrow_mut().push(r);
+            self.hud.parts.borrow_mut().push(r);
         }
     }
 
@@ -650,8 +718,12 @@ impl Game {
     /// captions): it frames nothing in the world there, and its clicks and right-clicks don't
     /// reach the world (no walk, no use, no attack, no fight cursor).
     pub(super) fn hud_has_pointer(&self) -> bool {
-        let m = input::mouse_pos();
-        self.hud_parts.borrow().iter().any(|r| r.contains(m))
+        self.hud_at(input::mouse_pos())
+    }
+
+    /// Whether screen point `p` is on a part of the HUD drawn last frame.
+    pub(super) fn hud_at(&self, p: Vec2) -> bool {
+        self.hud.parts.borrow().iter().any(|r| r.contains(p))
     }
 
     /// Mouse clicks in the world. Called every frame while gameplay accepts input.
@@ -670,7 +742,7 @@ impl Game {
         }
         self.mouse.idle = 0.0;
         // (At the bottom of a chasm a click offers climbing out: nothing else can be done there.)
-        if self.world.in_chasm.is_some() {
+        if self.world.place.in_chasm.is_some() {
             self.offer_climb();
             return;
         }
@@ -693,7 +765,7 @@ impl Game {
             None if right => Goal::InteractTile(tile),
             _ => Goal::Walk(tile),
         };
-        self.click_marker = Some((floor, 0.0));
+        self.mouse.click_marker = Some((floor, 0.0));
         // Already next to the target: no path needed. Someone keeping a stall: only from its
         // front, when that can be reached (else from wherever the hero can talk to them).
         let front = match goal {
@@ -720,16 +792,16 @@ impl Game {
         if let (Goal::Walk(t) | Goal::InteractTile(t), false) = (goal, self.loaded.chasms.is_empty()) {
             let walked = path.as_ref().map(VecDeque::len);
             // (The one walked jumps: a member walked alone by its own Strength.)
-            let who = self.walked().map_or(super::turns::Who::Player, |i| super::turns::Who::Npc(self.loaded.entities[i].uid));
+            let who = self.walked_who();
             if walked.is_none_or(|w| w > 2) && !self.who_flies(who) {
                 match self.plan_leap(t) {
                     LeapPlan::Leap(path, leap, feet, total) if super::chasms::jump_worth_it(walked, total) => {
-                        self.order = None;
+                        self.mouse.order = None;
                         self.open_chasm_menu(super::chasms::Offer::Leap { path, leap, feet });
                         return;
                     }
                     LeapPlan::TooFar if walked.is_none() => {
-                        self.order = None;
+                        self.mouse.order = None;
                         self.ui.toast(crate::lang::tr_ui("Too far to jump.").into_owned());
                         return;
                     }
@@ -739,18 +811,28 @@ impl Game {
         }
         match path {
             Some(path) => {
-                self.order = Some(Order { front: to_front, ..Order::new(goal, path, self.walked_body().pos) })
+                self.mouse.order = Some(Order { front: to_front, ..Order::new(goal, path, self.walked_body().pos) })
             }
             None => {
                 // Ranged attacks don't need a path if the target is within range.
                 if matches!(goal, Goal::Attack(_)) && self.current_weapon().is_some_and(|w| w.ranged.is_some()) {
-                    self.order = Some(Order::new(goal, VecDeque::new(), self.walked_body().pos));
+                    self.mouse.order = Some(Order::new(goal, VecDeque::new(), self.walked_body().pos));
                 } else {
-                    self.order = None;
+                    self.mouse.order = None;
                     self.ui.toast("Can't get there.".into());
                 }
             }
         }
+    }
+
+    /// The walked one goes to entity `uid` and uses it, as after a right-click on it. False: there is no way.
+    pub(super) fn order_interact(&mut self, uid: u32) -> bool {
+        let goal = Goal::Interact(uid);
+        let ready = self.uid_index(uid).is_some_and(|i| self.in_reach(i));
+        let path = if ready { Some(VecDeque::new()) } else { self.plan(goal) };
+        let Some(path) = path else { return false };
+        self.mouse.order = Some(Order::new(goal, path, self.walked_body().pos));
+        true
     }
 
     /// Options › Accessibility › Hold to repeat: the right mouse button held on a tree or a rock
@@ -760,7 +842,7 @@ impl Game {
             self.mouse.hold = None;
             return;
         }
-        if !self.settings.hold_repeat || self.order.is_some() || self.ui.dialog_open() {
+        if !self.settings.hold_repeat || self.mouse.order.is_some() || self.ui.dialog_open() {
             return;
         }
         let Some(i) = self.mouse.hold.and_then(|u| self.uid_index(u)) else { return };
@@ -778,11 +860,12 @@ impl Game {
 
     /// Advances the current order; returns the direction to walk this frame.
     pub(super) fn steer_order(&mut self, dt: f32) -> Vec2 {
-        let Some(mut order) = self.order.take() else { return Vec2::ZERO };
+        let Some(mut order) = self.mouse.order.take() else { return Vec2::ZERO };
         let dir = self.steer(&mut order, dt);
         if let Some(dir) = dir {
-            if self.order.is_none() {
-                self.order = Some(order);
+            // (The strike that started a fight ends the order: `start_combat`.)
+            if self.mouse.order.is_none() && self.fight.is_none() {
+                self.mouse.order = Some(order);
             }
             dir
         } else {
@@ -837,7 +920,7 @@ impl Game {
                         self.attack_at(Some(target));
                     }
                     order.path.clear();
-                    self.player.moving = false;
+                    self.player_mut().moving = false;
                     return Some(Vec2::ZERO);
                 }
             }
@@ -907,7 +990,7 @@ impl Game {
                 if self.walked_tile() != t {
                     self.face_towards(vec2((t.0 as f32 + 0.5) * ts, (t.1 as f32 + 0.5) * ts + self.walked_body().hitbox.y / 2.0));
                 }
-                for uid in self.zones_inside.clone() {
+                for uid in self.events.zones_inside.clone() {
                     self.fire(GameEvent::Interact, Source::Zone(uid));
                 }
                 // (Only what stands on the tile clicked: a right-click on open floor beside a pew
@@ -945,14 +1028,14 @@ impl Game {
             return;
         }
         let (ts, u) = (self.ts(), self.u());
-        if let Some(o) = &self.order {
+        if let Some(o) = &self.mouse.order {
             for p in &o.path {
                 // (On a pier or a bridge, on its top.)
                 let r = self.on_deck(Rect::new((p.0 as f32 + 0.5) * ts - u, (p.1 as f32 + 0.5) * ts - u, 2.0 * u, 2.0 * u));
                 draw_rectangle(r.x, r.y, r.w, r.h, Color::new(1.0, 1.0, 1.0, 0.5));
             }
         }
-        if let Some((p, age)) = self.click_marker {
+        if let Some((p, age)) = self.mouse.click_marker {
             let r = (6.0 * (1.0 - age / 0.6) + 1.0) * u;
             let p = p + self.deck_shift(p);
             // (A ring on the ground.)
@@ -981,7 +1064,7 @@ impl Game {
             let me = c.current();
             let who = self.who_at(c.cursor).filter(|w| *w != me.who)?;
             let foe = c.fighter(who).is_some_and(|f| f.side != me.side);
-            if let super::turns::Who::Npc(uid) = who {
+            if let Some(uid) = who.npc() {
                 if foe && self.unseen_foe(uid) {
                     return None;
                 }
@@ -990,7 +1073,7 @@ impl Game {
         }
         let Some(Mark::Thing(i)) = self.pointer_mark() else { return None };
         let e = &self.loaded.entities[i];
-        let kind = if e.kind == EntityKind::Character && e.hostile && e.max_hp > 0 && e.corpse.is_none() {
+        let kind = if e.kind == EntityKind::Character && e.hostile && e.max_hp > 0 && e.lying.corpse.is_none() {
             Outline::Foe
         } else if self.shows_locked(i) {
             Outline::Locked

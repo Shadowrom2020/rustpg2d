@@ -24,7 +24,7 @@ fn place_finds_a_character_by_its_definition() {
     m.entities.push(EntityInstance::new(uid, EntityKind::Character, "giant-rat", 20.0 * 32.0 + 16.0, 20.0 * 32.0 + 31.0));
     rustpg_engine::map::io::save(&m, &path).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    std::fs::write(root.join("saves/start.ron"), "(version: 3, flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"village\", player_pos: (1904.0, 991.0), player_facing: Up, hour: 12.0)").unwrap();
+    std::fs::write(root.join("saves/start.ron"), "(version: 4, place: (map: \"village\", pos: (1904.0, 991.0), facing: Up), clock: (hour: 12.0))").unwrap();
     let project = Project::load(&root).expect("the example loads");
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     frames(&mut game, 5);

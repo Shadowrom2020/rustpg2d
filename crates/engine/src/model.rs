@@ -3,11 +3,14 @@
 //! weights per vertex), the node tree with the skin's joints, the animation clips (more can come
 //! from other files of the same rig: [`Model::add_clips`]) and the base-colour texture, downsized
 //! for the pixel look. [`Model::pose`] samples a clip into node transforms (root motion removed),
-//! [`Model::skin`] deforms the mesh. Drawing is `render/model.rs`.
+//! [`Model::skin`] deforms the mesh. Drawing is `render/model/`.
 
 use anyhow::{anyhow, bail, Context, Result};
 use gfx::math::{Mat4, Quat, Vec2, Vec3};
 use gfx::texture::{Image, Wrap};
+
+/// The model characters without one of their own are drawn as (a project may have its own).
+pub const MANNEQUIN: &str = "mannequin";
 
 /// One vertex of the skinned mesh in its bind pose.
 #[derive(Clone, Copy, Debug, PartialEq)]

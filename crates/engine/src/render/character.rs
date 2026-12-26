@@ -1,5 +1,5 @@
 //! What a character does, for the pose its model is rendered in ([`Anim`]), and the look and
-//! equipment of a placed character. Characters are 3D models (`render/model.rs`).
+//! equipment of a placed character. Characters are 3D models (`render/model/`).
 
 use crate::defs::{Appearance, CharacterDef};
 use crate::entity::EntityInstance;

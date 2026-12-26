@@ -13,6 +13,10 @@
 //!   camera doesn't send them to the GPU.
 //! - Shaders are WGSL (see [`material`]).
 
+// (Fills example_project before the tests are built: audio.rs reads a sound of it.)
+#[cfg(test)]
+use rustpg_checkout_filled as _;
+
 pub mod audio;
 pub mod batch;
 pub mod camera;
@@ -25,6 +29,7 @@ pub mod material;
 pub mod math;
 pub mod models;
 pub mod prelude;
+pub mod rand;
 pub mod scene;
 pub mod shapes;
 pub mod text;
@@ -33,8 +38,6 @@ pub mod time;
 pub mod window;
 
 mod rect;
-
-pub use quad_rand as rand;
 
 use std::cell::Cell;
 use std::sync::Arc;
@@ -94,6 +97,8 @@ pub(crate) struct Context {
     /// sent faster than the card finished them, and what they waited with (some gigabytes of the
     /// process's memory) was never given back. None with a window or an application's own device.
     pub off_screen: Option<Option<wgpu::SubmissionIndex>>,
+    /// Nobody sees the frames drawn now ([`set_unseen`]).
+    pub unseen: bool,
 }
 
 thread_local! {
@@ -225,6 +230,7 @@ pub(crate) fn install(gpu: gpu::Gpu, width: u32, height: u32, conf: &conf::Conf)
         wishes: window::Wishes::default(),
         screen_copy: None,
         off_screen: None,
+        unseen: false,
     };
     let old = CONTEXT.with(|c| c.replace(Box::into_raw(Box::new(ctx))));
     if !old.is_null() {
@@ -258,6 +264,20 @@ pub fn end_frame() {
     }
 }
 
+/// Whether the frames from now on are seen by nobody (tests that only let time pass): the program draws them as ever, with
+/// everything it keeps count of while it does, but the card gets no work for the screen's picture; what is drawn into
+/// pictures of their own (render targets, kept beyond the frame) is drawn as ever. The screen's picture is not to be
+/// read then: it is an older frame's, or none. Said before [`begin_frame`], or by who is about to draw the screen anew.
+pub fn set_unseen(unseen: bool) {
+    get_context().unseen = unseen;
+}
+
+/// Whether nobody sees the frame drawn now ([`set_unseen`]): work for the card that only the screen's picture needs may be
+/// left out.
+pub fn unseen() -> bool {
+    get_context().unseen
+}
+
 /// How long a frame off screen waits for the card to finish the frame before it (a card that
 /// takes longer is not waited for: the frame goes on).
 const IN_FLIGHT_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -266,7 +286,7 @@ const IN_FLIGHT_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 /// back does it first.
 pub fn flush() {
     let ctx = get_context();
-    ctx.gl.flush(&ctx.gpu, &ctx.screen, ctx.clock.shader_time());
+    ctx.gl.flush(&ctx.gpu, &ctx.screen, ctx.clock.shader_time(), ctx.unseen);
 }
 
 /// Runs `f` with `screen` as the screen and `input` as the input: what `f` draws on "the screen"

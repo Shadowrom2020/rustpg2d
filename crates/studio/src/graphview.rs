@@ -222,7 +222,7 @@ impl GraphView {
             Ok(g) => self.graph = g,
             Err(e) => {
                 self.graph = Graph { map: map.to_string(), ..Default::default() };
-                eprintln!("[editor] the events graph: {e}");
+                rustpg_engine::say!(Editor, "the events graph: {e}");
             }
         }
         self.pos.retain(|k, _| self.graph.nodes.contains(k));

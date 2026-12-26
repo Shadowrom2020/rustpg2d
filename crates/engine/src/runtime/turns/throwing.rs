@@ -23,6 +23,24 @@ pub(in crate::runtime) struct Thrown {
     pub drop: Option<u32>,
     /// Thrown from the left hand (two-weapon fighting): picked up, it goes back there.
     pub offhand: bool,
+    /// Let go of because it burned (Heat Metal): that spell's source; "" = thrown.
+    pub hot: String,
+}
+
+/// Whether item `d` is metal, as Heat Metal asks: Heavy or Medium armor but hide; a weapon but those of wood, leather and rope
+/// (by its SRD index).
+pub(in crate::runtime) fn is_metal(d: &ItemDef) -> bool {
+    use crate::defs::ArmorCategory::{Heavy, Medium};
+    let armor = d.armor.as_ref().is_some_and(|a| matches!(a.category, Some(Heavy | Medium)));
+    const OTHER: [&str; 14] = ["hide-armor", "club", "greatclub", "quarterstaff", "whip", "net", "sling", "blowgun", "shortbow", "longbow", "crossbow-light", "crossbow-hand", "crossbow-heavy", "hide"];
+    (armor || d.weapon.as_ref().is_some_and(|w| w.ranged.is_none())) && !OTHER.contains(&d.srd.as_str())
+}
+
+/// Whether `gear`, an entry of a stat block's Gear line ("Chain Mail"), is the SRD's Heavy or Medium armor of metal (the game may have no
+/// such item, or call it otherwise).
+fn metal_armor(gear: &str) -> bool {
+    let g = gear.to_ascii_lowercase();
+    ["mail", "plate", "splint", "chain shirt"].iter().any(|x| g.contains(x))
 }
 
 /// Whether item `d` is the weapon a stat block attack named `attack` uses (by name, id or SRD
@@ -40,6 +58,7 @@ impl Game {
     pub(super) fn throw_net(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
         use crate::srd::conditions::{self, Condition, ConditionSpec};
         let dc = 8 + self.who_mod(who, crate::srd::Ability::Dex) + self.who_prof(who);
+        self.forces_save(who, target);
         let caught = self.who_size(target) < crate::srd::Size::Huge && !self.who_check(target, "dex", dc, true).is_some_and(|r| r.success == Some(true));
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {
@@ -77,9 +96,9 @@ impl Game {
             return self.offhand_item(who);
         }
         match who {
-            Who::Player => self.world.equipment.item(EquipSlot::Weapon).map(str::to_string),
-            Who::Npc(_) => {
-                let held = self.who_index(who).and_then(|i| self.loaded.entities[i].equipment.item(EquipSlot::Weapon)).filter(|id| self.project.db.item(id).is_some_and(|d| item_for_attack(d, &spec.name) || spec.name.is_empty()));
+            Who::HERO => self.worn(who, EquipSlot::Weapon).map(str::to_string),
+            _ => {
+                let held = self.worn(who, EquipSlot::Weapon).filter(|id| self.project.db.item(id).is_some_and(|d| item_for_attack(d, &spec.name) || spec.name.is_empty()));
                 held.map(str::to_string).or_else(|| self.project.db.items.iter().find(|d| item_for_attack(d, &spec.name)).map(|d| d.id.clone()))
             }
         }
@@ -93,33 +112,49 @@ impl Game {
     /// After a throw: the weapon leaves the hand and lands next to the target; the attack is gone
     /// until it is picked up again. A consumable one (a flask, a vial) shatters instead.
     pub(super) fn after_throw(&mut self, who: Who, target: Who, spec: &AttackSpec) {
+        self.leaves_hand(who, target, spec, "");
+    }
+
+    /// `who` burns itself on the metal of spell `source` (Heat Metal): it lets go of the metal weapon in its hand, which lands
+    /// beside it and is picked up again as a thrown one. False when it can't: it wears metal armor (then that is what glows),
+    /// or holds no weapon of metal.
+    pub(super) fn lets_go_of_metal(&mut self, who: Who, source: &str) -> bool {
+        if self.fight.is_none() || self.in_own_shape(who) || self.in_spell_shape(who) {
+            return false;
+        }
+        let db = &self.project.db;
+        let worn = self.worn(who, EquipSlot::Body).and_then(|id| db.item(id)).is_some_and(is_metal);
+        let gear = self.who_block(who).is_some_and(|b| b.gear.iter().any(|g| metal_armor(g)));
+        if worn || gear {
+            return false;
+        }
+        let held = self.attack_specs(who).into_iter().find(|s| !s.spell && self.thrown_item(who, s).and_then(|id| self.project.db.item(&id)).is_some_and(is_metal));
+        let Some(spec) = held else { return false };
+        self.leaves_hand(who, who, &spec, source);
+        true
+    }
+
+    /// Whether `who` let go of what spell `source` heats and hasn't taken it up again.
+    pub(super) fn let_go_of(&self, who: Who, source: &str) -> bool {
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.thrown.iter().any(|t| t.hot == source))
+    }
+
+    /// The weapon of `spec` leaves `who`'s hand: thrown at `target`, or (`hot`: the spell that heats it, or `drop`) dropped.
+    pub(super) fn leaves_hand(&mut self, who: Who, target: Who, spec: &AttackSpec, hot: &str) {
         let item = self.thrown_item(who, spec);
         let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         // Out of the hand (seen there until the release, `shown.rs`: the rules have it gone now).
         let release = |g: &mut Self, id: &String| g.show(crate::runtime::shown::Show::Release(who, spec.offhand, id.clone()));
-        match who {
-            Who::Player => {
-                if let Some(id) = &item {
-                    release(self, id);
-                    let slot = self.world.equipment.slot_mut(hand);
-                    match slot {
-                        Some(s) if s.count > 1 => s.count -= 1,
-                        _ => *slot = None,
-                    }
+        // (A creature's own attack may throw what it doesn't hold.)
+        if let Some(id) = item.as_ref().filter(|id| self.worn(who, hand) == Some(id.as_str())) {
+            release(self, id);
+            if let Some(slot) = self.worn_mut(who, hand) {
+                match slot {
+                    Some(s) if s.count > 1 => s.count -= 1,
+                    _ => *slot = None,
                 }
             }
-            Who::Npc(_) => {
-                if let (Some(i), Some(id)) = (self.who_index(who), &item) {
-                    if self.loaded.entities[i].equipment.item(hand) == Some(id.as_str()) {
-                        let id = id.clone();
-                        release(self, &id);
-                        let e = &mut self.loaded.entities[i];
-                        *e.equipment.slot_mut(hand) = None;
-                        crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[i]);
-                        self.persist_npc_items(i);
-                    }
-                }
-            }
+            self.things_changed(who);
         }
         // A consumable one shatters (a flask of alchemist's fire, a vial of acid): nothing lands.
         let shatters = item.as_ref().and_then(|id| self.project.db.item(id)).is_some_and(|d| d.consumable);
@@ -134,13 +169,13 @@ impl Game {
         }
         let name = self.who_name(who);
         let what = item.as_ref().and_then(|id| self.project.db.item(id)).map_or(spec.name.clone(), |d| crate::lang::tr(&d.name));
-        self.fight_log(crate::lang::tr_ui("{} throws the {}").replacen("{}", &name, 1).replacen("{}", &what, 1));
+        self.fight_log(crate::lang::tr_ui(if hot.is_empty() { "{} throws the {}" } else { "{} drops the {}" }).replacen("{}", &name, 1).replacen("{}", &what, 1));
         if shatters {
             return;
         }
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
-            // (The left hand's weapon is no attack of the stat block: the attacks stay.)
-            f.thrown.push(Thrown { attack: if who == Who::Player || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand });
+            // (The hero has no stat block to lose an attack of, and the left hand's weapon is none of one's: the attacks stay.)
+            f.thrown.push(Thrown { attack: if who == Who::HERO || spec.offhand { String::new() } else { spec.name.clone() }, item, drop, offhand: spec.offhand, hot: hot.to_string() });
         }
     }
 
@@ -190,24 +225,17 @@ impl Game {
         self.world.set_dropped_count(&map, uid, left);
         // (Into the hand it was thrown from.)
         let hand = if th.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
-        match who {
-            Who::Player => {
-                if self.world.equipment.item(hand).is_none() {
-                    *self.world.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
-                } else {
-                    self.world.give_item(&item, 1);
-                }
+        let one = crate::inventory::ItemStack::new(&item, 1);
+        match self.worn_mut(who, hand) {
+            Some(h) if h.is_none() => {
+                *h = Some(one);
+                self.things_changed(who);
             }
-            Who::Npc(_) => {
-                if let Some(j) = self.who_index(who) {
-                    let e = &mut self.loaded.entities[j];
-                    if e.equipment.item(hand).is_none() {
-                        *e.equipment.slot_mut(hand) = Some(crate::inventory::ItemStack::new(&item, 1));
-                    } else {
-                        e.inventory.push(crate::inventory::ItemStack::new(&item, 1));
-                    }
-                    crate::runtime::npc_items::apply_gear(&self.project.db, &mut self.loaded.entities[j]);
-                    self.persist_npc_items(j);
+            _ => {
+                if self.bag_add(who, one) > 0 {
+                    // (No room for it: at its feet.)
+                    let at = self.who_pos(who);
+                    self.place_drop(&item, 1, at);
                 }
             }
         }
@@ -222,7 +250,7 @@ impl Game {
     /// weapons lie there until picked up).
     pub(super) fn return_thrown(&mut self) {
         let Some(c) = &self.fight else { return };
-        let back: Vec<(Who, Thrown)> = c.order.iter().filter(|f| f.who != Who::Player && !f.out).flat_map(|f| f.thrown.iter().map(move |t| (f.who, t.clone()))).collect();
+        let back: Vec<(Who, Thrown)> = c.order.iter().filter(|f| f.who != Who::HERO && !f.out).flat_map(|f| f.thrown.iter().map(move |t| (f.who, t.clone()))).collect();
         for (who, th) in back {
             if let Some(i) = th.drop.and_then(|uid| self.loaded.entities.iter().position(|e| e.uid == uid && e.active)) {
                 self.take_back(who, i, &th);
@@ -253,17 +281,7 @@ impl Game {
             let (item, count) = (self.loaded.entities[i].def.clone(), self.loaded.entities[i].count);
             let spent = self.world.dropped_spent(&self.loaded.map.name, self.loaded.entities[i].uid);
             let stack = crate::inventory::ItemStack { spent, ..crate::inventory::ItemStack::new(&item, count) };
-            let left = match who {
-                Who::Player => self.world.inventory.add_stack(stack),
-                Who::Npc(_) => match self.who_index(who) {
-                    Some(j) => {
-                        self.loaded.entities[j].inventory.push(stack);
-                        self.persist_npc_items(j);
-                        0
-                    }
-                    None => count,
-                },
-            };
+            let left = self.bag_add(who, stack);
             if left == count {
                 continue;
             }
@@ -300,5 +318,20 @@ mod tests {
         assert!(!item_for_attack(&spear, "Javelin") && !item_for_attack(&spear, ""));
         let rope = ItemDef { name: "Spear".into(), ..ItemDef::fresh("rope") };
         assert!(!item_for_attack(&rope, "Spear"), "only weapons");
+    }
+
+    #[test]
+    fn metal_is_told_from_wood_and_leather() {
+        use crate::defs::{ArmorCategory, Weapon};
+        let weapon = |srd: &str| ItemDef { srd: srd.into(), weapon: Some(Weapon::melee("1d6")), ..ItemDef::fresh("w") };
+        let armor = |srd: &str, c: ArmorCategory| ItemDef { srd: srd.into(), armor: Some(ron::from_str(&format!("(slot: Body, category: Some({c:?}))")).unwrap()), ..ItemDef::fresh("a") };
+        assert!(is_metal(&weapon("scimitar")) && is_metal(&weapon("dagger")));
+        assert!(!is_metal(&weapon("club")) && !is_metal(&weapon("quarterstaff")) && !is_metal(&ItemDef::fresh("bread")));
+        assert!(is_metal(&armor("chain-mail", ArmorCategory::Heavy)) && is_metal(&armor("breastplate", ArmorCategory::Medium)));
+        for gear in ["Chain Mail", "Chain Shirt", "Breastplate", "Half Plate Armor", "Splint Armor", "Scale Mail"] {
+            assert!(metal_armor(gear), "{gear}");
+        }
+        assert!(!["Hide Armor", "Studded Leather Armor", "Leather Armor", "Shield", "Scimitar"].iter().any(|g| metal_armor(g)));
+        assert!(!is_metal(&armor("hide-armor", ArmorCategory::Medium)) && !is_metal(&armor("leather-armor", ArmorCategory::Light)));
     }
 }

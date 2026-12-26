@@ -27,6 +27,8 @@ fn lengths_are_shown_in_the_languages_units() {
     let project = Project::load(&tmp.join("proj")).expect("the example project loads");
     let start = StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), lang: Some("en".into()), ..Default::default() };
     let mut game = Game::new(project, start).expect("the game starts");
+    // (What the test asks the engine for itself, a length in its units, is this game's.)
+    let _in = game.put_in_place();
     assert!(until(&mut game, 400, |g| !g.fading()), "the village: {}", game.status());
     frames(&mut game, 2);
     // English: feet, as the rules count them.

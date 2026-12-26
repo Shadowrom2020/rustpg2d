@@ -4,9 +4,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
+use crate::character::CharacterState;
 use crate::entity::Facing;
 use crate::defs::EquipSlot;
 use crate::inventory::{Inventory, ItemStack};
+
+mod parts;
+pub use parts::*;
 
 /// Items worn / held by a character (the player's are not part of the inventory grid).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -195,10 +199,16 @@ pub struct PatrolState {
     pub route: Option<crate::entity::PatrolRoute>,
 }
 
-/// The save game layout this version writes (`WorldState::version`): 3 since 0.41.0. A save of
-/// an older layout (or none) is refused with `project::MADE_BEFORE_041`; every field a save of
+/// The save game layout this version writes (`WorldState::version`): 4 since 0.45.0. A save of
+/// an older layout (or none) is refused with `project::MADE_BEFORE_045`; every field a save of
 /// this layout lacks has a default.
-pub const SAVE_VERSION: u32 = 3;
+pub const SAVE_VERSION: u32 = 4;
+
+/// Whether a save with a field nothing reads is refused: in the engine's own tests and with `RUSTPG_STRICT_SAVES=1` (the
+/// tests that play, scripted runs on saves written by hand). The game itself passes over such fields.
+fn strict_saves() -> bool {
+    cfg!(test) || std::env::var_os("RUSTPG_STRICT_SAVES").is_some_and(|v| v == "1")
+}
 
 /// What a roll rolled again by Heroic Inspiration says beside its label in the roll log ("Athletics (heroic inspiration)").
 pub const HEROIC_REROLL: &str = "heroic inspiration";
@@ -207,10 +217,21 @@ fn save_version<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> 
     s.serialize_u32(SAVE_VERSION)
 }
 
+/// What a save keeps of a spawner or encounter zone of the map it was made on (`runtime/spawner.rs`).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub struct SpawnerLeft {
+    /// The definitions of those still standing.
+    pub alive: Vec<String>,
+    /// The minutes of the game's clock until each of the others comes back (`Respawn::After`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub timers: Vec<f32>,
+}
+
 /// The hero in a beast's shape (Wild Shape, Polymorph): the beast's stat block (AC, speeds,
-/// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph; Polymorph's hit points
-/// too) stands in for the hero's until it ends. In Wild Shape the hero keeps their own hit points
-/// (`own_hp`) and gains temporary ones (SRD 5.2.1).
+/// attacks, size, senses; STR, DEX and CON, all six scores with Polymorph) stands in for the hero's until it ends. The
+/// hero keeps their own hit points and gains temporary ones (SRD 5.2.1).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -219,438 +240,62 @@ pub struct HeroShape {
     pub form: String,
     /// What gave it: a spell's source (`polymorph@player`), a class action (`wild-shape`).
     pub source: String,
-    /// The beast's maximum hit points.
-    pub max_hp: i32,
-    /// The hero's own hit points and ability scores, back when the shape ends.
-    pub hero_hp: i32,
+    /// The hero's own ability scores, back when the shape ends.
     pub abilities: crate::srd::Abilities,
     /// Seconds left (0 = until it ends otherwise: concentration, 0 hit points).
     pub seconds: f32,
-    /// The hero keeps their own hit points in the shape (Wild Shape by SRD 5.2.1: temporary hit
-    /// points instead of the beast's); `max_hp` / `hero_hp` are then unused.
-    pub own_hp: bool,
+    /// The shape lives on its temporary hit points and ends with them (Polymorph by SRD 5.2.1; Wild Shape doesn't).
+    pub on_temp_hp: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct WorldState {
-    /// [`SAVE_VERSION`] of the program that wrote the save (0: none written, a save of before
-    /// 0.12); written as the current one.
+    /// [`SAVE_VERSION`] of the program that wrote the save (0: none written); written as the current one.
     #[serde(default, serialize_with = "save_version")]
     pub version: u32,
-    pub flags: BTreeSet<String>,
-    pub vars: BTreeMap<String, i64>,
-    pub inventory: Inventory,
-    /// map name -> entity uid -> state
-    pub entities: BTreeMap<String, BTreeMap<u32, EntityState>>,
-    /// Keys of `once` triggers that already fired.
-    pub fired: BTreeSet<String>,
-    pub current_map: String,
-    pub player_pos: (f32, f32),
-    pub player_facing: Facing,
-    /// `None` until the game starts (then set to the player's max HP).
-    #[serde(default)]
-    pub player_hp: Option<i32>,
-    /// The hero's temporary hit points (SRD 5.2.1): lost before hit points, not added together
-    /// (the higher counts), gone after a long rest.
-    #[serde(default, skip_serializing_if = "is_zero_i32")]
-    pub temp_hp: i32,
-    #[serde(default)]
-    pub equipment: Equipment,
     /// Seconds since the Unix epoch when this was saved.
     #[serde(default)]
     pub saved_at: u64,
-    /// Total play time in seconds.
+    /// Where the hero is.
+    /// (The one part a save has to have: one without it is of another layout.)
+    pub place: Place,
+    /// The world's time, and what was settled at which.
+    #[serde(default = "Clock::at_start")]
+    pub clock: Clock,
+    /// What the hero has as every member of the party does: class, level, experience, slots, conditions… (0.45).
     #[serde(default)]
-    pub play_time: f64,
-    /// Time of day in hours (0..24), advanced while playing.
-    #[serde(default = "crate::project::default_start_hour")]
-    pub hour: f32,
-    /// Days passed since the game began (the clock wrapping past midnight, sleeping).
+    pub hero: CharacterState,
+    /// Who the hero is and what only the hero has ([`WorldState::hero`] is what every member of the party has too).
     #[serde(default)]
-    pub day: u32,
-    /// map -> spawner zone uid -> characters defeated for good (`Respawn::Never`).
+    pub person: HeroPerson,
+    /// The party beside the hero: its members, who leads, who died or waits, and its purse.
     #[serde(default)]
-    pub spawner_kills: BTreeMap<String, BTreeMap<u32, u32>>,
-    /// map -> spawner zones switched off by name ("" = all of the map's spawners).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub spawners_off: BTreeMap<String, std::collections::BTreeSet<String>>,
-    /// map -> entity uid -> contents of containers that have been opened.
+    pub party: PartyState,
+    /// How far the story is: flags and variables, what ran, quests, what is remembered.
     #[serde(default)]
-    pub containers: BTreeMap<String, BTreeMap<u32, Inventory>>,
-    /// map -> entity uid -> current stock of merchants the player traded with.
+    pub story: Story,
+    /// The world maps: the places known, the journey, the vehicles.
     #[serde(default)]
-    pub shops: BTreeMap<String, BTreeMap<u32, Vec<crate::defs::ShopEntry>>>,
-    /// quest id -> progress (started quests only).
+    pub travel: TravelState,
+    /// What changed on the maps, by map name.
     #[serde(default)]
-    pub quests: BTreeMap<String, crate::quest::QuestProgress>,
-    /// The player character's name and sex, chosen in the character creator.
+    pub maps: MapsState,
+    /// The rolls made.
     #[serde(default)]
-    pub player_name: String,
+    pub dice: DiceLog,
+    /// What events and scripts put on the screen until they take it away.
     #[serde(default)]
-    pub player_sex: Sex,
-    /// The player's race (`races::RaceDef`; "" = none).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub player_race: String,
-    /// The race of the player's subrace (`dwarf` for a hill dwarf; "" = none): *Player race*
-    /// conditions match it too.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub player_race_parent: String,
-    /// The hero's background (`backgrounds::BackgroundDef`; "" = none).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub player_background: String,
-    /// The hero's alignment (0.42: the creator's step, the action *Set alignment*,
-    /// `set_alignment()`); unaligned = none chosen.
-    #[serde(default, skip_serializing_if = "crate::alignment::Alignment::is_unaligned")]
-    pub alignment: crate::alignment::Alignment,
-    /// The god the hero worships (`gods::GodDef`, 0.42; "" = none).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub god: String,
-    /// Languages the hero speaks (`common`, `dwarvish`).
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub languages: BTreeSet<String>,
-    /// Damage types the hero resists (`poison`, `fire`).
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub resistances: BTreeSet<String>,
-    /// The creator's racial choices: choice id -> the picked options (`draconic-ancestry` ->
-    /// `["draconic-ancestry-red"]`, the high elf's cantrip, the background's languages).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub choices: BTreeMap<String, Vec<String>>,
-    /// The prop the player carries in both hands ("" = none; `Action::Carry`).
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub player_carrying: String,
-    /// The player's standing with factions that changed (others start from the attitude table).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub standing: BTreeMap<String, i32>,
-    /// The faction the player joined (*Set faction* on "player"); "" = their race's, else the
-    /// player character's.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub player_faction: String,
-    /// map -> items the player dropped there (they stay until picked up again).
-    #[serde(default)]
-    pub dropped: BTreeMap<String, Vec<DroppedItem>>,
-    /// Counter for the uids of dropped items (see [`DROPPED_UID_BASE`]).
-    #[serde(default)]
-    pub next_drop: u32,
-    /// map -> the corpses lying there (what each holds is in `containers` under its uid). A
-    /// corpse goes when the hero leaves its map or its time is up, and what it still holds then
-    /// lies on the ground (`dropped`, as left-behind loot).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub corpses: BTreeMap<String, Vec<Corpse>>,
-    /// The party members who died (0.44), in the order they died: no members any more (the party's size, the
-    /// experience, the lead), but who they were is kept, for the magic that brings them back, with or without their body.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dead: Vec<DeadMember>,
-    /// Characters waiting for the party away from where they are placed (0.44): sent by a script (`wait_at`), or a
-    /// member of the player's own who left the party where it stood. Each stands there (its schedule off) until it
-    /// joins again.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub waiting: Vec<Waiting>,
-    /// The party members the player made on the step *Your party* (0.44): each a character definition of the
-    /// game's own, placed nowhere (its key is `@own:N`, [`OWN_MAP`]).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub own_members: Vec<OwnMember>,
-    /// `wait_at(target, map, spawn)` of scripts: the game sends the character there once the script is done; not saved.
+    pub on_screen: OnScreen,
+    /// What scripts and rules asked of the game, taken once they are done. Not saved.
     #[serde(skip)]
-    pub wait_asks: Vec<WaitAsk>,
-    /// Seconds of play as the short limits of revival magic count them (Revivify's minute, 0.44): the real seconds
-    /// played outside fights, six a round in one.
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub play_clock: f64,
-    /// `revive(name, hp)` of scripts: the dead members' names and hit points (0 = all) the game brings back once the
-    /// script is done; not saved.
+    pub asks: Asks,
+    /// Who set the running event off, as `{speaker}` says it. Not saved.
     #[serde(skip)]
-    pub revive_asks: Vec<(String, i32)>,
-    /// The places of world maps discovered in play, by world map (places known from the start
-    /// aren't listed).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub known_places: BTreeMap<String, BTreeSet<String>>,
-    /// Where the party is on a world map: the place it last travelled to, or left a map by.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub world_place: Option<crate::worldmaps::WorldPlace>,
-    /// The places spells marked (`SpellPart::Travel` with `mark`: Word of Recall's sanctuary), by spell id.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub marked_places: BTreeMap<String, MarkedPlace>,
-    /// The journey under way on a world map (a game saved in the middle of one goes on with it).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub journey: Option<crate::worldmaps::Journey>,
-    /// The vehicles the party owns and where each lies (0.38).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub vehicles: Vec<crate::vehicles::OwnedVehicle>,
-    /// The last day whose upkeep of waiting vehicles was settled (the rules' *Upkeep of vehicles*).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub upkeep_day: Option<u32>,
-    /// What the party paid for its vehicles' upkeep so far, in copper pieces.
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub upkeep_paid: u32,
-    /// Maps the player owns (`set_home`): furniture can be placed there.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub homes: BTreeSet<String>,
-    /// map -> furniture the player placed there (a prop each, see [`FURNITURE_UID_BASE`]).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub furniture: BTreeMap<String, Vec<PlacedFurniture>>,
-    /// Counter for the uids of placed furniture.
-    #[serde(default)]
-    pub next_furniture: u32,
-    /// The hero's ability scores (SRD 5.2.1), STR to CHA.
-    #[serde(default)]
-    pub abilities: crate::srd::Abilities,
-    /// What the hero is proficient in: skills (`stealth`), tools (`thieves-tools`), saving throws
-    /// (`save:dex`); see [`crate::srd::abilities::proficiency_id`].
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub proficiencies: BTreeSet<String>,
-    /// The roll log: the last [`crate::srd::check::LOG_LEN`] rolls, newest last.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub rolls: Vec<crate::srd::RollRecord>,
-    /// The last check or saving throw (*Check passed*); not saved.
-    #[serde(skip)]
-    pub last_check: Option<crate::srd::RollRecord>,
-    /// Rolls made so far in this session (the game shows the new ones); not saved.
-    #[serde(skip)]
-    pub roll_count: u64,
-    /// Learned spells.
-    #[serde(default)]
-    pub spells: BTreeSet<String>,
-    /// Fog of war: explored tiles per map (only maps with fog of war).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub explored: BTreeMap<String, crate::fog::Explored>,
-    /// The look chosen in the character creator (figure and colours).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub player_appearance: Option<crate::defs::Appearance>,
-    /// NPCs whose equipment or carried items changed (scripts, actions): map -> uid -> items.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub npc_items: BTreeMap<String, BTreeMap<u32, NpcItems>>,
-    /// The player definition's clothing was put on (saves from before clothing get it once).
-    #[serde(default)]
-    pub dressed: bool,
-    /// Experience points gained in total (experience and levels).
-    #[serde(default)]
-    pub xp: u64,
-    /// The player's level; 0 in old saves and fresh worlds means 1 (see [`WorldState::player_level`]).
-    #[serde(default)]
-    pub level: u32,
-    /// The hit points each level up gave (the hit die's roll; level 2 first; a missing entry =
-    /// the die's average): `progression::max_hp` adds CON to them.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub hp_rolls: Vec<i32>,
-    /// What the game's creator set for the hero in the player character's stat block (a new
-    /// game without the character creator) that the hero's rules don't derive (empty = nothing).
-    #[serde(default, skip_serializing_if = "HeroOwn::is_empty")]
-    pub hero_own: HeroOwn,
-    /// Hit dice left to spend on short rests (None = all of them: the level).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hit_dice: Option<u32>,
-    /// The hit dice spent since the last long rest by their sides (a hero of classes with
-    /// different hit dice spends them apart: d10 -> 2); empty for a hero of one class.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub hit_dice_spent: BTreeMap<u32, u32>,
-    /// The hero holds Heroic Inspiration (SRD 5.2.1: one at a time; spent to reroll a failed d20 test).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub heroic_inspiration: bool,
-    /// Heroic Inspiration is to be spent on the hero's next failed d20 test (always so with the option *Auto*; with
-    /// *Keep it* only once the player armed it).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub inspiration_armed: bool,
-    /// Heroic Inspiration was just spent (the game says so and clears it); not saved.
-    #[serde(skip)]
-    pub inspiration_spent: bool,
-    /// Heroic Inspiration was just given (the game says so and clears it); not saved.
-    #[serde(skip)]
-    pub inspiration_given: bool,
-    /// The hero's class (its subclass and choices; `None` = none: a d10 hit die, no features):
-    /// the first one, which has every level the classes taken later (`more_classes`) don't.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub class: Option<crate::classes::HeroClass>,
-    /// The classes the hero took later (multiclassing, SRD 5.2.1), in the order taken, each with
-    /// its level (`HeroClass::level`).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub more_classes: Vec<crate::classes::HeroClass>,
-    /// The class the hero's last level went to ("" = the first): the level-up window offers it
-    /// first.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub levelled_class: String,
-    /// Feats given to the hero outside its class's choices (`give_feat`), with what was chosen
-    /// with them; the feats of its level-ups are in `class` (`feat:<id>` picks).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub feats: Vec<crate::feats::TakenFeat>,
-    /// Level-ups waiting for their choices (the level-up window): "player" or a companion's uid.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub levelups: Vec<PendingLevel>,
-    /// Uses of the hero's class resources spent since their rest (resource id -> uses: rages,
-    /// ki, Lay on Hands' hit points; `relentless-rage` counts Relentless Rage's saves).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub spent: BTreeMap<String, i32>,
-    /// Spells prepared for the day (prepared casters and wizards; `spells` are the known ones,
-    /// cantrips and a wizard's spellbook).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub prepared: Vec<String>,
-    /// The changes of prepared spells the hero may still make (a spell taken off the list):
-    /// renewed by a long rest or a level gained as the class allows (SRD 5.2.1).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub prepare_swaps: u32,
-    /// The kinds of weapons the hero chose for Weapon Mastery (SRD 5.2.1; a kind is an item's SRD
-    /// name, `longsword`, else its id); places not chosen follow the weapons in hand.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub masteries: Vec<String>,
-    /// The changes of those choices the hero may still make (a kind given up): renewed by a long rest.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub mastery_changes: u32,
-    /// Tactical Master: the property the hero's attacks use instead of their weapon's mastery
-    /// (Push, Sap or Slow; `None` = the weapon's own).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tactical_mastery: Option<crate::defs::Mastery>,
-    /// Spell slots spent since their rest, by slot level (index 0 = level 1).
-    #[serde(default, skip_serializing_if = "slots_unspent")]
-    pub slots_spent: [u32; 9],
-    /// Pact Magic slots spent since a rest, when the hero also has the Spellcasting feature of
-    /// another class (its slots are then apart from `slots_spent` and come back after a short rest).
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub pact_spent: u32,
-    /// The spell the hero concentrates on: (its effects' source `spell@player`, seconds left).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub concentration: Option<(String, f32)>,
-    /// The beast shape the hero is in (Wild Shape, Polymorph), `None` in their own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shape: Option<HeroShape>,
-    /// The magic items the hero is attuned to (item ids, at most three).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub attuned: Vec<String>,
-    /// The characters knocked out in fights instead of killed.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub knocked_out: Vec<KnockedOut>,
-    /// The hero lies at the bottom of a chasm on this map (since 0.43): the tile of the rim they
-    /// fell from, where they climb out to.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub in_chasm: Option<(i32, i32)>,
-    /// The hero's own ability scores while items or buffs raise `abilities` (a Belt of Giant
-    /// Strength); None = `abilities` are their own. Change scores through
-    /// [`WorldState::base_abilities_mut`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ability_base: Option<crate::srd::Abilities>,
-    /// The last dawn the charged items regained charges at (days since the start, from 6:00).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_dawn: Option<i64>,
-    /// The total of the hero's last search (the action bar's Search; not saved).
-    #[serde(skip)]
-    pub last_search: Option<i64>,
-    /// When the hero's last long rest ended (game hours since the start): one long rest in 24
-    /// hours gives its benefits.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_long_rest: Option<f64>,
-    /// What the class adds to checks (computed from the class; not saved).
-    #[serde(skip)]
-    pub training: crate::srd::check::Training,
-    /// The traps' states (found, disarmed, sprung) by `map/uid` of their zone or prop.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub traps: BTreeMap<String, crate::srd::traps::TrapState>,
-    /// The poison on the hero's weapon or ammunition (one dose; Basic Poison on ammunition: three).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub coating: Option<crate::srd::poisons::Coating>,
-    /// The magical contagions the hero caught (incubating or sick; the field keeps the older word).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub diseases: Vec<crate::diseases::ActiveDisease>,
-    /// Contagions the hero can't catch again until then (id: game hours; Cackle Fever's year).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub immune_until: BTreeMap<String, f64>,
-    /// Food, water and the march of the day (the survival rules; untouched while they are off).
-    #[serde(default, skip_serializing_if = "is_default_survival")]
-    pub survival: crate::srd::survival::Survival,
-    /// The project's coins: (item id, worth in cp), the most valuable first (set by the game from
-    /// the definitions; not saved). Money is what these add up to.
-    #[serde(skip)]
-    pub coins: Vec<(String, u32)>,
-    /// The hero's purse in copper pieces (shown on the character sheet). Coins reaching the bag
-    /// are added to it ([`WorldState::bank_coins`]); until 0.32 the coins were bag items.
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub money: u32,
-    /// The hero's conditions (poisoned, prone, exhaustion…) and ongoing damage or healing.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<crate::srd::ActiveCondition>,
-    /// Bestiary: character definition id -> how many the player has defeated.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub bestiary: BTreeMap<String, u32>,
-    /// The last dialog lines (oldest first, at most [`DIALOG_LOG_MAX`]) for the journal.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub dialog_log: Vec<LogLine>,
-    /// Weather set by actions / scripts, by map name (overrides the map's own weather).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub weather: BTreeMap<String, crate::map::Weather>,
-    /// The wind set by actions / scripts, by map name (overrides the map's own wind; 0.42).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub wind: BTreeMap<String, crate::map::Wind>,
-    /// The insides of buildings (maps lit *Indoors*) as the hero last saw them, by map name:
-    /// whether a light burned in them (a lamp, a candle, a hearth: a prop with a light in its
-    /// state). A building whose door leads to one that was left dark keeps its windows dark at
-    /// night; one not in here glows by the hour.
-    /// (Since the windows follow the clock too: a lamp whose state follows the clock counts in
-    /// [`WorldState::lit_hours`], not here.)
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub lit_inside: BTreeMap<String, bool>,
-    /// The insides of [`WorldState::lit_inside`] with lamps whose state follows the clock, by map
-    /// name: the hours ([from, to), as a prop state's) when one of them burns, so a house's windows
-    /// outside follow them through the night without the hero going in again.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub lit_hours: BTreeMap<String, Vec<[f32; 2]>>,
-    /// The maps the ways out of each inside of [`WorldState::lit_inside`] lead to (its portals and
-    /// transitions), by map name, as the hero last saw them: a building's floors (its upper floors,
-    /// its cellar) are the insides its door's map leads to, and its windows glow while a light burns
-    /// on any of them.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub inside_ways: BTreeMap<String, BTreeSet<String>>,
-    /// Characters following the player, in the order they joined.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub companions: Vec<Companion>,
-    /// The party member who leads outside fights (0.44): its key `map:uid` (where it is placed, as
-    /// [`WorldState::member_key`] writes it); "" = the hero. A member who leaves the party, dies or goes down hands
-    /// the lead back to the hero.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub leader: String,
-    /// The party's formation (0.44): the one it walks in and the player's two own ones (`formation.rs`).
-    #[serde(default, skip_serializing_if = "crate::formation::PartyFormation::is_default")]
-    pub formation: crate::formation::PartyFormation,
-    /// The leader's name, stat block and conditions for the checks made for the party ([`WorldState::lead_check`]):
-    /// set by the game every frame outside fights while a member who leads is on the map, else `None` (the hero's
-    /// own); not saved.
-    #[serde(skip)]
-    pub leading: Option<Leading>,
-    /// A script asked to walk one of the party alone (`walk_alone(name)`: "player" = the hero) or the whole party
-    /// again (`walk_together()`: ""): the game takes it in its next frame (`runtime/walking.rs`); not saved.
-    #[serde(skip)]
-    pub walk_request: Option<String>,
-    /// The name of the party member who set the running event off, as players read it (`{speaker}`, 0.44): the game
-    /// sets it for each action it runs; "" = the hero (or nobody in particular). Not saved.
-    #[serde(skip)]
-    pub speaker: String,
-    /// That member's sex (`{speaker:sir|madam}`); None = the hero's. Not saved.
-    #[serde(skip)]
-    pub speaker_sex: Option<Sex>,
-    /// Text variables (*Input text*, `set_text`): shown by `{name}` placeholders like number
-    /// variables (a text variable wins over a number variable of the same name).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub texts: BTreeMap<String, String>,
-    /// Running timers (*Start timer*), by name.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub timers: BTreeMap<String, crate::timers::Timer>,
-    /// *Tint screen* and *Fade out*: colours over the whole screen.
-    #[serde(default, skip_serializing_if = "crate::screen_fx::ScreenFx::is_empty")]
-    pub screen: crate::screen_fx::ScreenFx,
-    /// Pictures of *Show picture* by layer (1 to 100), moves in progress included.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub pictures: BTreeMap<u32, crate::pictures::Picture>,
-    /// HUD elements scripts set (`hud_text`, `hud_image`, `hud_bar`), by id.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub hud: BTreeMap<String, crate::script_ui::HudElement>,
-    /// A window a script asked to open or close (`window_open`); the game takes it after the
-    /// call. Not saved.
-    #[serde(skip)]
-    pub window_request: Option<crate::script_ui::WindowRequest>,
-    /// Spells characters learned, by where they are placed ("map/uid"): companions cast them.
-    /// Kept when a companion is dismissed.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub npc_spells: BTreeMap<String, Vec<String>>,
+    pub speaking: SpeakerName,
 }
 
-/// The party member who leads, as the checks made for the party need it (`WorldState::leading`).
+/// The party member who leads, as the checks made for the party need it (`WorldState.party.leading`).
 #[derive(Clone, Debug, Default)]
 pub struct Leading {
     /// The name the roll log says ("Dagny: Persuasion").
@@ -666,14 +311,14 @@ pub struct Leading {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct Companion {
+    /// What it has as the hero does: class, level, experience, slots, conditions, its things… (0.45).
+    #[serde(default)]
+    pub sheet: CharacterState,
     pub map: String,
     pub uid: u32,
     /// Its name (scripts address it by name on every map).
     #[serde(default)]
     pub name: String,
-    /// Its HP (None = full).
-    #[serde(default)]
-    pub hp: Option<i32>,
     /// Knocked down: where it lies on the current map (world pixels); None = on its feet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub down: Option<[f32; 2]>,
@@ -683,79 +328,12 @@ pub struct Companion {
     /// Told to stay: where it waits on the current map (world pixels); None = follows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub post: Option<[f32; 2]>,
-    /// A party member with a class: its class (choices), experience, level and HP rolls (as the
-    /// hero's; `None` = its definition's class at its level).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub class: Option<crate::classes::HeroClass>,
-    /// The classes it took later (multiclassing), each with its level, as the hero's.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub more_classes: Vec<crate::classes::HeroClass>,
-    /// The class its last level went to ("" = the first), as the hero's.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub levelled_class: String,
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub xp: u64,
-    #[serde(default, skip_serializing_if = "crate::is_zero")]
-    pub level: u32,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub hp_rolls: Vec<i32>,
-    /// Uses of its class resources spent since their rest (as the hero's `spent`).
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub spent: BTreeMap<String, i32>,
-    /// Its spells as the hero's: known (cantrips, spellbook), prepared, slots spent.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub spells: Vec<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub prepared: Vec<String>,
-    #[serde(default, skip_serializing_if = "slots_unspent")]
-    pub slots_spent: [u32; 9],
-    /// Pact Magic slots spent (with the Spellcasting feature of another class too), as the hero's.
-    #[serde(default, skip_serializing_if = "is_zero_u32")]
-    pub pact_spent: u32,
-    /// The magic items it is attuned to (item ids, at most three).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub attuned: Vec<String>,
     /// Stable at 0 HP after a fight: it gets up on 1 HP at this game hour (SRD 5.2.1: after 1d4 hours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wake_at: Option<f64>,
-    /// In a beast's shape by its Wild Shape (0.44), as the hero's `WorldState::shape`: the same party member (its
-    /// place, bag, gear and turns) played with the beast's stat block; `abilities` are its own INT, WIS and CHA kept.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub shape: Option<HeroShape>,
-    /// It holds Heroic Inspiration (SRD 5.2.1, as the hero's `WorldState::heroic_inspiration`; a human's at a long
-    /// rest), and the player armed it (the option *Keep it*; with *Auto* it is spent by itself).
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub inspiration: bool,
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub inspiration_armed: bool,
-    /// Tactical Master: the property its attacks use instead of their weapon's mastery (Push, Sap or Slow), as the
-    /// hero's `WorldState::tactical_mastery`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tactical_mastery: Option<crate::defs::Mastery>,
-    /// The hit dice it spent since its last long rest, by their sides (d10 -> 2), as the hero's `hit_dice_spent`
-    /// (0.44): short rests spend them, a long rest gives them all back.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub hit_dice_spent: BTreeMap<u32, u32>,
-    /// Its temporary hit points (SRD 5.2.1, as the hero's `WorldState::temp_hp`): lost before hit points, gone after a
-    /// long rest.
-    #[serde(default, skip_serializing_if = "is_zero_i32")]
-    pub temp_hp: i32,
-    /// Its conditions (poisoned, exhaustion…) and ongoing damage or healing, as the hero's `WorldState::effects`,
-    /// carried from map to map and saved (0.44; before, a map change or a loaded game ended them).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub effects: Vec<crate::srd::ActiveCondition>,
-    /// The poison on its weapon or ammunition, as the hero's `WorldState::coating`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub coating: Option<crate::srd::poisons::Coating>,
-    /// Its own food and water of the day and its march (the survival rules, as the hero's `WorldState::survival`).
-    #[serde(default, skip_serializing_if = "is_default_survival")]
-    pub survival: crate::srd::survival::Survival,
-    /// The magical contagions it caught (incubating or sick), as the hero's `WorldState::diseases` (0.44).
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub diseases: Vec<crate::diseases::ActiveDisease>,
-    /// Contagions it can't catch again until then (id: game hours), as the hero's `WorldState::immune_until`.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
-    pub immune_until: BTreeMap<String, f64>,
+    /// Its own number (0.45), given as it joins and to nobody else after it: the game knows it by it on every map, in the
+    /// party and brought back from the dead ([`WorldState::add_member`]).
+    pub number: u32,
 }
 
 /// The hero's own numbers from the player character's stat block, kept with the game (a new game
@@ -794,14 +372,6 @@ impl HeroOwn {
     pub fn is_empty(&self) -> bool {
         *self == HeroOwn::default()
     }
-}
-
-fn slots_unspent(s: &[u32; 9]) -> bool {
-    s.iter().all(|n| *n == 0)
-}
-
-fn is_default_survival(s: &crate::srd::survival::Survival) -> bool {
-    *s == crate::srd::survival::Survival::default()
 }
 
 /// A level-up whose choices wait for the level-up window.
@@ -889,6 +459,10 @@ pub struct NpcItems {
     pub inventory: Vec<ItemStack>,
 }
 
+/// The first number of what comes in play (spawned, summoned, dropped, a party member away from its own map): those
+/// placed on a map file have lower ones.
+pub const FIRST_UID_OF_PLAY: u32 = 1 << 30;
+
 /// Uids of dropped items start here, far above the uids of map entities and of spawned
 /// characters (`0x4000_0000..`).
 pub const DROPPED_UID_BASE: u32 = 0x6000_0000;
@@ -938,7 +512,7 @@ pub struct DroppedItem {
     pub loot_at: Option<f64>,
 }
 
-/// A defeated character's body lying where it fell, holding its loot (`WorldState::corpses`).
+/// A defeated character's body lying where it fell, holding its loot (`WorldState.maps.corpses`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -961,13 +535,13 @@ pub struct Corpse {
     /// What it wore when it fell (drawn on it while the corpse still holds it).
     #[serde(skip_serializing_if = "Equipment::is_empty")]
     pub worn: Equipment,
-    /// A dead party member's body (0.44): its key in [`WorldState::dead`] ("" = anyone else's corpse). The corpse
+    /// A dead party member's body (0.44): its key in `WorldState.party.dead` ("" = anyone else's corpse). The corpse
     /// holds the body itself as an item ([`body_item`]): taken, the body is carried.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub member: String,
 }
 
-/// The map name of the members the player made (`WorldState::own_members`): they are placed nowhere, and their key
+/// The map name of the members the player made (`WorldState.party.own_members`): they are placed nowhere, and their key
 /// is `@own:N` as a placed member's is `map:uid`.
 pub const OWN_MAP: &str = "@own";
 
@@ -976,7 +550,7 @@ pub fn own_def_id(uid: u32) -> String {
     format!("_own_member_{uid}")
 }
 
-/// A character waiting for the party away from its place (`WorldState::waiting`, 0.44).
+/// A character waiting for the party away from its place (`WorldState.party.waiting`, 0.44).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(default)]
@@ -995,7 +569,7 @@ pub struct Waiting {
     pub pos: Option<[f32; 2]>,
 }
 
-/// A party member the player made (`WorldState::own_members`, 0.44): its definition, made from the creator's choices
+/// A party member the player made (`WorldState.party.own_members`, 0.44): its definition, made from the creator's choices
 /// (its alignment is its stat block's, its feats are among its class's choices), and what else the creator chose that
 /// a definition doesn't hold.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1012,7 +586,7 @@ pub struct OwnMember {
     pub god: String,
 }
 
-/// A script's `wait_at` (`WorldState::wait_asks`): who (a name, "self" with the script's owner) and where.
+/// A script's `wait_at` (`WorldState.asks.waits`): who (a name, "self" with the script's owner) and where.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WaitAsk {
     pub target: String,
@@ -1021,7 +595,7 @@ pub struct WaitAsk {
     pub spawn: String,
 }
 
-/// A party member who died (`WorldState::dead`, 0.44): its record as a member (class, level, experience, choices,
+/// A party member who died (`WorldState.party.dead`, 0.44): its record as a member (class, level, experience, choices,
 /// spells), when it died, what its body weighs, and what the body holds while someone carries it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -1034,7 +608,7 @@ pub struct DeadMember {
     /// The name players read (its shown name as it died; the record's `name` is the one scripts use).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub shown: String,
-    /// When it died: game hours ([`WorldState::total_hours`]) and seconds of play ([`WorldState::play_clock`]).
+    /// When it died: game hours ([`WorldState::total_hours`]) and seconds of play (`WorldState.clock.play_clock`).
     pub at: f64,
     pub play_at: f64,
     /// Pounds the body weighs (its definition's own weight, else by its size).
@@ -1115,101 +689,101 @@ pub struct KnockedOut {
 impl WorldState {
     /// The vehicles of definition `vehicle` the party owns that lie at `place` of world map `world`.
     pub fn vehicles_at<'a>(&'a self, world: &'a str, place: &'a str) -> impl Iterator<Item = &'a crate::vehicles::OwnedVehicle> {
-        self.vehicles.iter().filter(move |v| v.world == world && v.place == place)
+        self.travel.vehicles.iter().filter(move |v| v.world == world && v.place == place)
     }
 
     /// The party gets vehicle `vehicle`, lying at `place` of world map `world`.
     pub fn give_vehicle(&mut self, vehicle: &str, world: &str, place: &str) {
-        self.vehicles.push(crate::vehicles::OwnedVehicle { vehicle: vehicle.into(), world: world.into(), place: place.into(), owed: 0 });
+        self.travel.vehicles.push(crate::vehicles::OwnedVehicle { vehicle: vehicle.into(), world: world.into(), place: place.into(), owed: 0 });
     }
 
     /// The party loses one vehicle of definition `vehicle`: the one at `world`/`place` if it has
     /// one there, else the first. False when it owns none.
     pub fn take_vehicle(&mut self, vehicle: &str, world: &str, place: &str) -> bool {
-        let at = self.vehicles.iter().position(|v| v.vehicle == vehicle && v.world == world && v.place == place).or_else(|| self.vehicles.iter().position(|v| v.vehicle == vehicle));
-        at.map(|k| self.vehicles.remove(k)).is_some()
+        let at = self.travel.vehicles.iter().position(|v| v.vehicle == vehicle && v.world == world && v.place == place).or_else(|| self.travel.vehicles.iter().position(|v| v.vehicle == vehicle));
+        at.map(|k| self.travel.vehicles.remove(k)).is_some()
     }
 
     /// Whether the party knows the place `place` of world map `w`: known from the start, or
     /// discovered since.
     pub fn knows_place(&self, w: &crate::worldmaps::WorldMapDef, place: &str) -> bool {
-        w.place(place).is_some_and(|p| p.known || self.known_places.get(&w.id).is_some_and(|s| s.contains(place)))
+        w.place(place).is_some_and(|p| p.known || self.travel.known_places.get(&w.id).is_some_and(|s| s.contains(place)))
     }
 
     /// Makes the place `place` of world map `world` known; false when it was known already.
     pub fn know_place(&mut self, world: &str, place: &str) -> bool {
-        !world.is_empty() && !place.is_empty() && self.known_places.entry(world.to_string()).or_default().insert(place.to_string())
+        !world.is_empty() && !place.is_empty() && self.travel.known_places.entry(world.to_string()).or_default().insert(place.to_string())
     }
 
     /// Whether a fight knocked out a character of this name or definition id.
     pub fn was_knocked_out(&self, name: &str) -> bool {
         let n = name.trim();
-        !n.is_empty() && self.knocked_out.iter().any(|k| k.name.eq_ignore_ascii_case(n) || k.def == n)
+        !n.is_empty() && self.maps.knocked_out.iter().any(|k| k.name.eq_ignore_ascii_case(n) || k.def == n)
     }
 
     /// In-game hours since the game began (days and the hour of the day).
     pub fn total_hours(&self) -> f64 {
-        self.day as f64 * 24.0 + self.hour as f64
+        self.clock.day as f64 * 24.0 + self.clock.hour as f64
     }
 
-    /// Moves the clock forward by `hours`, counting the days that pass.
     /// The hero's own ability scores to change (items' raised scores are put back first; the
     /// runtime raises them again).
     pub fn base_abilities_mut(&mut self) -> &mut crate::srd::Abilities {
-        if let Some(b) = self.ability_base.take() {
-            self.abilities = b;
+        if let Some(b) = self.person.ability_base.take() {
+            self.person.abilities = b;
         }
-        &mut self.abilities
+        &mut self.person.abilities
     }
 
+    /// Moves the clock forward by `hours`, counting the days that pass.
     pub fn advance_hours(&mut self, hours: f32) {
         let t = self.total_hours() + hours.max(0.0) as f64;
-        self.day = (t / 24.0).floor() as u32;
-        self.hour = (t - self.day as f64 * 24.0) as f32;
+        self.clock.day = (t / 24.0).floor() as u32;
+        self.clock.hour = (t - self.clock.day as f64 * 24.0) as f32;
     }
 
     /// The placed character `uid` of `map` follows the player.
     pub fn is_companion(&self, map: &str, uid: u32) -> bool {
-        self.companions.iter().any(|c| c.uid == uid && c.map == map)
+        self.party.members.iter().any(|c| c.uid == uid && c.map == map)
     }
 
     /// The placed character `uid` of `map` is no longer where it is placed: it follows the player, or it died as a
     /// party member (0.44: it stays away until it is brought back).
     pub fn with_party(&self, map: &str, uid: u32) -> bool {
-        self.is_companion(map, uid) || self.dead.iter().any(|d| d.member.uid == uid && d.member.map == map)
+        self.is_companion(map, uid) || self.party.dead.iter().any(|d| d.member.uid == uid && d.member.map == map)
     }
 
     /// The placed character `uid` of `map` waits for the party somewhere else than where it is placed (0.44, `wait_at`).
     pub fn waits_away(&self, map: &str, uid: u32) -> bool {
-        self.waiting.iter().any(|w| w.map == map && w.uid == uid)
+        self.party.waiting.iter().any(|w| w.map == map && w.uid == uid)
     }
 
     /// The waiting character of that name (scripts' names, any case).
     pub fn waiting_named(&self, name: &str) -> Option<&Waiting> {
         let name = name.trim();
-        self.waiting.iter().find(|w| !name.is_empty() && w.name.eq_ignore_ascii_case(name))
+        self.party.waiting.iter().find(|w| !name.is_empty() && w.name.eq_ignore_ascii_case(name))
     }
 
     /// The member the player made of that name (any case).
     pub fn own_named(&self, name: &str) -> Option<&OwnMember> {
         let name = name.trim();
-        self.own_members.iter().find(|m| !name.is_empty() && m.def.name.eq_ignore_ascii_case(name))
+        self.party.own_members.iter().find(|m| !name.is_empty() && m.def.name.eq_ignore_ascii_case(name))
     }
 
     /// The dead party member of that name (scripts' names, any case).
     pub fn dead_named(&self, name: &str) -> Option<&DeadMember> {
         let name = name.trim();
-        self.dead.iter().find(|d| !name.is_empty() && d.member.name.eq_ignore_ascii_case(name))
+        self.party.dead.iter().find(|d| !name.is_empty() && d.member.name.eq_ignore_ascii_case(name))
     }
 
     /// The spells the character placed as `uid` on `map` has learned.
     pub fn npc_spells(&self, map: &str, uid: u32) -> &[String] {
-        self.npc_spells.get(&format!("{map}/{uid}")).map_or(&[], Vec::as_slice)
+        self.maps.npc_spells.get(&format!("{map}/{uid}")).map_or(&[], Vec::as_slice)
     }
 
     /// Teaches it `spell`; false when it knew it already.
     pub fn teach_npc(&mut self, map: &str, uid: u32, spell: &str) -> bool {
-        let known = self.npc_spells.entry(format!("{map}/{uid}")).or_default();
+        let known = self.maps.npc_spells.entry(format!("{map}/{uid}")).or_default();
         if known.iter().any(|s| s == spell) {
             return false;
         }
@@ -1222,41 +796,41 @@ impl WorldState {
         if text.trim().is_empty() {
             return;
         }
-        self.dialog_log.push(LogLine { speaker: speaker.to_string(), text: text.to_string(), answer });
-        if self.dialog_log.len() > DIALOG_LOG_MAX {
-            let extra = self.dialog_log.len() - DIALOG_LOG_MAX;
-            self.dialog_log.drain(..extra);
+        self.story.dialog_log.push(LogLine { speaker: speaker.to_string(), text: text.to_string(), answer });
+        if self.story.dialog_log.len() > DIALOG_LOG_MAX {
+            let extra = self.story.dialog_log.len() - DIALOG_LOG_MAX;
+            self.story.dialog_log.drain(..extra);
         }
     }
 
     /// How many characters of a definition have been defeated.
     pub fn defeated(&self, character: &str) -> u32 {
-        self.bestiary.get(character).copied().unwrap_or(0)
+        self.story.bestiary.get(character).copied().unwrap_or(0)
     }
 
     /// Whether the hero understands a language: their own, or every one under Tongues /
     /// Comprehend Languages.
     pub fn knows_language(&self, id: &str) -> bool {
-        self.languages.contains(id.trim()) || crate::srd::conditions::buffs(&self.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Tongues))
+        self.person.languages.contains(id.trim()) || crate::srd::conditions::buffs(&self.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Tongues))
     }
 
     /// Game hours since the start (days and the hour).
     pub fn game_hours(&self) -> f64 {
-        self.day as f64 * 24.0 + self.hour as f64
+        self.clock.day as f64 * 24.0 + self.clock.hour as f64
     }
 
     /// The player's level (at least 1): the character level, all classes together.
     pub fn player_level(&self) -> u32 {
-        self.level.max(1)
+        self.hero.level.max(1)
     }
 
     /// The hero's classes with their levels, the first class first (its levels: those the classes
     /// taken later don't have, at least 1); empty without a class.
     pub fn class_levels(&self) -> Vec<(&crate::classes::HeroClass, u32)> {
-        let Some(first) = &self.class else { return Vec::new() };
-        let later: u32 = self.more_classes.iter().map(|c| c.level).sum();
+        let Some(first) = &self.hero.class else { return Vec::new() };
+        let later: u32 = self.hero.more_classes.iter().map(|c| c.level).sum();
         let mut v = vec![(first, self.player_level().saturating_sub(later).max(1))];
-        v.extend(self.more_classes.iter().map(|c| (c, c.level.max(1))));
+        v.extend(self.hero.more_classes.iter().map(|c| (c, c.level.max(1))));
         v
     }
 
@@ -1267,11 +841,11 @@ impl WorldState {
 
     /// Every feat the hero has taken: its class choices' and those given, in that order.
     pub fn taken_feats(&self) -> Vec<crate::feats::TakenFeat> {
-        let mut v = self.class.as_ref().map(|hc| crate::feats::in_picks(&hc.picks)).unwrap_or_default();
-        for c in &self.more_classes {
+        let mut v = self.hero.class.as_ref().map(|hc| crate::feats::in_picks(&hc.picks)).unwrap_or_default();
+        for c in &self.hero.more_classes {
             v.extend(crate::feats::in_picks(&c.picks));
         }
-        v.extend(self.feats.iter().cloned());
+        v.extend(self.person.feats.iter().cloned());
         v
     }
 
@@ -1283,7 +857,7 @@ impl WorldState {
     /// Whether the hero is proficient in a skill, tool or saving throw (`"stealth"`,
     /// `"Thieves' Tools"`, `"save:dex"`).
     pub fn is_proficient(&self, what: &str) -> bool {
-        self.proficiencies.contains(&crate::srd::abilities::proficiency_id(what))
+        self.person.proficiencies.contains(&crate::srd::abilities::proficiency_id(what))
     }
 
     pub fn set_proficient(&mut self, what: &str, on: bool) {
@@ -1292,55 +866,55 @@ impl WorldState {
             return;
         }
         if on {
-            self.proficiencies.insert(id);
+            self.person.proficiencies.insert(id);
         } else {
-            self.proficiencies.remove(&id);
+            self.person.proficiencies.remove(&id);
         }
     }
 
     /// The hero's money in copper pieces: the purse (and coins in the bag not banked yet).
     pub fn money_cp(&self) -> u32 {
-        self.money + self.coins.iter().map(|(id, w)| self.inventory.count(id) * w).sum::<u32>()
+        self.party.money + self.party.coins.iter().map(|(id, w)| self.hero.inventory.count(id) * w).sum::<u32>()
     }
 
     /// Adds `cp` to the purse; returns what was lost (nothing: the purse has no limit).
     pub fn give_cp(&mut self, cp: u32) -> u32 {
-        self.money = self.money.saturating_add(cp);
+        self.party.money = self.party.money.saturating_add(cp);
         0
     }
 
     /// Pays `cp` from the purse; false (nothing taken) when it holds less.
     pub fn pay_cp(&mut self, cp: u32) -> bool {
         self.bank_coins();
-        if self.money < cp {
+        if self.party.money < cp {
             return false;
         }
-        self.money -= cp;
+        self.party.money -= cp;
         true
     }
 
     /// What a coin is worth in cp (`None` = not a coin of the project).
     pub fn coin_worth(&self, item: &str) -> Option<u32> {
-        self.coins.iter().find(|k| k.0 == item).map(|k| k.1).filter(|w| *w > 0)
+        self.party.coins.iter().find(|k| k.0 == item).map(|k| k.1).filter(|w| *w > 0)
     }
 
     /// Moves every coin in the bag into the purse (coins picked up, given, a chest's dragged
     /// over, an old save's); returns the cp added.
     pub fn bank_coins(&mut self) -> u32 {
         let mut added = 0;
-        for slot in self.inventory.slots.iter_mut() {
+        for slot in self.hero.inventory.slots.iter_mut() {
             let Some(s) = slot.as_ref() else { continue };
-            let Some(w) = self.coins.iter().find(|k| k.0 == s.item && k.1 > 0).map(|k| k.1) else { continue };
+            let Some(w) = self.party.coins.iter().find(|k| k.0 == s.item && k.1 > 0).map(|k| k.1) else { continue };
             added += s.count * w;
             *slot = None;
         }
-        self.money = self.money.saturating_add(added);
+        self.party.money = self.party.money.saturating_add(added);
         added
     }
 
     /// The hero's scores, proficiencies and level for a roll.
     pub fn roller(&self) -> crate::srd::check::Roller<'_> {
-        crate::srd::check::Roller { abilities: &self.abilities, proficiencies: &self.proficiencies, level: self.player_level(), training: Some(&self.training) }
+        crate::srd::check::Roller { abilities: &self.person.abilities, proficiencies: &self.person.proficiencies, level: self.player_level(), training: Some(&self.person.training) }
     }
 
     /// The hero's bonus to a check (`"stealth"`, `"dex"`, `"dex:thieves-tools"`) or, with `save`,
@@ -1353,21 +927,21 @@ impl WorldState {
     /// roll log and remembers it for *Check passed*. `None` (and an error line) = unknown name.
     pub fn check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode, save: bool) -> Option<crate::srd::RollRecord> {
         let Some(spec) = crate::srd::Spec::parse(what, save) else {
-            eprintln!("[rules] '{what}' is no {} (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)", if save { "saving throw" } else { "ability check" });
+            crate::say!(Rules, "'{what}' is no {} (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)", if save { "saving throw" } else { "ability check" });
             return None;
         };
         let (mode, fails, helper) = self.check_terms(&spec, mode);
         let (mode, die) = self.boons(&spec, mode);
         // (Exhaustion: every d20 test 2 less a level, SRD 5.2.1: rolled against a higher DC, shown
         // as a lower total; a die adds the other way.)
-        let pen = -die + crate::srd::conditions::d20_penalty(&self.effects);
+        let pen = -die + crate::srd::conditions::d20_penalty(&self.hero.effects);
         let roll = |w: &WorldState| {
             let mut rec = spec.roll(&w.roller(), dc + pen, mode);
             if pen != 0 {
                 (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
             }
             // (An item's bonus to the check, said in the roll line: "Sleight of Hand (+5 Gloves of Thievery)".)
-            for (_, b, item) in w.training.check_bonus.iter().filter(|(s, _, _)| !spec.proficiency.is_empty() && *s == spec.proficiency) {
+            for (_, b, item) in w.person.training.check_bonus.iter().filter(|(s, _, _)| !spec.proficiency.is_empty() && *s == spec.proficiency) {
                 rec.label = format!("{} (+{b} {item})", rec.label);
             }
             if let Some(h) = &helper {
@@ -1386,7 +960,7 @@ impl WorldState {
             rec = roll(self);
             rec.label = format!("{} ({})", rec.label, HEROIC_REROLL);
         }
-        self.last_check = Some(rec.clone());
+        self.dice.last_check = Some(rec.clone());
         self.log_roll(rec.clone());
         Some(rec)
     }
@@ -1394,19 +968,10 @@ impl WorldState {
     /// Spends the hero's Heroic Inspiration when it is held and armed (a failed d20 test is rolled again: SRD 5.2.1);
     /// whether it was spent.
     pub fn spend_inspiration(&mut self) -> bool {
-        if !(self.heroic_inspiration && self.inspiration_armed) {
+        if !(self.hero.inspiration && self.hero.inspiration_armed) {
             return false;
         }
-        (self.heroic_inspiration, self.inspiration_armed, self.inspiration_spent) = (false, false, true);
-        true
-    }
-
-    /// Gives the hero Heroic Inspiration (one at a time: false when it is held already).
-    pub fn give_inspiration(&mut self) -> bool {
-        if self.heroic_inspiration {
-            return false;
-        }
-        (self.heroic_inspiration, self.inspiration_given) = (true, true);
+        (self.hero.inspiration, self.hero.inspiration_armed, self.asks.inspiration_spent) = (false, false, true);
         true
     }
 
@@ -1415,7 +980,7 @@ impl WorldState {
     /// whether it fails on its own (blinded or in darkness and looking, stunned and dodging); who
     /// helps.
     fn check_terms(&self, spec: &crate::srd::Spec, mode: crate::srd::Mode) -> (crate::srd::Mode, bool, Option<String>) {
-        self.terms_of(spec, mode, &self.effects, None)
+        self.terms_of(spec, mode, &self.hero.effects, None)
     }
 
     /// [`WorldState::check_terms`] for the hero (`lead` None) or the member who leads (its `effects` and name; the
@@ -1427,26 +992,28 @@ impl WorldState {
         let rules = crate::srd::conditions::rules(effects);
         let dex = spec.ability == crate::srd::Ability::Dex;
         let mut disadvantage = if save { rules.save_disadvantage || (dex && rules.dex_save_disadvantage) } else { rules.check_disadvantage };
+        // (Heat Metal, Ray of Enfeeblement.)
+        disadvantage |= crate::srd::conditions::check_banes(effects, spec.ability, save);
         // Armor: untrained gives disadvantage on STR and DEX; some armor on Stealth.
         let str_dex = dex || spec.ability == crate::srd::Ability::Str;
-        disadvantage |= hero && ((self.training.armor_untrained && str_dex) || (!save && self.training.stealth_disadvantage && spec.proficiency == "stealth"));
+        disadvantage |= hero && ((self.person.training.armor_untrained && str_dex) || (!save && self.person.training.stealth_disadvantage && spec.proficiency == "stealth"));
         // Looking in dim light (lightly obscured): disadvantage; in darkness the check fails.
         let sight = !save && crate::srd::conditions::needs_sight(&spec.proficiency);
-        disadvantage |= sight && self.training.sight == Sight::Dim;
+        disadvantage |= sight && self.person.training.sight == Sight::Dim;
         let mut mode = if disadvantage { mode.combine(crate::srd::Mode::Disadvantage) } else { mode };
         // The travel pace (SRD 5.2.1): fast and normal hinder some checks, slow helps Perception and Survival.
-        if let Some(m) = (!save).then(|| self.training.pace.mode(&spec.proficiency)).flatten() {
+        if let Some(m) = (!save).then(|| self.person.training.pace.mode(&spec.proficiency)).flatten() {
             mode = mode.combine(m);
         }
         // A companion who knows the skill helps (working together): advantage.
-        let helper = if save || spec.proficiency.is_empty() { None } else { self.training.help.get(&spec.proficiency).cloned() };
+        let helper = if save || spec.proficiency.is_empty() { None } else { self.person.training.help.get(&spec.proficiency).cloned() };
         // (Nobody helps themselves: the helpers of the frame before the lead changed may still name the one rolling.)
-        let me = lead.unwrap_or(self.player_name.as_str());
+        let me = lead.unwrap_or(self.person.name.as_str());
         let helper = helper.filter(|h| h != me);
         if helper.is_some() {
             mode = mode.combine(crate::srd::Mode::Advantage);
         }
-        let fails = if save { rules.str_dex_saves_fail && str_dex } else { sight && (rules.sight_checks_fail || self.training.sight == Sight::Dark) };
+        let fails = if save { rules.str_dex_saves_fail && str_dex } else { sight && (rules.sight_checks_fail || self.person.training.sight == Sight::Dark) };
         (mode, fails, helper)
     }
 
@@ -1454,9 +1021,9 @@ impl WorldState {
     /// against `dc` into the roll log (nobody helps: everyone rolls for themselves); true when at
     /// least half succeed, which *Check passed* then reads.
     pub fn group_check(&mut self, what: &str, dc: i32, others: &[(String, crate::srd::StatBlock)]) -> bool {
-        let help = std::mem::take(&mut self.training.help);
+        let help = std::mem::take(&mut self.person.training.help);
         let hero = self.check(what, dc, crate::srd::Mode::Normal, false);
-        self.training.help = help;
+        self.person.training.help = help;
         let Some(hero) = hero else { return false };
         let mut passed = usize::from(hero.success == Some(true));
         let mut members = 1;
@@ -1467,7 +1034,7 @@ impl WorldState {
             self.log_roll(rec);
         }
         let ok = crate::srd::check::group_passes(passed, members);
-        if let Some(last) = &mut self.last_check {
+        if let Some(last) = &mut self.dice.last_check {
             last.success = Some(ok);
         }
         ok
@@ -1479,7 +1046,7 @@ impl WorldState {
     pub fn contest(&mut self, what: &str, name: &str, block: &crate::srd::StatBlock, against: &str) -> bool {
         let theirs = if against.trim().is_empty() { what } else { against };
         let Some(mut them) = crate::srd::check::roll_block(block, name, theirs, 0, crate::srd::Mode::Normal) else {
-            eprintln!("[rules] contest: '{theirs}' is no check");
+            crate::say!(Rules, "contest: '{theirs}' is no check");
             return false;
         };
         let Some(ours) = self.lead_check(what, them.total as i32 + 1, crate::srd::Mode::Normal) else { return false };
@@ -1495,17 +1062,23 @@ impl WorldState {
         format!("{map}:{uid}")
     }
 
+    /// Takes `member` into the party, with a number of its own that no member had before ([`Companion::number`]).
+    pub fn add_member(&mut self, member: Companion) {
+        self.party.members.push(Companion { number: self.party.next_member, ..member });
+        self.party.next_member += 1;
+    }
+
     /// The name of the one who leads, as scripts address it: "player" for the hero, else the member's.
     pub fn leader_name(&self) -> String {
-        self.companions.iter().find(|c| !self.leader.is_empty() && Self::member_key(&c.map, c.uid) == self.leader).map_or_else(|| "player".to_string(), |c| c.name.clone())
+        self.party.members.iter().find(|c| !self.party.leader.is_empty() && Self::member_key(&c.map, c.uid) == self.party.leader).map_or_else(|| "player".to_string(), |c| c.name.clone())
     }
 
     /// The leader's name as players read it (`{leader}`): the hero's, else the leading member's.
     pub fn leader_shown(&self) -> String {
-        if self.leader.is_empty() {
-            return self.player_name.clone();
+        if self.party.leader.is_empty() {
+            return self.person.name.clone();
         }
-        match &self.leading {
+        match &self.party.leading {
             Some(l) => l.name.clone(),
             None => self.leader_name(),
         }
@@ -1513,8 +1086,8 @@ impl WorldState {
 
     /// The hero leads (again).
     pub fn hero_leads(&mut self) {
-        self.leader.clear();
-        self.leading = None;
+        self.party.leader.clear();
+        self.party.leading = None;
     }
 
     /// The scores, proficiencies and level of the member who leads, for a roll.
@@ -1553,7 +1126,7 @@ impl WorldState {
     /// the leader's (its stat block; the roll log names it) when a member leads, else the hero's
     /// ([`WorldState::check`]). Saving throws stay everyone's own.
     pub fn lead_check(&mut self, what: &str, dc: i32, mode: crate::srd::Mode) -> Option<crate::srd::RollRecord> {
-        let Some(lead) = self.leading.clone() else { return self.check(what, dc, mode, false) };
+        let Some(lead) = self.party.leading.clone() else { return self.check(what, dc, mode, false) };
         self.check_as(&lead, what, dc, mode, false)
     }
 
@@ -1561,18 +1134,18 @@ impl WorldState {
     /// log names it), as [`WorldState::lead_check`] makes the leader's: an event a member set off (0.44).
     pub fn check_as(&mut self, lead: &Leading, what: &str, dc: i32, mode: crate::srd::Mode, save: bool) -> Option<crate::srd::RollRecord> {
         let Some(spec) = crate::srd::Spec::parse(what, save) else {
-            eprintln!("[rules] '{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
+            crate::say!(Rules, "'{what}' is no ability check (an ability like dex, a skill like stealth, or ability:tool like dex:thieves-tools)");
             return None;
         };
         let rec = self.lead_roll(lead, &spec, dc, mode);
-        self.last_check = Some(rec.clone());
+        self.dice.last_check = Some(rec.clone());
         self.log_roll(rec.clone());
         Some(rec)
     }
 
     /// [`WorldState::roll_check`] by the one who leads (a search).
     pub fn lead_roll_check(&mut self, what: &str) -> Option<crate::srd::RollRecord> {
-        let Some(lead) = self.leading.clone() else { return self.roll_check(what) };
+        let Some(lead) = self.party.leading.clone() else { return self.roll_check(what) };
         let spec = crate::srd::Spec::parse(what, false)?;
         let mut rec = self.lead_roll(&lead, &spec, 0, crate::srd::Mode::Normal);
         rec.success = None;
@@ -1582,7 +1155,7 @@ impl WorldState {
 
     /// [`WorldState::passive`] of the one who leads.
     pub fn lead_passive(&self, what: &str) -> Option<i64> {
-        let Some(lead) = &self.leading else { return self.passive(what) };
+        let Some(lead) = &self.party.leading else { return self.passive(what) };
         self.passive_as(lead, what)
     }
 
@@ -1599,7 +1172,7 @@ impl WorldState {
 
     /// [`WorldState::check_bonus`] of the one who leads (an ability check's; saving throws are the hero's).
     pub fn lead_bonus(&self, what: &str, save: bool) -> Option<i64> {
-        match &self.leading {
+        match &self.party.leading {
             Some(lead) if !save => Self::bonus_as(lead, what, false),
             _ => self.check_bonus(what, save),
         }
@@ -1615,7 +1188,7 @@ impl WorldState {
     /// [`WorldState::is_proficient`] of the one who leads (skills and tools; saving throws are the hero's).
     pub fn lead_proficient(&self, what: &str) -> bool {
         let id = crate::srd::abilities::proficiency_id(what);
-        match &self.leading {
+        match &self.party.leading {
             Some(lead) if !id.starts_with("save:") => Self::lead_profs(lead).contains(&id),
             _ => self.is_proficient(what),
         }
@@ -1631,11 +1204,11 @@ impl WorldState {
     /// The spells' boons on a roll of `spec`: Enhance Ability's and Beacon of Hope's advantage,
     /// Guidance's die (spent by it). Returns the mode and what the dice add.
     fn boons(&mut self, spec: &crate::srd::Spec, mode: crate::srd::Mode) -> (crate::srd::Mode, i32) {
-        let (adv, dice, spent) = crate::srd::conditions::check_boons(&self.effects, spec.ability, &spec.proficiency, spec.save);
+        let (adv, dice, spent) = crate::srd::conditions::check_boons(&self.hero.effects, spec.ability, &spec.proficiency, spec.save);
         let mode = if adv { mode.combine(crate::srd::Mode::Advantage) } else { mode };
         let die: i32 = dice.iter().map(|d| crate::srd::Expr::parse(d).map(|e| e.roll(&crate::srd::dice::NoMods).total).unwrap_or(0) as i32).sum();
         if spent {
-            crate::srd::conditions::spend_check_dice(&mut self.effects);
+            crate::srd::conditions::spend_check_dice(&mut self.hero.effects);
         }
         (mode, die)
     }
@@ -1676,7 +1249,7 @@ impl WorldState {
         let e = match crate::srd::Expr::parse(expr) {
             Ok(e) => e,
             Err(err) => {
-                eprintln!("[rules] {err}");
+                crate::say!(Rules, "{err}");
                 return None;
             }
         };
@@ -1688,10 +1261,10 @@ impl WorldState {
 
     /// Adds a roll to the log (keeping the last [`crate::srd::check::LOG_LEN`]).
     pub fn log_roll(&mut self, rec: crate::srd::RollRecord) {
-        self.rolls.push(rec);
-        let extra = self.rolls.len().saturating_sub(crate::srd::check::LOG_LEN);
-        self.rolls.drain(..extra);
-        self.roll_count += 1;
+        self.dice.rolls.push(rec);
+        let extra = self.dice.rolls.len().saturating_sub(crate::srd::check::LOG_LEN);
+        self.dice.rolls.drain(..extra);
+        self.dice.roll_count += 1;
     }
 
     /// Fills in text placeholders (dialogs, choices, quest texts):
@@ -1720,27 +1293,27 @@ impl WorldState {
             let inner = &after[..j];
             let ident = !inner.is_empty() && inner.chars().all(|c| c.is_alphanumeric() || c == '_');
             if inner == "player" {
-                out.push_str(&self.player_name);
+                out.push_str(&self.person.name);
             } else if inner == "speaker" {
                 // (Who set the event off: a party member, else the hero.)
-                out.push_str(if self.speaker.is_empty() { &self.player_name } else { &self.speaker });
+                out.push_str(if self.speaking.name.is_empty() { &self.person.name } else { &self.speaking.name });
             } else if inner == "leader" {
                 out.push_str(&self.leader_shown());
             } else if let Some(item) = inner.strip_prefix("item:") {
                 // {item:coin}: how many the player has.
-                out.push_str(&self.inventory.count(item.trim()).to_string());
-            } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::runtime::hints::key_text) {
+                out.push_str(&self.hero.inventory.count(item.trim()).to_string());
+            } else if let Some(key) = inner.strip_prefix("key:").and_then(crate::keys::key_text) {
                 // {key:confirm}: the key ("E") for it.
                 out.push_str(&key);
             } else if let Some(pair) = inner.strip_prefix("speaker:").filter(|p| p.contains('|') && !p.contains('{')) {
                 // {speaker:sir|madam}: by the sex of whoever set the event off (a party member, else the hero).
                 let (m, f) = pair.split_once('|').unwrap_or((pair, ""));
-                out.push_str(if self.speaker_sex.unwrap_or(self.player_sex) == Sex::Female { f } else { m });
+                out.push_str(if self.speaking.sex.unwrap_or(self.person.sex) == Sex::Female { f } else { m });
             } else if inner.contains('|') && !inner.contains('{') {
                 let mut parts = inner.splitn(2, '|');
                 let (m, f) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-                out.push_str(if self.player_sex == Sex::Female { f } else { m });
-            } else if let Some(t) = self.texts.get(inner).filter(|_| ident) {
+                out.push_str(if self.person.sex == Sex::Female { f } else { m });
+            } else if let Some(t) = self.story.texts.get(inner).filter(|_| ident) {
                 out.push_str(t);
             } else if ident {
                 out.push_str(&self.var(inner).to_string());
@@ -1772,7 +1345,7 @@ impl WorldState {
     /// player's piles join only the player's.
     pub fn add_dropped_at(&mut self, map: &str, stack: ItemStack, pos: (f32, f32), merge: f32, loot_at: Option<f64>) -> (u32, bool) {
         let ((x, y), spent) = (pos, stack.spent);
-        let piles = self.dropped.entry(map.to_string()).or_default();
+        let piles = self.maps.dropped.entry(map.to_string()).or_default();
         if let Some(p) = piles.iter_mut().find(|p| spent == 0 && p.spent == 0 && p.item == stack.item && p.loot_at.is_some() == loot_at.is_some() && (p.x - x).hypot(p.y - y) <= merge) {
             p.count += stack.count;
             p.loot_at = match (p.loot_at, loot_at) {
@@ -1781,36 +1354,36 @@ impl WorldState {
             };
             return (p.uid, false);
         }
-        let uid = DROPPED_UID_BASE + self.next_drop;
-        self.next_drop += 1;
+        let uid = DROPPED_UID_BASE + self.maps.next_drop;
+        self.maps.next_drop += 1;
         piles.push(DroppedItem { uid, item: stack.item, count: stack.count, spent, x, y, loot_at });
         (uid, true)
     }
 
     /// The uid a new corpse on `map` gets: the first after the corpses lying there.
     pub fn next_corpse_uid(&self, map: &str) -> u32 {
-        self.corpses.get(map).into_iter().flatten().map(|c| c.uid + 1).max().unwrap_or(CORPSE_UID_BASE).max(CORPSE_UID_BASE)
+        self.maps.corpses.get(map).into_iter().flatten().map(|c| c.uid + 1).max().unwrap_or(CORPSE_UID_BASE).max(CORPSE_UID_BASE)
     }
 
     /// Takes corpse `uid` of `map` away with its contents (what it still held, in slot order).
     pub fn remove_corpse(&mut self, map: &str, uid: u32) -> Option<(Corpse, Vec<ItemStack>)> {
-        let list = self.corpses.get_mut(map)?;
+        let list = self.maps.corpses.get_mut(map)?;
         let k = list.iter().position(|c| c.uid == uid)?;
         let c = list.remove(k);
         if list.is_empty() {
-            self.corpses.remove(map);
+            self.maps.corpses.remove(map);
         }
-        let held = self.containers.get_mut(map).and_then(|m| m.remove(&uid)).map(|inv| inv.slots.into_iter().flatten().collect()).unwrap_or_default();
-        if self.containers.get(map).is_some_and(|m| m.is_empty()) {
-            self.containers.remove(map);
+        let held = self.maps.containers.get_mut(map).and_then(|m| m.remove(&uid)).map(|inv| inv.slots.into_iter().flatten().collect()).unwrap_or_default();
+        if self.maps.containers.get(map).is_some_and(|m| m.is_empty()) {
+            self.maps.containers.remove(map);
         }
         Some((c, held))
     }
 
     /// How many items corpse `uid` of `map` still holds (None: no such corpse).
     pub fn corpse_items(&self, map: &str, uid: u32) -> Option<u32> {
-        self.corpses.get(map)?.iter().find(|c| c.uid == uid)?;
-        Some(self.containers.get(map).and_then(|m| m.get(&uid)).map_or(0, |inv| inv.slots.iter().flatten().map(|s| s.count).sum()))
+        self.maps.corpses.get(map)?.iter().find(|c| c.uid == uid)?;
+        Some(self.maps.containers.get(map).and_then(|m| m.get(&uid)).map_or(0, |inv| inv.slots.iter().flatten().map(|s| s.count).sum()))
     }
 
     /// Left-behind loot whose time is up goes (`hours` after it came to lie there; 0 = never),
@@ -1821,7 +1394,7 @@ impl WorldState {
         if hours <= 0.0 {
             return gone;
         }
-        for (m, piles) in self.dropped.iter_mut() {
+        for (m, piles) in self.maps.dropped.iter_mut() {
             piles.retain(|p| {
                 let keep = p.loot_at.is_none_or(|t| t + hours > now) || stays(&p.item);
                 if !keep && m == map {
@@ -1830,36 +1403,36 @@ impl WorldState {
                 keep
             });
         }
-        self.dropped.retain(|_, piles| !piles.is_empty());
+        self.maps.dropped.retain(|_, piles| !piles.is_empty());
         gone
     }
 
     /// The used charges of dropped pile `uid` on `map` (0 = none, or no such pile).
     pub fn dropped_spent(&self, map: &str, uid: u32) -> u32 {
-        self.dropped.get(map).and_then(|v| v.iter().find(|p| p.uid == uid)).map_or(0, |p| p.spent)
+        self.maps.dropped.get(map).and_then(|v| v.iter().find(|p| p.uid == uid)).map_or(0, |p| p.spent)
     }
 
     /// Saves a piece of furniture placed on `map`; returns its uid.
     pub fn add_furniture(&mut self, map: &str, prop: &str, item: &str, x: f32, y: f32) -> u32 {
-        let uid = FURNITURE_UID_BASE + self.next_furniture;
-        self.next_furniture += 1;
-        self.furniture.entry(map.to_string()).or_default().push(PlacedFurniture { uid, prop: prop.to_string(), item: item.to_string(), x, y });
+        let uid = FURNITURE_UID_BASE + self.maps.next_furniture;
+        self.maps.next_furniture += 1;
+        self.maps.furniture.entry(map.to_string()).or_default().push(PlacedFurniture { uid, prop: prop.to_string(), item: item.to_string(), x, y });
         uid
     }
 
     /// Removes placed furniture `uid` of `map` and what was saved about it (state, contents);
     /// returns it.
     pub fn remove_furniture(&mut self, map: &str, uid: u32) -> Option<PlacedFurniture> {
-        let list = self.furniture.get_mut(map)?;
+        let list = self.maps.furniture.get_mut(map)?;
         let k = list.iter().position(|f| f.uid == uid)?;
         let f = list.remove(k);
         if list.is_empty() {
-            self.furniture.remove(map);
+            self.maps.furniture.remove(map);
         }
-        if let Some(m) = self.entities.get_mut(map) {
+        if let Some(m) = self.maps.entities.get_mut(map) {
             m.remove(&uid);
         }
-        if let Some(m) = self.containers.get_mut(map) {
+        if let Some(m) = self.maps.containers.get_mut(map) {
             m.remove(&uid);
         }
         Some(f)
@@ -1867,57 +1440,45 @@ impl WorldState {
 
     /// Updates the size of a dropped pile (0 removes it).
     pub fn set_dropped_count(&mut self, map: &str, uid: u32, count: u32) {
-        if let Some(piles) = self.dropped.get_mut(map) {
+        if let Some(piles) = self.maps.dropped.get_mut(map) {
             if count == 0 {
                 piles.retain(|p| p.uid != uid);
             } else if let Some(p) = piles.iter_mut().find(|p| p.uid == uid) {
                 p.count = count;
             }
             if piles.is_empty() {
-                self.dropped.remove(map);
+                self.maps.dropped.remove(map);
             }
         }
     }
 
     pub fn flag(&self, name: &str) -> bool {
-        self.flags.contains(name)
+        self.story.flags.contains(name)
     }
     pub fn set_flag(&mut self, name: &str, value: bool) {
         if value {
-            self.flags.insert(name.to_string());
+            self.story.flags.insert(name.to_string());
         } else {
-            self.flags.remove(name);
+            self.story.flags.remove(name);
         }
     }
     /// A text variable ("" when unset).
     pub fn text(&self, name: &str) -> &str {
-        self.texts.get(name).map_or("", String::as_str)
+        self.story.texts.get(name).map_or("", String::as_str)
     }
 
     pub fn var(&self, name: &str) -> i64 {
-        self.vars.get(name).copied().unwrap_or(0)
+        self.story.vars.get(name).copied().unwrap_or(0)
     }
     pub fn set_var(&mut self, name: &str, v: i64) {
-        self.vars.insert(name.to_string(), v);
+        self.story.vars.insert(name.to_string(), v);
     }
     /// Items in the inventory plus equipped ones; a coin: how many of it the purse could pay.
     pub fn item_count(&self, item: &str) -> u32 {
         if let Some(w) = self.coin_worth(item) {
             return self.money_cp() / w;
         }
-        self.inventory.count(item) + self.equipment.count(item)
-    }
-    /// The hero's first stack of `item`: worn first, then the bag.
-    pub fn stack_of(&self, item: &str) -> Option<&ItemStack> {
-        self.equipment.stacks().find(|s| s.item == item).or_else(|| self.inventory.slots.iter().flatten().find(|s| s.item == item))
-    }
-
-    /// [`WorldState::stack_of`], to change it.
-    pub fn stack_of_mut(&mut self, item: &str) -> Option<&mut ItemStack> {
-        if self.equipment.stacks().any(|s| s.item == item) {
-            return self.equipment.stacks_mut().find(|s| s.item == item);
-        }
-        self.inventory.slots.iter_mut().flatten().find(|s| s.item == item)
+        self.hero.inventory.count(item) + self.hero.equipment.count(item)
     }
 
     /// Adds items to the player's inventory (coins: to the purse); returns how many did not fit.
@@ -1926,7 +1487,7 @@ impl WorldState {
             self.give_cp(count * w);
             return 0;
         }
-        self.inventory.add(item, count)
+        self.hero.inventory.add(item, count)
     }
     /// Removes up to `count` items; returns how many were removed (coins: paid from the purse,
     /// as many as it holds).
@@ -1934,40 +1495,26 @@ impl WorldState {
     pub fn take_item(&mut self, item: &str, count: u32) -> u32 {
         if let Some(w) = self.coin_worth(item) {
             self.bank_coins();
-            let n = count.min(self.money / w);
-            self.money -= n * w;
+            let n = count.min(self.party.money / w);
+            self.party.money -= n * w;
             return n;
         }
-        let mut taken = self.inventory.remove(item, count);
-        for slot in EquipSlot::ALL {
-            if taken == count {
-                break;
-            }
-            let s = self.equipment.slot_mut(slot);
-            if let Some(st) = s.as_mut().filter(|st| st.item == item) {
-                let n = (count - taken).min(st.count);
-                st.count -= n;
-                taken += n;
-                if st.count == 0 {
-                    *s = None;
-                }
-            }
-        }
-        taken
+        self.hero.take(item, count)
     }
 
     pub fn entity_state(&self, map: &str, uid: u32) -> Option<&EntityState> {
-        self.entities.get(map)?.get(&uid)
+        self.maps.entities.get(map)?.get(&uid)
     }
     pub fn set_entity_state(&mut self, map: &str, uid: u32, st: EntityState) {
-        self.entities.entry(map.to_string()).or_default().insert(uid, st);
+        self.maps.entities.entry(map.to_string()).or_default().insert(uid, st);
     }
 
     pub fn to_ron(&self) -> anyhow::Result<String> {
         crate::project::ron_text(self)
     }
-    /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.41.0) is
-    /// refused with `project::MADE_BEFORE_041`.
+    /// Reads a save. One of a layout before [`SAVE_VERSION`] (a version before 0.45.0) is
+    /// refused with `project::MADE_BEFORE_045`. A field nothing reads is passed over (a newer version's, a mod's);
+    /// where saves are read strictly ([`strict_saves`]) it is an error that names it.
     pub fn from_ron(s: &str) -> anyhow::Result<Self> {
         /// The one field that says which layout it is (the rest is not read: an old save may not fit).
         #[derive(Deserialize)]
@@ -1976,11 +1523,17 @@ impl WorldState {
             version: u32,
         }
         if ron::from_str::<Stamp>(s).is_ok_and(|st| st.version < SAVE_VERSION) {
-            anyhow::bail!(crate::project::MADE_BEFORE_041);
+            anyhow::bail!(crate::project::MADE_BEFORE_045);
         }
         let mut w: WorldState = ron::from_str(s)?;
-        let extra = w.dialog_log.len().saturating_sub(DIALOG_LOG_MAX);
-        w.dialog_log.drain(..extra);
+        if strict_saves() {
+            let unknown = crate::strict::unknown_fields::<WorldState>(s)?;
+            if !unknown.is_empty() {
+                anyhow::bail!("the save has fields nothing reads (mistyped, or in the wrong part): {}", unknown.join(", "));
+            }
+        }
+        let extra = w.story.dialog_log.len().saturating_sub(DIALOG_LOG_MAX);
+        w.story.dialog_log.drain(..extra);
         Ok(w)
     }
 }
@@ -1991,19 +1544,19 @@ mod tests {
     /// `{speaker}` is the party member who set the event off, else the hero's name; `{player}` stays the hero's.
     #[test]
     fn speaker_is_who_set_the_event_off() {
-        let mut w = WorldState { player_name: "Alex".into(), ..Default::default() };
+        let mut w = WorldState { person: HeroPerson { name: "Alex".into(), ..Default::default() }, ..Default::default() };
         assert_eq!(w.expand_text("{speaker} and {player}"), "Alex and Alex");
-        w.speaker = "Fenwick".into();
+        w.speaking.name = "Fenwick".into();
         assert_eq!(w.expand_text("{speaker} and {player}"), "Fenwick and Alex");
     }
 
     /// `{speaker:sir|madam}` follows the speaker's sex, `{sir|madam}` stays the hero's.
     #[test]
     fn speaker_words_follow_the_speakers_sex() {
-        let mut w = WorldState { player_name: "Alex".into(), player_sex: Sex::Male, ..Default::default() };
+        let mut w = WorldState { person: HeroPerson { name: "Alex".into(), sex: Sex::Male, ..Default::default() }, ..Default::default() };
         assert_eq!(w.expand_text("{speaker:sir|madam}, {sir|madam}"), "sir, sir");
-        w.speaker = "Edda".into();
-        w.speaker_sex = Some(Sex::Female);
+        w.speaking.name = "Edda".into();
+        w.speaking.sex = Some(Sex::Female);
         assert_eq!(w.expand_text("Halt, {speaker}! {speaker:sir|ma'am}, {sir|madam}"), "Halt, Edda! ma'am, sir");
     }
 
@@ -2014,18 +1567,41 @@ mod tests {
     fn minimal_save_loads_with_defaults() {
         let s = include_str!("../tests/fixtures/saves/minimal.ron");
         let w = WorldState::from_ron(s).unwrap();
-        assert_eq!((w.version, w.current_map.as_str(), w.player_pos), (SAVE_VERSION, "village", (100.0, 200.0)));
-        assert_eq!(w.hour, crate::project::default_start_hour());
-        assert!(w.player_hp.is_none() && w.quests.is_empty() && w.companions.is_empty());
+        assert_eq!((w.version, w.place.map.as_str(), w.place.pos), (SAVE_VERSION, "village", (100.0, 200.0)));
+        assert_eq!(w.clock.hour, crate::project::default_start_hour());
+        assert!(w.hero.hp.is_none() && w.story.quests.is_empty() && w.party.members.is_empty());
         // (0.42: no alignment and no god in it: unaligned, none.)
-        assert!(w.alignment.is_unaligned() && w.god.is_empty());
+        assert!(w.person.alignment.is_unaligned() && w.person.god.is_empty());
         let text = w.to_ron().unwrap();
         assert!(text.contains(&format!("version: {SAVE_VERSION}")));
         assert_eq!(WorldState::from_ron(&text).unwrap().to_ron().unwrap(), text);
-        // Without the layout's number, or with an older one: a save of before 0.41.0, refused.
-        for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,")] {
-            assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_041);
+        // The other save kept there, a quick save of the whole game, has no field nothing reads either.
+        assert_eq!(WorldState::from_ron(include_str!("../tests/fixtures/saves/save-current.ron")).unwrap().story.vars.len(), 1);
+        // Without the layout's number, or with an older one: a save of before 0.45.0, refused.
+        for old in [s.replace(&format!("version: {SAVE_VERSION},"), ""), s.replace(&format!("version: {SAVE_VERSION},"), "version: 2,"), s.replace(&format!("version: {SAVE_VERSION},"), "version: 3,")] {
+            assert_eq!(WorldState::from_ron(&old).unwrap_err().to_string(), crate::project::MADE_BEFORE_045);
         }
+    }
+
+    /// Read strictly (the tests' way), a mistyped field and one in the wrong part are refused by name.
+    #[test]
+    fn a_save_with_fields_nothing_reads_is_refused_in_tests() {
+        let e = WorldState::from_ron("(version: 4, place: (map: \"m\", pos: (0.0, 0.0), facing: Down), flags: [\"seen\"], hero: (helth: 3))").unwrap_err();
+        assert!(e.to_string().ends_with(": flags, hero.helth"), "{e}");
+    }
+
+    /// The save's layout: a part for each side of the adventure (a place, a clock, the hero…), in this order; what is not
+    /// saved has no part. A save without its place (the layout while 0.45.0 was made had none) is refused, not half read.
+    #[test]
+    fn a_save_is_made_of_its_parts() {
+        let text = WorldState::default().to_ron().unwrap();
+        let parts: Vec<&str> = text.lines().filter_map(|l| l.strip_prefix("    ")).filter(|l| l.starts_with(|c: char| c.is_ascii_lowercase())).filter_map(|l| Some(l.split_once(':')?.0)).collect();
+        assert_eq!(parts, ["version", "saved_at", "place", "clock", "hero", "person", "party", "story", "travel", "maps", "dice", "on_screen"]);
+        let e = WorldState::from_ron("(version: 4, flags: [], vars: {}, entities: {}, fired: [], current_map: \"village\", player_pos: (0.0, 0.0), player_facing: Down)").unwrap_err();
+        assert!(e.to_string().contains("place"), "{e}");
+        // A clock that says no hour is at the one a new game starts at, as a save without a clock.
+        let w = WorldState::from_ron("(version: 4, place: (map: \"m\", pos: (0.0, 0.0), facing: Down), clock: (day: 2))").unwrap();
+        assert_eq!((w.clock.day, w.clock.hour), (2, crate::project::default_start_hour()));
     }
 
     /// A save without world places loads with nothing known and no journey; one written in the
@@ -2033,13 +1609,13 @@ mod tests {
     #[test]
     fn world_places_and_journeys_are_saved() {
         let old = WorldState::from_ron(&WorldState::default().to_ron().unwrap()).unwrap();
-        assert!(old.known_places.is_empty() && old.world_place.is_none() && old.journey.is_none());
+        assert!(old.travel.known_places.is_empty() && old.travel.place.is_none() && old.travel.journey.is_none());
         let mut w = WorldState::default();
         assert!(w.know_place("region", "harbour") && !w.know_place("region", "harbour"));
-        w.world_place = Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() });
-        w.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5, ..Default::default() });
+        w.travel.place = Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() });
+        w.travel.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5, ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!((back.known_places, back.world_place, back.journey), (w.known_places.clone(), w.world_place.clone(), w.journey.clone()));
+        assert_eq!((back.travel.known_places, back.travel.place, back.travel.journey), (w.travel.known_places.clone(), w.travel.place.clone(), w.travel.journey.clone()));
         let def = crate::worldmaps::WorldMapDef { id: "region".into(), places: vec![crate::worldmaps::Place { id: "harbour".into(), known: false, ..Default::default() }, crate::worldmaps::Place { id: "mine".into(), known: false, ..Default::default() }], ..Default::default() };
         assert!(w.knows_place(&def, "harbour") && !w.knows_place(&def, "mine") && !w.knows_place(&def, "nowhere"));
     }
@@ -2048,25 +1624,25 @@ mod tests {
     /// one with vehicles owned and a journey by boat keeps them.
     #[test]
     fn vehicles_owned_and_the_journeys_vehicle_are_saved() {
-        let mut was = WorldState { world_place: Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() }), ..Default::default() };
-        was.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5, rolls: vec![crate::worldmaps::Roll { next: 24.0, ..Default::default() }], ..Default::default() });
+        let mut was = WorldState { travel: TravelState { place: Some(crate::worldmaps::WorldPlace { world: "region".into(), place: "village".into() }), ..Default::default() }, ..Default::default() };
+        was.travel.journey = Some(crate::worldmaps::Journey { world: "region".into(), route: "coast_road".into(), from: "village".into(), to: "harbour".into(), hours: 6.0, done: 2.5, rolls: vec![crate::worldmaps::Roll { next: 24.0, ..Default::default() }], ..Default::default() });
         let part2 = was.to_ron().unwrap();
         assert!(!part2.contains("vehicle") && !part2.contains("upkeep"), "{part2}");
         let old = WorldState::from_ron(&part2).unwrap();
-        let j = old.journey.as_ref().unwrap();
-        assert!(j.vehicle.is_none() && j.done == 2.5 && old.vehicles.is_empty() && old.upkeep_day.is_none() && old.upkeep_paid == 0);
+        let j = old.travel.journey.as_ref().unwrap();
+        assert!(j.vehicle.is_none() && j.done == 2.5 && old.travel.vehicles.is_empty() && old.travel.upkeep_day.is_none() && old.travel.upkeep_paid == 0);
         let mut w = old.clone();
         w.give_vehicle("boat", "region", "village");
         w.give_vehicle("horse", "region", "harbour");
-        w.vehicles[0].owed = 2;
-        w.upkeep_day = Some(2);
-        w.upkeep_paid = 30;
-        w.journey.as_mut().unwrap().vehicle = Some(crate::vehicles::JourneyVehicle { vehicle: "boat".into(), owned: true, paid: 12 });
+        w.travel.vehicles[0].owed = 2;
+        w.travel.upkeep_day = Some(2);
+        w.travel.upkeep_paid = 30;
+        w.travel.journey.as_mut().unwrap().vehicle = Some(crate::vehicles::JourneyVehicle { vehicle: "boat".into(), owned: true, paid: 12 });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!((&back.vehicles, back.upkeep_day, back.upkeep_paid, &back.journey), (&w.vehicles, Some(2), 30, &w.journey));
+        assert_eq!((&back.travel.vehicles, back.travel.upkeep_day, back.travel.upkeep_paid, &back.travel.journey), (&w.travel.vehicles, Some(2), 30, &w.travel.journey));
         assert_eq!(back.vehicles_at("region", "village").count(), 1);
         let mut w = back;
-        assert!(w.take_vehicle("horse", "region", "village") && w.vehicles.len() == 1 && !w.take_vehicle("horse", "", ""));
+        assert!(w.take_vehicle("horse", "region", "village") && w.travel.vehicles.len() == 1 && !w.take_vehicle("horse", "", ""));
     }
 
     #[test]
@@ -2076,20 +1652,20 @@ mod tests {
         let mut w = WorldState::default();
         let plain = w.check("athletics", 10, Mode::Normal, false).unwrap();
         assert!(!plain.dice.contains('/'), "one d20: {}", plain.dice);
-        conditions::apply(&mut w.effects, &ConditionSpec::new(Condition::Poisoned, 30.0));
+        conditions::apply(&mut w.hero.effects, &ConditionSpec::new(Condition::Poisoned, 30.0));
         let poisoned = w.check("athletics", 10, Mode::Normal, false).unwrap();
         assert_eq!(poisoned.mode, Mode::Disadvantage, "two d20s, the lower: {}", poisoned.dice);
         assert_eq!(w.check("athletics", 10, Mode::Advantage, false).unwrap().mode, Mode::Normal, "they cancel out");
         assert_eq!(w.check("con", 10, Mode::Normal, true).unwrap().mode, Mode::Normal, "saves aren't poisoned");
-        conditions::apply(&mut w.effects, &ConditionSpec::new(Condition::Stunned, 30.0));
+        conditions::apply(&mut w.hero.effects, &ConditionSpec::new(Condition::Stunned, 30.0));
         let dex = w.check("dex", 1, Mode::Normal, true).unwrap();
         assert_eq!(dex.success, Some(false), "stunned: DEX saves fail");
         assert_eq!(w.check("wis", 1, Mode::Normal, true).unwrap().success, Some(true));
-        conditions::apply(&mut w.effects, &ConditionSpec::new(Condition::Blinded, 30.0));
+        conditions::apply(&mut w.hero.effects, &ConditionSpec::new(Condition::Blinded, 30.0));
         assert_eq!(w.check("perception", 1, Mode::Normal, false).unwrap().success, Some(false), "blinded: sight fails");
         // Saved and loaded again.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.effects, w.effects);
+        assert_eq!(back.hero.effects, w.hero.effects);
     }
 
     /// Checks outside fights: light for sight, a helper, passive values, group checks, contests.
@@ -2101,44 +1677,44 @@ mod tests {
         let mut w = WorldState::default();
         // WIS 10, no proficiency: passive Perception 10; dim light -5 and disadvantage; darkness fails.
         assert_eq!(w.passive("perception"), Some(10));
-        w.training.sight = Sight::Dim;
+        w.person.training.sight = Sight::Dim;
         assert_eq!(w.passive("perception"), Some(5));
         assert_eq!(w.check("perception", 1, Mode::Normal, false).unwrap().mode, Mode::Disadvantage);
         assert_eq!(w.check("athletics", 1, Mode::Normal, false).unwrap().mode, Mode::Normal, "only sight");
-        w.training.sight = Sight::Dark;
+        w.person.training.sight = Sight::Dark;
         assert_eq!(w.passive("perception"), Some(0));
         assert_eq!(w.check("perception", 1, Mode::Normal, false).unwrap().success, Some(false));
         assert_eq!(w.check("wis", 1, Mode::Normal, true).unwrap().success, Some(true), "saves look at nothing");
-        w.training.sight = Sight::Bright;
+        w.person.training.sight = Sight::Bright;
         assert_eq!(w.passive("nonsense"), None);
         // A companion who knows Athletics helps: advantage, named in the label.
-        w.training.help.insert("athletics".into(), "Finn".into());
+        w.person.training.help.insert("athletics".into(), "Finn".into());
         let helped = w.check("athletics", 10, Mode::Normal, false).unwrap();
         assert_eq!((helped.mode, helped.label.as_str()), (Mode::Advantage, "Athletics (Finn helps)"));
         assert_eq!(w.passive("athletics"), Some(15), "advantage +5");
-        w.training.help.clear();
+        w.person.training.help.clear();
         // An item's bonus to one skill (Gloves of Thievery): in the modifier and named in the label, not on others.
         let plain = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap().modifier;
-        w.training.check_bonus.push(("sleight-of-hand".into(), 5, "Gloves of Thievery".into()));
+        w.person.training.check_bonus.push(("sleight-of-hand".into(), 5, "Gloves of Thievery".into()));
         let gloved = w.check("sleight-of-hand", 10, Mode::Normal, false).unwrap();
         assert_eq!((gloved.modifier, gloved.label.as_str()), (plain + 5, "Sleight of Hand (+5 Gloves of Thievery)"));
         assert_eq!(w.check("stealth", 10, Mode::Normal, false).unwrap().label, "Stealth");
-        w.training.check_bonus.clear();
+        w.person.training.check_bonus.clear();
         // Group checks: the hero (STR 30) and two who never make it (STR 1) at DC 15: 1 of 3 fails,
         // the hero with one of them (1 of 2) succeeds.
-        w.abilities = Abilities([30, 10, 10, 10, 10, 10]);
+        w.person.abilities = Abilities([30, 10, 10, 10, 10, 10]);
         let weak = StatBlock { abilities: Abilities([1, 10, 10, 10, 10, 10]), ..Default::default() };
         let two = [("A".to_string(), weak.clone()), ("B".to_string(), weak.clone())];
         assert!(!w.group_check("athletics", 15, &two));
-        assert_eq!(w.last_check.as_ref().unwrap().success, Some(false));
+        assert_eq!(w.dice.last_check.as_ref().unwrap().success, Some(false));
         assert!(w.group_check("athletics", 15, &two[..1]));
-        assert!(w.rolls.iter().any(|r| r.label == "A: Athletics"), "companions' rolls in the log");
+        assert!(w.dice.rolls.iter().any(|r| r.label == "A: Athletics"), "companions' rolls in the log");
         // Contests: STR 30 against STR 1 always wins; the other way round never.
         assert!(w.contest("athletics", "Brom", &weak, ""));
-        w.abilities = Abilities([1, 10, 10, 10, 10, 10]);
+        w.person.abilities = Abilities([1, 10, 10, 10, 10, 10]);
         let strong = StatBlock { abilities: Abilities([30, 10, 10, 10, 10, 10]), ..Default::default() };
         assert!(!w.contest("athletics", "Brom", &strong, ""));
-        assert!(w.rolls.last().is_some_and(|r| r.label == "Brom: Athletics" && r.success.is_none()));
+        assert!(w.dice.rolls.last().is_some_and(|r| r.label == "Brom: Athletics" && r.success.is_none()));
         assert!(!w.contest("athletics", "Brom", &strong, "nonsense"));
     }
 
@@ -2150,17 +1726,17 @@ mod tests {
         assert_eq!(w.add_dropped("village", "apple", 3, 105.0, 100.0, 16.0), (a, false));
         let (b, new_b) = w.add_dropped("village", "sword", 1, 100.0, 100.0, 16.0);
         assert!(new_a && new_b && a != b && a >= DROPPED_UID_BASE);
-        assert_eq!(w.dropped["village"][0].count, 5);
+        assert_eq!(w.maps.dropped["village"][0].count, 5);
         w.set_dropped_count("village", a, 1);
-        assert_eq!(w.dropped["village"][0].count, 1);
+        assert_eq!(w.maps.dropped["village"][0].count, 1);
         w.set_dropped_count("village", a, 0);
         w.set_dropped_count("village", b, 0);
-        assert!(!w.dropped.contains_key("village"));
+        assert!(!w.maps.dropped.contains_key("village"));
         // Piles survive a save / load round trip.
         w.add_dropped("forest", "coin", 7, 1.0, 2.0, 16.0);
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
-        assert_eq!(back.dropped["forest"][0].count, 7);
-        assert_eq!(back.next_drop, w.next_drop);
+        assert_eq!(back.maps.dropped["forest"][0].count, 7);
+        assert_eq!(back.maps.next_drop, w.maps.next_drop);
     }
 
     #[test]
@@ -2177,18 +1753,18 @@ mod tests {
         // player's coins stay; only the map being played says which of its piles went.
         assert!(w.decay_ground_loot(34.9, 24.0, |i| i == "note", "forest").is_empty());
         assert_eq!(w.decay_ground_loot(35.0, 24.0, |i| i == "note", "forest"), vec![loot]);
-        let left: Vec<u32> = w.dropped["forest"].iter().map(|p| p.uid).collect();
+        let left: Vec<u32> = w.maps.dropped["forest"].iter().map(|p| p.uid).collect();
         assert_eq!(left, vec![mine, note]);
-        assert!(!w.dropped.contains_key("village"), "{far} went too");
+        assert!(!w.maps.dropped.contains_key("village"), "{far} went too");
         // 0 hours: left-behind loot never goes.
         w.add_dropped_at("forest", ItemStack::new("bone", 1), (0.0, 0.0), 16.0, Some(0.0));
         assert!(w.decay_ground_loot(1000.0, 0.0, |_| false, "forest").is_empty());
         // Saved and loaded with its time; a pile of an older save has none (it stays).
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
-        assert_eq!(back.dropped["forest"].last().unwrap().loot_at, Some(0.0));
-        let old: WorldState = ron::from_str("(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: \"forest\", player_pos: (0.0, 0.0), player_facing: Down, dropped: {\"forest\": [(uid: 1610612736, item: \"coin\", count: 1, x: 0.0, y: 0.0)]})").unwrap();
-        assert_eq!(old.dropped["forest"][0].loot_at, None);
-        assert!(old.corpses.is_empty());
+        assert_eq!(back.maps.dropped["forest"].last().unwrap().loot_at, Some(0.0));
+        let old: WorldState = ron::from_str("(place: (map: \"forest\", pos: (0.0, 0.0), facing: Down), maps: (dropped: {\"forest\": [(uid: 1610612736, item: \"coin\", count: 1, x: 0.0, y: 0.0)]}))").unwrap();
+        assert_eq!(old.maps.dropped["forest"][0].loot_at, None);
+        assert!(old.maps.corpses.is_empty());
     }
 
     #[test]
@@ -2196,19 +1772,19 @@ mod tests {
         let mut w = WorldState::default();
         assert_eq!(w.next_corpse_uid("forest"), CORPSE_UID_BASE);
         let c = Corpse { uid: w.next_corpse_uid("forest"), of: 12, def: "giant-rat".into(), x: 48.0, y: 80.0, at: 7.5, ..Default::default() };
-        w.corpses.entry("forest".into()).or_default().push(c.clone());
-        w.containers.entry("forest".into()).or_default().insert(c.uid, Inventory::with_stacks(4, &[ItemStack::new("coin", 3), ItemStack::new("rat_tail", 1)], Default::default()));
+        w.maps.corpses.entry("forest".into()).or_default().push(c.clone());
+        w.maps.containers.entry("forest".into()).or_default().insert(c.uid, Inventory::with_stacks(4, &[ItemStack::new("coin", 3), ItemStack::new("rat_tail", 1)], Default::default()));
         assert_eq!(w.next_corpse_uid("forest"), CORPSE_UID_BASE + 1);
         assert_eq!(w.corpse_items("forest", c.uid), Some(4));
         assert_eq!(w.corpse_items("forest", c.uid + 1), None);
         // Saved and loaded: the corpse, its time and what it holds.
         let back: WorldState = ron::from_str(&ron::to_string(&w).unwrap()).unwrap();
-        assert_eq!(back.corpses["forest"], vec![c.clone()]);
+        assert_eq!(back.maps.corpses["forest"], vec![c.clone()]);
         assert_eq!(back.corpse_items("forest", c.uid), Some(4));
         // Taken away with what it held; nothing of it is left.
         let (gone, held) = w.remove_corpse("forest", c.uid).unwrap();
         assert_eq!((gone, held), (c, vec![ItemStack::new("coin", 3), ItemStack::new("rat_tail", 1)]));
-        assert!(w.corpses.is_empty() && w.containers.is_empty());
+        assert!(w.maps.corpses.is_empty() && w.maps.containers.is_empty());
     }
 
     #[test]
@@ -2218,13 +1794,13 @@ mod tests {
         let b = w.add_furniture("home", "chair", "chair_item", 80.0, 80.0);
         assert!(a >= FURNITURE_UID_BASE && b == a + 1 && b < DROPPED_UID_BASE);
         // Its saved state and contents go with it when it is picked up.
-        w.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None });
-        w.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
+        w.maps.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None });
+        w.maps.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
         assert_eq!(w.remove_furniture("home", a).map(|f| f.prop), Some("chest".to_string()));
-        assert!(!w.entities["home"].contains_key(&a) && !w.containers["home"].contains_key(&a));
+        assert!(!w.maps.entities["home"].contains_key(&a) && !w.maps.containers["home"].contains_key(&a));
         assert!(w.remove_furniture("home", a).is_none());
         w.remove_furniture("home", b);
-        assert!(!w.furniture.contains_key("home"));
+        assert!(!w.maps.furniture.contains_key("home"));
         // A new piece never reuses a uid.
         assert_eq!(w.add_furniture("home", "rug", "rug_item", 0.0, 0.0), b + 1);
     }
@@ -2235,22 +1811,22 @@ mod tests {
     fn equipment_counts_and_takes() {
         let mut w = WorldState::default();
         w.give_item("sword", 1);
-        w.equipment.weapon = Some(ItemStack::new("sword", 1));
+        w.hero.equipment.weapon = Some(ItemStack::new("sword", 1));
         assert_eq!(w.item_count("sword"), 2);
         assert_eq!(w.take_item("sword", 2), 2);
-        assert!(w.equipment.weapon.is_none() && w.inventory.is_empty());
+        assert!(w.hero.equipment.weapon.is_none() && w.hero.inventory.is_empty());
         // A save without `equipment` loads with nothing equipped.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: [Some((item: "bow", count: 1))]), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
-        assert!(old.equipment.weapon.is_none() && old.inventory.count("bow") == 1);
+        let old: WorldState = ron::from_str(r#"(place: (map: "m", pos: (0.0, 0.0), facing: Down), hero: (inventory: (slots: [Some((item: "bow", count: 1))])))"#).unwrap();
+        assert!(old.hero.equipment.weapon.is_none() && old.hero.inventory.count("bow") == 1);
         // Saves without experience and levels start at level 1 without XP.
-        assert_eq!((old.xp, old.player_level()), (0, 1));
-        assert!(old.effects.is_empty() && old.bestiary.is_empty() && old.dialog_log.is_empty());
-        let mut w = WorldState { xp: 250, level: 3, ..Default::default() };
-        crate::srd::conditions::apply(&mut w.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 12.5));
+        assert_eq!((old.hero.xp, old.player_level()), (0, 1));
+        assert!(old.hero.effects.is_empty() && old.story.bestiary.is_empty() && old.story.dialog_log.is_empty());
+        let mut w = WorldState { hero: CharacterState { xp: 250, level: 3, ..Default::default() }, ..Default::default() };
+        crate::srd::conditions::apply(&mut w.hero.effects, &crate::srd::ConditionSpec::new(crate::srd::Condition::Poisoned, 12.5));
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!((back.xp, back.player_level()), (250, 3));
-        assert_eq!(back.effects, w.effects);
-        let w = WorldState { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() };
+        assert_eq!((back.hero.xp, back.player_level()), (250, 3));
+        assert_eq!(back.hero.effects, w.hero.effects);
+        let w = WorldState { story: Story { bestiary: [("slime".to_string(), 4)].into(), ..Default::default() }, ..Default::default() };
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert_eq!((back.defeated("slime"), back.defeated("goblin")), (4, 0));
     }
@@ -2258,57 +1834,57 @@ mod tests {
     #[test]
     fn classes_have_their_levels() {
         // A save with one class: every level is the class's.
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down, level: 4, class: Some((class: "fighter")), levelups: [(who: "player", level: 4)])"#).unwrap();
+        let old: WorldState = ron::from_str(r#"(place: (map: "m", pos: (0.0, 0.0), facing: Down), hero: (level: 4, class: Some((class: "fighter"))), party: (levelups: [(who: "player", level: 4)]))"#).unwrap();
         assert_eq!(old.class_levels().iter().map(|(c, l)| (c.class.as_str(), *l)).collect::<Vec<_>>(), vec![("fighter", 4)]);
-        assert!(old.more_classes.is_empty() && old.levelups[0].class.is_empty());
+        assert!(old.hero.more_classes.is_empty() && old.party.levelups[0].class.is_empty());
         // Classes taken later have their own levels; the first has the rest.
         let mut w = old.clone();
-        w.level = 6;
-        w.more_classes.push(crate::classes::HeroClass { class: "wizard".into(), level: 2, ..Default::default() });
+        w.hero.level = 6;
+        w.hero.more_classes.push(crate::classes::HeroClass { class: "wizard".into(), level: 2, ..Default::default() });
         assert_eq!((w.class_level("fighter"), w.class_level("wizard"), w.class_level("cleric"), w.player_level()), (4, 2, 0, 6));
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.more_classes, w.more_classes);
+        assert_eq!(back.hero.more_classes, w.hero.more_classes);
     }
 
     #[test]
     fn weather_overrides_are_saved() {
         use crate::map::{Weather, WeatherKind};
-        let old: WorldState = ron::from_str(r#"(flags: [], vars: {}, inventory: (slots: []), entities: {}, fired: [], current_map: "m", player_pos: (0.0, 0.0), player_facing: Down)"#).unwrap();
-        assert!(old.weather.is_empty(), "saves from before weather load");
+        let old: WorldState = ron::from_str(r#"(place: (map: "m", pos: (0.0, 0.0), facing: Down))"#).unwrap();
+        assert!(old.maps.weather.is_empty(), "saves from before weather load");
         let mut w = WorldState::default();
-        w.weather.insert("forest".into(), Weather::new(WeatherKind::Rain, 0.8));
+        w.maps.weather.insert("forest".into(), Weather::new(WeatherKind::Rain, 0.8));
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.weather.get("forest"), Some(&Weather::new(WeatherKind::Rain, 0.8)));
+        assert_eq!(back.maps.weather.get("forest"), Some(&Weather::new(WeatherKind::Rain, 0.8)));
     }
 
     #[test]
     fn dialog_log_keeps_the_newest_lines() {
         let mut w = WorldState::default();
         w.log_dialog("Bob", "  ", false);
-        assert!(w.dialog_log.is_empty(), "empty text is not logged");
+        assert!(w.story.dialog_log.is_empty(), "empty text is not logged");
         for i in 0..DIALOG_LOG_MAX + 5 {
             w.log_dialog("Bob", &format!("line {i}"), false);
         }
         w.log_dialog("Alex", "Yes", true);
-        assert_eq!(w.dialog_log.len(), DIALOG_LOG_MAX);
-        assert_eq!(w.dialog_log[0].text, "line 6");
-        assert_eq!(w.dialog_log.last().unwrap(), &LogLine { speaker: "Alex".into(), text: "Yes".into(), answer: true });
+        assert_eq!(w.story.dialog_log.len(), DIALOG_LOG_MAX);
+        assert_eq!(w.story.dialog_log[0].text, "line 6");
+        assert_eq!(w.story.dialog_log.last().unwrap(), &LogLine { speaker: "Alex".into(), text: "Yes".into(), answer: true });
         // Saved and loaded; an over-long log (older versions, edited saves) is trimmed on load.
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.dialog_log, w.dialog_log);
+        assert_eq!(back.story.dialog_log, w.story.dialog_log);
         let mut long = w.clone();
-        long.dialog_log.extend(w.dialog_log.iter().take(50).cloned());
-        assert_eq!(WorldState::from_ron(&long.to_ron().unwrap()).unwrap().dialog_log.len(), DIALOG_LOG_MAX);
+        long.story.dialog_log.extend(w.story.dialog_log.iter().take(50).cloned());
+        assert_eq!(WorldState::from_ron(&long.to_ron().unwrap()).unwrap().story.dialog_log.len(), DIALOG_LOG_MAX);
     }
 
     #[test]
     fn money_is_a_purse_coins_go_into() {
-        let mut w = WorldState { coins: vec![("pp".into(), 1000), ("coin".into(), 100), ("ep".into(), 50), ("sp".into(), 10), ("cp".into(), 1)], ..Default::default() };
+        let mut w = WorldState { party: PartyState { coins: vec![("pp".into(), 1000), ("coin".into(), 100), ("ep".into(), 50), ("sp".into(), 10), ("cp".into(), 1)], ..Default::default() }, ..Default::default() };
         // Coins given go into the purse, not the bag.
         w.give_item("coin", 1);
         w.give_item("sp", 12);
         w.give_item("cp", 5);
-        assert_eq!((w.money_cp(), w.money, w.inventory.used_slots()), (225, 225, 0));
+        assert_eq!((w.money_cp(), w.party.money, w.hero.inventory.used_slots()), (225, 225, 0));
         assert!(!w.pay_cp(300), "short: nothing taken");
         assert_eq!(w.money_cp(), 225);
         assert!(w.pay_cp(200));
@@ -2320,10 +1896,10 @@ mod tests {
         assert_eq!(w.money_cp(), 725);
         assert_eq!(w.take_item("pp", 1), 0, "the purse can't pay a platinum piece");
         // Coins that reached the bag another way (a pile picked up, an old save) are banked.
-        w.inventory.add("sp", 7);
-        w.inventory.add("rope", 1);
+        w.hero.inventory.add("sp", 7);
+        w.hero.inventory.add("rope", 1);
         assert_eq!(w.bank_coins(), 70);
-        assert_eq!((w.money, w.inventory.count("sp"), w.inventory.count("rope")), (795, 0, 1));
+        assert_eq!((w.party.money, w.hero.inventory.count("sp"), w.hero.inventory.count("rope")), (795, 0, 1));
     }
 
     #[test]
@@ -2332,7 +1908,7 @@ mod tests {
         w.give_item("coin", 3);
         assert_eq!(w.take_item("coin", 5), 3);
         assert_eq!(w.item_count("coin"), 0);
-        assert!(w.inventory.is_empty());
+        assert!(w.hero.inventory.is_empty());
         w.set_flag("a", true);
         w.set_var("x", -4);
         w.set_entity_state(
@@ -2346,9 +1922,9 @@ mod tests {
         assert_eq!(back.entity_state("village", 7).unwrap().carrying.as_deref(), Some("crate"));
         // (A character at the bottom of a chasm stays there; the hero too.)
         assert_eq!(back.entity_state("village", 7).unwrap().in_chasm, Some((4, 5)));
-        assert_eq!(back.in_chasm, None);
-        w.in_chasm = Some((9, 3));
-        assert_eq!(WorldState::from_ron(&w.to_ron().unwrap()).unwrap().in_chasm, Some((9, 3)));
+        assert_eq!(back.place.in_chasm, None);
+        w.place.in_chasm = Some((9, 3));
+        assert_eq!(WorldState::from_ron(&w.to_ron().unwrap()).unwrap().place.in_chasm, Some((9, 3)));
         let old: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
         assert!(old.in_chasm.is_none() && !ron::to_string(&old).unwrap().contains("in_chasm"));
     }
@@ -2363,19 +1939,36 @@ mod tests {
         assert!(!ron::to_string(&old).unwrap().contains("schedule_off"), "only written when stopped");
     }
 
+    /// Members get numbers nobody had before: in the order they join, one who joins after another left or died a new one.
+    #[test]
+    fn members_are_numbered_once() {
+        let member = |uid: u32| Companion { map: "village".into(), uid, ..Default::default() };
+        let mut w = WorldState::default();
+        (1..=3).for_each(|uid| w.add_member(member(uid)));
+        assert_eq!((w.party.members.iter().map(|c| c.number).collect::<Vec<_>>(), w.party.next_member), (vec![0, 1, 2], 3));
+        let dead = w.party.members.remove(2);
+        w.party.dead.push(DeadMember { member: dead, ..Default::default() });
+        w.party.members.remove(1);
+        w.add_member(member(2));
+        w.party.members[1].sheet.concentration = Some(("bless@1342177283".into(), 30.0));
+        assert_eq!((w.party.members[0].number, w.party.members[1].number, w.party.next_member), (0, 3, 4));
+        let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
+        assert_eq!((back.party.members, back.party.next_member), (w.party.members, 4));
+    }
+
     #[test]
     fn companions_in_saves() {
         // A save without companions (all older ones) loads with none.
         let old = WorldState::default().to_ron().unwrap();
-        assert!(!old.contains("companions"));
-        assert!(WorldState::from_ron(&old).unwrap().companions.is_empty());
+        assert!(!old.contains("members"));
+        assert!(WorldState::from_ron(&old).unwrap().party.members.is_empty());
         let mut w = WorldState::default();
-        w.companions.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), hp: Some(5), down: None, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
+        w.party.members.push(Companion { map: "village".into(), uid: 22, name: "guard".into(), sheet: crate::character::CharacterState { hp: Some(5), ..Default::default() }, order: Order::Defend, post: Some([100.0, 200.0]), ..Default::default() });
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.companions, w.companions);
+        assert_eq!(back.party.members, w.party.members);
         assert!(back.is_companion("village", 22) && !back.is_companion("forest", 22));
         // Companions saved before they could be knocked down are on their feet.
-        let c: Companion = ron::from_str(r#"(map: "village", uid: 22, name: "guard", hp: Some(5))"#).unwrap();
+        let c: Companion = ron::from_str(r#"(map: "village", uid: 22, name: "guard", hp: Some(5), number: 0)"#).unwrap();
         assert_eq!(c.down, None);
         let mut down = c.clone();
         down.down = Some([272.0, 590.0]);
@@ -2421,22 +2014,22 @@ mod day_tests {
     #[test]
     fn days_pass_with_the_clock() {
         // Saves from before days: day 0, entity states without a change time.
-        let mut w = WorldState { hour: 22.5, ..Default::default() };
-        w.day = 7;
-        let ron = w.to_ron().unwrap().replace("    day: 7,\n", "");
+        let mut w = WorldState { clock: Clock { hour: 22.5, ..Default::default() }, ..Default::default() };
+        w.clock.day = 7;
+        let ron = w.to_ron().unwrap().replace("        day: 7,\n", "");
         assert!(!ron.contains("day:"), "{ron}");
         let old = WorldState::from_ron(&ron).unwrap();
-        assert_eq!((old.day, old.hour), (0, 22.5));
+        assert_eq!((old.clock.day, old.clock.hour), (0, 22.5));
         let st: EntityState = ron::from_str("(active: true, x: 1.0, y: 2.0, facing: Down)").unwrap();
         assert_eq!(st.changed_at, None);
         let mut w = old;
         w.advance_hours(3.0);
-        assert_eq!((w.day, w.hour), (1, 1.5));
+        assert_eq!((w.clock.day, w.clock.hour), (1, 1.5));
         w.advance_hours(72.0);
-        assert_eq!((w.day, w.hour), (4, 1.5));
+        assert_eq!((w.clock.day, w.clock.hour), (4, 1.5));
         assert_eq!(w.total_hours(), 97.5);
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
-        assert_eq!(back.day, 4);
+        assert_eq!(back.clock.day, 4);
     }
 }
 
@@ -2450,10 +2043,3 @@ pub struct MarkedPlace {
     pub y: f32,
 }
 
-fn is_zero_i32(n: &i32) -> bool {
-    *n == 0
-}
-
-fn is_zero_u32(n: &u32) -> bool {
-    *n == 0
-}

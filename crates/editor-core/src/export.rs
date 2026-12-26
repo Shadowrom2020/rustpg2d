@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use rustpg_engine::release::{self, Platform};
+use rustpg_content::release::{self, Platform};
 
 use crate::package;
 use crate::workspace::Workspace;
@@ -336,7 +336,7 @@ impl Workspace {
             Some(file) => {
                 let bytes = std::fs::read(file).map_err(|e| format!("{} can't be read: {e}", file.display()))?;
                 let img = rustpg_engine::imageio::Rgba::decode(&bytes).map_err(|_| format!("{} isn't a PNG picture", file.display()))?;
-                std::fs::write(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
+                crate::files::write_file(&dest, &bytes).map_err(|e| format!("{} can't be written: {e}", dest.display()))?;
                 format!("The game's icon is {} ({}x{}), kept in the project as {}", file.display(), img.w, img.h, rustpg_engine::icon::ICON_FILE)
             }
             None => {
@@ -366,7 +366,7 @@ impl Workspace {
     /// The export's options as a creator starts with them: this computer's platform, a zip, the
     /// app id made from the game's name.
     pub fn default_export_opts(&self) -> ExportOpts {
-        ExportOpts { zip: true, app_id: package::default_app_id(&release::slug(&self.project.config.name)), ..Default::default() }
+        ExportOpts { zip: true, app_id: package::default_app_id(&rustpg_engine::paths::slug(&self.project.config.name)), ..Default::default() }
     }
 
     /// What stands in the way of exporting the game as `name` into `out` with `opts`, what is
@@ -386,7 +386,7 @@ impl Workspace {
         if platforms.is_empty() {
             p.stops.push("Choose at least one platform (Linux, Windows, macOS).".into());
         }
-        let slug = release::slug(name);
+        let slug = rustpg_engine::paths::slug(name);
         let out = out.trim().trim_end_matches(['/', '\\']);
         let sep = std::path::MAIN_SEPARATOR;
         // Every ticked platform's runner: there, and of this editor's engine.
@@ -433,7 +433,7 @@ impl Workspace {
             p.notes.push(format!("{name}: {} of {} without a translation (players see them as written).", crate::words::count_of(missing, "text"), l.total));
         }
         // Files nothing uses: the export leaves them out; they can be cleaned up.
-        if let Ok(unused) = rustpg_engine::unused::find_in(&self.project) {
+        if let Ok(unused) = rustpg_content::unused::find_in(&self.project) {
             let files: usize = unused.defs.iter().filter(|d| !d.tool).map(|d| d.files.len()).sum::<usize>() + unused.files.len();
             let bytes: u64 = unused.defs.iter().filter(|d| !d.tool).map(|d| d.bytes).sum::<u64>() + unused.files.iter().map(|f| f.1).sum::<u64>();
             if files > 0 {
@@ -520,7 +520,7 @@ mod tests {
         let mut q = rustpg_engine::quest::QuestDef { id: "errand".into(), title: "An errand".into(), ..Default::default() };
         q.description = "Bring the elder her basket.".into();
         ws.project.db.quests.push(q);
-        ws.save_defs();
+        ws.save_defs().unwrap();
         ws.add_language("de").unwrap();
         std::fs::create_dir_all(dir.join("textures")).unwrap();
         std::fs::write(dir.join("textures").join("stray.png"), vec![0u8; 2048]).unwrap();

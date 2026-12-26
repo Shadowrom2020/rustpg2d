@@ -53,16 +53,14 @@ pub struct Decor {
     pub state: u8,
     pub layer: DecorLayer,
     /// Degrees turned beyond its quarter turns, the way they go (0.42; −44 to 45): props that
-    /// turn freely ([`crate::defs::PropDef::turns_freely`]). Not in the map file's binary part,
-    /// whose layout is frozen: a map writes these in its RON part (`map::io`, `decor_angles`).
+    /// turn freely ([`crate::defs::PropDef::turns_freely`]).
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub angle: i16,
 }
 
 impl Decor {
     /// The two high bits of [`Decor::state`] hold a quarter turn (props that turn, see
-    /// [`crate::defs::PropDef::turns`]); the map format stays as it was, and older versions read
-    /// a turned decoration's state as out of range (the default state).
+    /// [`crate::defs::PropDef::turns`]).
     pub const TURN_SHIFT: u8 = 6;
 
     /// The prop state it shows (0 = the default state).

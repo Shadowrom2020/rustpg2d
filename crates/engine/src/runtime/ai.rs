@@ -10,6 +10,7 @@
 use gfx::prelude::*;
 
 use super::patrol::Walk;
+use super::who::Who;
 use super::{Game, Mover};
 use crate::defs::Behavior;
 use crate::entity::Facing;
@@ -25,16 +26,6 @@ const REGROUP: f32 = 3.0;
 /// How long a character sent by *Rush to* follows where it was sent (seconds).
 const RUSH_TIME: f32 = 15.0;
 
-/// Whom a chaser is after.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Foe {
-    Player,
-    /// A companion (its uid).
-    Companion(u32),
-    /// A character of a hostile faction (its uid).
-    Npc(u32),
-}
-
 /// What a chasing character is doing.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Ai {
@@ -47,7 +38,7 @@ pub(super) struct Ai {
     /// Running away (badly hurt).
     pub fleeing: bool,
     /// Whom it sees and goes for right now (None while it searches).
-    pub target: Option<Foe>,
+    pub target: Option<Who>,
     /// Which way a shooter steps to find a clear line (1 or -1; 0 = not chosen yet).
     orbit: f32,
     /// Seconds next to an ally while badly hurt; `rallied` = back in the fight (until it calms down).
@@ -55,12 +46,14 @@ pub(super) struct Ai {
     rallied: bool,
     /// It has seen the target itself (not only been alerted): it raised the alarm then.
     spotted: bool,
-    /// Sent to someone (`Action::RushTo`): whom it runs to (None = the player, else a uid) and the
+    /// Sent to someone (`Action::RushTo`): whom it runs to and the
     /// seconds left; over once it sees a foe, gets there or the time is up.
-    pub rush: Option<(Option<u32>, f32)>,
+    pub rush: Option<(Who, f32)>,
     /// The way home (`walk_home`), shared with patrols and schedules.
     walker: super::patrol::Walker,
 }
+
+super::entity::rare!(Ai);
 
 impl Ai {
     /// It neither shoots nor hurts by touch.
@@ -117,7 +110,7 @@ impl Game {
         // (The member the keys walk sneaks and is seen by the light where it stands, as the hero: `stealth.rs`.)
         let walked = self.walked();
         self.notices_hero(i, sight)
-            || self.companion_targets().into_iter().any(|(c, mid)| if Some(c) == walked { self.notices_one(i, sight, super::turns::Who::Npc(self.loaded.entities[c].uid)) } else { notices(self.loaded.entities[c].body.pos, mid, sight * ts) })
+            || self.companion_targets().into_iter().any(|(c, mid)| if Some(c) == walked { self.notices_one(i, sight, self.loaded.entities[c].who()) } else { notices(self.loaded.entities[c].body.pos, mid, sight * ts) })
     }
 
     /// Characters `i` and `j` are on the same side (the same kind or the same faction).
@@ -132,7 +125,7 @@ impl Game {
         for (j, o) in self.loaded.entities.iter().enumerate() {
             if o.companion.is_some() {
                 look.party.push(j);
-            } else if let (true, Some(f)) = (o.active && o.kind == crate::entity::EntityKind::Character && o.max_hp > 0 && o.hp > 0, o.faction) {
+            } else if let (true, Some(f)) = (o.active && o.kind == crate::entity::EntityKind::Character && o.max_hp > 0 && self.hp_of(o) > 0, o.faction) {
                 look.factioned.push((j, f, o.body.pos));
             }
         }
@@ -143,7 +136,7 @@ impl Game {
     /// `i`'s (not a companion: they are on the player's side); its feet and the middle of its body.
     fn npc_foe(&self, i: usize, j: usize) -> Option<(Vec2, Vec2)> {
         let o = self.loaded.entities.get(j)?;
-        let foe = j != i && o.active && o.kind == crate::entity::EntityKind::Character && o.companion.is_none() && o.max_hp > 0 && o.hp > 0 && self.foes(i, j);
+        let foe = j != i && o.active && o.kind == crate::entity::EntityKind::Character && o.companion.is_none() && o.max_hp > 0 && self.hp_of(o) > 0 && self.foes(i, j);
         foe.then(|| (o.body.pos, o.body.pos - vec2(0.0, o.body.hitbox.y / 2.0)))
     }
 
@@ -192,19 +185,18 @@ impl Game {
 
     /// `Action::RushTo`: fighting character `i` runs to `to` (the player or a character) and
     /// follows it for [`RUSH_TIME`], fighting whoever it sees on the way (`chase`).
-    pub(super) fn rush_to(&mut self, i: usize, to: super::emotions::Who) {
+    pub(super) fn rush_to(&mut self, i: usize, to: Who) {
         if chase_of(&self.loaded.entities[i].behavior).is_none() {
-            eprintln!("[events] Rush to: {} doesn't fight (no Chase behaviour)", self.loaded.entities[i].name);
+            crate::say!(Events, at self.loaded.entities[i].said_as(), "Rush to: {} doesn't fight (no Chase behaviour)", self.loaded.entities[i].name);
             return;
         }
-        let (uid, goal) = match to {
-            super::emotions::Who::Player => (None, self.player.pos),
-            super::emotions::Who::Entity(j) if j == i => return,
-            super::emotions::Who::Entity(j) => (Some(self.loaded.entities[j].uid), self.loaded.entities[j].body.pos),
-        };
+        if to == self.loaded.entities[i].who() {
+            return;
+        }
+        let Some(goal) = self.body(to).map(|b| b.pos) else { return };
         let e = &mut self.loaded.entities[i];
         e.ai.returning = false;
-        e.ai.rush = Some((uid, RUSH_TIME));
+        e.ai.rush = Some((to, RUSH_TIME));
         e.ai.last_seen = goal;
         e.ai.aggro = e.ai.aggro.max(0.5);
         self.auto_emote(i, "anger");
@@ -236,7 +228,7 @@ impl Game {
         (0..ents.len())
             .filter(|&j| {
                 let o = &ents[j];
-                j != i && o.active && self.kin(i, j) && o.companion.is_none() && !o.ai.harmless() && chase_of(&o.behavior).is_some() && o.hp > 0 && o.body.pos.distance(pos) <= RALLY_RANGE * ts && o.body.pos.distance(threat) > 3.0 * ts
+                j != i && o.active && self.kin(i, j) && o.companion.is_none() && !o.ai.harmless() && chase_of(&o.behavior).is_some() && self.hp_of(o) > 0 && o.body.pos.distance(pos) <= RALLY_RANGE * ts && o.body.pos.distance(threat) > 3.0 * ts
             })
             .min_by(|&a, &b| ents[a].body.pos.distance(pos).total_cmp(&ents[b].body.pos.distance(pos)))
     }
@@ -248,11 +240,12 @@ impl Game {
         let Some(Chase { sight, leash, flee_below, keep_distance, group, alert }) = chase_of(&e.behavior) else { return false };
         // Its conditions: blinded it sees a tile, charmed it leaves the player alone, frightened
         // it runs from them.
-        let rules = (!e.effects.is_empty()).then(|| crate::srd::conditions::rules(&e.effects));
+        let effects = self.effects_of(e);
+        let rules = (!effects.is_empty()).then(|| crate::srd::conditions::rules(effects));
         let sight = if rules.as_ref().is_some_and(|r| r.blinded) { sight.min(1.0) } else { sight };
         let (charmed, frightened) = rules.as_ref().map_or((false, false), |r| (r.charmed, r.frightened));
         if self.game_over.is_some() {
-            self.loaded.entities[i].ai = Ai::default();
+            self.loaded.entities[i].ai = Default::default();
             return false;
         }
         let e = &self.loaded.entities[i];
@@ -262,11 +255,11 @@ impl Game {
             if self.walk_home(i, dt) {
                 return true;
             }
-            self.loaded.entities[i].ai = Ai::default();
+            self.loaded.entities[i].ai = Default::default();
             return false;
         }
         if leash > 0.0 && pos.distance(e.home) > leash * ts {
-            self.loaded.entities[i].ai = Ai { returning: true, ..Default::default() };
+            self.loaded.entities[i].ai = Ai { returning: true, ..Default::default() }.into();
             return self.walk_home(i, dt);
         }
 
@@ -278,20 +271,20 @@ impl Game {
             d <= range && (d <= range * 0.5 || self.line_clear(eye, mid))
         };
         let notices = |feet: Vec2, mid: Vec2| notices_within(feet, mid, sight * ts);
-        let mut seen: Vec<(Foe, Vec2, Vec2)> = Vec::new();
-        let player_mid = self.player.pos - vec2(0.0, self.player.hitbox.y / 2.0);
+        let mut seen: Vec<(Who, Vec2, Vec2)> = Vec::new();
+        let player_mid = self.player().pos - vec2(0.0, self.player().hitbox.y / 2.0);
         // The player and companions only when it is hostile to the player. The player is
         // noticed later while sneaking and in the dark (`stealth.rs`).
         if e.hostile && !charmed {
             if self.notices_hero(i, sight) {
-                seen.push((Foe::Player, self.player.pos, player_mid));
+                seen.push((Who::HERO, self.player().pos, player_mid));
             }
             let walked = self.walked();
             for &c in &look.party {
                 let Some((feet, mid)) = self.companion_target(c) else { continue };
-                let noticed = if Some(c) == walked { self.notices_one(i, sight, super::turns::Who::Npc(self.loaded.entities[c].uid)) } else { notices(feet, mid) };
+                let noticed = if Some(c) == walked { self.notices_one(i, sight, self.loaded.entities[c].who()) } else { notices(feet, mid) };
                 if noticed {
-                    seen.push((Foe::Companion(self.loaded.entities[c].uid), feet, mid));
+                    seen.push((self.loaded.entities[c].who(), feet, mid));
                 }
             }
         }
@@ -305,23 +298,20 @@ impl Game {
                 }
                 let Some((feet, mid)) = self.npc_foe(i, j) else { continue };
                 if notices(feet, mid) {
-                    seen.push((Foe::Npc(self.loaded.entities[j].uid), feet, mid));
+                    seen.push((self.loaded.entities[j].who(), feet, mid));
                 }
             }
         }
         let nearest = seen.into_iter().min_by(|a, b| a.1.distance(pos).total_cmp(&b.1.distance(pos)));
         let sees = nearest.is_some();
-        let (foe, target, target_mid) = nearest.map_or((None, self.player.pos, player_mid), |(f, t, m)| (Some(f), t, m));
+        let (foe, target, target_mid) = nearest.map_or((None, self.player().pos, player_mid), |(f, t, m)| (Some(f), t, m));
         let to = target - pos;
         let dist = to.length();
-        let hurt = frightened || (e.max_hp > 0 && flee_below > 0.0 && (e.hp as f32) < flee_below * e.max_hp as f32);
-        let ranged = e.weapon.as_ref().and_then(|w| w.ranged.as_ref()).map(|r| r.range * ts);
+        let hurt = frightened || (e.max_hp > 0 && flee_below > 0.0 && (self.hp_of(e) as f32) < flee_below * e.max_hp as f32);
+        let ranged = e.fighter.weapon.as_ref().and_then(|w| w.ranged.as_ref()).map(|r| r.range * ts);
         // Sent somewhere (*Rush to*): where that one is now.
         let rush = self.loaded.entities[i].ai.rush.map(|(to, left)| {
-            let goal = match to {
-                None => Some(self.player.pos),
-                Some(uid) => self.loaded.entities.iter().find(|o| o.uid == uid && o.active).map(|o| o.body.pos),
-            };
+            let goal = self.loaded.entities.who(to).filter(|o| o.active).map(|o| o.body.pos);
             (to, left, goal)
         });
         let e = &mut self.loaded.entities[i];
@@ -336,8 +326,8 @@ impl Game {
         }
         e.ai.rush = None;
         if let (false, Some((to, left, Some(goal)))) = (sees, rush) {
-            // Running there until it sees a foe, arrives (next to a character) or gives up.
-            let arrived = to.is_some() && pos.distance(goal) < 1.5 * ts;
+            // Running there until it sees a foe, arrives (next to a character; the hero it sees before) or gives up.
+            let arrived = !to.is_hero() && pos.distance(goal) < 1.5 * ts;
             if left > dt && !arrived {
                 e.ai.rush = Some((to, left - dt));
                 e.ai.last_seen = goal;
@@ -361,12 +351,12 @@ impl Game {
             self.auto_emote(i, "fear");
         }
         // The player or a companion noticed (and it doesn't run): a fight starts.
-        if matches!(foe, Some(Foe::Player | Foe::Companion(_))) && !hurt && self.start_combat(false, true) {
+        if foe.is_some_and(|f| self.in_party(f)) && !hurt && self.start_combat(false, true) {
             return true;
         }
         let e = &mut self.loaded.entities[i];
         if e.ai.aggro <= 0.0 {
-            e.ai = Ai { walker: std::mem::take(&mut e.ai.walker), ..Default::default() };
+            e.ai = Ai { walker: std::mem::take(&mut e.ai.walker), ..Default::default() }.into();
             return false;
         }
         // Badly hurt: run away from the player (seen or remembered); group fighters run to an
@@ -425,7 +415,7 @@ impl Game {
             if walker.path.last().is_some_and(|t| *t != tile) {
                 walker.path.clear();
             }
-            let walked = self.walk_to_tile(i, tile, &mut walker, 0.0, dt);
+            let walked = self.walk_to_tile(self.loaded.entities[i].who(), tile, &mut walker, None, dt);
             self.loaded.entities[i].ai.walker = walker;
             if walked == Walk::Walking {
                 return true;
@@ -502,14 +492,14 @@ impl Game {
         let e = &self.loaded.entities[i];
         let (body, uid) = (e.body.clone(), e.uid);
         let full = body.speed * dt * scale;
-        let mut new_pos = self.try_move(&body, dir * full, Mover::Npc(uid), false);
+        let mut new_pos = self.try_move(&body, dir * full, Mover::itself(Who::of(uid)), false);
         let mut moved_dir = dir;
         if new_pos.distance(body.pos) < full * 0.5 {
             // Progress = how far a step gets along `dir` (sliding the wrong way scores below 0).
             let mut best = (new_pos - body.pos).dot(dir);
             for angle in [45.0f32, -45.0, 90.0, -90.0] {
                 let d = Vec2::from_angle(angle.to_radians()).rotate(dir);
-                let p = self.try_move(&body, d * full, Mover::Npc(uid), false);
+                let p = self.try_move(&body, d * full, Mover::itself(Who::of(uid)), false);
                 let progress = (p - body.pos).dot(dir);
                 if progress > best + 0.001 {
                     best = progress;
@@ -548,7 +538,7 @@ impl Game {
             let e = &self.loaded.entities[i];
             let step = (home - pos).clamp_length_max(e.body.speed * dt);
             let (body, uid) = (e.body.clone(), e.uid);
-            let new_pos = self.try_move(&body, step, Mover::Npc(uid), false);
+            let new_pos = self.try_move(&body, step, Mover::itself(Who::of(uid)), false);
             let e = &mut self.loaded.entities[i];
             e.body.facing = Facing::from_vec(step.x, step.y).unwrap_or(e.body.facing);
             e.body.moving = new_pos != pos;
@@ -561,7 +551,7 @@ impl Game {
                 Walk::Walking
             }
         } else {
-            self.walk_to_tile(i, goal, &mut walker, 0.0, dt)
+            self.walk_to_tile(self.loaded.entities[i].who(), goal, &mut walker, None, dt)
         };
         self.loaded.entities[i].ai.walker = walker;
         match walked {
@@ -580,10 +570,10 @@ impl Game {
     /// triggers whose threshold was crossed.
     pub(super) fn hp_dropped(&mut self, i: usize, before: i32) {
         let e = &self.loaded.entities[i];
-        if e.max_hp <= 0 || e.hp <= 0 || e.hp >= before {
+        if e.max_hp <= 0 || self.hp_of(e) <= 0 || self.hp_of(e) >= before {
             return;
         }
-        let (from, to) = (before as f32 / e.max_hp as f32, e.hp as f32 / e.max_hp as f32);
+        let (from, to) = (before as f32 / e.max_hp as f32, self.hp_of(e) as f32 / e.max_hp as f32);
         let uid = e.uid;
         self.fire(crate::events::GameEvent::HpBelow { from, to }, super::Source::Entity(uid));
     }

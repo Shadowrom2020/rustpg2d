@@ -1,0 +1,21 @@
+# The forest, the mine, the road and the wilds. Each map is teleported to from a fresh game (console, --dev): a look and status, not a walk through its exits.
+@args --dev --no-title --map house --spawn entrance
+@timeout 250
+seed 9; wait 2; settime 11
+console teleport("forest", "west"); waitmap forest 60; wait 3; status; shot {shots}/01-forest-west.png
+console teleport("forest", "cave"); waitmap forest 60; wait 3; status; shot {shots}/02-forest-cave.png
+console teleport("mine", "entrance"); waitmap mine 60; wait 3; status; shot {shots}/03-mine-entrance.png
+console teleport("mine", "shaft_bottom"); waitmap mine 60; wait 3; status; shot {shots}/04-mine-shaft_bottom.png
+console teleport("mine_depths", "from_mine"); waitmap mine_depths 60; wait 3; status; shot {shots}/05-mine_depths-from_mine.png
+console teleport("wayside", "party"); waitmap wayside 60; wait 3; status; shot {shots}/06-wayside-party.png
+console teleport("wilds", "start"); waitmap wilds 60; wait 3; status; shot {shots}/07-wilds-start.png
+console teleport("wilds", "camp"); waitmap wilds 60; wait 3; status; shot {shots}/08-wilds-camp.png
+quit
+@expect 1 map=forest 
+@expect 2 map=forest 
+@expect 3 map=mine 
+@expect 4 map=mine 
+@expect 5 map=mine_depths 
+@expect 6 map=wayside 
+@expect 7 map=wilds 
+@expect 8 map=wilds 

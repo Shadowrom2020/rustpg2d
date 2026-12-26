@@ -11,7 +11,7 @@ use crate::decor::Decor;
 use crate::defs::Database;
 use crate::entity::EntityKind;
 use crate::map::Map;
-use crate::render::lighting::Light;
+use crate::light::Light;
 
 /// The bits of [`Decor::state`] that hold the state (the others its turn).
 const STATE_BITS: u8 = (1 << Decor::TURN_SHIFT) - 1;
@@ -71,7 +71,7 @@ impl Game {
         if !first {
             self.windows_follow_the_hour();
         }
-        let hour = self.world.hour;
+        let hour = self.world.clock.hour;
         let db = &self.project.db;
         // Scenery: the state byte keeps its turn; what the editor chose wins over the clock.
         let mut changed = first;

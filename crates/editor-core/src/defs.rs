@@ -262,7 +262,7 @@ impl Workspace {
             self.project.config.languages.push(code.clone());
             self.defs_dirty = true;
         }
-        self.save_all();
+        self.save_all()?;
         let existing = rustpg_engine::lang::load_file(&self.project.root, &code);
         let (mut file, unused) = rustpg_engine::lang::template(&self.project, &code, existing);
         // (What the asset library has translated of the assets the project took from it.)
@@ -303,6 +303,82 @@ mod tests {
         assert!((b[0] - a[0]).abs() >= 280.0, "{a:?} {b:?}");
         let id = ws.make_def(RefKind::Item, "Silver Key", None).unwrap();
         assert_eq!(ws.project.db.item(&id).unwrap().name, "Silver Key");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_new_definition_is_a_change_to_save_and_one_step() {
+        let dir = std::env::temp_dir().join(format!("rustpg-new-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        assert!(!ws.defs_dirty, "nothing to save in a project just made");
+        let steps = |ws: &mut crate::Workspace| {
+            ws.history_frame(None);
+            ws.timeline.done.iter().map(|c| c.label.clone()).collect::<Vec<_>>()
+        };
+        // Called directly: there is something to save at once, and one step says what was done.
+        ws.new_def(RefKind::Item, "lamp").unwrap();
+        assert!(ws.defs_dirty, "the project is changed before the history looks");
+        assert_eq!(steps(&mut ws), ["New item \"lamp\""]);
+        assert!(ws.new_def(RefKind::Item, "lamp").is_err(), "the id is taken");
+        assert_eq!(steps(&mut ws).len(), 1, "nothing was made: no step");
+        // Wrapped by a command or by `make_def`: one step again, with their name for it.
+        ws.run_line("defs.new item rope").unwrap();
+        assert_eq!(steps(&mut ws).len(), 2);
+        ws.make_def(RefKind::Item, "Silver Key", None).unwrap();
+        assert_eq!(steps(&mut ws)[2..], ["New item: Silver Key"]);
+        // Taken back one by one; saved, there is nothing left to save.
+        ws.undo().unwrap();
+        ws.undo().unwrap();
+        assert!(ws.project.db.item("rope").is_none() && ws.project.db.item("lamp").is_some());
+        ws.undo().unwrap();
+        assert!(ws.project.db.item("lamp").is_none() && !ws.defs_dirty, "as it was opened");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_copied_and_a_deleted_definition_are_changes_to_save_and_a_step_each() {
+        let dir = std::env::temp_dir().join(format!("rustpg-copy-def-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.history_frame(None);
+        ws.new_def(RefKind::Item, "lamp").unwrap();
+        let steps = |ws: &mut crate::Workspace| {
+            ws.history_frame(None);
+            ws.timeline.done.iter().map(|c| c.label.clone()).collect::<Vec<_>>()
+        };
+        let name = ws.def_step_name(RefKind::Item, "lamp", Some("deleted"));
+        assert_eq!(steps(&mut ws).len(), 1);
+        ws.save_all().unwrap();
+        assert!(!ws.defs_dirty);
+        // Called directly: something to save at once, one step that says what was done.
+        ws.duplicate_def(RefKind::Item, "lamp", "lantern").unwrap();
+        assert!(ws.defs_dirty, "a copy is a change");
+        assert_eq!(steps(&mut ws)[1..], ["New item \"lantern\" from \"lamp\""]);
+        ws.save_all().unwrap();
+        ws.delete_def(RefKind::Item, "lamp", false).unwrap();
+        assert!(ws.defs_dirty, "so is what is gone");
+        assert_eq!(steps(&mut ws)[2..], [name]);
+        assert!(ws.delete_def(RefKind::Item, "lamp", false).is_err() && ws.duplicate_def(RefKind::Item, "lamp", "x").is_err());
+        assert_eq!(steps(&mut ws).len(), 3, "nothing was done: no step");
+        // By a command: one step, its name.
+        ws.run_line("defs.duplicate item lantern torch2").unwrap();
+        assert_eq!(steps(&mut ws).len(), 4);
+        ws.run_line("defs.delete item torch2").unwrap();
+        assert_eq!(steps(&mut ws).len(), 5);
+        // Taken back one by one, and saved: the files say so.
+        for _ in 0..3 {
+            ws.undo().unwrap();
+        }
+        assert!(ws.project.db.item("lamp").is_some() && ws.project.db.item("lantern").is_some() && ws.project.db.item("torch2").is_none());
+        ws.save_all().unwrap();
+        let again = crate::Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        assert!(again.project.db.item("lamp").is_some() && again.project.db.item("lantern").is_some());
         let _ = std::fs::remove_dir_all(dir);
     }
 

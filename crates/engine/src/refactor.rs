@@ -369,8 +369,11 @@ impl Renamer<'_> {
     }
 
     /// A stat block's spells (renamed with the spell; not a dependency: a monster casts only the
-    /// spells the project has).
+    /// spells the project has). The spell an action casts (a vampire's Charm) is one: without it the action does nothing.
     fn stat_spells(&mut self, s: &mut Option<crate::srd::StatBlock>) {
+        for a in s.iter_mut().flat_map(|s| &mut s.actions) {
+            self.fix(RefKind::Spell, &mut a.spell);
+        }
         if self.found.is_some() {
             return;
         }
@@ -378,6 +381,10 @@ impl Renamer<'_> {
             for sp in &mut c.spells {
                 self.fix(RefKind::Spell, &mut sp.spell);
             }
+        }
+        // (Those its Multiattack may cast.)
+        for id in s.iter_mut().flat_map(|s| &mut s.multiattack_of).flat_map(|p| &mut p.spells) {
+            self.fix(RefKind::Spell, id);
         }
     }
 
@@ -1500,6 +1507,8 @@ mod tests {
         let mut cfg = ProjectConfig {
             name: "p".into(),
             engine_version: String::new(),
+            id: String::new(),
+            format: 0,
             tile_size: 32,
             start_map: "village".into(),
             start_spawn: "s".into(),
@@ -1516,6 +1525,8 @@ mod tests {
         auto_emotions: true,
         party_size: 4,
         party_building: Default::default(),
+        kill_standing: 1,
+        kill_standing_seen: 5,
         corpse_minutes: 90,
         ground_loot_hours: 24,
         factions: Default::default(),
@@ -1591,12 +1602,11 @@ mod tests {
         assert!(c.portrait.is_empty() && c.moods.is_empty(), "old characters have none");
         c.portrait = "icons/portraits/elder.png".into();
         c.moods.insert("worried".into(), "icons/portraits/elder_worried.png".into());
-        // (Library export carries them as files: `library::asset_files`.)
+        // (Library export carries them as files: `library::asset_files`, tested there.)
         assert!(!refs_of_character(&c).iter().any(|(k, _)| *k == RefKind::Texture));
         let mut db = crate::defs::Database { characters: vec![c], ..Default::default() };
         let mut config = ProjectConfig { player_portrait: "icons/portraits/player.png".into(), ..ProjectConfig::new("t") };
         assert_eq!(rename_in_db(&mut db, &mut config, RefKind::Texture, "faces", "portraits"), 0);
-        assert_eq!(crate::library::asset_files(&db).iter().filter(|f| f.starts_with("icons/")).count(), 2);
     }
 
 }

@@ -55,27 +55,7 @@ pub const UNIFORM_HEADER: usize = 144;
 
 /// The shader of plain drawing: the texture times the vertex colour. A material that only blends
 /// differently takes it as its source.
-pub const DEFAULT_SHADER: &str = r#"
-struct VertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    @location(1) color: vec4<f32>,
-};
-
-@vertex
-fn vs_main(v: VertexInput) -> VertexOutput {
-    var out: VertexOutput;
-    out.position = u.Projection * u.Model * vec4<f32>(v.position, 1.0);
-    out.color = v.color0;
-    out.uv = v.texcoord;
-    return out;
-}
-
-@fragment
-fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return in.color * textureSample(Texture, TextureSampler, in.uv);
-}
-"#;
+pub const DEFAULT_SHADER: &str = include_str!("shaders/default.wgsl");
 
 #[derive(Clone)]
 enum Pipe {
@@ -346,7 +326,7 @@ impl Batch {
             return;
         }
         if vertices.len() > u16::MAX as usize {
-            eprintln!("[gfx] a mesh of {} vertices is too big for one draw call (65535)", vertices.len());
+            crate::logging::warn!("[gfx] a mesh of {} vertices is too big for one draw call (65535)", vertices.len());
             return;
         }
         if self.capture.is_some() && self.captured(vertices, indices) {
@@ -487,8 +467,18 @@ impl Batch {
     }
 
     /// Sends the list to the GPU: one render pass per run of draw calls into the same picture.
-    pub fn flush(&mut self, gpu: &Gpu, screen: &Screen, time: f32) {
+    pub fn flush(&mut self, gpu: &Gpu, screen: &Screen, time: f32, unseen: bool) {
+        // (A frame nobody sees, `crate::set_unseen`: only what goes into pictures of their own is drawn, not the screen
+        // nor its layers.)
+        if unseen {
+            self.cmds.retain(|c| match c {
+                Cmd::Draw(d) => &d.target,
+                Cmd::Clear { target, .. } => target,
+            }.as_ref().is_some_and(|t| !t.inner.layer));
+        }
         if self.cmds.is_empty() {
+            self.vertices.clear();
+            self.indices.clear();
             return;
         }
         let started = std::time::Instant::now();

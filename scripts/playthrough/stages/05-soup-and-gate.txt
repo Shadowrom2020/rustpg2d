@@ -1,0 +1,15 @@
+# Deliver Greta's soup to the elder (timed quest), open the east gate with the key, walk into Whisperwood.
+@args --dev --no-title --map house --spawn entrance
+@from 04-shopped
+@save 05-gate
+seed 7; wait 1; press f9; wait 3; status
+console teleport("village", "start"); waitmap village; wait 2; console teleport("village", "house_door"); wait 2
+talkto elder; wait 12; status; shot {shots}/soup.png
+answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; answer; wait 2; status
+console teleport("village", "stone_house_door"); wait 2
+rclick 76 31; wait 6; status; shot {shots}/gate.png
+lock key; wait 3; answer; wait 2; answer; wait 2; status; shot {shots}/gate-open.png
+keydown right; waitmap forest 60; keyup right; wait 3; status; shot {shots}/forest.png
+press f5; wait 1; quit
+@expect * hot_soup:0:Completed
+@expect * map=forest

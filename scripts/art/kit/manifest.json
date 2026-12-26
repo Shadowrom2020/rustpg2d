@@ -11791,7 +11791,7 @@
   "models/kit_apron_large_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "bc112e4b1a48b02af777cd71ebec44965eaa3c80f62334123f024f8c742c69c0",
+   "light_from": "1314988b0fcefa24a37d73a715d917f2454ce6424901f8f95b1be04df48cc6ed",
    "sha256": "568b63fcc680cd65ddeb58817ec87016130aa574089efc651c6e2836bb8d721d",
    "triangles": 8100,
    "vertices": 4347
@@ -11799,7 +11799,7 @@
   "models/kit_apron_medium_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "a53c3ee954eb9be5b2ed6859c5a91af9d212b8b4ce7b6ebc8be500b7fc3208fd",
+   "light_from": "a73fc13a300a3e41e35eaecca616bd58e84019eb5278e84de521dafb1177ca55",
    "sha256": "47545c6910a3011d7063660db61a100e9dce91fea5494367c418b561da0bf8e9",
    "triangles": 8100,
    "vertices": 4347
@@ -11807,7 +11807,7 @@
   "models/kit_apron_medium_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "2ec6bf382ee852c6db7790af64002ec551ea681c9c603844dddc932fee9c93af",
+   "light_from": "f6b27da7fc749203ed4e18692cd436ed8c1da88c0c160e0450469c3aed2a53f7",
    "sha256": "f1532719a1a5ba0173e075aea1b234d5b8905ff79d94c9cb33ba10daeea1caa5",
    "triangles": 8100,
    "vertices": 4347
@@ -11815,7 +11815,7 @@
   "models/kit_apron_orc_f_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "91c9137fdcc3a0ee04506fb6d88d67c7cf31cbbbd7015c1554efb432eb96b29b",
+   "light_from": "3270385369dc9e0840037bf3ca1d6c7b03f9ce3ab58caec3786b7e1cf64ac99d",
    "sha256": "c84b50b834c16a40a852314cb17742c380084e1c42db10b5db8e5afafcdff7a8",
    "triangles": 8100,
    "vertices": 4347
@@ -11823,7 +11823,7 @@
   "models/kit_apron_orc_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "bc112e4b1a48b02af777cd71ebec44965eaa3c80f62334123f024f8c742c69c0",
+   "light_from": "1314988b0fcefa24a37d73a715d917f2454ce6424901f8f95b1be04df48cc6ed",
    "sha256": "568b63fcc680cd65ddeb58817ec87016130aa574089efc651c6e2836bb8d721d",
    "triangles": 8100,
    "vertices": 4347
@@ -11831,7 +11831,7 @@
   "models/kit_apron_small_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "915d281c21e6a77ab99a307a1a91b332475b1754724d8236752ce3dea03fbff9",
+   "light_from": "cad25432292caa2417ce0eae6348e36911c766b86b3e3447d8345c20f939e467",
    "sha256": "dce9cd9b9c15c457f555720789e18eecfaa0a7cc02f301bfa9b3f4109605b999",
    "triangles": 8100,
    "vertices": 4347
@@ -11839,7 +11839,7 @@
   "models/kit_apron_small_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "f6407846760594d433a1d4ed5c01fdff4be1b927329cb169de575307140086ce",
+   "light_from": "1ce95fb8601aed7f9211df8aed9cd7c5ecc6ad53ae74140bf58a6cd589f23152",
    "sha256": "a009093ad5aa2e6c057c8fa815bbeedb7d1eb0749b90754899e79cb82b306abf",
    "triangles": 8100,
    "vertices": 4347
@@ -11889,7 +11889,7 @@
   "models/kit_bones_medium_f.glb": {
    "colors": 1,
    "light": true,
-   "light_from": "2abebbeebe25c0bb10c1dbd99bbefaac899074a1b0dbfe467c74ec00979c33df",
+   "light_from": "8023f2c6bf7cf91e3f0dae6ac54d7822dc443cacfb18a5cc617d39f179f00be0",
    "sha256": "cd7b9e88480ff0d007a8c60a05c70dfff4fbe09f7769140dba05a4701476e77e",
    "triangles": 2040,
    "vertices": 1090
@@ -11897,7 +11897,7 @@
   "models/kit_bones_medium_m.glb": {
    "colors": 1,
    "light": true,
-   "light_from": "ba121a16fdecfa6555ff803702dcaeca9cdfe18ec502a02d2be67bbf8be35e99",
+   "light_from": "f834d19c46ae6b1c5e84c7f5bcf09d21b8faa603fe9d0f395212aa834f545888",
    "sha256": "1450b2276cfad74d351f0f662edafae1059d4b0ea16008d14bc96938e8ec419b",
    "triangles": 2040,
    "vertices": 1090
@@ -11905,7 +11905,7 @@
   "models/kit_chain_mail_large_m.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "e45c05adcc7cb304a55742aabc99e753bf63115a68b78214789a2f012a29a020",
+   "light_from": "c41c50076d83b9edf4b9a038f5f5716856021e9af35aaa0717b771a03c2cf1c2",
    "sha256": "03de5e78d4c5f10bf7b7669f50531115fde5aa151812927e7e1c40ae2341d148",
    "triangles": 8268,
    "vertices": 4559
@@ -11913,7 +11913,7 @@
   "models/kit_chain_mail_medium_f.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "d6007af96b0ee8fdb2047906b7cac75d07dad473dfb186127c152fcc0de108f8",
+   "light_from": "8c7d70a5ac251b9c60128883f55ad2ff995db210baea256b26ccf23706cdd6fd",
    "sha256": "933540845adacb827f5ab61b59ce5f0c3395ca29375540184aeb5c8645a2829c",
    "triangles": 8268,
    "vertices": 4559
@@ -11921,7 +11921,7 @@
   "models/kit_chain_mail_medium_m.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "3e1bef9a4e22ef96635e32080bd4dcbe46299b89d5b03214a0054f24c7ef9421",
+   "light_from": "8730b7c403a26f6b40d72fabe70c45da9a48b1c9ba20831ee19eab9ab2bda614",
    "sha256": "67cb9b4cd38add2a4e444af24666aacd62b5bd1f085154fc3454e3776f9724ea",
    "triangles": 8268,
    "vertices": 4559
@@ -11929,7 +11929,7 @@
   "models/kit_chain_mail_orc_f_medium.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "7906e9c11be01c8e5217bc5f0a9402b716fc201d11034ffef2805c425d88a994",
+   "light_from": "50514e97ac3f3121ad46b301e23d791a5d98148bd1d840f855d52a8cdb37d772",
    "sha256": "055dc80e6b4d5fc52669b1009499c0c0ee6eba31464dfcee436ba78de99862c4",
    "triangles": 8268,
    "vertices": 4559
@@ -11937,7 +11937,7 @@
   "models/kit_chain_mail_orc_medium.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "e45c05adcc7cb304a55742aabc99e753bf63115a68b78214789a2f012a29a020",
+   "light_from": "c41c50076d83b9edf4b9a038f5f5716856021e9af35aaa0717b771a03c2cf1c2",
    "sha256": "03de5e78d4c5f10bf7b7669f50531115fde5aa151812927e7e1c40ae2341d148",
    "triangles": 8268,
    "vertices": 4559
@@ -11945,7 +11945,7 @@
   "models/kit_chain_mail_small_f.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "7c5616a4ef2ee57a0be77dd764d413ae801dac819c80c0fb93a65f7ced694d06",
+   "light_from": "7b71f7868a7d8829e35fb6931ae122fcc80de6e312d6fade304b705bf0e45a08",
    "sha256": "0c8305f82c857e2f1db085632567fef62747776bf3a8e52605bc8675278d9f34",
    "triangles": 8268,
    "vertices": 4559
@@ -11953,7 +11953,7 @@
   "models/kit_chain_mail_small_m.glb": {
    "colors": 8,
    "light": true,
-   "light_from": "83c31808795b49b3a44d0cea8ff065b95494f9c7137917e57fe930c247623add",
+   "light_from": "c8061139aa63dbe6f32cf444f76e251b3aae9b39faa3cd2bf1ebf1dcfe9af05a",
    "sha256": "3e57c8e9c921556986299af6ed94136e1b3198abce9c700542e159e23d6032c5",
    "triangles": 8268,
    "vertices": 4559
@@ -11993,7 +11993,7 @@
   "models/kit_cloak_large_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "75b8ada37f8286468a87ef477108d5b30e741a31a2df36554a4dbf7b3957a84d",
+   "light_from": "026d958ff5da5bc2e1f4eba884fc17692dfb9186c89d3a0502389fac6a591d4a",
    "sha256": "a53b30c62b5df31e06c391ed13a444a076c4fdf6689ba82dc851f3e1f55951ba",
    "triangles": 1898,
    "vertices": 955
@@ -12001,7 +12001,7 @@
   "models/kit_cloak_large_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "af244ea1b1e2e35495b4abec4ace9e15fd5035fa89557aa409fcb4f02f99f1f5",
+   "light_from": "50959ca440edf57220b7afa33f3b8537d8104b55d2830271cc0d6bacce545fd8",
    "sha256": "3f1cd69f00be4fbd6b24f8d91bc46c2baf7267b79a761b25f34cd2a6ab926d27",
    "triangles": 1898,
    "vertices": 955
@@ -12009,7 +12009,7 @@
   "models/kit_cloak_medium_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "8466bdb83b75d9cada00ef120030cc7e2676c1a1c50e318bd93160a26369cf4a",
+   "light_from": "223c98eb111adc715ba860450ab6b58fcaccbb87f17ea4bd64832bb203d993cc",
    "sha256": "0c9863c443c53754fe20e72e39fad0985a2bd876f091109cebe83a2f62bd937a",
    "triangles": 1898,
    "vertices": 955
@@ -12017,7 +12017,7 @@
   "models/kit_cloak_medium_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "cc3b1a0254f05fec544ea82eabbac20f253316c4d6a20a7505985c9bc4012cd4",
+   "light_from": "d1b08038098225414ed5e886dd5cc4cfeaa927835667248ee1d1543ed73ac7bb",
    "sha256": "47141f00e50901104476cbed0b52009eac6c0e48b7172a2940e6647987ba6fe3",
    "triangles": 1898,
    "vertices": 955
@@ -12025,7 +12025,7 @@
   "models/kit_cloak_small_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "31df5c815cc47cba843d1d9505153a1d0de60e77bc7117ce992e16bfa96cfe25",
+   "light_from": "8ca323258d8c4a845858c9501a342430822c701faef75ce35efb8e62c944cb8f",
    "sha256": "8059d36704f9fa97bbb4b6bbd36fb1fc9f6847fb041c0ffd087160b1179a5627",
    "triangles": 1898,
    "vertices": 955
@@ -12033,7 +12033,7 @@
   "models/kit_cloak_small_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "7e8cd3b0cfb10268e3dfbc8a5aea28be56559714044dca5c4aa7a576c7239717",
+   "light_from": "8100665765fd96634ca98908ab8e6fd9a4f84b1ef02766ced4e142f9cc18a1b7",
    "sha256": "4846848dbe1ea7458e181c8624236f5eaa3dec663f61c09c7b3556ddedfa2560",
    "triangles": 1898,
    "vertices": 955
@@ -12041,7 +12041,7 @@
   "models/kit_clothes_large_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "a8b24b6fe7dc586b0d0221895f524116524bd7a3821a0577ddd49395b95afe37",
+   "light_from": "ad51693c91fe0e12fa704c5fda0a98bd55e091f2d28f7a8defd3f9d246ffc456",
    "sha256": "fb2a44dce2b6b4ee514e8d9b0179a92c1ca9dd1159f3e3334c7e698498b5b547",
    "triangles": 7852,
    "vertices": 4223
@@ -12049,7 +12049,7 @@
   "models/kit_clothes_medium_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "aa7333262d0e7e31c6e20c837c336a59c57f9b71b226d45ab5fc65c5de7d1b7b",
+   "light_from": "a7d92f86ba661e1b8bdcc63a527eec842d6052f878f807c1eba1ff53a26bc2ab",
    "sha256": "9207ebd347de138f2def8b991587a5a7710efc33fee9c42dd2049182644b92e6",
    "triangles": 7852,
    "vertices": 4223
@@ -12057,7 +12057,7 @@
   "models/kit_clothes_medium_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "15fdc1910b54221257dac1b91137663c8a57ac14a461cd0ac1bec4c9c0f7a01f",
+   "light_from": "aa81c1f1312cc2f6f04824b9835f672f320cec27e9a05aec4d83261551a60c60",
    "sha256": "bee99083bf0656897418e767a9f85b82a9f4ff8850868884909019521fcbf708",
    "triangles": 7852,
    "vertices": 4223
@@ -12065,7 +12065,7 @@
   "models/kit_clothes_orc_f_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "8848507069b3c0a78552879b6a7e5f724bc59ded9e5399f1bc9c527c7b95153f",
+   "light_from": "88798035c6fb006b95cc77cbd28cccf58e1640bf0ebcd4f90186297fde93dbf4",
    "sha256": "b090fd48b04e65c00f16b3be6450f262569221ac4bb744d1cb3dde559eab71d8",
    "triangles": 7852,
    "vertices": 4223
@@ -12073,7 +12073,7 @@
   "models/kit_clothes_orc_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "a8b24b6fe7dc586b0d0221895f524116524bd7a3821a0577ddd49395b95afe37",
+   "light_from": "ad51693c91fe0e12fa704c5fda0a98bd55e091f2d28f7a8defd3f9d246ffc456",
    "sha256": "fb2a44dce2b6b4ee514e8d9b0179a92c1ca9dd1159f3e3334c7e698498b5b547",
    "triangles": 7852,
    "vertices": 4223
@@ -12081,7 +12081,7 @@
   "models/kit_clothes_small_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "ea0d0fcd0f89720b4b308610e7f77c76f8ad30607da7f17aa4cf4f8d63f24a16",
+   "light_from": "005e382f50565f5053e5f81194f99fd63dc0b064b097deec936eedfbf1b4d616",
    "sha256": "73d7256f35c1fbf6ced821254a5e32e62d5ad74edde0c85ff44730b97ba879d0",
    "triangles": 7852,
    "vertices": 4223
@@ -12089,7 +12089,7 @@
   "models/kit_clothes_small_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "4989a29e8923ebc7973925073b0f3fe4c3a24373bfceaa157d3ba0f389896e3f",
+   "light_from": "b380ce4a1f0a615339a4d771648061dae6394e43fdd054cd2afb1aa00cb77230",
    "sha256": "cdc52e8fc12ed05c0044968bedb47e7ce1c68a8aaea9cce82959af9214932a77",
    "triangles": 7852,
    "vertices": 4223
@@ -12097,7 +12097,7 @@
   "models/kit_doublet_large_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "c2210494ef6047d5c1a2a76171d95880d599044af693c51c4e582302d5c69c5e",
+   "light_from": "8c051ac08db30b258ed79be5606b0527caa7325957ca73041513122acadc73d5",
    "sha256": "097619063f9a9531a6c35239cf50ef213c598ab0103dd1f71c761ea86f02d3c8",
    "triangles": 7880,
    "vertices": 4311
@@ -12105,7 +12105,7 @@
   "models/kit_doublet_medium_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "4d6f67d9d807e559c4cd7dbdcc1c2c87a6a87d1e0f6b6e8f36895aad1d978451",
+   "light_from": "4531ded4b32554eea2cde3b149a20a6e31205667d537124fcd01dfe80c71581b",
    "sha256": "b165101d1d50461b7b7020fe22ecb7000996bd54d887198e80eca9dc5a5b8233",
    "triangles": 7880,
    "vertices": 4311
@@ -12113,7 +12113,7 @@
   "models/kit_doublet_medium_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "6a64f4da3c28ece9d692546778a67dff6450f7692c6c8b19bb6564fe6070a0de",
+   "light_from": "6455c79fa0a238a0b5466998716ee330a98f7a3504d9b1a5918a0cbaae976409",
    "sha256": "8a9dbf7ae31536405618b15d1ffc34a9537617c9a0d3133404ae8916cd1da086",
    "triangles": 7880,
    "vertices": 4311
@@ -12121,7 +12121,7 @@
   "models/kit_doublet_orc_f_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "1600fc9abe9b5e450b225c2fe6aa744147f082b72531b0cda6082eef136bacbf",
+   "light_from": "a0bcee4a154ef200edf6f4c87a1dca148ee62c98165cec44c4788ce0af78e195",
    "sha256": "343a100d8159cfb79d2674b48782d2df1e699698dc8265ba8b0125c9b8528990",
    "triangles": 7880,
    "vertices": 4311
@@ -12129,7 +12129,7 @@
   "models/kit_doublet_orc_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "c2210494ef6047d5c1a2a76171d95880d599044af693c51c4e582302d5c69c5e",
+   "light_from": "8c051ac08db30b258ed79be5606b0527caa7325957ca73041513122acadc73d5",
    "sha256": "097619063f9a9531a6c35239cf50ef213c598ab0103dd1f71c761ea86f02d3c8",
    "triangles": 7880,
    "vertices": 4311
@@ -12137,7 +12137,7 @@
   "models/kit_doublet_small_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "9d33898e73aef3ae88f2ac3f3c286c33ac3655f61d1a25131420973a7cf3d469",
+   "light_from": "cbdfd1a4221ffbe2a95aa027b0e21198850649be9c0fdec866b1958f8ba391e1",
    "sha256": "a5f0c2aeeedfb6e1f5a0a0141713d85bdd64157df2038cd60c89eac36d7c5c37",
    "triangles": 7880,
    "vertices": 4311
@@ -12145,7 +12145,7 @@
   "models/kit_doublet_small_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "1df9c3eb6fe6ba3f603441e58a16fc0de00e15538d1e80ed23dec756cf91199a",
+   "light_from": "be6d57d1ddeb9a5ef275bff8319316b623141982a825d9fbdc83fef59e9d5f26",
    "sha256": "fdae3ef67856718c9a19986dc5433669a9319fdfdd333f811affca77dc62fa91",
    "triangles": 7880,
    "vertices": 4311
@@ -12153,7 +12153,7 @@
   "models/kit_dress_medium_f.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "3815d675e5411c60cfd0af2a7006063bc7fe4bef76770282a937c6cf36a28fc8",
+   "light_from": "719ef0c4dcaf214f85477751bd6a04e83fb187b993503e353c269f8040bf95d0",
    "sha256": "f1b0af1f0434e340eb7413033af62bdfb4e99999db23e0b9b2de0e49a70838e2",
    "triangles": 8416,
    "vertices": 4559
@@ -12161,7 +12161,7 @@
   "models/kit_dress_orc_f_medium.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "358b416d567f3983d7124d13c81f86379c9d0fe7b84d500b84944e5a6327375d",
+   "light_from": "7989ee846b53d86d8861db17458e6cae56cfedc218366867d052d367e2daad8b",
    "sha256": "6d112d7bfa5aed7f20fe1e9f71e9425d61be9f2c9690787d330bc26fc300fe97",
    "triangles": 8416,
    "vertices": 4559
@@ -12169,7 +12169,7 @@
   "models/kit_dress_small_f.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "68761fa4bca4d31ca12c99797d0562f8570368030698c07ff6e505c374d28ebe",
+   "light_from": "191de6d5dadad1609a3ded48ce485ee6dc46cc8b02fc65b9437712dbc0364253",
    "sha256": "af0eae12717d02f67b3c177a6ae980a633723f9ed65b2087a833e4b80ee7f55d",
    "triangles": 8416,
    "vertices": 4559
@@ -12373,7 +12373,7 @@
   "models/kit_leather_armor_large_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "e833f1031b1d9b11e2f67fb3f608ec68236a1564bb70131325523371026bca20",
+   "light_from": "ac2b458558ae862550203460851b8cad0dfc6e8427c1e946e099be4a967fb1d2",
    "sha256": "7043c266fe1b1a3053eb655c2622a1ea18d0d8f8b85232ad312b158d61ba1bfc",
    "triangles": 8572,
    "vertices": 4635
@@ -12381,7 +12381,7 @@
   "models/kit_leather_armor_medium_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "ff488fe494c5025c02589b3a794ebf974b9f802ac32125854422fbe014617964",
+   "light_from": "219c666c0fa43355127a432397b50baee0ef7fbfd9152328cb80eb71111a4b0c",
    "sha256": "e7d37548812bd55b9470a57c29d1c833881d1a1e34efd3e6598151154b90273e",
    "triangles": 8572,
    "vertices": 4635
@@ -12389,7 +12389,7 @@
   "models/kit_leather_armor_medium_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "1f1cbe18141391641ea1583abe741ab5402c0a253cbe4bf6b762991de83d4e9d",
+   "light_from": "e386a5c7af63e5d44710903f0418092db9329a55b04eedc52f224b52a53e96a5",
    "sha256": "949ec0b394aceebd750b2f3f105824dcaf07e5604f15423e1bfb17fb73e02bf4",
    "triangles": 8572,
    "vertices": 4635
@@ -12397,7 +12397,7 @@
   "models/kit_leather_armor_orc_f_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "6be8a611fe22f5a3ca824e31c9df579f59d6aea3196e7e7c498a12c26d5bde6a",
+   "light_from": "b6ccb1679f3d0287269af5b1c4c1051f58ca0928f885c4c2c2320a9cee08eb6d",
    "sha256": "450116abc79d6025530ae197eb6603fdc3628b76a0d45887946470fc097fe1a4",
    "triangles": 8572,
    "vertices": 4635
@@ -12405,7 +12405,7 @@
   "models/kit_leather_armor_orc_medium.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "e833f1031b1d9b11e2f67fb3f608ec68236a1564bb70131325523371026bca20",
+   "light_from": "ac2b458558ae862550203460851b8cad0dfc6e8427c1e946e099be4a967fb1d2",
    "sha256": "7043c266fe1b1a3053eb655c2622a1ea18d0d8f8b85232ad312b158d61ba1bfc",
    "triangles": 8572,
    "vertices": 4635
@@ -12413,7 +12413,7 @@
   "models/kit_leather_armor_small_f.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "73b73ad3baccf6506f640cde5c62e3eb9431252f3c80044616f7b805e5692412",
+   "light_from": "2d0b4e572c1fc91a9cab7619ff69c53158d221c8205d7cdfea657c6d2d705f0c",
    "sha256": "c021fc798bd81003566ec9441fefa8b5ca4093a3f0365cd4a7d79aab4134feec",
    "triangles": 8572,
    "vertices": 4635
@@ -12421,7 +12421,7 @@
   "models/kit_leather_armor_small_m.glb": {
    "colors": 7,
    "light": true,
-   "light_from": "b2774b908d9414e09ab19d2367cf38da77c41822557d32202b421d0c8615ac09",
+   "light_from": "129a1d115c8c7f30a2fb503c5fdb1a953ae32a11c99b688b219199e7133b4801",
    "sha256": "3e7930ad7ac42690d256353b5c1c045ccc7e76b3d60627ec97577b4b0568e52f",
    "triangles": 8572,
    "vertices": 4635
@@ -12429,7 +12429,7 @@
   "models/kit_loincloth_large_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "90c02c2e23ae7a52add6537ea9d9cc6bb91658072095a52fec876dc9a3547117",
+   "light_from": "bb014196fed5d9c524d9d70b367208502c1e2d877c0d8bcd5fdf865889b5f60b",
    "sha256": "c12dc719009f7b6d9db94bf59b85aa217986298744bc99b8dc46031cd7bfe717",
    "triangles": 7704,
    "vertices": 4081
@@ -12437,7 +12437,7 @@
   "models/kit_loincloth_medium_f.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "b52351b5dd65c5feedd9bbbd79f76c4aebfd128c186606866ec056c1b2ccbacc",
+   "light_from": "5f4588fa2de23e9ed76ebcec593b55600e5d14553c4b009e2170a092b3d372b2",
    "sha256": "ac6c42f680665a11de04a699535be49688d41fe9489171891d84b97c847da751",
    "triangles": 7704,
    "vertices": 4121
@@ -12445,7 +12445,7 @@
   "models/kit_loincloth_medium_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "53c863dae504de90245ada714d89c8de41775f50934f2b009b6c3a7d945c908f",
+   "light_from": "4739fc22c019a5e4aa3e43a20c0c4a4b1cb3bc1f192cb8fdc6f393fa88d01fd4",
    "sha256": "feceb0c2b41c589ea2adc757b77be8339e633a374cb62628bcaec6e2dcabb12f",
    "triangles": 7704,
    "vertices": 4081
@@ -12453,7 +12453,7 @@
   "models/kit_loincloth_orc_f_medium.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "821fe8b13c932903e313b48470fa8bdb27a1210046682dd9b434bf3ad150dd34",
+   "light_from": "be1120ab07fbc6b76d53416f604c813d675d661c783ab2bb7f4ba91be7b09c82",
    "sha256": "aaccff06d7d613c1bf657aa4468dd9c594c48f1c0e70d3636267147bd971d445",
    "triangles": 7704,
    "vertices": 4121
@@ -12461,7 +12461,7 @@
   "models/kit_loincloth_orc_medium.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "90c02c2e23ae7a52add6537ea9d9cc6bb91658072095a52fec876dc9a3547117",
+   "light_from": "bb014196fed5d9c524d9d70b367208502c1e2d877c0d8bcd5fdf865889b5f60b",
    "sha256": "c12dc719009f7b6d9db94bf59b85aa217986298744bc99b8dc46031cd7bfe717",
    "triangles": 7704,
    "vertices": 4081
@@ -12469,7 +12469,7 @@
   "models/kit_plate_armor_large_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "a36dc62734621275350226a9a5959a1f250fe7d74ab6be01f54dd625cb0b06a1",
+   "light_from": "87f6bf8fbf8ffbdfb81f638d9466f02629b68ded9ba1099383d180e332919405",
    "sha256": "88217e3d800ecd1d840c9c909a9c169aca0dd0d9d6fc97fe85e156bdccd27091",
    "triangles": 9664,
    "vertices": 5313
@@ -12477,7 +12477,7 @@
   "models/kit_plate_armor_medium_f.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "0f4dc310cd7bfa94f460fe5bb18b6794f9ba195bef56e57f398c5a8a6e2f36ff",
+   "light_from": "950ee4d3d7a334fa3fcab6f0505410097d56a51e887306b970b90a10664a2eb9",
    "sha256": "faa03688e7879eb9887b7a253ca00aca714dc1321e1de7dfc8be16b6532c54a7",
    "triangles": 9664,
    "vertices": 5313
@@ -12485,7 +12485,7 @@
   "models/kit_plate_armor_medium_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "af2155511c2331522673439c029afc0d714f024e48c2779ac054166db5cdf771",
+   "light_from": "e989c04dc5cfc847d9b222b1c2f3f04e077db179e5eae57cf2e91db4a453e765",
    "sha256": "092491750ec8c717962d75f9be65ad0f571a5e9fa7921716ea7a9ca564593285",
    "triangles": 9664,
    "vertices": 5313
@@ -12493,7 +12493,7 @@
   "models/kit_plate_armor_orc_f_medium.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "ad13534bffdb0b8d5a56091cc975eddd6aa08ced7d0f99226f1032cf4d6d753f",
+   "light_from": "6ced380af38de70f32900b8189c174dd5e3ef7be167eafb083058a856d7a25df",
    "sha256": "011bd4d70e4fec50162700ca6b89d9452676b9a9c13f35a36824e2fd11bc9787",
    "triangles": 9664,
    "vertices": 5313
@@ -12501,7 +12501,7 @@
   "models/kit_plate_armor_orc_medium.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "a36dc62734621275350226a9a5959a1f250fe7d74ab6be01f54dd625cb0b06a1",
+   "light_from": "87f6bf8fbf8ffbdfb81f638d9466f02629b68ded9ba1099383d180e332919405",
    "sha256": "88217e3d800ecd1d840c9c909a9c169aca0dd0d9d6fc97fe85e156bdccd27091",
    "triangles": 9664,
    "vertices": 5313
@@ -12509,7 +12509,7 @@
   "models/kit_plate_armor_small_f.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "a43c06bfba0fcd181b6a569f38db8d390d860d24b8bdf26f7aa4d38c25ae1c84",
+   "light_from": "2c77d2eaa15e9cd37ae5e57612ba0ce68dfeed941ecdacd74bb24d0fdae79ce5",
    "sha256": "4d45f203345c0206bdbe80adada6d287184a45cacd9017dbc682fb82107b7e01",
    "triangles": 9664,
    "vertices": 5313
@@ -12517,7 +12517,7 @@
   "models/kit_plate_armor_small_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "a99b77d8f4c58ca97af0e7413f343f1253e31fad5203a6783bd994231965a7ab",
+   "light_from": "3a7cf6b0296f1901bfbe37ed64c03138b92508f0b9ccf26e1df541e83d9f6e7d",
    "sha256": "7ff95ac8fb40579894a46cb23d28231376ffd0e353c6ded0e4ef9094c74503f2",
    "triangles": 9664,
    "vertices": 5313
@@ -12525,7 +12525,7 @@
   "models/kit_rags_large_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "f3b88f75a6ec5320a1934e39559f8a2af41f56549095232664484ebf96b17075",
+   "light_from": "c573410fe529e4666c58f4bbc3f260f65d3abcee29493b0a72e698ae5b376274",
    "sha256": "2f62babc90464cb1cc8bedda2cb1d6d3fb2b1ef3fad651d45d66a108574d5f96",
    "triangles": 7520,
    "vertices": 3991
@@ -12533,7 +12533,7 @@
   "models/kit_rags_medium_f.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "edfa6bd49879f7ee118cb165ccfcb3372a67c49d839091931fdb5a1a869d3ba5",
+   "light_from": "834091738c1e1c50ff947b9a48091b3afc4acba760f1bf92d6d3bcbefa01a6f1",
    "sha256": "f9df1ed4917e8a57ae5b3a3437cf1ba9f0509b08c1af631bc0600fca9e08e5f0",
    "triangles": 7520,
    "vertices": 3991
@@ -12541,7 +12541,7 @@
   "models/kit_rags_medium_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "e72d232cff819f858e3f5f5734f197dfc4ea729cfaee8cf821d7b74cf165a706",
+   "light_from": "1a3b252efbd664506f42527a6241fca44aa73a8036eede9a5e7f29705e359553",
    "sha256": "c7951b04767dbf55bafe89377854a0c1b0f2e956918bed3bb3f7fc8e9d1f0060",
    "triangles": 7520,
    "vertices": 3991
@@ -12549,7 +12549,7 @@
   "models/kit_rags_orc_f_medium.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "8f96fa8398732151e77f012876c45c3b79981bfc69733f401efa69caa57c92f8",
+   "light_from": "bd8eba427f2f9c9e7f5cd6b5eb050eb1b7a9d52794e8e249607636c9d3998386",
    "sha256": "1afa2d5017e1f5f9ef72adfb012889c9eb03b5aae2ff4ccc5b43b9c8fd9f4e9d",
    "triangles": 7520,
    "vertices": 3991
@@ -12557,7 +12557,7 @@
   "models/kit_rags_orc_medium.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "f3b88f75a6ec5320a1934e39559f8a2af41f56549095232664484ebf96b17075",
+   "light_from": "c573410fe529e4666c58f4bbc3f260f65d3abcee29493b0a72e698ae5b376274",
    "sha256": "2f62babc90464cb1cc8bedda2cb1d6d3fb2b1ef3fad651d45d66a108574d5f96",
    "triangles": 7520,
    "vertices": 3991
@@ -12565,7 +12565,7 @@
   "models/kit_rags_small_f.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "c5afaeebc021b188cb767632f16f25d5d37dd3ced6013f2b2c3ec942e6248cbe",
+   "light_from": "c750df6115f0fcdd38ff7afcd0977a8af56dc15df190b3bfdd133905800115ae",
    "sha256": "cc03e88b4afdd832e10eabceb072525f323daa4f522f08f95c7b49c1889c89fb",
    "triangles": 7520,
    "vertices": 3991
@@ -12573,7 +12573,7 @@
   "models/kit_rags_small_m.glb": {
    "colors": 3,
    "light": true,
-   "light_from": "ad5b9a1ab93e73f4f48db2f54d774e212247a486b12982e47720c086a43be7c1",
+   "light_from": "bf9d6c536ec86abad748dfb9bff65cdf66551a9af822445b629429def24f0904",
    "sha256": "be2153201ee3f68bfaabd783757b8f7c28b394d206f588eef8a0107b200f3bd0",
    "triangles": 7520,
    "vertices": 3991
@@ -12581,7 +12581,7 @@
   "models/kit_robe_large_m.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "2b9016d031e8b62ed8e3b1ec590119346c7ed3de129731b6149088f0edfb0133",
+   "light_from": "c642ea65c8c54e3037c5c3131ba5fade0015e6658363c2753f23dc4c78f00c62",
    "sha256": "fb4671dad88881f80b6e260384d007652fbe0c1007e27017be36b491af4737bc",
    "triangles": 9056,
    "vertices": 4911
@@ -12589,7 +12589,7 @@
   "models/kit_robe_medium_f.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "051c30233df96eea766c4c1fa8cbea88718040744de520dfcc89d7034a2a563b",
+   "light_from": "f5d96c0c3a9ce1562c7b31061f8d6175f6a06012415f582588ae80cb0ac36c80",
    "sha256": "a70c7b1b4ab7c1b8f9c367bc8079c89289f2a2e3b275ef3e6fcf6f83671796ec",
    "triangles": 9056,
    "vertices": 4911
@@ -12597,7 +12597,7 @@
   "models/kit_robe_medium_m.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "57b14c8b901647beee30b6251316dc146a9952a92a9e8d8d899a45e89946c0d8",
+   "light_from": "ccabc3d7a5514c399e57a1b7f193924dd916b96c5ddd5e75319252d9bec9156d",
    "sha256": "c48b0ebbbfc289d27e6897d80e29f4cb7fa36e2d935f6bca9feb721075e2b214",
    "triangles": 9056,
    "vertices": 4911
@@ -12605,7 +12605,7 @@
   "models/kit_robe_orc_f_medium.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "c5c652db36ab91bad358a0c04789f547c408c1d96db341f9dde619e0fe0ef5ff",
+   "light_from": "aea30713baa196c65dbc22c782d8338dbf15ed204eda2b64c4265e91895ab3f1",
    "sha256": "9086358eeeb3330479a31d16783fbab47f343b2bb76ffbcdb2a108dd1fc83955",
    "triangles": 9056,
    "vertices": 4911
@@ -12613,7 +12613,7 @@
   "models/kit_robe_orc_medium.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "2b9016d031e8b62ed8e3b1ec590119346c7ed3de129731b6149088f0edfb0133",
+   "light_from": "c642ea65c8c54e3037c5c3131ba5fade0015e6658363c2753f23dc4c78f00c62",
    "sha256": "fb4671dad88881f80b6e260384d007652fbe0c1007e27017be36b491af4737bc",
    "triangles": 9056,
    "vertices": 4911
@@ -12621,7 +12621,7 @@
   "models/kit_robe_small_f.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "3742171b937212eaf424a6e7837ffdea3c298b542ffb2e76c638f41ae787224f",
+   "light_from": "b3ecabeffb13c14ea56ecd06b6f7da8dd7ef1fc14ad83311b022415fabcc4b15",
    "sha256": "0b1835bbf960e22e71dc7ef885a0e6020d2bd7f60aff836ad5fce183d2be1007",
    "triangles": 9056,
    "vertices": 4911
@@ -12629,7 +12629,7 @@
   "models/kit_robe_small_m.glb": {
    "colors": 6,
    "light": true,
-   "light_from": "2d7065b5abd4cb8e587a8462ad6917e342bfcbc9c3686592ff23b9300b5e595a",
+   "light_from": "1abbaef63ca0cc1c3f82b4cb04279d4d651cd9a7bcf6eb8b2351433549b4e936",
    "sha256": "89d7879083db0aaeba6c71d14d9d7d6bdf6754711f63c8f886abdff0c13e522b",
    "triangles": 9056,
    "vertices": 4911
@@ -12637,7 +12637,7 @@
   "models/kit_smith_apron_large_m.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "b18113d4f7d7b3801126215fea6a5d9bb15d7936c60ddd258b09b1085ae22edc",
+   "light_from": "4026c64bc3ce6b4def290458076dc508aa17edcf8b6af1e2abe4ed7b204708e0",
    "sha256": "a5cd6666a32826dd57967a1e3813d68c6c151a62334081026aea1a2b589e1c99",
    "triangles": 8036,
    "vertices": 4307
@@ -12645,7 +12645,7 @@
   "models/kit_smith_apron_medium_f.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "5e19e9ce76b92bb62523c99db13ede2e14b6ff1801606bea679f40948a747ffb",
+   "light_from": "19b647128508e028c9c799f4f86e8c2af77056fff08b9f73b3ff70bed1335ffe",
    "sha256": "2b093ce4f6bba7c3b2def8a913e78cc9a1c15dc14cabdc293c0f31ba22311488",
    "triangles": 8036,
    "vertices": 4339
@@ -12653,7 +12653,7 @@
   "models/kit_smith_apron_medium_m.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "5da2bfdc9b3b975342b9b7bb172c669e15f49593c3792362816e890dd44044e6",
+   "light_from": "c34815f0a15a23b65b638599e649c3203a4c955d6b5eb5003b642e3feb096b01",
    "sha256": "5f1332884cf5ceb153e4494fc1b593d2d9b0e9823cde6356dadb0420dc91de02",
    "triangles": 8036,
    "vertices": 4307
@@ -12661,7 +12661,7 @@
   "models/kit_smith_apron_orc_f_medium.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "62171645fbcac95685f0a110841e8061c87f115c71361bfdd86794a1d78dbccb",
+   "light_from": "57bdef83b3784089f43a93f69acc34d09f10bc8971e01d010ff726ae29dd346c",
    "sha256": "eaef7d0f4311f106610c3782a776f369530f075e060dd73976ded093e66816d8",
    "triangles": 8036,
    "vertices": 4339
@@ -12669,7 +12669,7 @@
   "models/kit_smith_apron_orc_medium.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "b18113d4f7d7b3801126215fea6a5d9bb15d7936c60ddd258b09b1085ae22edc",
+   "light_from": "4026c64bc3ce6b4def290458076dc508aa17edcf8b6af1e2abe4ed7b204708e0",
    "sha256": "a5cd6666a32826dd57967a1e3813d68c6c151a62334081026aea1a2b589e1c99",
    "triangles": 8036,
    "vertices": 4307
@@ -12677,7 +12677,7 @@
   "models/kit_smith_apron_small_f.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "eb411284465545afb381ba1e4837072e78012a6d5592d385efc017bea4faf625",
+   "light_from": "2d3700d2a09da63f82314590ea6cffaf26815458dd15cccb0342ef7b36a5a1cb",
    "sha256": "ff091f8aaeb98ea779f737e2d41ce7f587a9a4134ad18bc36d4e6aec9999aeab",
    "triangles": 8036,
    "vertices": 4339
@@ -12685,7 +12685,7 @@
   "models/kit_smith_apron_small_m.glb": {
    "colors": 5,
    "light": true,
-   "light_from": "34e322031682439d24684f8ca87092c32b5a3ba9344f44ccfb24fff8b9a2860b",
+   "light_from": "7f1847b7941a9ab8de68003e3ec16c7bbee714ef6a4913116fb0984dcf9f980c",
    "sha256": "050c1e8005c7d28c2441092ed11f0e040b1618b458cf196bf7870f4ab2d65c32",
    "triangles": 8036,
    "vertices": 4307
@@ -12721,7 +12721,7 @@
   "models/kit_tabard_large_m.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "52694ac330eb9fc4fee2842a022fa2c540df0ed2931765a3b7700df6d52768a5",
+   "light_from": "4ed27edda5398f80610cdc9fffb1fdc836df45ed39579a9309859b55e8ac4abd",
    "sha256": "6f93559fcdcc025054b0694f0a5e330ef88f3eafffc26eff5529d9aeb18fa6b9",
    "triangles": 8964,
    "vertices": 4999
@@ -12729,7 +12729,7 @@
   "models/kit_tabard_medium_f.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "5b5bdd9b7a275d8969b653ecc34b65c17a91b5464125e64e2c959405832d61d8",
+   "light_from": "bff44a23125c99bb1ffb31febfd2023340fdac8dff3482803b032218e60d1a0f",
    "sha256": "57f3bca2f19a192d9898f3a985d0f386203e4c3fa10840727ef6aac24ad525fb",
    "triangles": 8964,
    "vertices": 4999
@@ -12737,7 +12737,7 @@
   "models/kit_tabard_medium_m.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "b5473796d3219bd2bcf96cc6bdcdee770118a4f23aefbbfe4e6806f7ccdfac5c",
+   "light_from": "548194e2489fd7243e2f2d74a82c89e498b7cc072d51e880b5895beb8caadada",
    "sha256": "0b71e6700fcb22a4eaf189f5fd35ff5205fc70319abeca27ca0e63e5a4964916",
    "triangles": 8964,
    "vertices": 4999
@@ -12745,7 +12745,7 @@
   "models/kit_tabard_orc_f_medium.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "6b2e25989469d8ad7395eb16179f7da9d8d4a4f1fea9fa204d59b62f1bbd7a2c",
+   "light_from": "5e45fa01a02205710ff04b525f6ae89d05880c5a1c15a8d08a84851058d917df",
    "sha256": "443f088d8924769cc9dd4b7b4b380b90de6db2512156ddf866fafda9440579af",
    "triangles": 8964,
    "vertices": 4999
@@ -12753,7 +12753,7 @@
   "models/kit_tabard_orc_medium.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "52694ac330eb9fc4fee2842a022fa2c540df0ed2931765a3b7700df6d52768a5",
+   "light_from": "4ed27edda5398f80610cdc9fffb1fdc836df45ed39579a9309859b55e8ac4abd",
    "sha256": "6f93559fcdcc025054b0694f0a5e330ef88f3eafffc26eff5529d9aeb18fa6b9",
    "triangles": 8964,
    "vertices": 4999
@@ -12761,7 +12761,7 @@
   "models/kit_tabard_small_f.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "cc61f6403dc3585e1b40471b3ea8eacc670e952930903fd5b676074d03c6d184",
+   "light_from": "a84baac24a0aca0bfec221b7b12962b80e6ccc9a307e5c11178764b212b6db07",
    "sha256": "2b8776539a3f9ed5a72517196be138a625fda13d3e3e4a65b4f3863c69da6317",
    "triangles": 8964,
    "vertices": 4999
@@ -12769,7 +12769,7 @@
   "models/kit_tabard_small_m.glb": {
    "colors": 9,
    "light": true,
-   "light_from": "e1b305769e7b465beeb50ff3f35bf3cd7be5988c2dc4475411c8bce44262a73d",
+   "light_from": "d4b51ef3ab7d6e3f574e741bf6bec93084d9ed8e16a412d961baa5043819b0d4",
    "sha256": "24dd8828912654f0cee085be113f89624b7597c95370020145add91063297e35",
    "triangles": 8964,
    "vertices": 4999
@@ -12777,7 +12777,7 @@
   "models/kit_wings_bat_dwarf_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "3688e2266af7e4467e98f1a575123cea6b611a1065ea3d3195971d6002f9771b",
+   "light_from": "841424f9c3df38ec259a91b50c2cbfa48b4fe50478deb3e31f8cca0ca4f066b7",
    "sha256": "5f028eb7c9554c90ae7a5de5135647814e50845e2d66bc2ea44698852b5f8b1e",
    "triangles": 8764,
    "vertices": 5012
@@ -12785,7 +12785,7 @@
   "models/kit_wings_bat_dwarf_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "0512ec086bc848ae110b32452bb64afc3b768329bf056289cf08277b8ea6c258",
+   "light_from": "e0de28cc897db7d7a46914adf274131c741812df573aafbacc2dbd88180f3ffa",
    "sha256": "4433d21ae3568724db54db65611621f79199ea4ed1a9df6fc1e574bb0fc830e3",
    "triangles": 8764,
    "vertices": 5012
@@ -12793,7 +12793,7 @@
   "models/kit_wings_bat_large_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "d607319f47fcaa44e703dab2416df933e8ae49ea5fc011ff0fc4baaf156b828d",
+   "light_from": "cd0b8df840dce870ebe6e78ab16a8c99d194bb6eacc913d574156cd1996b624a",
    "sha256": "155ed3825b2b834e57273a14fcd3c06b5e6c291decdf8362998dfa42b43dcf40",
    "triangles": 8764,
    "vertices": 5012
@@ -12801,7 +12801,7 @@
   "models/kit_wings_bat_large_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "6d69a03889ed12ee8ef77ce1bb7ce6e109613986a2709a6d75f164c4ef545f00",
+   "light_from": "3f9460aabab7eb73a413d185860f959cf17d85502d7655e00c79c11bcc468ace",
    "sha256": "9af11d4a8d3a8bad01a36862e927da859d2f55e374e02b279c41833422c23e48",
    "triangles": 8764,
    "vertices": 5012
@@ -12809,7 +12809,7 @@
   "models/kit_wings_bat_medium_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "7b80fe3e6c78488de9107f48548cac1cf7f634f3724a3f96880a51ed59d497fe",
+   "light_from": "d464a86096120529fb7a850743a6776d78d87484b3a92a29984a43417c790c56",
    "sha256": "cb27856f692cb1273dca6ae3961dc795edd5c4cf23930d084a5d08a81b5fa558",
    "triangles": 8764,
    "vertices": 5012
@@ -12817,7 +12817,7 @@
   "models/kit_wings_bat_medium_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "4fd76082b9e1da26d1e2c3fb6c1ad052917cc36c5c87ad28c2837e4056193fa1",
+   "light_from": "d048f225fc5ba0e3e1cac2de8f28fa3c969f7263cb8b97341c573e07c205b099",
    "sha256": "298892db28d3df08daf000f64e7bed26a0259407635d26202ae58b249ee2a8ba",
    "triangles": 8764,
    "vertices": 5012
@@ -12825,7 +12825,7 @@
   "models/kit_wings_bat_small_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "f49942b6b5283a4927e4b6e0b3788c81bf5150c64d70af2a525dc723ef60f2f2",
+   "light_from": "19e98931d9703b3e8b639f8be9837dd6d55c51362ef32bde1fa7b3c39c770a15",
    "sha256": "01841aa0d028f11f48df6f91cf5df78764f1a939fe09134a712b33a179885ead",
    "triangles": 8764,
    "vertices": 5020
@@ -12833,7 +12833,7 @@
   "models/kit_wings_bat_small_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "97ba3de50619f8af1efb2427503e95fa856ab3ab6885d1a1779afa026a329933",
+   "light_from": "b8dc1b3afc8f2dd1914b9647e4e3f0729f13b76da90e6c9511b3dd25220c4fb1",
    "sha256": "97a1fcbe3256ed44a53da51823e0cfa59c25e9026171685eff4b1929c7aefcb6",
    "triangles": 8764,
    "vertices": 5020
@@ -12841,7 +12841,7 @@
   "models/kit_wings_feather_dwarf_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "2d409f35aaf5683a6b0d971949f068d96252f3e4c8bf4a71f9b1aaaaf2634225",
+   "light_from": "ef3227acfae0ecfd05536dc5034e2429b2f5f330bd01e513382450c50b852c7d",
    "sha256": "53f6b750c4747dbb07ef25dc5b72582013cb2286b5702b01e3e3d0641193b5f1",
    "triangles": 8764,
    "vertices": 6572
@@ -12849,7 +12849,7 @@
   "models/kit_wings_feather_dwarf_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "401dced4fcf2a1c019bc2a762259bfe2ae830da245cb46e2bf5acf0ad5a068f1",
+   "light_from": "8069f082a5c357f926937f3eec653a4801d1d2b1d50611be91d3709163781bef",
    "sha256": "56205a3341faba0ea3389dd3d5bdbeff71400e1ff400e1e29c3e53848ac7599d",
    "triangles": 8764,
    "vertices": 6748
@@ -12857,7 +12857,7 @@
   "models/kit_wings_feather_large_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "d1ca35086cb6821879b9646b7170c2e3a1ac1f17243bd139e1c852d688a4c4a3",
+   "light_from": "7e715c22c9edbc612ba8aabe261a068b051b7ea8d79311d2676d50b8bbe51926",
    "sha256": "fe8d64ea43ab274d29172e5d49a47a2104cc7ab180be4ab9952f1dd579878006",
    "triangles": 8764,
    "vertices": 6688
@@ -12865,7 +12865,7 @@
   "models/kit_wings_feather_large_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "4a1c3a8b3d19c23cfe66b98b11d88f3b2ced5fa667b3b1f8c401f945bf09f4da",
+   "light_from": "2291dc384e236814dea3b520fabb583073a8395e8b809a3a433312b658bb099c",
    "sha256": "42c97482d9152e62abbc0d8caa7a457c1f5766256e6ed0ab1ef8eced82559c16",
    "triangles": 8764,
    "vertices": 6472
@@ -12873,7 +12873,7 @@
   "models/kit_wings_feather_medium_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "40e0c4c2e93aff69d84fbc858079689776a13706beceed55dae9923cf4f45666",
+   "light_from": "27bbe9eb5a43ff39d2840a42601aa3b976979bbce4e6b40abd51f90fdb855c74",
    "sha256": "81abfbe4ed7f9b7567c6afc081be90e23e42ebe65b37e315ad463676b0c6b9a7",
    "triangles": 8764,
    "vertices": 6564
@@ -12881,7 +12881,7 @@
   "models/kit_wings_feather_medium_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "39e96ed9fd589d8d458c1c54c14789ab8682e8fde2f4994ca4f319d68762b339",
+   "light_from": "72cd6fee9fb71e7a2e84a1aa2b0da455b4b89157e98f63a53669ae8fb28c86d6",
    "sha256": "b0020428c1d4df8a019f40d8d1cda59da3f14392d3a3fc6e7fffd00ec80a003d",
    "triangles": 8764,
    "vertices": 6704
@@ -12889,7 +12889,7 @@
   "models/kit_wings_feather_small_f.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "c494607274c60cf6193574a3f6e381eaa2ff544dc0b73c72dc1b4e4b5babef73",
+   "light_from": "5c84d458f4331ef09a8c82b86fd65d827bb0983f315188079c59bc24dfeb72ec",
    "sha256": "80d49cb64032c39503d8f3dbae76774b0e0e5e6566db4466614117e2317063d0",
    "triangles": 8764,
    "vertices": 6468
@@ -12897,7 +12897,7 @@
   "models/kit_wings_feather_small_m.glb": {
    "colors": 2,
    "light": true,
-   "light_from": "d1aeafeeb0f523f4877a8f2d992542d06e7ece9fdddb6242505fbd70d09c1d8a",
+   "light_from": "6b64ee4220ebedead8cb363fd2356741226c9393d4b7f06283cd3bc86f278423",
    "sha256": "93478bfcb80a0f9c8d576907185ae188b1f9b38092d57865f94ec1a76e5b1da6",
    "triangles": 8764,
    "vertices": 6788
@@ -14422,6 +14422,8 @@
   "lowbeast_ao.py",
   "beasts.py",
   "bodies.py",
+  "reshape.py",
+  "tails.py",
   "meshbody.py",
   "meshclips.py",
   "meshfigures.py",
@@ -14456,5 +14458,5 @@
   "heads/hero.glb",
   "heads/heroine.glb"
  ],
- "sources": "c4b142e5f69d0991986c8679e090b628780d4dcbc53b77f290f8c0a996c5d956"
+ "sources": "865db1c61cbf516c25444fd65a858bb21d229ab6cf8e0488c445a093dd2abbd4"
 }

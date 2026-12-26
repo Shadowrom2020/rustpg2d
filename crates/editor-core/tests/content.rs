@@ -3,10 +3,10 @@
 //! `scripts/art/kit` builds. (Until 0.35 these were tests of the old editor: `library_ui.rs`,
 //! `library_update.rs`.)
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use rustpg_engine::library::{self, kind_label, Bundle};
+use rustpg_content::library::{self, kind_label, Bundle};
 use rustpg_engine::project::Project;
 
 /// The id prefix of the example's ready-made party members, which the starter library doesn't get.
@@ -22,7 +22,7 @@ fn repo() -> PathBuf {
 /// tests are about the repository's files.)
 fn starter() -> Bundle {
     let repo = repo();
-    let pack = rustpg_engine::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
+    let pack = rustpg_content::packs::starter_from_dir(&repo.join(rustpg_editor_core::repo_mode::STARTER), &repo.join("assets/starter_history.ron"), "test").expect("the starter library (the source folder)");
     pack.assets
 }
 
@@ -120,6 +120,51 @@ fn starter_library_has_every_example_asset() {
     assert!(wrong.is_empty(), "the starter library is out of date with the example project:\n{}", wrong.join("\n"));
 }
 
+/// The files of the example that are the starter library's are kept in git once, in the library, and are on the example's
+/// list (`example_project/.gitignore`, `rustpg_checkout`), which fills them in: every listed file is in the library and the
+/// same in the example, every file both have (but text) is on the list, and git has no listed file in the example.
+#[test]
+fn the_example_lists_what_it_has_from_the_starter_library() {
+    const MEND: &str = "`cargo xtask fill-example --list` writes the list again";
+    let repo = repo();
+    let filled = rustpg_checkout::fill(&repo).unwrap();
+    assert!(filled.problems().is_empty(), "{}", filled.problems().join("\n"));
+    let list = rustpg_checkout::listed(&repo).unwrap();
+    assert!(list.len() > 1000, "only {} files on the list", list.len());
+    assert!(list.windows(2).all(|w| w[0] < w[1]), "the list is not sorted, or has a file twice: {MEND}");
+    let shared = rustpg_checkout::shared(&repo).unwrap();
+    let missing: Vec<_> = shared.iter().filter(|f| list.binary_search(f).is_err()).collect();
+    assert!(missing.is_empty(), "the starter library has these files of the example too, and they are not on its list: {MEND} (then `git rm --cached` what git has)\n{missing:?}");
+    let more: Vec<_> = list.iter().filter(|f| shared.binary_search(f).is_err()).collect();
+    assert!(more.is_empty(), "these listed files may not be on the list: {MEND}\n{more:?}");
+    // (Outside a git checkout, a source archive, there is nothing to ask.)
+    let Ok(git) = std::process::Command::new("git").arg("-C").arg(&repo).args(["ls-files", "-z", "--", rustpg_checkout::EXAMPLE]).output() else { return };
+    let tracked = String::from_utf8_lossy(&git.stdout).into_owned();
+    let twice: Vec<_> = tracked.split('\0').filter_map(|f| f.strip_prefix("example_project/")).filter(|f| list.iter().any(|l| l == f)).collect();
+    assert!(twice.is_empty(), "git has these files in the example too, and they are the starter library's: `git rm --cached` them\n{twice:?}");
+}
+
+/// A file of the example that is a hard link to the starter library's: what the editor and the game write there (a picture
+/// or model, a definitions file, a map) takes the link's place and leaves the library's file alone.
+#[test]
+fn writing_a_linked_file_leaves_the_librarys_alone() {
+    type Writer = fn(&Path, &[u8]) -> std::io::Result<()>;
+    let writers: [(&str, Writer); 3] =
+        [("files::write_file", |p, b| rustpg_editor_core::files::write_file(p, b)), ("sys::write", rustpg_engine::sys::write), ("sys::write_synced", rustpg_engine::sys::write_synced)];
+    let dir = std::env::temp_dir().join(format!("rustpg-linked-{}", std::process::id()));
+    for (name, write) in writers {
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (library, example) = (dir.join("library.glb"), dir.join("example.glb"));
+        std::fs::write(&library, "the library's").unwrap();
+        std::fs::hard_link(&library, &example).unwrap();
+        write(&example, b"the example's own").unwrap();
+        assert_eq!(std::fs::read_to_string(&example).unwrap(), "the example's own", "{name}");
+        assert_eq!(std::fs::read_to_string(&library).unwrap(), "the library's", "{name} wrote through the link");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Buildings light their windows by themselves at night (`BuildingShape::lit_windows`): no map
 /// of the example and no structure of the example or the starter library has the hand-placed
 /// glow `window_glow` any more (it would glow twice, beside the window). The prop itself stays in
@@ -211,6 +256,34 @@ fn different_things_have_different_icons() {
     }
 }
 
+/// Nothing in the example project and the starter library has a field the game doesn't know (`unknownfields.rs`): a mistyped
+/// one there would be ignored in silence, and a field said to be unknown that isn't would be a false alarm for every project.
+#[test]
+fn the_example_and_the_starter_have_no_unknown_fields() {
+    use rustpg_editor_core::unknownfields::{in_definitions, in_map, in_settings, ron_value};
+    use rustpg_engine::refactor::RefKind;
+    let repo = repo();
+    for dir in [repo.join("example_project"), repo.join(rustpg_editor_core::repo_mode::STARTER)] {
+        let settings = std::fs::read_to_string(dir.join("project.ron")).unwrap();
+        assert!(ron_value(&settings).is_some(), "{}: project.ron isn't read", dir.display());
+        let mut found = in_settings(&settings);
+        let mut read = 0;
+        for kind in RefKind::DEFS {
+            let Ok(text) = std::fs::read_to_string(dir.join(format!("defs/{}.ron", kind.file().unwrap()))) else { continue };
+            assert!(ron_value(&text).is_some(), "{}: the {} aren't read", dir.display(), kind.name());
+            found.extend(in_definitions(kind, &text));
+            read += 1;
+        }
+        assert!(read > 10, "{}: {read} files of definitions", dir.display());
+        for f in std::fs::read_dir(dir.join("maps")).into_iter().flatten().flatten().map(|f| f.path()).filter(|p| p.is_file()) {
+            let (map, meta) = rustpg_engine::map::io::load_with_meta(&f, &mut |w| panic!("{}: {w}", f.display())).unwrap();
+            assert!(ron_value(&meta).is_some(), "{}: its objects aren't read", f.display());
+            found.extend(in_map(&map.name, &meta));
+        }
+        assert!(found.is_empty(), "{}:\n{}", dir.display(), found.iter().map(|f| format!("{}: {}", f.place, f.unknown.said())).collect::<Vec<_>>().join("\n"));
+    }
+}
+
 /// The workspace map sessions read (`Documentation/dev/workspace-map.md`, which CLAUDE.md points
 /// to) names source files that are there: every Rust file it mentions (alone, or with folders
 /// before it) is a file of some crate. A module renamed or removed fails here until the map says so.
@@ -233,6 +306,76 @@ fn the_workspace_map_names_real_files() {
     let named = map.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '/' | '.' | '-'))).map(|w| w.trim_end_matches('.')).filter(|w| w.ends_with(".rs") && w.len() > 3);
     let missing: BTreeSet<&str> = named.filter(|w| !files.iter().any(|f| f == w || f.ends_with(&format!("/{}", w.trim_start_matches('/'))))).collect();
     assert!(missing.is_empty(), "Documentation/dev/workspace-map.md names files no crate has: {missing:?}");
+}
+
+/// The architecture document and the measurements name real things: a path in backticks that starts at a folder of the
+/// repository is there; a file's name is a file of the repository, or one the code writes and so names itself; of a type, a
+/// function, a constant or a variable (`Type::function`, `snake_case`, `CamelCase`, `RUSTPG_…`) every part is a word of the
+/// sources (the crates' and the scripts'). Plain words (`lib`, `cargo test`) are not judged. What fails here is renamed or gone: mend the document.
+#[test]
+fn the_architecture_names_real_things() {
+    /// Names the sources can't have, each with its reason.
+    const ELSEWHERE: [&str; 1] = [
+        // The repository on GitHub, no folder.
+        "Shadowrom2020/rustpg2d",
+    ];
+    let repo = repo();
+    let (mut files, mut source) = (Vec::new(), String::new());
+    let mut dirs = ["crates", "scripts", "Documentation", "assets", "example_project", ".github"].map(|d| repo.join(d)).to_vec();
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(&dir).unwrap().flatten() {
+            let p = e.path();
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                if e.file_name() != "target" && e.file_name() != "saves" {
+                    dirs.push(p);
+                }
+                continue;
+            }
+            let name = p.strip_prefix(&repo).unwrap().to_string_lossy().replace('\\', "/");
+            let code = name.starts_with("crates/") && (name.ends_with(".rs") || name.ends_with(".wgsl")) || name.starts_with("scripts/") && (name.ends_with(".sh") || name.ends_with(".py"));
+            if code {
+                source.push_str(&std::fs::read_to_string(&p).unwrap());
+                source.push('\n');
+            }
+            files.push(name);
+        }
+    }
+    files.extend(std::fs::read_dir(&repo).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()));
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let words: std::collections::HashSet<&str> = source.split(|c| !word(c)).collect();
+    let names: std::collections::HashSet<&str> = files.iter().map(|f| f.rsplit('/').next().unwrap()).collect();
+    let there = |path: &str| repo.join(path).exists() || files.iter().any(|f| f.ends_with(&format!("/{path}")) || f.contains(&format!("/{}/", path.trim_end_matches('/'))));
+    let mut missing = Vec::new();
+    for doc in ["Documentation/architecture.md", "Documentation/dev/measurements.md"] {
+        let text = std::fs::read_to_string(repo.join(doc)).unwrap();
+        let mut line = 1;
+        for (k, part) in text.split('`').enumerate() {
+            let here = line;
+            line += part.matches('\n').count();
+            // (Every second part stands in backticks.)
+            if k % 2 == 0 || ELSEWHERE.contains(&part) {
+                continue;
+            }
+            // A call's arguments and a value given are no names: `begin(label)`, `RUSTPG_PERF=1`.
+            let name = part.split(['(', '=']).next().unwrap();
+            let is_file = [".rs", ".wgsl", ".py", ".sh", ".md", ".ron", ".toml", ".yml", ".png", ".txt"].iter().any(|x| name.ends_with(x));
+            let bad = if name.is_empty() || !name.chars().all(|c| word(c) || matches!(c, ':' | '.' | '/' | '-')) || name.starts_with('.') {
+                None
+            } else if name.contains('/') {
+                // (A folder or a file of a creator's project, `editor/meta.ron`, the code names itself.)
+                (!there(name) && !source.contains(name.trim_end_matches('/'))).then_some(name)
+            } else if is_file {
+                (!names.contains(name) && !source.contains(name)).then_some(name)
+            } else {
+                let coded = |w: &str| w.contains('_') || w.contains("::") || (w.starts_with(|c: char| c.is_ascii_uppercase()) && w.chars().any(|c| c.is_ascii_lowercase()));
+                (coded(name) && !name.contains('-')).then(|| name.split(|c| !word(c)).find(|w| !w.is_empty() && !words.contains(w))).flatten()
+            };
+            if let Some(bad) = bad {
+                missing.push(format!("{doc}:{here}: `{part}`{}", if bad == part { String::new() } else { format!(" ({bad})") }));
+            }
+        }
+    }
+    assert!(missing.is_empty(), "named, but not in the repository:\n{}", missing.join("\n"));
 }
 
 /// Hair colours reach every piece of hair (2026-12-09: the Meshy heads' hair, beards and hats had
@@ -369,6 +512,9 @@ fn every_species_trait_acts_or_is_known_as_text() {
         }
     }
     assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the traits that are text only");
+    // (Marked so: the player's windows say that the game doesn't play them out.)
+    let marked: BTreeSet<&str> = b.db.races.iter().flat_map(|r| &r.traits).filter(|t| t.text_only).map(|t| t.id.as_str()).collect();
+    assert_eq!(marked, text, "the traits marked *Text only*");
     // A human chooses a skill and an Origin feat, and gains heroic inspiration on a long rest.
     let human = b.db.race("human").unwrap();
     let kinds: Vec<_> = human.choices.iter().map(|c| c.kind).collect();
@@ -467,7 +613,7 @@ fn every_class_feature_acts_or_is_known_as_text() {
         // ranger
         "relentless-hunter", "natures-veil", "precise-hunter", "foe-slayer", "hunters-lore", "hunters-prey-horde-breaker", "defensive-tactics-multiattack-defense", "superior-hunters-prey",
         // rogue
-        "thieves-cant", "steady-aim", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "fast-hands", "second-story-work", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
+        "thieves-cant", "cunning-strike", "improved-cunning-strike", "devious-strikes", "elusive", "stroke-of-luck", "supreme-sneak", "use-magic-device", "thiefs-reflexes",
         // sorcerer
         "innate-sorcery", "sorcerous-restoration", "sorcery-incarnate", "arcane-apotheosis", "dragon-wings", "dragon-companion", "metamagic-careful-spell", "metamagic-distant-spell", "metamagic-empowered-spell",
         "metamagic-extended-spell", "metamagic-heightened-spell", "metamagic-seeking-spell", "metamagic-subtle-spell", "metamagic-transmuted-spell", "metamagic-twinned-spell",
@@ -490,6 +636,15 @@ fn every_class_feature_acts_or_is_known_as_text() {
         }
     }
     assert_eq!(text, TEXT_ONLY.iter().copied().collect::<BTreeSet<_>>(), "the class features that are text only");
+    // Marked so (the player's windows say that the game doesn't play them out), but for two that say what of them another
+    // feature's dice play; no text says it by itself any more.
+    let in_part = ["improved-blessed-strikes", "improved-elemental-fury"];
+    let marked: BTreeSet<&str> = b.db.classes.iter().flat_map(|c| &c.features).filter(|f| f.text_only).map(|f| f.id.as_str()).chain(in_part).collect();
+    assert_eq!(marked, text, "the class features marked *Text only*");
+    for f in b.db.classes.iter().flat_map(|c| &c.features) {
+        assert!(!f.text.to_lowercase().contains("(text") && !f.text.contains("is text"), "{}: {}", f.id, f.text);
+    }
+    assert!(!b.db.feats.iter().any(|f| f.text_only), "every feat of the library is played out");
 }
 
 /// A row of the SRD's weapons table: kind, category, damage dice, damage type, properties, versatile
@@ -841,7 +996,7 @@ fn spells_follow_the_srd() {
         for part in &s.parts {
             use rustpg_engine::skills::SpellPart as P;
             let by = match part {
-                P::Damage { by_level, .. } | P::Heal { by_level } | P::TempHp { by_level } | P::HpPool { by_level, .. } | P::Burst { by_level, .. } => by_level,
+                P::Damage { by_level, .. } | P::Heal { by_level, .. } | P::TempHp { by_level } | P::HpPool { by_level, .. } | P::Burst { by_level, .. } => by_level,
                 _ => continue,
             };
             let first = &by.first().unwrap_or_else(|| panic!("{id}: an empty table of dice")).1;
@@ -1324,6 +1479,448 @@ const MONSTERS_RENAMED: &[(&str, &str)] = &[
     ("succubus-incubus", "succubus"),
 ];
 
+/// The areas an SRD text names by a size: "a 60-foot-long, 5-foot-wide Line" (its PDF runs the words together: "5-footwide"), "a
+/// 30-foot Cone", "a 20-foot-radius, 40-foot-high Cylinder", "a 10-foot Emanation" (a sphere around its maker): the shape, its
+/// size and a line's width in feet, and whether it is an Emanation.
+fn areas_named(text: &str) -> Vec<(rustpg_engine::skills::Shape, u32, u32, bool)> {
+    use rustpg_engine::skills::Shape::*;
+    let words: Vec<&str> = text.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()).collect();
+    let mut out = Vec::new();
+    for (i, w) in words.iter().enumerate() {
+        let shape = match w.trim_matches(|c: char| !c.is_alphanumeric()) {
+            "Line" => Line,
+            "Cone" => Cone,
+            "Cube" | "square" => Cube,
+            "Sphere" | "Emanation" => Sphere,
+            "Cylinder" => Cylinder,
+            _ => continue,
+        };
+        // (The sizes stand right before it.)
+        let sizes: Vec<(u32, bool)> = words[..i].iter().rev().take_while(|w| w.contains("-foot")).filter_map(|w| Some((w.split("-foot").next()?.parse().ok()?, w.contains("wide")))).collect();
+        let wide = sizes.iter().find(|x| x.1).map_or(0, |x| x.0);
+        // (A sphere's radius, a cylinder's before its height, a line's length wherever its width stands.)
+        let radius = words[..i].iter().rev().take_while(|w| w.contains("-foot")).find(|w| w.contains("radius")).and_then(|w| w.split("-foot").next()?.parse().ok());
+        if let Some(feet) = radius.or(sizes.iter().rfind(|x| !x.1).map(|x| x.0)) {
+            out.push((shape, feet, wide, w.starts_with("Emanation")));
+        }
+    }
+    out
+}
+
+/// Features whose text names an area and that no action, attack or spell of the block does (reported to the maintainer: what
+/// happens when it dies, auras of its own, what the engine has no field for). One that is built is taken out here.
+const AREAS_NOT_BUILT: &[&str] = &[
+    "aboleth Mucus Cloud",
+    "azer-sentinel Fire Aura",
+    "balor Death Throes",
+    "balor Fire Aura",
+    "darkmantle Darkness Aura",
+    "dust-mephit Death Burst",
+    "fire-elemental Fire Aura",
+    "ghast Stench",
+    "gibbering-mouther Aberrant Ground",
+    "hezrou Stench",
+    "hobgoblin-captain Aura of Authority",
+    "ice-mephit Death Burst",
+    "magma-mephit Death Burst",
+    "magmin Death Burst",
+    "remorhaz Heat Aura",
+    "rust-monster Destroy Metal",
+    "salamander Fire Aura",
+    "steam-mephit Death Burst",
+    "tarrasque World-Shaking Movement",
+];
+
+/// Every monster's action whose text names a Line, a Cone, a Sphere, a Cube, a Cylinder or an Emanation of a size has that area
+/// in its data, and one with an area has it in its text; the built-in templates too. The dragons' line breaths hit one creature
+/// beside them until 2026-12-26.
+#[test]
+fn an_action_covers_the_area_its_text_names() {
+    use rustpg_engine::skills::Shape::*;
+    use rustpg_engine::srd::statblock::npc_templates;
+    let b = starter();
+    let (mut wrong, mut missing, mut lines) = (Vec::new(), Vec::new(), 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        for f in &s.features {
+            let name = f.name.split(" (").next().unwrap();
+            let named = areas_named(&f.text);
+            let Some(&(shape, feet, wide, around)) = named.first() else { continue };
+            let Some(a) = s.actions.iter().find(|a| a.name == name) else {
+                missing.push(format!("{id} {name}"));
+                continue;
+            };
+            let has = a.area.map(|x| (x.shape, x.feet, if x.shape == Line { x.width.max(5) } else { 0 }));
+            if has != Some((shape, feet, wide)) || a.around != around || (matches!(shape, Line | Cone) && a.range_ft != feet) {
+                wrong.push(format!("{id} {name}: {named:?}, the data {:?} around {} range {}", a.area, a.around, a.range_ft));
+            }
+            lines += (shape == Line) as u32;
+        }
+        for a in s.actions.iter().filter(|a| a.area.is_some()) {
+            let t = s.features.iter().find(|f| f.name.split(" (").next() == Some(&a.name)).map_or("", |f| &f.text);
+            if areas_named(t).is_empty() && !t.contains("each creature Grappled by it") && !t.contains("feet") {
+                wrong.push(format!("{id} {}: an area {:?} its text doesn't name", a.name, a.area));
+            }
+        }
+    }
+    missing.sort();
+    missing.dedup();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(missing, AREAS_NOT_BUILT);
+    assert_eq!(lines, 24, "the lines");
+}
+
+/// The number right before `mark` in `text` ("pushed up to 30 feet": 30 before " feet").
+fn number_after(text: &str, mark: &str) -> Option<u32> {
+    text.split(mark).nth(1)?.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
+}
+
+/// The kinds of creatures an action's text takes or leaves out: "one Humanoid", "each Humanoid and Giant", "each creature that isn't
+/// an Undead", "(demons succeed automatically)", as (only these, none of these).
+fn types_named(text: &str) -> (Vec<String>, Vec<String>) {
+    let types = ["Aberration", "Beast", "Celestial", "Construct", "Dragon", "Elemental", "Fey", "Fiend", "Giant", "Humanoid", "Monstrosity", "Ooze", "Plant", "Undead"];
+    let whom = text.split("Failure:").next().unwrap();
+    let after = |marks: &[&str]| -> Vec<String> { types.iter().filter(|t| marks.iter().any(|m| whom.contains(&format!("{m}{t}")))).map(|t| t.to_lowercase()).collect() };
+    let mut only = after(&["one ", "each "]);
+    // ("each Humanoid and Giant": the second of the two.)
+    if !only.is_empty() {
+        only.extend(after(&[" and ", " or "]));
+    }
+    let mut none = after(&["isn't a ", "isn't an "]);
+    if whom.contains("demons succeed automatically") {
+        none.push("demon".into());
+    }
+    (only, none)
+}
+
+/// What the text of every monster's save action says of whom it takes and what it does to them is in its data, and nothing else is:
+/// "each enemy" (never its allies), the kinds of creatures, "pushed up to 30 feet", "If the target is a Large or smaller creature, it
+/// has", the dice of the first failure, and "The target is immune to this ... for 24 hours". The built-in templates too.
+#[test]
+fn an_action_takes_whom_its_text_names() {
+    use rustpg_engine::srd::statblock::npc_templates;
+    use rustpg_engine::srd::Size;
+    let b = starter();
+    let (mut wrong, mut found, mut clauses) = (Vec::new(), [0; 6], 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        for f in &s.features {
+            let Some(a) = s.actions.iter().find(|a| a.name == f.name.split(" (").next().unwrap()) else { continue };
+            // (One with an attack of its own is no save action.)
+            if !f.text.contains("Saving Throw: DC") || f.text.contains("Attack Roll:") {
+                continue;
+            }
+            let failed = f.text.split("Failure:").nth(1).unwrap_or_default().split("Success").next().unwrap();
+            let size = [("Medium", Size::Medium), ("Large", Size::Large), ("Huge", Size::Huge)].iter().find(|x| failed.contains(&format!("If the target is a {} or smaller creature, it has", x.0))).map(|x| x.1);
+            // Its damage stands right after "Failure:" ("7 (2d6) Fire damage plus 3 (1d6) Cold damage"), or after an "otherwise" (a solar's bow);
+            // what comes later in the text ("takes 9 (2d8) ... at the start of each of its turns") is no part of it.
+            let first = failed.split("therwise").last().unwrap().trim_start_matches([',', ' ']).trim_start_matches("the target ").trim_start_matches("takes ");
+            let first = if first.starts_with(|c: char| c.is_ascii_digit()) { first.split(" damage, ").next().unwrap().split(". ").next().unwrap() } else { "" };
+            let mut dice: Vec<String> = first.split('(').skip(1).map(|x| x.split(')').next().unwrap().replace(' ', "")).filter(|x| x.starts_with(|c: char| c.is_ascii_digit())).collect();
+            // (A summoned spirit's: the dice alone, "2d6 damage".)
+            if dice.is_empty() && !first.is_empty() {
+                dice.push(first.split(' ').next().unwrap().into());
+            }
+            let has: Vec<String> = Some(a.dice.clone()).filter(|d| !d.is_empty()).into_iter().chain(a.extra.iter().map(|x| x.dice.clone())).collect();
+            let types = types_named(&f.text);
+            // "Success: Half damage, and the target is pushed 5 feet": a bulette's; "If the target is Large or smaller, the devil moves
+            // the target": a chain devil's; "has 100 Hit Points or fewer, it dies": a solar's.
+            let pushed = f.text.split("Success:").nth(1).and_then(|t| number_after(t, "the target is pushed "));
+            let moved = [("Medium", Size::Medium), ("Large", Size::Large), ("Huge", Size::Huge)].iter().find(|x| failed.contains(&format!("If the target is {} or smaller, the ", x.0))).map(|x| x.1);
+            let killed = ["Hit Points or fewer, it dies", "Hit Points or fewer, it drops to 0 Hit Points"].iter().find_map(|m| failed.split(m).next().filter(|_| failed.contains(m))?.split_whitespace().next_back()?.parse::<u32>().ok());
+            clauses += [pushed.is_some(), moved.is_some(), killed.is_some()].iter().filter(|x| **x).count();
+            for (i, said) in [f.text.contains("each enemy"), types != Default::default(), failed.contains("pushed up to"), size.is_some(), !dice.is_empty(), f.text.contains("The target is immune to this")].iter().enumerate() {
+                found[i] += *said as u32;
+            }
+            let of = [
+                (f.text.contains("each enemy") != a.foes_only, "each enemy"),
+                (types != (a.only_types.clone(), a.not_types.clone()), "the kinds of creatures"),
+                (number_after(failed, "pushed up to ").or(pushed).unwrap_or(0) != a.push_ft || pushed.is_some() != a.push_on_save, "the push"),
+                (moved != a.push_size, "the size it pulls"),
+                (killed.map_or((0, false), |k| (k, failed.contains("it drops to 0 Hit Points"))) != (a.kill_hp, a.kill_falls), "whom it kills"),
+                (size != a.effect_size, "the size its condition takes"),
+                (dice != has, "the damage of a failure"),
+                (f.text.contains("The target is immune to this") != a.immune_saved, "immune after a save"),
+            ];
+            wrong.extend(of.iter().filter(|x| x.0).map(|x| format!("{id} {}: {}", a.name, x.1)));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(found, [6, 5, 7, 4, 115, 6], "each enemy, kinds, pushes, sizes, damage, immune");
+    assert_eq!(clauses, 4, "pushed on a save, pulled up to a size, killed");
+}
+
+/// What a spell's text says of its save, its area and its slots is in its parts, and no other spell has it: a kind of creature that fails
+/// or makes the save with (Dis)Advantage, the Strength (Athletics) check that breaks free, "ends its turn" in what stays, an opaque
+/// wall, a radius and a damage that grow with the slot, a higher Hit Point maximum.
+#[test]
+fn a_spells_save_and_slots_are_as_its_text_says() {
+    use rustpg_engine::skills::SpellPart::*;
+    let b = starter();
+    let has = |f: &dyn Fn(&rustpg_engine::skills::SpellPart) -> bool| -> Vec<&str> { b.db.spells.iter().filter(|d| d.parts.iter().any(f)).map(|d| d.id.as_str()).collect() };
+    let says = |marks: &[&str], not: &[&str]| -> Vec<&str> { b.db.spells.iter().filter(|d| marks.iter().any(|m| d.description.contains(m)) && !not.contains(&d.id.as_str())).map(|d| d.id.as_str()).collect() };
+    assert_eq!(has(&|p| matches!(p, SaveOf { .. })), says(&["creature automatically fails the save", "Construct has Disadvantage on the save", "larger creature has Advantage on this save"], &[]));
+    // (Freezing Sphere's frozen water, Tsunami's swimmers and Earthquake's rubble are not played.)
+    assert_eq!(has(&|p| matches!(p, Escape)), says(&["Strength (Athletics) check", "escape DC equal to your spell save DC"], &["freezing-sphere", "tsunami", "earthquake"]));
+    // ("ends it turn there" is the SRD's own slip in Black Tentacles.)
+    assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.turn_end)), says(&["ends its turn there", "ends it turn there", "ends its turn in the", "ends its turn within 5 feet of the sphere"], &[]));
+    assert_eq!(has(&|p| matches!(p, Lasting { effect } if effect.opaque)), says(&["vertical opaque wall", "The wall is opaque", "blocks line of sight"], &[]));
+    assert_eq!(has(&|p| matches!(p, AreaGrows { .. })), says(&["radius increases by"], &[]));
+    assert_eq!(has(&|p| matches!(p, RaiseMaxHp { .. })), says(&["Hit Point maximum and current Hit Points increase", "Hit Point maximum also increases"], &[]));
+    let (mut wrong, mut grown) = (Vec::new(), 0);
+    for d in &b.db.spells {
+        // "The damage increases by 1d8 for each spell slot level above 4."
+        let Some(rest) = d.description.split("The damage increases by ").nth(1) else { continue };
+        let Some((n, sides)) = rest.split_whitespace().next().and_then(|x| x.split_once('d')) else { continue };
+        let Some(from) = number_after(rest, "for each spell slot level above ") else { continue };
+        let n: u32 = n.parse().unwrap();
+        let dice = |at: u32, l: &[(u32, String)]| rustpg_engine::skills::dice_at(l, at).and_then(|x| Some((x.split('d').next()?.parse::<u32>().ok()?, x.split('d').nth(1)?.split(|c: char| !c.is_ascii_digit()).next()?.to_string())));
+        let grows = |l: &[(u32, String)]| (from..9).all(|k| matches!((dice(k, l), dice(k + 1, l)), (Some(a), Some(b)) if b.0 == a.0 + n && b.1 == sides));
+        grown += 1;
+        // (Conjure Minor Elementals': a boon on the caster's attacks.)
+        if !d.parts.iter().any(|p| matches!(p, Damage { by_level, .. } | Repeat { by_level, .. } | Buff { by_slot: by_level, .. } if grows(by_level))) {
+            wrong.push(d.id.as_str());
+        }
+    }
+    assert!(wrong.is_empty(), "their damage doesn't grow: {wrong:?}");
+    assert_eq!(grown, 36);
+}
+
+/// Every spell's "Using a Higher-Level Spell Slot" is in its data: more targets, dice, hit points, feet, creatures or a longer
+/// duration; and no spell lasts longer, or gives more, from a higher slot whose text doesn't say so.
+#[test]
+fn a_higher_slot_does_what_the_spells_text_says() {
+    use rustpg_engine::skills::SpellPart::*;
+    let b = starter();
+    // The dice or numbers of a part that grow: by_level lists, and those of boons.
+    let lists = |d: &rustpg_engine::skills::SpellDef| -> Vec<Vec<(u32, String)>> {
+        let mut out = Vec::new();
+        for p in &d.parts {
+            match p {
+                Damage { by_level, .. } | Heal { by_level, .. } | TempHp { by_level } | RaiseMaxHp { by_level } | Repeat { by_level, .. } | Burst { by_level, .. } | Buff { by_slot: by_level, .. } => out.push(by_level.clone()),
+                _ => {}
+            }
+        }
+        out
+    };
+    // The first dice of an expression, or its flat number: ("8", "d6"), ("70", "").
+    let split = |x: &str| -> Option<(u32, String)> {
+        let first = x.split(['+', '-']).next()?.trim();
+        match first.split_once('d') {
+            Some((n, s)) => Some((n.parse().ok()?, format!("d{s}"))),
+            None => Some((first.parse().ok()?, String::new())),
+        }
+    };
+    // (Temporary hit points: "2d4+4", the number after the dice grows.)
+    let flat = |x: &str| x.split('+').next_back().and_then(|n| n.trim().parse::<u32>().ok());
+    let feet = |d: &rustpg_engine::skills::SpellDef, k: u32| d.clone().at_slot(k).area.map_or(0, |a| a.feet);
+    let rounds = |n: u32, unit: &str| n * if unit.starts_with("minute") { 10 } else if unit.starts_with("hour") { 600 } else { 14400 };
+    // What of a text isn't played: Wall of Ice's sheet of frigid air, Arcane Hand's grip.
+    let not_played = [("wall-of-ice", "1d6"), ("arcane-hand", "2d6")];
+    let (mut wrong, mut texts, mut longer, mut boons) = (Vec::new(), 0, Vec::new(), Vec::new());
+    for d in &b.db.spells {
+        if d.parts.iter().any(|p| matches!(p, Lasts { .. })) {
+            longer.push(d.id.as_str());
+        }
+        if d.parts.iter().any(|p| matches!(p, Buff { by_slot, .. } if !by_slot.is_empty())) {
+            boons.push(d.id.as_str());
+        }
+        let Some(text) = d.description.split("Using a Higher-Level Spell Slot.").nth(1) else { continue };
+        texts += 1;
+        let from = d.level;
+        let scale = d.parts.iter().find_map(|p| if let Summon { scale, .. } = p { scale.clone() } else { None });
+        let mut known = false;
+        let mut must = |what: &str, ok: bool| {
+            known = true;
+            if !ok {
+                wrong.push(format!("{}: {what}", d.id));
+            }
+        };
+        if ["one additional creature", "one additional Beast", "one additional Humanoid", "one additional ray", "One additional bolt", "one more dart"].iter().any(|m| text.contains(m)) {
+            must("one target more", d.parts.iter().any(|p| matches!(p, Targets { per_slot: 1, .. })));
+        }
+        // "by 1d8", "by 10", "5 additional": each of them for every slot level above the spell's.
+        for w in text.split(" increase").skip(1) {
+            let Some(x) = w.split("by ").nth(1).and_then(|x| x.split([' ', ',']).next()) else { continue };
+            let Some((n, dice)) = split(x) else { continue };
+            if w.contains("radius") || text.contains("radius increases") {
+                must("a larger area", feet(d, from + 1) == feet(d, from) + n);
+            } else if w.contains(" hour for each") {
+                must("an hour more", (from..=9).all(|k| d.clone().at_slot(k).duration_rounds == d.duration_rounds + 600 * n * (k - from)));
+            } else if let Some(sc) = &scale {
+                must("its creature's dice", sc.dice == x);
+            } else if !not_played.contains(&(d.id.as_str(), x)) {
+                let grows = lists(d).iter().any(|l| (from..9).all(|k| {
+                    let at = |k: u32| rustpg_engine::skills::dice_at(l, k).map(str::to_string);
+                    matches!((at(k).and_then(|x| split(&x)), at(k + 1).and_then(|x| split(&x))), (Some(a), Some(b)) if b.0 == a.0 + n && a.1 == dice && b.1 == dice)
+                }));
+                must(x, grows);
+            }
+        }
+        if let Some(n) = text.split("You gain ").nth(1).and_then(|x| x.split(' ').next()?.parse::<u32>().ok()) {
+            must("more temporary hit points", lists(d).iter().any(|l| (from..9).all(|k| matches!((rustpg_engine::skills::dice_at(l, k).and_then(flat), rustpg_engine::skills::dice_at(l, k + 1).and_then(flat)), (Some(a), Some(b)) if b == a + n))));
+        }
+        if text.contains("Use the spell slot\'s level") || text.contains("Use the spell slot's level") {
+            must("its creature grows", scale.as_ref().is_some_and(|s| s.hp > 0));
+        }
+        if text.contains("ast longer") || text.contains("duration is longer") {
+            // "level 5 (up to 10 minutes), 6 (up to 1 hour), or 7+ (up to 8 hours)".
+            let mut said: Vec<(u32, u32)> = Vec::new();
+            for k in text.match_indices('(').map(|m| m.0) {
+                let Some(slot) = text[..k].split_whitespace().rev().find_map(|w| w.chars().next()?.to_digit(10)) else { continue };
+                let mut w = text[k + 1..].trim_start_matches("up to ").split([' ', ')']);
+                let (Some(n), Some(unit)) = (w.next().and_then(|n| n.parse().ok()), w.next()) else { continue };
+                said.push((slot, rounds(n, unit)));
+            }
+            must("no durations read", !said.is_empty());
+            let want = |k: u32| said.iter().rev().find(|x| x.0 <= k).map_or(d.duration_rounds, |x| x.1);
+            must("how long it lasts", (from..=9).all(|k| d.clone().at_slot(k).duration_rounds == want(k) && d.clone().at_slot(k).concentration == d.concentration));
+        }
+        // Those that say it in their own words.
+        match d.id.as_str() {
+            "bestow-curse" => {
+                let at: Vec<(u32, bool)> = (3..=9).map(|k| d.clone().at_slot(k)).map(|x| (x.duration_rounds, x.concentration)).collect();
+                // (Until dispelled: a hundred years.)
+                must("its durations", at == [(10, true), (100, true), (4800, false), (4800, false), (14400, false), (14400, false), (525_600_000, false)]);
+            }
+            "magic-weapon" => {
+                let bonus = |k: u32| -> Vec<String> { d.clone().at_slot(k).parts.iter().filter_map(|p| if let Buff { buff: rustpg_engine::srd::conditions::Buff::AttackDie { dice, .. } | rustpg_engine::srd::conditions::Buff::HitDamage { dice, .. }, .. } = p { Some(dice.clone()) } else { None }).collect() };
+                must("its bonus", (2..=9).all(|k| bonus(k) == vec![["1", "2", "3"][usize::from(k >= 3) + usize::from(k >= 6)]; 2]));
+            }
+            "animate-dead" => must("two creatures more", scale.as_ref().is_some_and(|s| s.count == 2)),
+            "create-undead" => must("a ghoul more", scale.as_ref().is_some_and(|s| s.count == 1)),
+            "dispel-magic" => must("the slot's level", d.parts.contains(&Dispel)),
+            "globe-of-invulnerability" => must("a level higher", d.parts.iter().any(|p| matches!(p, Lasting { effect } if effect.ward == 5))),
+            _ => {}
+        }
+        if !known {
+            wrong.push(format!("{}: a text this test can't read: {text}", d.id));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(texts, 98);
+    longer.sort();
+    boons.sort();
+    assert_eq!(longer, ["bestow-curse", "dominate-beast", "dominate-monster", "dominate-person", "hex", "hunters-mark", "magic-circle", "mass-suggestion"]);
+    assert_eq!(boons, ["conjure-minor-elementals", "magic-weapon"]);
+}
+
+/// Whom a spell can't take is in its parts as its text says it: "a creature you can see", "other than you", and whether those who
+/// come into what stays of it do so in any way ("enters") or on their own feet ("moves into").
+#[test]
+fn a_spell_leaves_out_whom_its_text_does() {
+    use rustpg_engine::skills::{Enters, SpellPart};
+    let b = starter();
+    let has = |p: SpellPart| -> Vec<&str> { b.db.spells.iter().filter(|d| d.parts.contains(&p)).map(|d| d.id.as_str()).collect() };
+    let whom = ["creature", "creatures", "Humanoid", "Beast", "target", "object", "of your choice", "within 60 feet of you", "metal armor,"];
+    let sees = |t: &str| whom.iter().any(|w| ["you can see", "that you can see"].iter().any(|s| t.match_indices(&format!("{w} {s}")).any(|m| !t[m.0..].starts_with(&format!("{w} {s} or hear")))));
+    // (Knock's object is a door or a chest.)
+    let said: Vec<&str> = b.db.spells.iter().filter(|d| sees(&d.description) && d.id != "knock").map(|d| d.id.as_str()).collect();
+    assert_eq!(has(SpellPart::InSight), said);
+    assert_eq!(said.len(), 52);
+    let others: Vec<&str> = b.db.spells.iter().filter(|d| d.description.contains("creature (other than you)") || d.description.contains("another creature that is willing")).map(|d| d.id.as_str()).collect();
+    assert_eq!(has(SpellPart::NotCaster), others);
+    assert_eq!(others.len(), 2);
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        for p in &d.parts {
+            let SpellPart::Lasting { effect } = p else { continue };
+            let t = &d.description;
+            let want = if ["moves into or within the area", "moves to a space within", "moves within 20 feet of it"].iter().any(|w| t.contains(w)) {
+                Enters::OwnMove
+            } else if t.contains("enters") || !effect.repeat {
+                Enters::AnyWay
+            } else {
+                Enters::Never
+            };
+            assert_eq!(effect.enters, want, "{}: {t}", d.id);
+            if want != Enters::AnyWay {
+                found.push(d.id.as_str());
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["earthquake", "guardian-of-faith", "prismatic-wall", "spike-growth", "stinking-cloud"]);
+}
+
+/// Spells whose text names an area that isn't what they strike or keep: what is played otherwise,
+/// auras that are cast on those they would hold, and a feast's table.
+const SPELL_AREAS_ELSEWHERE: &[&str] = &["pass-without-trace", "aura-of-life", "heroes-feast", "holy-aura"];
+
+/// The same of the library's spells: what the text's first area is, the spell's area or the one it keeps (`Lasting`) is.
+#[test]
+fn a_spell_covers_the_area_its_text_names() {
+    use rustpg_engine::skills::{Shape, SpellPart};
+    let b = starter();
+    let mut wrong = Vec::new();
+    for d in &b.db.spells {
+        let named = areas_named(&d.description);
+        let Some(&(shape, feet, wide, _)) = named.first() else { continue };
+        // (On the ground a sphere and a cylinder are the same circle.)
+        let round = |s: Shape| if s == Shape::Cylinder { Shape::Sphere } else { s };
+        let area = d.area.is_some_and(|a| round(a.shape) == round(shape) && a.feet == feet && a.width.max(5) == wide.max(5));
+        let keeps = d.parts.iter().any(|p| matches!(p, SpellPart::Lasting { effect } if effect.feet == feet));
+        let light = d.parts.iter().any(|p| matches!(p, SpellPart::Light { .. }));
+        if !area && !keeps && !light {
+            wrong.push(d.id.clone());
+        }
+    }
+    assert_eq!(wrong, SPELL_AREAS_ELSEWHERE);
+}
+
+/// Every spell whose text takes only creatures of a type ("Choose a Humanoid", "One Beast", "Each Humanoid in") has that limit
+/// for all of it, and no other has one the text doesn't name.
+#[test]
+fn a_spell_for_one_creature_type_takes_no_other() {
+    let b = starter();
+    let types = ["Aberration", "Beast", "Celestial", "Construct", "Dragon", "Elemental", "Fey", "Fiend", "Giant", "Humanoid", "Monstrosity", "Ooze", "Plant", "Undead"];
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        let said: Vec<&str> = types.iter().filter(|t| ["Choose a", "Choose an", "One", "Each", "Target a", "Target an", "one", "each"].iter().any(|w| d.description.contains(&format!("{w} {t} ")))).copied().collect();
+        let all = types.iter().filter(|t| d.allows_type(&t.to_lowercase())).count();
+        if said.is_empty() {
+            assert!(all == types.len() || ["antilife-shell", "magic-circle"].contains(&d.id.as_str()), "{}: limited to some types, its text isn't", d.id);
+            continue;
+        }
+        assert!(all == said.len() && said.iter().all(|t| d.allows_type(&t.to_lowercase())), "{}: its text takes only {said:?}", d.id);
+        found.push(d.id.as_str());
+    }
+    found.sort();
+    assert_eq!(found, ["animal-friendship", "calm-emotions", "charm-person", "dominate-beast", "dominate-person", "hold-person"]);
+}
+
+/// Every spell whose text takes several creatures ("up to three creatures", "each creature of your choice") takes so many.
+#[test]
+fn a_spell_takes_as_many_creatures_as_its_text_says() {
+    use rustpg_engine::skills::SpellPart;
+    let b = starter();
+    let numbers = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    // (Teleports take the party along; Create Undead raises corpses, Animate Dead commands what it raised.)
+    let elsewhere = ["teleport", "word-of-recall", "animate-dead", "create-undead"];
+    let (mut wrong, mut found) = (Vec::new(), Vec::new());
+    for d in b.db.spells.iter().filter(|d| !elsewhere.contains(&d.id.as_str())) {
+        let words: Vec<String> = d.description.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase()).collect();
+        let several = words.windows(4).find_map(|w| {
+            let n = numbers.iter().position(|x| *x == w[2])? as u32 + 1;
+            (w[0] == "up" && w[1] == "to" && n > 1 && (w[3].starts_with("creature") || ["willing", "falling"].contains(&w[3].as_str()))).then_some(n)
+        });
+        let text = d.description.to_lowercase();
+        let any = ["any number of", "each creature of your choice", "willing creatures of your choice", "each creature you choose", "creatures of your choice have"].iter().any(|x| text.contains(x));
+        let want = several.or(any.then_some(0));
+        let has = d.parts.iter().find_map(|p| if let SpellPart::Targets { count, .. } = p { Some(*count) } else { None });
+        if let Some(n) = want {
+            found.push(format!("{} {n}", d.id));
+            if has != Some(n) {
+                wrong.push(format!("{}: {n} in the text, {has:?}", d.id));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(found.len(), 18, "{found:?}");
+    let part = |id: &str| b.db.spell(id).unwrap().parts.clone();
+    assert!(part("mass-heal").iter().any(|p| matches!(p, SpellPart::Heal { divided: true, .. })));
+}
+
 /// The SRD 5.1 monsters the SRD 5.2.1 no longer has, and what took their place in the library's and the example's uses.
 const MONSTERS_REMOVED: &[(&str, &str)] = &[
     ("drow", "priest-acolyte"),
@@ -1343,6 +1940,485 @@ const MONSTERS_REMOVED: &[(&str, &str)] = &[
 /// own hit dice and challenge (a Tough made a little stronger). The example's characters are the library's (checked by
 /// `starter_library_has_every_example_asset`). No character of either has an id the SRD 5.2.1 renamed or removed, and
 /// nothing names one: definitions, the example's maps (placed characters, encounter zones, spawners) and scripts.
+/// A save action's condition without a time ("until it ends") has something that ends it, and those of the SRD's texts are
+/// what the text says: the breaths with a second stage, the coils and webs to escape from.
+#[test]
+fn a_monsters_condition_without_a_time_has_an_end() {
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, StatAction};
+    let b = starter();
+    let mut found: BTreeMap<String, StatAction> = BTreeMap::new();
+    for c in &b.db.characters {
+        for a in c.stats.iter().flat_map(|s| &s.actions) {
+            let ends = matches!(a.condition, None | Some(Prone | Petrified | Exhaustion)) || a.rounds > 0 || a.escape_dc > 0 || a.concentration || a.after.repeat || a.after.repeat_hurt || a.after.hurt_ends || a.after.lasts_while != LastsWhile::Always;
+            assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, a.condition);
+            found.insert(format!("{} {}", c.id, a.name), a.clone());
+        }
+    }
+    let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    for (name, dc, also) in [("behir Constrict", 16, vec![Restrained]), ("constrictor-snake Constrict", 12, vec![]), ("giant-constrictor-snake Constrict", 14, vec![]), ("giant-spider Web", 10, vec![])] {
+        assert_eq!((of(name).escape_dc, &of(name).after.also), (dc, &also), "{name}");
+    }
+    for (kind, then, breath) in [("brass", Unconscious, "Sleep Breath"), ("silver", Paralyzed, "Paralyzing Breath")] {
+        for name in [format!("adult-{kind}-dragon {breath}"), format!("ancient-{kind}-dragon {breath}")] {
+            let a = of(&name);
+            assert!(a.condition == Some(Incapacitated) && a.after.repeat && a.after.then == Some(then) && a.after.hurt_ends == (kind == "brass"), "{name}: {a:?}");
+        }
+    }
+    assert!(of("aboleth Dominate Mind").after.repeat_hurt && of("harpy Luring Song").concentration && of("gorgon Petrifying Breath").after.then == Some(Petrified));
+}
+
+/// A hit's condition without a time ("until it ends") has something that ends it too: a grapple or a hold to escape from, a
+/// save that is repeated or made after a long rest, its owner's end. What a hit or an action does "if the target is a Large or
+/// smaller creature", or to a creature the monster grapples, says so.
+#[test]
+fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
+    use rustpg_engine::srd::{conditions::LastsWhile, Condition::*, HitRider, TargetState};
+    let b = starter();
+    let size = size_before(" or smaller");
+    // ("… moved 20+ feet straight toward it immediately before the hit".)
+    let run = |t: &str| t.split_once("+ feet straight toward").and_then(|(before, _)| before.rsplit(' ').next()).map_or(0, |n| n.parse::<u32>().unwrap());
+    let mut charges = 0;
+    let mut found: BTreeMap<String, HitRider> = BTreeMap::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        let text = |name: &str| s.features.iter().find(|f| f.name.split(" (").next() == Some(name)).map(|f| f.text.clone()).unwrap_or_default();
+        for a in &s.attacks {
+            for r in &a.on_hit {
+                let ends = matches!(r.condition, None | Some(Prone | Petrified)) || r.rounds > 0 || r.escape_dc > 0 || r.after.repeat || r.after.repeat_hurt || r.after.hurt_ends || r.after.rest_dc > 0 || r.after.lasts_while != LastsWhile::Always;
+                assert!(ends, "{} {}: nothing ends {:?}", c.id, a.name, r.condition);
+                if r.condition.is_some_and(|x| text(&a.name).split_once("If the target is").is_some_and(|(_, t)| t.contains(&format!("{x:?} condition")))) {
+                    assert_eq!(r.max_size.map(|m| format!("{m:?}")), size(&text(&a.name)), "{} {}: {}", c.id, a.name, text(&a.name));
+                }
+                assert_eq!(r.moved_ft, run(&text(&a.name)), "{} {}: {}", c.id, a.name, text(&a.name));
+                assert!(r.then_attack.is_empty() || s.attacks.iter().any(|x| x.name == r.then_attack), "{} {}: {}", c.id, a.name, r.then_attack);
+                found.insert(format!("{} {}", c.id, a.name), r.clone());
+            }
+        }
+        // (What a charge adds: its damage and its knock-down, only after the run, only to the size.)
+        for a in &s.attacks {
+            let t = text(&a.name);
+            let ran: Vec<_> = a.extra.iter().filter(|x| x.moved_ft > 0).collect();
+            charges += (run(&t) > 0) as usize;
+            assert!(ran.iter().all(|x| x.moved_ft == run(&t) && x.max_size.map(|m| format!("{m:?}")) == size(&t)), "{} {}: {t}", c.id, a.name);
+            assert_eq!(!ran.is_empty(), run(&t) > 0 && (t.contains("takes an extra") || c.id == "goat"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(a.on_hit.iter().any(|r| r.moved_ft > 0), run(&t) > 0 && t.contains("Prone"), "{} {}: {t}", c.id, a.name);
+        }
+        for a in &s.actions {
+            let t = text(&a.name);
+            if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
+                assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.only_on.contains(&TargetState::GrappledByIt).then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
+            }
+            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), (t.contains("reature Grappled by the ") || t.contains("reature Grappled by it") || t.contains("each creature Grappled by it")) && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+        }
+    }
+    let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
+    assert_eq!((charges, of("allosaurus Claws").then_attack.as_str()), (17, "Bite"));
+    assert!(of("cloaker Attach").after.shares_damage && of("otyugh Bite").after.rest_max_hp == "1d10" && of("death-dog Bite").after.rest_max_hp == "1d10");
+    assert_eq!((of("cloaker Attach").escape_dc, of("darkmantle Crush").escape_dc, of("otyugh Bite").after.rest_dc, of("death-dog Bite").after.rest_dc), (14, 13, 15, 12));
+    assert!(of("darkmantle Crush").with_advantage && of("cloaker Attach").after.shaken);
+    for name in ["phase-spider Bite", "vampire-familiar Umbral Dagger"] {
+        assert!(of(name).when_dropped && of(name).rounds == 600 && of(name).after.also == [Paralyzed], "{name}");
+    }
+}
+
+/// Every text of a monster, a spell or a contagion that lowers a hit point maximum has the field that does it: an attack's or an
+/// action's *Off the target's maximum HP* by the damage the text names, a curse or a poison that goes on taking it; those that
+/// give it back or keep it do too. (The night hag's works through the Dream spell, which the library doesn't have.)
+#[test]
+fn what_lowers_a_hit_point_maximum_does() {
+    use rustpg_engine::skills::SpellPart;
+    use rustpg_engine::srd::conditions::Buff;
+    use rustpg_engine::srd::{DamageType, MaxHpLoss};
+    let b = starter();
+    let says = |t: &str| t.contains("Hit Point maximum") && ["decreases", "reduc"].iter().any(|w| t.contains(w));
+    let mut found = Vec::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for f in s.features.iter().filter(|f| says(&f.text)) {
+            let (who, name) = (format!("{} {}", c.id, f.name), f.name.split(" (").next().unwrap());
+            if who == "night-hag Nightmare Haunting (1/Day; Requires Soul Bag)" {
+                continue;
+            }
+            let attack = s.attacks.iter().find(|a| a.name == name);
+            let action = s.actions.iter().find(|a| a.name == name);
+            // (On a hit, a failed save, or whether it is made or not.)
+            let losses: Vec<&MaxHpLoss> = attack.iter().flat_map(|a| a.on_hit.iter().map(|r| &r.max_hp)).chain(action.iter().map(|a| &a.max_hp)).filter(|l| !l.is_none()).collect();
+            if f.text.contains("decreases by an amount equal to the") {
+                let kind = f.text.split("decreases by an amount equal to the ").nth(1).and_then(|t| t.split(' ').next()).and_then(DamageType::parse);
+                assert!(losses.len() == 1 && losses[0].by_damage && losses[0].damage_type == kind, "{who}: {losses:?}, {}", f.text);
+                assert_eq!(losses[0].on_save, f.text.contains("Failure or Success: The target's Hit Point maximum"), "{who}");
+                let dealt: Vec<_> = attack.map(|a| (a.damage_type, &a.extra)).or(action.map(|a| (a.damage_type, &a.extra))).into_iter().flat_map(|(t, x)| x.iter().map(|x| x.damage_type).chain([t])).collect();
+                assert!(kind.is_none() || dealt.contains(&kind), "{who} deals {dealt:?}");
+            } else {
+                let dice = f.text.split("maximum decreases by ").nth(1).and_then(|t| t.split_once('(')).and_then(|(_, t)| t.split(')').next()).unwrap_or_else(|| panic!("{who}: {}", f.text));
+                let after: Vec<_> = attack.iter().flat_map(|a| a.on_hit.iter().map(|r| &r.after)).collect();
+                let curse = after.iter().find_map(|a| if let Some(Buff::Curse { does, .. }) = &a.buff { Some(does) } else { None });
+                assert_eq!(f.text.contains("it is cursed"), curse.is_some(), "{who}");
+                match curse {
+                    Some(d) => assert!(d.max_hp_dice == dice && d.no_healing && d.keeps_max_hp != d.no_rest && d.no_rest == f.text.contains("no benefit from finishing a Long Rest"), "{who}: {d:?}"),
+                    None => assert!(after.iter().any(|a| a.rest_max_hp == dice), "{who}: {dice}"),
+                }
+            }
+            found.push(who);
+        }
+    }
+    found.sort();
+    let all = ["clay-golem Slam", "death-dog Bite", "mummy Rotting Fist", "mummy-lord Rotting Fist", "otyugh Bite", "specter Life Drain", "succubus Draining Kiss"];
+    let more = ["vampire Bite (Bat or Vampire Form Only)", "vampire-bat Bite (Bat or Vampire Form Only)", "vampire-spawn Bite", "wight Life Drain", "wraith Life Drain"];
+    assert_eq!(found, all.iter().chain(&more).copied().collect::<Vec<_>>());
+    let mut spells: Vec<&str> = b.db.spells.iter().filter(|d| says(&d.description)).map(|d| d.id.as_str()).collect();
+    spells.sort_unstable();
+    assert_eq!(spells, ["aura-of-life", "greater-restoration", "harm"]);
+    let has = |id: &str, f: fn(&SpellPart) -> bool| b.db.spell(id).unwrap().parts.iter().any(f);
+    assert!(has("harm", |p| matches!(p, SpellPart::LowerMaxHp { loss } if loss.by_damage && loss.least == 1 && !loss.on_save)));
+    assert!(has("greater-restoration", |p| matches!(p, SpellPart::Cure { max_hp: true, .. })) && has("aura-of-life", |p| matches!(p, SpellPart::Buff { buff: Buff::MaxHpKept, .. })));
+}
+
+/// What a save action's text asks of its target ("one creature … that is willing or that has the Grappled, Incapacitated, or
+/// Restrained condition", "one creature Charmed by the succubus") its field *Only on a target that is* asks too, and who "regains
+/// Hit Points equal to that amount" does. A succubus can charm whom she kisses.
+#[test]
+fn a_bite_and_a_kiss_ask_what_their_texts_do() {
+    use rustpg_engine::srd::{DamageType, TargetState};
+    let b = starter();
+    let mut found = Vec::new();
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for f in &s.features {
+            let name = f.name.split(" (").next().unwrap();
+            let t = &f.text;
+            // (What the action asks, before what it does; a vampire's Charm makes its target willing.)
+            let asks = t.split("Failure:").next().unwrap();
+            let mut want = Vec::new();
+            if asks.contains("that is willing or that has the ") {
+                want.push(TargetState::Willing);
+                let list = asks.split("that has the ").nth(1).unwrap();
+                want.extend([("Grappled", TargetState::Grappled), ("Incapacitated", TargetState::Incapacitated), ("Restrained", TargetState::Restrained)].iter().filter(|x| list.contains(x.0)).map(|x| x.1));
+                if s.features.iter().any(|x| x.text.contains("The Charmed target is a willing recipient of the vampire's Bite")) {
+                    want.push(TargetState::CharmedByIt);
+                }
+            }
+            if asks.contains("creature Charmed by the ") {
+                want.push(TargetState::CharmedByIt);
+            }
+            if asks.contains("that isn't currently affected by this") {
+                want.push(TargetState::Unaffected);
+            }
+            if asks.contains("each creature in a 60-foot Cone that can see the ") {
+                want.push(TargetState::SeesIt);
+            }
+            if asks.contains("one Frightened creature") {
+                want.push(TargetState::Frightened);
+            }
+            let action = s.actions.iter().find(|a| a.name == name);
+            let has: Vec<TargetState> = action.map(|a| a.only_on.iter().copied().filter(|x| *x != TargetState::GrappledByIt).collect()).unwrap_or_default();
+            let who = format!("{} {name}", c.id);
+            assert!(want.len() == has.len() && want.iter().all(|x| has.contains(x)), "{who}: {has:?}, {t}");
+            // (`the Necrotic damage taken, and the vampire regains Hit Points equal to that amount`.)
+            let back = t.contains("regains Hit Points equal to that amount").then(|| t.split("equal to the ").nth(1).and_then(|x| x.split(' ').next()).and_then(DamageType::parse).unwrap());
+            assert_eq!(action.map(|a| a.drains.clone()).unwrap_or_default(), back.into_iter().collect::<Vec<_>>(), "{who}: {t}");
+            if want.iter().any(|x| !matches!(x, TargetState::Unaffected | TargetState::SeesIt)) {
+                found.push(who);
+            }
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["sea-hag Death Glare", "succubus Draining Kiss", "vampire Bite", "vampire-bat Bite", "vampire-spawn Bite"]);
+    let she = b.db.character("succubus").unwrap().stats.as_ref().unwrap().spellcasting.as_ref().unwrap();
+    let charm = she.spells.iter().find(|x| x.spell == "dominate-person").expect("her Charm");
+    assert_eq!((charm.level, charm.innate, charm.per_day, she.dc), (8, true, 0, 15));
+}
+
+/// What a Multiattack's text names, its fields hold (SRD 5.2.1, *Multiattack*): as many attacks as the text says, every attack, save
+/// action and spell it names in a part and nothing else, a spell at the level it says; without parts the text says no more than
+/// how many attacks, of any of the block's. The built-in templates too.
+#[test]
+fn a_multiattacks_text_and_its_parts_agree() {
+    use rustpg_engine::srd::statblock::{multi_attacks_left, npc_templates};
+    use rustpg_engine::srd::StatBlock;
+    // (Named in the text, but nothing the game has: told in the manual's chapter on the rules.)
+    const NOT_BUILT: &[(&str, &[&str])] = &[];
+    let b = starter();
+    let number = |w: &str| ["one", "two", "three", "four", "five", "six"].iter().position(|x| *x == w).map(|k| k as u32 + 1);
+    // The attacks the text counts, of the way with the most ("… or it makes three Poison Ray attacks").
+    let counted = |t: &str| -> u32 {
+        // (A roper's two Tentacles, its Reel between, and two Bites.)
+        let first = t.split(" It can replace ").next().unwrap().replace(", uses Reel, and makes", " and");
+        first.split(", or it makes ").map(|way| {
+            let words: Vec<&str> = way.split(" uses ").next().unwrap().split([' ', ',', '.']).filter(|w| !w.is_empty()).collect();
+            words.iter().filter_map(|w| number(w)).sum()
+        }).max().unwrap_or(0)
+    };
+    let mut wrong: Vec<String> = Vec::new();
+    let mut unbuilt: Vec<(String, Vec<String>)> = Vec::new();
+    let mut with_actions = 0;
+    let mut check = |id: &str, s: &StatBlock| {
+        let Some(f) = s.features.iter().find(|f| f.name.starts_with("Multiattack")) else { return };
+        // (As many as half the slot's level: `SummonScale`; as many as heads, and a hydra has five.)
+        let t = f.text.replace("as many Bite attacks as it has heads", "five Bite attacks").replace(", or it makes three Slam attacks if it used Hasten this turn", "");
+        let scaled = t.contains("spell's level");
+        let mut say = |what: String| wrong.push(format!("{id}: {what} | {t}"));
+        let parts = &s.multiattack_of;
+        // (The names a text can mean, in capitals: "Bite", "Paralyzing Breath", a spell's own.)
+        let names = |n: &str| t.match_indices(n).any(|(i, _)| !t[..i].ends_with(|c: char| c.is_alphanumeric()) && !t[i + n.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '-'));
+        let spells: Vec<&str> = s.spellcasting.iter().flat_map(|c| &c.spells).map(|x| x.spell.as_str()).collect();
+        let spell_name = |id: &str| b.db.spell(id).map(|d| d.name.clone()).unwrap_or_default();
+        if !scaled && counted(&t) != s.multiattack.max(1) {
+            say(format!("{} attacks, the text {}", s.multiattack, counted(&t)));
+        }
+        if !parts.is_empty() && multi_attacks_left(parts) != s.multiattack.max(1) {
+            say(format!("{} attacks, its parts {}", s.multiattack, multi_attacks_left(parts)));
+        }
+        for p in parts {
+            for a in &p.attacks {
+                if !names(a) || !s.attacks.iter().any(|x| x.name == *a) {
+                    say(format!("the attack {a}"));
+                }
+            }
+            for a in &p.actions {
+                // (A sphinx's three Roars are its Roar.)
+                let said = names(a) || (a.ends_with(" Roar") && names("uses Roar"));
+                if !said || !s.actions.iter().any(|x| x.name == *a && !x.legendary_only && !x.bonus) {
+                    say(format!("the action {a}"));
+                }
+            }
+            for x in &p.spells {
+                // (*Spellcasting* without a name: any of them; a succubus's Charm is Dominate Person.)
+                let said = names(&spell_name(x)) || (names("Spellcasting") && !t.contains("Spellcasting to cast")) || (x == "dominate-person" && names("Charm"));
+                if !said || !spells.contains(&x.as_str()) {
+                    say(format!("the spell {x}"));
+                }
+            }
+        }
+        // Everything named is in a part (or, without parts, any attack counts).
+        let in_parts = |n: &str| parts.iter().any(|p| p.attacks.iter().chain(&p.actions).any(|x| x == n));
+        for a in &s.attacks {
+            if if parts.is_empty() { !scaled && !names(&a.name) } else { names(&a.name) != in_parts(&a.name) } {
+                say(format!("{} named {}, in a part {}", a.name, names(&a.name), in_parts(&a.name)));
+            }
+        }
+        for a in s.actions.iter().filter(|a| !a.legendary_only && !a.bonus) {
+            if names(&a.name) != in_parts(&a.name) && !(a.name.ends_with(" Roar") && names("uses Roar")) {
+                say(format!("{} named {}, in a part {}", a.name, names(&a.name), in_parts(&a.name)));
+            }
+            // (With an action of its own to keep apart from its attacks: parts.)
+            if parts.is_empty() {
+                say(format!("no parts, but the action {}", a.name));
+            }
+        }
+        if t.contains("Spellcasting") && !parts.iter().any(|p| !p.spells.is_empty()) {
+            say("no spell".into());
+        }
+        for x in s.spellcasting.iter().flat_map(|c| &c.spells) {
+            if let Some(l) = t.split_once(&format!("{} (level ", spell_name(&x.spell))).and_then(|(_, r)| r.chars().next()?.to_digit(10)) {
+                if l != x.level {
+                    say(format!("{} at level {}", x.spell, x.level));
+                }
+            }
+        }
+        // What the text names and the block hasn't: the capitalised words before "attack" and after "use of" / "uses".
+        let own: Vec<String> = s.attacks.iter().map(|a| a.name.clone()).chain(s.actions.iter().map(|a| a.name.clone())).chain(spells.iter().map(|x| spell_name(x))).collect();
+        let mut rest = t.clone();
+        let mut known: Vec<&String> = own.iter().collect();
+        known.sort_by_key(|n| std::cmp::Reverse(n.len()));
+        for n in known {
+            rest = rest.replace(n.as_str(), "");
+        }
+        let words: Vec<String> = rest.split(|c: char| !c.is_alphanumeric() && c != ' ' && c != '-').flat_map(|piece| {
+            let mut out: Vec<String> = Vec::new();
+            for w in piece.split(' ') {
+                match (w.starts_with(|c: char| c.is_uppercase()), out.last_mut()) {
+                    (true, Some(l)) if !l.is_empty() => l.push_str(&format!(" {w}")),
+                    (true, _) => out.push(w.to_string()),
+                    (false, _) => out.push(String::new()),
+                }
+            }
+            out.into_iter().filter(|x| !x.is_empty())
+        }).filter(|w| !["The", "It", "A", "B", "Spellcasting", "Roar", "Charm"].contains(&w.as_str())).collect();
+        if !words.is_empty() {
+            unbuilt.push((id.to_string(), words));
+        }
+        with_actions += parts.iter().any(|p| !p.actions.is_empty() || !p.spells.is_empty()) as u32;
+    };
+    for c in b.db.characters.iter().filter(|c| !["werebear", "werebear-bear", "wereboar", "wereboar-boar", "wererat", "wererat-rat", "weretiger", "weretiger-tiger", "werewolf", "werewolf-wolf"].contains(&c.id.as_str())) {
+        if let Some(s) = &c.stats {
+            check(&c.id, s);
+        }
+    }
+    for t in npc_templates() {
+        check(&format!("template {}", t.template), t);
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    unbuilt.sort();
+    assert_eq!(unbuilt, NOT_BUILT.iter().map(|(id, w)| (id.to_string(), w.iter().map(|x| x.to_string()).collect())).collect::<Vec<_>>());
+    assert_eq!(with_actions, 60, "monsters and templates whose Multiattack names an action or a spell");
+    // (A lycanthrope's text names both its forms' attacks: each form's parts name its own.)
+    let parts = |id: &str| b.db.character(id).unwrap().stats.as_ref().unwrap().multiattack_of.clone();
+    for (id, once) in [("werebear-bear", "Bite"), ("wereboar-boar", "Gore"), ("wererat-rat", "Bite"), ("weretiger-tiger", "Bite"), ("werewolf-wolf", "Bite")] {
+        assert_eq!(parts(id).iter().filter(|p| p.attacks.iter().any(|a| a == once)).map(|p| p.times).sum::<u32>(), 1, "{id}");
+    }
+}
+
+/// A *Spellcasting* text and its data agree: every spell it names with a level (`Fireball (level 4 version)`) is in the block at
+/// that level, as is every one the block has by the same text without one at its own level. The built-in templates too.
+#[test]
+fn spellcasting_texts_and_levels_agree() {
+    use rustpg_engine::srd::statblock::npc_templates;
+    let b = starter();
+    let (mut wrong, mut found) = (Vec::new(), 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        let Some(cast) = &s.spellcasting else { continue };
+        for f in s.features.iter().filter(|f| f.name.starts_with("Spellcasting")) {
+            for x in &cast.spells {
+                let Some(d) = b.db.spell(&x.spell) else { continue };
+                // (A name is whole: Fear is not in Fearful, a list's name ends with a comma, a bracket or a next word in capitals.)
+                let Some((_, rest)) = f.text.split_once(&format!(" {}", d.name)) else { continue };
+                let told = rest.strip_prefix(" (level ").and_then(|r| r.chars().next()?.to_digit(10));
+                found += told.is_some() as u32;
+                if x.level != told.unwrap_or(d.level) {
+                    wrong.push(format!("{id}: {} at level {}, the text {told:?}", x.spell, x.level));
+                }
+            }
+            // Every one with a level is there, when the game has the spell at all.
+            for (i, _) in f.text.match_indices(" (level ") {
+                let before = &f.text[..i];
+                let d = b.db.spells.iter().filter(|d| before.ends_with(&d.name)).max_by_key(|d| d.name.len());
+                if let Some(d) = d.filter(|d| !cast.spells.iter().any(|x| x.spell == d.id)) {
+                    wrong.push(format!("{id}: no {}", d.id));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(found, 38, "spells with a level of their own");
+}
+
+/// "The dragon can't take this action again until the start of its next turn" is a legendary action's *once*; "from one of two
+/// pincers" how many an attack's grapple can hold.
+#[test]
+fn legendary_actions_and_holds_agree_with_their_texts() {
+    let b = starter();
+    let (mut once, mut holds) = (0, Vec::new());
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for l in &s.legendary {
+            let Some(f) = s.features.iter().find(|f| matches!(f.kind, rustpg_engine::srd::statblock::FeatureKind::Legendary) && f.name == l.name) else { continue };
+            assert_eq!(f.text.contains("can't take this action again until the start of its next turn"), l.once, "{} {}", c.id, l.name);
+            once += l.once as u32;
+        }
+        for a in &s.attacks {
+            let Some(f) = s.features.iter().find(|f| f.name.split(" (").next() == Some(a.name.as_str())) else { continue };
+            let n = f.text.split_once("from one of ").and_then(|(_, r)| [("two ", 2), ("four ", 4), ("six ", 6), ("ten ", 10)].iter().find(|x| r.starts_with(x.0)).map(|x| x.1)).unwrap_or(0);
+            assert!(a.on_hit.iter().all(|r| r.holds == n || r.condition.is_none()) && (n == 0 || a.on_hit.iter().any(|r| r.holds == n)), "{} {}: {n}", c.id, a.name);
+            if n > 0 {
+                holds.push(format!("{} {n}", c.id));
+            }
+        }
+    }
+    holds.sort();
+    assert_eq!(once, 40, "legendary actions taken once a round");
+    assert_eq!(holds, ["aboleth 4", "chain-devil 2", "chuul 2", "giant-crab 2", "giant-scorpion 2", "glabrezu 2", "kraken 10", "otyugh 2", "roper 6", "vampire 2", "vampire-spawn 2"]);
+}
+
+/// "The dragon uses Spellcasting to cast Mind Spike (level 4 version)": a legendary action of that name casts that spell at that level;
+/// "Divine Aid (2/Day). The deva casts Cure Wounds, Lesser Restoration, or Remove Curse": those are the spells marked so, with these uses.
+#[test]
+fn legendary_spells_and_divine_aid_are_what_their_texts_cast() {
+    use rustpg_engine::srd::statblock::{npc_templates, FeatureKind};
+    let b = starter();
+    let (mut legendary, mut aids) = (0, 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        for f in &s.features {
+            // (A vampire in mist form takes no action.)
+            if f.kind == FeatureKind::Legendary && f.text.contains(" cast") && id != "vampire-mist" {
+                let a = s.actions.iter().find(|a| a.name == f.name).unwrap_or_else(|| panic!("{id}: no {}", f.name));
+                let d = b.db.spell(&a.spell).unwrap_or_else(|| panic!("{id} {}: no spell", f.name));
+                let told = f.text.split_once(&d.name).unwrap_or_else(|| panic!("{id} {}: {}", f.name, f.text)).1;
+                let level = told.strip_prefix(" (level ").and_then(|r| r.chars().next()?.to_digit(10)).unwrap_or(d.level);
+                assert_eq!((a.spell_level.max(d.level), a.legendary_only, a.on_itself), (level, true, told.starts_with(" on itself")), "{id} {}", f.name);
+                assert!(s.legendary_points > 0 && s.legendary.iter().any(|l| l.action == f.name), "{id} {}", f.name);
+                let dc = f.text.split_once("spell save DC ").and_then(|(_, r)| r.split(')').next()?.parse().ok()).or(s.spellcasting.as_ref().map(|c| c.dc));
+                assert_eq!(Some(a.dc), dc, "{id} {}", f.name);
+                legendary += 1;
+            }
+            if let Some(n) = f.name.strip_prefix("Divine Aid (").and_then(|r| r.chars().next()?.to_digit(10)) {
+                let have: Vec<_> = s.spellcasting.iter().flat_map(|c| &c.spells).filter(|x| x.aid).collect();
+                let names = f.text.split_once(" casts ").unwrap().1.split(", using").next().unwrap().split(", requiring").next().unwrap();
+                let mut told: Vec<&str> = names.split(", ").map(|x| x.trim_start_matches("or ").split(" (").next().unwrap()).collect();
+                let mut is: Vec<&str> = have.iter().map(|x| b.db.spell(&x.spell).unwrap().name.as_str()).collect();
+                told.sort_unstable();
+                is.sort_unstable();
+                assert_eq!((is, have.iter().all(|x| x.per_day == n && x.innate)), (told, true), "{id}");
+                aids += 1;
+            }
+        }
+    }
+    assert_eq!((legendary, aids), (28, 9), "legendary spells, Divine Aids");
+}
+
+/// *Using a Higher-Level Spell Slot*: "you can target one additional creature for each spell slot level above …" is a spell's
+/// *Targets*, one more a slot level.
+#[test]
+fn spells_that_take_more_creatures_say_so() {
+    use rustpg_engine::skills::SpellPart;
+    let b = starter();
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        let text = d.description.split("Higher-Level Spell Slot").nth(1).unwrap_or("");
+        let says = text.contains("one additional creature") || text.contains("one additional Humanoid") || text.contains("one additional Beast");
+        let more = d.parts.iter().any(|p| matches!(p, SpellPart::Targets { per_slot, .. } if *per_slot > 0));
+        assert!(!says || more, "{}: {text}", d.id);
+        if says {
+            found.push(d.id.as_str());
+        }
+    }
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            "animal-friendship", "bane", "banishment", "bless", "blindness-deafness", "charm-monster", "charm-person", "command", "enhance-ability", "fly",
+            "freedom-of-movement", "heroism", "hideous-laughter", "hold-monster", "hold-person", "invisibility", "jump", "longstrider", "spider-climb",
+        ]
+    );
+}
+
+/// A vampire's Charm, in vampire and in bat form, and the spells that charm and dominate, as their texts say.
+#[test]
+fn charms_end_and_ask_as_their_texts_say() {
+    use rustpg_engine::skills::SpellPart;
+    let b = starter();
+    for id in ["vampire", "vampire-bat"] {
+        let s = b.db.character(id).unwrap().stats.as_ref().unwrap();
+        let (charm, bite) = (s.actions.iter().find(|a| a.name == "Charm").unwrap(), s.actions.iter().find(|a| a.name == "Bite").unwrap());
+        assert_eq!((charm.spell.as_str(), charm.dc, charm.recharge, charm.bonus, charm.rounds, charm.range_ft), ("charm-person", 17, 5, true, 14_400, 30), "{id}");
+        assert!(bite.spares_charm, "{id}");
+    }
+    let mist = b.db.character("vampire-mist").unwrap().stats.as_ref().unwrap();
+    assert!(mist.actions.is_empty() && mist.attacks.is_empty(), "mist can't take any actions");
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        let has = |f: fn(&SpellPart) -> bool| d.parts.iter().any(f);
+        let t = &d.description;
+        if t.contains("Advantage if you or your allies are fighting it") || t.contains("Advantage on the save if you or your allies are fighting it") {
+            assert!(has(|p| matches!(p, SpellPart::Save { fought: true, .. })), "{}: advantage", d.id);
+            assert_eq!(has(|p| matches!(p, SpellPart::Ends { hurt: true, by_caster: true, .. })), t.contains("until you or your allies damage it"), "{}: ends", d.id);
+            assert_eq!(has(|p| matches!(p, SpellPart::Repeat { hurt: true, no_turns: true, .. })), t.contains("Whenever the target takes damage, it repeats the save"), "{}: saves again", d.id);
+            let kind = if t.contains("One Humanoid") { Some("humanoid") } else if t.contains("One Beast") { Some("beast") } else { None };
+            assert!(d.allows_type("humanoid") == (kind != Some("beast")) && d.allows_type("beast") == (kind != Some("humanoid")), "{}: whom", d.id);
+            found.push(d.id.as_str());
+        }
+    }
+    found.sort_unstable();
+    assert_eq!(found, ["charm-monster", "charm-person", "dominate-beast", "dominate-monster", "dominate-person"]);
+}
+
+/// The size before `mark` in a text ("a Large or smaller creature": `Large`).
+fn size_before(mark: &'static str) -> impl Fn(&str) -> Option<String> {
+    move |t| t.split_once(mark).and_then(|(before, _)| before.rsplit(' ').next()).map(str::to_string)
+}
+
 #[test]
 fn monsters_follow_the_srd() {
     const FORMS: &[&str] = &["vampire-bat", "vampire-mist", "werebear-bear", "wereboar-boar", "wererat-rat", "weretiger-tiger", "werewolf-wolf"];

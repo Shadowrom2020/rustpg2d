@@ -130,6 +130,9 @@ fn icon_size(font: f32) -> f32 {
 pub struct Ui {
     dialog: Option<Dialog>,
     toasts: Vec<(String, f32)>,
+    /// The toasts put aside while a window covers the screen's middle ([`Self::hold_toasts`]).
+    held: Vec<(String, f32)>,
+    holding: bool,
     /// Choice option areas, recorded while drawing the previous frame.
     choice_rects: Vec<Rect>,
     /// Where the open dialog's portrait goes (set while drawing).
@@ -150,6 +153,24 @@ thread_local! {
     static CONTRAST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// Options › Accessibility › Text size (set every frame): the details footer.
     static TEXT_SCALE: std::cell::Cell<f32> = const { std::cell::Cell::new(1.0) };
+}
+
+/// How the player of a game reads (Options › Accessibility).
+pub(super) struct Reading {
+    contrast: bool,
+    text_scale: f32,
+}
+
+impl Default for Reading {
+    fn default() -> Reading {
+        Reading { contrast: false, text_scale: 1.0 }
+    }
+}
+
+/// Puts `r` in place on this thread and what was there into `r` (`look.rs`).
+pub(super) fn exchange(r: &mut Reading) {
+    r.contrast = CONTRAST.replace(r.contrast);
+    r.text_scale = TEXT_SCALE.replace(r.text_scale);
 }
 
 /// Switches the high-contrast look of panels, toasts and captions.
@@ -198,9 +219,29 @@ impl Ui {
         self.toasts.push((msg, 2.5));
     }
 
+    /// While a full window is open (`open`: the character window, the journal, the pause menu…) the toasts that
+    /// were there before it wait, so they don't hide its text; they show again when it closes. What the window
+    /// itself says meanwhile ("Inventory full") still shows.
+    pub(super) fn hold_toasts(&mut self, open: bool) {
+        if open != self.holding {
+            self.holding = open;
+            if open {
+                self.held.append(&mut self.toasts);
+            } else {
+                self.held.append(&mut self.toasts);
+                std::mem::swap(&mut self.held, &mut self.toasts);
+            }
+        }
+    }
+
     /// How many toasts show now.
     pub(super) fn toast_count(&self) -> usize {
         self.toasts.len()
+    }
+
+    /// The toasts made since there were `n`.
+    pub(super) fn toasts_after(&self, n: usize) -> Vec<String> {
+        self.toasts.iter().skip(n).map(|(t, _)| t.clone()).collect()
     }
 
     /// Takes back the toasts made since there were `n` (what the game said while it stays quiet).
@@ -318,7 +359,7 @@ impl Ui {
                     if let Some((opts, var, sel)) = &d.choice {
                         world.set_var(var, *sel as i64);
                         // The answer goes into the dialog log under the player's name.
-                        let me = if world.player_name.trim().is_empty() { "You".to_string() } else { world.player_name.clone() };
+                        let me = if world.person.name.trim().is_empty() { "You".to_string() } else { world.person.name.clone() };
                         if let Some(o) = opts.get(*sel) {
                             world.log_dialog(&me, o, true);
                         }
@@ -338,14 +379,14 @@ impl Ui {
     }
 
     /// `toasts=`: each toast shown and where its box's top is (`text@y`), placed as [`Self::draw_toasts`]
-    /// places them from `top`; one waiting for its turn as `text@queued`.
+    /// places them from `top`; one waiting for its turn as `text@queued`, one waiting for a window to close as `text@held`.
     pub fn toasts_status(&self, top: f32) -> Vec<String> {
         let _font = super::text::role(Role::Hud);
         let places = self.toast_boxes(top);
         self.toasts.iter().enumerate().map(|(i, (msg, _))| match places.get(i) {
             Some(r) => format!("{msg}@{:.0}", r.y),
             None => format!("{msg}@queued"),
-        }).collect()
+        }).chain(self.held.iter().map(|(msg, _)| format!("{msg}@held"))).collect()
     }
 
     /// The boxes of the toasts shown (at most [`TOASTS_SHOWN`]), one under the other from `top`: each as tall as its
@@ -887,7 +928,7 @@ pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, st
             let hint_lines = super::hints::hint_lines_in(hint, 16.0, width);
             let first = d.y + 44.0 * s;
             let last = super::skin::hint_baseline(d.y + d.h) - (hint_lines as f32 - 1.0) * 18.0 - 16.0;
-            let text = super::hints::expand_keys(&def.description);
+            let text = crate::keys::expand_keys(&def.description);
             // (Where the panel has room for a single line at the usual size, as at 1280 x 720, a
             // size smaller, down to 80 %, when that gives a second line: a short text then fits,
             // a long one scrolls two lines at a time.)
@@ -899,14 +940,16 @@ pub(super) fn draw_item_detail(db: &crate::defs::Database, d: Rect, pad: f32, st
             }
             let (_, bar) = scrolls.text("item", &def.id, d, d.x + pad, first, last, width, &text, size, size, desc);
             if bar {
-                // Its keys at the top right, when there is room beside the name and the numbers.
+                // Its keys at the top right, when there is room beside the name and the numbers: they end where the
+                // description's lines do, clear of the bar (which begins at their foot).
                 let size = (14.0 * s).round();
-                let free = d.right() - pad - used - 16.0;
+                let right = d.right() - pad - SCROLL_BAR_ROOM;
+                let free = right - used - 16.0;
                 let hs = super::hints::measure_hint(DESC_SCROLL_HINT, size);
                 let size = if hs <= free { size } else { (size * free / hs).floor() };
                 if size >= 11.0 {
                     let w = super::hints::measure_hint(DESC_SCROLL_HINT, size);
-                    super::hints::draw_hint_in(DESC_SCROLL_HINT, d.right() - pad - w, d.y + 23.0 * s, size, w + 1.0, super::skin::disabled());
+                    super::hints::draw_hint_in(DESC_SCROLL_HINT, right - w, d.y + 23.0 * s, size, w + 1.0, super::skin::disabled());
                 }
             }
         }

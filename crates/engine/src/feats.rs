@@ -10,7 +10,7 @@
 //! character qualifies for; the pick is kept with the feature's choices (`HeroClass::picks`,
 //! `feat:<id>` followed by what was chosen with it: `ability:str`, skill or tool ids). A feat may
 //! also be given outright (`give_feat`, later a background's origin feat): the hero's
-//! `WorldState::feats`. The runtime adds a taken feat's effects to the character's traits
+//! `WorldState.person.feats`. The runtime adds a taken feat's effects to the character's traits
 //! (`runtime/classes.rs`).
 
 use std::collections::BTreeMap;
@@ -205,6 +205,10 @@ pub struct FeatDef {
     /// What it does, as the player reads it when choosing.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Only told: the game doesn't play it out. The player's windows say so before its description (the level-up window,
+    /// the creator, the character sheet).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
     /// What a character needs to take it.
     #[serde(skip_serializing_if = "Prerequisite::is_empty")]
     pub prerequisite: Prerequisite,
@@ -419,7 +423,7 @@ pub fn spell_effects(db: &crate::defs::Database, d: &FeatDef, taken: &TakenFeat)
             prepared.push(s.id.clone());
             act.clone()
         };
-        out.push(FeatureEffect::Act { id: act, name: s.name.clone(), cost, resource, effect: ActEffect::Spell { spell: s.id.clone(), level: s.level, ability }, anim: String::new(), spend: 0 });
+        out.push(FeatureEffect::Act { id: act, name: s.name.clone(), cost, resource, effect: ActEffect::Spell { spell: s.id.clone(), level: s.level, ability }, anim: String::new(), spend: 0, instead: String::new() });
     }
     if !prepared.is_empty() {
         out.push(FeatureEffect::AlwaysPrepared { spells: prepared });

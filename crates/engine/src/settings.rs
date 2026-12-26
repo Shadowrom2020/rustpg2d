@@ -209,10 +209,10 @@ impl Settings {
     /// Folder of a game's settings (by the game's name).
     pub fn dir(game_name: &str) -> Option<PathBuf> {
         if let Some(d) = std::env::var_os("RUSTPG_SETTINGS_DIR") {
-            return Some(PathBuf::from(d).join(crate::release::slug(game_name)));
+            return Some(PathBuf::from(d).join(crate::paths::slug(game_name)));
         }
         let base = crate::paths::config_base()?;
-        let slug = crate::release::slug(game_name);
+        let slug = crate::paths::slug(game_name);
         Some(crate::paths::own_folder(&base).join(slug))
     }
 
@@ -221,7 +221,7 @@ impl Settings {
         let Some(path) = Self::dir(game_name).map(|d| d.join("settings.ron")) else { return Settings::default() };
         match crate::sys::read_to_string(&path) {
             Ok(s) => ron::from_str(&s).unwrap_or_else(|e| {
-                eprintln!("[settings] {}: {e}; using defaults", path.display());
+                crate::say!(Settings, "{}: {e}; using defaults", path.display());
                 Settings::default()
             }),
             Err(_) => Settings::default(),

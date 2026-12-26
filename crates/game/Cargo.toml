@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+rustpg-checkout.workspace = true
 rustpg-engine.workspace = true
 gfx.workspace = true
 anyhow.workspace = true

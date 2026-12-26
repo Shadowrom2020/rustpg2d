@@ -121,6 +121,14 @@ pub fn poll_once<F: Future<Output = ()> + ?Sized>(f: Pin<&mut F>) -> bool {
     f.poll(&mut TaskContext::from_waker(&waker)).is_ready()
 }
 
+/// `RUSTPG_OFFSCREEN=WxH`: the size in pixels a run without a window is drawn at (the game's and the
+/// editor's scripted runs). None: not set, or no size.
+pub fn off_screen_size() -> Option<(u32, u32)> {
+    let v = std::env::var("RUSTPG_OFFSCREEN").ok()?;
+    let (w, h) = v.split_once('x')?;
+    Some((w.trim().parse::<u32>().ok()?.max(1), h.trim().parse::<u32>().ok()?.max(1)))
+}
+
 /// Runs a program's future without a window: frames are drawn off screen, as fast as they come,
 /// until it finishes (tools that render pictures, tests).
 pub fn run_headless(width: u32, height: u32, main: impl Future<Output = ()>) -> Result<(), crate::Error> {
@@ -238,11 +246,12 @@ mod app {
         let (device, queue) = adapter.request_device(&gpu::device_descriptor(&adapter)).await.map_err(|e| Error::Gpu(e.to_string()))?;
         let size = window.inner_size();
         let caps = surface.get_capabilities(&adapter);
+        gpu::note_adapter(&adapter.get_info());
         // `RUSTPG_GFX_INFO=1`: what the game draws with (bug reports).
         if std::env::var_os("RUSTPG_GFX_INFO").is_some() {
             let i = adapter.get_info();
-            eprintln!("[gfx] {} ({:?}, {:?}, driver {} {}); present modes {:?}; formats {:?}", i.name, i.backend, i.device_type, i.driver, i.driver_info, caps.present_modes, caps.formats);
-            eprintln!("[gfx] {}", gpu::limits_said(&device));
+            crate::logging::warn!("[gfx] {} ({:?}, {:?}, driver {} {}); present modes {:?}; formats {:?}", i.name, i.backend, i.device_type, i.driver, i.driver_info, caps.present_modes, caps.formats);
+            crate::logging::warn!("[gfx] {}", gpu::limits_said(&device));
         }
         let format = caps.formats.iter().copied().find(|f| !f.is_srgb()).or(caps.formats.first().copied()).ok_or_else(|| Error::Gpu("the window can't be drawn to".into()))?;
         let view_format = format.remove_srgb_suffix();
@@ -438,23 +447,7 @@ mod app {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("gfx present"),
             source: wgpu::ShaderSource::Wgsl(
-                r#"
-@group(0) @binding(0) var Texture: texture_2d<f32>;
-@group(0) @binding(1) var TextureSampler: sampler;
-struct Out { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32> };
-@vertex
-fn vs_main(@builtin(vertex_index) i: u32) -> Out {
-    var out: Out;
-    let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
-    out.position = vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
-    out.uv = vec2<f32>(p.x, 1.0 - p.y);
-    return out;
-}
-@fragment
-fn fs_main(in: Out) -> @location(0) vec4<f32> {
-    return vec4<f32>(textureSample(Texture, TextureSampler, in.uv).rgb, 1.0);
-}
-"#
+                include_str!("shaders/present.wgsl")
                 .into(),
             ),
         });

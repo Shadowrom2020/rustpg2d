@@ -163,7 +163,14 @@ impl Game {
     /// Confirm on the cursor: the aimed act on whoever stands there; without an aim, walk there
     /// (a foe: attack it, walking into reach first).
     pub(super) fn confirm_cursor(&mut self) {
-        let Some(c) = &self.fight else { return };
+        if let Err(why) = self.confirm_at_cursor() {
+            self.ui.toast(crate::lang::tr_ui(why).into_owned());
+        }
+    }
+
+    /// [`Self::confirm_cursor`], or why nothing came of it.
+    pub(super) fn confirm_at_cursor(&mut self) -> Result<(), &'static str> {
+        let Some(c) = &self.fight else { return Err("No fight") };
         let (cursor, aim, me) = (c.cursor, c.aim.clone(), c.current().clone());
         // A class action: on whoever the cursor is on, itself included (or itself for those that
         // need no target).
@@ -171,48 +178,39 @@ impl Game {
             let on = self.who_at(cursor).or_else(|| self.class_act_default_target(id)).unwrap_or(me.who);
             // (One that aims at a tile: the tile under the cursor.)
             let tile = self.class_acts(me.who).into_iter().find(|a| a.id == *id).is_some_and(|a| matches!(self.act_target(&a), crate::classes::ActTarget::Tile { .. })).then_some(cursor);
-            match self.use_class_act_at(id, on, tile) {
-                Ok(()) => self.aim_move(),
-                Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-            }
-            return;
+            self.use_class_act_at(id, on, tile)?;
+            self.aim_move();
+            return Ok(());
         }
         // A spell: at the creature or tile under the cursor.
         if let Aim::Cast(id, slot) = &aim {
-            match self.confirm_spell(id, *slot) {
-                Ok(()) => self.aim_move(),
-                Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-            }
-            return;
+            self.confirm_spell(id, *slot)?;
+            self.aim_move();
+            return Ok(());
         }
         let target = self.who_at(cursor).filter(|w| *w != me.who);
+        // A wall that attacks can break (Wall of Ice).
+        if target.is_none() && matches!(aim, Aim::Move | Aim::Attack) && self.breakable_at(cursor).is_some() {
+            self.strike_wall(cursor)?;
+            self.aim_move();
+            return Ok(());
+        }
         if aim != Aim::Move {
-            match target {
-                Some(t) => match self.act_on(&aim, t) {
-                    Ok(()) => self.aim_move(),
-                    Err(why) => self.ui.toast(crate::lang::tr_ui(why).into_owned()),
-                },
-                None => self.ui.toast(crate::lang::tr_ui("No one there").into_owned()),
-            }
-            return;
+            self.act_on(&aim, target.ok_or("No one there")?)?;
+            self.aim_move();
+            return Ok(());
         }
         let foe = target.filter(|t| self.fight.as_ref().and_then(|c| c.fighter(*t)).is_some_and(|f| f.side != me.side));
         if let Some(t) = foe {
-            if self.act_ready(TurnAct::Attack).is_err() {
-                self.ui.toast(crate::lang::tr_ui("Action used").into_owned());
-                return;
-            }
+            self.act_ready(TurnAct::Attack)?;
             // (A click strikes: walking up rather than throwing the weapon; Attack › Throw throws.)
             let reaches = self.attack_specs(me.who).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me.who, t, s).is_ok());
             if reaches {
-                if let Err(why) = self.act_on(&Aim::Attack, t) {
-                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                }
-                return;
+                return self.act_on(&Aim::Attack, t);
             }
             // Walk where it can be attacked first (a bow: the nearest tile that sees it, not next
             // to it), then attack.
-            let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
+            let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return Err("No fight") };
             let here = self.who_tile(me.who);
             let goal = self.attack_spot(me.who, t, &reach);
             match goal {
@@ -223,37 +221,36 @@ impl Game {
                     }
                     self.walk(path);
                 }
-                None => self.ui.toast(crate::lang::tr_ui("Out of reach").into_owned()),
+                None => return Err("Out of reach"),
             }
-            return;
+            return Ok(());
         }
         // An ally at 0 HP next to it: a healing potion given (a Bonus Action).
         if let Some(t) = target {
             let down = self.fight.as_ref().and_then(|c| c.fighter(t)).is_some_and(|f| f.down && !f.out);
             if down && self.who_dist(me.who, t) <= 1 {
-                if let Err(why) = self.give_potion(me.who, t) {
-                    self.ui.toast(crate::lang::tr_ui(why).into_owned());
-                }
+                return self.give_potion(me.who, t);
             }
-            return;
+            return Ok(());
         }
         // Items there: picked up (from next to them, else walking up first).
         if !self.piles_at(cursor).is_empty() {
             self.pick_up_or_walk(cursor);
-            return;
+            return Ok(());
         }
-        let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return };
+        let Some(reach) = self.fight.as_ref().map(|c| c.reach.clone()) else { return Err("No fight") };
         // (At the bottom of a chasm a move is the climb out, offered again.)
         if self.in_chasm(me.who) {
             self.offer_climb();
-            return;
+            return Ok(());
         }
         if reach.contains_key(&cursor) {
             let here = self.who_tile(me.who);
             let path = Self::path_to(&reach, here, cursor);
             self.walk(path);
+            Ok(())
         } else {
-            self.ui.toast(crate::lang::tr_ui("Too far").into_owned());
+            Err("Too far")
         }
     }
 
@@ -310,13 +307,23 @@ impl Game {
         out
     }
 
+    /// Where a button of the fight's action bar is on the screen (its middle; for tests), by its id as
+    /// `turn action ID` has it (`attack`, `magic`, `offhand`, `end`…). None outside a fight.
+    pub fn fight_button_pos(&self, id: &str) -> Option<Vec2> {
+        let _in = self.put_in_place();
+        self.fight.as_ref()?;
+        let act = TurnAct::parse(id)?;
+        let k = TurnAct::BAR.iter().position(|a| *a == act)?;
+        self.bar_layout().get(k).map(|r| r.center())
+    }
+
     fn bar_text(&self, k: usize, a: TurnAct) -> String {
         // (Held by a grapple or a restraint with an escape DC: Grapple is Escape.)
         let escape = a == TurnAct::Grapple && self.fight.as_ref().is_some_and(|c| self.escape_dc(c.current().who).is_some());
         let label = crate::lang::tr_ui(if escape { "Escape" } else { a.label() });
         match k {
             0..=7 => format!("{} {label}", k + 1),
-            _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::runtime::hints::key_text("end_turn").unwrap_or_default()),
+            _ if a == TurnAct::EndTurn => format!("{label} [{}]", crate::keys::key_text("end_turn").unwrap_or_default()),
             _ => label.into_owned(),
         }
     }
@@ -346,12 +353,19 @@ impl Game {
             };
             draw_rectangle_lines(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 4.0, 2.0, col);
             // (A foe the hero can't see: a question mark over its space.)
-            if let Who::Npc(uid) = f.who {
+            if let Some(uid) = f.who.npc() {
                 if self.unseen_foe(uid) {
                     // (Standing over its space.)
                     let at = vec2(r.x + r.w / 2.0, r.bottom()) - self.deck_shift(r.center());
                     self.upright(at, || draw_text("?", at.x - 5.0, at.y - r.h - 4.0, 26.0, Color::new(1.0, 0.85, 0.4, 0.95)));
                 }
+            }
+        }
+        // (What a breath has just covered.)
+        if c.covered.1 > 0.0 {
+            for t in &c.covered.0 {
+                let r = tile_rect(*t);
+                draw_rectangle(r.x + 1.0, r.y + 1.0, r.w - 2.0, r.h - 2.0, Color::new(1.0, 0.45, 0.15, 0.34 * c.covered.1.min(1.0)));
             }
         }
         if !self.players_turn() {
@@ -414,8 +428,8 @@ impl Game {
         // (Each with its space and its melee reach: a glaive's two tiles.)
         c.order
             .iter()
-            .filter(|f| f.side != me.side && !f.out && !f.down && !f.reacted)
-            .filter(|f| crate::srd::conditions::can_act(self.who_conditions(f.who)))
+            .filter(|f| f.side != me.side && !f.out && !f.down && self.may_react(f))
+            .filter(|f| self.can_strike_leaving(f.who))
             .filter_map(|f| Some((f.who, self.melee_spec(f.who)?.reach.max(1))))
             .filter(|(f, r)| self.who_dist(*f, who) <= *r)
             .map(|(f, r)| (self.space_anchor(f), self.space_n(f), r))
@@ -436,7 +450,7 @@ impl Game {
     /// rows of the same length.
     pub(in crate::runtime) fn turn_order_layout(&self, n: usize) -> TurnOrderLayout {
         let (gap, y) = (4.0, 8.0);
-        let left = (self.hud_right.get() + 12.0).max(8.0);
+        let left = (self.hud.right.get() + 12.0).max(8.0);
         let room = (screen_width() - 8.0 - left).max(ORDER_MIN_W);
         let n = n.max(1);
         // (As many boxes in a row as fit at the narrowest; the rows as even as can be.)
@@ -503,6 +517,7 @@ impl Game {
             let who = self.who_name(c.current().who);
             let t = format!("{who}...");
             let tw = measure_plain(&t, 20.0).width;
+            skin::toast_box(Rect::new((screen_width() - tw) / 2.0 - 12.0, screen_height() - 44.0, tw + 24.0, 28.0), 1.0);
             let d = draw_plain(&t, (screen_width() - tw) / 2.0, screen_height() - 24.0, 20.0, skin::highlight());
             self.hud_text((screen_width() - tw) / 2.0, screen_height() - 24.0, d);
             // (The Reaction window asks on others' turns.)
@@ -527,7 +542,7 @@ impl Game {
         let t = &c.turn;
         let pip = |used: bool| if used { "-" } else { "o" };
         let me = c.current();
-        let reacted = me.reacted;
+        let reacted = !self.may_react(me);
         let econ = format!(
             "{}: {} {}/{}   {} {}   {} {}   {} {}",
             self.who_name(me.who),
@@ -541,29 +556,30 @@ impl Game {
             crate::lang::tr_ui("Reaction"),
             pip(reacted)
         );
-        let ew = measure_plain(&econ, 18.0).width;
-        let d = draw_plain(&econ, (screen_width() - ew) / 2.0, top, 18.0, skin::highlight());
-        self.hud_text((screen_width() - ew) / 2.0, top, d);
+        // (On a box of the skin's: read over any ground, sand too. The line of the spell or the class action aimed above it.)
+        let line = |t: &str, y: f32, color: Color| {
+            let w = measure_plain(t, 18.0).width;
+            let x = (screen_width() - w) / 2.0;
+            skin::toast_box(Rect::new(x - 12.0, y - 19.0, w + 24.0, 26.0), 1.0);
+            self.hud_text(x, y, draw_plain(t, x, y, 18.0, color));
+        };
+        line(&econ, top, skin::highlight());
         if let Aim::Cast(s, slot) = &c.aim {
             let name = self.spell_aim_line(s, *slot);
-            let nw = measure_plain(&name, 18.0).width;
-            let d = draw_plain(&name, (screen_width() - nw) / 2.0, top - 20.0, 18.0, skin::normal());
-            self.hud_text((screen_width() - nw) / 2.0, top - 20.0, d);
+            line(&name, top - 27.0, skin::normal());
         }
         // The class action chosen: its name, cost, uses left, and why not when it can't be used.
         if let Aim::Feature(id) = &c.aim {
             if let Some(a) = self.class_acts(me.who).into_iter().find(|a| a.id == *id) {
-                let mut line = format!("{} ({})", crate::lang::tr(&a.name), crate::lang::tr_ui(a.cost.label()));
+                let mut act = format!("{} ({})", crate::lang::tr(&a.name), crate::lang::tr_ui(a.cost.label()));
                 if let Some((left, max)) = (!a.resource.is_empty()).then(|| self.uses(me.who, &a.resource)).flatten() {
-                    line += &format!("  {left}/{max}");
+                    act += &format!("  {left}/{max}");
                 }
                 let ready = self.class_act_ready(me.who, &a);
                 if let Err(why) = ready {
-                    line += &format!("  - {}", crate::lang::tr_ui(why));
+                    act += &format!("  - {}", crate::lang::tr_ui(why));
                 }
-                let nw = measure_plain(&line, 18.0).width;
-                let d = draw_plain(&line, (screen_width() - nw) / 2.0, top - 20.0, 18.0, if ready.is_ok() { skin::normal() } else { skin::disabled() });
-                self.hud_text((screen_width() - nw) / 2.0, top - 20.0, d);
+                line(&act, top - 27.0, if ready.is_ok() { skin::normal() } else { skin::disabled() });
             }
         }
         self.draw_fight_menu();

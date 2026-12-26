@@ -76,7 +76,7 @@ fn settled(game: &mut Game) {
 
 /// The example on a scratch copy, the game started in the village (without its intro), the clock
 /// at 9 in the morning. `storm`: whether the coast road keeps its storm.
-fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
+fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters, tweak: impl FnOnce(&mut Project)) -> Game {
     example_copy(&tmp.join("proj"));
     std::fs::write(tmp.join("proj/scripts/road_test.rhai"), format!("fn road_test() {{ travel_to(\"{WORLD}\", \"harbour\"); }}\nfn road_quiet() {{}}\nfn road_win() {{ defeat_enemies(); }}\n")).unwrap();
     let mut project = Project::load(&tmp.join("proj")).expect("the example project loads");
@@ -86,13 +86,14 @@ fn start(tmp: &Scratch, storm: bool, mode: RoadEncounters) -> Game {
     if !storm {
         road.events.clear();
     }
+    tweak(&mut project);
     let mut game = Game::new(project, StartOptions { title: false, map: Some("village".into()), spawn: Some("start".into()), cutscene: Some("road_quiet".into()), ..Default::default() }).expect("the game starts");
     // (Dice where the SRD 5.2.1's Low group, a wolf for a level 1 hero, leaves the hero standing to step out: since 0.42;
     // on 38 its bite knocked the hero prone and the way out was too far.)
-    rustpg_engine::srd::dice::seed(39);
+    game.seed(39);
     game.set_road_encounters(mode);
     settled(&mut game);
-    game.world.hour = 9.0;
+    game.world.clock.hour = 9.0;
     game
 }
 
@@ -103,25 +104,25 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     }
     let tmp = Scratch::new("roadside_fight");
     // (At 60 frames a second: the hero walks by clicks.)
-    let mut game = start(&tmp, false, RoadEncounters::Always);
+    let mut game = start(&tmp, false, RoadEncounters::Always, |_| {});
     assert_eq!(field(&game, "road_encounters"), "always");
     let set_out = game.world.total_hours();
     game.run_script("road_test");
-    assert!(until(&mut game, 180, |g| g.world.journey.is_some()), "the journey starts: {}", game.status());
+    assert!(until(&mut game, 180, |g| g.world.travel.journey.is_some()), "the journey starts: {}", game.status());
 
     // An encounter on the way: the journey stops, the party is on the battle map, the fight starts.
     assert!(until(&mut game, 1800, |g| field(g, "map") == "wayside" && !g.fading()), "the encounter takes the party to the battle map: {}", journey(&game));
     let stopped = journey(&game);
     assert!(stopped.contains("stop=encounter fight=wayside:low:"), "{stopped}");
     assert!(until(&mut game, 600, in_fight), "the fight starts: {}", game.status());
-    let walked = game.world.journey.as_ref().map(|j| j.done).expect("the journey is kept");
+    let walked = game.world.travel.journey.as_ref().map(|j| j.done).expect("the journey is kept");
     assert!(walked > 0.0 && walked < 6.0, "stopped on the way: {walked} h");
     // The autosave on arrival, made before the fight: the monsters still to fight.
     assert!(until(&mut game, 300, |g| field(g, "autosave") == "saved"), "the arrival is saved");
     game.finish_writes();
     let saved = WorldState::from_ron(&std::fs::read_to_string(tmp.join("proj/saves/autosave.ron")).unwrap()).expect("the autosave reads");
-    let fight = saved.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the autosave holds the encounter");
-    assert!(saved.current_map == "wayside" && !fight.group.is_empty() && !fight.clear, "{} {fight:?}", saved.current_map);
+    let fight = saved.travel.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the autosave holds the encounter");
+    assert!(saved.place.map == "wayside" && !fight.group.is_empty() && !fight.clear, "{} {fight:?}", saved.place.map);
     // (Kept: the village's arrival after the flight is autosaved over it.)
     std::fs::copy(tmp.join("proj/saves/autosave.ron"), tmp.join("proj/saves/wayside.ron")).unwrap();
 
@@ -131,7 +132,7 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     assert!(until(&mut game, 1200, |g| journey(g).contains(" back")), "stepping out flees ({said}): {} {}", journey(&game), field(&game, "tile"));
     assert!(!in_fight(&game), "the fight is over");
     assert!(journey(&game).contains("to=village"), "back the way it came: {}", journey(&game));
-    assert!(until(&mut game, 2400, |g| g.world.journey.is_none()), "the way back ends: {}", journey(&game));
+    assert!(until(&mut game, 2400, |g| g.world.travel.journey.is_none()), "the way back ends: {}", journey(&game));
     settled(&mut game);
     assert_eq!(field(&game, "map"), "village");
     let away = game.world.total_hours() - set_out;
@@ -145,7 +146,7 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     let fought_from = game.world.total_hours();
     game.run_script("road_win");
     assert!(until(&mut game, 1800, |g| !in_fight(g) && journey(g).contains(" clear")), "won: {} {}", field(&game, "combat"), journey(&game));
-    assert!(game.world.journey.as_ref().is_some_and(|j| !j.back), "the journey isn't turned back");
+    assert!(game.world.travel.journey.as_ref().is_some_and(|j| !j.back), "the journey isn't turned back");
     // The fight's end and the way cleared: one autosave, one toast (with the way clear in it).
     let autosaved = |g: &Game| g.status().matches("\"Autosaved@").count();
     assert!(until(&mut game, 120, |g| autosaved(g) > 0), "autosaved: {}", game.status());
@@ -153,16 +154,54 @@ fn an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on() {
     assert_eq!(autosaved(&game), 1, "one autosave: {}", game.status());
     game.finish_writes();
     let saved = WorldState::from_ron(&std::fs::read_to_string(tmp.join("proj/saves/autosave.ron")).unwrap()).expect("the autosave reads");
-    assert!(saved.journey.as_ref().and_then(|j| j.fight.as_ref()).is_some_and(|f| f.clear), "saved with the way clear");
+    assert!(saved.travel.journey.as_ref().and_then(|j| j.fight.as_ref()).is_some_and(|f| f.clear), "saved with the way clear");
     // The way on: walking into a way out of the battle map (the road's west end, two tiles away;
     // where the monsters fell, east, their bodies are to loot).
     click_tile(&mut game, 1.0, 9.0);
-    assert!(until(&mut game, 600, |g| g.world.journey.as_ref().is_some_and(|j| j.fight.is_none())), "the way out takes the road on: {} at {}", journey(&game), field(&game, "tile"));
-    assert!(until(&mut game, 2400, |g| g.world.journey.is_none()), "the journey ends: {}", journey(&game));
+    assert!(until(&mut game, 600, |g| g.world.travel.journey.as_ref().is_some_and(|j| j.fight.is_none())), "the way out takes the road on: {} at {}", journey(&game), field(&game, "tile"));
+    assert!(until(&mut game, 2400, |g| g.world.travel.journey.is_none()), "the journey ends: {}", journey(&game));
     settled(&mut game);
     assert_eq!(field(&game, "map"), "harbour");
     let rest = game.world.total_hours() - fought_from;
     assert!(rest >= 6.0 - walked as f64 - 0.01 && rest < 6.0 - walked as f64 + 0.75, "the rest of the road: {rest} hours, {walked} were walked before the fight");
+}
+
+#[test]
+fn a_foe_that_got_away_leaves_the_way_clear() {
+    if !crate::common::start("roadside::a_foe_that_got_away_leaves_the_way_clear", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("roadside_fled");
+    // (Every monster of the road runs from the first blow on: nobody is beaten, all get away.)
+    let mut game = start(&tmp, false, RoadEncounters::Always, |p| {
+        for d in &mut p.db.characters {
+            if let rustpg_engine::defs::Behavior::Chase { flee_below, .. } = &mut d.behavior {
+                *flee_below = 2.0;
+            }
+            if let Some(s) = &mut d.stats {
+                (s.speed_ft, s.initiative) = (90, Some(-90));
+            }
+        }
+    });
+    game.world.person.own.max_hp = 500;
+    game.world.hero.hp = Some(500);
+    game.run_script("road_test");
+    assert!(until(&mut game, 1200, |g| field(g, "map") == "wayside" && in_fight(g)), "the encounter: {}", game.status());
+    game.turn_command("fast on");
+    // (The hero only ends their turns: nobody falls.)
+    for _ in 0..12 {
+        if !until(&mut game, 1200, |g| !in_fight(g) || field(g, "combat").split(':').nth(1) == Some("player")) || !in_fight(&game) {
+            break;
+        }
+        game.turn_command("end");
+        frames(&mut game, 2);
+    }
+    assert!(!in_fight(&game), "they are gone: {}", field(&game, "combat"));
+    assert!(until(&mut game, 300, |g| journey(g).contains(" clear")), "the way is clear: {}", journey(&game));
+    // The way out goes on to the harbour, not back.
+    click_tile(&mut game, 1.0, 9.0);
+    assert!(until(&mut game, 600, |g| g.world.travel.journey.as_ref().is_some_and(|j| j.fight.is_none())), "the way out: {} at {}", journey(&game), field(&game, "tile"));
+    assert!(journey(&game).contains("to=harbour") && !journey(&game).contains(" back"), "{}", journey(&game));
 }
 
 #[test]
@@ -171,8 +210,8 @@ fn the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds() {
         return;
     }
     let tmp = Scratch::new("roadside_storm");
-    let mut game = start(&tmp, true, RoadEncounters::Never);
-    assert!(game.world.known_places.get(WORLD).is_none_or(|k| !k.contains("wilds")), "the Wilds aren't known at the start");
+    let mut game = start(&tmp, true, RoadEncounters::Never, |_| {});
+    assert!(game.world.travel.known_places.get(WORLD).is_none_or(|k| !k.contains("wilds")), "the Wilds aren't known at the start");
     game.save_game("before").expect("saved");
     game.finish_writes();
 
@@ -181,19 +220,19 @@ fn the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds() {
     game.run_script("road_test");
     assert!(until(&mut game, 600, |g| journey(g).contains("stop=event:storm")), "the storm stops the journey: {}", journey(&game));
     assert!(field(&game, "travel").starts_with("{open"), "on the travel screen: {}", field(&game, "travel"));
-    let halfway = game.world.journey.as_ref().map(|j| j.done).unwrap();
+    let halfway = game.world.travel.journey.as_ref().map(|j| j.done).unwrap();
     assert!((halfway - 3.0).abs() < 0.01, "halfway: {halfway}");
     assert!(game.save_game("storm").is_err(), "no saving while the event runs");
     // (Its dialog over the screen: the skip line under it is gone.)
     assert_eq!(game.travel_hint(), None, "no hint behind the storm's dialog");
     frames(&mut game, 40);
-    assert_eq!(game.world.journey.as_ref().map(|j| j.done), Some(halfway), "the journey waits");
+    assert_eq!(game.world.travel.journey.as_ref().map(|j| j.done), Some(halfway), "the journey waits");
     // The line read, the question answered: wait it out (the first answer).
     answer(&mut game, 0);
     assert!(game.travel_hint().is_some_and(|h| h.contains("skip")), "on the way again: skip, {:?}", game.travel_hint());
     let waiting = journey(&game);
     assert!(waiting.contains(" delay=") && !waiting.contains("stop=") && waiting.contains("progress=0.50"), "waiting it out delays the journey: {waiting}");
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", journey(&game));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", journey(&game));
     settled(&mut game);
     assert_eq!(field(&game, "map"), "harbour");
     let hours = game.world.total_hours() - set_out;
@@ -207,8 +246,8 @@ fn the_storm_on_the_road_delays_the_journey_or_takes_it_to_the_wilds() {
     assert!(until(&mut game, 600, |g| journey(g).contains("stop=event:storm")), "the storm again: {}", journey(&game));
     answer(&mut game, 1);
     assert!(until(&mut game, 100, |g| journey(g).contains("to=wilds")), "the trail inland: {}", journey(&game));
-    assert!(game.world.known_places.get(WORLD).is_some_and(|k| k.contains("wilds")), "the Wilds are known");
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the detour ends: {}", journey(&game));
+    assert!(game.world.travel.known_places.get(WORLD).is_some_and(|k| k.contains("wilds")), "the Wilds are known");
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the detour ends: {}", journey(&game));
     settled(&mut game);
     assert_eq!(field(&game, "map"), "wilds");
     assert_eq!(field(&game, "world_place"), format!("{WORLD}/wilds"));

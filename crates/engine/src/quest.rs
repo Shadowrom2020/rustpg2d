@@ -376,7 +376,7 @@ pub enum QuestChange {
 
 impl WorldState {
     pub fn quest(&self, id: &str) -> Option<&QuestProgress> {
-        self.quests.get(id)
+        self.story.quests.get(id)
     }
 
     /// Applies a quest operation. Returns what changed (None = nothing).
@@ -384,9 +384,9 @@ impl WorldState {
         if id.is_empty() {
             return None;
         }
-        let order = self.quests.values().map(|q| q.order).max().map_or(1, |m| m + 1);
-        let started = self.quests.contains_key(id);
-        let q = self.quests.entry(id.to_string()).or_insert(QuestProgress { stage: 0, status: QuestStatus::Active, order });
+        let order = self.story.quests.values().map(|q| q.order).max().map_or(1, |m| m + 1);
+        let started = self.story.quests.contains_key(id);
+        let q = self.story.quests.entry(id.to_string()).or_insert(QuestProgress { stage: 0, status: QuestStatus::Active, order });
         let before = q.clone();
         match op {
             QuestOp::Start => {}
@@ -414,7 +414,7 @@ impl WorldState {
     }
 
     pub fn check_quest(&self, id: &str, check: QuestCheck, stage: u32) -> bool {
-        let q = self.quests.get(id);
+        let q = self.story.quests.get(id);
         match check {
             QuestCheck::NotStarted => q.is_none(),
             QuestCheck::Active => q.is_some_and(|q| q.status == QuestStatus::Active),
@@ -536,11 +536,11 @@ mod tests {
 
     #[test]
     fn expands_text() {
-        let mut w = WorldState { player_name: "Ada".into(), ..Default::default() };
+        let mut w = WorldState { person: crate::state::HeroPerson { name: "Ada".into(), ..Default::default() }, ..Default::default() };
         w.set_var("slimes", 3);
         assert_eq!(w.expand_text("Slimes ({slimes}/5) {} {a b} {"), "Slimes (3/5) {} {a b} {");
         assert_eq!(w.expand_text("Thank you, {sir|madam} {player}! {He|She} said."), "Thank you, sir Ada! He said.");
-        w.player_sex = crate::state::Sex::Female;
+        w.person.sex = crate::state::Sex::Female;
         assert_eq!(w.expand_text("{sir|madam} {player}, {|ms. }x"), "madam Ada, ms. x");
         // An action's key; unknown actions stay as written.
         assert_eq!(w.expand_text("Press {key:interact} to talk, {key:journal} for the journal. {key:nope}"), "Press E to talk, J for the journal. {key:nope}");

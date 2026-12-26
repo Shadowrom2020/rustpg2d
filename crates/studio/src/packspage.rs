@@ -16,8 +16,8 @@ use eframe::egui;
 use editor_core::packjob::{Choice, Input, Job, Looked};
 use editor_core::packs::{Preview, SameId};
 use editor_core::Workspace;
-use rustpg_engine::library::AssetRef;
-use rustpg_engine::packs::{IndexEntry, Pack, PackManifest, SourceIndex};
+use rustpg_content::library::AssetRef;
+use rustpg_content::packs::{IndexEntry, Pack, PackManifest, SourceIndex};
 use rustpg_engine::project::Project;
 use rustpg_engine::refactor::RefKind;
 
@@ -433,7 +433,7 @@ impl PacksPage {
             n => format!("{n} packs are installed"),
         });
         // The starter library, when it isn't a pack here yet.
-        if !installed.iter().any(|p| p.manifest.id == rustpg_engine::packs::STARTER_ID) && self.pending.as_ref().is_none_or(|p| p.preview.manifest.id != rustpg_engine::packs::STARTER_ID) {
+        if !installed.iter().any(|p| p.manifest.id == rustpg_content::packs::STARTER_ID) && self.pending.as_ref().is_none_or(|p| p.preview.manifest.id != rustpg_content::packs::STARTER_ID) {
             ui.group(|ui| {
                 ui.label(egui::RichText::new("The starter library").strong());
                 ui.weak("Characters, props, items, ground, sounds and music to start from. Installed as a pack, it is listed here and kept up to date like any other; what you changed of it stays yours.");
@@ -475,7 +475,7 @@ impl PacksPage {
                     };
                     ui.weak(format!("{}{}{from}", editor_core::words::count_of(p.assets.len(), "asset"), if p.plugins.is_empty() { String::new() } else { format!(" · plugins: {}", p.plugins.join(", ")) }));
                     // The starter library: the editor's own newer one is offered as its update.
-                    if let Some((_, version)) = editor_core::starter::found().filter(|(_, v)| p.manifest.id == rustpg_engine::packs::STARTER_ID && rustpg_engine::packs::compare_versions(v, &p.manifest.version) == std::cmp::Ordering::Greater) {
+                    if let Some((_, version)) = editor_core::starter::found().filter(|(_, v)| p.manifest.id == rustpg_content::packs::STARTER_ID && rustpg_content::packs::compare_versions(v, &p.manifest.version) == std::cmp::Ordering::Greater) {
                         if ui.add_enabled(self.job.is_none(), egui::Button::new(format!("Update to {version} (this editor has it)"))).on_hover_text("Shown first, as every update: what it adds and updates; what you changed stays yours unless you tick it").clicked() {
                             starter_update = true;
                         }
@@ -601,7 +601,7 @@ impl PacksPage {
             if !pictures.is_empty() {
                 ui.horizontal(|ui| picture_row(ui, &pictures, 72.0, &m.title));
             }
-            let starter = m.id == rustpg_engine::packs::STARTER_ID;
+            let starter = m.id == rustpg_content::packs::STARTER_ID;
             if !m.description.is_empty() {
                 ui.label(&m.description);
             }
@@ -856,9 +856,9 @@ impl ShareWindow {
     pub fn choosing(ws: &Workspace, start: Vec<AssetRef>) -> ShareWindow {
         let mut w = ShareWindow::of(ws, start);
         if w.assets.is_empty() {
-            w.manifest = PackManifest { id: rustpg_engine::packs::id_from(&format!("{} assets", ws.project.config.name)), title: format!("{} assets", ws.project.config.name), ..w.manifest };
+            w.manifest = PackManifest { id: rustpg_content::packs::id_from(&format!("{} assets", ws.project.config.name)), title: format!("{} assets", ws.project.config.name), ..w.manifest };
         }
-        let lists = rustpg_engine::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).filter(|(_, l)| !l.is_empty()).collect();
+        let lists = rustpg_content::library::KINDS.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).filter(|(_, l)| !l.is_empty()).collect();
         w.choices = Some(lists);
         w
     }
@@ -869,7 +869,7 @@ impl ShareWindow {
         if on {
             self.assets.push(asset);
         }
-        self.holds = ws.make_pack(&self.manifest, &self.assets, &self.plugins, Vec::new()).map(|p| rustpg_engine::packs::holds(&p));
+        self.holds = ws.make_pack(&self.manifest, &self.assets, &self.plugins, Vec::new()).map(|p| rustpg_content::packs::holds(&p));
         self.done = None;
     }
 
@@ -912,7 +912,7 @@ impl ShareWindow {
             "title" => {
                 self.manifest.title = rest;
                 if !self.id_typed {
-                    self.manifest.id = rustpg_engine::packs::id_from(&self.manifest.title);
+                    self.manifest.id = rustpg_content::packs::id_from(&self.manifest.title);
                 }
             }
             "version" => self.manifest.version = arg(1).to_string(),
@@ -994,7 +994,7 @@ impl ShareWindow {
         };
         let manifest = PackManifest { author: s.share_author, licence: if s.share_licence.is_empty() { "CC BY 4.0".into() } else { s.share_licence }, attribution: s.share_attribution, ..PackManifest::new(&title) };
         let out = if s.share_folder.is_empty() { rustpg_engine::paths::home().map(|h| crate::shell::said_path(&h.join("rustpg").join("shared"))).unwrap_or_default() } else { crate::shell::said_path(Path::new(&s.share_folder)) };
-        let holds = ws.make_pack(&manifest, &assets, &[], Vec::new()).map(|p| rustpg_engine::packs::holds(&p));
+        let holds = ws.make_pack(&manifest, &assets, &[], Vec::new()).map(|p| rustpg_content::packs::holds(&p));
         let offered = rustpg_engine::plugins::installed(&ws.project.root).into_iter().map(|id| (rustpg_engine::plugins::read_def(&ws.project.root, &id).map(|d| d.name).ok().filter(|n| !n.is_empty()).unwrap_or_else(|| id.clone()), id)).map(|(name, id)| (id, name)).collect();
         ShareWindow { manifest, id_typed: false, assets, plugins: Vec::new(), offered, out, holds, error: None, done: None, choices: None, filter: String::new(), kind: None }
     }
@@ -1048,7 +1048,7 @@ impl ShareWindow {
                     }
                 });
                 if changed {
-                    self.holds = ws.make_pack(&self.manifest, &self.assets, &self.plugins, Vec::new()).map(|p| rustpg_engine::packs::holds(&p));
+                    self.holds = ws.make_pack(&self.manifest, &self.assets, &self.plugins, Vec::new()).map(|p| rustpg_content::packs::holds(&p));
                 }
             }
             ui.add_space(6.0);
@@ -1056,7 +1056,7 @@ impl ShareWindow {
             egui::Grid::new("share form").num_columns(2).spacing([10.0, 6.0]).show(ui, |ui| {
                 let l = ui.label("Title");
                 if ui.add(egui::TextEdit::singleline(&mut m.title).desired_width(320.0)).labelled_by(l.id).changed() && !self.id_typed {
-                    m.id = rustpg_engine::packs::id_from(&m.title);
+                    m.id = rustpg_content::packs::id_from(&m.title);
                 }
                 ui.end_row();
                 let l = ui.label("Id").on_hover_text("What the pack is filed under everywhere: versions of one pack share it. Lower-case letters, digits, - _ and dots; your name first keeps it yours (anna.forest-props).");

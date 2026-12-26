@@ -1,0 +1,20 @@
+# Find Biscuit in the mill (walking alone, so the party does not stand in front of him), tell Mira, the journal.
+@args --dev --no-title --map house --spawn entrance
+@from 09-cat
+@save 10-journal
+@timeout 200
+seed 9; wait 1; press f9; wait 4
+console teleport("mill", "entrance"); waitmap mill; wait 2; select player; talkto biscuit; wait 6; status; shot {shots}/biscuit-click.png
+# The click lands on Milo, who stands a tile below the cat (finding G9): answer "No, stay with us", then E to the cat in front.
+press e; wait 2; press e; wait 2; status; press e; wait 2.5; status; shot {shots}/biscuit.png
+press e; wait 2; press e; wait 2; press e; wait 2; status; select party; wait 1
+settime 14; console teleport("home_mira", "entrance"); waitmap home_mira; wait 2; select player; talkto mira; wait 7; status; shot {shots}/mira-done.png
+answer; wait 2.5; answer; wait 2.5; answer; wait 2.5; status; select party; wait 1
+press j; wait 2; status; shot {shots}/journal.png
+wintab bestiary; wait 1; status; shot {shots}/journal-bestiary.png
+wintab dialogs; wait 1; status; shot {shots}/journal-dialogs.png
+wintab people; wait 1; status; shot {shots}/journal-people.png
+wintab rolls; wait 1; status; shot {shots}/journal-rolls.png
+press escape; wait 1
+press f5; wait 1; quit
+@expect * lost_cat:2:Completed

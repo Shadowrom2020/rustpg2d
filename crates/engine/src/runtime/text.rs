@@ -34,7 +34,7 @@ struct Face {
 
 /// The fonts the game draws with.
 #[derive(Default)]
-struct FontSet {
+pub(super) struct FontSet {
     faces: Vec<Face>,
     /// Per role (`Role::ALL` order): the faces tried in order; `gfx`'s ProggyClean comes after.
     chains: [Vec<usize>; 6],
@@ -47,7 +47,7 @@ thread_local! {
     static ROLE: Cell<Role> = const { Cell::new(Role::Ui) };
 }
 
-/// The thread's font set. The main thread's is never dropped: at exit its locals go after the
+/// The font set in place on the thread (a game's own while it runs, `look.rs`). The main thread's is never dropped: at exit its locals go after the
 /// window has closed (macroquad's graphics context then; freeing a font's texture crashed the game,
 /// and the system frees it anyway). Another thread's (a test's) goes with it: its textures held
 /// the graphics device until the process exited, where the NVIDIA driver, still compiling a
@@ -58,6 +58,25 @@ struct Kept(std::mem::ManuallyDrop<RefCell<FontSet>>);
 /// The threads whose font sets were dropped (by name; for a test).
 #[cfg(test)]
 static SETS_DROPPED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+#[cfg(test)]
+thread_local! {
+    /// The texts drawn on this thread since [`drawn`] was last asked.
+    static DRAWN: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The texts drawn on this thread since this was last asked, in the order they were drawn (what lies over what:
+/// `screens_tests.rs`).
+#[cfg(test)]
+pub fn drawn() -> Vec<String> {
+    DRAWN.take()
+}
+
+/// Something without a text of its own (or drawn past this file) among them.
+#[cfg(test)]
+pub fn note_drawn(what: &str) {
+    DRAWN.with_borrow_mut(|d| d.push(what.to_string()));
+}
 
 impl std::ops::Deref for Kept {
     type Target = RefCell<FontSet>;
@@ -90,7 +109,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     let mut set = FontSet::default();
     for (def, bytes) in fonts {
         let Some(cover) = Coverage::of(&bytes) else {
-            eprintln!("[game] font '{}' ({}) is no TTF / OTF font; the built-in fonts are used instead", def.id, def.file);
+            crate::say!(Game, "font '{}' ({}) is no TTF / OTF font; the built-in fonts are used instead", def.id, def.file);
             continue;
         };
         match gfx::text::load_ttf_font_from_bytes(&bytes) {
@@ -100,7 +119,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
                 }
                 set.faces.push(Face { font: Some(font), def, cover, cjk: None });
             }
-            Err(e) => eprintln!("[game] font '{}' ({}) can't be loaded: {e:?}", def.id, def.file),
+            Err(e) => crate::say!(Game, "font '{}' ({}) can't be loaded: {e:?}", def.id, def.file),
         }
     }
     let own = set.faces.len();
@@ -108,7 +127,7 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
         let Some(cover) = Coverage::of(b.bytes) else { continue };
         match gfx::text::load_ttf_font_from_bytes(b.bytes) {
             Ok(font) => set.faces.push(Face { font: Some(font), def: FontDef { id: b.id.into(), name: b.name.into(), scale: b.scale, ..Default::default() }, cover, cjk: b.cjk }),
-            Err(e) => eprintln!("[game] the built-in font {} can't be loaded: {e:?}", b.name),
+            Err(e) => crate::say!(Game, "the built-in font {} can't be loaded: {e:?}", b.name),
         }
     }
     let ids: Vec<String> = set.faces.iter().map(|f| f.def.id.clone()).collect();
@@ -119,10 +138,9 @@ pub fn install(fonts: Vec<(FontDef, Vec<u8>)>, roles: &FontRoles) {
     SET.with(|s| *s.borrow_mut() = set);
 }
 
-/// Lets go of the fonts (their glyphs' pictures on the graphics device; [`super::release_graphics`]).
-/// Drawing text afterwards needs [`install`] again.
-pub(crate) fn release() {
-    SET.with(|s| *s.borrow_mut() = FontSet::default());
+/// Puts `fonts` in place on this thread and those that were there into `fonts`.
+pub(super) fn exchange(fonts: &mut FontSet) {
+    SET.with(|s| std::mem::swap(&mut *s.borrow_mut(), fonts));
 }
 
 /// The lettering of maps built into the engine: IM FELL English Italic by Igino Marini (SIL Open
@@ -136,12 +154,12 @@ pub fn install_project(project: &crate::project::Project) {
     let mut fonts = Vec::new();
     for id in roles.ids().collect::<BTreeSet<_>>() {
         let Some(def) = project.db.font(id) else {
-            eprintln!("[game] the project uses the font '{id}', which isn't defined; the built-in fonts are used instead");
+            crate::say!(Game, "the project uses the font '{id}', which isn't defined; the built-in fonts are used instead");
             continue;
         };
         match crate::sys::read(&project.root.join(&def.file)) {
             Ok(bytes) => fonts.push((def.clone(), bytes)),
-            Err(e) => eprintln!("[game] font '{id}': can't read {}: {e}", def.file),
+            Err(e) => crate::say!(Game, "font '{id}': can't read {}: {e}", def.file),
         }
     }
     install(fonts, roles);
@@ -293,6 +311,8 @@ pub fn measure_text(text: &str, _font: Option<&Font>, font_size: u16, font_scale
 
 /// Draws text that is already in the player's language (content, labels), at whole pixels.
 pub fn draw_plain(text: &str, x: f32, y: f32, font_size: f32, color: Color) -> TextDimensions {
+    #[cfg(test)]
+    note_drawn(text);
     // Whole pixels: at fractional positions the font's one-pixel details (umlaut dots) fade.
     let (x, y) = (x.round(), y.round());
     if !has_fonts() {

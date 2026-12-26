@@ -419,20 +419,39 @@ pub fn api_key() -> String {
     key_path().and_then(|p| std::fs::read_to_string(p).ok()).map(|k| k.trim().to_string()).unwrap_or_default()
 }
 
-/// Saves (or with "" removes) the API key, readable by the user only.
+/// The hidden file beside `p` that [`write_private`] writes first.
+fn private_tmp(p: &std::path::Path) -> std::path::PathBuf {
+    p.with_file_name(format!(".{}.writing", p.file_name().unwrap_or_default().to_string_lossy()))
+}
+
+/// Writes a file only the user may read. On Unix it is made with those permissions (0600) and then takes the old file's
+/// place, so at no moment, and whatever stood there, can others read it. Windows has no such mode: there the file lies in
+/// the user's own profile folder, whose access rights (the user, the system, administrators) it takes over.
+fn write_private(p: &std::path::Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let tmp = private_tmp(p);
+    // (One a crash left may have other permissions: `create_new` below makes the file, or fails.)
+    let _ = std::fs::remove_file(&tmp);
+    let mut how = std::fs::OpenOptions::new();
+    how.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut how, 0o600);
+    let written = how.open(&tmp).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|_| f.sync_all()));
+    written.and_then(|_| std::fs::rename(&tmp, p)).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+/// Saves (or with "" removes) the API key, readable by the user only ([`write_private`]).
 pub fn save_key(key: &str) -> Result<()> {
     let p = key_path().ok_or_else(|| anyhow!("no config folder"))?;
     if key.trim().is_empty() {
-        let _ = std::fs::remove_file(&p);
+        // (And what a writing that was cut off left: it may hold the key.)
+        let _ = (std::fs::remove_file(&p), std::fs::remove_file(private_tmp(&p)));
         return Ok(());
     }
     std::fs::create_dir_all(p.parent().unwrap())?;
-    std::fs::write(&p, key.trim())?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600))?;
-    }
+    write_private(&p, key.trim())?;
     Ok(())
 }
 
@@ -574,7 +593,7 @@ fn step3d(job: &Arc<Mutex<Job>>, k: usize, key: &str, req: &ArtRequest, refs: &R
     };
     if let Some(dir) = fake_dir() {
         // Keeps what would have been sent (tests look at the views and the icon).
-        std::fs::write(dir.join(format!("sent_{name}.json")), serde_json::to_vec_pretty(&serde_json::json!({ "path": path, "body": body }))?)?;
+        std::fs::write(dir.join(format!("sent_{name}.json")), serde_json::to_vec_pretty(&serde_json::json!({ "path": path, "body": body }))?)?; // (Plain: a test's scratch file.)
         std::thread::sleep(std::time::Duration::from_millis(300));
         let bytes = std::fs::read(dir.join(file))?;
         let credits = req.step_cost(name, 0);
@@ -816,6 +835,38 @@ mod tests {
         assert!(s.reserve(3, 8).is_err(), "6 + 3 is past a budget of 8");
         s.reserve(2, 8).unwrap();
         assert_eq!(*s.spent.locked(), 8);
+    }
+
+    /// The key's file is the user's alone from its first moment, also where one others may read stood, or lay left over.
+    #[cfg(unix)]
+    #[test]
+    fn the_key_file_is_the_users_alone() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("rustpg-key-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        crate::files::config_dir_here(Some(dir.clone()));
+        let (file, beside) = (dir.join("meshy.key"), dir.join(".meshy.key.writing"));
+        for p in [&file, &beside] {
+            std::fs::write(p, "left over").unwrap();
+            std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o666)).unwrap();
+        }
+        save_key(" made-up \n").unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "made-up");
+        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert!(!beside.exists(), "nothing is left beside it");
+        // A writing that fails (a folder stands there) leaves nothing with the key in it.
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir_all(file.join("full")).unwrap();
+        assert!(!format!("{:#}", save_key("made-up").unwrap_err()).contains("made-up"));
+        assert!(!beside.exists());
+        std::fs::remove_dir_all(&file).unwrap();
+        save_key("made-up").unwrap();
+        std::fs::write(&beside, "left over").unwrap();
+        save_key("").unwrap();
+        assert!(!file.exists() && !beside.exists(), "an empty key takes the file away, and one left over");
+        crate::files::config_dir_here(None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

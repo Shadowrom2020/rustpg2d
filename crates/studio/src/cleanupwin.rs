@@ -10,7 +10,7 @@ use editor_core::Workspace;
 pub struct CleanupWindow {
     pub cleanup: Cleanup,
     /// Offered when the project is left: what is done once the window is answered or closed.
-    pub then: Option<crate::shell::Leaving>,
+    pub then: Option<crate::leaving::Leaving>,
     /// Deleting went wrong: the project isn't left (the status line says why).
     pub failed: bool,
     /// Still looking through the project, beside the window (`Workspace::cleanup_start`).
@@ -26,7 +26,7 @@ impl CleanupWindow {
     }
 
     /// Offered on leaving (`Workspace::cleanup_offer`): `then` is done after it.
-    pub fn leaving(cleanup: Cleanup, then: crate::shell::Leaving) -> CleanupWindow {
+    pub fn leaving(cleanup: Cleanup, then: crate::leaving::Leaving) -> CleanupWindow {
         CleanupWindow { cleanup, then: Some(then), failed: false, scan: None }
     }
 

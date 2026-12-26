@@ -46,16 +46,18 @@ impl Status {
 impl Game {
     /// One-line summary of the game state (for logs and automated tests).
     pub fn status(&self) -> String {
-        let p = self.player.pos / self.ts();
+        let _in = self.put_in_place();
+        let p = self.player().pos / self.ts();
         let mut out = Status::default();
         out.part(self.dev_status());
         out.part(self.perf.borrow_mut().report());
+        out.put("said", self.said_status());
         out.put("weather", self.weather_status());
         out.put("wind", self.wind_status());
         out.put("menu", self.menu_status());
         out.put("autosave", self.autosave_status());
         out.put("cutscene", self.cutscene_status());
-        out.put("ui_hidden", self.ui_hidden);
+        out.put("ui_hidden", self.hud.hidden);
         out.put("photo", self.photo_status());
         out.put("window", self.window_status());
         out.put("journal", self.journal_status());
@@ -77,7 +79,7 @@ impl Game {
         out.part(self.effects_status());
         out.debug("ai", self.ai_status());
         out.debug("bestiary", self.bestiary_status());
-        out.put("dialog_log", self.world.dialog_log.len());
+        out.put("dialog_log", self.world.story.dialog_log.len());
         out.put("shake", self.juice_status());
         out.put("time", self.clock_text());
         out.debug("light", self.loaded.map.lighting.mode);
@@ -85,11 +87,11 @@ impl Game {
         out.put("room", self.room_status());
         out.put("indoor", self.indoor_status());
         out.put("lit_windows", self.lit_windows_status());
-        out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.hour, self.project.config.shadow_softness)));
+        out.put("sun", render::scene3d::sun_said(render::scene3d::Sky::of(self.loaded.map.lighting, self.world.clock.hour, self.project.config.shadow_softness)));
         out.put("shadows", render::scene3d::shadows_said());
         out.put("smoothing", render::scene3d::smoothing_said());
         out.put("water", render::scene3d::water_said());
-        out.put("water_field", self.ground_draw.water_said(&self.loaded.map.name));
+        out.put("water_field", self.painters.ground.water_said(&self.loaded.map.name));
         out.debug("patrol", self.patrol_status());
         out.debug("schedule", self.schedule_status());
         out.debug("companions", self.companions_status());
@@ -110,16 +112,16 @@ impl Game {
             here.map(|e| format!("{}x{}@{},{}", e.def, e.count, (e.body.pos.x / ts).floor(), ((e.body.pos.y - 1.0) / ts).floor())).collect::<Vec<_>>()
         });
         out.put("ground_loot", self.ground_loot_status());
-        out.debug("player", format!("{}|{:?}|{}", self.world.player_name, self.world.player_sex, self.player_appearance().map_or("-".to_string(), |a| a.model)));
+        out.debug("player", format!("{}|{:?}|{}", self.world.person.name, self.world.person.sex, self.player_appearance().map_or("-".to_string(), |a| a.model)));
         out.put("race", self.race_status());
         out.put("factions", self.factions_status());
         out.put("hooks", self.hooks_status());
-        out.debug("plugins", &self.plugin_ids);
+        out.debug("plugins", &self.plugins.ids);
         out.debug("plugin_keys", self.plugin_keys_status().0);
         out.put("plugin_keys_at", self.plugin_keys_status().1);
         // (The step *Your party* after it, when its page is open: `party_builder.rs`.)
         out.debug("creator", self.creator_status().or_else(|| self.party_builder_status()));
-        out.debug("quests", self.world.quests.iter().map(|(k, q)| format!("{k}:{}:{:?}", q.stage, q.status)).collect::<Vec<_>>());
+        out.debug("quests", self.world.story.quests.iter().map(|(k, q)| format!("{k}:{}:{:?}", q.stage, q.status)).collect::<Vec<_>>());
         out.debug("achievements", self.achievements_status());
         out.put("minigame", self.minigame_status());
         out.put("image", self.image_status());
@@ -134,7 +136,7 @@ impl Game {
         out.debug("furniture", self.furniture_status());
         out.debug("activities", self.activities_status());
         out.debug("work", self.work_status());
-        out.put("day", self.world.day);
+        out.put("day", self.world.clock.day);
         out.put("parallax", {
             let (a, m) = (&self.assets, &self.loaded.map.parallax);
             format!("{}behind,{}above", render::parallax::count(a, m, false), render::parallax::count(a, m, true))
@@ -155,7 +157,7 @@ impl Game {
         out.put("loading_sign", self.loading_sign_status());
         out.debug("timers", self.timers_status());
         out.put("input", self.input_status());
-        out.debug("texts", &self.world.texts);
+        out.debug("texts", &self.world.story.texts);
         out.debug("routes", self.routes_status());
         out.debug("common", self.common_status());
         out.put("camera", self.camera_status());
@@ -170,24 +172,24 @@ impl Game {
         out.put("chasm_menu", self.chasm_menu_status());
         out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
-        out.put("desc_scroll", self.scrolls.status());
+        out.put("desc_scroll", self.windows.scrolls.status());
         out.debug("shop", self.shop_status());
         out.debug("crafting", self.crafting_status());
         out.put("map", &self.loaded.map.name);
         out.put("tile", format_args!("({},{})", p.x.floor(), p.y.floor()));
-        out.debug("hp", self.world.player_hp);
-        out.put("temp_hp", self.world.temp_hp);
-        out.debug("vars", &self.world.vars);
-        out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.equipment.item(s).unwrap_or("-").to_string()));
+        out.debug("hp", self.world.hero.hp);
+        out.put("temp_hp", self.world.hero.temp_hp);
+        out.debug("vars", &self.world.story.vars);
+        out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.hero.equipment.item(s).unwrap_or("-").to_string()));
         out.put("enemies", self.enemies_alive());
-        out.put("busy", self.runner.busy());
+        out.put("busy", self.events.runner.busy());
         out.put("dialog", self.ui.dialog_open());
         out.debug("dialog_text", self.ui.dialog_text().unwrap_or(""));
         out.debug("dialog_options", self.ui.dialog_options());
         out.put("dialog_by", if self.ui.dialog_answerer().is_empty() { "-" } else { self.ui.dialog_answerer() });
-        out.debug("inv", self.world.inventory.summary());
-        out.put("bag", format_args!("{}/{}", self.world.inventory.used_slots(), self.world.inventory.capacity()));
-        out.debug("flags", &self.world.flags);
+        out.debug("inv", self.world.hero.inventory.summary());
+        out.put("bag", format_args!("{}/{}", self.world.hero.inventory.used_slots(), self.world.hero.inventory.capacity()));
+        out.debug("flags", &self.world.story.flags);
         out.debug("music", self.audio.current_music());
         out.put("music_loop", self.audio.music_loop_status());
         out.debug("sounds", self.audio.recent());
@@ -216,9 +218,9 @@ impl Game {
         out.debug("parts", self.parts_status());
         out.put("models", self.assets.models.status());
         out.put("rolls", self.rolls_status());
-        out.put("abilities", self.world.abilities.text());
+        out.put("abilities", self.world.person.abilities.text());
         out.put("prof", crate::srd::abilities::signed(crate::srd::abilities::proficiency_bonus(self.world.player_level()) as i64));
-        out.put("profs", self.world.proficiencies.iter().cloned().collect::<Vec<_>>().join(","));
+        out.put("profs", self.world.person.proficiencies.iter().cloned().collect::<Vec<_>>().join(","));
         out.put("sheet", self.sheet_status());
         out.debug("statblocks", self.statblocks_status());
         out.debug("encounters", self.encounter_status());
@@ -235,12 +237,12 @@ impl Game {
         out.put("class_fx", self.class_fx_status().join(","));
         out.put("money", self.money_status());
         out.put("weapon", self.weapon_status());
-        out.put("masteries", self.masteries_status());
+        out.put("masteries", self.masteries_status(super::who::Who::HERO));
         out.put("armor", self.armor_status());
         out.put("attuned", self.attuned_status());
         out.put("charges", self.charges_status());
         out.put("ammo", self.ammo_status());
-        out.put("knocked_out", if self.world.knocked_out.is_empty() { "-".to_string() } else { self.world.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
+        out.put("knocked_out", if self.world.maps.knocked_out.is_empty() { "-".to_string() } else { self.world.maps.knocked_out.iter().map(|k| format!("{}@{}", if k.name.is_empty() { &k.def } else { &k.name }, k.map)).collect::<Vec<_>>().join(",") });
         out.put("out_cold", self.out_cold_status());
         out.put("sight", self.sight_status());
         out.put("fall", self.fall_status());

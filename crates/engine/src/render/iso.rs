@@ -14,9 +14,7 @@
 
 use gfx::prelude::*;
 
-/// Screen pixels (at zoom 1) of one world pixel of something upright: a tile's edge is √2 long on
-/// screen, and figures, props and pictures keep their size against it.
-pub const UPRIGHT: f32 = std::f32::consts::SQRT_2;
+pub use crate::grid::{project, unproject, HEIGHT, STUB, UPRIGHT};
 
 /// How much of the world the normal view shows from top to bottom: projected world pixels (at
 /// zoom 1 a tile's diamond is 32 of them high), so 15 tiles' diamonds.
@@ -43,16 +41,6 @@ pub fn normal_scale(w: f32, h: f32) -> f32 {
     } else {
         m / (VIEW_HEIGHT * MORE_WORLD)
     }
-}
-
-/// Screen offset (zoom 1) of world point `p`: (x − y, (x + y) / 2).
-pub fn project(p: Vec2) -> Vec2 {
-    vec2(p.x - p.y, (p.x + p.y) * 0.5)
-}
-
-/// The world point that [`project`] puts at screen offset `s`.
-pub fn unproject(s: Vec2) -> Vec2 {
-    vec2(s.x * 0.5 + s.y, -s.x * 0.5 + s.y)
 }
 
 /// A direction on the screen (the keys: x right, y down) as a direction in the world,
@@ -157,14 +145,6 @@ impl View {
         Rect::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y)
     }
 }
-
-/// How much higher on the screen (at zoom 1, in upright pixels) a point `h` world pixels above the
-/// ground is: the figure renderer's camera looks from 30° above, so heights shrink by its cosine.
-pub const HEIGHT: f32 = 0.866_025_4;
-
-/// The height a block in front of the hero is cut down to (world pixels): a stub that shows
-/// where the wall runs.
-pub const STUB: f32 = 6.0;
 
 /// The height a door in a near wall inside a building is drawn at (world pixels): its threshold,
 /// so the low course of the wall shows a doorway where it is.

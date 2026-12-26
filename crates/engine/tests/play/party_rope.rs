@@ -40,8 +40,8 @@ fn forest(tmp: &Scratch) -> Game {
     let pos = vec2(4.0 * 32.0 + 16.0, 8.0 * 32.0 + 16.0);
     let mut game = Game::new(project, StartOptions { map: Some("forest".into()), pos: Some(pos), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 400, |g| field(g, "map") == "forest" && !g.fading()), "Whisperwood: {}", game.status());
-    game.world.hero_own.max_hp = 300;
-    game.world.player_hp = Some(300);
+    game.world.person.own.max_hp = 300;
+    game.world.hero.hp = Some(300);
     game.console_command(r#"follow("Lin")"#);
     game.console_command(r#"order("Lin", "stay")"#);
     frames(&mut game, 3);
@@ -58,7 +58,7 @@ fn fall_and_climb(game: &mut Game, who: &str, pit: (i32, i32)) -> (String, Mode)
     let menu = field(game, "chasm_menu");
     let said = game.chasm_command(&format!("climb {who}"));
     assert!(said.starts_with("climbed ") || said.starts_with("slipped "), "{who} tries to climb out: {said} (menu {menu})");
-    let roll = game.world.rolls.last().expect("the climb's roll").clone();
+    let roll = game.world.dice.rolls.last().expect("the climb's roll").clone();
     assert!(roll.label.contains("Athletics"), "the last roll is the climb's: {roll:?}");
     eprintln!("[rope] {who}: {} {:?} {} (menu {menu})", roll.label, roll.mode, roll.dice);
     // (Slipped back: out again, so the next case starts from the rim.)
@@ -112,7 +112,7 @@ fn a_comrades_rope_gives_the_climb_advantage() {
     assert!(said.starts_with("fell "), "the hero falls: {said}");
     assert_eq!(field(&game, "chasm_menu"), "climb:dc10:rope>climb", "the climb offered with the rope's advantage");
     let said = game.chasm_command("climb player");
-    let roll = game.world.rolls.last().expect("the climb's roll").clone();
+    let roll = game.world.dice.rolls.last().expect("the climb's roll").clone();
     assert!(roll.label.contains("Athletics") && roll.mode == Mode::Advantage, "the hero's climb with Lin's rope: {roll:?} {said}");
     assert!(last_of(&said).ends_with(":rope"), "{said}");
     frames(&mut game, 2);

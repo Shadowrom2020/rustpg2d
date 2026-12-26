@@ -1,4 +1,4 @@
-//! Drawing what scripts put on the screen (`crate::script_ui`): HUD elements (`WorldState::hud`,
+//! Drawing what scripts put on the screen (`crate::script_ui`): HUD elements (`WorldState.on_screen.hud`,
 //! drawn every frame with the HUD) and the script window (`window_open`: a modal panel of text,
 //! pictures and buttons that run functions). Both use the skin (`runtime/skin.rs`).
 
@@ -34,20 +34,20 @@ pub(super) const MINIMAP_SIZE: f32 = 160.0;
 impl Game {
     /// Takes what scripts asked of the window (after they ran).
     pub(super) fn take_window_request(&mut self) {
-        match self.world.window_request.take() {
+        match self.world.asks.window.take() {
             Some(WindowRequest::Open(win)) => {
                 // The same window opened again (a refresh) keeps its selection.
-                let sel = self.script_window.as_ref().filter(|w| w.win.id == win.id).map_or(0, |w| w.sel);
+                let sel = self.windows.script.as_ref().filter(|w| w.win.id == win.id).map_or(0, |w| w.sel);
                 let buttons = win.rows.iter().filter(|r| matches!(r, WindowRow::Button { .. })).count();
-                self.script_window = Some(WindowUi { win, sel: sel.min(buttons.saturating_sub(1)) });
+                self.windows.script = Some(WindowUi { win, sel: sel.min(buttons.saturating_sub(1)) });
             }
-            Some(WindowRequest::Close) => self.script_window = None,
+            Some(WindowRequest::Close) => self.windows.script = None,
             None => {}
         }
     }
 
     pub(super) fn script_window_open(&self) -> bool {
-        self.script_window.is_some()
+        self.windows.script.is_some()
     }
 
     /// A bar's value or maximum now.
@@ -58,7 +58,7 @@ impl Game {
             Source::Var(v) => self.world.var(&v) as f32,
             Source::Hp(n) if n == "player" => self.hp() as f32,
             Source::MaxHp(n) if n == "player" => self.player_max_hp() as f32,
-            Source::Hp(n) => find(&n).filter(|e| e.active).map_or(0.0, |e| e.hp.max(0) as f32),
+            Source::Hp(n) => find(&n).filter(|e| e.active).map_or(0.0, |e| self.hp_of(e).max(0) as f32),
             Source::MaxHp(n) => find(&n).map_or(0.0, |e| e.max_hp as f32),
         }
     }
@@ -93,7 +93,7 @@ impl Game {
     /// click / A press it (its function runs; the window stays), Esc / B close it. Returns true
     /// while the window is open (it pauses the game).
     pub(super) fn update_script_window(&mut self) -> bool {
-        let Some(ui) = &self.script_window else { return false };
+        let Some(ui) = &self.windows.script else { return false };
         let win = ui.win.clone();
         let (p, rects) = self.window_layout(&win);
         let buttons: Vec<(usize, &WindowRow)> = win.rows.iter().enumerate().filter(|(_, r)| matches!(r, WindowRow::Button { .. })).collect();
@@ -101,7 +101,7 @@ impl Game {
         let m = input::mouse_pos();
         let mut sel = ui.sel;
         if input::act_pressed(Act::Cancel) || (input::mouse_pressed(MouseButton::Left) && !p.contains(m)) {
-            self.script_window = None;
+            self.windows.script = None;
             return true;
         }
         if n > 0 {
@@ -118,18 +118,15 @@ impl Game {
                 }
             }
             let press = if input::act_pressed(Act::Confirm) { Some(sel) } else if input::mouse_pressed(MouseButton::Left) { hovered } else { None };
-            if let Some(ui) = &mut self.script_window {
+            if let Some(ui) = &mut self.windows.script {
                 ui.sel = sel;
             }
             if let Some(k) = press {
                 if let WindowRow::Button { call, .. } = buttons[k].1 {
                     if !call.is_empty() {
                         // (Run now, so a refreshed window shows at once; waiting actions stay queued.)
-                        self.runner.push(&[crate::events::Action::RunScript { function: call.clone() }], &Default::default());
-                        let mut runner = std::mem::take(&mut self.runner);
-                        runner.update(self, 0.0);
-                        let queued = std::mem::replace(&mut self.runner, runner);
-                        self.runner.append(queued);
+                        self.events.runner.push(&[crate::events::Action::RunScript { function: call.clone() }], &Default::default());
+                        self.run_event_now();
                         self.take_window_request();
                     }
                 }
@@ -140,12 +137,12 @@ impl Game {
 
     /// The HUD elements scripts set and the enabled plugins bring (with the HUD: hidden with it).
     pub(super) fn draw_script_hud(&self) {
-        if self.world.hud.is_empty() && self.plugin_hud.is_empty() {
+        if self.world.on_screen.hud.is_empty() && self.plugins.hud.is_empty() {
             return;
         }
         let _font = role(Role::Hud);
         let (sw, sh) = (screen_width(), screen_height());
-        for e in self.plugin_hud.values().chain(self.world.hud.values()).filter(|e| !self.hud_hidden(e)) {
+        for e in self.plugins.hud.values().chain(self.world.on_screen.hud.values()).filter(|e| !self.hud_hidden(e)) {
             match &e.kind {
                 HudKind::Text { text } => {
                     let size = if e.size > 0.0 { e.size } else { HUD_TEXT };
@@ -197,7 +194,7 @@ impl Game {
 
     /// The open script window (over everything else).
     pub(super) fn draw_script_window(&self) {
-        let Some(ui) = &self.script_window else { return };
+        let Some(ui) = &self.windows.script else { return };
         let _font = role(Role::Ui);
         let (sw, sh) = (screen_width(), screen_height());
         draw_rectangle(0.0, 0.0, sw, sh, Color::new(0.0, 0.0, 0.0, 0.45));
@@ -240,9 +237,9 @@ impl Game {
     /// window (`id[rows]`, the selected button starting with `>`, or `-`).
     pub(super) fn script_ui_status(&self) -> (Vec<String>, String) {
         let hud = self
-            .plugin_hud
+            .plugins.hud
             .iter()
-            .chain(self.world.hud.iter())
+            .chain(self.world.on_screen.hud.iter())
             .map(|(id, e)| {
                 let extra = match &e.kind {
                     HudKind::Bar { value, max, .. } => format!(":{}/{}", self.source_value(value), self.source_value(max)),
@@ -253,7 +250,7 @@ impl Game {
                 format!("{id}:{}{extra}@{}+{},{}{}", e.kind_name(), e.anchor.name(), e.x, e.y, if self.hud_hidden(e) { ":hidden" } else { "" })
             })
             .collect();
-        let win = match &self.script_window {
+        let win = match &self.windows.script {
             None => "-".to_string(),
             Some(ui) => {
                 let mut b = 0;

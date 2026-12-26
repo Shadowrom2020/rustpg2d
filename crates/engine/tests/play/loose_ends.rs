@@ -52,7 +52,7 @@ fn standing_up_a_goblin_s_blade_and_names_in_fights() {
     m.entities.push(EntityInstance::new(uid, EntityKind::Character, "goblin_test", 30.0 * 32.0 + 16.0, 24.0 * 32.0 + 31.0));
     rustpg_engine::map::io::save(&m, &root.join("maps/loose.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
-    let save_at = |x: f32, y: f32| format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"loose\", player_pos: ({:.1}, {:.1}), player_facing: Right, day: 1, hour: 12.0)", x * 32.0 + 16.0, y * 32.0 + 16.0);
+    let save_at = |x: f32, y: f32| format!("(version: 4, place: (map: \"loose\", pos: ({:.1}, {:.1}), facing: Right), clock: (day: 1, hour: 12.0))", x * 32.0 + 16.0, y * 32.0 + 16.0);
     std::fs::write(root.join("saves/wolf.ron"), save_at(3.0, 6.0)).unwrap();
     std::fs::write(root.join("saves/goblin.ron"), save_at(29.0, 24.0)).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
@@ -82,8 +82,8 @@ fn standing_up_a_goblin_s_blade_and_names_in_fights() {
     project.db.reindex();
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/wolf.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 300, |g| field(g, "map") == "loose" && field(g, "tile") == "(3,6)" && !g.fading()), "the test room: {}", game.status());
-    game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.person.own.max_hp = 1000;
+    game.world.hero.hp = Some(1000);
 
     // The wolf knocked prone: it falls, and at its turn stands up (the clip played back) before it bites.
     game.console_command("start_combat()");
@@ -122,8 +122,8 @@ fn standing_up_a_goblin_s_blade_and_names_in_fights() {
     // The goblin beside the hero: its scimitar, not its bow (a ranged attack within 5 ft has disadvantage).
     game.load_game("goblin").expect("the save beside the goblin loads");
     assert!(until(&mut game, 600, |g| field(g, "tile") == "(29,24)" && !g.fading()), "beside the goblin: {}", game.status());
-    game.world.hero_own.max_hp = 1000;
-    game.world.player_hp = Some(1000);
+    game.world.person.own.max_hp = 1000;
+    game.world.hero.hp = Some(1000);
     game.console_command("start_combat()");
     assert!(until(&mut game, 600, |g| g.status().contains("-goblin_test:")), "the goblin fights: {}", game.status());
     let mut names = 0;
@@ -187,7 +187,7 @@ fn a_bystander_saved_in_a_chasm_stands_on_its_rim() {
     // A save from before the mend: the bystander at the bottom of the chasm (8,3), fallen from the rim (7,3).
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let save = format!(
-        "(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{\"rimroom\": {{{uid}: (active: true, x: {:.1}, y: {:.1}, facing: Down, in_chasm: Some((7, 3)))}}}}, fired: [], current_map: \"rimroom\", player_pos: (80.0, 112.0), player_facing: Right, day: 1, hour: 12.0)",
+        "(version: 4, place: (map: \"rimroom\", pos: (80.0, 112.0), facing: Right), clock: (day: 1, hour: 12.0), maps: (entities: {{\"rimroom\": {{{uid}: (active: true, x: {:.1}, y: {:.1}, facing: Down, in_chasm: Some((7, 3)))}}}}))",
         8.0 * 32.0 + 16.0,
         3.0 * 32.0 + 31.0
     );

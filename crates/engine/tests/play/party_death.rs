@@ -50,7 +50,7 @@ fn room_with(tmp: &Scratch, foe: bool) -> Game {
     rustpg_engine::map::io::save(&far, &root.join("maps/farroom.map")).unwrap();
     std::fs::create_dir_all(root.join("saves")).unwrap();
     let (hx, hy) = (3.0 * 32.0 + 16.0, 6.0 * 32.0 + 16.0);
-    let text = format!("(version: 3, flags: [], vars: {{}}, inventory: (slots: []), entities: {{}}, fired: [], current_map: \"deathroom\", player_pos: ({hx:.1}, {hy:.1}), player_facing: Right, day: 1, hour: 12.0)");
+    let text = format!("(version: 4, place: (map: \"deathroom\", pos: ({hx:.1}, {hy:.1}), facing: Right), clock: (day: 1, hour: 12.0))");
     std::fs::write(root.join("saves/start.ron"), text).unwrap();
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
@@ -76,13 +76,13 @@ fn room_with(tmp: &Scratch, foe: bool) -> Game {
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "deathroom" && !g.fading()), "the test room: {}", game.status());
     hero_ready(&mut game);
-    game.world.slots_spent = [0; 9];
-    game.world.spells = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
-    game.world.prepared = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.slots_spent = [0; 9];
+    game.world.hero.spells = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = ["revivify", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.console_command(r#"give_item("diamond", 20); give_item("component-pouch", 1)"#);
     for name in ["kit", "lin"] {
         game.console_command(&format!(r#"join_party("{name}")"#));
-        assert!(until(&mut game, 30, |g| g.world.companions.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
+        assert!(until(&mut game, 30, |g| g.world.party.members.iter().any(|c| c.name == name)), "{name} joins: {}", game.status());
     }
     frames(&mut game, 4);
     game
@@ -90,17 +90,17 @@ fn room_with(tmp: &Scratch, foe: bool) -> Game {
 
 /// The hero as the test wants them (again after loading): a cleric of level 9, STR 16, hit points to spare.
 fn hero_ready(game: &mut Game) {
-    game.world.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
-    game.world.more_classes.clear();
-    game.world.level = 9;
-    game.world.abilities = Abilities([16, 12, 14, 12, 18, 12]);
-    game.world.ability_base = None;
-    game.world.hero_own.max_hp = 500;
-    game.world.player_hp = Some(500);
+    game.world.hero.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });
+    game.world.hero.more_classes.clear();
+    game.world.hero.level = 9;
+    game.world.person.abilities = Abilities([16, 12, 14, 12, 18, 12]);
+    game.world.person.ability_base = None;
+    game.world.person.own.max_hp = 500;
+    game.world.hero.hp = Some(500);
 }
 
 fn var(game: &Game, name: &str) -> i64 {
-    game.world.vars.get(name).copied().unwrap_or(-99)
+    game.world.story.vars.get(name).copied().unwrap_or(-99)
 }
 
 /// The pounds of a `load=` value (`150/240`, `200/150:dragging`).
@@ -123,7 +123,7 @@ fn hp(game: &Game, name: &str) -> Option<i32> {
 }
 
 fn diamonds(game: &Game) -> u32 {
-    game.world.inventory.count("diamond")
+    game.world.hero.inventory.count("diamond")
 }
 
 fn click(game: &mut Game, pos: Vec2, b: MouseButton) {
@@ -141,13 +141,13 @@ fn kill_by_saves(game: &mut Game) {
     game.console_command(&format!(r#"heal_character("kit", -{now})"#));
     assert!(until(game, 60, |g| field(g, "death_saves").contains("kit:")), "Kit is down and rolls death saves: {}", game.status());
     for _ in 0..3 {
-        if !game.world.companions.iter().any(|c| c.name == "kit") {
+        if !game.world.party.members.iter().any(|c| c.name == "kit") {
             break;
         }
         game.console_command(r#"heal_character("kit", -1)"#);
         frames(game, 3);
     }
-    assert!(until(game, 60, |g| g.world.dead.iter().any(|d| d.member.name == "kit") && field(g, "combat") == "off"), "Kit died, the turns are over: {}", game.status());
+    assert!(until(game, 60, |g| g.world.party.dead.iter().any(|d| d.member.name == "kit") && field(g, "combat") == "off"), "Kit died, the turns are over: {}", game.status());
 }
 
 /// Opens the loot window of the corpse on tile (x, y) by a right-click on it.
@@ -203,9 +203,9 @@ fn a_dead_member_is_carried_and_brought_back() {
 
     // Dead again; a minute of play later Revivify refuses (the clock stands still: the minute is play's own).
     kill_by_saves(&mut game);
-    let clock = game.world.play_clock;
+    let clock = game.world.clock.play_clock;
     frames(&mut game, 1240);
-    assert!(game.world.play_clock - clock >= 61.0, "a minute of play passed: {}", game.world.play_clock - clock);
+    assert!(game.world.clock.play_clock - clock >= 61.0, "a minute of play passed: {}", game.world.clock.play_clock - clock);
     assert_eq!(game.cast_out_of_fight("revivify", None, false), Ok(()));
     frames(&mut game, 2);
     assert!(game.status().contains("dead too long for this spell"), "Revivify refuses: {}", game.status());
@@ -223,7 +223,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     frames(&mut game, 3);
     assert_eq!(field(&game, "corpses"), "-", "the body was taken: the corpse is gone");
     assert_eq!(field(&game, "dead"), "kit:carried>player");
-    let body = game.world.inventory.slots.iter().flatten().find(|s| s.item.starts_with("body:")).expect("the body in the hero's bag").item.clone();
+    let body = game.world.hero.inventory.slots.iter().flatten().find(|s| s.item.starts_with("body:")).expect("the body in the hero's bag").item.clone();
     // (Named as players read the member, not by its script name `kit`, with the engine's own icon.)
     let def = game.project.db.item(&body).expect("the body's item");
     assert_eq!((def.name.as_str(), def.icon.as_str()), ("Kit's body", rustpg_engine::icons::BODY_ICON), "the body's item");
@@ -234,7 +234,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     let lin_before = pounds(&load_of(&game, "lin"));
     game.console_command(r#"open_companion("lin")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("lin")), "Lin's window: {}", game.status());
-    let k = game.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
+    let k = game.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
     let slot = game.slot_screen_pos("player", k).expect("the body in the hero's panel");
     click(&mut game, slot, MouseButton::Left);
     inject(&[KeyCode::Escape], &[KeyCode::Escape]);
@@ -267,7 +267,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     game.console_command(r#"open_companion("lin")"#);
     assert!(until(&mut game, 30, |g| field(g, "compwin").starts_with("lin")), "Lin's window: {}", game.status());
     let slot = game.slot_screen_pos("bag", 0).expect("Lin's first bag slot");
-    click(&mut game, slot, MouseButton::Left);
+    click(&mut game, slot, MouseButton::Right);
     inject(&[KeyCode::Escape], &[KeyCode::Escape]);
     frames(&mut game, 1);
     inject(&[], &[]);
@@ -277,7 +277,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     frames(&mut game, 1);
     inject(&[], &[]);
     frames(&mut game, 3);
-    let k = game.world.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
+    let k = game.world.hero.inventory.slots.iter().position(|s| s.as_ref().is_some_and(|s| s.item.starts_with("body:"))).unwrap();
     let from = game.slot_screen_pos("player", k).expect("the body's slot in the hero's bag");
     let to = vec2(8.0, screen_height() / 2.0);
     let l = MouseButton::Left;
@@ -307,7 +307,7 @@ fn a_dead_member_is_carried_and_brought_back() {
 
     // Dead at once (massive damage); the body decays: Raise Dead refuses, a script's revive() brings Kit back.
     game.console_command(r#"heal_character("kit", -500)"#);
-    assert!(until(&mut game, 30, |g| g.world.dead.iter().any(|d| d.member.name == "kit")), "massive damage kills: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.dead.iter().any(|d| d.member.name == "kit")), "massive damage kills: {}", game.status());
     game.advance_time(2.0);
     frames(&mut game, 3);
     assert_eq!(field(&game, "dead"), "kit:gone", "the body decayed: {}", game.status());
@@ -315,7 +315,7 @@ fn a_dead_member_is_carried_and_brought_back() {
     frames(&mut game, 2);
     assert_eq!(var(&game, "body"), 0);
     // (A fresh 5th-level slot: a cleric of level 9 has one.)
-    game.world.slots_spent = [0; 9];
+    game.world.hero.slots_spent = [0; 9];
     assert_eq!(game.cast_out_of_fight("raise-dead", None, false), Ok(()));
     frames(&mut game, 2);
     assert!(game.status().contains("No one fallen within reach"), "Raise Dead needs the body: {}", game.status());
@@ -350,14 +350,14 @@ fn true_resurrection_needs_no_body() {
     }
     let tmp = Scratch::new("party_death_true");
     let mut game = room(&tmp);
-    game.world.level = 17;
-    game.world.spells = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
-    game.world.prepared = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.level = 17;
+    game.world.hero.spells = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
+    game.world.hero.prepared = ["true-resurrection", "raise-dead"].iter().map(|s| s.to_string()).collect();
     game.console_command(r#"give_item("flawless-diamond", 1)"#);
     frames(&mut game, 2);
     // Both dead at once (massive damage), their bodies gone with the hero's leaving the map and coming back.
     game.console_command(r#"heal_character("kit", -500); heal_character("lin", -500)"#);
-    assert!(until(&mut game, 30, |g| g.world.dead.len() == 2), "both dead: {}", game.status());
+    assert!(until(&mut game, 30, |g| g.world.party.dead.len() == 2), "both dead: {}", game.status());
     assert_eq!(field(&game, "party"), "1/4");
     game.transition("farroom", Arrival::Pos(vec2(5.0 * 32.0 + 16.0, 5.0 * 32.0 + 16.0)));
     assert!(until(&mut game, 300, |g| field(g, "map") == "farroom" && !g.fading()), "the other map: {}", game.status());
@@ -373,9 +373,9 @@ fn true_resurrection_needs_no_body() {
     frames(&mut game, 120);
     press(&mut game, KeyCode::Down);
     press(&mut game, KeyCode::E);
-    assert!(until(&mut game, 120, |g| g.world.companions.iter().any(|c| c.name == "lin")), "Lin is back: {}", game.status());
+    assert!(until(&mut game, 120, |g| g.world.party.members.iter().any(|c| c.name == "lin")), "Lin is back: {}", game.status());
     assert_eq!((field(&game, "party"), field(&game, "dead")), ("2/4".to_string(), "kit:gone".to_string()), "{}", game.status());
-    assert_eq!(game.world.inventory.count("flawless-diamond"), 0, "the diamond used up");
+    assert_eq!(game.world.hero.inventory.count("flawless-diamond"), 0, "the diamond used up");
     let lin = hp(&game, "lin").expect("Lin is a member");
     assert_eq!(lin, 12, "with all its hit points");
 }
@@ -391,17 +391,57 @@ fn revivify_in_a_fight_at_the_square_of_the_body() {
     assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
     // Kit killed in the fight (massive damage): out of the order, its body where it fell.
     game.console_command(r#"heal_character("kit", -500)"#);
-    assert!(until(&mut game, 60, |g| g.world.dead.len() == 1), "Kit died: {}", game.status());
+    assert!(until(&mut game, 60, |g| g.world.party.dead.len() == 1), "Kit died: {}", game.status());
     let (bx, by) = body_tile(&game);
     // The hero's turn (the others' turns passed by the AI): Revivify at the square of the body, next to the hero.
     game.turn_command("ai lin on");
     game.turn_command("ai Gob on");
     assert!(until(&mut game, 1200, |g| field(g, "combat").split(':').nth(1) == Some("player")), "the hero's turn: {}", field(&game, "combat"));
-    let rounds = game.world.play_clock;
+    let rounds = game.world.clock.play_clock;
     assert_eq!(game.turn_command(&format!("cast revivify {bx} {by}")), "ok", "{}", game.status());
     frames(&mut game, 5);
-    assert!(game.world.play_clock - rounds < 60.0);
+    assert!(game.world.clock.play_clock - rounds < 60.0);
     assert_eq!((hp(&game, "kit"), field(&game, "party"), field(&game, "dead")), (Some(1), "3/4".to_string(), "-".to_string()), "Kit is back: {}", game.status());
     let status = game.status();
     assert!(status.contains("+kit:1/"), "back in the fight's order: {status}");
+}
+
+/// Passes turns in the fight until the hero's comes `times` times (the hero ends each, the others' are the AI's).
+fn hero_turns(game: &mut Game, times: usize) {
+    for k in 0..times {
+        let hero = |g: &Game| g.heros_turn();
+        assert!(until(game, 1200, hero), "the hero's turn {k}: {}", game.status());
+        assert_eq!(game.turn_command("end"), "ok", "{}", game.status());
+        frames(game, 2);
+    }
+}
+
+/// A member sent away (`leave_party`) and another killed: the turns go on without either, whether the first left
+/// before the fight or during it.
+#[test]
+fn a_fight_goes_on_after_one_left_and_one_died() {
+    if !crate::common::start("party_death::a_fight_goes_on_after_one_left_and_one_died", 640, 360, 1.0 / 20.0) {
+        return;
+    }
+    let tmp = Scratch::new("party_death_left");
+    for during in [false, true] {
+        let mut game = room_with(&tmp, true);
+        let leave = r#"leave_party("lin")"#;
+        if !during {
+            game.console_command(leave);
+        }
+        game.console_command("start_combat()");
+        assert!(until(&mut game, 600, |g| field(g, "combat") != "off"), "a fight: {}", game.status());
+        for name in ["kit", "Gob"] {
+            game.turn_command(&format!("ai {name} on"));
+        }
+        if during {
+            game.console_command(leave);
+        }
+        frames(&mut game, 2);
+        assert_eq!(field(&game, "party"), "2/4", "Lin left (in the fight: {during}): {}", game.status());
+        game.console_command(r#"heal_character("kit", -500)"#);
+        assert!(until(&mut game, 60, |g| g.world.party.dead.len() == 1), "Kit died: {}", game.status());
+        hero_turns(&mut game, 3);
+    }
 }

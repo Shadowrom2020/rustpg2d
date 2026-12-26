@@ -82,7 +82,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, _| {
             need_project(ws)?;
             let was = ws.is_dirty();
-            ws.save_all();
+            ws.save_all()?;
             Ok(if ws.is_dirty() { ws.status.0.clone() } else if was { "Saved".into() } else { "Nothing to save".into() })
         },
     },
@@ -263,7 +263,7 @@ pub const COMMANDS: &[Command] = &[
         run: |ws, a| {
             need_project(ws)?;
             let out = std::path::PathBuf::from(arg(a, 0, "folder")?);
-            let mut manifest = rustpg_engine::packs::PackManifest::new(&arg(a, 1, "title")?.replace('_', " "));
+            let mut manifest = rustpg_content::packs::PackManifest::new(&arg(a, 1, "title")?.replace('_', " "));
             manifest.version = arg(a, 2, "version")?.to_string();
             let (mut assets, mut plugins) = (Vec::new(), Vec::new());
             for w in &a[3.min(a.len())..] {
@@ -389,7 +389,10 @@ pub const COMMANDS: &[Command] = &[
             need_project(ws)?;
             let kind = kind_named(arg(a, 0, "kind")?)?;
             let id = arg(a, 1, "id")?;
+            // (The step says which one it was: its name is asked for while it is there.)
+            let step = ws.def_step_name(kind, id, Some("deleted"));
             ws.delete_def(kind, id, a.get(2).is_some_and(|f| f == "force"))?;
+            ws.begin(&step);
             Ok(format!("Deleted {} \"{id}\"", kind.name()))
         },
     },
@@ -402,6 +405,7 @@ pub const COMMANDS: &[Command] = &[
         changes: true,
         run: |ws, a| {
             let (kind, id) = asset(ws, a)?;
+            ws.unname();
             let tag = crate::meta::tidy_tag(&a[2.min(a.len())..].join(" "));
             if tag.is_empty() {
                 return Err("which tag?".into());
@@ -419,6 +423,7 @@ pub const COMMANDS: &[Command] = &[
         changes: true,
         run: |ws, a| {
             let (kind, id) = asset(ws, a)?;
+            ws.unname();
             let tag = crate::meta::tidy_tag(&a[2.min(a.len())..].join(" "));
             if !ws.meta_edit(kind, &id, |m| m.tags.retain(|t| !t.eq_ignore_ascii_case(&tag))) {
                 return Err(format!("{} \"{id}\" has no tag \"{tag}\"", kind.name()));
@@ -435,6 +440,7 @@ pub const COMMANDS: &[Command] = &[
         changes: true,
         run: |ws, a| {
             let (kind, id) = asset(ws, a)?;
+            ws.unname();
             let folder = crate::meta::tidy_folder(&a[2.min(a.len())..].join(" "));
             ws.meta_edit(kind, &id, |m| m.folder = folder.clone());
             Ok(if folder.is_empty() { format!("{} \"{id}\" is in no folder", kind.name()) } else { format!("{} \"{id}\" is in {folder}", kind.name()) })
@@ -449,6 +455,7 @@ pub const COMMANDS: &[Command] = &[
         changes: true,
         run: |ws, a| {
             let (kind, id) = asset(ws, a)?;
+            ws.unname();
             let on = a.get(2).is_none_or(|w| w != "off");
             ws.meta_edit(kind, &id, |m| m.favorite = on);
             Ok(format!("{} \"{id}\" is {} favourite", kind.name(), if on { "a" } else { "no" }))
@@ -463,6 +470,7 @@ pub const COMMANDS: &[Command] = &[
         changes: true,
         run: |ws, a| {
             let (kind, id) = asset(ws, a)?;
+            ws.unname();
             let notes = a[2.min(a.len())..].join(" ");
             ws.meta_edit(kind, &id, |m| m.notes = notes.clone());
             Ok(format!("Notes of {} \"{id}\": {}", kind.name(), if notes.is_empty() { "none" } else { &notes }))
@@ -1429,5 +1437,36 @@ mod tests {
         assert_eq!(kind_named("item").unwrap(), RefKind::Item);
         assert_eq!(kind_named("Map").unwrap(), RefKind::Map);
         assert!(kind_named("thing").is_err());
+    }
+
+    /// A tag, a folder, a deletion: the step in the history says which definition it was (E11 of
+    /// the editor's complete test: they were all just "Tag" and "Delete definition").
+    #[test]
+    fn a_steps_name_says_which_definition_it_was() {
+        let dir = std::env::temp_dir().join(format!("rustpg-step-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.run_line("defs.make item Red apple").unwrap();
+        ws.history_frame(None);
+        for (line, step) in [
+            ("meta.tag item red_apple walk", "Red apple: tag \"walk\""),
+            ("meta.untag item red_apple walk", "Red apple: tag \"walk\" removed"),
+            ("meta.folder item red_apple Food/Fruit", "Red apple: in the folder Food/Fruit"),
+            ("meta.folder item red_apple", "Red apple: out of its folder"),
+            ("meta.favorite item red_apple on", "Red apple: a favourite"),
+            ("meta.notes item red_apple for the baker", "Red apple: notes"),
+            ("meta.tag map start first", "start: tag \"first\""),
+            ("defs.delete item red_apple", "Red apple: deleted"),
+        ] {
+            ws.run_line(line).unwrap_or_else(|e| panic!("{line}: {e}"));
+            assert_eq!(ws.timeline.done.last().map(|c| c.label.as_str()), Some(step), "{line}");
+        }
+        // Refused or without an effect: no step, and the next one isn't called after it.
+        let steps = ws.timeline.done.len();
+        assert!(ws.run_line("defs.delete item red_apple").is_err());
+        ws.run_line("meta.tag map start first").unwrap();
+        assert_eq!(ws.timeline.done.len(), steps);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }

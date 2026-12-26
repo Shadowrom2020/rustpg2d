@@ -71,7 +71,7 @@ fn start(tmp: &Scratch, map: &str, spawn: &str, upkeep: bool) -> Game {
     let mut game = Game::new(project, StartOptions { title: false, map: Some(map.into()), spawn: Some(spawn.into()), cutscene: Some("vehicle_quiet".into()), ..Default::default() }).expect("the game starts");
     game.set_road_encounters(RoadEncounters::Never);
     settled(&mut game);
-    game.world.hour = 9.0;
+    game.world.clock.hour = 9.0;
     game
 }
 
@@ -96,8 +96,8 @@ fn travel(game: &mut Game) -> f64 {
     let set_out = game.world.total_hours();
     let at = game.travel_button_pos("travel").expect("the travel button");
     click(game, at);
-    assert!(game.world.journey.is_some(), "the journey starts: {}", said(game, "travel"));
-    assert!(until(game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(game, "journey"));
+    assert!(game.world.travel.journey.is_some(), "the journey starts: {}", said(game, "travel"));
+    assert!(until(game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(game, "journey"));
     settled(game);
     game.world.total_hours() - set_out
 }
@@ -129,7 +129,7 @@ fn the_horse_hired_in_the_village_takes_the_coast_road_quicker_for_its_fare() {
     click(&mut game, button);
     assert!(said(&game, "journey").contains(&format!("vehicle=horse(passage) paid={fare}")), "{}", said(&game, "journey"));
     assert_eq!(game.money_cp(), money - fare, "the fare paid when setting out");
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends: {}", said(&game, "journey"));
     settled(&mut game);
     let hours = game.world.total_hours() - set_out;
     assert_eq!(said(&game, "map"), "harbour");
@@ -159,12 +159,12 @@ fn the_rowing_boat_waits_where_it_was_left_and_a_save_on_its_way_loads() {
     let button = game.travel_button_pos("travel").unwrap();
     click(&mut game, button);
     assert!(said(&game, "journey").contains("vehicle=rowing_boat(own)"), "{}", said(&game, "journey"));
-    assert!(until(&mut game, 400, |g| g.world.journey.as_ref().is_some_and(|j| j.progress() > 0.4)), "on the way: {}", said(&game, "journey"));
+    assert!(until(&mut game, 400, |g| g.world.travel.journey.as_ref().is_some_and(|j| j.progress() > 0.4)), "on the way: {}", said(&game, "journey"));
     game.save_game("boat").expect("saved on the brook");
     game.finish_writes();
     let saved = WorldState::from_ron(&std::fs::read_to_string(tmp.join("proj/saves/boat.ron")).unwrap()).expect("the save reads");
-    assert!(saved.journey.as_ref().and_then(|j| j.vehicle.as_ref()).is_some_and(|v| v.vehicle == "rowing_boat" && v.owned), "the save holds the boat's journey");
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends");
+    assert!(saved.travel.journey.as_ref().and_then(|j| j.vehicle.as_ref()).is_some_and(|v| v.vehicle == "rowing_boat" && v.owned), "the save holds the boat's journey");
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends");
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     let hours = game.world.total_hours() - set_out;
@@ -199,7 +199,7 @@ fn the_rowing_boat_waits_where_it_was_left_and_a_save_on_its_way_loads() {
     // The save from the brook: the boat's journey goes on and ends at the harbour.
     game.load_game("boat").expect("the save loads");
     assert!(until(&mut game, 400, |g| said(g, "journey").contains("vehicle=rowing_boat(own)")), "the boat's journey again: {}", game.status());
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "and ends");
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "and ends");
     settled(&mut game);
     assert_eq!(said(&game, "map"), "harbour");
     assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/harbour"));
@@ -281,7 +281,7 @@ fn a_captain_sells_the_passage_in_a_script_and_the_voyage_fades_out_and_in() {
     // With the fare: paid, the map fades out as she casts off, then the voyage, then the isle.
     let set_out = game.world.total_hours();
     game.run_script("captain_sail");
-    assert!(until(&mut game, 20, |g| g.world.journey.is_some()), "the voyage starts: {}", game.status());
+    assert!(until(&mut game, 20, |g| g.world.travel.journey.is_some()), "the voyage starts: {}", game.status());
     assert!(said(&game, "journey").contains(&format!("vehicle=ship(passage) paid={fare}")), "{}", said(&game, "journey"));
     assert_eq!(game.money_cp(), 0, "the fare paid");
     assert!(said(&game, "travel").contains("fade=cast_off"), "{}", said(&game, "travel"));
@@ -293,7 +293,7 @@ fn a_captain_sells_the_passage_in_a_script_and_the_voyage_fades_out_and_in() {
     assert_eq!(said(&game, "journey"), progress, "the clock waits for the fade");
     assert!(until(&mut game, 60, |g| !said(g, "travel").contains("fade=")), "the screen fades in: {}", said(&game, "travel"));
     assert!(until(&mut game, 400, |g| said(g, "travel").contains("fade=arrive")), "the arrival fades: {}", said(&game, "journey"));
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the voyage ends: {}", said(&game, "journey"));
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the voyage ends: {}", said(&game, "journey"));
     settled(&mut game);
     assert_eq!(said(&game, "map"), "gull_isle");
     assert!((game.world.total_hours() - set_out - 6.0).abs() < 0.1, "six hours at sea");
@@ -319,7 +319,7 @@ fn the_ships_own_encounters_are_met_at_sea_on_its_deck() {
     assert!(until(&mut game, 1800, |g| field(g, "map") == "ship_deck" && !g.fading()), "the ship's encounter: {}", said(&game, "journey"));
     let j = said(&game, "journey");
     assert!(j.contains("stop=encounter fight=ship_deck:low:") && j.contains("vehicle_encounter@"), "the ship's own table rolled, fought on the deck: {j}");
-    let fight = game.world.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");
+    let fight = game.world.travel.journey.as_ref().and_then(|j| j.fight.as_ref()).expect("the fight");
     assert!(!fight.group.is_empty() && fight.group.iter().all(|m| ship.encounters.monsters.iter().any(|t| t.character == *m)), "the ship's monsters: {:?}", fight.group);
 }
 
@@ -341,14 +341,14 @@ fn a_waiting_boat_costs_its_upkeep_and_a_day_unpaid_is_owed() {
     assert!(cash >= day, "{cash}");
 
     // A day passes: its upkeep is paid.
-    game.world.day += 1;
+    game.world.clock.day += 1;
     frames(&mut game, 3);
     assert_eq!(said(&game, "upkeep"), format!("on,paid={day}"));
     assert_eq!(game.money_cp(), cash - day);
     // Another, with an empty purse: owed.
     let rest = game.money_cp();
     assert!(game.pay_cp(rest));
-    game.world.day += 1;
+    game.world.clock.day += 1;
     frames(&mut game, 3);
     assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/village:owed=1"));
     assert_eq!(said(&game, "upkeep"), format!("on,paid={day}"));
@@ -368,7 +368,7 @@ fn a_waiting_boat_costs_its_upkeep_and_a_day_unpaid_is_owed() {
     assert!(said(&game, "journey").contains(&format!("vehicle=rowing_boat(own) paid={owed}")), "{}", said(&game, "journey"));
     assert_eq!(game.money_cp(), 10 - owed);
     assert_eq!(said(&game, "upkeep"), format!("on,paid={}", day + owed));
-    assert!(until(&mut game, 800, |g| g.world.journey.is_none()), "the journey ends");
+    assert!(until(&mut game, 800, |g| g.world.travel.journey.is_none()), "the journey ends");
     settled(&mut game);
     assert_eq!(said(&game, "vehicles"), format!("rowing_boat@{WORLD}/harbour"), "paid off and moored at the harbour");
 }

@@ -8,6 +8,9 @@
 //! | [`cache_base`] | `$XDG_CACHE_HOME`, else `~/.cache` | `%LOCALAPPDATA%` | `~/Library/Caches` |
 //! | [`home`] | `$HOME` | `%USERPROFILE%` | `$HOME` |
 //!
+//! Also where a released game finds itself: its project beside the executable ([`bundled_root`]) and its saves
+//! ([`user_saves_dir`], by its name's [`slug`]).
+//!
 //! Callers ask [`own_folder`] for the program's folder inside one of these (`rustpg/…`, then a game's slug).
 
 use std::path::PathBuf;
@@ -102,9 +105,9 @@ fn adopt(base: &std::path::Path, new: &str, old: &str) {
     let part = base.join(format!("{new}.taking-over"));
     let _ = std::fs::remove_dir_all(&part);
     match copy_tree(&old_dir, &part).and_then(|_| std::fs::rename(&part, &new_dir)) {
-        Ok(()) => eprintln!("[paths] took over {} as a copy in {} (the old folder is left as it is)", old_dir.display(), new_dir.display()),
+        Ok(()) => crate::say!(Paths, "took over {} as a copy in {} (the old folder is left as it is)", old_dir.display(), new_dir.display()),
         Err(e) => {
-            eprintln!("[paths] could not copy {} to {}: {e}; going on with an empty folder", old_dir.display(), new_dir.display());
+            crate::say!(Paths, "could not copy {} to {}: {e}; going on with an empty folder", old_dir.display(), new_dir.display());
             let _ = std::fs::remove_dir_all(&part);
             let _ = std::fs::create_dir_all(&new_dir);
         }
@@ -209,6 +212,54 @@ pub fn cache_base() -> Option<PathBuf> {
     } else {
         var("XDG_CACHE_HOME").or_else(|| home().map(|h| h.join(".cache")))
     }
+}
+
+/// Folder next to the executable that holds the project in a bundle.
+pub const DATA_DIR: &str = "data";
+
+/// A file-name friendly version of a game name ("My Game!" → "my-game").
+pub fn slug(name: &str) -> String {
+    let mut s = String::new();
+    for c in name.trim().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            s.push(c);
+        } else if !s.ends_with('-') && !s.is_empty() {
+            s.push('-');
+        }
+    }
+    let s = s.trim_end_matches('-').to_string();
+    if s.is_empty() { "game".into() } else { s }
+}
+
+/// The project bundled with the running executable, if any: `data/` next to it, or in a macOS
+/// application bundle `Contents/Resources/data` (the executable is in `Contents/MacOS`); else
+/// `data.pack` in one of those places, mounted in `sys` as that `data` folder.
+pub fn bundled_root() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    let places = [dir.to_path_buf(), dir.join("..").join("Resources")];
+    if let Some(d) = places.iter().map(|p| p.join(DATA_DIR)).find(|d| d.join("project.ron").exists()) {
+        return Some(d);
+    }
+    // A packed game: its files are served from data.pack as if they were in the data folder.
+    let place = places.iter().find(|p| p.join(crate::pack::PACK_FILE).is_file())?;
+    match crate::pack::Pack::open(&place.join(crate::pack::PACK_FILE)) {
+        Ok(pack) => {
+            let root = place.join(DATA_DIR);
+            crate::sys::mount_pack(root.clone(), pack);
+            Some(root)
+        }
+        Err(e) => {
+            crate::say!(Game, "{e:#}");
+            None
+        }
+    }
+}
+
+/// Where a released game keeps its save games: `$XDG_DATA_HOME/<slug>/saves` (default
+/// `~/.local/share/<slug>/saves`), on Windows `%APPDATA%\<slug>\saves`.
+pub fn user_saves_dir(game_name: &str) -> Option<PathBuf> {
+    Some(saves_base()?.join(slug(game_name)).join("saves"))
 }
 
 #[cfg(test)]
@@ -321,5 +372,12 @@ mod tests {
                 assert_eq!(config_base(), Some(h.join(".config")));
             }
         }
+    }
+
+    #[test]
+    fn slugs() {
+        assert_eq!(slug("My Game!"), "my-game");
+        assert_eq!(slug("  Ünïcode -- Quest 2 "), "n-code-quest-2");
+        assert_eq!(slug("!!!"), "game");
     }
 }

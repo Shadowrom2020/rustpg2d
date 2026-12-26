@@ -13,9 +13,17 @@ use crate::map::{io as map_io, Map};
 pub struct ProjectConfig {
     pub name: String,
     /// The version of R(ust)PG that wrote the file (written by the editor whenever it saves the
-    /// settings). A project without it was made before 0.41.0 and is refused ([`refuse_older`]).
+    /// settings).
     #[serde(default, serialize_with = "write_engine_version")]
     pub engine_version: String,
+    /// The number of the project's format (written by the editor whenever it saves the settings). A project with a lower
+    /// one, or without it, was made before 0.45.0 and is refused.
+    #[serde(default, serialize_with = "write_format")]
+    pub format: u32,
+    /// What tells this project from every other, whatever its file is called and wherever it lies (made by the editor):
+    /// the folder its play-tests' save games are kept in is named after it. Empty in a project kept as a folder.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
     /// Always [`TILE_SIZE`].
     #[serde(default = "default_tile_size")]
     pub tile_size: u32,
@@ -45,6 +53,14 @@ pub struct ProjectConfig {
     /// Factions and their attitudes (who fights whom); empty = only `hostile` decides.
     #[serde(default, skip_serializing_if = "crate::factions::Factions::is_empty")]
     pub factions: crate::factions::Factions,
+    /// How much the player's standing with a faction falls when the player or the party kills one of its characters and
+    /// nobody of that faction sees it. Knocking one out costs nothing. 0 = a kill nobody saw changes nothing.
+    #[serde(default = "default_kill_standing")]
+    pub kill_standing: u32,
+    /// How much it falls instead when another character of that faction is near (within 12 tiles) and sees who did it.
+    /// 0 = a kill that was seen changes nothing.
+    #[serde(default = "default_kill_standing_seen")]
+    pub kill_standing_seen: u32,
     /// Script hooks: script functions that change what the engine does (`hooks.rs`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub hooks: Vec<crate::hooks::HookDef>,
@@ -374,29 +390,51 @@ fn write_engine_version<S: serde::Serializer>(_: &str, s: S) -> Result<S::Ok, S:
     s.serialize_str(ENGINE_VERSION)
 }
 
-/// The one answer to a file of a version before 0.41.0 (a project or library without
-/// [`ProjectConfig::engine_version`], a save, map or pack of an older format number): those
-/// versions are not read any more. (The game shows it in the player's language: a runtime text.)
-pub const MADE_BEFORE_041: &str = "This was made with a version of R(ust)PG before 0.41.0, which this version can no longer read.";
+/// The number of the format of a project's (and a library's) files, [`ProjectConfig::format`]: 2 since 0.45.0 (1: 0.41.0
+/// to 0.44.0, which wrote none). Raised when files of before can't be read any more, so they are refused plainly.
+pub const PROJECT_FORMAT: u32 = 2;
 
-/// Whether the project (or library) at `root` was written by a version before 0.41.0: its
-/// `project.ron` has no [`ProjectConfig::engine_version`]. A folder without a `project.ron`, or
-/// one that can't be read, is not said to be older (loading it says what is wrong).
-pub fn made_before_041(root: &Path) -> bool {
-    /// The one field of `project.ron` that says it (the rest is not read: an old file may not fit).
-    #[derive(Deserialize)]
-    struct Stamp {
-        #[serde(default)]
-        engine_version: String,
-    }
-    let Ok(text) = crate::sys::read_to_string(&root.join("project.ron")) else { return false };
-    ron::from_str::<Stamp>(&text).is_ok_and(|s| s.engine_version.trim().is_empty())
+fn write_format<S: serde::Serializer>(_: &u32, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_u32(PROJECT_FORMAT)
 }
 
-/// [`made_before_041`] as an error: [`MADE_BEFORE_041`].
+/// The one answer to a file of a version before 0.45.0 (a project, save, map or pack of an older format
+/// number, or without one): those versions are not read any more. (The game shows it in the player's
+/// language: a runtime text.)
+pub const MADE_BEFORE_045: &str = "This was made with a version of R(ust)PG before 0.45.0, which this version can no longer read.";
+
+/// What `project.ron` says of who wrote it (the rest is not read: an old file may not fit).
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Stamp {
+    engine_version: String,
+    format: u32,
+}
+
+/// The [`Stamp`] of the project at `root`; None without a `project.ron`, or for one that can't be read
+/// (loading it says what is wrong).
+fn stamp(root: &Path) -> Option<Stamp> {
+    ron::from_str(&crate::sys::read_to_string(&root.join("project.ron")).ok()?).ok()
+}
+
+/// Whether the project (or library) at `root` was written by a version before 0.45.0: its
+/// `project.ron` has a lower [`ProjectConfig::format`] than [`PROJECT_FORMAT`], or none. A folder
+/// without a `project.ron`, or one that can't be read, is not said to be older.
+pub fn made_before_045(root: &Path) -> bool {
+    stamp(root).is_some_and(|s| s.format < PROJECT_FORMAT)
+}
+
+/// Whether the library at `root` was written by a version before 0.41.0 (its `project.ron` has no
+/// [`ProjectConfig::engine_version`]): a library is no project, it is opened all the same
+/// (`editor_core::starter::open_library`).
+pub fn library_before_041(root: &Path) -> bool {
+    stamp(root).is_some_and(|s| s.engine_version.trim().is_empty())
+}
+
+/// [`made_before_045`] as an error: [`MADE_BEFORE_045`].
 pub fn refuse_older(root: &Path) -> Result<()> {
-    if made_before_041(root) {
-        anyhow::bail!(MADE_BEFORE_041);
+    if made_before_045(root) {
+        anyhow::bail!(MADE_BEFORE_045);
     }
     Ok(())
 }
@@ -407,6 +445,8 @@ impl ProjectConfig {
         ProjectConfig {
             name: name.to_string(),
             engine_version: ENGINE_VERSION.to_string(),
+            format: PROJECT_FORMAT,
+            id: String::new(),
             tile_size: TILE_SIZE,
             start_map: "start".into(),
             start_spawn: "start".into(),
@@ -418,6 +458,8 @@ impl ProjectConfig {
             day_minutes: default_day_minutes(),
             start_hour: default_start_hour(),
             factions: Default::default(),
+            kill_standing: default_kill_standing(),
+            kill_standing_seen: default_kill_standing_seen(),
             hooks: Vec::new(),
             plugins: Vec::new(),
             skills: Default::default(),
@@ -458,6 +500,14 @@ impl ProjectConfig {
         let mut c = s.chars();
         c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
     }
+}
+
+fn default_kill_standing() -> u32 {
+    1
+}
+
+fn default_kill_standing_seen() -> u32 {
+    5
 }
 
 fn default_inventory_size() -> u32 {
@@ -502,11 +552,18 @@ impl GameSfx {
     }
 }
 
-static SAVES_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+/// The projects whose save games lie elsewhere than in their folder: root -> folder.
+static SAVES_DIRS: std::sync::Mutex<std::collections::BTreeMap<PathBuf, PathBuf>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
 
-/// Keeps save games in `dir` instead of the project folder (set once, at startup).
-pub fn set_saves_dir(dir: PathBuf) {
-    let _ = SAVES_DIR.set(dir);
+/// Keeps the save games of the project in `root` in `dir` instead of the project's folder: a released game's (its folder
+/// may be read-only), and those of a project file, whose folder is the editor's working copy.
+pub fn set_saves_dir(root: &Path, dir: PathBuf) {
+    SAVES_DIRS.lock().unwrap_or_else(|e| e.into_inner()).insert(root.to_path_buf(), dir);
+}
+
+/// Where the project in `root` keeps its save games: `<root>/saves`, unless [`set_saves_dir`] chose another folder.
+pub fn saves_dir_of(root: &Path) -> PathBuf {
+    SAVES_DIRS.lock().unwrap_or_else(|e| e.into_inner()).get(root).cloned().unwrap_or_else(|| root.join(crate::pack::SAVES))
 }
 
 pub struct Project {
@@ -552,7 +609,7 @@ pub fn field_hint(raw: &str, field: &str) -> String {
 /// and for folders embedded in a program (the editor's starter library). Entries that can't be
 /// read are left out and logged (`[defs]`); [`parse_defs_with`] hands them to the caller.
 pub fn parse_defs(read: impl Fn(&str) -> Result<Option<String>>) -> Result<Database> {
-    parse_defs_with(read, &mut |w| eprintln!("[defs] {w}"))
+    parse_defs_with(read, &mut |w| crate::say!(Defs, "{w}"))
 }
 
 /// [`parse_defs`], reporting every entry that was left out through `warn`.
@@ -610,9 +667,13 @@ pub fn ron_text<T: Serialize>(value: &T) -> Result<String> {
     Ok(ron::ser::to_string_pretty(value, cfg)?)
 }
 
+/// Writes `value` as a RON file, whole or not at all; a file that holds just that already isn't touched (it keeps its time).
 pub fn write_ron<T: Serialize>(path: &Path, value: &T) -> Result<()> {
     // LF on every platform: projects look the same written on Windows (git, diffs).
     let s = ron_text(value)?;
+    if crate::sys::read(path).is_ok_and(|old| old == s.as_bytes()) {
+        return Ok(());
+    }
     crate::sys::write(path, s.as_bytes()).with_context(|| format!("writing {}", path.display()))
 }
 
@@ -622,7 +683,7 @@ impl Project {
     pub fn load(root: &Path) -> Result<Project> {
         let (p, warnings) = Project::load_with_warnings(root)?;
         for w in warnings {
-            eprintln!("[defs] {w}");
+            crate::say!(Defs, "{w}");
         }
         Ok(p)
     }
@@ -703,78 +764,36 @@ impl Project {
         write_ron(&self.root.join("project.ron"), &self.config)
     }
 
+    /// Writes the definition lists that changed (a file that holds its list already isn't touched) and the visual scripts'
+    /// code. One that can't be written keeps none of the others from it: the error names each file and why.
     pub fn save_defs(&self) -> Result<()> {
-        let d = |n: &str| self.root.join("defs").join(format!("{n}.ron"));
-        write_ron(&d(DEFS[0]), &self.db.textures)?;
-        write_ron(&d(DEFS[1]), &self.db.items)?;
-        write_ron(&d(DEFS[2]), &self.db.props)?;
-        write_ron(&d(DEFS[3]), &self.db.characters)?;
-        write_ron(&d(DEFS[4]), &self.db.sounds)?;
-        write_ron(&d(DEFS[5]), &self.db.quests)?;
-        // Only projects that have structures get the file (older editors ignore it anyway).
-        if !self.db.structures.is_empty() || d(DEFS[6]).exists() {
-            write_ron(&d(DEFS[6]), &self.db.structures)?;
+        let mut failed: Vec<String> = Vec::new();
+        // (The first six are in every project; another list gets its file once there is something in it.)
+        macro_rules! lists {
+            ($($list:ident)*) => {
+                [$((stringify!($list), &|path: &Path, always: bool| {
+                    if always || !self.db.$list.is_empty() || path.exists() { write_ron(path, &self.db.$list) } else { Ok(()) }
+                }),)*]
+            };
         }
-        if !self.db.spells.is_empty() || d(DEFS[7]).exists() {
-            write_ron(&d(DEFS[7]), &self.db.spells)?;
+        /// Writes one list to its file (`true`: also an empty one that has none yet).
+        type Write<'a> = &'a dyn Fn(&Path, bool) -> Result<()>;
+        let lists: [(&str, Write); DEFS.len()] = lists![
+            textures items props characters sounds quests structures spells recipes achievements races models materials scatter fonts skins
+            common_events backgrounds classes diseases cutscenes animations visual_scripts world_maps vehicles feats gods
+        ];
+        for (k, (name, write)) in lists.iter().enumerate() {
+            if let Err(e) = write(&self.root.join("defs").join(format!("{name}.ron")), k < 6) {
+                failed.push(format!("{e:#}"));
+            }
         }
-        if !self.db.recipes.is_empty() || d(DEFS[8]).exists() {
-            write_ron(&d(DEFS[8]), &self.db.recipes)?;
+        if !self.db.visual_scripts.is_empty() || self.root.join("defs/visual_scripts.ron").exists() {
+            if let Err(e) = self.write_visual_scripts() {
+                failed.push(format!("{e:#}"));
+            }
         }
-        if !self.db.achievements.is_empty() || d(DEFS[9]).exists() {
-            write_ron(&d(DEFS[9]), &self.db.achievements)?;
-        }
-        if !self.db.races.is_empty() || d(DEFS[10]).exists() {
-            write_ron(&d(DEFS[10]), &self.db.races)?;
-        }
-        if !self.db.models.is_empty() || d(DEFS[11]).exists() {
-            write_ron(&d(DEFS[11]), &self.db.models)?;
-        }
-        if !self.db.materials.is_empty() || d(DEFS[12]).exists() {
-            write_ron(&d(DEFS[12]), &self.db.materials)?;
-        }
-        if !self.db.scatter.is_empty() || d(DEFS[13]).exists() {
-            write_ron(&d(DEFS[13]), &self.db.scatter)?;
-        }
-        if !self.db.fonts.is_empty() || d(DEFS[14]).exists() {
-            write_ron(&d(DEFS[14]), &self.db.fonts)?;
-        }
-        if !self.db.skins.is_empty() || d(DEFS[15]).exists() {
-            write_ron(&d(DEFS[15]), &self.db.skins)?;
-        }
-        if !self.db.common_events.is_empty() || d(DEFS[16]).exists() {
-            write_ron(&d(DEFS[16]), &self.db.common_events)?;
-        }
-        if !self.db.backgrounds.is_empty() || d(DEFS[17]).exists() {
-            write_ron(&d(DEFS[17]), &self.db.backgrounds)?;
-        }
-        if !self.db.classes.is_empty() || d(DEFS[18]).exists() {
-            write_ron(&d(DEFS[18]), &self.db.classes)?;
-        }
-        if !self.db.diseases.is_empty() || d(DEFS[19]).exists() {
-            write_ron(&d(DEFS[19]), &self.db.diseases)?;
-        }
-        if !self.db.cutscenes.is_empty() || d(DEFS[20]).exists() {
-            write_ron(&d(DEFS[20]), &self.db.cutscenes)?;
-        }
-        if !self.db.animations.is_empty() || d(DEFS[21]).exists() {
-            write_ron(&d(DEFS[21]), &self.db.animations)?;
-        }
-        if !self.db.visual_scripts.is_empty() || d(DEFS[22]).exists() {
-            write_ron(&d(DEFS[22]), &self.db.visual_scripts)?;
-            self.write_visual_scripts()?;
-        }
-        if !self.db.world_maps.is_empty() || d(DEFS[23]).exists() {
-            write_ron(&d(DEFS[23]), &self.db.world_maps)?;
-        }
-        if !self.db.vehicles.is_empty() || d(DEFS[24]).exists() {
-            write_ron(&d(DEFS[24]), &self.db.vehicles)?;
-        }
-        if !self.db.feats.is_empty() || d(DEFS[25]).exists() {
-            write_ron(&d(DEFS[25]), &self.db.feats)?;
-        }
-        if !self.db.gods.is_empty() || d(DEFS[26]).exists() {
-            write_ron(&d(DEFS[26]), &self.db.gods)?;
+        if !failed.is_empty() {
+            anyhow::bail!("{}", failed.join("; "));
         }
         Ok(())
     }
@@ -788,9 +807,9 @@ impl Project {
     pub fn scripts_dir(&self) -> PathBuf {
         self.root.join("scripts")
     }
-    /// `<root>/saves`, unless [`set_saves_dir`] chose another folder (released games).
+    /// [`saves_dir_of`] this project.
     pub fn saves_dir(&self) -> PathBuf {
-        SAVES_DIR.get().cloned().unwrap_or_else(|| self.root.join("saves"))
+        saves_dir_of(&self.root)
     }
     pub fn map_path(&self, name: &str) -> PathBuf {
         self.maps_dir().join(format!("{name}.map"))
@@ -836,24 +855,27 @@ impl Project {
 mod tests {
     use super::*;
 
-    /// A project without the engine's version (written before 0.41.0) is refused with the one
+    /// A project without this version's format number (written before 0.45.0) is refused with the one
     /// message; one written now carries it, and one without a `project.ron` is not called older.
     #[test]
-    fn projects_before_0_41_are_refused() {
-        let root = std::env::temp_dir().join(format!("rustpg_before_041_{}", std::process::id()));
+    fn projects_before_0_45_are_refused() {
+        let root = std::env::temp_dir().join(format!("rustpg_before_045_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("defs")).unwrap();
-        assert!(!made_before_041(&root), "no project.ron");
+        assert!(!made_before_045(&root) && !library_before_041(&root), "no project.ron");
         let mut cfg = ProjectConfig::new("x");
-        cfg.engine_version = "typed over".into();
+        (cfg.engine_version, cfg.format) = ("typed over".into(), 1);
         write_ron(&root.join("project.ron"), &cfg).unwrap();
         let text = std::fs::read_to_string(root.join("project.ron")).unwrap();
-        assert!(text.contains(&format!("engine_version: \"{ENGINE_VERSION}\"")), "always written as this engine's: {text}");
-        assert!(!made_before_041(&root));
+        assert!(text.contains(&format!("engine_version: \"{ENGINE_VERSION}\"")) && text.contains(&format!("format: {PROJECT_FORMAT},")), "always written as this engine's: {text}");
+        assert!(!made_before_045(&root));
         refuse_older(&root).unwrap();
-        std::fs::write(root.join("project.ron"), "(name: \"x\", start_map: \"a\", start_spawn: \"b\", player: \"\")").unwrap();
-        assert!(made_before_041(&root));
-        assert_eq!(refuse_older(&root).unwrap_err().to_string(), MADE_BEFORE_041);
+        // (0.41.0 to 0.44.0 wrote their version alone, those before nothing.)
+        for (stamp, library_too) in [("engine_version: \"0.44.0\", ", false), ("engine_version: \"0.44.0\", format: 1, ", false), ("", true)] {
+            std::fs::write(root.join("project.ron"), format!("(name: \"x\", {stamp}start_map: \"a\", start_spawn: \"b\", player: \"\")")).unwrap();
+            assert_eq!((made_before_045(&root), library_before_041(&root)), (true, library_too), "{stamp}");
+            assert_eq!(refuse_older(&root).unwrap_err().to_string(), MADE_BEFORE_045);
+        }
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -878,6 +900,47 @@ mod tests {
         // A whole healthy file parses in one go (nothing reported).
         let ok: Vec<crate::defs::ItemDef> = parse_list(Some(r#"[(id: "a", name: "A", icon: "icons/items/s_0.png")]"#.into()), "items", &mut |_| panic!("healthy")).unwrap();
         assert_eq!(ok.len(), 1);
+    }
+
+    /// Saving the definitions writes the lists that changed and leaves the other files alone; a list that can't be written is
+    /// said, its file as it was, and the others are written.
+    #[test]
+    fn only_changed_lists_are_written_and_a_failure_is_said() {
+        let root = std::env::temp_dir().join(format!("rustpg_save_defs_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let mut p = Project { root: root.clone(), config: ProjectConfig::new("x"), db: Database::default() };
+        p.db.items.push(crate::defs::ItemDef::fresh("sword"));
+        p.db.achievements.push(Default::default());
+        p.save_defs().unwrap();
+        p.save_config().unwrap();
+        let file = |n: &str| root.join("defs").join(format!("{n}.ron"));
+        // (Which lists have a file: every list of `DEFS` by its own name, once it isn't empty.)
+        let written: Vec<&str> = DEFS.into_iter().filter(|n| file(n).exists()).collect();
+        assert_eq!(written, ["textures", "items", "props", "characters", "sounds", "quests", "achievements"]);
+        // Every file made old: only what is written again gets a time of now.
+        let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+        let age = |path: &Path| std::fs::File::options().write(true).open(path).unwrap().set_modified(old).unwrap();
+        let is_old = |path: &Path| std::fs::metadata(path).unwrap().modified().unwrap() == old;
+        for n in &written {
+            age(&file(n));
+        }
+        age(&root.join("project.ron"));
+        p.db.items.push(crate::defs::ItemDef::fresh("shield"));
+        p.save_defs().unwrap();
+        p.save_config().unwrap();
+        let fresh: Vec<&str> = written.iter().copied().filter(|n| !is_old(&file(n))).collect();
+        assert_eq!(fresh, ["items"], "only the list that changed");
+        assert!(is_old(&root.join("project.ron")), "the settings didn't change");
+        assert_eq!(Project::load(&root).unwrap().db.items.len(), 2);
+        // A folder stands where the file beside items.ron goes: said, the file whole as it was, the quests written.
+        std::fs::create_dir(root.join("defs/.items.ron.writing")).unwrap();
+        p.db.items.clear();
+        p.db.quests.push(Default::default());
+        let said = format!("{:#}", p.save_defs().unwrap_err());
+        assert!(said.contains("items.ron") && !said.contains("quests.ron"), "{said}");
+        let back = Project::load(&root).unwrap().db;
+        assert_eq!((back.items.len(), back.quests.len()), (2, 1));
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Eight facings are on by default, and the default isn't written.

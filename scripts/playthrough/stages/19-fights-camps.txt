@@ -1,0 +1,31 @@
+# Before the shrine clears the forest: the party levelled to 4 fights the goblin camp, the wolf hollow and the bandit chief (AI plays all).
+@args --dev --no-title --map house --spawn entrance
+@from 06-rats
+@timeout 290
+seed 9; wait 1; press f9; wait 4; console xp 12000; wait 2
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+levelup; wait 0.3
+console teleport("forest", "west"); waitmap forest; wait 3
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 9 26; wait 4; click 16 28; wait 4; click 22 34; wait 4; click 28 37; wait 4; click 33 41; wait 4; status; shot {shots}/goblins.png
+waitpeace 100; wait 3; status; shot {shots}/goblins-after.png
+console teleport("forest", "cave"); wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 49 8; wait 6; status; shot {shots}/wolves.png
+waitpeace 100; wait 3; status; shot {shots}/wolves-after.png
+console teleport("forest", "signpost_mine"); wait 3; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
+click 57 36; wait 6; click 59 38; wait 4; status; shot {shots}/chief.png
+wait 4; answer; wait 1; answer; waitpeace 100; wait 3; status; shot {shots}/chief-after.png
+@expect * combat=off
+quit

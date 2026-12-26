@@ -246,6 +246,7 @@
                 count: 3,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -278,13 +279,64 @@
             "paladin",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Save(
                 ability: Wis,
                 half: false,
             ),
-            Condition(
-                condition: Prone,
-                on_fail: true,
+            InSight,
+            Mode(
+                name: "Approach",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Approach,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Drop",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Drop,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Flee",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Flee,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Grovel",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Grovel,
+                ),
+                rounds: 1,
+                until: TargetEnd,
+            ),
+            Mode(
+                name: "Halt",
+            ),
+            Buff(
+                buff: Commanded(
+                    word: Halt,
+                ),
+                rounds: 1,
+                until: TargetEnd,
             ),
         ],
         story_only: false,
@@ -318,6 +370,11 @@
             "wizard",
         ],
         parts: [
+            Only(
+                types: [
+                    "humanoid",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
@@ -331,6 +388,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -414,6 +472,7 @@
                 ],
                 damage_type: Some(Radiant),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -486,6 +545,14 @@
             ),
             Repeat(
                 then: Some(Unconscious),
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
+            ),
+            Targets(
+                count: 0,
+                per_slot: 0,
             ),
         ],
         story_only: false,
@@ -605,14 +672,29 @@
             "wizard",
         ],
         parts: [
+            Only(
+                types: [
+                    "humanoid",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
             ),
+            Ends(
+                hurt: true,
+                by_caster: true,
+            ),
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -862,9 +944,10 @@
             Lasting(
                 effect: (
                     difficult: true,
-                    repeat: true,
                 ),
             ),
+            Escape,
+            NotCaster,
         ],
         story_only: false,
         visual: (
@@ -938,6 +1021,10 @@
             Buff(
                 buff: FeatherFall,
             ),
+            Targets(
+                count: 5,
+                per_slot: 0,
+            ),
         ],
         story_only: false,
         visual: (
@@ -975,6 +1062,9 @@
                 effect: (
                     obscures: true,
                 ),
+            ),
+            AreaGrows(
+                per_slot: 20,
             ),
         ],
         story_only: false,
@@ -1020,6 +1110,7 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -1147,6 +1238,7 @@
                     (9, "18d4 + MOD"),
                 ],
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1237,6 +1329,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1268,6 +1361,13 @@
                     dice: "1d6",
                     damage_type: Some(Force),
                 ),
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (3, 4800),
+                    (5, 14400),
+                ],
             ),
         ],
         story_only: false,
@@ -1435,6 +1535,7 @@
                 buff: Speed(
                     feet: -10,
                 ),
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -1561,6 +1662,7 @@
                 buff: Ac(
                     bonus: 5,
                 ),
+                until: SourceStart,
             ),
         ],
         story_only: false,
@@ -1601,6 +1703,10 @@
                 ],
                 damage_type: Some(Lightning),
             ),
+            Buff(
+                buff: NoOpportunity,
+                until: TargetStart,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1628,6 +1734,13 @@
         ],
         parts: [
             Stabilize,
+            Reach(
+                by_level: [
+                    (5, 30),
+                    (11, 60),
+                    (17, 120),
+                ],
+            ),
         ],
         story_only: false,
         visual: (
@@ -1721,6 +1834,12 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            Buff(
+                buff: Disadvantage(
+                    once: true,
+                ),
+                until: TargetEnd,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1750,6 +1869,7 @@
         parts: [
             Attack(
                 ranged: true,
+                miss_half: true,
             ),
             Damage(
                 by_level: [
@@ -1761,6 +1881,19 @@
                     (7, "9d4"),
                     (8, "10d4"),
                     (9, "11d4"),
+                ],
+                damage_type: Some(Acid),
+            ),
+            Later(
+                by_level: [
+                    (2, "2d4"),
+                    (3, "3d4"),
+                    (4, "4d4"),
+                    (5, "5d4"),
+                    (6, "6d4"),
+                    (7, "7d4"),
+                    (8, "8d4"),
+                    (9, "9d4"),
                 ],
                 damage_type: Some(Acid),
             ),
@@ -1799,7 +1932,7 @@
             "ranger",
         ],
         parts: [
-            Heal(
+            RaiseMaxHp(
                 by_level: [
                     (2, "5"),
                     (3, "10"),
@@ -1811,17 +1944,9 @@
                     (9, "40"),
                 ],
             ),
-            TempHp(
-                by_level: [
-                    (2, "5"),
-                    (3, "10"),
-                    (4, "15"),
-                    (5, "20"),
-                    (6, "25"),
-                    (7, "30"),
-                    (8, "35"),
-                    (9, "40"),
-                ],
+            Targets(
+                count: 3,
+                per_slot: 0,
             ),
         ],
         story_only: false,
@@ -1872,6 +1997,7 @@
                     minus: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -1947,6 +2073,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -2018,6 +2145,9 @@
             ),
             Buff(
                 buff: Exposed(),
+            ),
+            Buff(
+                buff: Outlined,
             ),
         ],
         story_only: false,
@@ -2193,6 +2323,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: CheckAdvantage(),
             ),
@@ -2309,6 +2443,14 @@
             Again(
                 casting: Bonus,
             ),
+            Lasting(
+                effect: (
+                    later: true,
+                    feet: 5,
+                    turn_end: true,
+                    rolls: 30,
+                ),
+            ),
         ],
         story_only: false,
         visual: (
@@ -2341,10 +2483,6 @@
             "druid",
         ],
         parts: [
-            Save(
-                ability: Con,
-                half: false,
-            ),
             Damage(
                 by_level: [
                     (2, "2d8"),
@@ -2358,9 +2496,23 @@
                 ],
                 damage_type: Some(Fire),
             ),
+            ThenSave(
+                ability: Con,
+                lets_go: true,
+            ),
+            Buff(
+                buff: Disadvantage(
+                    attacks: true,
+                    checks: true,
+                ),
+                rounds: 1,
+                until: SourceStart,
+            ),
             Again(
                 casting: Bonus,
+                at_once: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -2433,6 +2585,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Condition(
                 condition: Invisible,
                 on_fail: false,
@@ -2467,6 +2623,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: Jump(
                     times: 3.0,
@@ -2569,6 +2729,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: Speed(
                     feet: 10,
@@ -2608,11 +2772,21 @@
                     dice: "1",
                     minus: false,
                 ),
+                by_slot: [
+                    (2, "1"),
+                    (3, "2"),
+                    (6, "3"),
+                ],
             ),
             Buff(
                 buff: HitDamage(
                     dice: "1",
                 ),
+                by_slot: [
+                    (2, "1"),
+                    (3, "2"),
+                    (6, "3"),
+                ],
             ),
         ],
         story_only: false,
@@ -2699,7 +2873,14 @@
             Lasting(
                 effect: (
                     repeat: true,
+                    turn_end: true,
+                    steered: 60,
                 ),
+            ),
+            Again(
+                casting: Action,
+                at_once: true,
+                feet: 60,
             ),
         ],
         story_only: false,
@@ -2730,7 +2911,7 @@
         ],
         parts: [
             Targets(
-                count: 6,
+                count: 0,
                 per_slot: 0,
             ),
             Buff(
@@ -2782,6 +2963,7 @@
                 count: 5,
                 per_slot: 0,
             ),
+            ShortRest,
         ],
         story_only: false,
         visual: (
@@ -2867,6 +3049,16 @@
                 effect: (
                     keep_out: true,
                 ),
+            ),
+            Lasts(
+                by_slot: [
+                    (4, 1200),
+                    (5, 1800),
+                    (6, 2400),
+                    (7, 3000),
+                    (8, 3600),
+                    (9, 4200),
+                ],
             ),
             Mode(
                 name: "Celestials",
@@ -2993,7 +3185,23 @@
                     minus: true,
                 ),
             ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    attacks: true,
+                    checks: true,
+                    ability: Some(Str),
+                ),
+            ),
             Repeat(),
+            OnSave,
+            Buff(
+                buff: Disadvantage(
+                    once: true,
+                ),
+                rounds: 1,
+                until: SourceStart,
+            ),
         ],
         story_only: false,
         visual: (
@@ -3159,6 +3367,12 @@
                 ],
                 damage_type: Some(Thunder),
             ),
+            SaveOf(
+                types: [
+                    "construct",
+                ],
+                how: Disadvantage,
+            ),
         ],
         story_only: false,
         visual: (
@@ -3290,6 +3504,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: SpiderClimb,
             ),
@@ -3337,6 +3555,7 @@
                     repeat: true,
                     per_tile: true,
                     later: true,
+                    enters: OwnMove,
                 ),
             ),
         ],
@@ -3423,6 +3642,7 @@
                 condition: Charmed,
                 on_fail: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3494,6 +3714,7 @@
             Buff(
                 buff: Bond(),
             ),
+            NotCaster,
         ],
         story_only: false,
         costly: Some((
@@ -3544,6 +3765,7 @@
                     repeat: true,
                 ),
             ),
+            Escape,
         ],
         story_only: false,
         visual: (
@@ -3571,7 +3793,7 @@
         ],
         parts: [
             Targets(
-                count: 6,
+                count: 0,
                 per_slot: 0,
             ),
             Buff(
@@ -3625,6 +3847,7 @@
             ),
             Again(
                 casting: Action,
+                at_once: true,
             ),
         ],
         story_only: false,
@@ -3676,8 +3899,10 @@
                     follows: true,
                     foes_only: true,
                     feet: 10,
+                    turn_end: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -3849,6 +4074,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: Fly(
                     feet: 60,
@@ -3882,6 +4111,7 @@
             "wizard",
         ],
         parts: [
+            InSight,
             Mode(
                 name: "A foe",
             ),
@@ -3929,6 +4159,7 @@
             Buff(
                 buff: Haste,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4005,6 +4236,16 @@
                 condition: Incapacitated,
                 on_fail: true,
             ),
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
+            ),
+            Seen,
         ],
         story_only: false,
         visual: (
@@ -4095,6 +4336,7 @@
                 count: 6,
                 per_slot: 0,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4221,7 +4463,7 @@
         range: Feet(150),
         area: Some((
             shape: Cylinder,
-            feet: 40,
+            feet: 20,
         )),
         components: "V, S, M",
         material: "A miniature umbrella.",
@@ -4288,8 +4530,8 @@
                 half: false,
             ),
             Buff(
-                buff: Speed(
-                    feet: -15,
+                buff: SpeedTimes(
+                    times: 0.5,
                 ),
             ),
             Buff(
@@ -4297,7 +4539,31 @@
                     bonus: -2,
                 ),
             ),
+            Buff(
+                buff: SaveBonus(
+                    bonus: -2,
+                    ability: Some(Dex),
+                ),
+            ),
+            Buff(
+                buff: NoReactions,
+            ),
+            Buff(
+                buff: OneAction,
+            ),
+            Buff(
+                buff: OneAttack,
+            ),
+            Buff(
+                buff: SomaticFails(
+                    percent: 25,
+                ),
+            ),
             Repeat(),
+            Targets(
+                count: 6,
+                per_slot: 0,
+            ),
         ],
         story_only: false,
         visual: (
@@ -4349,6 +4615,7 @@
                     follows: true,
                     foes_only: true,
                     feet: 15,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -4400,6 +4667,7 @@
                 effect: (
                     obscures: true,
                     repeat: true,
+                    enters: Never,
                 ),
             ),
         ],
@@ -4467,10 +4735,6 @@
         school: "evocation",
         casting: Action,
         range: Feet(120),
-        area: Some((
-            shape: Line,
-            feet: 50,
-        )),
         components: "V, S, M",
         material: "A fan and a feather.",
         ritual: false,
@@ -4491,6 +4755,13 @@
                     (3, "4d8"),
                 ],
                 damage_type: Some(Bludgeoning),
+            ),
+            Lasting(
+                effect: (
+                    wall: true,
+                    feet: 50,
+                    passable: true,
+                ),
             ),
         ],
         story_only: false,
@@ -4535,6 +4806,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4584,8 +4856,10 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    turn_end: true,
                 ),
             ),
+            Escape,
         ],
         story_only: false,
         visual: (
@@ -4630,6 +4904,13 @@
                 ],
                 damage_type: Some(Necrotic),
             ),
+            SaveOf(
+                types: [
+                    "plant",
+                ],
+                how: Fails,
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -4668,11 +4949,13 @@
                 ability: Wis,
                 half: false,
             ),
-            Condition(
-                condition: Incapacitated,
-                on_fail: true,
+            Buff(
+                buff: Confused,
             ),
             Repeat(),
+            AreaGrows(
+                per_slot: 5,
+            ),
         ],
         story_only: false,
         visual: (
@@ -4761,13 +5044,31 @@
             "sorcerer",
         ],
         parts: [
+            Only(
+                types: [
+                    "beast",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Repeat(
+                hurt: true,
+                no_turns: true,
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (5, 100),
+                    (6, 600),
+                    (7, 4800),
+                ],
             ),
         ],
         story_only: false,
@@ -4836,6 +5137,10 @@
             "ranger",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: ConditionImmunity(
                     conditions: [
@@ -4916,6 +5221,15 @@
                 ],
                 damage_type: Some(Radiant),
             ),
+            Lasting(
+                effect: (
+                    repeat: true,
+                    later: true,
+                    foes_only: true,
+                    damage_limit: 60,
+                    enters: OwnMove,
+                ),
+            ),
         ],
         story_only: false,
         visual: (
@@ -4970,6 +5284,11 @@
                 ],
                 damage_type: Some(Cold),
             ),
+            Lasting(
+                effect: (
+                    difficult: true,
+                ),
+            ),
         ],
         story_only: false,
         visual: (
@@ -5012,9 +5331,16 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            Buff(
+                buff: Disadvantage(
+                    attacks: true,
+                    checks: true,
+                ),
+            ),
             Repeat(
                 damage: true,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -5050,6 +5376,7 @@
                 half: false,
             ),
             Shape(),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -5110,10 +5437,6 @@
         school: "evocation",
         casting: Action,
         range: Feet(120),
-        area: Some((
-            shape: Line,
-            feet: 60,
-        )),
         components: "V, S, M",
         material: "A piece of charcoal.",
         ritual: false,
@@ -5133,12 +5456,22 @@
             Damage(
                 by_level: [
                     (4, "5d8"),
+                    (5, "6d8"),
+                    (6, "7d8"),
+                    (7, "8d8"),
+                    (8, "9d8"),
+                    (9, "10d8"),
                 ],
                 damage_type: Some(Fire),
             ),
             Lasting(
                 effect: (
                     repeat: true,
+                    wall: true,
+                    feet: 60,
+                    passable: true,
+                    turn_end: true,
+                    opaque: true,
                 ),
             ),
         ],
@@ -5190,6 +5523,8 @@
                 effect: (
                     obscures: true,
                     repeat: true,
+                    moves: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -5280,7 +5615,9 @@
                 condition: Poisoned,
                 on_fail: true,
             ),
-            Repeat(),
+            Repeat(
+                of: 3,
+            ),
         ],
         story_only: false,
         visual: (
@@ -5309,13 +5646,31 @@
             "wizard",
         ],
         parts: [
+            Only(
+                types: [
+                    "humanoid",
+                ],
+            ),
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Repeat(
+                hurt: true,
+                no_turns: true,
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (6, 100),
+                    (7, 600),
+                    (8, 4800),
+                ],
             ),
         ],
         story_only: false,
@@ -5336,7 +5691,7 @@
         range: Feet(60),
         area: Some((
             shape: Cylinder,
-            feet: 40,
+            feet: 10,
         )),
         components: "V, S, M",
         material: "A pinch of sulfur.",
@@ -5410,6 +5765,7 @@
                 ],
                 exhaustion: true,
                 curse: true,
+                max_hp: true,
             ),
         ],
         story_only: false,
@@ -5458,6 +5814,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -5509,6 +5866,7 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -5741,6 +6099,7 @@
                     Poisoned,
                 ],
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -5758,10 +6117,6 @@
         school: "evocation",
         casting: Action,
         range: Feet(90),
-        area: Some((
-            shape: Line,
-            feet: 100,
-        )),
         components: "V, S",
         ritual: false,
         concentration: true,
@@ -5785,6 +6140,10 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    wall: true,
+                    feet: 100,
+                    passable: true,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -5829,6 +6188,10 @@
                 count: 4,
                 per_slot: 1,
             ),
+            NearFirst(
+                feet: 30,
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -5920,6 +6283,7 @@
                 ],
                 damage_type: Some(Force),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -5963,6 +6327,9 @@
             Damage(
                 by_level: [
                     (6, "10d6"),
+                    (7, "11d6"),
+                    (8, "12d6"),
+                    (9, "13d6"),
                 ],
                 damage_type: Some(Cold),
             ),
@@ -6006,6 +6373,13 @@
                 ],
                 damage_type: Some(Necrotic),
             ),
+            LowerMaxHp(
+                loss: (
+                    by_damage: true,
+                    least: 1,
+                ),
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -6053,10 +6427,12 @@
             Condition(
                 condition: Blinded,
                 on_fail: true,
+                rounds: 1,
+                until: SourceStart,
             ),
-            Repeat(),
             Again(
                 casting: Action,
+                at_once: true,
             ),
         ],
         story_only: false,
@@ -6120,10 +6496,6 @@
         school: "evocation",
         casting: Action,
         range: Feet(120),
-        area: Some((
-            shape: Sphere,
-            feet: 10,
-        )),
         components: "V, S, M",
         material: "A piece of quartz.",
         ritual: false,
@@ -6144,6 +6516,36 @@
                     (7, "12d6"),
                     (8, "14d6"),
                     (9, "16d6"),
+                ],
+                damage_type: Some(Cold),
+            ),
+            Lasting(
+                effect: (
+                    wall: true,
+                    feet: 100,
+                    section_hp: 30,
+                    section_ac: 12,
+                    section_immune: [
+                        Cold,
+                        Poison,
+                        Psychic,
+                    ],
+                    section_weak: [
+                        Fire,
+                    ],
+                ),
+            ),
+            Breached,
+            Save(
+                ability: Con,
+                half: true,
+            ),
+            Damage(
+                by_level: [
+                    (6, "5d6"),
+                    (7, "6d6"),
+                    (8, "7d6"),
+                    (9, "8d6"),
                 ],
                 damage_type: Some(Cold),
             ),
@@ -6209,10 +6611,6 @@
         school: "conjuration",
         casting: Action,
         range: Feet(120),
-        area: Some((
-            shape: Line,
-            feet: 60,
-        )),
         components: "V, S, M",
         material: "A handful of thorns.",
         ritual: false,
@@ -6240,6 +6638,11 @@
                 effect: (
                     difficult: true,
                     repeat: true,
+                    wall: true,
+                    feet: 60,
+                    passable: true,
+                    turn_end: true,
+                    opaque: true,
                 ),
             ),
         ],
@@ -6369,6 +6772,7 @@
                 ],
                 damage_type: Some(Necrotic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -6392,7 +6796,7 @@
         range: Feet(150),
         area: Some((
             shape: Cube,
-            feet: 100,
+            feet: 30,
         )),
         components: "V, S",
         ritual: false,
@@ -6531,6 +6935,8 @@
                     feet: 30,
                     prop: "prismatic_light",
                     passable: true,
+                    opaque: true,
+                    enters: OwnMove,
                 ),
             ),
         ],
@@ -6643,6 +7049,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -6689,6 +7096,8 @@
                 effect: (
                     obscures: true,
                     repeat: true,
+                    moves: 10,
+                    turn_end: true,
                 ),
             ),
         ],
@@ -6761,6 +7170,9 @@
             "wizard",
         ],
         parts: [
+            Only(
+                hp_at_most: 150,
+            ),
             Condition(
                 condition: Stunned,
                 on_fail: false,
@@ -6768,6 +7180,17 @@
             Repeat(
                 ability: Some(Con),
             ),
+            Only(
+                hp_over: 150,
+            ),
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+                rounds: 1,
+                until: SourceStart,
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -6847,7 +7270,28 @@
                 by_level: [
                     (9, "700"),
                 ],
+                divided: true,
             ),
+            Cure(
+                conditions: [
+                    Blinded,
+                ],
+            ),
+            Cure(
+                conditions: [
+                    Deafened,
+                ],
+            ),
+            Cure(
+                conditions: [
+                    Poisoned,
+                ],
+            ),
+            Targets(
+                count: 0,
+                per_slot: 0,
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -6918,7 +7362,7 @@
         range: Sight,
         area: Some((
             shape: Sphere,
-            feet: 360,
+            feet: 300,
         )),
         components: "V, S",
         ritual: false,
@@ -6971,7 +7415,7 @@
         ],
         parts: [
             Targets(
-                count: 8,
+                count: 0,
                 per_slot: 0,
             ),
             Buff(
@@ -6980,6 +7424,9 @@
                         "necrotic",
                     ],
                 ),
+            ),
+            Buff(
+                buff: MaxHpKept,
             ),
         ],
         story_only: false,
@@ -7058,6 +7505,9 @@
                 ],
                 damage_type: Some(Radiant),
             ),
+            Buff(
+                buff: Outlined,
+            ),
         ],
         story_only: false,
         visual: (
@@ -7102,6 +7552,9 @@
                     (9, "11d8"),
                 ],
                 damage_type: Some(Fire),
+            ),
+            Leaps(
+                feet: 30,
             ),
             Mode(
                 name: "Acid",
@@ -7171,6 +7624,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -7265,7 +7719,9 @@
                 condition: Restrained,
                 on_fail: true,
             ),
-            Damage(
+            Repeat(
+                damage: true,
+                start: true,
                 by_level: [
                     (1, "1d6"),
                     (2, "2d6"),
@@ -7278,9 +7734,15 @@
                     (9, "9d6"),
                 ],
                 damage_type: Some(Piercing),
+                no_save: true,
             ),
-            Repeat(
-                damage: true,
+            Escape,
+            Ends(
+                shaken: true,
+            ),
+            SaveOf(
+                from_size: Some(Large),
+                how: Advantage,
             ),
         ],
         story_only: false,
@@ -7314,6 +7776,14 @@
                     dice: "1d6",
                     damage_type: Some(Necrotic),
                 ),
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (2, 2400),
+                    (3, 4800),
+                    (5, 14400),
+                ],
             ),
         ],
         story_only: false,
@@ -7400,6 +7870,9 @@
             ),
             Buff(
                 buff: Exposed(),
+            ),
+            Buff(
+                buff: Outlined,
             ),
         ],
         story_only: false,
@@ -7498,6 +7971,19 @@
             "cleric",
         ],
         parts: [
+            Only(
+                types: [
+                    "humanoid",
+                ],
+            ),
+            Willing,
+            Save(
+                ability: Cha,
+                half: false,
+            ),
+            Mode(
+                name: "Immune to Charmed and Frightened",
+            ),
             Buff(
                 buff: ConditionImmunity(
                     conditions: [
@@ -7515,6 +8001,16 @@
                 conditions: [
                     Frightened,
                 ],
+            ),
+            Mode(
+                name: "Indifferent to its foes",
+            ),
+            Buff(
+                buff: Indifferent,
+            ),
+            Ends(
+                hurt: true,
+                allies_hurt: true,
             ),
         ],
         story_only: false,
@@ -7663,6 +8159,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -7695,10 +8192,96 @@
                 ability: Wis,
                 half: false,
             ),
+            Lasts(
+                by_slot: [
+                    (4, 100),
+                    (5, 4800),
+                    (7, 14400),
+                    (9, 525600000),
+                ],
+                free_from: 5,
+            ),
+            Mode(
+                name: "Extra damage",
+            ),
             Mark(
                 buff: HitDamage(
                     dice: "1d8",
                     damage_type: Some(Necrotic),
+                ),
+            ),
+            Mode(
+                name: "Strength",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Str),
+                ),
+            ),
+            Mode(
+                name: "Dexterity",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Dex),
+                ),
+            ),
+            Mode(
+                name: "Constitution",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Con),
+                ),
+            ),
+            Mode(
+                name: "Intelligence",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Int),
+                ),
+            ),
+            Mode(
+                name: "Wisdom",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Wis),
+                ),
+            ),
+            Mode(
+                name: "Charisma",
+            ),
+            Buff(
+                buff: Disadvantage(
+                    saves: true,
+                    checks: true,
+                    ability: Some(Cha),
+                ),
+            ),
+            Mode(
+                name: "Attacks against you",
+            ),
+            Buff(
+                buff: AttacksOn(),
+            ),
+            Mode(
+                name: "Faltering",
+            ),
+            Buff(
+                buff: Falters(
+                    ability: Wis,
                 ),
             ),
         ],
@@ -7763,9 +8346,25 @@
             "wizard",
         ],
         parts: [
+            Mode(
+                name: "Skeleton",
+            ),
             Summon(
                 creature: "skeleton",
                 count: 1,
+                scale: Some((
+                    count: 2,
+                )),
+            ),
+            Mode(
+                name: "Zombie",
+            ),
+            Summon(
+                creature: "zombie",
+                count: 1,
+                scale: Some((
+                    count: 2,
+                )),
             ),
         ],
         story_only: false,
@@ -7800,15 +8399,21 @@
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
             ),
+            Ends(
+                hurt: true,
+                by_caster: true,
+            ),
             Targets(
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -7858,8 +8463,10 @@
                     follows: true,
                     foes_only: true,
                     feet: 10,
+                    turn_end: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -7907,6 +8514,12 @@
                 ],
                 damage_type: Some(Acid),
             ),
+            Later(
+                by_level: [
+                    (4, "5d4"),
+                ],
+                damage_type: Some(Acid),
+            ),
         ],
         story_only: false,
         visual: (
@@ -7935,6 +8548,14 @@
             "wizard",
         ],
         parts: [
+            Again(
+                casting: Bonus,
+                at_once: true,
+                one_at_a_time: true,
+            ),
+            Mode(
+                name: "Clenched Fist",
+            ),
             Attack(
                 ranged: false,
             ),
@@ -7948,9 +8569,56 @@
                 ],
                 damage_type: Some(Force),
             ),
-            Again(
-                casting: Bonus,
-                at_once: true,
+            Mode(
+                name: "Forceful Hand",
+            ),
+            Only(
+                up_to_size: Some(Huge),
+            ),
+            Save(
+                ability: Str,
+                half: false,
+            ),
+            Push(
+                feet: 5,
+                per_mod: 5,
+            ),
+            Mode(
+                name: "Grasping Hand",
+            ),
+            Only(
+                up_to_size: Some(Huge),
+            ),
+            Save(
+                ability: Dex,
+                half: false,
+            ),
+            Condition(
+                condition: Grappled,
+                on_fail: true,
+            ),
+            Escape,
+            Mode(
+                name: "Grasping Hand: crush",
+            ),
+            Only(
+                held: true,
+            ),
+            Damage(
+                by_level: [
+                    (5, "4d6 + MOD"),
+                    (6, "6d6 + MOD"),
+                    (7, "8d6 + MOD"),
+                    (8, "10d6 + MOD"),
+                    (9, "12d6 + MOD"),
+                ],
+                damage_type: Some(Bludgeoning),
+            ),
+            Mode(
+                name: "Interposing Hand",
+            ),
+            Mark(
+                buff: Interposed(),
             ),
         ],
         story_only: false,
@@ -7993,6 +8661,14 @@
                 count: 12,
                 per_slot: 0,
             ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (7, 144000),
+                    (8, 432000),
+                    (9, 5270400),
+                ],
+            ),
         ],
         story_only: false,
         visual: (
@@ -8022,9 +8698,45 @@
             "wizard",
         ],
         parts: [
+            Mode(
+                name: "Ghouls",
+            ),
             Summon(
                 creature: "ghoul",
                 count: 3,
+                scale: Some((
+                    count: 1,
+                )),
+            ),
+            Mode(
+                name: "Ghasts",
+                from_slot: 8,
+            ),
+            Summon(
+                creature: "ghast",
+                count: 0,
+                scale: Some((
+                    count: 1,
+                )),
+            ),
+            Mode(
+                name: "Wights",
+                from_slot: 8,
+            ),
+            Summon(
+                creature: "wight",
+                count: 0,
+                scale: Some((
+                    count: 1,
+                )),
+            ),
+            Mode(
+                name: "Mummies",
+                from_slot: 9,
+            ),
+            Summon(
+                creature: "mummy",
+                count: 2,
             ),
         ],
         story_only: false,
@@ -8055,6 +8767,11 @@
             "wizard",
         ],
         parts: [
+            Spares(
+                types: [
+                    "construct",
+                ],
+            ),
             Save(
                 ability: Con,
                 half: false,
@@ -8065,7 +8782,18 @@
             ),
             Repeat(
                 then: Some(Petrified),
+                of: 3,
+                kept: true,
             ),
+            OnSave,
+            Buff(
+                buff: SpeedTimes(
+                    times: 0.0,
+                ),
+                rounds: 1,
+                until: SourceStart,
+            ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8110,8 +8838,10 @@
                     later: true,
                     foes_only: true,
                     feet: 10,
+                    turn_end: true,
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8144,10 +8874,21 @@
             Save(
                 ability: Wis,
                 half: false,
+                fought: true,
             ),
             Condition(
                 condition: Charmed,
                 on_fail: true,
+            ),
+            Repeat(
+                hurt: true,
+                no_turns: true,
+            ),
+            InSight,
+            Lasts(
+                by_slot: [
+                    (9, 4800),
+                ],
             ),
         ],
         story_only: false,
@@ -8196,6 +8937,7 @@
                     repeat: true,
                     later: true,
                     feet: 100,
+                    enters: Never,
                 ),
             ),
         ],
@@ -8255,6 +8997,7 @@
                     Stunned,
                 ],
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8302,6 +9045,14 @@
             ),
             Repeat(
                 ability: Some(Wis),
+                damage: true,
+                by_level: [
+                    (9, "5d10"),
+                ],
+            ),
+            Targets(
+                count: 0,
+                per_slot: 0,
             ),
         ],
         story_only: false,
@@ -8422,7 +9173,7 @@
                     ],
                 ),
             ),
-            TempHp(
+            RaiseMaxHp(
                 by_level: [
                     (6, "2d10"),
                 ],
@@ -8458,12 +9209,13 @@
         ],
         parts: [
             Targets(
-                count: 6,
+                count: 0,
                 per_slot: 0,
             ),
             Shape(
                 max_cr: "4",
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8521,6 +9273,7 @@
         area: Some((
             shape: Line,
             feet: 60,
+            width: 10,
         )),
         components: "V, S, M",
         material: "A legume seed.",
@@ -8545,9 +9298,13 @@
             Lasting(
                 effect: (
                     difficult: true,
-                    repeat: true,
-                    later: true,
+                    turn_end: true,
+                    steered: 60,
                 ),
+            ),
+            Again(
+                casting: Bonus,
+                at_once: true,
             ),
         ],
         story_only: false,
@@ -8584,10 +9341,11 @@
                 on_fail: true,
             ),
             Targets(
-                count: 12,
+                count: 0,
                 per_slot: 0,
             ),
             Repeat(),
+            InSight,
             Mode(
                 name: "Away from you",
             ),
@@ -8646,6 +9404,7 @@
                 buff: Exposed(),
             ),
             Repeat(),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -8686,6 +9445,7 @@
                 casting: Action,
                 at_once: true,
             ),
+            InSight,
             Mode(
                 name: "Away from you",
             ),
@@ -8771,6 +9531,7 @@
             "wizard",
         ],
         parts: [
+            InSight,
             Mode(
                 name: "Enlarge",
             ),
@@ -8834,12 +9595,17 @@
                 casting: Action,
                 at_once: true,
             ),
+            InSight,
             Mode(
                 name: "Asleep",
             ),
             Condition(
                 condition: Unconscious,
                 on_fail: true,
+            ),
+            Ends(
+                hurt: true,
+                shaken: true,
             ),
             Mode(
                 name: "Panicked",
@@ -8901,6 +9667,14 @@
                     dice: "2d8",
                     damage_type: Some(Acid),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
             Mode(
                 name: "Cold",
@@ -8910,6 +9684,14 @@
                     dice: "2d8",
                     damage_type: Some(Cold),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
             Mode(
                 name: "Fire",
@@ -8919,6 +9701,14 @@
                     dice: "2d8",
                     damage_type: Some(Fire),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
             Mode(
                 name: "Lightning",
@@ -8928,6 +9718,14 @@
                     dice: "2d8",
                     damage_type: Some(Lightning),
                 ),
+                by_slot: [
+                    (4, "2d8"),
+                    (5, "3d8"),
+                    (6, "4d8"),
+                    (7, "5d8"),
+                    (8, "6d8"),
+                    (9, "7d8"),
+                ],
             ),
         ],
         story_only: false,
@@ -8975,6 +9773,7 @@
                 count: 1,
                 per_slot: 1,
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9014,6 +9813,7 @@
                     ],
                 ),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9052,6 +9852,7 @@
                 ],
                 damage_type: Some(Psychic),
             ),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9083,7 +9884,7 @@
                 half: false,
             ),
             Targets(
-                count: 12,
+                count: 0,
                 per_slot: 0,
             ),
             Only(
@@ -9355,6 +10156,7 @@
         ],
         parts: [
             Travel(),
+            InSight,
         ],
         story_only: false,
         visual: (
@@ -9746,6 +10548,7 @@
                     feet: 5,
                 ),
             ),
+            InSight,
             Mode(
                 name: "Air",
                 damage_type: Some(Lightning),
@@ -9804,6 +10607,7 @@
                 condition: Frightened,
                 on_fail: true,
                 rounds: 1,
+                until: SourceStart,
             ),
             Again(
                 casting: Bonus,
@@ -9837,7 +10641,7 @@
         ],
         parts: [
             Targets(
-                count: 12,
+                count: 0,
                 per_slot: 0,
             ),
             Buff(

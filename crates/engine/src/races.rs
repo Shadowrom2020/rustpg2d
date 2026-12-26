@@ -8,7 +8,7 @@
 //! spells). Since 0.42 a race gives no ability score increases and no languages by the SRD (the
 //! background raises the scores, every hero chooses languages); the fields stay for a project's
 //! own races. A subrace names its `parent` and [`RaceDef::merged`] combines the two. The player
-//! picks a playable race in the creator (`WorldState::player_race`); characters name theirs in
+//! picks a playable race in the creator (`WorldState.person.race`); characters name theirs in
 //! `CharacterDef::race` (for conditions, scripts and factions). A project without races works as
 //! before.
 
@@ -34,6 +34,10 @@ pub struct RaceTrait {
     pub name: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub description: String,
+    /// Only told: the game doesn't play it out. The player's windows say so before its description (the character
+    /// creator, the character sheet).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub text_only: bool,
     /// What it does (the class features' vocabulary: Lucky, Brave's advantage, Breath Weapon as
     /// an action with its resource…); empty = its text only.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -105,7 +109,7 @@ impl ChoiceKind {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct RaceChoice {
-    /// Where the pick is kept (`WorldState::choices`), e.g. `draconic-ancestry`.
+    /// Where the pick is kept (`WorldState.person.choices`), e.g. `draconic-ancestry`.
     pub id: String,
     /// What the creator calls it: "Draconic Ancestry".
     pub label: String,
@@ -394,7 +398,7 @@ pub struct Hero {
     pub resistances: std::collections::BTreeSet<String>,
 }
 
-/// The key of the languages a hero chose in the creator (`WorldState::choices`): those every hero
+/// The key of the languages a hero chose in the creator (`WorldState.person.choices`): those every hero
 /// chooses (`CharacterCreation::language_choices`) and the background's.
 pub const CHOSEN_LANGUAGES: &str = "languages";
 
@@ -615,12 +619,12 @@ mod tests {
         let mut w = crate::state::WorldState::default();
         let goblin = Condition::new(Cond::PlayerRace { race: "goblin".into() });
         assert!(!goblin.eval(&w, &mut |_| false));
-        w.player_race = "goblin".into();
+        w.person.race = "goblin".into();
         assert!(goblin.eval(&w, &mut |_| false));
         assert!(!Condition { negate: true, ..goblin }.eval(&w, &mut |_| false));
         // A hill dwarf is a dwarf too.
-        w.player_race = "hill-dwarf".into();
-        w.player_race_parent = "dwarf".into();
+        w.person.race = "hill-dwarf".into();
+        w.person.race_parent = "dwarf".into();
         assert!(Condition::new(Cond::PlayerRace { race: "dwarf".into() }).eval(&w, &mut |_| false));
         assert!(Condition::new(Cond::PlayerRace { race: "hill-dwarf".into() }).eval(&w, &mut |_| false));
     }

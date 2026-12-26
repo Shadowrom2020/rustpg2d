@@ -6,6 +6,10 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **The example's elder can't die:** a hit that would drop Elder Rowan to 0 hit points leaves him alive; he is carried home,
+  healed and no longer hostile, his quests stay open, and he takes up his day again the next morning (content: a `damage`
+  hook; the manual's *Someone who can't die*).
+- **A third hand in a villager's pocket** also costs 5 standing with their faction (example and starter library).
 - **Everyone can fight or flee:** every person of the starter library and the example has a stat block and hit points. A character's new
   field **When it turns hostile** says what it does then: *Fights*, *Flees* (off the map, back after eight hours of the world) or
   *Flees when hurt*. Villagers flee, smiths, priests and sailors flee when hurt, guards fight. Whoever is attacked calls those of

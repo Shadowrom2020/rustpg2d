@@ -321,6 +321,12 @@ fn pocket_caught() {
     if times >= 3 {
         say(friend_speaker(), "Again! That is enough. Thief! Help, a thief!");
         turn_hostile("self");
+        // (Their people hear of it: as much standing lost as for a killing that is seen.)
+        let people = faction_of("self");
+        if people != "" {
+            change_standing(people, -5);
+            say("", "Word of it goes round: your standing with their people falls.");
+        }
         return;
     }
     say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");

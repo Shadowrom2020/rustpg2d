@@ -2416,7 +2416,8 @@ something has no words either), and whether the watch comes is the project's. A 
 place of the game's own), *Change standing*, *Start fight*, a flag for the purse missed later.
 The starter library's villagers (and the example's) come with such an event: the one who catches the hand
 [likes the player less](#friendship-and-gifts), 15 points of friendship; the third time is once too often, and
-they turn hostile for a day (since 0.46). The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
+they turn hostile for a day (since 0.46) and, in the example and the library, the standing with their faction falls by 5, as
+for a killing that is seen (`pocket_caught()` calls `change_standing`; a line says so). The action **Pick a pocket (DEX check)** and `pick_pocket(name)` make the same try from
 an event or a script, a dialog's choice for one, whether anybody sneaks or not.
 
 ### The lock menu (since 0.42)

@@ -168,7 +168,8 @@ rests and spells.
 
 The example uses two: villagers who count the player a friend (five hearts) sell 10 % cheaper
 and pay 10 % more (`friend_buy_price` and `friend_sell_price` in `main.rhai`, on the `buy` and
-`sell` hooks).
+`sell` hooks). Its elder can't die: `elder_cant_die` on the `damage` hook
+([Characters › Someone who can't die](06-characters.md#someone-who-cant-die)).
 
 ## Whoever speaks
 

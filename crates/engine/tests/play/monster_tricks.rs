@@ -369,14 +369,19 @@ fn a_vampire_beguiles_once_a_round() {
         });
         let g = &mut game;
         my_turn(g);
+        // (The log keeps its newest lines only: each round is counted while it is there.)
+        let mut rounds = std::collections::BTreeMap::new();
         for _ in 0..4 {
             g.world.hero.hp = Some(1000);
             its_turn(g);
+            for r in log(g).split("Round ").skip(1) {
+                let n = rounds.entry(r.split(' ').next().unwrap_or_default().to_string()).or_insert(0);
+                *n = r.matches("Goblin Archer: Beguile").count().max(*n);
+            }
         }
         let l = log(g);
         // (Between its turns there are three others': one Beguile, whatever points are left.)
-        let rounds: Vec<usize> = l.split("Round ").map(|r| r.matches("Goblin Archer: Beguile").count()).collect();
-        assert!(rounds.iter().sum::<usize>() >= 3 && rounds.iter().all(|n| *n <= 1), "{id}: {rounds:?} {l}");
+        assert!(rounds.values().sum::<usize>() >= 3 && rounds.values().all(|n| *n <= 1), "{id}: {rounds:?} {l}");
         assert!(l.contains("Alex: prone") || hero(g).contains(&"prone") || l.to_lowercase().contains("prone"), "{id}: {l}");
         assert_eq!(l.contains("(Grave Strike)"), id == "vampire", "{id}: {l}");
     }

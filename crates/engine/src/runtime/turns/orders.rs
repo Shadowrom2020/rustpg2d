@@ -138,7 +138,7 @@ impl Game {
     }
 
     /// The mode the computer casts spell `d` in at `target`: the word of a Command that serves `side` best, else the first. Away with one
-    /// that stands beside a badly hurt friend or the caster itself, on the ground with one a friend is beside, else it lets go of its
+    /// that stands beside a badly hurt friend or the caster itself, on the ground with one that is held or has a friend beside it, else it lets go of its
     /// weapon, else it halts.
     pub(super) fn ai_mode(&self, me: Who, d: &crate::skills::SpellDef, target: Who) -> usize {
         let word_of = |k: usize| d.in_mode(k).parts.iter().find_map(|p| if let crate::skills::SpellPart::Buff { buff: Buff::Commanded { word, .. }, .. } = p { Some(*word) } else { None });
@@ -153,9 +153,11 @@ impl Game {
             hp * 3 < max
         };
         let armed = self.attack_specs(target).first().is_some_and(|s| !s.spell && self.thrown_item(target, s).is_some_and(|id| self.project.db.item(&id).is_some_and(|i| i.weapon.is_some())));
-        let want = if beside.contains(&me) || beside.iter().any(|w| hurt(*w)) {
+        // (Whom something holds can't be sent away.)
+        let goes = crate::srd::conditions::rules(self.who_conditions(target)).speed > 0.0;
+        let want = if goes && (beside.contains(&me) || beside.iter().any(|w| hurt(*w))) {
             CommandWord::Flee
-        } else if beside.iter().any(|w| *w != me) {
+        } else if !beside.is_empty() {
             CommandWord::Grovel
         } else if armed {
             CommandWord::Drop

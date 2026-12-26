@@ -1547,6 +1547,12 @@ mod tests {
         apply_buff(&mut list, Buff::AttackDie { dice: "1d4".into(), minus: false }, 60.0, "bless@player");
         let badges: Vec<String> = list.iter().map(|a| a.badge()).collect();
         assert_eq!(badges, vec!["STR 1h", "FIR 60", "BLE 60"]);
+        let long = |secs| {
+            let mut list = Vec::new();
+            apply_buff(&mut list, Buff::AttackDie { dice: "1d4".into(), minus: false }, secs, "bless@player");
+            list[0].badge()
+        };
+        assert_eq!((long(8.0 * 3600.0), long(600.0)), ("BLE 8h".to_string(), "BLE 10min".to_string()), "a long one is said in hours or minutes, not in thousands of seconds");
     }
 
     fn with(c: Condition) -> Vec<ActiveCondition> {

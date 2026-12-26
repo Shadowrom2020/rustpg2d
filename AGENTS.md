@@ -138,7 +138,7 @@ gh pr merge --merge                          # after CI: the Release workflow ta
 only report success, without running, on a push to `master` whose tree is the merged pull
 request's (that pull request tested it) and on a pull request that changes only documents no check
 reads (`ROADMAP.md`, `AGENTS.md`, `CLAUDE.md`, the root `README.md`,
-`Documentation/architecture.md`, the issue and pull request templates; the manual, `CHANGELOG.md`
+the issue and pull request templates; the manual, `Documentation/architecture.md`, `CHANGELOG.md`
 and the workflows are read by tests, so they are checked): `scripts/ci/needed.sh` decides. Such a
 push to `master` still compiles (without testing) when `master` has no cache for its `Cargo.lock`
 yet: caches of a pull request are its own, `master`'s are read by every branch, so new branches,

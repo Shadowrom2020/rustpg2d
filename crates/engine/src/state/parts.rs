@@ -188,6 +188,9 @@ pub struct Story {
     pub fired: BTreeSet<String>,
     /// quest id -> progress (started quests only).
     pub quests: BTreeMap<String, crate::quest::QuestProgress>,
+    /// Quests cancelled before they were started (0.46: their giver died): nothing starts them any more.
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub quests_closed: BTreeSet<String>,
     /// The player's standing with factions that changed (others start from the attitude table).
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub standing: BTreeMap<String, i32>,
@@ -228,6 +231,18 @@ pub struct TravelState {
     pub upkeep_paid: u32,
 }
 
+/// A character that turned hostile to the party (attacked, or by an event): how long, and whether it fled.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct Turned {
+    /// The world's hours ([`WorldState::game_hours`]) until it is calm again.
+    pub until: f64,
+    /// It left its map in flight: the world's hours when it is back (0 = it didn't).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub back: f64,
+}
+
 /// What changed on the maps, by map name.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -245,6 +260,10 @@ pub struct MapsState {
     /// The characters knocked out in fights instead of killed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub knocked_out: Vec<KnockedOut>,
+    /// The characters turned hostile (0.46), by where they are placed ("map/uid"), with the hours it lasts
+    /// (`runtime/nerve.rs`).
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub turned: BTreeMap<String, Turned>,
     /// map -> entity uid -> contents of containers that have been opened.
     pub containers: BTreeMap<String, BTreeMap<u32, Inventory>>,
     /// map -> entity uid -> current stock of merchants the player traded with.

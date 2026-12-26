@@ -74,6 +74,8 @@ pub(super) struct MouseState {
     /// The last frame gave the world the clicks ([`Game::handle_mouse`] ran: no window, menu, map
     /// screen or fight took them): only then the pointer marks what is under it.
     pub(super) world: bool,
+    /// The frame before did (`world` is off until the world's part of this frame: a key read before it asks this one).
+    pub(super) had_world: bool,
 }
 
 /// What [`Game::thing_under_pointer`] found: a placed character, prop or item.
@@ -833,6 +835,27 @@ impl Game {
         let Some(path) = path else { return false };
         self.mouse.order = Some(Order::new(goal, path, self.walked_body().pos));
         true
+    }
+
+    /// What a click on the pointer's place would be for, while the pointer is in use: the thing there.
+    pub(super) fn pointed_thing(&self) -> Option<usize> {
+        // (Keys are read before the world takes this frame's clicks: whether it had the last ones.)
+        if self.mouse.idle > 3.0 || !self.mouse.had_world || self.modal() || self.hud_has_pointer() {
+            return None;
+        }
+        match self.pick(self.mouse_world()) {
+            Some(Pick::Thing(i, _)) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The one who walks goes up to `uid`, a foe now, and strikes; at once when near enough and in sight.
+    pub(super) fn go_and_strike(&mut self, uid: u32) {
+        let near = self.uid_index(uid).is_some_and(|i| self.starts_fight_with(i));
+        let goal = Goal::Attack(uid);
+        let path = if near { Some(VecDeque::new()) } else { self.plan(goal) };
+        let Some(path) = path else { return };
+        self.mouse.order = Some(Order::new(goal, path, self.walked_body().pos));
     }
 
     /// Options › Accessibility › Hold to repeat: the right mouse button held on a tree or a rock

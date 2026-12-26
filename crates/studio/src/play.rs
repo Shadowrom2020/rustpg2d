@@ -685,7 +685,7 @@ impl StatePanel {
                     ui.horizontal(|ui| {
                         let by = ui.label(id.as_str()).id;
                         ui.add(egui::DragValue::new(&mut q.stage).prefix("stage ")).labelled_by(by);
-                        for (status, label) in [(QuestStatus::Active, "active"), (QuestStatus::Completed, "done"), (QuestStatus::Failed, "failed")] {
+                        for (status, label) in [(QuestStatus::Active, "active"), (QuestStatus::Completed, "done"), (QuestStatus::Failed, "failed"), (QuestStatus::Cancelled, "cancelled")] {
                             if ui.selectable_label(q.status == status, label).clicked() {
                                 q.status = status;
                             }

@@ -853,6 +853,7 @@ impl Game {
         self.show(super::shown::Show::SoundAt(defeat, at));
         if !knocked {
             self.kill_costs_standing(i);
+            self.person_died(i);
         }
         self.fire(GameEvent::Defeat, Source::Entity(uid));
     }

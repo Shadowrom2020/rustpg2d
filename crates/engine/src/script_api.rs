@@ -11,7 +11,7 @@ use crate::script_refs::IdKind;
 
 /// The script API's version: the engine's MAJOR.MINOR. Plugins name the version they need
 /// (`PluginDef::api`); a plugin needing a newer one isn't loaded.
-pub const API_VERSION: &str = "0.45";
+pub const API_VERSION: &str = "0.46";
 
 /// What a function argument expects (drives completion inside string arguments).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -579,6 +579,8 @@ pub const API: &[ApiFn] = api! {
     "is_sitting"() -> Bool "Whether the player sits on a chair or bench";
     "is_sleeping"() -> Bool "Whether the player lies in a bed or the night is passing";
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";
+    [since "0.46"] "turn_hostile"(target: Target) "A character turns hostile to the party for a day: it fights or runs off the map, as its definition's When it turns hostile says, and its Turns hostile triggers run (queued, saved)";
+    [since "0.46"] "calm_down"(target: Target) "A character that turned hostile calms down: its faction's standing and its definition decide again (queued, saved)";
     [since "0.45"] "pick_pocket"(target: Target) "The one who acts tries a character's pocket: a DEX (Sleight of Hand) check against its passive Perception; unnoticed they get all its coins, else one of the first thing it carries. Its Pocket picked or Pocket: caught triggers say how it went (queued)";
     "unlock_achievement"(id: Achievement) "Unlocks an achievement for the player (queued; kept across save games)";
     "achievement_unlocked"(id: Achievement) -> Bool "Whether the player has unlocked an achievement";
@@ -619,9 +621,11 @@ pub const API: &[ApiFn] = api! {
     "set_quest_stage"(quest: Quest, stage: Num) "Sets a quest's stage (queued)";
     "complete_quest"(quest: Quest) "Completes a quest (queued)";
     "fail_quest"(quest: Quest) "Fails a quest (queued)";
+    [since "0.46"] "cancel_quest"(quest: Quest) "Cancels a quest, as its giver's death does: the journal keeps it as cancelled; one not started yet can't be started any more (queued)";
     "quest_stage"(quest: Quest) -> Num "Current stage of a quest (-1 = not started)";
     "quest_active"(quest: Quest) -> Bool "Whether a quest is active";
     "quest_done"(quest: Quest) -> Bool "Whether a quest is completed";
+    [since "0.46"] "quest_cancelled"(quest: Quest) -> Bool "Whether a quest is cancelled (its giver died, or an event cancelled it), started or not";
     [since "0.38"] "quest_log"() -> List "The active quests, newest first as the journal lists them: an array of #{ id, title, goal, stage } (goal = the current stage's objective; title and goal as written: a HUD line or a window translates them and fills their {placeholders})";
 };
 
@@ -826,9 +830,11 @@ mod tests {
             ("set_quest_stage", 0, IdKind::Quest),
             ("complete_quest", 0, IdKind::Quest),
             ("fail_quest", 0, IdKind::Quest),
+            ("cancel_quest", 0, IdKind::Quest),
             ("quest_stage", 0, IdKind::Quest),
             ("quest_active", 0, IdKind::Quest),
             ("quest_done", 0, IdKind::Quest),
+            ("quest_cancelled", 0, IdKind::Quest),
             ("set_state", 1, IdKind::State),
             ("check", 0, IdKind::Skill),
             ("passive", 0, IdKind::Skill),

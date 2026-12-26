@@ -508,6 +508,14 @@ sounds and the fall wait for the swing (`runtime/shown.rs`).
 the party costs standing with its faction (`Game::kill_costs_standing`), more when one of the faction saw it, unless the
 faction says `kills_dont_matter`. For that somebody must be to blame: code that may kill runs inside `Game::blamed`.
 
+**People who turn hostile** (`runtime/nerve.rs`): a definition's `Nerve` says whether one hostile to the party fights or runs. `Game::keeps_out`
+is the one question whether a character stands outside others' fights (no hit points, or one who would run and has no quarrel):
+AI, areas, poisons and chasms ask it. What lasts (hostile until, fled until) is kept by where the character is placed
+(`MapsState::turned`), so a visitor and a map not entered need nothing more. The party can strike a friend only through
+`Game::provoke`, which `runtime/attackask.rs` calls after the player's yes: every way of the player's to aim asks
+`Game::ask_before` first, and a friend not provoked is no target and no area takes it. A death goes through `Game::person_died`, which cancels the
+quests of a giver nobody replaces (`QuestStatus::Cancelled`; a quest not begun yet goes into `Story::quests_closed`).
+
 **Spawners and encounters** (`runtime/spawner.rs`) place a group in a zone. Its size and kinds may come from the party's
 budget (`srd/encounter.rs`), chosen from a number made of map and zone, so that a map shows the same group at every visit.
 Countdowns run by the game's clock, and nobody appears during a fight or beside the hero. Entering a map fills its groups

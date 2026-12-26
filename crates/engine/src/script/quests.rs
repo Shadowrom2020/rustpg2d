@@ -23,14 +23,16 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("quest_active", with!(ctx, |c, q: &str| c.world.check_quest(q, crate::quest::QuestCheck::Active, 0)));
     engine.register_fn("quest_done", with!(ctx, |c, q: &str| c.world.check_quest(q, crate::quest::QuestCheck::Completed, 0)));
+    engine.register_fn("quest_cancelled", with!(ctx, |c, q: &str| c.world.check_quest(q, crate::quest::QuestCheck::Cancelled, 0)));
     {
         use crate::quest::QuestOp;
         let op = |o: QuestOp| move |q: &str| Action::Quest { quest: q.into(), op: o, stage: 0 };
-        let (st, adv, done, fail) = (op(QuestOp::Start), op(QuestOp::Advance), op(QuestOp::Complete), op(QuestOp::Fail));
+        let (st, adv, done, fail, cancel) = (op(QuestOp::Start), op(QuestOp::Advance), op(QuestOp::Complete), op(QuestOp::Fail), op(QuestOp::Cancel));
         engine.register_fn("start_quest", with!(ctx, |c, q: &str| c.actions.push(st(q))));
         engine.register_fn("advance_quest", with!(ctx, |c, q: &str| c.actions.push(adv(q))));
         engine.register_fn("complete_quest", with!(ctx, |c, q: &str| c.actions.push(done(q))));
         engine.register_fn("fail_quest", with!(ctx, |c, q: &str| c.actions.push(fail(q))));
+        engine.register_fn("cancel_quest", with!(ctx, |c, q: &str| c.actions.push(cancel(q))));
     }
     engine.register_fn("set_quest_stage", with!(ctx, |c, q: &str, n: i64| c.actions.push(Action::Quest {
         quest: q.into(),

@@ -16,7 +16,7 @@ Triggers belong to an **owner**, and each owner receives only some events:
 |---|---|
 | a **map** (map settings, nothing selected) | *Map enter*, *Woke up*, *Time reached*, *Fight starts*, *Fight ends*, *Fell into a chasm*, *Custom event* |
 | a **zone** (trigger area) | *Enter*, *Leave*, *Interact*, *Searched*, *Trap sprung*, *Trap disarmed* (trap zones), *Custom event* |
-| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Pocket picked*, *Pocket: caught*, *Custom event* |
+| a **character** (placed, or its definition) | *Interact*, *Use item*, *Defeat*, *HP below %*, *Fight starts*, *Fight ends*, *Searched*, *Map enter*, *Time reached*, *Looted*, *Joined the party*, *Left the party*, *Fell into a chasm*, *Pocket picked*, *Pocket: caught*, *Turns hostile*, *Custom event* |
 | a **prop** (placed, or its definition) | *Interact*, *Use item*, *Unlocked*, *Locked*, *Woke up* (beds), *Searched*, *Defeated* (broken), *Trap sprung*, *Trap disarmed* (trapped props), *Custom event* |
 | an **item lying on a map** | *Interact*, *Use item*, *Custom event* |
 | an **item definition's** *On use* | *Use item* |
@@ -126,6 +126,7 @@ and the placeholders in their texts, as one step.
 | **Searched** | The player used *Search* on the [action bar](09-gameplay.md#the-action-bar): a Perception roll, then the *Searched* triggers of the zones they stand in and of the props and characters within 2 tiles. Pair it with *Search found* (the roll against a DC); "You find nothing." when none runs. *Since 0.32* |
 | **Trap sprung** / **Trap disarmed** | The [trap](09-gameplay.md#traps) of the zone or prop sprang on the hero (walked in, used, a disarming failed by 5 or more) / was disarmed (by the hero, or by *Disarm trap*). An alarm bell, guards coming, a hidden door opening once the plate is safe. *Since 0.32* |
 | **Pocket picked** / **Pocket: caught** | Someone of the party tried the character's [pocket](09-gameplay.md#picking-pockets): it noticed nothing (also when nothing was in it), or it caught the hand (it has said so over its head by then). The one who tried is the one who set it off. *Since 0.45* |
+| **Turns hostile** | The character became hostile to the party: its faction's standing fell to -20, the player attacked it, or an event turned it ([Characters › Who fights and who flees](06-characters.md#who-fights-and-who-flees)). *Since 0.46* |
 | **Time reached** | The clock reached that hour (12.0 = noon, 5.5 = 5:30) while the player is on the map, every day; also when time jumps past it by sleeping or *Set time*. The map's triggers, and since 0.35 those of the characters on it (a lycanthrope at dusk). |
 | **Fight starts** / **Fight ends** | A [turn-based fight](09-gameplay.md#health-and-combat) started on the map / is over (won or fled; not when lost: the *defeated* menu comes). The map's triggers, and a character's own when it takes part (a boss's words when its fight starts; one that joins later fires *Fight starts* as it joins). |
 | **Fell into a chasm** | Someone fell into a [chasm](09-gameplay.md#chasms-and-ravines) (pushed, shoved, swept in by a spell, or no longer flying over one): the map's triggers for anyone who falls, a character's own when it is the one falling. It runs as the fall begins, before the damage, and also for a fall into a deadly chasm (the character is lost right after, and still counts as defeated for quests). `in_chasm("player")` / `in_chasm(SELF)` tell who lies at the bottom afterwards. *Since 0.43* |
@@ -142,7 +143,7 @@ All conditions of a trigger must hold; each can be negated (*not*). Comparisons 
 | **Has item** | The speaker carries at least so many of an item, in its bag or worn (coins: the party's purse; *the speaker's* since 0.44) |
 | **Player HP** | The speaker's HP compared with a value (*the speaker's* since 0.44) |
 | **Prop state** | A prop is in a state (*open*, *lit*…) |
-| **Quest** | Not started, active, completed, failed, at a stage, at a stage or later |
+| **Quest** | Not started, active, completed, failed, cancelled (its giver died, *since 0.46*), at a stage, at a stage or later |
 | **Timer** | A timer's seconds left compared with a value (a timer that isn't running has 0: *> 0* = running) |
 | **Text variable** | A text variable equals a text (*any case*: "Rosehill" = "rosehill"; an empty text = the variable is empty) |
 | **Player sex** | Male or female: the speaker's (*since 0.44*; a member's is its definition's *Sex*, else by its body) |
@@ -197,7 +198,7 @@ across map changes and in save games.
 
 **Game state**
 - **Set flag**, **Set variable** (= or +=), **Give item**, **Take item**, **Heal player** (negative
-  hurts), **Heal character**, **Give experience**, **Quest** (start, advance, set stage, complete,
+  hurts), **Heal character**, **Give experience**, **Quest** (start, advance, set stage, complete, cancel,
   fail), **Unlock achievement**, **Autosave**. *Give item* and *Take item* are *the speaker's* (since 0.44): a member who talks, uses
   an item (unpacking a pack in its window)… gets the items in its own bag and gives them from it (coins still go to
   and come from the party's purse; what doesn't fit is lost, as for the hero, and a message says so). *Heal player* heals the speaker.
@@ -218,6 +219,9 @@ across map changes and in save games.
 - **Set faction**: a character on this map (*target*: `self`, a name) or `player` joins a faction;
   empty = back to its own (the placed character's, its definition's, its race's). Saved; who
   attacks whom changes at once ([Characters › Factions](06-characters.md#factions)).
+- **Turn hostile** (since 0.46): a character turns hostile to the party for a day of the world and fights or runs as
+  its definition says; with *hostile* off it calms down ([Characters › Who fights and who
+  flees](06-characters.md#who-fights-and-who-flees)).
 - **If / Else**: conditions and two action lists, for branches inside one trigger.
 - **Emit event**: raises a custom event for other triggers. **Run script**: calls a script function.
 
@@ -707,8 +711,8 @@ them in the same structure:
 Every event, condition and action has a JSON form like these; the agent server's
 `events_reference` tool prints all of them with example values (always matching the running
 editor), the events each owner accepts, and the operators (`Eq`, `Ne`, `Lt`, `Le`, `Gt`, `Ge`;
-quest checks `NotStarted`, `Active`, `Completed`, `Failed`, `AtStage`, `StageAtLeast`; quest
-operations `Start`, `Advance`, `SetStage`, `Complete`, `Fail`; variable operations `Set`, `Add`).
+quest checks `NotStarted`, `Active`, `Completed`, `Failed`, `AtStage`, `StageAtLeast`, `Cancelled`; quest
+operations `Start`, `Advance`, `SetStage`, `Complete`, `Fail`, `Cancel`; variable operations `Set`, `Add`).
 A `"target"` names `self` (the trigger's owner), `player` or a placed entity's name. Agents send
 triggers to `set_triggers`, `add_trigger`, `place_entity` / `update_entity` (`triggers`),
 `add_zone` (`triggers`) and `upsert_def` (`triggers` / `on_use`); `set_triggers` refuses events

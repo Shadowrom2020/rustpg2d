@@ -735,6 +735,7 @@ it replaces how the step was done).
 | **shown as** | The giver's name in the quest's dialogs (empty: its character's name, which may be a generic one such as *Merchant*) |
 | **Offered when** | Conditions (as in triggers) besides not being started yet. A **follow-up** quest has *Quest › completed* with the first one |
 | **Offering it** | The giver's dialog boxes, the **question** with its two **answers** and what the giver says **after accepting** and **after declining** (the quest is offered again next time). Without a question the quest starts after the lines. `{player}`, `{sir\|madam}`, `{speaker}`, `{speaker:sir\|madam}` and `{var}` work as in dialogs |
+| **Goes on when its giver dies** | Off (the default): when the giver dies and nobody else gives the quest, it is **cancelled** (since 0.46): out of the open quests, no rewards, and it can't be begun any more. On: it stays open, for quests that somebody else ends. The quest's tab says under its giver what a death would do |
 
 **Steps:** one card per step, in order. A step's text is its objective in the journal
 (`{name}` shows variable `name`, e.g. "Defeat giant rats ({pest_rats}/5)"). It is **done when**:
@@ -772,7 +773,7 @@ character's *Used by* lists the quests it gives.
 
 Triggers and scripts still drive quests too: the **Quest** action (*start*, *advance to the next
 stage*, *set stage*, *complete*, *fail*), the **Quest** condition (*not started*, *active*,
-*completed*, *failed*, *active at stage*, *at stage or later*) and the quest script functions. The
+*completed*, *failed*, *cancelled*, *active at stage*, *at stage or later*) and the quest script functions. The
 steps' actions and the rewards run whichever way a quest moves on. See
 [Events › A quest](07-events.md#a-quest).
 

@@ -5,6 +5,7 @@
 
 use super::{Aim, Side, Who};
 use crate::grid::{feet_spot, TilePos};
+use crate::runtime::attackask::Asked;
 use crate::runtime::Game;
 use crate::srd::conditions::{self, Condition, ConditionSpec};
 use crate::srd::{Mode, RollRecord};
@@ -507,6 +508,12 @@ impl Game {
         let me = c.current().clone();
         let foe = c.fighter(target).is_some_and(|f| f.side != me.side);
         let dist = self.who_dist(me.who, target);
+        // (A friend it would strike: asked first, nothing is done yet.)
+        if !foe {
+            if let Asked::Open = self.ask_before(aim, Some(target), self.who_tile(target)) {
+                return Ok(());
+            }
+        }
         match aim {
             Aim::Move => Err("Choose an action"),
             Aim::Attack => {

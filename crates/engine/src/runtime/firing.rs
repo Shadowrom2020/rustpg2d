@@ -298,6 +298,7 @@ impl Game {
             T::Fell => GameEvent::Fell,
             T::PocketPicked => GameEvent::PocketPicked,
             T::PocketNoticed => GameEvent::PocketNoticed,
+            T::TurnsHostile => GameEvent::TurnsHostile,
         }
     }
 

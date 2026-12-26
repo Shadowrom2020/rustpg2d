@@ -117,7 +117,8 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Faction** `faction` | Basics | a faction name | Its faction (ProjectConfig::factions; "" = its race's). |
 | **Walking speed outside fights** `speed` | Basics | a number in px/s | How fast it walks about outside fights, in world pixels per second (a tile is 32; fights move it by its stat block's speed in feet). Default: 120.0. |
 | **Behavior** `behavior` | Basics | one of Static, Wander {…}, Chase {…} | Default: "Static". |
-| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (villagers, animals). The player's character: off = the game has no fights (no hit points, no attacks). Default: false. |
+| **Takes part in fights** `combatant` | Basics | true or false | It takes part in fights: it has hit points (its stat block's), can be hurt and attacks. Off: a bystander nothing harms (animals, children). The player's character: off = the game has no fights (no hit points, no attacks). Default: false. |
+| **When it turns hostile** `nerve` | Basics | one of Fights, Flees, FleesWhenHurt | What it does when it turns hostile to the party: it fights, it runs off the map, or it fights until it is hurt and then runs. (It needs hit points for that: *Takes part in fights*.) |
 | **Hostile** `hostile` | Basics | true or false | Hostile to the player (with factions: also by its faction's attitude): it attacks the hero on sight. Default: false. |
 | **Description** `description` | Basics | a text | What the bestiary says about it (shown once the player has defeated one). |
 | **Hitbox** `hitbox` | Look | 2 numbers in px | Default: [24.0,16.0]. |
@@ -373,6 +374,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Shown as** `giver_name` | Giver | a text | The giver's name in its dialogs ("" = its character's name): e.g. "Tilda" for a placed merchant whose definition is called "Merchant". |
 | **Offered when** `requires` | Giver | a list of Condition | When the giver offers it (besides not being started yet): e.g. another quest completed. |
 | **Offering it** `offer` | Giver | a QuestOffer | What the giver says when offering it. |
+| **Goes on when its giver dies** `goes_on_without_giver` | Giver | true or false | The quest goes on when its giver dies (0.46): somebody else, or nobody, is needed to finish it. Off: a giver's death cancels it, and one that wasn't begun yet can't be begun any more. |
 | **Journal lines** `stages` | Steps | a list of texts | One objective per stage, shown in order as the quest advances. {name} shows the value of variable name (e.g. "Defeat slimes ({slimes}/5)"). |
 | **Leads to** `targets` | Steps *(advanced)* | a list of QuestTarget | Where each stage leads (by index; missing or empty = no quest marker for that stage). |
 | **Steps** `steps` | Steps | a list of QuestStep | How each stage is done (by index like targets; missing = moved on by triggers / scripts). |

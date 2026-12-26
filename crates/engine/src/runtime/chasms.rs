@@ -168,11 +168,11 @@ impl Game {
         self.chasm_at(feet_tile(p, self.ts()))
     }
 
-    /// Whether `who` is a bystander: a character that is no combatant (`CharacterDef::combatant`
-    /// off: no hit points), which nothing harms. No chasm takes it: it is not moved against its
+    /// Whether `who` is a bystander, which nothing harms: a character that is no combatant (`CharacterDef::combatant`
+    /// off: no hit points), or one who keeps out of others' fights ([`Game::keeps_out`]). No chasm takes it: it is not moved against its
     /// will, never falls, and no fall or lava hurts it.
     pub(super) fn bystander(&self, who: Who) -> bool {
-        who != Who::HERO && self.who_index(who).is_some_and(|i| self.loaded.entities[i].kind == crate::entity::EntityKind::Character && self.loaded.entities[i].max_hp <= 0)
+        who != Who::HERO && self.who_index(who).is_some_and(|i| self.keeps_out(i))
     }
 
     /// Whether any tile of the space an `n`-tile creature takes with its feet on `t` is a chasm.

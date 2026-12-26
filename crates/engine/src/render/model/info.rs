@@ -56,13 +56,16 @@ impl Models {
                 if p.slot.is_empty() {
                     out.push("! it has no slot: it never shows".to_string());
                 }
+                out.extend(l.cloth_note());
                 for b in &p.fits {
                     match self.get(b) {
                         None => out.push(format!("! it fits {b}, which isn't a loaded model")),
                         Some(body) => {
                             let bind = m.bind_to(&body.model);
                             let used: std::collections::HashSet<usize> = m.vertices.iter().flat_map(|v| (0..4).filter(|k| v.weights[*k] > 0.0).map(|k| v.joints[k] as usize)).collect();
-                            let missing: Vec<&str> = bind.iter().enumerate().filter(|(k, b)| b.is_none() && used.contains(k)).filter_map(|(k, _)| m.joints.get(k).and_then(|j| m.nodes.get(*j)).map(|n| n.name.as_str())).collect();
+                            let own: std::ops::Range<usize> = l.grid.as_ref().map_or(0..0, |g| g.first..g.first + g.rest.len());
+                            let hangs = |k: usize| own.contains(&k) || m.joints.get(k).and_then(|j| m.nodes.get(*j)).is_some_and(|n| super::super::sway::is_sway_bone(&n.name));
+                            let missing: Vec<&str> = bind.iter().enumerate().filter(|(k, b)| b.is_none() && used.contains(k) && !hangs(*k)).filter_map(|(k, _)| m.joints.get(k).and_then(|j| m.nodes.get(*j)).map(|n| n.name.as_str())).collect();
                             if !missing.is_empty() {
                                 out.push(format!("! on {b} the bones {} are missing: what hangs on them stays in place", missing.join(", ")));
                             }

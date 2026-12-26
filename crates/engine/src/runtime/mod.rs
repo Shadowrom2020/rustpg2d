@@ -116,6 +116,7 @@ mod curses;
 mod hours;
 mod checks;
 mod shapes;
+mod area_ways;
 mod areas;
 mod detect;
 mod spawner;

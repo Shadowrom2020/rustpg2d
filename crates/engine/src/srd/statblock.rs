@@ -321,6 +321,29 @@ pub struct StatAction {
     /// With `kill_hp`: such a target drops to 0 hit points instead of dying (a sea hag's Death Glare: 20).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub kill_falls: bool,
+    /// With `spell`: the slot level it is cast at (an ancient brass dragon's Scorching Ray: 3); 0 = the spell's own.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub spell_level: u32,
+    /// With `spell`: the creature casts it on itself, when it isn't under it already (a blue dragon's Invisibility).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub on_itself: bool,
+    /// A failed save rusts one nonmagical metal object of the target, its armor before the weapon in its hand: 1 off the armor class or
+    /// the attack rolls it gives, each time more. Armor is gone when it gives no more than 10, a weapon at 5 (a rust monster's Antennae).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rusts: bool,
+    /// Also its Reaction, on whoever hits it with an attack roll from within the action's range (Reflexive Antennae).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub when_hit: bool,
+    /// Only while the creature is in water (a kraken's Toxic Ink).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub in_water: bool,
+    /// The creature jumps to its target with it and comes down beside it, for 5 feet of its movement (a bulette's Deadly Leap).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub leaps: bool,
+    /// With `concentration` and an area: the area stays while the creature concentrates, acts on whoever enters it, and moves up to so
+    /// many feet at the start of each of the creature's turns, taking those it restrains along (a djinni's whirlwind: 20). 0 = it doesn't stay.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub whirl_ft: u32,
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -350,7 +373,7 @@ pub enum TargetState {
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false, spell_level: 0, on_itself: false, rusts: false, when_hit: false, in_water: false, leaps: false, whirl_ft: 0 }
     }
 }
 
@@ -500,6 +523,10 @@ pub struct StatSpell {
     /// Innate uses a day (0 = at will).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub per_day: u32,
+    /// Innate, one of its Divine Aid: cast as a Bonus Action, its uses a day shared by all of its spells so marked (a priest's
+    /// Bless, Dispel Magic, Healing Word or Lesser Restoration, 3 a day together).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub aid: bool,
 }
 
 /// A creature's size (the SRD's six).

@@ -2,11 +2,11 @@
 
 use super::*;
 
-/// Draws live figure `live` through the scene's pass into a picture laid over `dest` (the
+/// Draws live figure `live` (part of the way to `next`, its clip's next pose; its cloth hanging) through the scene's pass into a picture laid over `dest` (the
 /// coordinates drawn in now), showing `part` of its cell (the cell's pixels) as its rendered
 /// picture would have, tinted `tint`: the figures of the game's windows (portraits, the
 /// creator, the character's window). The key light from the north-west, no shadows.
-pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, part: Rect, tint: Color) {
+pub fn figure_picture(models: &model::Models, live: &model::Live, next: Option<&(Rc<model::Live>, f32)>, dest: Rect, part: Rect, tint: Color) {
     if part.w <= 0.0 || part.h <= 0.0 {
         return;
     }
@@ -17,7 +17,9 @@ pub fn figure_picture(models: &model::Models, live: &model::Live, dest: Rect, pa
         return;
     }
     let vp = to_part(part) * live.to_cell() * Mat4::from_scale(Vec3::splat(1.0 / live.scale));
-    let Some(picture) = live_draw(models, &live.parts, live.scale, live.near, vp, (w, h), options().smoothing, Still::Lit) else { return };
+    let moved = moving::at_rest(live, next.map(|(n, t)| (&**n, *t)));
+    let parts: Vec<model::LivePart> = live.parts.iter().zip(moved).map(|(p, bones)| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones, sway: None, cloth: None, key: p.key }).collect();
+    let Some(picture) = live_draw(models, &parts, live.scale, live.near, vp, (w, h), options().smoothing, Still::Lit) else { return };
     STATE.with(|s| {
         let s = s.borrow();
         let Some(st) = s.as_ref() else { return };

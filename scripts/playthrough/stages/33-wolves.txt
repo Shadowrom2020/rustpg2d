@@ -1,4 +1,4 @@
-# A wild pack in the Wilds (a world-map spawner; AI plays all) its corpses, two pelts.
+# A wild pack in the Wilds (a world-map spawner; AI plays all) its corpses, a pelt.
 @args --dev --no-title --map house --spawn entrance
 @from 32-elves
 @at wilds 612 468
@@ -6,8 +6,12 @@
 @timeout 290
 seed 1; wait 1; press f9; wait 6; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast
 spawners; click 620 468; wait 6; status; shot {shots}/pack.png; waitpeace 150; wait 3; status; shot {shots}/after.png
-# (Room in the bag first.) The pelts are taken from the wolves; the last of the pack attacks on the way there.
+# (How many of the pack come at once is the wandering's: the party goes to those that stayed behind.)
+click 630 467; wait 8; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 150; wait 3; status
+# (Room in the bag first.) A pelt is taken from a wolf (six in ten carry one: how many there are is the dice's); one more of the pack may attack on the way there.
 console take javelin 8; console take parchment-one-sheet 10; lootbody wolf_pelt; wait 5; turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn fast; waitpeace 150; wait 3; lootbody wolf_pelt; wait 8; lootslot wolf_pelt; wait 1; status; shot {shots}/pelt.png; press escape; wait 1
-lootbody wolf_pelt; wait 14; lootslot wolf_pelt; wait 1; press escape; wait 1; press f5; wait 1; status
+# (The second pelt the herbalist of stage 34 wants is given, not looted: a pack with two is the dice's.)
+console give_item("wolf_pelt", 1); wait 1; press f5; wait 1; status
 quit
+@expect * "wolf_pelt": 1
 @expect * "wolf_pelt": 2

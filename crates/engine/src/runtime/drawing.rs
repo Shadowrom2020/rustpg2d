@@ -1288,5 +1288,14 @@ impl Game {
     }
 }
 
+impl Game {
+    /// `status()`: `cloth=3+12+0:0.41`: the sheets of cloth moved in the last frame, finely, lightly and held out of sight, then how fast
+    /// the hero's swings (standing heights a second, `-` when nothing the hero wears is such cloth).
+    pub(super) fn cloth_status(&self) -> String {
+        let ([full, light, held], swing) = render::moving::report(PLAYER_SWAY);
+        format!("{full}+{light}+{held}:{}", swing.map_or("-".to_string(), |s| format!("{s:.2}")))
+    }
+}
+
 /// The hero's number among the owners of swaying cloth ([`render::sway::owner`]; entities go by their uid).
 const PLAYER_SWAY: u64 = u64::MAX;

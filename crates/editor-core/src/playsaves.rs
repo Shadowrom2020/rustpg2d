@@ -76,8 +76,8 @@ fn with_id(text: &str, config: &ProjectConfig, id: &str) -> Option<String> {
 pub(crate) struct Settled {
     /// The project's id ("" when its `project.ron` can't be read: loading it says why).
     pub id: String,
-    /// Save games were taken out of the working copy: the project file is to be written without them.
-    pub took: bool,
+    /// The working copy was changed (an id written, save games taken out): the project file is to be written again.
+    pub changed: bool,
     /// What the creator is told.
     pub said: Option<String>,
 }
@@ -95,13 +95,15 @@ pub(crate) fn settle(work: &Path, file: &Path, known: &str) -> Settled {
     let had = [known, config.id.as_str()].into_iter().find(|id| valid(id)).map(str::to_string);
     let original = had.as_ref().and_then(|id| owner(id).filter(|o| canonical(o) != file && id_in(o).as_ref() == Some(id)));
     let id = had.clone().filter(|_| original.is_none()).unwrap_or_else(|| new_id(&config.name));
+    let mut changed = false;
     if id != config.id {
         let written = match with_id(&text, &config, &id) {
             Some(t) => crate::files::write_file(&path, t).map_err(anyhow::Error::from),
             None => project::write_ron(&path, &ProjectConfig { id: id.clone(), ..config }),
         };
-        if let Err(e) = written {
-            rustpg_engine::say!(Editor, "the project's id can't be written: {e:#}");
+        match written {
+            Ok(()) => changed = true,
+            Err(e) => rustpg_engine::say!(Editor, "the project's id can't be written: {e:#}"),
         }
     }
     let dir = base().join(&id);
@@ -118,19 +120,18 @@ pub(crate) fn settle(work: &Path, file: &Path, known: &str) -> Settled {
         }
     }
     project::set_saves_dir(work, saves.clone());
-    let mut took = false;
     let old = work.join(SAVES);
     if old.is_dir() {
         match take_over(&old, &saves).and_then(|t| std::fs::remove_dir_all(&old).with_context(|| format!("removing {}", old.display())).map(|_| t)) {
             Ok(t) => {
-                took = true;
+                changed = true;
                 said.extend(t.said("The project file", &saves));
             }
             // (They stay in the working copy, and are tried again the next time.)
             Err(e) => said.push(format!("The saved games in the project file could not be moved to {}: {e:#}", said_path(&saves))),
         }
     }
-    Settled { id, took, said: (!said.is_empty()).then(|| said.join(". ")) }
+    Settled { id, changed, said: (!said.is_empty()).then(|| said.join(". ")) }
 }
 
 /// What [`take_over`] did.
@@ -311,6 +312,28 @@ mod tests {
         // Opened again it is no copy any more.
         let again = open(&b);
         assert_eq!((again.play_saves(), saved(&again, "quick").as_deref()), (dir, Some("the copy's")));
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// The copy's id reaches its file also when `project.ron` keeps its size and time with the new id in it (written in the
+    /// same step of the file system's clock as it was unpacked: seen on CI).
+    #[test]
+    fn a_copys_id_reaches_its_file_whatever_the_clock_says() {
+        let base = scratch("clock");
+        let a = crate::files::create_project_file(&base.join("Glen")).unwrap();
+        drop(ProjectFile::open(&a).unwrap());
+        let b = canonical(&base).join("Glen 2.rpgproject");
+        std::fs::copy(&a, &b).unwrap();
+        let ron = ProjectFile::unpack_with_saves(&b).join("project.ron");
+        let before = std::fs::metadata(&ron).unwrap();
+        let mut pf = ProjectFile::open(&b).unwrap();
+        std::fs::File::options().write(true).open(&ron).unwrap().set_modified(before.modified().unwrap()).unwrap();
+        assert_eq!(std::fs::metadata(&ron).unwrap().len(), before.len(), "one id is as long as another");
+        assert!(pf.changed());
+        pf.sync_now().unwrap();
+        let id = id_in(&b).unwrap();
+        assert!(valid(&id) && Some(&id) != id_in(&a).as_ref(), "{id}");
+        assert!(std::fs::read_to_string(&ron).unwrap().contains(&format!("\"{id}\"")) && !pf.changed());
         let _ = std::fs::remove_dir_all(&base);
     }
 

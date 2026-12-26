@@ -14,7 +14,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::{skin, text, ui, Game};
-use crate::render::{scene3d, sway};
+use crate::render::{moving, scene3d, sway};
 use crate::srd::dice;
 use crate::{dialog_codes, keys, lang, say};
 
@@ -56,6 +56,7 @@ pub(super) struct Own {
     dice: dice::Dice,
     picks: gfx::rand::RandGenerator,
     cloth: sway::Cloth,
+    figures: moving::Figures,
     /// The 3D scene: the player's choices for it, its passes and meshes, what the last frame drew.
     scene: scene3d::Own,
     /// What it said (`say!`), and while it is in place the list that was there before.
@@ -75,7 +76,7 @@ impl Own {
         let mut picks = gfx::rand::RandGenerator::new();
         picks.srand(dice.next_seed());
         gfx::rand::exchange(&mut picks);
-        Rc::new(RefCell::new(Own { look: Look::default(), keys: Default::default(), dice, picks, cloth: Default::default(), scene: Default::default(), said: say::here().unwrap_or_default(), said_outside: None, in_place: false }))
+        Rc::new(RefCell::new(Own { look: Look::default(), keys: Default::default(), dice, picks, cloth: Default::default(), figures: Default::default(), scene: Default::default(), said: say::here().unwrap_or_default(), said_outside: None, in_place: false }))
     }
 
     fn exchange(&mut self) {
@@ -84,6 +85,7 @@ impl Own {
         dice::exchange(&mut self.dice);
         gfx::rand::exchange(&mut self.picks);
         sway::exchange(&mut self.cloth);
+        moving::exchange(&mut self.figures);
         scene3d::exchange(&mut self.scene);
         if !self.in_place {
             self.said_outside = Some(self.said.clone());

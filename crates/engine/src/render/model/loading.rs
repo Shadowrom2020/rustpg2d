@@ -780,13 +780,13 @@ impl Models {
 /// Loaded model `l` takes edited definition `def` without its files read again ([`Models::set_def`]):
 /// Ok(None) when nothing changed, Ok(Some(pieces)) when it did (`pieces`: other models' poses
 /// show it, or its own pieces changed: every pose renders anew, else only its own), Err when the
-/// files must be read again (another file, clip files, texture, masks or rig template).
+/// files must be read again (another file, clip files, texture, masks, rig template or another sheet of cloth).
 fn redefine(l: &mut Loaded, def: &ModelDef) -> Result<Option<bool>, ()> {
     if l.def == effective(def, l.fitted.as_deref()) {
         return Ok(None);
     }
     let masks = |d: &ModelDef| d.features.iter().map(|f| (f.name.clone(), f.mask.clone())).filter(|(_, m)| !m.is_empty()).collect::<Vec<_>>();
-    if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || l.def.texture != def.texture || masks(&l.def) != masks(def) {
+    if l.def.file != def.file || l.def.clip_files != def.clip_files || l.def.shared_clips != def.shared_clips || l.def.texture != def.texture || masks(&l.def) != masks(def) || !super::super::cloth::Grid::same_build(&l.def, def) {
         return Err(());
     }
     if l.def.rig != def.rig {
@@ -809,6 +809,7 @@ fn redefine(l: &mut Loaded, def: &ModelDef) -> Result<Option<bool>, ()> {
     let pieces = def.part.is_some() || l.def.part != def.part || l.def.parts != def.parts;
     l.def = effective(def, l.fitted.as_deref());
     l.textures.borrow_mut().clear();
+    l.rooms.borrow_mut().clear();
     Ok(Some(pieces))
 }
 
@@ -978,7 +979,8 @@ pub(super) fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitte
     let reach = { let (lo, hi) = still.unwrap_or_else(|| model.bounds()); lo.abs().max(hi.abs()).length() };
     let shape = shape_of(def, &model);
     let rig = super::super::sway::rig_of(&model);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), panes: Vec::new(), shape, rig, texels, picture_side }
+    let grid = super::super::cloth::sheet_of(def, &mut model, rig.as_ref()).map(std::sync::Arc::new);
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), panes: Vec::new(), shape, rig, grid, texels, picture_side }
 }
 
 /// The standing figure's height in model units: [`ModelDef::stand`] when the file is only a

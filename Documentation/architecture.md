@@ -671,8 +671,17 @@ chooses what a character plays.
 - *Colours:* a feature (hair, skin, cloth) swaps exact colours of the texture, or tints what a mask picture marks
   (`render/recolor.rs`).
 - *Builds* (`ModelDef::bone_scales`) scale bones for the skin only, never the joints that hands and grips are read from.
-- *Cloth* (`render/sway.rs`): bones named `Sway…` hang in chains and swing by a small simulation for each figure as it is
-  drawn. Nothing of it is saved.
+- *Between the poses* (`render/moving.rs`): poses are cached a clip frame each (12 a second for most). A figure of the scene is drawn between
+  its last pose and the next (`moving::figure`: bones, cloth, hand and weapon places alike), its turns and changes of clip eased over
+  0.14 s. The rules read none of it. Clips are not posed finer instead, since every pose is worked out once and shared by all who strike it.
+- *Cloth* comes in two forms. Skirts and cloaks are sheets (`render/cloth.rs`): when a piece is loaded, `Grid::build` lays a grid of points
+  over its cloth (the part painted to bones named `Sway…`, or what lies below `Sway::hangs_from`), each a joint its vertices follow,
+  so no model file has to be made for it. `Sheet::step` moves the points in the pose's own space round the fastening's middle: a figure walking on carries its
+  sheet along, only its change of speed is felt. They are held out of the body's limbs (`Cone`s from `Sway::colliders`, a skirt's shins from its own mesh) and never
+  nearer than built (`room_of`). Hair, beards and tails hang on chains of bones (`render/sway.rs`).
+  `moving::care_for` chooses who is moved finely (the hero and the ten nearest, at least 60 pixels tall), who in steps twice as long
+  and who, out of sight, not at all. Pictures and figures without an owner show the sheet settled in the pose (`PoseCloth::settled`), the
+  same every time. The simulation's clock is the frame's, so a fixed step gives equal pictures. Nothing of it is saved.
 - *Unrigged models* take a template's skeleton (`ModelDef::rig`), fitted when they load.
 - *Held things* are drawn only when the item has a model. How it lies in the hand comes from its hold data, guessed from the
   mesh on import (`model::estimate_hold`); a carried prop is drawn in front of the chest.
@@ -840,7 +849,8 @@ the screens were shortened. The counts are of 2026-12-01.
 
 A project is one file, `<name>.rpgproject`, in the format of `data.pack` (`project_file.rs`). The editor unpacks it into a
 **working copy**, a plain folder in the user's data, and everything works on that folder. Every two seconds and after a save a
-fingerprint of the copy is compared; when it differs, a thread packs the copy and renames the result over the project file. A record in
+fingerprint of the copy (paths, sizes, times) is compared (it is taken only once no file is younger than the file system's clock
+step, so a later write always shows); when it differs, a thread packs the copy and renames the result over the project file. A record in
 the copy (`.rpgwork`) says at the next opening whether the copy is the file's, holds work saved after the last packing, or must be
 unpacked afresh. A project file changed behind the editor's back is not overwritten: the work goes to
 `<name> (changed N).rpgproject`.

@@ -20,6 +20,7 @@ mod features;
 mod mastery;
 mod monster_actions;
 mod multi;
+mod orders;
 mod reactions;
 mod said;
 pub(in crate::runtime) mod menu;
@@ -177,6 +178,8 @@ pub(super) struct Turn {
     /// The tiles walked one after the other since its last attack roll, the one it set out from first: a charge
     /// ([`Game::run_ft`]).
     pub run: Vec<TilePos>,
+    /// It walks as a Command told it: the turn is over when it gets there.
+    pub told: bool,
 }
 
 pub(super) struct Combat {
@@ -359,6 +362,7 @@ impl Game {
         self.tick_areas(conditions::ROUND, Some(f.who));
         // (Tsunami: the caster's moving walls go on.)
         self.areas_move(f.who);
+        self.whirl_moves(f.who);
         self.areas_turn(f.who);
         // (SRD 5.2.1: the surprised lose no turn: surprise was their initiative's disadvantage.)
         // Conditions run a round: damage and healing per round fall now.
@@ -402,8 +406,8 @@ impl Game {
             self.next_turn();
             return;
         }
-        // A grapple ends when the grappler isn't next to its target any more.
-        let grappled = conditions::has(self.who_conditions(me.who), Condition::Grappled);
+        // A grapple ends when the grappler isn't next to its target any more (a spell's hand holds it wherever its caster is).
+        let grappled = self.who_conditions(me.who).iter().any(|a| a.condition == Some(Condition::Grappled) && !conditions::is_spell(&a.source));
         if grappled {
             let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| (g.grappling == Some(me.who) || (self.holds_at_once(g.who) > 1 && self.held_by(g.who).contains(&me.who))) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= self.grapple_reach(g.who)));
             if !held {
@@ -443,6 +447,10 @@ impl Game {
             self.next_turn();
             return;
         }
+        // (Command: what it was told needs no standing up.)
+        if self.commanded_at_once(me.who) {
+            return;
+        }
         // Standing up from prone costs half the speed: the standing one's (the speed above was a crawler's, halved).
         if conditions::has(self.who_conditions(me.who), Condition::Prone) {
             if let Some(l) = self.who_conditions_mut(me.who) {
@@ -459,6 +467,9 @@ impl Game {
         self.compelled_turn(me.who);
         // (Confusion: its d10.)
         self.confused_turn(me.who);
+        // (Bestow Curse: a save, or it only dodges. Command: the walk it was told.)
+        self.falters(me.who);
+        self.commanded_walk(me.who);
         let cursor = feet_tile(self.who_pos(me.who), self.ts());
         if let Some(c) = &mut self.fight {
             c.cursor = cursor;
@@ -623,6 +634,10 @@ impl Game {
             return;
         }
         if self.update_walk(dt) {
+            return;
+        }
+        if self.fight.as_ref().is_some_and(|c| c.turn.told) {
+            self.next_turn();
             return;
         }
         self.one_thing();

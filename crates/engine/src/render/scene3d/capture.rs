@@ -103,6 +103,9 @@ pub(super) struct FigureReq {
     pub(super) seq: u32,
     /// Who it is ([`super::sway::owner`]): its cloth swings on from frame to frame.
     pub(super) owner: Option<u64>,
+    /// The clip's pose after `live` and how far on the way there it is, and whether the clip is played once ([`model::Cell::next`]).
+    pub(super) next: Option<(Rc<model::Live>, f32)>,
+    pub(super) once: bool,
 }
 
 impl Capture {
@@ -262,11 +265,12 @@ pub(super) fn to_screen_now() -> impl Fn(Vec2) -> Vec2 {
     }
 }
 
-/// A live figure ([`model::Live`]): its feet at `feet` (the coordinates drawn in now, as a pose's
+/// A live figure ([`model::Live`], `cell`'s): its feet at `feet` (the coordinates drawn in now, as a pose's
 /// picture would stand there), `size` times its size, standing or lying as `lay` says, mirrored
 /// when `flip`, tinted `tint` (its alpha: how see-through); `flash`: the hit flash over it, in
 /// `tint`'s colour.
-pub fn figure(live: &Rc<model::Live>, feet: Vec2, size: f32, flip: bool, tint: Color, flash: bool, lay: Lay) {
+#[allow(clippy::too_many_arguments)]
+pub fn figure(cell: &model::Cell, live: &Rc<model::Live>, feet: Vec2, size: f32, flip: bool, tint: Color, flash: bool, lay: Lay) {
     let to_screen = to_screen_now();
     let lay = match lay {
         Lay::Stand => Lay::Stand,
@@ -276,7 +280,7 @@ pub fn figure(live: &Rc<model::Live>, feet: Vec2, size: f32, flip: bool, tint: C
     let feet = to_screen(feet);
     with_capture(|c| {
         let seq = c.seq();
-        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq, owner: super::sway::current_owner() });
+        c.figures.push(FigureReq { live: live.clone(), feet, anchor: c.anchor, size, flip, tint, flash, lay, seq, owner: super::sway::current_owner(), next: cell.next.clone(), once: cell.once });
     });
 }
 

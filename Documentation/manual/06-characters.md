@@ -102,23 +102,44 @@ the item's own length (items are sized for a grown human): the starter library's
 hold theirs at 0.72, the dwarves at 0.85, everyone else at 1. A weapon at the hip and a backpack
 follow it too.
 
-**Cloth that swings** (since 0.41): a piece's model may have bones named `Sway…` (in its file:
-chains of bones hanging from a bone of the body, e.g. `SwayCloak00_0` … `SwayCloak00_3` from the
-spine). The clips don't pose them: in the game each figure's chains swing on their own, frame by
-frame, as it walks, runs, stops, turns, strikes and sits: they trail behind a walker, swing forward
-when it stops and come round late when it turns, fall with gravity and are kept out of the body by
-**colliders**, rounded rods along named bones (thighs, shins, arms, the torso) and the ground, so a
-sitter's lap carries a skirt and legs walk inside it. A model's **Cloth that swings** (*Pieces* in
-its form) holds the numbers: **stiffness** (how strongly the cloth keeps the shape it was built in),
-**damping** (how soon a swing dies down), **gravity**, the cloth's **radius** (how far it stays off
-a collider, in parts of the standing height), **held to the chains beside** (how much chains side by
-side keep their distance) and **chains close round** (a skirt's ring: on a figure on its feet the legs are always
-inside it, so a leg striding out past the hem takes the cloth along instead of coming through it), with its **colliders**
-(a bone, the bone its rod runs to: empty = its first child, and a radius in parts of the height). The
-starter library's cloak (five chains of four bones from the shoulders) and the long skirts of the
-robe and the dress (eight chains of four bones round the hips) swing this way. Pictures of a pose
-(thumbnails, the editor's previews, contact sheets) show the cloth settled as it hangs at rest; a
-chair's back is no collider (a cloak on a seated figure passes through it); nothing of it is saved.
+**Cloth that swings** (since 0.41; skirts and cloaks as sheets of cloth since 0.46): long clothes, hair, beards and tails are not posed
+by the clips. In the game each figure's own swing on, frame by frame, as it walks, runs, stops, turns, strikes, sits and
+falls: they trail behind a walker, go on after a stop, come round late in a turn, fly in a wide blow, stir in the map's wind
+(indoors there is none) and are kept out of the body and the ground. There are two kinds:
+
+- **A sheet** (skirts and cloaks): when the model is loaded, a grid of points is laid over the cloth and its mesh follows
+  them. Each point falls, keeps its distance from its neighbours and stays off the legs, the arms and the trunk; a sitter's lap
+  carries a skirt. Nothing in the model's file has to be made for it but to say what is cloth.
+- **Chains** (hair, beards, tails): bones named `Sway…` that hang from a bone of the body, one below the other
+  (`SwayTail_0`, `SwayTail_1` …).
+
+**A piece of your own takes part** when its model's **Cloth that swings** (*Pieces* in its form) is set and it says what its cloth
+is, in one of two ways:
+
+- *by its bones*: every bone whose name starts with `Sway` is cloth, and what is painted to such bones moves with it; or
+- *by* **Hangs from**: for a file without such bones, the bone of the body the cloth hangs from (`Hips` for a skirt, `Spine02` or
+  the like for a cloak). All of the piece below that bone's joint is then cloth, so give a skirt or a cloak a model of its own.
+
+Which kind it is, **Moves as** says; left on *Auto*, cloth that goes all round (**Chains close round**), a piece in the slot
+`cloak` and what hangs from a bone named here are sheets, everything else hangs on chains. A piece that says nothing stays rigid
+and follows the body's bones as it is painted to them. The model check says what it found (*its cloth is a sheet of 16 by 8 points all
+round, hanging from Hips*) or why there is none.
+
+The numbers: **stiffness** (how strongly the cloth keeps the shape it was built in), **damping** (how soon a swing dies
+down), **gravity**, **radius** (how far it stays off the body, in parts of the standing height), **held to the chains beside** (how
+firmly the cloth keeps its width) and the **colliders**, rounded rods along named bones that the cloth can't go through (a bone, the
+bone its rod runs to: empty = its first child, and a radius in parts of the height). A sheet without any uses the legs, the arms and
+the trunk by their usual names (`LeftUpLeg`, `LeftLeg`, `LeftArm`, `Hips` …).
+
+Good to know: under a skirt the ends of legs that are cut off above the knee are not drawn (they would only come through the cloth); legs
+modelled whole are. The hero and the ten nearest the middle of the view move their cloth in the finest steps, the others in coarser ones, and
+those out of sight not at all. Pictures of a pose (thumbnails, the editor's previews, contact sheets, the
+map view) show the cloth hanging at rest. A chair's back is no collider (a cloak on a seated figure passes through it). Nothing of
+it is saved: a loaded game and a map just entered show it hanging.
+
+**Between the poses** (since 0.46): a clip is posed a few times a second (*frames a second*, mostly 12), and every figure is drawn smoothly
+between two poses; a change of clip and a turn on the spot take about a seventh of a second. When a blow lands and where a hand is are read from
+the clip as before.
 
 ### Demo figures
 
@@ -645,7 +666,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   after a save** (for the rest of the fight: a mummy's glare) and **Throws whom it holds** (a kraken's *Fling*: beside another foe within so many feet, who makes
   the save too, else as far as it can), **Pull and push up to size** (a larger one stays where it is: a chain devil's chain), **Pushes on a successful save**
   (a bulette's *Deadly Leap*), **Kills at (hit points)** (that many or fewer: a solar's *Slaying Bow*) with **To 0 hit points instead of dead** (a sea hag's
-  *Death Glare*) and, among *Only on a target that is*, *Frightened*), **legendary actions** (an
+  *Death Glare*) and, among *Only on a target that is*, *Frightened*), and with **Casts the spell** its *Slot level of the spell* and *On itself* (a blue dragon's
+  *Invisibility*), **Rusts metal** with *Also as a reaction when hit* (a rust monster), **Only in water** (a kraken's ink), **Leaps to its target** (a bulette) and
+  **Its area moves a turn** (a djinni's whirlwind: the area stays while it concentrates), **legendary actions** (an
   attack or a save action and its cost, *Once until its next turn* for one the text allows only then; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

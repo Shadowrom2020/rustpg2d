@@ -78,7 +78,7 @@ impl Game {
     }
 
     /// Whether `who`, whose turn it is, can attack with `spec` now: as part of its Multiattack, or with its whole action.
-    pub(super) fn attack_fits(&self, who: Who, spec: &AttackSpec) -> bool {
+    pub(in crate::runtime) fn attack_fits(&self, who: Who, spec: &AttackSpec) -> bool {
         let name = self.multi_name(who, spec);
         self.fight.as_ref().is_some_and(|c| c.turn.attacks_on() && (c.turn.multi.is_empty() || c.turn.can_use(MultiUse::Attack(&name))))
     }
@@ -90,7 +90,7 @@ impl Game {
     }
 
     /// `who` made an attack of its Attack action with `spec`.
-    pub(super) fn attack_spent(&mut self, who: Who, spec: &AttackSpec) {
+    pub(in crate::runtime) fn attack_spent(&mut self, who: Who, spec: &AttackSpec) {
         let name = self.multi_name(who, spec);
         if let Some(c) = &mut self.fight {
             c.turn.attacked = true;

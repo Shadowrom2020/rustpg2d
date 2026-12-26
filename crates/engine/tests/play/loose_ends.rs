@@ -180,7 +180,7 @@ fn a_bystander_saved_in_a_chasm_stands_on_its_rim() {
     let v = m.material_value("t_shallow").unwrap();
     m.ground.paint_rect((8.0 * 32.0, 0.0), (10.0 * 32.0, 10.0 * 32.0), v);
     let uid = m.alloc_uid();
-    let mut villager = EntityInstance::new(uid, EntityKind::Character, "villager", 11.0 * 32.0 + 16.0, 3.0 * 32.0 + 31.0);
+    let mut villager = EntityInstance::new(uid, EntityKind::Character, "child_boy", 11.0 * 32.0 + 16.0, 3.0 * 32.0 + 31.0);
     villager.name = "Bystander".into();
     m.entities.push(villager);
     rustpg_engine::map::io::save(&m, &root.join("maps/rimroom.map")).unwrap();

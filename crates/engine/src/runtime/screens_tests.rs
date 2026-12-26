@@ -15,12 +15,12 @@ use crate::script_ui::{ScriptWindow, WindowRequest, WindowRow};
 /// The screens that stop the world, in the order [`Game::update`] asks them, the topmost first: while one is open those
 /// after it are not asked, and the world beneath stands. A dialog comes before the rest and what follows it, the game's own windows before
 /// the travel screen ([`UNDER_DIALOG`], [`UNDER_WINDOWS`]).
-const ASKED: [&str; 20] = [
-    "console", "photo", "sleep", "minigame", "image", "scroll text", "rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu",
+const ASKED: [&str; 21] = [
+    "console", "photo", "sleep", "minigame", "image", "scroll text", "rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "attack ask", "chasm menu",
     "world map", "travel", "action bar",
 ];
 /// Not asked while a dialog is open over them.
-const UNDER_DIALOG: [&str; 14] = ["rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "chasm menu", "world map", "travel", "action bar"];
+const UNDER_DIALOG: [&str; 15] = ["rest", "input box", "script window", "creator", "party builder", "menu", "level-up", "heal pick", "orders", "lock menu", "attack ask", "chasm menu", "world map", "travel", "action bar"];
 /// Nor while one of the game's own windows is.
 const UNDER_WINDOWS: [&str; 2] = ["travel", "action bar"];
 
@@ -30,8 +30,8 @@ const IN_PLAY: [&str; 8] = ["dialog", "formation", "shop", "crafting", "journal"
 /// What is drawn over what, the lowest first. `own window` is one of [`OWN_WINDOWS`], `front` one of [`FRONT`]; `toasts`
 /// and `defeat` are no screens (the game's messages, the red of a defeat) and pin what lies between. Photo mode is drawn
 /// alone, under the console.
-const DRAWN: [&str; 20] = [
-    "travel", "own window", "world map", "chasm menu", "lock menu", "orders", "heal pick", "toasts", "level-up", "defeat", "front", "script window", "input box", "rest", "dialog", "scroll text", "image",
+const DRAWN: [&str; 21] = [
+    "travel", "own window", "world map", "chasm menu", "attack ask", "lock menu", "orders", "heal pick", "toasts", "level-up", "defeat", "front", "script window", "input box", "rest", "dialog", "scroll text", "image",
     "minigame", "sleep", "console",
 ];
 /// The game's own windows share one place: of several open the first is drawn alone (the action bar when none is).
@@ -74,6 +74,7 @@ level-up      | window    |                                   |     | --------bs
 heal pick     | window    | hud                               |     | --------bs | -
 orders        | window    | hud                               |     | --------bs | -
 lock menu     | window    |                                   |     | --------bs | -
+attack ask    | window    |                                   |     | --------bs | -
 chasm menu    | window    |                                   |     | --------bs | -
 world map     | window    | full                              |     | --------bs | -
 travel        | window    |                                   |     | --------bs | -
@@ -101,6 +102,7 @@ struct Kept {
     heal_pick: Option<healing::HealPick>,
     orders: Option<orders::OrderMenu>,
     lock_menu: Option<lockmenu::LockMenu>,
+    attack_ask: Option<attackask::AttackAsk>,
     chasm_menu: Option<chasms::ChasmMenu>,
     bar: actionbar::ActionBar,
     script_window: Option<script_hud::WindowUi>,
@@ -135,6 +137,7 @@ fn swap(g: &mut Game, k: &mut Kept, screen: &str) {
         "heal pick" => swap(&mut g.windows.heal_pick, &mut k.heal_pick),
         "orders" => swap(&mut g.windows.orders, &mut k.orders),
         "lock menu" => swap(&mut g.locks.menu, &mut k.lock_menu),
+        "attack ask" => swap(&mut g.nerves.ask, &mut k.attack_ask),
         "chasm menu" => swap(&mut g.chasms.menu, &mut k.chasm_menu),
         "action bar" => swap(&mut g.bar, &mut k.bar),
         "script window" => swap(&mut g.windows.script, &mut k.script_window),
@@ -195,6 +198,10 @@ pub(super) fn open(g: &mut Game, screen: &str) {
         "lock menu" => {
             let i = at(g, "locked_chest");
             assert!(!g.use_locked(i));
+        }
+        "attack ask" => {
+            let i = at(g, "merchant_f");
+            g.ask_attack(i);
         }
         "chasm menu" => g.open_chasm_menu(chasms::Offer::Leap { path: vec![(3, 3)], leap: chasms::Leap { edge: (3, 3), land: (5, 3), goal: (5, 3), jumped: false }, feet: 10 }),
         "action bar" => {
@@ -266,6 +273,7 @@ pub(super) fn is_open(g: &Game, screen: &str) -> bool {
         "heal pick" => g.windows.heal_pick.is_some(),
         "orders" => g.windows.orders.is_some(),
         "lock menu" => g.locks.menu.is_some(),
+        "attack ask" => g.nerves.ask.is_some(),
         "chasm menu" => g.chasms.menu.is_some(),
         "action bar" => g.bar.focus.is_some() || g.bar.list.is_some(),
         "script window" => g.windows.script.is_some(),

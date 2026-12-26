@@ -6,6 +6,7 @@ use gfx::prelude::*;
 
 use super::{Aim, Side, TurnAct, Who};
 use crate::grid::TilePos;
+use crate::runtime::attackask::Asked;
 use crate::runtime::input::{self, Act};
 use crate::runtime::skin;
 use crate::runtime::text::{self, draw_plain, draw_text, measure_plain, Role};
@@ -162,7 +163,7 @@ impl Game {
 
     /// Confirm on the cursor: the aimed act on whoever stands there; without an aim, walk there
     /// (a foe: attack it, walking into reach first).
-    pub(super) fn confirm_cursor(&mut self) {
+    pub(in crate::runtime) fn confirm_cursor(&mut self) {
         if let Err(why) = self.confirm_at_cursor() {
             self.ui.toast(crate::lang::tr_ui(why).into_owned());
         }
@@ -175,6 +176,9 @@ impl Game {
         // A class action: on whoever the cursor is on, itself included (or itself for those that
         // need no target).
         if let Aim::Feature(id) = &aim {
+            if let Asked::Open = self.ask_before(&aim, self.who_at(cursor), cursor) {
+                return Ok(());
+            }
             let on = self.who_at(cursor).or_else(|| self.class_act_default_target(id)).unwrap_or(me.who);
             // (One that aims at a tile: the tile under the cursor.)
             let tile = self.class_acts(me.who).into_iter().find(|a| a.id == *id).is_some_and(|a| matches!(self.act_target(&a), crate::classes::ActTarget::Tile { .. })).then_some(cursor);
@@ -184,6 +188,9 @@ impl Game {
         }
         // A spell: at the creature or tile under the cursor.
         if let Aim::Cast(id, slot) = &aim {
+            if let Asked::Open = self.ask_before(&aim, self.who_at(cursor), cursor) {
+                return Ok(());
+            }
             self.confirm_spell(id, *slot)?;
             self.aim_move();
             return Ok(());
@@ -196,7 +203,12 @@ impl Game {
             return Ok(());
         }
         if aim != Aim::Move {
+            // (Somebody friendly who isn't in the fight: only by the player's choice, `attackask.rs`.)
+            let target = target.or_else(|| self.friend_at(cursor).filter(|_| aim != Aim::Help));
             self.act_on(&aim, target.ok_or("No one there")?)?;
+            if self.attack_ask_open() {
+                return Ok(());
+            }
             self.aim_move();
             return Ok(());
         }

@@ -550,7 +550,7 @@ starts with the SRD's commoner).
 
 | Section | Settings |
 |---|---|
-| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: villagers, animals; on the player's character off means a game without fights); **Hostile**; **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
+| **Basics** | Name; **Description** (shown in the bestiary once the player has defeated one); race; faction ([Factions](#factions)); **Behavior** (*Static*, *Wander* or *Chase foes*, below); **Takes part in fights** (a *combatant*: it has hit points, can be hurt and attacks, all by its stat block; off = a bystander nothing harms: children, the beasts of the yard; on the player's character off means a game without fights); **Hostile**; **When it turns hostile** (since 0.46: *Fights*, *Flees* or *Flees when hurt*, [below](#who-fights-and-who-flees)); **Walking speed outside fights** in pixels per second (a tile is 32; fights move it by its stat block's speed in feet) |
 | **Look** | The look the workshop above edits (model, pieces, colours; **Size**: in percent of its 3D model's height, times its race's size: the figure, what it holds and its hitbox; every placed character of the definition, and the player when it is the player character, gets it; the starter library's realistic hero and elves are 115 %); a drawn **Portrait** for dialogs and **Moods** ([below](#dialog-portraits-and-moods)); a **Light** it carries (a lantern; placed characters can carry their own instead); hitbox |
 | **Rules** | The **Stat block (SRD 5.2.1)**: what it is by the rules, from a template or by hand ([below](#stat-blocks)), its XP what the player gets for defeating it; a class and level; its **Body weight** in pounds, what its body weighs when it is carried as a party member who died (0 = by its size: Tiny 8, Small 60, Medium 150, Large 500, Huge 4,000, Gargantuan 20,000; since 0.44, [Gameplay › Death in the party](09-gameplay.md#death-in-the-party)) |
 | **Gear** | Equipment and carried items (the workshop's *Wears and holds*), *Gear can't be changed* (for animals and creatures as companions), **Loot** (what it drops, [Objects and zones › Loot](04-objects-and-zones.md#loot)), **Shop** (makes it a trader, [Merchants](#merchants)) |
@@ -1481,8 +1481,8 @@ pair of factions is *hostile*, *neutral* (the default) or *friendly*, both ways.
 - **Characters of hostile factions fight each other**: chasers (*Chase foes*) notice foes within
   their sight like they notice the player and close in on them; in a fight near the player they
   take sides (the guards fight beside the player against bandits). Arrows of a shooter fly past its
-  friends and the player when it isn't hostile to the player. Characters with 0 max HP (townsfolk)
-  can't be attacked.
+  friends and the player when it isn't hostile to the player. Those who would run
+  ([below](#who-fights-and-who-flees)) keep out of others' fights, and so does a character without hit points.
 - **The player's standing** with each faction runs from -100 to 100. It starts at 100 with the
   player's own faction (their race's, else the player character's), 50 with factions friendly to
   it, 0 with neutral and -50 with hostile ones. At **-20 or below** the faction's characters attack
@@ -1509,6 +1509,8 @@ pair of factions is *hostile*, *neutral* (the default) or *friendly*, both ways.
     for the last foe, whose death ends the fight, a message says it too.
   - Both numbers are on the *World* page: **Standing lost for an unseen kill** and **Standing lost for a witnessed
     kill**; 0 = none.
+- **Who turns hostile** by a standing of -20 or below fights or runs, as its definition says
+  ([below](#who-fights-and-who-flees)).
 - **Changing sides in play:** the **Set faction** action and `set_faction(target, faction)` move a
   character on the map, or the player, into another faction (a deserter, a converted cultist, the
   player joining the thieves); an empty faction puts it back into its own. Who attacks whom changes
@@ -1528,6 +1530,34 @@ goblins, orcs, bandits, beasts and monsters that come near their post. In the Wi
 ranger and an orc patrol shoot and fight each other on sight. Dwarves are neutral to goblins and
 orcs, but those are marked *Hostile* and attack anyone who isn't their friend. Bringing the elven
 herbalist two wolf pelts (*Friend of the Elves*) raises the standing with the elves by 40.
+
+
+### Who fights and who flees
+
+*Since 0.46.* Every person has a stat block and hit points, the SRD's *Commoner*'s when nothing else fits: a new character
+starts with it, and the project check names one that has none (*Give it the commoner's stat block* mends it). **When it turns
+hostile**, on the character's *Basics*, says what it does once it is hostile to the party:
+
+| Setting | What it does |
+|---|---|
+| **Fights** | Attacks the party on sight with what its stat block gives it, and comes to the help of its faction. Guards, monsters; the default of an older definition |
+| **Flees** | Runs for the nearest way off the map the party isn't nearer to: a portal, the edge of a map that goes on, else any open edge. In a fight it disengages when a foe stands beside it, else it dashes; with no way out it defends itself. Off the map it is gone for **8 hours** of the world, then back at its place when nobody of the party is within ten tiles. A new character has this |
+| **Flees when hurt** | Fights until it has lost half its hit points, then runs in the same way |
+
+- **A character turns hostile** when its faction's standing falls to -20, when the player chooses to attack it
+  ([Gameplay › Attacking someone friendly](09-gameplay.md#attacking-someone-friendly)), or by the *Turn hostile* action and
+  `turn_hostile(target)`. Attacked or turned by an event it stays so for **24 hours** of the world; then its faction's standing
+  and its own *Hostile* decide again. `calm_down(target)` or the action with *hostile* off ends it at once. Saved with the game.
+- When it turns, it gets up, leaves its work, and its **Turns hostile** event runs (a cry, a bell, a flag).
+- **Attacked, it is not alone:** those of its faction within 12 tiles who *Fight*, are awake and free to act turn hostile
+  with it and join. Those who would run don't come.
+- **While it isn't hostile**, one who *Flees* or *Flees when hurt* keeps out of others' fights: no monster hunts it, and no
+  enemy's area, poison or shove touches it. One who *Fights* takes sides as before.
+- **A character that doesn't take part in fights** has no hit points in play and can't be attacked, whatever its stat block says; with
+  *Flees* it still runs from a party it is hostile to. The example's children and farm animals are such.
+
+In the starter library and the example the villagers, shopkeepers and farmers flee, smiths, priests, dock workers, sailors and the
+tavern keeper flee when hurt, and the guards fight.
 
 ## What characters carry
 

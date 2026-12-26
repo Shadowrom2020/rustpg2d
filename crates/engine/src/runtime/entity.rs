@@ -639,8 +639,9 @@ impl Game {
         let state = (e.kind == EntityKind::Prop).then(|| self.project.db.prop(&e.def)).flatten().map(|d| d.state_name(if e.by_hour { 0 } else { e.state }).to_string());
         let st = EntityState {
             // Indoors at a schedule stop is not inactive (the schedule brings it out again);
-            // a hidden character stays hidden wherever its schedule is.
-            active: (e.active || e.away) && !e.hidden && !e.lying.knocked_out,
+            // a hidden character stays hidden wherever its schedule is. (One the party knocked out who was no enemy comes to:
+            // it is there again the next time.)
+            active: (e.active || e.away) && !e.hidden && !(e.lying.knocked_out && !self.turned(e)),
             x: e.body.pos.x,
             y: e.body.pos.y,
             facing: e.body.facing,
@@ -673,6 +674,10 @@ impl Game {
             // its way: that one gets there.)
             let sent = self.events.runner.busy() && e.body.move_target.is_some();
             let dt = if self.fight.is_some() && !self.fighting(e.uid) && !sent { wdt } else { frame_dt };
+            // (Fled off the map: back when `nerve.rs` says so.)
+            if self.fled(e) {
+                continue;
+            }
             if e.away && !frozen {
                 // Indoors: only the clock brings it out.
                 if dt > 0.0 {
@@ -726,7 +731,7 @@ impl Game {
             }
             let dt = dt * f;
             let t = crate::perf::span("chase");
-            if self.companion_step(i, dt) || self.chase(i, dt, &look) {
+            if self.companion_step(i, dt) || self.nerve_step(i, dt) || self.chase(i, dt, &look) {
                 continue;
             }
             drop(t);

@@ -63,6 +63,7 @@ mod fight_menu;
 mod first_frame;
 mod follow_ups;
 mod formation_window;
+mod friends;
 mod furniture;
 mod hazards;
 mod headless;

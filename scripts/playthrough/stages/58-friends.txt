@@ -1,0 +1,21 @@
+# A friend attacked on purpose (0.46): the question left alone twice, then a yes. Ida, who gave the Herbal Remedy (stage 09), dies
+# or gets away; dead, her quest is cancelled and the journal says why.
+@args --dev --no-title --map house --spawn entrance
+@from 09-cat
+@at village 58 42
+@timeout 200
+seed 7; wait 1; press f9; wait 5; settime 8; wait 3; console face("player", "right"); wait 0.5; status
+press t; wait 0.5; status; shot {shots}/asked.png; press enter; wait 1; status
+press t; wait 0.5; attackanswer no; wait 1; status
+press t; wait 0.5; attackanswer yes; wait 1.5; status; turn fast
+turn ai edda on; turn ai fenwick on; turn ai milo on; turn attack ida; wait 1.5; turn menu; turn pick 0; wait 1.5; status; shot {shots}/fight.png; turn end; wait 1; turn menu
+waitpeace 60; wait 2; status; press j; wait 1; shot {shots}/journal.png; press j; wait 0.5; status
+quit
+@expect 1 attack_ask=-
+@expect 2 attack_ask=ida:leave
+@expect 3 turned=-
+@expect 4 attack_ask=-
+@expect 4 turned=-
+@expect 5 combat=1:
+@expect * "herbal_remedy:0:Cancelled"
+@expect * corpses=ida#

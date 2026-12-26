@@ -140,6 +140,8 @@ pub enum QuickFix {
 
 /// The problem of a character that fights without a stat block ([`QuickFix::CommonerBlock`]).
 pub const NO_STAT_BLOCK: &str = "takes part in fights but has no stat block: it fights as the SRD's commoner";
+/// The same said of a character that keeps out of fights.
+pub const NO_BYSTANDERS_BLOCK: &str = "has no stat block: every character has one, the SRD's commoner's unless it is somebody else (it takes no part in fights now, so nothing can harm it)";
 
 impl QuickFix {
     /// The button's words.
@@ -195,7 +197,7 @@ impl Problem {
                 return vec![QuickFix::WayBack(map.clone(), *uid)];
             }
         }
-        if self.text == NO_STAT_BLOCK {
+        if self.text == NO_STAT_BLOCK || self.text == NO_BYSTANDERS_BLOCK {
             if let Target::Def(RefKind::Character, id) = &self.target {
                 return vec![QuickFix::CommonerBlock(id.clone())];
             }
@@ -925,10 +927,11 @@ impl Workspace {
                 if let Some(f) = faction.filter(|f| !f.is_empty() && !factions.is_empty() && factions.get(f).is_none()) {
                     out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: format!("belongs to the faction \"{f}\", which isn't among the factions of the World page (it has no faction until it is added there)"), target: target.clone() });
                 }
-                // Every character that fights has a stat block (the game fights one without it as the SRD's commoner);
+                // Every character has a stat block (the game fights one without it as the SRD's commoner);
                 // the player's character is the hero, whose numbers come from the creator or its class.
-                if db.character(&id).is_some_and(|c| k == RefKind::Character && c.combatant && c.stats.is_none() && self.project.config.player != id) {
-                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: NO_STAT_BLOCK.into(), target: target.clone() });
+                if let Some(c) = db.character(&id).filter(|c| k == RefKind::Character && c.stats.is_none() && self.project.config.player != id) {
+                    let text = if c.combatant { NO_STAT_BLOCK } else { NO_BYSTANDERS_BLOCK };
+                    out.push(Problem { severity: Severity::Warning, area: Area::Definitions, place: place.clone(), text: text.into(), target: target.clone() });
                 }
                 // Without the character creator the player character makes the hero: one without a
                 // class or a stat block is a plain hero (said, not an error: it may be meant).
@@ -2054,7 +2057,7 @@ mod tests {
     }
 
     #[test]
-    fn a_character_that_fights_without_a_stat_block_is_said_and_given_the_commoners() {
+    fn a_character_without_a_stat_block_is_said_and_given_the_commoners() {
         let dir = std::env::temp_dir().join(format!("rustpg-problem-commoner-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -2066,14 +2069,18 @@ mod tests {
         ws.project.db.reindex();
         ws.refresh_problems();
         let said: Vec<String> = ws.problems.list.iter().filter(|p| p.text == NO_STAT_BLOCK).map(|p| p.line()).collect();
-        assert_eq!(said.len(), 1, "only the one that fights: {said:?}");
+        assert_eq!(said.len(), 1, "the one that fights: {said:?}");
+        let said_too: Vec<String> = ws.problems.list.iter().filter(|p| p.text == NO_BYSTANDERS_BLOCK).map(|p| p.line()).collect();
+        assert!(said_too.len() == 1 && said_too[0].contains("onlooker"), "and the one that keeps out of fights: {said_too:?}");
         assert!(said[0].contains("brawler"), "{said:?}");
         let fixes: Vec<QuickFix> = ws.problems.list.iter().flat_map(|p| p.quick_fixes(&[])).collect();
-        assert_eq!(fixes, vec![QuickFix::CommonerBlock("brawler".into())]);
-        ws.quick_fix(&fixes[0]).unwrap();
+        assert_eq!(fixes, vec![QuickFix::CommonerBlock("brawler".into()), QuickFix::CommonerBlock("onlooker".into())]);
+        for f in &fixes {
+            ws.quick_fix(f).unwrap();
+        }
         let block = ws.project.db.characters.iter().find(|c| c.id == "brawler").and_then(|c| c.stats.clone()).expect("a stat block");
         assert_eq!(block.hp, rustpg_engine::srd::commoner().hp);
-        assert!(ws.problems.list.iter().all(|p| p.text != NO_STAT_BLOCK));
+        assert!(ws.problems.list.iter().all(|p| p.text != NO_STAT_BLOCK && p.text != NO_BYSTANDERS_BLOCK));
         assert!(ws.give_commoner_block("brawler").is_err(), "not twice");
         let _ = std::fs::remove_dir_all(&dir);
     }

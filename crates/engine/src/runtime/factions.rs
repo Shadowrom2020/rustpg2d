@@ -150,7 +150,7 @@ impl Game {
     /// A character's faction index and whether it attacks the player.
     fn faction_effect(&self, e: &super::RtEntity) -> (Option<u16>, bool) {
         let id = self.faction_id(e);
-        (self.factions.index(&id), self.hostile_to_player(&e.def, &id))
+        (self.factions.index(&id), self.hostile_to_player(&e.def, &id) || self.turned(e))
     }
 
     /// *Set faction*: `target` ("player", "self" or a name on this map) joins `faction`; "" = back
@@ -199,12 +199,16 @@ impl Game {
 
     /// Recomputes who is hostile to the player (after a standing or the player's race changed).
     pub(super) fn refresh_hostility(&mut self) {
+        let mut roused = Vec::new();
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
             if e.kind != crate::entity::EntityKind::Character || e.companion.is_some() || e.lying.knocked_out {
                 continue;
             }
-            let hostile = self.hostile_to_player(&e.def, &self.faction_id(e));
+            let hostile = self.hostile_to_player(&e.def, &self.faction_id(e)) || self.turned(e);
+            if hostile && !e.hostile && e.active {
+                roused.push(i);
+            }
             let hunts_party = e.ai.target.is_some_and(|w| self.in_party(w));
             let e = &mut self.loaded.entities[i];
             if e.hostile && !hostile {
@@ -214,6 +218,9 @@ impl Game {
                 }
             }
             e.hostile = hostile;
+        }
+        for i in roused {
+            self.roused(i);
         }
     }
 

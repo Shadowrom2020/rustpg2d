@@ -170,6 +170,7 @@ impl Game {
         out.put("aim", self.heal_pick_status());
         out.put("orders", self.order_menu_status());
         out.put("lock_menu", self.lock_menu_status());
+        out.put("attack_ask", self.attack_ask_status());
         out.put("chasm_menu", self.chasm_menu_status());
         out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
@@ -182,6 +183,7 @@ impl Game {
         out.put("temp_hp", self.world.hero.temp_hp);
         out.debug("vars", &self.world.story.vars);
         out.debug("equip", crate::defs::EquipSlot::ALL.map(|s| self.world.hero.equipment.item(s).unwrap_or("-").to_string()));
+        out.put("turned", self.turned_status());
         out.put("enemies", self.enemies_alive());
         out.put("busy", self.events.runner.busy());
         out.put("dialog", self.ui.dialog_open());

@@ -16,6 +16,7 @@ These are the default keys; players change them in *Options › Gameplay › Con
 | Arrows / WASD (Shift = run) | Move (up = up the screen) |
 | E / Enter | Interact, talk, advance a dialog: what is in front, else someone (or a sign) with something to say right beside you, in front first (you turn to them); never through a wall or a closed door between you, however thin (over low things such as a counter or a fence) |
 | X | Attack: starts a fight with an enemy in sight; outside fights a swing at a tree or a vein |
+| T | Attack someone friendly: the one the pointer is on, else the one in front of you or right beside you. It always asks first |
 | Left Ctrl / V | Sneak on / off (see below) |
 | Q | Switch weapon (bare hands, then the weapons you own) |
 | 1–8 | In a fight: the turn's actions on the bar |
@@ -297,6 +298,10 @@ Outside fights too the world waits while a window is open: no clock and no count
 - **Attack**: E / Enter (or a click) on an enemy attacks it, walking next to it first when it isn't
   in reach. The box at the cursor shows its hit points and armor class, your **chance to hit** and
   its **cover**.
+- **Friends** are safe from you unless you choose otherwise: an attack aimed at one, or a spell whose area lies over one, asks
+  first, and *Leave it* is chosen already. Say yes and they are your enemies for a day: villagers run and are gone for some hours,
+  guards fight, and a quest whose giver dies is cancelled ([Gameplay ›
+  Attacking someone friendly](09-gameplay.md#attacking-someone-friendly)).
 - **The action bar** at the bottom: 1–8 or a click picks an action, Tab / Shift+Tab select one and
   X uses the selected one. One **action** a turn: *Attack* (with a spear, dagger or javelin it asks
   **Strike** or **Throw**; a thrown weapon lands next to the target and you fight bare-handed until

@@ -706,7 +706,7 @@ filled in from that choice, and only then is it built.
   and warm; the new tests pass and the coverage map names what they reach; a fight against a foe with a class, played by the AI, in a play test (it uses
   its features, the log names them).
 
-- [ ] Everyone can fight or flee — `feature/commoners` (the maintainer, 2026-12-25)
+- [x] Everyone can fight or flee — `feature/commoners` (the maintainer, 2026-12-25)
 
   **Goal.** Every person of the game is somebody by the rules: an average commoner with a stat block and hit points
   unless their definition says more. Whoever turns hostile to the heroes (a faction's standing fallen, a pocket picked once
@@ -740,6 +740,14 @@ filled in from that choice, and only then is it built.
   points and can be killed; a plain click on a friend never attacks, the chosen attack asks first; a quest is cancelled
   when its giver dies and the journal says so; the library's and the example's check that every character has a stat block; a scripted run
   in the village with a picture.
+
+  **Decided while building** (2026-12-26). `CharacterDef::nerve` (*When it turns hostile*) is *Fights*, *Flees* or *Flees when hurt*;
+  an older definition fights, a new character flees. Attacked or turned by an event, one is hostile for 24 hours of the world, then the
+  standing decides again; one who fled is back after 8 hours, out of the party's sight. The key T asks about the friend pointed at or faced; in a
+  fight every attack, spell, class action or area of the player's that would strike a friend asks. One who would run and has no quarrel
+  with the party stays outside fights as the bystanders of 0.45.0 did. A cancelled quest stays in the journal, faded, with the reason;
+  `QuestDef::goes_on_without_giver` keeps one open. Children and the farm's animals have a stat block but take no part in
+  fights: nothing harms them (the maintainer may want it otherwise).
 
 - [ ] What happens around a creature — `feature/bursts-and-auras` (the maintainer, 2026-12-26)
 

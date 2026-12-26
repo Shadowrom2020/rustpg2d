@@ -29,12 +29,21 @@ pub(crate) fn meadow(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], b
 
 /// [`meadow`], the guards' block changed by `guard`.
 pub(crate) fn meadow_with(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &StatBlock, guard: impl Fn(&mut StatBlock)) -> Game {
+    meadow_on(tmp, hero, guards, beast, guard, "grass")
+}
+
+/// [`meadow_with`], the beast (and the tiles around it) on the ground `under`.
+pub(crate) fn meadow_on(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &StatBlock, guard: impl Fn(&mut StatBlock), under: &str) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(7);
     let mut m = Map::new("meadow", 24, 14);
     let grass = m.material_value("grass").unwrap();
     m.ground.paint_rect((0.0, 0.0), (24.0 * 32.0, 14.0 * 32.0), grass);
+    if under != "grass" {
+        let m2 = m.material_value(under).unwrap();
+        m.ground.paint_rect((13.0 * 32.0, 5.0 * 32.0), (17.0 * 32.0, 8.0 * 32.0), m2);
+    }
     for (def, name, (x, y)) in [("guard_f", "kit", guards[0]), ("guard_f", "fen", guards[1]), ("goblin", "Gob", (14, 6))] {
         let uid = m.alloc_uid();
         let mut e = EntityInstance::new(uid, EntityKind::Character, def, x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 31.0);
@@ -49,7 +58,7 @@ pub(crate) fn meadow_with(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
     library_spells(&mut project);
-    stats(&mut project, "goblin", |s| *s = StatBlock { hp: 900, initiative: Some(90), speed_ft: 0, ..beast.clone() });
+    stats(&mut project, "goblin", |s| *s = StatBlock { hp: 900, initiative: Some(90), speed_ft: if beast.actions.iter().any(|a| a.leaps) { 5 } else { 0 }, ..beast.clone() });
     stats(&mut project, "guard_f", |s| {
         (s.hp, s.initiative) = (100, Some(-90));
         guard(s);
@@ -305,11 +314,11 @@ fn what_stays_at_a_place_is_cast_where_nobody_stands() {
         g.world.hero.effects.clear();
         next_turn(g);
     }
-    // What only strikes still asks for somebody to strike.
+    // What only strikes may strike empty ground too (SRD: a point within range).
     g.world.hero.spells.insert("fireball".into());
     g.world.hero.prepared.push("fireball".into());
     g.world.hero.slots_spent = [0; 9];
-    assert_eq!(g.turn_command("cast fireball 14 0"), "No one there", "{}", log(g));
+    assert_eq!(g.turn_command("cast fireball 14 0"), "ok", "{}", log(g));
 
     // A wall of fire lies across the aimed place, through those who stand there, who save as it appears.
     let tmp = Scratch::new("wall_of_fire");

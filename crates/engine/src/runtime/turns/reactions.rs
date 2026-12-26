@@ -108,6 +108,8 @@ pub(in crate::runtime) struct PendingCast {
     pub(super) slot: u32,
     pub(super) targets: Vec<Who>,
     pub(super) point: crate::path::TilePos,
+    /// The mode it is cast in (`SpellPart::Mode`).
+    pub(super) mode: usize,
 }
 
 /// An attack held for the hero's answer.
@@ -315,7 +317,7 @@ impl Game {
             }
             ReactWhen::Cast => {
                 let Some(cast) = p.cast else { return };
-                let Some(d) = self.project.db.spell(&cast.spell).cloned() else { return };
+                let Some(d) = self.project.db.spell(&cast.spell).map(|d| d.in_mode(cast.mode)) else { return };
                 let countered = c == ReactChoice::Counterspell && self.do_counter(p.target, p.who, &d, cast.slot);
                 if !countered {
                     self.resolve_spell(p.who, &d, cast.slot, &cast.targets, Some(cast.point));
@@ -482,7 +484,7 @@ impl Game {
                 continue;
             }
             if self.players_reactor(w) && self.asks_reactions() {
-                let cast = PendingCast { spell: d.id.clone(), slot, targets: targets.to_vec(), point };
+                let cast = PendingCast { spell: d.id.clone(), slot, targets: targets.to_vec(), point, mode: self.resolving.mode };
                 self.ask_reaction(PendingReact { when: ReactWhen::Cast, who: caster, target: w, spec: AttackSpec::default(), roll: None, logged: String::new(), options: Vec::new(), cast: Some(cast), react: None }, &[ReactChoice::Counterspell]);
                 return true;
             }

@@ -184,6 +184,10 @@ impl Game {
             "attack" => {
                 let mode = a.last().copied().filter(|m| a.len() > 2 && matches!(*m, "throw" | "strike")).unwrap_or("");
                 let name = a[1.min(a.len())..a.len() - usize::from(!mode.is_empty())].join(" ");
+                // (`attack X Y`: the wall on that tile.)
+                if let [Some(x), Some(y)] = [arg(1), arg(2)].map(|n| n.parse::<i32>().ok()) {
+                    return done(self.strike_wall((x, y)));
+                }
                 match self.who_by_key(&name).ok_or_else(|| format!("no fighter {name}")) {
                     Ok(t) => {
                         let tile = self.who_tile(t);

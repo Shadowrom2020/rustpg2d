@@ -219,6 +219,20 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   solar's *Slaying Bow* kills at 100 hit points or fewer, and a sea hag's *Death Glare*, on frightened creatures only, brings one with 20 or fewer to 0. For
   creators: *Pull and push up to size*, *Pushes on a successful save*, *Kills at (hit points)*, *To 0 hit points instead of dead*, the spell parts *Only at whom
   the caster sees*, *Not on the caster* and *Lasts longer from a higher slot*, *Dice by slot level* of a buff and *Acts on whoever comes in* of a lasting area.
+- **Areas on empty ground** (SRD 5.2.1): *Fireball* and its kind can be cast where nobody stands, as the rules allow. The computer's casters never waste one so.
+- **Spells with a choice have it whole** (SRD 5.2.1): *Command*'s five words, *Arcane Hand*'s five uses, *Bestow Curse*'s curses, the undead of *Animate Dead* and
+  *Create Undead*, *Calm Emotions*' indifference; the window *Which way?* asks. *Chromatic Orb* leaps, *Acid Arrow* and *Vitriolic Sphere* burn once more,
+  a *Wall of Ice* can be broken and leaves frigid air, *Spare the Dying* reaches further from level 5, 11 and 17.
+- **Spirit Guardians act on those they come over**, once a turn, not only on those who walk in.
+- **Hellish Rebuke answers spells and breaths too**, not only attacks.
+- **The computer's healer takes the cheaper slot** when two spells would bring a fallen ally back this turn.
+- **A spell let through by Counterspell keeps its choice:** all of its modes happened at once.
+- **Monsters that do more of their texts** (SRD 5.2.1): legendary actions of the dragons, the lich and the mummy lord cast their spells (28), *Divine Aid* is a bonus
+  action with shared uses (priests, couatl, deva, planetar, solar), a rust monster's *Antennae* eat armor and weapons, a sphinx's *Weight of Years*, a
+  kraken's *Toxic Ink* and *Storm Bolt*, a djinni's whirlwind that wanders and carries its victims, a bulette that lands where it leaps, a brass dragon's
+  *Scorching Sands* that slow and a copper dragon's *Giggling Magic*; the giant owl, the planetar and the priest acolyte have the spells of their blocks.
+- **Only those still left strike at a leaving:** a creature that one opportunity attack put down got the next foe's too, and died twice for a quest's count.
+- **Long effects say hours and minutes:** *Aid*'s badge read `AID 28800`, now `AID 8h`.
 - **No badge reads like an ability:** *Confusion*'s said `CON`, now `CNF`; two of the translations' too (Spanish and Portuguese `DES`, German `GES`).
 - **The fight log says who saved** against a spell that only gives an effect (*Slow*, *Bane*) or only pushes.
 - **The editor's map shows a changed building at once:** the agent server's pictures and the map view kept the old one until the editor was

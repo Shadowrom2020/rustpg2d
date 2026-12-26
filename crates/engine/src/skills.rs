@@ -328,7 +328,12 @@ fn line_tiles(n: i32, wide: i32, dx: i32, dy: i32) -> Vec<(i32, i32)> {
 pub enum SpellPart {
     /// A spell attack roll (spellcasting modifier + proficiency) against each target; the parts
     /// after it act on a hit (a critical hit doubles the dice).
-    Attack { ranged: bool },
+    Attack {
+        ranged: bool,
+        /// A miss still does half of the first damage, nothing else (Acid Arrow's splash).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        miss_half: bool,
+    },
     /// Each target saves `ability` against the caster's spell DC; damage is halved on a success
     /// (`half`) or none, conditions only on a failure.
     Save {
@@ -543,6 +548,10 @@ pub enum SpellPart {
         at_once: bool,
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         feet: u32,
+        /// It does one thing at a time: used again, what it gave before (a grapple, cover) is over, but in a mode for one it
+        /// holds already (`Only`'s `held`: Arcane Hand's crushing).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        one_at_a_time: bool,
     },
     /// The caster regains hit points equal to half the damage the spell's attack dealt (Vampiric
     /// Touch).
@@ -555,6 +564,9 @@ pub enum SpellPart {
         feet: u32,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         toward: bool,
+        /// So many feet more for each point of the caster's spellcasting ability modifier (Arcane Hand's Forceful Hand: 5).
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        per_mod: u32,
     },
     /// One of the spell's modes, chosen by the caster when it is cast (the Cast window asks for it; the
     /// computer's casters take the first): the parts after it, up to the next `Mode`, act only in this mode;
@@ -566,6 +578,9 @@ pub enum SpellPart {
         damage_type: Option<crate::srd::DamageType>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         range: Option<SpellRange>,
+        /// Only with a slot of this level or higher (Create Undead's Ghasts: 8); 0 = with any.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        from_slot: u32,
     },
     /// The parts after it, up to the next `Only` or `Mode`, act only on a target of these creature types (`beast`,
     /// `fiend`: a stat block's type; the hero and characters without a stat block are `humanoid`), with `not`
@@ -582,6 +597,12 @@ pub enum SpellPart {
         /// Only on one with more than that many hit points now (Power Word Stun's other effect: 150; 0 = any).
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         hp_over: u32,
+        /// Only on one of this size or smaller (Arcane Hand's Grasping Hand: Huge); none = any size.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        up_to_size: Option<crate::srd::Size>,
+        /// Only on one this spell of the caster's holds already with a condition it gave (Arcane Hand's crushing: Grappled).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        held: bool,
     },
     /// A target with `hp` hit points or fewer (its current ones) dies at once, with no saving throw of its own;
     /// the parts after it act only on those it didn't kill (Power Word Kill: 100, else 12d12 psychic). After a
@@ -640,6 +661,9 @@ pub enum SpellPart {
         /// With `hurt`: only damage the caster or somebody of its side does to it (Charm Person: "until you or your allies damage it").
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         by_caster: bool,
+        /// Also when it sees somebody of its own side take damage (Calm Emotions' indifference).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        allies_hurt: bool,
     },
     /// Creatures of these types succeed automatically on the spell's saving throws (Flesh to Stone: `construct`).
     Spares { types: Vec<String> },
@@ -696,6 +720,23 @@ pub enum SpellPart {
         #[serde(default, skip_serializing_if = "crate::is_zero")]
         free_from: u32,
     },
+    /// Its range in feet by the caster's level for a cantrip, by the slot's level for any other spell, instead of the spell's own
+    /// from that level on (Spare the Dying: 30 at level 5, 60 at 11, 120 at 17).
+    Reach { by_level: Vec<(u32, u32)> },
+    /// On a hit or a failed save more damage at the end of the target's next turn, once and without another save (Acid Arrow,
+    /// Vitriolic Sphere).
+    Later {
+        by_level: Vec<(u32, String)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        damage_type: Option<crate::srd::DamageType>,
+    },
+    /// Whenever two of the damage dice of the spell's attack show the same number it leaps to another foe within so many feet of
+    /// the one it hit, the nearest: a new attack roll and new damage. As many leaps as the slot's level, nobody twice (Chromatic
+    /// Orb: 30).
+    Leaps { feet: u32 },
+    /// The parts after it do nothing when the spell is cast: they are what a destroyed section of its wall leaves in its place
+    /// (`Lasting`'s `section_hp`: Wall of Ice's frigid air), once a turn on whoever moves through.
+    Breached,
 }
 
 /// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
@@ -926,6 +967,19 @@ pub struct Lasting {
     /// who walk in themselves ("moves into"), or nobody before a turn's start or end.
     #[serde(skip_serializing_if = "Enters::is_default")]
     pub enters: Enters,
+    /// With `wall`: every ten feet of it are an object with so many hit points that attacks can destroy (Wall of Ice: 30); what the
+    /// parts after `Breached` do stays in its place. 0 = nothing breaks it.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub section_hp: u32,
+    /// The armor class of those sections (Wall of Ice: 12).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub section_ac: i32,
+    /// The damage types that do nothing to them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub section_immune: Vec<crate::srd::DamageType>,
+    /// The damage types that do twice as much to them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub section_weak: Vec<crate::srd::DamageType>,
 }
 
 /// An HP pool's victims (Sleep): of `(hit points, who)`, the lowest first while `pool` covers
@@ -1098,7 +1152,7 @@ impl SpellDef {
     /// Its [`SpellPart::Again`]: how it is used again on later turns, whether the casting attacks
     /// too, the later uses' reach in feet (0 = the spell's range).
     pub fn again(&self) -> Option<(SpellCast, bool, u32)> {
-        self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet } = p { Some((*casting, *at_once, *feet)) } else { None })
+        self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet, .. } = p { Some((*casting, *at_once, *feet)) } else { None })
     }
 
     /// Whether, cast in a fight, it moves the caster to a square it aims at: a `Teleport` part (Misty Step), or a
@@ -1159,6 +1213,36 @@ impl SpellDef {
                 _ => {}
             }
         }
+        self
+    }
+
+    /// The slot level mode `k` asks for (`SpellPart::Mode`'s `from_slot`; 0 = any).
+    pub fn mode_from(&self, k: usize) -> u32 {
+        self.parts.iter().filter_map(|p| if let SpellPart::Mode { from_slot, .. } = p { Some(*from_slot) } else { None }).nth(k).unwrap_or(0)
+    }
+
+    /// Whether it acts only on one it holds already (`Only`'s `held`: Arcane Hand's crushing).
+    pub fn for_held(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p, SpellPart::Only { held: true, .. }))
+    }
+
+    /// The largest creature the whole spell, in the mode it is cast in, may take (its first `Only`'s `up_to_size`).
+    pub fn up_to_size(&self) -> Option<crate::srd::Size> {
+        self.parts.iter().find_map(|p| if let SpellPart::Only { up_to_size, .. } = p { Some(*up_to_size) } else { None }).flatten()
+    }
+
+    /// The spell as it is cast: without what a destroyed section of its wall leaves (`SpellPart::Breached`).
+    pub fn standing(mut self) -> SpellDef {
+        if let Some(k) = self.parts.iter().position(|p| *p == SpellPart::Breached) {
+            self.parts.truncate(k);
+        }
+        self
+    }
+
+    /// What a destroyed section of its wall leaves: the parts after `Breached` alone (none without it).
+    pub fn breached(mut self) -> SpellDef {
+        let k = self.parts.iter().position(|p| *p == SpellPart::Breached).map_or(self.parts.len(), |k| k + 1);
+        self.parts.drain(..k);
         self
     }
 
@@ -1286,7 +1370,7 @@ impl SpellPart {
     }
 
     pub fn admits(&self, kind: &str, hp: i32) -> Option<bool> {
-        let SpellPart::Only { types, not, hp_at_most, hp_over } = self else { return None };
+        let SpellPart::Only { types, not, hp_at_most, hp_over, .. } = self else { return None };
         let typed = types.is_empty() || type_matches(kind, types) != *not;
         Some(typed && (*hp_at_most == 0 || hp <= *hp_at_most as i32) && (*hp_over == 0 || hp > *hp_over as i32))
     }
@@ -1315,7 +1399,7 @@ mod tests {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
         assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false });
         assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false });
-        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0 });
+        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;
         d.parts = vec![SpellPart::WeaponAttack];
@@ -1363,12 +1447,12 @@ mod tests {
         let mut f = SpellDef::fresh("friend");
         f.parts = ron::from_str(r#"[Only(types: ["beast"]), Save(ability: Wis, half: false)]"#).unwrap();
         assert!(f.allows_type("Beast") && !f.allows_type("humanoid"));
-        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0, hp_over: 0 };
+        f.parts[0] = SpellPart::Only { types: vec!["undead".into()], not: true, hp_at_most: 0, hp_over: 0, up_to_size: None, held: false };
         assert!(f.allows_type("beast") && !f.allows_type("undead"));
         let k: SpellPart = ron::from_str("Kill(hp: 100)").unwrap();
         assert_eq!(k, SpellPart::Kill { hp: 100, falls: false });
         let p: SpellPart = ron::from_str("Push(feet: 10)").unwrap();
-        assert_eq!(p, SpellPart::Push { feet: 10, toward: false });
+        assert_eq!(p, SpellPart::Push { feet: 10, toward: false, per_mod: 0 });
         let b: SpellPart = ron::from_str("Buff(buff: Detect(what: [\"magic\"]), on_caster: true)").unwrap();
         assert!(matches!(b, SpellPart::Buff { on_caster: true, .. }));
     }

@@ -196,7 +196,7 @@ impl Game {
 
     /// Whether the current fighter can still take `act` (the action / bonus action is free, it
     /// has a target where one is needed), else why not.
-    pub(super) fn act_ready(&self, act: TurnAct) -> Result<(), &'static str> {
+    pub(in crate::runtime) fn act_ready(&self, act: TurnAct) -> Result<(), &'static str> {
         let Some(c) = &self.fight else { return Err("No fight") };
         let t = &c.turn;
         match act {
@@ -975,7 +975,7 @@ impl Game {
 
     /// Ammunition for a ranged attack of the hero, or of a party member whose weapon in hand shoots it (from its own
     /// ammunition slot and bag, 0.44; a character's own weapon of its stat block needs none). `false` = none left.
-    fn pay_ammo(&mut self, who: Who, spec: &super::AttackSpec) -> bool {
+    pub(in crate::runtime) fn pay_ammo(&mut self, who: Who, spec: &super::AttackSpec) -> bool {
         if !spec.ranged || spec.thrown {
             return true;
         }

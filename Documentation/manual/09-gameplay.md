@@ -822,7 +822,7 @@ save").
 potions, traps and scripts with the *Apply condition* / *Remove condition* actions, or
 `apply_condition` / `remove_condition`. Applying a running condition keeps the longer duration;
 exhaustion adds a level. The status frame shows a badge per condition with the seconds left
-(`PSN 9`, `EXH2`; none reads like an ability: *Confusion*'s is `CNF`, since 0.45), and one for a magical contagion once its effects show (`CTG`); characters get badges
+(`PSN 9`, from a minute on in minutes and hours, `AID 8h`, `EXH2`; none reads like an ability: *Confusion*'s is `CNF`, since 0.45), and one for a magical contagion once its effects show (`CTG`); characters get badges
 over their heads and tints; the character sheet lists them (a curse by its name). The hero's conditions are saved, and a stat block's *Can't get* list keeps a character free
 of some.
 
@@ -1175,8 +1175,8 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   dragon's breath; since 0.45). What a big creature breathes starts at the edge of its space (since 0.45), and the tiles a breath
   covered stay marked for a moment. **Of the caster's choice** (since 0.45): *Slow*'s six in its cube, *Sleep* and *Weird* take
   foes only, *Mass Cure Wounds* the hurt of the caster's own side. **What stays at a place** is cast where nobody stands, too
-  (*Web*, *Entangle*, *Grease*, *Fog Cloud*, *Darkness*, *Silence*, the walls…; since 0.45); a spell that only strikes those in its area, a
-  *Fireball*, asks for somebody in it.
+  (*Web*, *Entangle*, *Grease*, *Fog Cloud*, *Darkness*, *Silence*, the walls…; since 0.45), and so is a spell
+  that only strikes those in its area, a *Fireball*: it takes its slot and burns nobody (since 0.45). The computer's casters never waste one so.
   **Whom you can see** (since 0.45): a spell on "a creature you can see" (*Hold Person*, *Magic Missile*, *Healing Word*) can't be cast at one who is
   invisible to the caster or behind darkness or fog ("You can't see them"), and an area of such a spell leaves them out. *Entangle* doesn't hold its caster.
 - **What spells do** (their *parts*): a spell attack (the damage on a hit, a critical hit doubles the
@@ -1257,7 +1257,21 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     the same (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
     *Eyebite*'s Asleep, Panicked or Sickened, *Telekinesis* away from or toward the caster,
     *Compulsion*, *Conjure Minor Elementals*' damage type, *Fire Shield*'s warm or chill shield); the
-    fight log names it (`Chromatic Orb [Cold]`). The computer's casters take the first.
+    fight log names it (`Chromatic Orb [Cold]`). The computer's casters take the first, and of *Command*'s words the one that serves.
+    A mode for higher slots alone is grey below them ("A higher spell slot is needed": *Create Undead*'s Ghasts, Wights and Mummies).
+  - ***Command*'s words** (since 0.45): on its next turn the creature does what it was told, and the turn is over: it comes up to the caster
+    (*Approach*), lets what it holds fall (*Drop*), runs away (*Flee*), falls prone (*Grovel*) or stands there (*Halt*).
+  - **Leaps** (since 0.45): when two of the dice of *Chromatic Orb* show the same number it leaps to the nearest other foe within 30 ft of the one it hit,
+    with a new attack roll and new damage: as many leaps as the slot's level, nobody twice.
+  - **Later damage** (since 0.45): *Acid Arrow* and *Vitriolic Sphere* burn once more at the end of the target's next turn; an *Acid Arrow* that misses still
+    splashes for half of its first damage.
+  - ***Arcane Hand*** (since 0.45) does one of five things, chosen when it is cast and each time it is used again (a bonus action): *Clenched Fist* strikes,
+    *Forceful Hand* pushes, *Grasping Hand* grapples (escape with the *Escape* action), *Grasping Hand: crush* hurts the one it holds, *Interposing
+    Hand* gives the caster half cover against the foe aimed at. It does one at a time: doing something else lets go of whom it held.
+  - ***Bestow Curse*** (since 0.45) asks which curse: disadvantage on the checks and saves of one ability, on attacks against the caster, a Wisdom save at the
+    start of each turn or only the Dodge action, or 1d8 more necrotic damage from the caster.
+  - ***Calm Emotions*** (since 0.45) asks too: immune to Charmed and Frightened, or **indifferent**: such a foe takes no part in the fight until it, or
+    one of its own side in its sight, is hurt. One choice for the whole casting.
   - **Forced movement** (*Push*): a target that failed its save (or was hit) is pushed straight away
     from where the spell comes from, or pulled toward it, tile by tile as far as the way is free: a
     wall, a drop or another creature stops it, and it provokes no opportunity attack (*Thunderwave*
@@ -1401,6 +1415,7 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     not where the text says *moves into* (*Spike Growth*, *Guardian of Faith*, *Prismatic Wall*);
   - **longer from a higher slot** (since 0.45): *Hex*, *Hunter's Mark*, the *Dominate* spells, *Bestow Curse*, *Mass Suggestion* and *Magic Circle*;
     *Magic Weapon* gives +2 from slot 3 and +3 from slot 6, *Conjure Minor Elementals* 1d8 more a level, *Animate Dead* and *Create Undead* raise more;
+  - **an area that goes with its caster** acts on those it comes over, once a turn (since 0.45): *Spirit Guardians* walked up to a foe;
   - where the text says *ends its turn there*, the area acts at the end of a turn and on whoever enters it, once a turn (since 0.45);
   - **acts at the end of a turn** and **rolls** (since 0.45): *Flaming Sphere* appears on a free tile you aim at, burns
     whoever ends its turn within 5 ft of it, and sheds light. Its row *again* (a bonus action) rolls it up to 30 ft: into a
@@ -1409,6 +1424,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     Stone*, *Wall of Force*, *Wall of Ice*; cast outside a fight two tiles ahead). With **can be passed** it doesn't stop anybody: *Wall of Fire*,
     *Wall of Thorns*, *Blade Barrier* and *Wind Wall* stand across the aimed place (since 0.45; before, a line from the caster) and act on
     those they appear on.
+    *Wall of Ice* breaks (since 0.45): attack it like a creature (Attack, then a click on the wall): AC 12, 30 hit points for each ten feet, immune to cold,
+    poison and psychic, twice as much from fire. A broken section is open again and leaves frigid air, 5d6 cold (CON for half) once a turn for whoever moves
+    through. Weapons and fists break it, spells don't, and the computer's creatures walk round it.
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
@@ -2153,7 +2171,15 @@ Special abilities*):
 - **Legendary actions**: at the end of each other creature's turn a legendary monster takes one,
   an attack in reach or a save action, while its points last (three a round, back at the start of
   its turn; a wing attack costs two). What its text allows only once (a vampire's *Beguile*, a gold dragon's *Banish*) it takes once
-  until its next turn (since 0.45).
+  until its next turn, and those it hasn't taken yet this round come first (since 0.45). Since 0.45 the dragons', the lich's and the mummy lord's cast the
+  spells of their texts (*Fear*, *Command*, *Scorching Ray*, *Mind Spike*, *Hold Monster*…), at the level the text says.
+- **A rust monster's *Antennae*** (since 0.45) eat at nonmagical metal, the armor first, then the weapon in hand: a failed DEX save takes 1 off the armor
+  class or the attack rolls it gives, each time more, also as its reaction when a blow hits it. Armor that gives no more than 10 falls to rust, a weapon at -5.
+  The rust stays with the thing; nothing mends it yet (the library has no *Mending*).
+- **A djinni's whirlwind** (since 0.45) stays while the djinni concentrates, moves up to 20 ft toward the nearest foe outside it at the start of its turns and
+  takes along whom it holds. A **kraken**'s *Toxic Ink* wants water under it, a **sphinx**'s *Weight of Years* gives a level of exhaustion, and a **bulette**
+  lands beside the one it leaps at.
+- **Divine Aid** (since 0.45): a priest's, a deva's or a planetar's healing and helping spells are cast with the bonus action, so many a day all together.
 - **Legendary Resistance**: a failed saving throw becomes a success, so many times a day (in the
   game: a fight).
 - **Regeneration**: hit points at the start of its turns, unless it took the damage that stops it
@@ -2171,8 +2197,8 @@ Special abilities*):
   are seen) and *True Seeing* (truesight 120 ft, 1 hour) in the starter library give them as
   boons, magic items with a *Sense* effect while worn (`Sense(sense: Truesight, feet: 120)`), and
   darkvision from the race or Goggles of Night as before.
-- Of the starter library's monsters, 111 have actions of their own besides attacks (73 with one that recharges), 28 legendary
-  actions, 25 Legendary Resistance, 7 Regeneration and 17 Pack Tactics; 83 have blindsight, 6
+- Of the starter library's monsters, 115 have actions of their own besides attacks (75 with one that recharges), 30 legendary
+  actions, 34 Legendary Resistance, 7 Regeneration and 17 Pack Tactics; 83 have blindsight, 6
   tremorsense and 13 truesight. Still text only: innate abilities like swallowing, multi-headed
   traits, damage transfer, lair actions; shapes come in the next part. 8 have the *Parry* reaction.
 - In the example, the bridge troll in the Wilds regenerates, and the wolves hunt with Pack Tactics.

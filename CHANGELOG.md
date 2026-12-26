@@ -62,6 +62,9 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   themselves as before.
 
 ### Fixed
+- **A change made right after the project file was written always reaches it:** a file of the project written again with as
+  many bytes within a few milliseconds of being unpacked or packed was taken for unchanged. So the copy of a project file
+  could keep its original's id, and with it lose its play-tests' saved games when it was moved or renamed.
 - **A disliked gift no longer hands out the five-hearts reward** (the starter library's and the example's `friend_add()`: when a
   script alone had raised a friendship past five hearts, the first gift, even a disliked one, gave the reward). Only a gain earns it now.
 - **A long game takes less memory** (Linux): what a map's models and pictures had taken was not given back to the system

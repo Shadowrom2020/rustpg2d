@@ -831,7 +831,8 @@ the screens were shortened. The counts are of 2026-12-01.
 
 A project is one file, `<name>.rpgproject`, in the format of `data.pack` (`project_file.rs`). The editor unpacks it into a
 **working copy**, a plain folder in the user's data, and everything works on that folder. Every two seconds and after a save a
-fingerprint of the copy is compared; when it differs, a thread packs the copy and renames the result over the project file. A record in
+fingerprint of the copy (paths, sizes, times) is compared (it is taken only once no file is younger than the file system's clock
+step, so a later write always shows); when it differs, a thread packs the copy and renames the result over the project file. A record in
 the copy (`.rpgwork`) says at the next opening whether the copy is the file's, holds work saved after the last packing, or must be
 unpacked afresh. A project file changed behind the editor's back is not overwritten: the work goes to
 `<name> (changed N).rpgproject`.

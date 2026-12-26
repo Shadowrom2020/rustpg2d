@@ -348,6 +348,8 @@ impl Dress<'_, '_> {
                 // (One beside a window stays beside it.)
                 let still = edge || !free(a.min(b) - 0.06, a.max(b) + 0.06, lo, hi);
                 let wide = if edge { bw * 1.25 } else { bw * self.r.to(0.75, 1.1) };
+                // (A corner post under a gable stands a little past the corner, where the roof is lower than the wall's top.)
+                let hi = if edge && gable { hi.min(h - 0.1 * k - 0.04) } else { hi };
                 self.timber(wl, (if still { u } else { a }, lo), (if still { u } else { b }, hi), wide);
             }
             // Its sill and head, broken by the openings.

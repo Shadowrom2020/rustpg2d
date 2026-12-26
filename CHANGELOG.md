@@ -6,6 +6,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Buildings that look built by hand:** walls lean and bulge, edges wave, ridges sag, and every placed building is one of
+  its own: it looks the same each time it is drawn, and the same house on another place looks another. Walls are weathered
+  (damp and green at the foot, dark under the eaves, streaks under windows, moss on roofs). *How uneven* 0 on a building
+  keeps it straight.
+- **Styles of buildings**, a new kind of definition (*World* › *Styles of buildings*, `defs/building_styles.ron`): which
+  pictures walls and roofs mix, an upper storey standing out on beams, timber frames, corner and foot stones, buttresses,
+  bare places in the plaster, shutters, ivy, dormers, corner turrets, bay windows, porches, crooked chimneys. A building
+  names its style in its form and can leave parts of it out; renames, the library, packs and the agents' tools know it.
+  The starter library has two: *Crooked storeys* and *Heavy stone and timber*, and 30 new wall, roof, timber and detail
+  pictures. In the example Emberbrook is built in the first, Brindle Cove in the second, with higher walls and upper storeys;
+  the timber-framed rooms have crooked beams.
+- **Scatter sets against walls:** a set with *Against walls* puts its things only at the foot of buildings' walls, doors
+  left free (*Clutter before houses*, *Clutter before quay houses*), and a **Lean-to** to set beside a house.
 - **Unknown fields are said:** a field the game doesn't know in `project.ron`, a definitions file or a map (a mistyped
   name, mostly) is a warning in the project check, with the name that may be meant: *items.ron, potion: unknown field
   `max_stak` (did you mean `max_stack`?)*. The agent server's tools name such fields in their reply. The game goes on

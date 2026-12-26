@@ -276,7 +276,9 @@ fn dab_walls(set: &ScatterDef, map: &crate::map::Map, db: &Database, at: gfx::ma
         let mut rng = Rng((seed ^ ((w.at.x as i64 as u64) << 24) ^ ((w.at.y as i64 as u64) << 1) ^ w.south as u64).wrapping_mul(0x9E3779B97F4A7C15) | 1);
         let want = w.len / ts * set.density.max(0.0);
         let want = want.floor() as usize + (rng.f() < want.fract()) as usize;
-        let mut n = 0;
+        // (What stands there from an earlier dab counts: a stroke along a wall doesn't fill it up.)
+        let strip = w.rect(w.len / 2.0, vec2(w.len, ts * 1.5), 0.0);
+        let mut n = map.decor.iter().filter(|d| strip.contains(vec2(d.x as f32, d.y as f32)) && set.props.iter().any(|(id, _)| map.decor_defs.get(d.def as usize) == Some(id))).count();
         for _ in 0..want * 8 {
             if n >= want {
                 break;
@@ -824,6 +826,15 @@ mod tests {
             }
         }
         assert!(south > 20, "{south}");
+        // A stroke of many dabs puts down what one may, no more.
+        for seed in 0..30 {
+            for (id, d) in dab(&set, &map, &db, at, 300.0, seed) {
+                let def = map.decor_slot(&id);
+                map.decor.push(Decor { def, ..d });
+            }
+        }
+        assert!((3..=6).contains(&(map.decor.len() - 1)), "{}", map.decor.len());
+        map.decor.truncate(1);
         assert!(dab(&set, &map, &db, gfx::math::vec2(900.0, 900.0), 60.0, 1).is_empty(), "no wall in reach, nothing");
     }
 

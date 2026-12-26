@@ -236,7 +236,8 @@ game it is drawn, lit, shadowed, outlined under the pointer and clicked as it st
 the angles of what is in them; copying and pasting do too.
 
 A **scatter set** is brushed on: its props at random, keeping their spacing (*Forest*, *Rocks*,
-*Wild plants*; [Definitions › Scatter sets](05-database.md#scatter-sets)); *Brush width* sets its size.
+*Wild plants*; [Definitions › Scatter sets](05-database.md#scatter-sets)); *Brush width* sets its size. A set that stands
+*against walls* (since 0.46: *Clutter before houses*) dresses only the walls of the buildings under the brush, doors left free.
 Each click or stroke is one step. Scenery is selected like anything else (a click, a box with the
 Select tool) and deleted with **Delete**; *Make interactive* in its Inspector turns a piece into an
 object (a name, events, states), *Make scenery* an object back into scenery. With *Blocked tiles*

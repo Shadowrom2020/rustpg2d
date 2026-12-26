@@ -123,7 +123,7 @@ impl Field {
 /// The height the step to an upper storey standing out takes (units).
 const STEP: f32 = 0.05;
 /// The longest edge after a mesh is cut finer (units).
-const EDGE: f32 = 0.36;
+const EDGE: f32 = 0.55;
 
 /// Cuts the triangles of `m` along the height `y`.
 fn cut_at(m: &mut Mesh, y: f32) {

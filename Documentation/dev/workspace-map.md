@@ -568,6 +568,8 @@ crates/engine/src/      library: everything shared by game and editor
                         turns/monster_actions.rs (StatBlock actions / legendary / regeneration / pack_tactics in
                         fights: save actions as synthetic spells with Game.action_dc, recharge, legendary actions
                         after turns, Legendary Resistance in who_check, troll regeneration; status monster_fx=),
+                        turns/multi.rs (what a Multiattack holds: StatBlock.multiattack_of / MultiPart, Turn.multi / begun /
+                        used, attack_fits, action_worth = the AI's judgement of what replaces attacks),
                         turns/vision.rs senses (sense_of / perceives: stat block senses text, Buff::Sense and
                         FeatureEffect::Sense for the hero; stealth.rs sense_tiles for noticing outside fights),
                         turns/reactions.rs (make_attack = attack_with: protection_before the roll, hit_reaction

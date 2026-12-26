@@ -588,6 +588,11 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
 - **Attacks**: what it attacks with in fights: a name, the **attack bonus**, the **damage dice**
   with the modifier (`1d6+2`) and type, a melee **reach** and / or a **range** (normal / long, in
   feet; a tile is 5 ft), and **per turn** (Multiattack: how many attacks its Attack action makes).
+  **Multiattack's parts** (since 0.45) say what that is made of when it isn't simply so many of any of its attacks: each part so many
+  *Times* one of the *Attacks*, *Actions with a save* and *Spells instead* it names. "Two Claw attacks and uses Bite" is a part of two
+  Claws and a part of one Bite (an action); "three Rend attacks, it can replace one with a use of Sleep Breath" two Rends and a part of
+  one Rend or Sleep Breath. Two whole ways to choose from ("or it makes three Poison Ray attacks") have different *Way* numbers. What
+  no part names takes the whole action. **Per turn** is then the number of attacks the parts hold.
   Templates bring the SRD's (the guard's spear, the bandit captain's three attacks); *Add attack*
   adds one by hand. Without attacks it fights with the weapon in its hand, else unarmed (1d4 +
   STR bludgeoning), with its proficiency bonus and STR (DEX at range or with a better finesse). An attack
@@ -628,7 +633,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   also **More damage** of other types (a salamander's coils), **Takes its Bonus Action** (a basilisk's gaze), **Off the target's maximum HP** (as an attack's effect; a wight's *Life Drain*), **Largest size**,
   **Only on a target that is** one of those listed (*Grappled by it*: a chuul's tentacles; *Charmed by it*: a succubus's kiss; *Willing*, *Grappled*,
   *Restrained*, *Incapacitated*: a vampire's bite; an empty list: anyone) and **Regains the damage taken of type** (the creature's own hit points,
-  by as much as the target took of those types: a vampire's bite, necrotic)), **legendary actions** (an
+  by as much as the target took of those types: a vampire's bite, necrotic), **Casts the spell** (instead of all this: a vampire's *Charm*
+  casts *Charm Person* without components, against the action's DC, for the action's rounds) and **Doesn't end its own charm** (the
+  damage of the vampire's bite)), **legendary actions** (an
   attack or a save action and its cost; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

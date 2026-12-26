@@ -217,7 +217,7 @@ impl Game {
                 }
             }
             // (Grapple and Shove are an Unarmed Strike's options: one of the Attack action's attacks, SRD 5.2.1.)
-            TurnAct::Attack | TurnAct::Grapple | TurnAct::Shove if t.attacks_left > 0 && t.attacked => Ok(()),
+            TurnAct::Attack | TurnAct::Grapple | TurnAct::Shove if t.attacks_left > 0 && t.begun => Ok(()),
             // (Raging: none, whatever it knows; a spell cast before may still be used again.)
             TurnAct::Magic if self.raging(c.current().who) && self.cast_options(c.current().who).is_empty() && !self.cast_rows(c.current().who).is_empty() => Err("No spells while raging"),
             TurnAct::Magic if self.cast_options(c.current().who).is_empty() && self.item_casts(c.current().who).iter().all(|x| x.1.is_some()) => Err("No spells"),
@@ -516,8 +516,12 @@ impl Game {
                 // The first attack that reaches (melee next to the target, else a shot); a weapon
                 // that can be thrown only when Attack › Throw chose it.
                 let throw = self.fight.as_ref().is_some_and(|c| c.attack_mode == Some(true));
-                let specs: Vec<_> = self.attack_specs(me.who).into_iter().filter(|s| if throw { s.thrown } else { !s.thrown }).collect();
-                let spec = specs.iter().filter(|s| self.can_attack(me.who, target, s).is_ok()).min_by_key(|s| if dist <= 1 { s.ranged as i32 } else { !s.ranged as i32 }).cloned();
+                let mut specs: Vec<_> = self.attack_specs(me.who).into_iter().filter(|s| if throw { s.thrown } else { !s.thrown }).collect();
+                // (Those its Multiattack still has: any other takes the whole action, before them.)
+                if specs.iter().any(|s| self.attack_fits(me.who, s)) {
+                    specs.retain(|s| self.attack_fits(me.who, s));
+                }
+                let spec = specs.iter().filter(|s| self.can_attack(me.who, target, s).is_ok()).min_by_key(|s| (!self.attack_named(me.who, s), if dist <= 1 { s.ranged as i32 } else { !s.ranged as i32 })).cloned();
                 let Some(spec) = spec else { return Err(specs.first().map_or("No attack", |s| self.can_attack(me.who, target, s).err().unwrap_or("Out of reach"))) };
                 if !self.pay_ammo(me.who, &spec) {
                     return Err("Out of ammunition");
@@ -527,13 +531,14 @@ impl Game {
                 let light = !spec.ranged || spec.thrown;
                 let light = light && self.hand_light(me.who, false);
                 self.make_attack(me.who, target, &spec);
+                self.attack_spent(me.who, &spec);
                 let c = self.fight.as_mut().ok_or("No fight")?;
                 c.attack_mode = None;
-                c.turn.attacked = true;
                 c.turn.light |= light;
                 // (A loading weapon: one attack with it per action; a net takes one of its attacks, SRD 5.2.1.)
-                c.turn.attacks_left = if spec.loading { 0 } else { c.turn.attacks_left.saturating_sub(1) };
-                c.turn.action = true;
+                if spec.loading {
+                    c.turn.attacks_left = 0;
+                }
                 Ok(())
             }
             Aim::OffHand => {
@@ -597,7 +602,7 @@ impl Game {
                 // (SRD 5.2.1: an Unarmed Strike's option, one attack of the Attack action: it takes the action, or one
                 // of its attacks left after Extra Attack's or Multiattack's first.)
                 let t = &self.fight.as_ref().ok_or("No fight")?.turn;
-                if t.action && !(t.attacked && t.attacks_left > 0) {
+                if t.action && !(t.begun && t.attacks_left > 0) {
                     return Err("Action used");
                 }
                 if !foe || dist > 1 {
@@ -616,14 +621,10 @@ impl Game {
                 let ability = self.better_save(target, &["str", "dex"]);
                 self.forces_save(me.who, target);
                 let saved = self.who_check(target, ability, dc, true).is_some_and(|r| r.success == Some(true));
-                let multi = self.multiattack_of(me.who);
                 let c = self.fight.as_mut().ok_or("No fight")?;
-                // (The first attack of the action counts the action's attacks; this one is spent.)
-                if !c.turn.attacked {
-                    c.turn.attacks_left = multi;
-                }
-                c.turn.attacks_left = c.turn.attacks_left.saturating_sub(1);
-                (c.turn.attacked, c.turn.action) = (true, true);
+                // (One attack of the action; a Multiattack that names its attacks has none to give: the whole action.)
+                c.turn.used(crate::srd::MultiUse::Attack(""));
+                c.turn.attacked = true;
                 let name = self.who_name(me.who);
                 if saved {
                     self.fight_log(format!("{name}: {}", crate::lang::tr_ui("fails")));

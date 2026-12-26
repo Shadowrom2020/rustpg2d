@@ -53,6 +53,11 @@ pub struct StatBlock {
     /// How many attacks its Attack action makes (Multiattack; 0 = one).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub multiattack: u32,
+    /// What its Multiattack is made of, when it isn't simply so many of any of its attacks: which attacks, which save actions
+    /// and which spells, and how many times each ("two Claw attacks and uses Bite"). Whatever isn't named here takes the whole
+    /// action instead. *Attacks per action* is then how many attacks these parts hold.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub multiattack_of: Vec<MultiPart>,
     /// Its size (scales the look; fights: one tile for everyone until 0.32).
     #[serde(skip_serializing_if = "Size::is_medium")]
     pub size: Size,
@@ -100,6 +105,83 @@ pub struct StatBlock {
     /// its sheet; what it drops is its loot.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gear: Vec<String>,
+}
+
+/// One part of a Multiattack: so many times one of the attacks, save actions or spells named. "It can replace one attack with a use
+/// of Sleep Breath" is a part of its own: once, the attack or Sleep Breath.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct MultiPart {
+    /// How many times: each time one of those named, in any combination.
+    pub times: u32,
+    /// The attacks it may be, by their names in the stat block.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub attacks: Vec<String>,
+    /// The actions with a saving throw it may be, by their names in the stat block.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub actions: Vec<String>,
+    /// The spells it may cast instead, of those the stat block has.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spells: Vec<String>,
+    /// Another way to use the Multiattack ("one Claws attack and one Tail attack, or two Hurl Flame attacks"): the parts of one
+    /// number belong together, and each turn is one way or the other. 0 for all when there is only one way.
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub way: u32,
+}
+
+impl Default for MultiPart {
+    fn default() -> Self {
+        MultiPart { times: 1, attacks: Vec::new(), actions: Vec::new(), spells: Vec::new(), way: 0 }
+    }
+}
+
+/// Something a Multiattack may be made of, by its name (a spell by its id).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MultiUse<'a> {
+    Attack(&'a str),
+    Action(&'a str),
+    Spell(&'a str),
+}
+
+impl MultiPart {
+    /// Whether it can be `what` (and has a time left).
+    pub fn takes(&self, what: MultiUse) -> bool {
+        let named = |list: &[String], n: &str| list.iter().any(|x| x.eq_ignore_ascii_case(n));
+        self.times > 0
+            && match what {
+                MultiUse::Attack(n) => named(&self.attacks, n),
+                MultiUse::Action(n) => named(&self.actions, n),
+                MultiUse::Spell(n) => named(&self.spells, n),
+            }
+    }
+
+    fn choices(&self) -> usize {
+        self.attacks.len() + self.actions.len() + self.spells.len()
+    }
+}
+
+/// How many attacks are left in the parts of a Multiattack (of the way with the most).
+pub fn multi_attacks_left(parts: &[MultiPart]) -> u32 {
+    let of = |way: u32| parts.iter().filter(|p| p.way == way && !p.attacks.is_empty()).map(|p| p.times).sum();
+    parts.iter().map(|p| of(p.way)).max().unwrap_or(0)
+}
+
+/// `what` is used as part of a Multiattack whose parts left are `parts`: the ways it isn't in are gone, in the others the part with
+/// the fewest choices is spent (Bite before "Claw or Bite"). False, and nothing changed, when no part takes it.
+pub fn spend_multi(parts: &mut Vec<MultiPart>, what: MultiUse) -> bool {
+    let ways: std::collections::BTreeSet<u32> = parts.iter().filter(|p| p.takes(what)).map(|p| p.way).collect();
+    if ways.is_empty() {
+        return false;
+    }
+    parts.retain(|p| ways.contains(&p.way));
+    for way in ways {
+        if let Some(p) = parts.iter_mut().filter(|p| p.way == way && p.takes(what)).min_by_key(|p| p.choices()) {
+            p.times -= 1;
+        }
+    }
+    parts.retain(|p| p.times > 0);
+    true
 }
 
 /// An action with a saving throw (the SRD's breath weapons, a wing beat, a gaze): its area (or one
@@ -178,6 +260,13 @@ pub struct StatAction {
     /// listed = it regains nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub drains: Vec<super::DamageType>,
+    /// It casts this spell instead, without components, against this save's DC (a vampire's Charm: Charm Person); the spell's
+    /// own saving throw, targets and effects count, and with *Rounds* it lasts that long instead ("" = no spell).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub spell: String,
+    /// Its damage doesn't end what the creature itself has charmed the target with (a vampire's Bite).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub spares_charm: bool,
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -200,7 +289,7 @@ pub enum TargetState {
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new() }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false }
     }
 }
 
@@ -609,7 +698,7 @@ impl MaxHpLoss {
 
 impl Default for StatBlock {
     fn default() -> Self {
-        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: crate::alignment::Alignment::Unaligned, cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
+        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: crate::alignment::Alignment::Unaligned, cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, multiattack_of: Vec::new(), size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
     }
 }
 
@@ -716,6 +805,29 @@ mod tests {
         let plain = ron::to_string(&StatBlock::default()).unwrap();
         assert!(!plain.contains("actions") && !plain.contains("pack_tactics"), "{plain}");
         assert_eq!(ron::from_str::<StatBlock>("(ac: 12)").unwrap().actions, vec![]);
+    }
+
+    /// A Multiattack's parts as they are used: each once named, the part with the fewest choices first, one way or the other.
+    #[test]
+    fn a_multiattack_is_spent_part_by_part() {
+        let part = |times: u32, attacks: &[&str], actions: &[&str], way: u32| MultiPart { times, attacks: attacks.iter().map(|s| s.to_string()).collect(), actions: actions.iter().map(|s| s.to_string()).collect(), way, ..Default::default() };
+        use MultiUse::{Action, Attack};
+        // (A tarrasque: one Bite and three of Claw or Tail; a werebear: two Rends, or a Rend and a Bite.)
+        let mut t = vec![part(1, &["Bite"], &[], 0), part(3, &["Claw", "Tail"], &[], 0)];
+        assert_eq!(multi_attacks_left(&t), 4);
+        assert!(spend_multi(&mut t, Attack("bite")) && !spend_multi(&mut t, Attack("Bite")) && spend_multi(&mut t, Attack("Tail")));
+        assert_eq!(multi_attacks_left(&t), 2);
+        let mut w = vec![part(1, &["Rend", "Bite"], &[], 0), part(1, &["Rend"], &[], 0)];
+        assert!(spend_multi(&mut w, Attack("Rend")) && w[0].attacks.len() == 2 && spend_multi(&mut w, Attack("Bite")) && w.is_empty());
+        // (A vampire: two strikes and the Bite, in any order; nothing else belongs to it.)
+        let mut v = vec![part(2, &["Grave Strike"], &[], 0), part(1, &[], &["Bite"], 0)];
+        assert!(spend_multi(&mut v, Attack("Grave Strike")) && !spend_multi(&mut v, Action("Charm")) && spend_multi(&mut v, Action("Bite")) && !spend_multi(&mut v, Action("Bite")));
+        assert_eq!(multi_attacks_left(&v), 1);
+        // (A planetar: three swords, or Holy Burst twice.)
+        let p = [part(3, &["Radiant Sword"], &[], 0), part(2, &[], &["Holy Burst"], 1)];
+        let (mut sword, mut burst) = (p.to_vec(), p.to_vec());
+        assert!(spend_multi(&mut sword, Attack("Radiant Sword")) && !spend_multi(&mut sword, Action("Holy Burst")));
+        assert!(spend_multi(&mut burst, Action("Holy Burst")) && multi_attacks_left(&burst) == 0 && spend_multi(&mut burst, Action("Holy Burst")) && burst.is_empty());
     }
 
     /// SRD 5.2.1: the proficiency bonus by challenge rating goes on past +6 (CR 21-24 +7, 25-28 +8, 29-30 +9); the

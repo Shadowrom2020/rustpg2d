@@ -7,6 +7,7 @@ use super::casting::CastAt;
 use super::{Side, Who};
 use crate::runtime::Game;
 use crate::skills::{SpellPart, SpellRange};
+use crate::srd::MultiUse;
 
 /// What a candidate cast does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,7 +70,7 @@ pub(in crate::runtime) fn pick_cast(cands: &[Cand]) -> Option<usize> {
 
 /// How much a condition takes a foe out of the fight: 3 = it can't act (paralyzed, stunned…),
 /// 2 = it fights badly (restrained, blinded, frightened…), 1 = hardly (prone, poisoned…).
-fn control_weight(c: crate::srd::Condition) -> i32 {
+pub(super) fn control_weight(c: crate::srd::Condition) -> i32 {
     use crate::srd::Condition::*;
     match c {
         Paralyzed | Stunned | Unconscious | Petrified | Incapacitated => 3,
@@ -90,10 +91,13 @@ impl Game {
     /// The AI's spell this step, cast if one fits (true = cast).
     pub(super) fn ai_cast_step(&mut self, me: Who, side: Side) -> bool {
         let Some(c) = &self.fight else { return false };
-        if c.turn.action {
+        // (Its action, or a spell its Multiattack names in an attack's place: a dragon's Scorching Ray.)
+        let turn = c.turn.clone();
+        if turn.action && !turn.multi.iter().any(|p| !p.spells.is_empty()) {
             return false;
         }
-        let options = self.cast_options(me);
+        let mut options = self.cast_options(me);
+        options.retain(|(id, _)| turn.can_use(MultiUse::Spell(id)));
         if options.is_empty() {
             return false;
         }
@@ -173,13 +177,29 @@ impl Game {
                 }
             }
         }
+        // (Damage at will only where it is worth the attacks it takes the place of, or nobody can be attacked.)
+        if !turn.multi.is_empty() && cands.iter().any(|c| c.0.kind == CastKind::Damage) {
+            let hits = self.ai_can_hit(me, side);
+            let b = self.who_block(me);
+            let at_will = |id: &str| b.as_ref().and_then(|b| b.spellcasting.as_ref()).is_some_and(|s| s.spells.iter().any(|x| x.spell == id && x.per_day == 0 && (x.innate || x.level == 0)));
+            cands.retain(|(c, _)| c.kind != CastKind::Damage || !hits || !at_will(&c.spell) || self.worth_the_place(me, MultiUse::Spell(&c.spell), c.avg));
+        }
         let list: Vec<Cand> = cands.iter().map(|c| c.0.clone()).collect();
         let Some(k) = pick_cast(&list) else { return false };
         let (cand, at) = cands.swap_remove(k);
         // (In its first mode; a mode the hero chose for the spell opening the fight is kept for the hero's turn.)
         let keep = std::mem::take(&mut self.resolving.mode);
+        if let Some(c) = &mut self.fight {
+            c.turn.action = false;
+        }
         let cast = self.cast_spell_in_fight(&cand.spell, cand.slot, at, false).is_ok();
         self.resolving.mode = keep;
+        if let Some(c) = &mut self.fight {
+            c.turn.action = turn.action;
+            if cast {
+                c.turn.used(MultiUse::Spell(&cand.spell));
+            }
+        }
         cast
     }
 
@@ -257,6 +277,7 @@ impl Game {
     pub(super) fn ai_wrestle(&mut self, me: Who, side: Side, target: Who) -> bool {
         let Some(c) = &self.fight else { return false };
         let round = c.round;
+        let named = !c.turn.multi.is_empty();
         if c.ai_wrestled.contains(&(target, round)) || !crate::srd::combat::can_grapple(self.who_size(me), self.who_size(target)) {
             return false;
         }
@@ -275,6 +296,9 @@ impl Game {
         let holdable = free_hand && !crate::srd::conditions::has(conds, crate::srd::Condition::Grappled) && c.fighter(me).is_some_and(|f| f.grappling.is_none());
         let aim = if must_hold && holdable {
             super::Aim::Grapple
+        } else if named {
+            // (It would take the whole Multiattack.)
+            return false;
         } else if ally_next && !crate::srd::conditions::has(conds, crate::srd::Condition::Prone) {
             super::Aim::Shove
         } else if holdable && caster_or_shooter {

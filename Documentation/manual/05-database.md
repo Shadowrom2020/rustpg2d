@@ -778,7 +778,10 @@ for it when its own uses are gone (*Used up: paid from*: Intimidating Presence f
 **Then a save** asks whoever took the spell's damage for a saving throw that takes nothing off it: the parts after it are for
 those who fail (*Heat Metal*: Constitution, then the disadvantage). With *Drops the metal it holds* one that fails drops the metal weapon in its hand
 and is spared the rest, unless it wears metal armor. **Repeat**'s *Stays after the full duration* makes the condition last for good
-when the caster concentrates for the spell's whole duration (*Flesh to Stone*). A feature's or trait's *Condition immunity* can
+when the caster concentrates for the spell's whole duration (*Flesh to Stone*); its *Save again when hurt* asks for the save whenever the
+target takes damage, with *Not at its turns* only then (*Dominate Person*). **Ends**' *Only from the caster's side* counts only damage
+the caster or its allies do (*Charm Person*), and **Save**'s *Advantage in a fight with the caster* is for "if you or your allies are fighting
+it". Damage parts that follow each other are one hit of their sum (*Flame Strike*: fire and radiant). A feature's or trait's *Condition immunity* can
 hold only *Only while raging* (Mindless Rage).
 
 **Lower max hp** takes hit points off the target's maximum on a failed save: *As much as the damage taken* from the parts before it

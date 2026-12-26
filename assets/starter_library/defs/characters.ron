@@ -1508,6 +1508,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Mace",
+                        "Radiant Flame",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (cleric)",
             senses: "Passive Perception 15",
             features: [
@@ -3834,6 +3843,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Withering Touch",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             speeds: (
                 fly: 40,
@@ -5179,6 +5196,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Tentacle",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Consume Memories",
+                        "Dominate Mind",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "aberration",
             speeds: (
@@ -5425,6 +5457,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "acid-arrow",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -5492,7 +5541,7 @@
                     ),
                     (
                         spell: "acid-arrow",
-                        level: 2,
+                        level: 3,
                         innate: true,
                     ),
                     (
@@ -5605,6 +5654,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "shatter",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -5762,6 +5828,26 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Sleep Breath",
+                    ],
+                    spells: [
+                        "scorching-ray",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -5950,6 +6036,26 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Repulsion Breath",
+                    ],
+                    spells: [
+                        "guiding-bolt",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -6021,7 +6127,7 @@
                     ),
                     (
                         spell: "guiding-bolt",
-                        level: 1,
+                        level: 2,
                         innate: true,
                     ),
                 ],
@@ -6143,6 +6249,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "mind-spike",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -6320,6 +6443,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "guiding-bolt",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -6391,7 +6531,7 @@
                     ),
                     (
                         spell: "guiding-bolt",
-                        level: 1,
+                        level: 2,
                         innate: true,
                     ),
                     (
@@ -6512,6 +6652,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "mind-spike",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -6689,6 +6846,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "scorching-ray",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -6855,6 +7029,26 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Paralyzing Breath",
+                    ],
+                    spells: [
+                        "ice-knife",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -7060,6 +7254,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -7222,6 +7424,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Thunderous Slam",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "elemental",
             speeds: (
@@ -7327,6 +7537,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "acid-arrow",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -7388,7 +7615,7 @@
                 spells: [
                     (
                         spell: "acid-arrow",
-                        level: 2,
+                        level: 4,
                         innate: true,
                     ),
                     (
@@ -7501,6 +7728,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "shatter",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -7567,7 +7811,7 @@
                     ),
                     (
                         spell: "shatter",
-                        level: 2,
+                        level: 3,
                         innate: true,
                     ),
                 ],
@@ -7662,6 +7906,26 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Sleep Breath",
+                    ],
+                    spells: [
+                        "scorching-ray",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -7728,7 +7992,7 @@
                     ),
                     (
                         spell: "scorching-ray",
-                        level: 2,
+                        level: 3,
                         innate: true,
                     ),
                 ],
@@ -7850,6 +8114,26 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Repulsion Breath",
+                    ],
+                    spells: [
+                        "guiding-bolt",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -7921,7 +8205,7 @@
                     ),
                     (
                         spell: "guiding-bolt",
-                        level: 1,
+                        level: 2,
                         innate: true,
                     ),
                 ],
@@ -8047,6 +8331,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "mind-spike",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -8106,6 +8407,11 @@
                 dc: 21,
                 attack: 13,
                 spells: [
+                    (
+                        spell: "mind-spike",
+                        level: 5,
+                        innate: true,
+                    ),
                     (
                         spell: "detect-magic",
                         level: 1,
@@ -8219,6 +8525,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "guiding-bolt",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -8290,7 +8613,7 @@
                     ),
                     (
                         spell: "guiding-bolt",
-                        level: 1,
+                        level: 4,
                         innate: true,
                     ),
                     (
@@ -8411,6 +8734,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "mind-spike",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -8470,6 +8810,11 @@
                 dc: 21,
                 attack: 13,
                 spells: [
+                    (
+                        spell: "mind-spike",
+                        level: 5,
+                        innate: true,
+                    ),
                     (
                         spell: "detect-magic",
                         level: 1,
@@ -8583,6 +8928,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    spells: [
+                        "scorching-ray",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -8649,7 +9011,7 @@
                     ),
                     (
                         spell: "scorching-ray",
-                        level: 2,
+                        level: 3,
                         innate: true,
                     ),
                     (
@@ -8749,6 +9111,26 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Paralyzing Breath",
+                    ],
+                    spells: [
+                        "ice-knife",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -8954,6 +9336,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -9115,6 +9505,22 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "First Roar",
+                        "Second Roar",
+                        "Third Roar",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "celestial",
             speeds: (
@@ -9486,6 +9892,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Fist",
+                    ],
+                ),
+            ],
             creature_type: "beast",
             speeds: (
                 climb: 30,
@@ -9567,6 +9981,14 @@
                 ),
             ],
             multiattack: 4,
+            multiattack_of: [
+                (
+                    times: 4,
+                    attacks: [
+                        "Arcane Burst",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (wizard)",
             senses: "Passive Perception 16",
             features: [
@@ -10281,6 +10703,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Flame Whip",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Lightning Blade",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "fiend (demon)",
             speeds: (
@@ -10503,7 +10939,28 @@
                     long_ft: 150,
                 ),
             ],
-            multiattack: 4,
+            multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Claws",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Tail",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Hurl Flame",
+                    ],
+                    way: 1,
+                ),
+            ],
             creature_type: "fiend (devil)",
             speeds: (
                 climb: 30,
@@ -10708,6 +11165,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Beard",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Infernal Glaive",
+                    ],
+                ),
+            ],
             creature_type: "fiend (devil)",
             senses: "Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 10",
             features: [
@@ -10789,6 +11260,20 @@
                             dice: "2d10",
                             damage_type: Some(Lightning),
                         ),
+                    ],
+                ),
+            ],
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Constrict",
                     ],
                 ),
             ],
@@ -11042,6 +11527,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (chromatic)",
             speeds: (
                 fly: 60,
@@ -11371,6 +11864,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (chromatic)",
             speeds: (
                 fly: 60,
@@ -11567,6 +12068,20 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Infernal Sting",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (devil)",
             speeds: (
@@ -11764,6 +12279,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (metallic)",
             speeds: (
                 fly: 60,
@@ -11883,6 +12406,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "beast",
             speeds: (
@@ -12045,6 +12582,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "monstrosity",
             speeds: (
@@ -12310,6 +12855,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Chain",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Conjure Infernal Chain",
+                    ],
+                ),
+            ],
             creature_type: "fiend (devil)",
             senses: "Darkvision 120 ft. (unimpeded by magical Darkness); Passive Perception 11",
             features: [
@@ -12427,6 +12986,29 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Ram",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                    ],
+                    actions: [
+                        "Fire Breath",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "monstrosity",
             speeds: (
@@ -12540,6 +13122,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Pincer",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Paralyzing Tentacles",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "aberration",
             speeds: (
@@ -12671,7 +13267,7 @@
                     ],
                 ),
             ],
-            multiattack: 5,
+            multiattack: 2,
             size: Large,
             creature_type: "construct",
             senses: "Darkvision 60 ft.; Passive Perception 9",
@@ -12785,6 +13381,20 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Attach",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Tail",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "aberration",
             speeds: (
@@ -12898,6 +13508,25 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Thunderous Mace",
+                        "Thundercloud",
+                    ],
+                    spells: [
+                        "fog-cloud",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Thunderous Mace",
+                        "Thundercloud",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "giant",
             speeds: (
@@ -14010,6 +14639,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Holy Mace",
+                    ],
+                ),
+            ],
             creature_type: "celestial (angel)",
             speeds: (
                 fly: 90,
@@ -14206,6 +14843,15 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Storm Blade",
+                        "Storm Bolt",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "elemental (genie)",
             speeds: (
@@ -14345,6 +14991,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Slam",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Unsettling Visage",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity",
             senses: "Darkvision 60 ft.; Passive Perception 11",
             features: [
@@ -14523,6 +15183,21 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                        "Tail",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "dragon",
             speeds: (
@@ -14826,6 +15501,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Vine Staff",
+                        "Verdant Wisp",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (druid)",
             senses: "Passive Perception 15",
             features: [
@@ -14945,6 +15629,21 @@
                     damage_type: Some(Piercing),
                     range_ft: 60,
                     long_ft: 60,
+                ),
+            ],
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Vine Lash",
+                        "Thorn Burst",
+                    ],
+                ),
+                (
+                    times: 1,
+                    spells: [
+                        "charm-monster",
+                    ],
                 ),
             ],
             creature_type: "fey",
@@ -15354,6 +16053,15 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Heated Blade",
+                        "Hurl Flame",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "elemental (genie)",
             speeds: (
@@ -15646,6 +16354,20 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Withering Sword",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Entangling Rope",
+                    ],
+                ),
+            ],
             creature_type: "fiend (devil)",
             speeds: (
                 fly: 60,
@@ -15775,6 +16497,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity",
             speeds: (
                 climb: 30,
@@ -15901,6 +16637,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Battleaxe",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Morningstar",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "giant",
             senses: "Darkvision 60 ft.; Passive Perception 14",
@@ -16912,6 +17662,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             senses: "Darkvision 60 ft.; Passive Perception 10",
             features: [
@@ -16983,6 +17741,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Fist",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "beast",
             speeds: (
@@ -17346,6 +18112,20 @@
                     reach_ft: 10,
                 ),
             ],
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Constrict",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "beast",
             speeds: (
@@ -17529,6 +18309,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Tail",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "beast",
             speeds: (
@@ -18377,6 +19171,20 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Sting",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "beast",
             senses: "Blindsight 60 ft.; Passive Perception 9",
@@ -19056,6 +19864,28 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Pincer",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Pummel",
+                    ],
+                    spells: [
+                        "darkness",
+                        "detect-magic",
+                        "dispel-magic",
+                        "confusion",
+                        "fly",
+                        "power-word-stun",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (demon)",
             senses: "Truesight 120 ft.; Passive Perception 17",
@@ -19197,6 +20027,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Spear",
+                    ],
+                    actions: [
+                        "Shield Bash",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Spear",
+                    ],
+                ),
+            ],
             creature_type: "humanoid",
             senses: "Passive Perception 11",
             features: [
@@ -19435,6 +20282,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (metallic)",
             speeds: (
                 fly: 60,
@@ -19732,6 +20587,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (chromatic)",
             speeds: (
                 fly: 60,
@@ -19835,6 +20698,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             creature_type: "fey",
             speeds: (
                 swim: 30,
@@ -19957,6 +20828,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Beak",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Tentacles",
+                    ],
+                ),
+            ],
             creature_type: "aberration",
             speeds: (
                 climb: 30,
@@ -20199,6 +21084,17 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                    actions: [
+                        "Poisonous Spittle",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "celestial",
             speeds: (
@@ -20337,6 +21233,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "celestial",
             speeds: (
@@ -20720,6 +21624,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             creature_type: "fiend",
             senses: "Darkvision 60 ft.; Passive Perception 15",
             features: [
@@ -21287,6 +22199,25 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Searing Fork",
+                        "Hurl Flame",
+                    ],
+                    actions: [
+                        "Infernal Tail",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Searing Fork",
+                        "Hurl Flame",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (devil)",
             speeds: (
@@ -21392,6 +22323,7 @@
                     reach_ft: 10,
                 ),
             ],
+            multiattack: 5,
             size: Huge,
             creature_type: "monstrosity",
             speeds: (
@@ -21574,6 +22506,21 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Ice Spear",
+                        "Tail",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Ice Spear",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (devil)",
             senses: "Blindsight 120 ft.; Passive Perception 17",
@@ -21887,6 +22834,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Wind Swipe",
+                    ],
+                    actions: [
+                        "Vortex",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Wind Swipe",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "elemental",
             speeds: (
@@ -22015,6 +22979,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bladed Arm",
+                        "Fiery Bolt",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "construct",
             senses: "Darkvision 120 ft.; Passive Perception 10",
@@ -22380,6 +23353,22 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Tentacle",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Fling",
+                        "Lightning Strike",
+                        "Swallow",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "monstrosity (titan)",
             speeds: (
@@ -22532,6 +23521,23 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                    ],
+                    actions: [
+                        "Corrupting Touch",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend",
             senses: "Darkvision 60 ft.; Passive Perception 12",
@@ -22733,6 +23739,15 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Eldritch Burst",
+                        "Paralyzing Touch",
+                    ],
+                ),
+            ],
             creature_type: "undead (wizard)",
             senses: "Truesight 120 ft.; Passive Perception 19",
             features: [
@@ -22916,6 +23931,23 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Roar",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "beast",
             senses: "Darkvision 60 ft.; Passive Perception 13",
@@ -23074,6 +24106,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Arcane Burst",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (wizard)",
             senses: "Passive Perception 14",
             features: [
@@ -23573,6 +24613,20 @@
                 ),
             ],
             multiattack: 6,
+            multiattack_of: [
+                (
+                    times: 6,
+                    attacks: [
+                        "Pact Blade",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Constrict",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (demon)",
             speeds: (
@@ -23776,7 +24830,28 @@
                     long_ft: 150,
                 ),
             ],
-            multiattack: 6,
+            multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Snake Hair",
+                    ],
+                ),
+                (
+                    times: 3,
+                    attacks: [
+                        "Poison Ray",
+                    ],
+                    way: 1,
+                ),
+            ],
             creature_type: "monstrosity",
             senses: "Darkvision 150 ft.; Passive Perception 14",
             features: [
@@ -24436,6 +25511,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rotting Fist",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Dreadful Glare",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             senses: "Darkvision 60 ft.; Passive Perception 11",
             features: [
@@ -24558,6 +25647,21 @@
                     damage_type: Some(Necrotic),
                     range_ft: 60,
                     long_ft: 60,
+                ),
+            ],
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rotting Fist",
+                        "Channel Negative Energy",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Dreadful Glare",
+                    ],
                 ),
             ],
             creature_type: "undead (cleric)",
@@ -24836,6 +25940,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             creature_type: "fiend",
             senses: "Darkvision 120 ft.; Passive Perception 15",
             features: [
@@ -25308,6 +26420,27 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                        "Nightmare Ray",
+                    ],
+                    spells: [
+                        "charm-person",
+                        "darkness",
+                        "sleep",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Claw",
+                        "Nightmare Ray",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend",
             speeds: (
@@ -25453,6 +26586,20 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Tentacle",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "aberration",
             senses: "Darkvision 120 ft.; Passive Perception 11",
@@ -25976,6 +27123,26 @@
                 ),
             ],
             multiattack: 4,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Devilish Claw",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Fiery Mace",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (devil)",
             speeds: (
@@ -26099,6 +27266,21 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Radiant Sword",
+                    ],
+                ),
+                (
+                    times: 2,
+                    actions: [
+                        "Holy Burst",
+                    ],
+                    way: 1,
+                ),
+            ],
             size: Large,
             creature_type: "celestial (angel)",
             speeds: (
@@ -26477,6 +27659,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             size: Tiny,
             creature_type: "dragon",
             speeds: (
@@ -26599,6 +27789,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Tail Stinger",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "monstrosity",
             speeds: (
@@ -26809,6 +28013,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Cursed Touch",
+                    ],
+                ),
+            ],
             creature_type: "fiend",
             senses: "Truesight 60 ft.; Passive Perception 18",
             features: [
@@ -27078,6 +28290,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (chromatic)",
             speeds: (
                 fly: 60,
@@ -27409,6 +28629,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Beak",
+                        "Talons",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Beak",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "monstrosity",
             speeds: (
@@ -27488,7 +28723,7 @@
                     reach_ft: 5,
                 ),
             ],
-            multiattack: 4,
+            multiattack: 2,
             size: Large,
             creature_type: "aberration",
             speeds: (
@@ -27899,6 +29134,23 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Flame Spear",
+                    ],
+                    actions: [
+                        "Constrict",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Flame Spear",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "elemental",
             speeds: (
@@ -28434,6 +29686,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Charged Tendril",
+                    ],
+                    actions: [
+                        "Engulf",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Charged Tendril",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "plant",
             speeds: (
@@ -28691,6 +29960,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (metallic)",
             speeds: (
                 fly: 60,
@@ -28820,6 +30097,23 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Flying Sword",
+                    ],
+                    actions: [
+                        "Slaying Bow",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Flying Sword",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "celestial (angel)",
             speeds: (
@@ -29197,6 +30491,15 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Bite",
+                        "Necrotic Ray",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend",
             senses: "Darkvision 60 ft.; Passive Perception 12",
@@ -29899,6 +31202,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Storm Sword",
+                        "Thunderbolt",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "giant",
             speeds: (
@@ -30028,6 +31340,23 @@
                     dice: "2d10+5",
                     damage_type: Some(Psychic),
                     reach_ft: 5,
+                ),
+            ],
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Fiendish Touch",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Draining Kiss",
+                    ],
+                    spells: [
+                        "dominate-person",
+                    ],
                 ),
             ],
             creature_type: "fiend",
@@ -30622,6 +31951,21 @@
                 ),
             ],
             multiattack: 4,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 3,
+                    attacks: [
+                        "Claw",
+                        "Tail",
+                    ],
+                ),
+            ],
             size: Gargantuan,
             creature_type: "monstrosity (titan)",
             speeds: (
@@ -30918,6 +32262,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Slam",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "plant",
             senses: "Passive Perception 13",
@@ -31166,6 +32518,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Tail",
+                    ],
+                ),
+            ],
             size: Huge,
             creature_type: "beast (dinosaur)",
             senses: "Passive Perception 14",
@@ -31250,6 +32616,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Hooves",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Radiant Horn",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "celestial",
             senses: "Darkvision 60 ft.; Passive Perception 13",
@@ -31405,6 +32785,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Grave Strike",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Bite",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             speeds: (
                 climb: 40,
@@ -31515,6 +32909,17 @@
                     drains: [
                         Necrotic,
                     ],
+                    spares_charm: true,
+                ),
+                (
+                    name: "Charm",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 17,
+                    rounds: 14400,
+                    recharge: 5,
+                    bonus: true,
+                    spell: "charm-person",
                 ),
             ],
             legendary: [
@@ -31676,6 +33081,17 @@
                     drains: [
                         Necrotic,
                     ],
+                    spares_charm: true,
+                ),
+                (
+                    name: "Charm",
+                    range_ft: 30,
+                    save: Wis,
+                    dc: 17,
+                    rounds: 14400,
+                    recharge: 5,
+                    bonus: true,
+                    spell: "charm-person",
                 ),
             ],
             legendary_resistance: 3,
@@ -31865,6 +33281,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Bite",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             senses: "Darkvision 60 ft.; Passive Perception 13",
             features: [
@@ -32168,6 +33598,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Shred",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "fiend (demon)",
             speeds: (
@@ -32531,6 +33969,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Slam",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "elemental",
             speeds: (
@@ -32739,6 +34185,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity (lycanthrope)",
             speeds: (
                 climb: 30,
@@ -32992,6 +34453,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Tusk",
+                        "Gore",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Tusk",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity (lycanthrope)",
             senses: "Passive Perception 12",
             features: [
@@ -33369,6 +34845,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Scratch",
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Scratch",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity (lycanthrope)",
             speeds: (
                 climb: 30,
@@ -33615,6 +35106,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Scratch",
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Scratch",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity (lycanthrope)",
             senses: "Darkvision 60 ft.; Passive Perception 15",
             features: [
@@ -33879,6 +35385,21 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Scratch",
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Scratch",
+                    ],
+                ),
+            ],
             creature_type: "monstrosity (lycanthrope)",
             senses: "Darkvision 60 ft.; Passive Perception 14",
             features: [
@@ -33974,6 +35495,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             creature_type: "dragon (chromatic)",
             speeds: (
                 fly: 60,
@@ -34100,6 +35629,25 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Necrotic Sword",
+                        "Necrotic Bow",
+                    ],
+                    actions: [
+                        "Life Drain",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Necrotic Sword",
+                        "Necrotic Bow",
+                    ],
+                ),
+            ],
             creature_type: "undead",
             senses: "Darkvision 60 ft.; Passive Perception 13",
             features: [
@@ -34585,6 +36133,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Sting",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon",
             speeds: (
@@ -34674,6 +36236,20 @@
                 ),
             ],
             multiattack: 4,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+                (
+                    times: 3,
+                    attacks: [
+                        "Claw",
+                    ],
+                ),
+            ],
             creature_type: "elemental",
             speeds: (
                 burrow: 20,
@@ -34774,6 +36350,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -34878,6 +36462,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -34972,6 +36564,28 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    way: 1,
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Sleep Breath",
+                    ],
+                    way: 1,
+                ),
+            ],
             size: Large,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -35089,6 +36703,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Repulsion Breath",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -35204,6 +36835,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -35304,6 +36943,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -35421,6 +37068,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -35529,6 +37184,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -35627,6 +37290,23 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Paralyzing Breath",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (metallic)",
             speeds: (
@@ -35751,6 +37431,14 @@
                 ),
             ],
             multiattack: 3,
+            multiattack_of: [
+                (
+                    times: 3,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon (chromatic)",
             speeds: (
@@ -37675,6 +39363,14 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Restless Touch",
+                    ],
+                ),
+            ],
             creature_type: "fiend",
             speeds: (
                 fly: 60,
@@ -37781,6 +39477,23 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 1,
+                    attacks: [
+                        "Dagger",
+                    ],
+                    actions: [
+                        "Enthralling Panache",
+                    ],
+                ),
+                (
+                    times: 1,
+                    attacks: [
+                        "Dagger",
+                    ],
+                ),
+            ],
             creature_type: "humanoid",
             senses: "Passive Perception 11",
             features: [
@@ -39237,6 +40950,20 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Rend",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Breath Weapon",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "dragon",
             speeds: (
@@ -39580,6 +41307,15 @@
                 ),
             ],
             multiattack: 2,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Mace",
+                        "Radiant Flame",
+                    ],
+                ),
+            ],
             creature_type: "humanoid (cleric)",
             senses: "Passive Perception 15",
             features: [

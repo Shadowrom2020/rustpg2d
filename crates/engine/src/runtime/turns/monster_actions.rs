@@ -45,7 +45,15 @@ impl Game {
 
     /// The spell a save action is made as: its area or target, the save, the damage (the DC comes from `action_dc` while it
     /// resolves, the condition and what follows from `action`: `lay_effect`).
-    fn action_spell(a: &StatAction) -> SpellDef {
+    fn action_spell(&self, a: &StatAction) -> SpellDef {
+        // (One that casts a spell, a vampire's Charm: the spell itself, against the action's DC, as long as it says.)
+        if let Some(mut d) = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).map(|d| d.in_mode(0)) {
+            d.components = String::new();
+            if a.rounds > 0 {
+                (d.duration_rounds, d.duration) = (a.rounds, String::new());
+            }
+            return d;
+        }
         let mut d = SpellDef::fresh(&format!("action:{}", a.name));
         d.name = a.name.clone();
         d.level = 0;
@@ -61,7 +69,7 @@ impl Game {
         d.concentration = a.concentration;
         d.duration_rounds = if a.concentration && a.rounds == 0 { 600 } else { a.rounds };
         d.duration = String::new();
-        d.parts = vec![SpellPart::Save { ability: a.save, half: a.half }];
+        d.parts = vec![SpellPart::Save { ability: a.save, half: a.half, fought: false }];
         if !a.dice.is_empty() {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
         }
@@ -76,7 +84,8 @@ impl Game {
     /// without recharge once a fight: those who saved are safe from it).
     fn action_ready(&self, who: Who, a: &StatAction) -> bool {
         let Some(m) = self.mon(who) else { return false };
-        if m.spent.contains(&a.name) {
+        // (One that casts a spell the project hasn't got does nothing.)
+        if m.spent.contains(&a.name) || (!a.spell.is_empty() && self.project.db.spell(&a.spell).is_none()) {
             return false;
         }
         let used = m.used.get(&a.name).copied().unwrap_or(0);
@@ -92,7 +101,8 @@ impl Game {
     /// Whether save action `a` of `who` can be used on `target`: its size, and what the action asks of it (held in `who`'s
     /// grapple, charmed by it).
     fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
-        a.max_size.is_none_or(|z| self.who_size(target) <= z) && (a.only_on.is_empty() || a.only_on.iter().any(|s| self.is_in_state(who, *s, target)))
+        let spell = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty());
+        a.max_size.is_none_or(|z| self.who_size(target) <= z) && spell.is_none_or(|d| d.allows_type(&self.who_kind(target))) && (a.only_on.is_empty() || a.only_on.iter().any(|s| self.is_in_state(who, *s, target)))
     }
 
     /// Whether `target` is what an action of `who`'s asks for.
@@ -110,8 +120,8 @@ impl Game {
 
     /// Whether `who` has a ready save action for which it must hold its target first (a vampire's Bite): the AI grapples then.
     pub(super) fn ai_needs_hold(&self, who: Who) -> bool {
-        let holds = |a: &StatAction| a.only_on.iter().any(|s| matches!(s, TargetState::Grappled | TargetState::GrappledByIt));
-        self.who_block(who).is_some_and(|b| b.actions.iter().any(|a| holds(a) && !a.legendary_only && self.action_ready(who, a)))
+        let by = [TargetState::Grappled, TargetState::GrappledByIt];
+        self.who_block(who).is_some_and(|b| by.iter().any(|s| super::multi::asks_for(&b, *s).any(|a| self.action_open(a) && self.action_ready(who, a))))
     }
 
     /// Whom of `foes` a ready save action of `who`'s that asks something of its target can take now, wherever they stand, and how
@@ -119,24 +129,24 @@ impl Game {
     pub(super) fn ai_prey(&self, who: Who, foes: &[Who]) -> (Vec<Who>, i32) {
         let Some(b) = self.who_block(who) else { return (Vec::new(), 0) };
         let up = |w: Who| self.fight.as_ref().and_then(|c| c.fighter(w)).is_some_and(|f| !f.down && !f.out);
-        let ready = b.actions.iter().filter(|a| !a.only_on.is_empty() && a.area.is_none() && !a.legendary_only && self.action_ready(who, a));
+        let ready = b.actions.iter().filter(|a| !a.only_on.is_empty() && a.area.is_none() && !a.legendary_only && self.action_open(a) && self.action_ready(who, a));
         ready.map(|a| (foes.iter().copied().filter(|w| up(*w) && self.action_takes(who, a, *w)).collect::<Vec<_>>(), (a.range_ft / 5).max(1) as i32)).find(|x| !x.0.is_empty()).unwrap_or_default()
     }
 
     /// The point a save action aims at that catches the most foes and none of `who`'s side
     /// (`None` when it catches no foe).
-    fn action_aim(&self, who: Who, side: Side, a: &StatAction) -> Option<(CastAt, usize)> {
-        let d = Self::action_spell(a);
+    fn action_aim(&self, who: Who, side: Side, a: &StatAction) -> Option<(CastAt, Vec<Who>)> {
+        let d = self.action_spell(a);
         let c = self.fight.as_ref()?;
         let order: Vec<(Who, Side, bool)> = c.order.iter().filter(|f| !f.out).map(|f| (f.who, f.side, f.down)).collect();
         let points: Vec<CastAt> = if a.around { vec![CastAt::Tile(self.who_tile(who))] } else { order.iter().filter(|(w, s, down)| *s != side && !*down && self.can_see(who, *w)).map(|(w, _, _)| CastAt::On(*w)).collect() };
-        let mut best: Option<(CastAt, usize)> = None;
+        let mut best: Option<(CastAt, Vec<Who>)> = None;
         for at in points {
             let Ok((mut hit, _)) = self.spell_targets(who, &d, 0, at) else { continue };
             hit.retain(|w| self.action_takes(who, a, *w));
-            let foes = hit.iter().filter(|w| order.iter().any(|(o, s, down)| o == *w && *s != side && !*down)).count();
+            let foes: Vec<Who> = hit.iter().copied().filter(|w| order.iter().any(|(o, s, down)| o == w && *s != side && !*down)).collect();
             let allies = hit.iter().filter(|w| order.iter().any(|(o, s, _)| o == *w && *s == side)).count();
-            if foes > 0 && allies == 0 && best.as_ref().is_none_or(|b| foes > b.1) {
+            if !foes.is_empty() && allies == 0 && best.as_ref().is_none_or(|b| foes.len() > b.1.len()) {
                 best = Some((at, foes));
             }
         }
@@ -146,7 +156,7 @@ impl Game {
     /// Uses save action `a` of `who` at `at`: the targets save, the damage and condition land, the
     /// action is spent (recharge) or counted (uses).
     pub(super) fn use_action(&mut self, who: Who, a: &StatAction, at: CastAt) {
-        let d = Self::action_spell(a);
+        let d = self.action_spell(a);
         let Ok((mut targets, point)) = self.spell_targets(who, &d, 0, at) else { return };
         targets.retain(|w| self.action_takes(who, a, *w));
         let name = self.who_name(who);
@@ -181,24 +191,59 @@ impl Game {
     /// foe and no ally, the one catching the most foes first. True when it used one.
     pub(super) fn ai_action_step(&mut self, me: Who, side: Side) -> bool {
         let Some((action, bonus)) = self.fight.as_ref().map(|c| (c.turn.action, c.turn.bonus)) else { return false };
-        if action && bonus {
+        let Some(b) = self.who_block(me).filter(|b| !b.actions.is_empty()) else { return false };
+        if action && bonus && b.multiattack_of.is_empty() {
             return false;
         }
-        let Some(b) = self.who_block(me) else { return false };
+        let foes = self.ai_foes(me, side);
+        let mut hits = None;
         let mut best: Option<(StatAction, CastAt, usize)> = None;
-        for a in b.actions.iter().filter(|a| !a.legendary_only && !(if a.bonus { bonus } else { action }) && self.action_ready(me, a)) {
-            if let Some((at, n)) = self.action_aim(me, side, a) {
-                if best.as_ref().is_none_or(|x| n > x.2) {
-                    best = Some((a.clone(), at, n));
-                }
+        for a in b.actions.iter().filter(|a| !a.legendary_only && self.action_open(a) && self.action_ready(me, a)) {
+            // (A vampire's Charm: only for the Bite that follows on it, and not while it has somebody to bite.)
+            if self.charms_for_nothing(me, &b, a, &foes) {
+                continue;
+            }
+            let Some((at, caught)) = self.action_aim(me, side, a) else { continue };
+            let hits = *hits.get_or_insert_with(|| self.ai_can_hit(me, side));
+            if self.action_worth(me, a, &caught, hits) && best.as_ref().is_none_or(|x| caught.len() > x.2) {
+                best = Some((a.clone(), at, caught.len()));
             }
         }
         let Some((a, at, _)) = best else { return false };
         if let Some(c) = &mut self.fight {
-            *(if a.bonus { &mut c.turn.bonus } else { &mut c.turn.action }) = true;
+            if a.bonus {
+                c.turn.bonus = true;
+            } else {
+                c.turn.used(crate::srd::MultiUse::Action(&a.name));
+            }
         }
         self.use_action(me, &a, at);
         true
+    }
+
+    /// Whether action `a` of `me`'s casts a charm that serves nothing now: no action open this turn asks for one it has charmed,
+    /// somebody is there to take already, or all of `foes` in reach are charmed or can't be.
+    fn charms_for_nothing(&self, me: Who, b: &crate::srd::StatBlock, a: &StatAction, foes: &[Who]) -> bool {
+        let charm = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty()).is_some_and(|d| d.parts.iter().any(|p| matches!(p, SpellPart::Condition { condition: Condition::Charmed, .. })));
+        if !charm {
+            return false;
+        }
+        let serves = super::multi::asks_for(b, TargetState::CharmedByIt).any(|x| self.action_open(x) && self.action_ready(me, x));
+        !serves || !self.ai_prey(me, foes).0.is_empty()
+    }
+
+    /// Whether the AI's `me` can attack a foe this turn: from where it stands, or after the walk it still has.
+    pub(super) fn ai_can_hit(&self, me: Who, side: Side) -> bool {
+        let specs: Vec<super::AttackSpec> = self.attack_specs(me).into_iter().filter(|s| self.attack_fits(me, s)).collect();
+        let foes = self.ai_foes(me, side);
+        foes.iter().any(|f| specs.iter().any(|s| self.can_attack(me, *f, s).is_ok())) || self.melee_reachable(me, &specs, &foes, true)
+    }
+
+    /// How near a foe must be (tiles) for a ready save action of `who`'s this turn; 0: it has none.
+    pub(super) fn ai_action_range(&self, who: Who, foes: &[Who]) -> i32 {
+        let Some(b) = self.who_block(who) else { return 0 };
+        let ready = b.actions.iter().filter(|a| !a.legendary_only && self.action_open(a) && self.action_ready(who, a) && !self.charms_for_nothing(who, &b, a, foes));
+        ready.filter(|a| foes.iter().any(|f| self.action_takes(who, a, *f))).map(|a| (a.range_ft.max(a.area.map_or(0, |x| x.feet)) / 5).max(1) as i32).max().unwrap_or(0)
     }
 
     /// The start of a monster's turn: its legendary points back, spent actions recharging on a

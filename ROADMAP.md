@@ -464,6 +464,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   the fight log, which says the damage taken instead of the damage rolled.
   Mended (2026-12-25): whom a vampire's *Bite* and a succubus's *Draining Kiss* take and what the bite gives back (`TargetState`,
   `StatAction.drains`), *Uncanny Dodge* on the whole hit, no failed death save without damage.
+  Mended (2026-12-26): what belongs to a monster's *Multiattack* (`StatBlock.multiattack_of`, `turns/multi.rs`), the vampire's *Charm*,
+  charms and dominations that end or are saved against again when hurt, two damage types of a spell as one hit, *Superior Hunter's
+  Defense* as Resistance to a type.
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a

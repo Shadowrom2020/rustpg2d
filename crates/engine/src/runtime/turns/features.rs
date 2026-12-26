@@ -415,11 +415,11 @@ impl Game {
                 self.fight_log(format!("{name}: {act_name} +{healed}"));
             }
             ActEffect::ExtraAction => {
-                let multi = self.multiattack_of(me.who);
+                let (multi, parts) = (self.multiattack_of(me.who), self.multi_parts(me.who));
                 let c = self.fight.as_mut().ok_or("No fight")?;
                 c.once.push((me.who, "surge"));
                 c.turn.action = false;
-                c.turn.attacks_left = multi;
+                c.turn.attack_anew(multi, parts);
                 self.fight_log(format!("{name}: {act_name}"));
             }
             ActEffect::SteadyAim => {
@@ -1248,6 +1248,35 @@ impl Game {
         halve_whole(parts);
     }
 
+    /// Superior Hunter's Defense (SRD 5.2.1: "When you take damage, you can take a Reaction to give yourself Resistance to that
+    /// damage and any other damage of the same type until the end of the current turn"): against the type of `parts` it takes
+    /// the most of and has no resistance to yet.
+    pub(super) fn hunters_defense(&mut self, target: Who, parts: &[(i32, Option<DamageType>)]) {
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
+        if !free || self.who_rider(target, |e| (*e == FeatureEffect::ReactionResistDamage).then_some(())).is_none() {
+            return;
+        }
+        let defenses = self.fight_defenses(target);
+        // (Half of what it would take; resistance, immunity or nothing to halve: no reaction spent on it.)
+        let open = |n: i32, t: DamageType| n > 1 && defenses.apply_hit(100, Some(t), crate::srd::HitKind::Magical) >= 100 && self.rage_halves(target, 100, Some(t)) == 100;
+        let mut sums: Vec<(i32, DamageType)> = Vec::new();
+        for (n, t) in parts.iter().filter_map(|p| Some((p.0, p.1?))) {
+            match sums.iter_mut().find(|x| x.1 == t) {
+                Some(x) => x.0 += n,
+                None => sums.push((n, t)),
+            }
+        }
+        let Some((_, t)) = sums.into_iter().filter(|x| open(x.0, x.1)).rev().max_by_key(|x| x.0) else { return };
+        let Some(turn) = self.fight.as_ref().map(|c| c.current().who) else { return };
+        let (tag, whose) = (self.who_tag(target), self.who_tag(turn));
+        self.set_reacted(target);
+        if let Some(l) = self.who_conditions_mut(target) {
+            // (Less than a round, counted on the one whose turn it is: over when that turn is.)
+            conditions::apply_counted(l, &ConditionSpec::boon(conditions::Buff::Resistance { types: vec![t.id().to_string()] }, conditions::ROUND / 2.0), &format!("act:Superior Hunter's Defense@{tag}"), &whose);
+        }
+        self.fight_log(format!("{}: {}, {} {}", self.who_name(target), crate::lang::tr_ui("Superior Hunter's Defense"), crate::lang::tr_ui("Resistance"), crate::lang::tr_ui(t.name())));
+    }
+
     fn set_reacted(&mut self, who: Who) {
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
             f.reacted = true;
@@ -1314,6 +1343,7 @@ impl Game {
             let tname = self.who_name(target);
             let mut missed_by = 0;
             let mut more = super::Taken::new();
+            let joined = Self::rider_joins(r);
             let (saved, save_text) = match r.save {
                 Some(a) => {
                     self.forces_save(who, target);
@@ -1336,7 +1366,7 @@ impl Game {
                     self.fight_log(format!("{tname}: {save_text}"));
                 }
             }
-            if !r.dice.is_empty() {
+            if !r.dice.is_empty() && !joined {
                 let full = super::roll_damage(&r.dice, false);
                 let n = if !saved { full } else if r.half { full / 2 } else { 0 };
                 let line = format!("{tname}: {save_text}{}", if save_text.is_empty() { "" } else { ", " });
@@ -1372,6 +1402,12 @@ impl Game {
                 self.make_attack(who, target, &s);
             }
         }
+    }
+
+    /// Whether the damage of a hit's effect `r` is the hit's own ("Hit: 5 (1d6 + 2) Piercing damage plus 2 (1d4) Poison damage"): no
+    /// save stands before it, so it is one hit with the rest, doubled and halved with it.
+    pub(super) fn rider_joins(r: &crate::srd::HitRider) -> bool {
+        !r.dice.is_empty() && r.save.is_none() && !r.when_dropped && r.max_hp.is_none()
     }
 
     /// A saving throw as the fight's log says it: "WIS 9/15 failed".
@@ -1447,11 +1483,19 @@ impl Game {
     /// `who` took damage: what damage ends is over (Turn Undead, a sleeping breath), and the saves it makes when hurt are made.
     pub(in crate::runtime) fn hurt_ends(&mut self, who: Who) {
         let list = self.who_conditions(who);
-        if !list.iter().any(|a| a.hurt_ends || a.repeat.as_ref().is_some_and(|r| r.hurt)) {
+        // (Charm Person: only when its caster or that one's side does it; and not by a vampire's Bite.)
+        let by = self.resolving.killer;
+        let spares = self.resolving.action.as_ref().is_some_and(|a| a.spares_charm);
+        let ends = |a: &conditions::ActiveCondition| {
+            let giver = conditions::caster_tag(&a.source).and_then(|t| self.who_of_tag(t));
+            a.hurt_ends && !(spares && giver == by && a.condition == Some(Condition::Charmed)) && (!a.hurt_by_giver || giver.zip(by).is_some_and(|(g, b)| self.willing(g, b)))
+        };
+        let over_now: Vec<bool> = list.iter().map(ends).collect();
+        if !over_now.contains(&true) && !list.iter().any(|a| a.repeat.as_ref().is_some_and(|r| r.hurt)) {
             return;
         }
         // (A poison's sleep alone: it wakes, still poisoned.)
-        let mut over: Vec<String> = list.iter().filter(|a| a.hurt_ends && a.condition != Some(Condition::Unconscious)).map(|a| a.source.clone()).collect();
+        let mut over: Vec<String> = list.iter().zip(&over_now).filter(|(a, now)| **now && a.condition != Some(Condition::Unconscious)).map(|(a, _)| a.source.clone()).collect();
         over.sort();
         over.dedup();
         let wakes = list.iter().any(|a| a.hurt_ends && a.condition == Some(Condition::Unconscious));
@@ -1760,7 +1804,7 @@ pub(super) fn roll_or_zero(dice: &str) -> i32 {
 
 /// Half of `parts` together, rounded down once (not each part by itself: 7 and 7 leave 7, the odd ones first in the list
 /// keep the point).
-fn halve_whole(parts: &mut [(i32, Option<DamageType>)]) {
+pub(super) fn halve_whole(parts: &mut [(i32, Option<DamageType>)]) {
     let mut left = parts.iter().map(|p| p.0.max(0)).sum::<i32>() / 2 - parts.iter().map(|p| p.0.max(0) / 2).sum::<i32>();
     for p in parts.iter_mut() {
         let odd = p.0.max(0) % 2;

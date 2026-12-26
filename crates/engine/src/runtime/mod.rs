@@ -43,6 +43,7 @@ mod mastery;
 
 mod creator;
 mod patrol;
+mod attackask;
 mod portraits;
 mod schedule;
 mod scroll_text;
@@ -78,6 +79,7 @@ mod corpses;
 mod dead_members;
 mod parchment;
 mod photo;
+mod nerve;
 mod pickpocket;
 mod writer;
 mod mapread;
@@ -315,6 +317,8 @@ pub struct Game {
     gathering: gather::Gathering,
     locks: locks::Locks,
     pockets: pickpocket::Pockets,
+    /// Who turned hostile, runs, and the question before a friend is attacked (`nerve.rs`, `attackask.rs`).
+    nerves: nerve::Nerves,
     /// Seconds to the next passive look for traps (`traps.rs`).
     trap_look: f32,
     /// Doors characters opened on their way (closed again behind them).
@@ -520,6 +524,7 @@ impl Game {
             plugins: plugin_keys::Plugins { ids: plugins.ids.clone(), hud: plugins.hud.clone(), ..Default::default() },
             locks: Default::default(),
             pockets: Default::default(),
+            nerves: Default::default(),
             races: Default::default(),
             seen: Default::default(),
             saving: Default::default(),
@@ -740,7 +745,7 @@ impl Game {
         // The windows' scrolling texts drawn last frame: the wheel over them, their bars, Page Up / Page Down.
         self.windows.scrolls.input();
         // (Until the world takes the clicks below: `handle_mouse`.)
-        self.mouse.world = false;
+        self.mouse.had_world = std::mem::take(&mut self.mouse.world);
         // What the writer finished: a failed save is said, a photo says where it went.
         self.writer_news();
         // Summoned creatures that vanished last frame leave the list here, where nothing holds
@@ -937,6 +942,8 @@ impl Game {
         let walk_key = walk_key || self.update_formation_key(walk_allowed && !walk_key);
         // G: the formation window (`formwin.rs`).
         let walk_key = walk_key || self.update_formation_window_key(walk_allowed && !walk_key);
+        // T: attack someone friendly, which asks first (`attackask.rs`).
+        let walk_key = walk_key || self.update_attack_friend_key(walk_allowed && !walk_key);
         // A click on a party row: left walks that one alone (or the whole party again), right opens its window.
         let row_click = !shop_mouse && allow_windows && !self.modal() && !self.aiming() && self.click_companion_row();
         let (shop_key, shop_mouse) = (shop_key, shop_mouse || row_click);
@@ -1022,6 +1029,9 @@ impl Game {
         let t = crate::perf::span("entities");
         self.update_entities(dt, wdt, frozen);
         self.knocked_out_wake();
+        if !frozen {
+            self.update_nerves(wdt);
+        }
         drop(t);
         if !frozen {
             let _t = crate::perf::span("npc_doors");

@@ -803,12 +803,14 @@ const LABELS: &[(&str, &str)] = &[
     ("LightSpec.offset", "Its place (east, south)"),
     ("PropState.hours", "By the clock (from, to)"),
     ("CharacterDef.combatant", "Takes part in fights"),
+    ("CharacterDef.nerve", "When it turns hostile"),
     ("CharacterDef.speed", "Walking speed outside fights"),
     ("CharacterDef.stats", "Stat block"),
     ("CharacterDef.gear_locked", "Gear can't be changed"),
     ("CharacterDef.weight", "Body weight"),
     // (A quest in the words of the manual's quest chapter, 05-database.md.)
     ("QuestDef.giver_name", "Shown as"),
+    ("QuestDef.goes_on_without_giver", "Goes on when its giver dies"),
     ("QuestDef.requires", "Offered when"),
     ("QuestDef.offer", "Offering it"),
     ("QuestDef.stages", "Journal lines"),
@@ -1052,7 +1054,7 @@ const SECTIONS: &[(&str, Sections)] = &[
     (
         "CharacterDef",
         &[
-            ("Basics", "id name description race sex faction behavior combatant hostile speed"),
+            ("Basics", "id name description race sex faction behavior combatant hostile nerve speed"),
             ("Look", "appearance portrait moods light hitbox"),
             ("Rules", "stats class level weight"),
             ("Gear", "equipment inventory gear_locked loot shop"),
@@ -1064,7 +1066,7 @@ const SECTIONS: &[(&str, Sections)] = &[
         "QuestDef",
         &[
             ("Basics", "id title description xp"),
-            ("Giver", "giver giver_name requires offer"),
+            ("Giver", "giver giver_name requires offer goes_on_without_giver"),
             ("Steps", "stages steps objects ~targets"),
             ("Rewards", "rewards"),
         ],

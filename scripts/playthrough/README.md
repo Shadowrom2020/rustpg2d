@@ -62,3 +62,4 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 50 to 52 | 38 | stealth, traps, locks; a contagion of the hero's and a member's, healed by Brother Ansel; the ravine and the rope |
 | 53-saves, 54-controls, 55-option-choices | 38 | save slots, delete, quit questions; rebinding and resets; every choice of the options |
 | 56-member-alone, 57-own-member | 38, new | a member walked alone; a self-made member |
+| 58-friends | 09 | Ida attacked on purpose: the question left alone, then answered; her death cancels her quest |

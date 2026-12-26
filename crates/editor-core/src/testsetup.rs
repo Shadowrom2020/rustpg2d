@@ -138,7 +138,7 @@ pub fn crafted_save(project: &Project, setup: &TestSetup, map: &str, tile: (i32,
             problems.push(format!("no quest '{q}'"));
             continue;
         }
-        w.story.quests.insert(q.clone(), QuestProgress { stage: *stage, status: if *done { QuestStatus::Completed } else { QuestStatus::Active }, order: k as u64 + 1 });
+        w.story.quests.insert(q.clone(), QuestProgress { stage: *stage, status: if *done { QuestStatus::Completed } else { QuestStatus::Active }, order: k as u64 + 1, died: String::new() });
     }
     // The party: placed characters by name.
     if !setup.party.is_empty() {

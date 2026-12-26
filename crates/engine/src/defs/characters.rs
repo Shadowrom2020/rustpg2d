@@ -44,6 +44,21 @@ impl Behavior {
     }
 }
 
+/// What a character does when it is hostile to the party (its faction's standing fallen, attacked, an event): 0.46.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Nerve {
+    /// It fights with what its stat block gives it, and joins the fights of its faction (guards, monsters).
+    #[default]
+    Fights,
+    /// It runs for the nearest way off the map and is back some hours later. While it isn't hostile it keeps out of others'
+    /// fights, and nothing in them harms it (villagers).
+    Flees,
+    /// It fights until it has lost half its hit points, then it runs. While it isn't hostile it keeps out of others' fights,
+    /// and nothing in them harms it.
+    FleesWhenHurt,
+}
+
 /// A character: a figure (`appearance`), what it carries (`equipment`, counted in play; held items
 /// show in figures with hand marks, `hands.rs`),
 /// behavior, and its SRD stat block for fights.
@@ -72,10 +87,14 @@ pub struct CharacterDef {
     #[serde(default = "default_behavior")]
     pub behavior: Behavior,
     /// It takes part in fights: it has hit points (its stat block's), can be hurt and attacks.
-    /// Off: a bystander nothing harms (villagers, animals). The player's character: off = the
+    /// Off: a bystander nothing harms (animals, children). The player's character: off = the
     /// game has no fights (no hit points, no attacks).
     #[serde(default)]
     pub combatant: bool,
+    /// What it does when it turns hostile to the party: it fights, it runs off the map, or it fights until it is hurt and
+    /// then runs. (It needs hit points for that: *Takes part in fights*.)
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub nerve: Nerve,
     /// Hostile to the player (with factions: also by its faction's attitude): it attacks the hero
     /// on sight.
     #[serde(default)]
@@ -162,6 +181,7 @@ impl Default for CharacterDef {
             hitbox: default_box(),
             behavior: default_behavior(),
             combatant: false,
+            nerve: Nerve::Fights,
             hostile: false,
             description: String::new(),
             triggers: vec![],
@@ -184,9 +204,9 @@ impl Default for CharacterDef {
 
 impl CharacterDef {
     /// A new character as the editor creates it (before the builder picks its look): with the
-    /// SRD's commoner as its stat block, to change.
+    /// SRD's commoner as its stat block, to change: somebody who can be hurt, and runs.
     pub fn fresh(id: &str) -> Self {
-        CharacterDef { id: id.into(), name: "New character".into(), stats: Some(crate::srd::commoner()), ..Default::default() }
+        CharacterDef { id: id.into(), name: "New character".into(), combatant: true, nerve: Nerve::Flees, stats: Some(crate::srd::commoner()), ..Default::default() }
     }
 }
 

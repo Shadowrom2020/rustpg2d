@@ -31,6 +31,10 @@ pub(super) struct Person {
     pub(super) faction_placed: String,
     /// The faction a *Set faction* action gave it (saved; None = its own).
     pub(super) faction_set: Option<String>,
+    /// Until when it stays hostile (the world's hours; 0 = it didn't turn) and, when it fled its map, when it is back
+    /// (`nerve.rs`; saved in `MapsState::turned`).
+    pub(super) turned: f64,
+    pub(super) back: f64,
     /// Running status effects (not saved, like the HP) of who is not in the party: the hero's and a member's stand in
     /// their record (`CharacterState::effects`). Ask `Game::effects_of` or `who_conditions`.
     pub(super) own_effects: Vec<crate::srd::ActiveCondition>,

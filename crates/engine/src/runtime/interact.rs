@@ -497,10 +497,15 @@ impl Game {
         }
     }
 
-    /// The nearest one with something to say ([`Self::talker`]) on a tile next to the hero's
+    /// The nearest one with something to say ([`Self::talker`]): [`Self::near_by`].
+    fn talker_near(&self) -> Option<(usize, bool)> {
+        self.near_by(|i| self.talker(i))
+    }
+
+    /// The nearest entity `wanted` on a tile next to the hero's
     /// (diagonals too) with nothing between them that stops a look (a wall, a corner of two):
     /// those in front first, then those beside; never behind the hero. True = in front.
-    fn talker_near(&self) -> Option<(usize, bool)> {
+    pub(super) fn near_by(&self, wanted: impl Fn(usize) -> bool) -> Option<(usize, bool)> {
         let ts = self.ts();
         let at = self.walked_tile();
         let (fx, fy) = self.walked_body().facing.dir();
@@ -517,7 +522,7 @@ impl Game {
             })
         };
         (0..self.loaded.entities.len())
-            .filter(|&i| self.talker(i))
+            .filter(|&i| wanted(i))
             .filter_map(|i| {
                 // Its tile nearest to the hero's (a notice board is wide).
                 let t = self.entity_tiles(i).into_iter().min_by_key(|t| (t.0 - at.0).abs().max((t.1 - at.1).abs()) * 4 + (t.0 - at.0).abs() + (t.1 - at.1).abs())?;

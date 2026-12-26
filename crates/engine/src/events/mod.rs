@@ -61,6 +61,8 @@ pub enum GameEvent {
     /// Someone of the party picked a character's pocket unnoticed / was caught trying (its triggers).
     PocketPicked,
     PocketNoticed,
+    /// A character turned hostile to the party: attacked, its faction's standing fallen, or by an event (its triggers).
+    TurnsHostile,
 }
 
 /// Which events a trigger reacts to.
@@ -124,6 +126,8 @@ pub enum TriggerOn {
     /// The owning character caught a hand in its pocket: what it says, whom it calls, what its faction thinks of the hero
     /// now. By itself it only stays on guard against a second try. Since 0.45.
     PocketNoticed,
+    /// It turns hostile to the party: attacked, its faction's standing with them fallen too low, or by an event (*Turn hostile*). Since 0.46.
+    TurnsHostile,
 }
 
 /// Where a trigger lives. The game only sends some events to each kind of owner (see
@@ -153,7 +157,7 @@ impl TriggerOwner {
             (O::Map | O::Zone | O::Character | O::Prop | O::Pickup, T::Custom { .. }) => true,
             (O::Map, T::MapEnter | T::Sleep | T::Hour { .. } | T::CombatStart | T::CombatEnd | T::Fell) => true,
             (O::Zone, T::Enter | T::Leave | T::Interact | T::Search | T::TrapSprung | T::TrapDisarmed) => true,
-            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell | T::PocketPicked | T::PocketNoticed) => true,
+            (O::Character, T::Interact | T::UseItem { .. } | T::Defeat | T::HpBelow { .. } | T::CombatStart | T::CombatEnd | T::Search | T::MapEnter | T::Hour { .. } | T::Looted | T::JoinedParty | T::LeftParty | T::Fell | T::PocketPicked | T::PocketNoticed | T::TurnsHostile) => true,
             (O::Prop, T::Interact | T::UseItem { .. } | T::Unlock | T::Lock | T::Sleep | T::Search | T::Defeat | T::TrapSprung | T::TrapDisarmed) => true,
             (O::Pickup, T::Interact | T::UseItem { .. }) => true,
             (O::ItemUse, T::UseItem { .. }) => true,
@@ -220,7 +224,8 @@ impl TriggerOn {
             | (TriggerOn::LeftParty, GameEvent::LeftParty)
             | (TriggerOn::Fell, GameEvent::Fell)
             | (TriggerOn::PocketPicked, GameEvent::PocketPicked)
-            | (TriggerOn::PocketNoticed, GameEvent::PocketNoticed) => true,
+            | (TriggerOn::PocketNoticed, GameEvent::PocketNoticed)
+            | (TriggerOn::TurnsHostile, GameEvent::TurnsHostile) => true,
             (TriggerOn::UseItem { item: want }, GameEvent::UseItem { item }) => {
                 want.is_empty() || want == item
             }
@@ -268,6 +273,7 @@ impl TriggerOn {
             TriggerOn::Fell => "Fell into a chasm",
             TriggerOn::PocketPicked => "Pocket picked",
             TriggerOn::PocketNoticed => "Pocket: caught",
+            TriggerOn::TurnsHostile => "Turns hostile",
         }
     }
 
@@ -296,6 +302,7 @@ impl TriggerOn {
             TriggerOn::Fell,
             TriggerOn::PocketPicked,
             TriggerOn::PocketNoticed,
+            TriggerOn::TurnsHostile,
         ]
     }
 }
@@ -1267,6 +1274,13 @@ pub enum Action {
     /// coins it carries, else one of the first thing (never what it wears or holds). Then the character's *Pocket picked* or
     /// *Pocket: caught* triggers run. Only characters outside the party (a beast only when it carries something); one who caught a hand is on guard until the map is left.
     PickPocket { target: TargetName },
+    /// Character `target` turns hostile to the party for a day (0.46): it fights or runs, as its definition says, and its
+    /// *Turns hostile* triggers run. With `hostile` off it calms down: its faction's standing decides again.
+    TurnHostile {
+        target: TargetName,
+        #[serde(default = "yes")]
+        hostile: bool,
+    },
 }
 
 fn player_target() -> TargetName {
@@ -1541,6 +1555,7 @@ impl Action {
             Action::ClimbOut { .. } => "Climb out",
             Action::PassTime { .. } => "Let time pass",
             Action::PickPocket { .. } => "Pick a pocket (DEX check)",
+            Action::TurnHostile { .. } => "Turn hostile / calm down",
         }
     }
 
@@ -1554,7 +1569,7 @@ impl Action {
             | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::ShortRest
             | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
             | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
-            | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
+            | Action::TurnHostile { .. } | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
             Action::Dialog { .. } | Action::Choice { .. } | Action::GiveItem { .. } | Action::TakeItem { .. } | Action::SetFlag { .. }
             | Action::SetVar { .. } | Action::SetActive { .. } | Action::Face { .. } | Action::Wait { .. } | Action::Emit { .. }
             | Action::RunScript { .. } | Action::If { .. } | Action::PlaySound { .. } | Action::PlayMusic { .. } | Action::Heal { .. }
@@ -1715,6 +1730,7 @@ impl Action {
             Action::ClimbOut { target: "player".into() },
             Action::PassTime { hours: 1.0 },
             Action::PickPocket { target: String::new() },
+            Action::TurnHostile { target: String::new(), hostile: true },
         ]
     }
 }

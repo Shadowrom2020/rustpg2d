@@ -165,6 +165,30 @@ fn writing_a_linked_file_leaves_the_librarys_alone() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// Every character of the starter library and the example has a stat block with hit points (the hero's come from its class
+/// and the creator), and every person can fight or flee: only the children and the beasts of the yard keep out of fights.
+#[test]
+fn everyone_has_a_stat_block_and_can_fight_or_flee() {
+    const OUT_OF_FIGHTS: [&str; 8] = ["child_boy", "child_girl", "chicken", "dog", "cat", "cat_ginger", "sheep", "cow"];
+    let example = Project::load(&repo().join(rustpg_editor_core::repo_mode::EXAMPLE)).unwrap().db;
+    let mut wrong = Vec::new();
+    for (whose, db) in [("the starter library", starter().db), ("the example", example)] {
+        for c in db.characters.iter().filter(|c| c.id != "hero") {
+            if c.stats.as_ref().is_none_or(|s| s.hp <= 0) {
+                wrong.push(format!("{} of {whose} has no stat block or no hit points", c.id));
+            }
+            if c.combatant == OUT_OF_FIGHTS.contains(&c.id.as_str()) {
+                wrong.push(format!("{} of {whose}: takes part in fights: {}", c.id, c.combatant));
+            }
+        }
+        // A commoner runs, a guard stands.
+        let nerve = |id: &str| db.characters.iter().find(|c| c.id == id).unwrap_or_else(|| panic!("{id} of {whose}")).nerve;
+        use rustpg_engine::defs::Nerve;
+        assert_eq!((nerve("villager"), nerve("blacksmith"), nerve("guard")), (Nerve::Flees, Nerve::FleesWhenHurt, Nerve::Fights), "{whose}");
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 /// Buildings light their windows by themselves at night (`BuildingShape::lit_windows`): no map
 /// of the example and no structure of the example or the starter library has the hand-placed
 /// glow `window_glow` any more (it would glow twice, beside the window). The prop itself stays in
@@ -2000,7 +2024,7 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
             let ran: Vec<_> = a.extra.iter().filter(|x| x.moved_ft > 0).collect();
             charges += (run(&t) > 0) as usize;
             assert!(ran.iter().all(|x| x.moved_ft == run(&t) && x.max_size.map(|m| format!("{m:?}")) == size(&t)), "{} {}: {t}", c.id, a.name);
-            assert_eq!(!ran.is_empty(), run(&t) > 0 && (t.contains("takes an extra") || c.id == "goat"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(!ran.is_empty(), run(&t) > 0 && (t.contains("takes an extra") || ["goat", "sheep"].contains(&c.id.as_str())), "{} {}: {t}", c.id, a.name);
             assert_eq!(a.on_hit.iter().any(|r| r.moved_ft > 0), run(&t) > 0 && t.contains("Prone"), "{} {}: {t}", c.id, a.name);
         }
         for a in &s.actions {
@@ -2012,7 +2036,8 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
         }
     }
     let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
-    assert_eq!((charges, of("allosaurus Claws").then_attack.as_str()), (17, "Bite"));
+    // (The starter's sheep rams as the goat whose block it has.)
+    assert_eq!((charges, of("allosaurus Claws").then_attack.as_str()), (18, "Bite"));
     assert!(of("cloaker Attach").after.shares_damage && of("otyugh Bite").after.rest_max_hp == "1d10" && of("death-dog Bite").after.rest_max_hp == "1d10");
     assert_eq!((of("cloaker Attach").escape_dc, of("darkmantle Crush").escape_dc, of("otyugh Bite").after.rest_dc, of("death-dog Bite").after.rest_dc), (14, 13, 15, 12));
     assert!(of("darkmantle Crush").with_advantage && of("cloaker Attach").after.shaken);
@@ -2291,7 +2316,8 @@ fn spellcasting_texts_and_levels_agree() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
-    assert_eq!(found, 38, "spells with a level of their own");
+    // (The two wizards of the starter have the mage's block, one spell each at a level of its own.)
+    assert_eq!(found, 40, "spells with a level of their own");
 }
 
 /// "The dragon can't take this action again until the start of its next turn" is a legendary action's *once*; "from one of two

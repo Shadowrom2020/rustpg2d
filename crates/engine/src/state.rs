@@ -169,6 +169,13 @@ pub struct EntityState {
     pub in_chasm: Option<(i32, i32)>,
 }
 
+impl EntityState {
+    /// Something standing at (`x`, `y`), nothing else changed about it.
+    pub fn at(x: f32, y: f32) -> Self {
+        EntityState { active: true, x, y, facing: Facing::Down, count: None, unlocked: false, state: None, patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None }
+    }
+}
+
 /// A seed planted on a farm plot (`EntityState::planted`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

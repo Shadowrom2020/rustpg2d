@@ -201,7 +201,10 @@ impl Game {
                                 done(self.act_on(&Aim::Attack, t))
                             }
                             _ => {
-                                c.aim = Aim::Move;
+                                // (Somebody friendly: Attack chosen for it.)
+                                let friend = self.is_friend(t);
+                                let Some(c) = self.fight.as_mut() else { return "no fight".into() };
+                                c.aim = if friend { Aim::Attack } else { Aim::Move };
                                 // (Nothing left to attack with: said, not walked up for nothing.)
                                 if let Err(why) = self.act_ready(TurnAct::Attack) {
                                     return why.into();
@@ -429,7 +432,12 @@ impl Game {
 
     /// A combatant by the name `status` gives it ("player", a name, a definition id; `nearest`:
     /// the nearest foe of whose turn it is still standing).
+    /// (Nobody of that name in the fight: a friendly being outside it.)
     pub(in crate::runtime) fn who_by_key(&self, key: &str) -> Option<Who> {
+        self.fighter_by_key(key).or_else(|| self.loaded.entities.iter().filter(|e| e.name == key || e.def == key).map(|e| e.who()).find(|w| self.is_friend(*w)))
+    }
+
+    fn fighter_by_key(&self, key: &str) -> Option<Who> {
         let c = self.fight.as_ref()?;
         // (Several of that name: the one nearest to whose turn it is.)
         let here = self.who_tile(c.current().who);

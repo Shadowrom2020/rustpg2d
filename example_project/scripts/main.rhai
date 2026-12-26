@@ -510,6 +510,14 @@ fn pocket_caught() {
     // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
     let left = get_var("friend_" + name) - 15;
     set_var("friend_" + name, if left < 0 { 0 } else { left });
+    // (The third time is once too often: hostile for a day, they run or fight as their definition says.)
+    let times = get_var("caught_" + name) + 1;
+    set_var("caught_" + name, if times < 3 { times } else { 0 });
+    if times >= 3 {
+        say(friend_speaker(), "Again! That is enough. Thief! Help, a thief!");
+        turn_hostile("self");
+        return;
+    }
     say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");
 }
 

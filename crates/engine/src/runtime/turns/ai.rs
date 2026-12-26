@@ -39,6 +39,61 @@ impl Game {
         e.companion.is_none() && e.max_hp > 0 && flee_below > 0.0 && (self.hp_of(e) as f32) < flee_below * e.max_hp as f32
     }
 
+    /// One who runs (`nerve.rs`): Disengage with a foe beside it, else Dash; to the nearest way out, and there it is gone. False:
+    /// no way out, or cornered with nowhere nearer to it (it fights then).
+    fn ai_runs_off(&mut self, who: Who, side: Side) -> bool {
+        if !conditions::can_act(self.who_conditions(who)) {
+            return false;
+        }
+        let gone = |g: &mut Self| {
+            g.leaves_fight(who);
+            if let Some(i) = g.who_index(who) {
+                g.leaves_map(i);
+            }
+            g.check_over();
+            g.next_turn();
+        };
+        let reach = self.reachable(who);
+        let Some((goal, there)) = self.escape_way(who, &reach) else {
+            // (Its walk done, nothing more to do; before it, cornered.)
+            let walked = self.fight.as_ref().is_some_and(|c| c.turn.ai_walked);
+            if walked {
+                self.next_turn();
+            }
+            return walked;
+        };
+        if there {
+            gone(self);
+            return true;
+        }
+        let Some(turn) = self.fight.as_ref().map(|c| c.turn.clone()) else { return true };
+        if turn.ai_walked {
+            self.next_turn();
+            return true;
+        }
+        if !turn.action {
+            let pressed = self.ai_foes(who, side).iter().any(|f| self.who_dist(who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
+            let speed = self.who_speed_now(who);
+            let Some(c) = self.fight.as_mut() else { return true };
+            c.turn.action = true;
+            if pressed {
+                c.turn.disengaged = true;
+            } else {
+                c.turn.dash(speed);
+            }
+            let name = self.who_name(who);
+            self.fight_log(format!("{name}: {}", crate::lang::tr_ui(if pressed { "disengages" } else { "flees" })));
+            return true;
+        }
+        if let Some(c) = &mut self.fight {
+            c.turn.ai_walked = true;
+        }
+        let here = self.who_tile(who);
+        let path = Self::path_to(&reach, here, goal);
+        self.walk(path);
+        true
+    }
+
     /// One step of an AI turn: attack, walk, act, or end the turn.
     pub(super) fn ai_step(&mut self) {
         let Some(c) = &self.fight else { return };
@@ -50,6 +105,10 @@ impl Game {
             let name = self.who_name(me.who);
             self.fight_log(format!("{name}: {}", crate::lang::tr_ui("indifferent, does nothing")));
             self.next_turn();
+            return;
+        }
+        // Someone who would rather run (`CharacterDef::nerve`): for the nearest way off the map.
+        if self.who_index(me.who).is_some_and(|i| self.runs(i)) && self.ai_runs_off(me.who, me.side) {
             return;
         }
         // Running away: Dash once, as far from the foes as it gets.

@@ -17,6 +17,14 @@ first_frame::first_frames_find_their_pipelines_ground_and_models_made
 save_round_trip::a_save_loaded_and_saved_again_is_the_same
 # What is under the pointer on the drawn scene.
 doors::a_door_drawn_under_the_pointer_is_the_door
+# Attacking a friend by choice, who flees and who fights, a giver's death (0.46): small rooms, its own rules everywhere.
+friends::a_click_never_attacks_a_friend_and_the_key_asks_first
+friends::a_villager_turned_hostile_runs_off_the_map_and_comes_back
+friends::a_villager_attacked_flees_from_the_fight_and_a_fighter_strikes_back
+friends::one_who_flees_when_hurt_fights_until_then
+friends::an_area_over_a_friend_asks_and_no_spares_them
+friends::a_fallen_standing_has_them_begin_the_fight_themselves
+friends::a_givers_death_cancels_its_quests
 # A journey with an encounter: a fight fled, then won.
 roadside::an_encounter_on_the_road_is_fled_then_won_and_the_journey_goes_on
 # A map change with its black and the HUD.

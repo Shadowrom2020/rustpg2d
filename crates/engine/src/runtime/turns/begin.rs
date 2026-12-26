@@ -45,6 +45,10 @@ impl Game {
                 if aware && !self.takes_part(i, surprise) {
                     continue;
                 }
+                // (One who runs from the party is out of it, unless it is the one attacked: `nerve.rs`.)
+                if self.runs_from_fight(i) && self.turns.opening.as_ref().is_none_or(|o| o.1 != Some(e.uid)) {
+                    continue;
+                }
                 // (Noticed across a chasm it can't cross and with nothing to shoot: no fight.)
                 if aware && !surprise && !self.can_get_at_party(e.who()) {
                     continue;
@@ -64,7 +68,7 @@ impl Game {
         // Characters of factions hostile to the enemies fight beside the party (the guards).
         for i in 0..self.loaded.entities.len() {
             let e = &self.loaded.entities[i];
-            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || self.hp_of(e) <= 0 || e.hostile || e.companion.is_some() || !near(e.body.pos) {
+            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || self.hp_of(e) <= 0 || e.hostile || e.companion.is_some() || !near(e.body.pos) || self.keeps_out(i) {
                 continue;
             }
             if e.faction.is_some() && enemies.iter().any(|f| self.factions.hostile(e.faction, *f)) {
@@ -246,7 +250,7 @@ impl Game {
         let new: Vec<usize> = (0..self.loaded.entities.len())
             .filter(|&i| {
                 let e = &self.loaded.entities[i];
-                e.active && e.kind == EntityKind::Character && e.hostile && e.companion.is_none() && e.max_hp > 0 && self.hp_of(e) > 0 && e.body.pos.distance(here) <= JOIN_TILES * ts && !self.fighting(e.uid) && (!aware || self.takes_part(i, false))
+                e.active && e.kind == EntityKind::Character && e.hostile && e.companion.is_none() && e.max_hp > 0 && self.hp_of(e) > 0 && e.body.pos.distance(here) <= JOIN_TILES * ts && !self.fighting(e.uid) && (!aware || self.takes_part(i, false)) && !self.runs_from_fight(i)
             })
             .collect();
         if new.is_empty() {

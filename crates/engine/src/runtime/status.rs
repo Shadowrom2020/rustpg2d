@@ -54,6 +54,7 @@ impl Game {
         out.put("said", self.said_status());
         out.put("weather", self.weather_status());
         out.put("wind", self.wind_status());
+        out.put("cloth", self.cloth_status());
         out.put("menu", self.menu_status());
         out.put("autosave", self.autosave_status());
         out.put("cutscene", self.cutscene_status());

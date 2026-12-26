@@ -6,6 +6,14 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Cloth that moves well:** robes, dresses and cloaks are simulated as whole sheets of cloth instead of a few loose chains.
+  Legs stay inside a skirt, the cloth trails behind a walker, swings on after a stop, comes round late in a turn, flies in a wide blow, lies
+  over a sitter's lap and on the ground, and stirs in the wind outdoors. Every long garment of the starter library has it, on every build; no model file changed.
+  - **Figures move smoothly:** every figure is drawn between its 12 poses a second, and turns and changes of movement flow
+    into each other instead of jumping.
+  - For creators: a piece of their own takes part by bones named `Sway…` or by the new field **Hangs from** (the bone its cloth hangs
+    from, for a file without such bones); **Moves as** chooses between a sheet and chains; a sheet without colliders uses the
+    legs, arms and trunk. The model check says what it found. `status` prints `cloth=`.
 - **Unknown fields are said:** a field the game doesn't know in `project.ron`, a definitions file or a map (a mistyped
   name, mostly) is a warning in the project check, with the name that may be meant: *items.ron, potion: unknown field
   `max_stak` (did you mean `max_stack`?)*. The agent server's tools name such fields in their reply. The game goes on

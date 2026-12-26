@@ -177,7 +177,7 @@ fn a_squashed_figure_faces_up() {
             drawn.iter().sum::<f32>() / drawn.len() as f32
         };
         let upright = up(&live.parts);
-        let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart { mesh: p.mesh.clone(), texture: p.texture.clone(), bones: p.bones.iter().map(|b| m * *b).collect(), sway: None }).collect();
+        let squashed: Vec<model::LivePart> = live.parts.iter().map(|p| model::LivePart::new(p.mesh.clone(), p.texture.clone(), p.bones.iter().map(|b| m * *b).collect())).collect();
         let flat = up(&squashed);
         assert!(flat > 0.5 && flat > upright + 0.2, "the squashed figure's normals: {flat:.2} up on average (standing: {upright:.2})");
     });

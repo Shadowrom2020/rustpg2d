@@ -232,7 +232,7 @@ pub fn finish(assets: &super::Assets, sky: Sky) -> Option<Stats> {
         }
         // Live figures: their meshes skinned by their bones, one draw per mesh and look with its
         // copies (see-through ones and hit flashes apart).
-        let Figures { bones, flashes, boxes, outlines: figure_outlines } = figures(st, assets, &cap, v, (right, cam_up), k, &mut instances, &mut groups, &mut faded, &mut stats);
+        let Figures { bones, flashes, boxes, outlines: figure_outlines } = figures(st, assets, &cap, v, (right, cam_up), k, if indoors { crate::map::Wind::CALM } else { sky.wind }, &mut instances, &mut groups, &mut faded, &mut stats);
         outlines.extend(figure_outlines);
         seen.extend(boxes.iter().map(|(c, seq)| Seen { figure: true, ..seen_of(c, *seq) }));
         // The ground: its chunks with their materials and what lies on them (the flats' layer), a
@@ -806,11 +806,37 @@ fn channel(k: usize) -> [f32; 4] {
 /// flash).
 type FigureList = (Rc<SceneMesh>, Option<Texture2D>, u8, Vec<Instance>);
 
+/// How finely the cloth of each of `cap`'s figures is moved ([`moving::care_for`]), by where it is on the screen.
+fn cares(cap: &Capture, v: iso::View) -> Vec<cloth::Care> {
+    let middle = v.screen / 2.0;
+    let mut owners = Vec::new();
+    let seen: Vec<(bool, f32, f32, bool)> = cap
+        .figures
+        .iter()
+        .map(|f| {
+            // (Only who wears a sheet counts, once: the hit flash is the same figure again.)
+            let worn = f.owner.is_some() && f.live.parts.iter().any(|p| p.cloth.is_some()) && !f.flash;
+            let h = f.live.stand * f.live.scale * f.size * v.upright_scale();
+            let room = Rect::new(-h, -h * 0.5, v.screen.x + 2.0 * h, v.screen.y + 2.0 * h);
+            let first = worn && !owners.contains(&f.owner);
+            owners.push(f.owner);
+            (room.contains(f.feet), if first { h } else { 0.0 }, f.feet.distance(middle), f.owner == Some(u64::MAX))
+        })
+        .collect();
+    let mut out = moving::care_for(&seen);
+    for i in 1..out.len() {
+        if let Some(first) = owners[..i].iter().position(|o| o.is_some() && *o == owners[i]) {
+            out[i] = out[first];
+        }
+    }
+    out
+}
+
 /// The figures of `cap` into the frame: a group per mesh, look and how it is drawn (solid ones
 /// into `groups`, see-through ones into `faded`, with their instances), and what else the frame
 /// needs of them ([`Figures`]).
 #[allow(clippy::too_many_arguments)]
-fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, (right, up): (Vec3, Vec3), k: f32, instances: &mut Vec<Instance>, groups: &mut Vec<Group>, faded: &mut Vec<Group>, stats: &mut Stats) -> Figures {
+fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, (right, up): (Vec3, Vec3), k: f32, wind: crate::map::Wind, instances: &mut Vec<Instance>, groups: &mut Vec<Group>, faded: &mut Vec<Group>, stats: &mut Stats) -> Figures {
     let us = v.upright_scale();
     // (As the cards: a screen point in the upright plane through the anchor.)
     let place = |anchor: Vec2, s: Vec2| {
@@ -829,7 +855,10 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
     // (Cloth that sways: each owner's chains stepped on to this frame; those not drawn for a while forgotten.)
     let now = gfx::time::shader_time();
     super::sway::forget_old(now);
+    moving::begin(now);
+    let mut cares = cares(cap, v).into_iter();
     for f in &cap.figures {
+        let care = cares.next().unwrap_or(cloth::Care::Light);
         let l = &f.live;
         let mirror = if f.flip { Mat4::from_cols(Vec4::Z, Vec4::Y, Vec4::X, Vec4::W) } else { Mat4::IDENTITY };
         let body = mirror * Mat4::from_scale(Vec3::splat(l.scale * f.size)) * unturn;
@@ -864,30 +893,20 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
             drawn.push((f.anchor, corners(m), matches!(f.lay, Lay::Lie { .. })));
             stats.figures += 1;
         }
-        for p in &l.parts {
+        // (Between its poses, its cloth moved on; the hit flash over it is asked for in the same frame: as it is drawn.)
+        let next = f.next.as_ref().map(|(n, t)| (&**n, *t));
+        let moved = match f.owner {
+            Some(owner) => {
+                let gust = moving::gust(wind, now, owner);
+                moving::figure(owner, l, next, f.once, &moving::Place { m, ground: lift, wind: gust }, care, now)
+            }
+            None => moving::at_rest(l, next),
+        };
+        for (p, own) in l.parts.iter().zip(&moved) {
             let Some((mesh, triangles)) = st.figure_mesh(&assets.models, &p.mesh) else { continue };
             let base = (bones.len() / 3) as f32;
-            let swung = match (&p.sway, f.owner) {
-                (Some(sway), Some(owner)) => {
-                    let _t = crate::perf::span("sway");
-                    super::sway::live_bones(owner, mesh_key(&p.mesh), sway, m, lift, now)
-                }
-                _ => Vec::new(),
-            };
-            if swung.is_empty() {
-                for b in &p.bones {
-                    push_bone(&mut bones, b);
-                }
-            } else {
-                let mut own = p.bones.clone();
-                for (k, b) in swung {
-                    if let Some(x) = own.get_mut(k) {
-                        *x = b;
-                    }
-                }
-                for b in &own {
-                    push_bone(&mut bones, b);
-                }
+            for b in own {
+                push_bone(&mut bones, b);
             }
             stats.triangles += triangles;
             let inst = Instance { model: cols(m), tint: rgba(f.tint), extra: [l.near as u8 as f32, 0.0, 0.0, 0.0], skin: [base, cut, (class == 2) as u8 as f32, 0.0] };
@@ -919,21 +938,6 @@ fn figures(st: &mut State, assets: &super::Assets, cap: &Capture, v: iso::View, 
         }
     }
     Figures { bones, flashes, boxes, outlines }
-}
-
-/// A number for a figure's mesh (which piece's chains are whose: [`super::sway::live_bones`]).
-fn mesh_key(m: &model::FigureMesh) -> u64 {
-    let mut h = Fnv::new();
-    let (k, id) = match m {
-        model::FigureMesh::Model(id) => (1, id),
-        model::FigureMesh::Rest(id) => (2, id),
-        model::FigureMesh::Item(id) => (3, id),
-    };
-    h.words(&[k]);
-    for b in id.bytes() {
-        h.words(&[b as u64]);
-    }
-    h.0
 }
 
 #[cfg(test)]

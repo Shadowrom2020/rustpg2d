@@ -116,7 +116,7 @@ impl Models {
         // (Through the scene's pass, lit as the game's windows light figures; seen from the front,
         // the file's +z toward the viewer, as an orthographic camera `span` units across.)
         let bone = Mat4::from_translation(-center) * Mat4::from_quat(rot) * Mat4::from_translation(-Vec3::from(spec.grip));
-        let part = LivePart { mesh: FigureMesh::Item(spec.file.clone()), texture: Some(texture), bones: vec![bone], sway: None };
+        let part = LivePart::new(FigureMesh::Item(spec.file.clone()), Some(texture), vec![bone]);
         let view = glam::camera::rh::proj::directx::orthographic(-span / 2.0, span / 2.0, -span / 2.0, span / 2.0, 0.1, 50.0) * glam::camera::rh::view::look_at_mat4(vec3(0.0, 0.0, 10.0), Vec3::ZERO, Vec3::Y);
         let picture = super::super::scene3d::parts_picture(self, &[part], view, size, size)?;
         // Outlined: four dark copies a pixel aside under it.

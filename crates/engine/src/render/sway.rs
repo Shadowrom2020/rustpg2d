@@ -362,6 +362,35 @@ impl PoseSway {
         self.chains.iter().map(|c| c.settled.clone()).collect()
     }
 
+    /// Part `t` of the way from this pose of the chains to `o`.
+    pub fn mix(&self, o: &PoseSway, t: f32) -> PoseSway {
+        let points = |a: &[Vec3], b: &[Vec3]| a.iter().zip(b).map(|(a, b)| a.lerp(*b, t)).collect();
+        PoseSway {
+            chains: self
+                .chains
+                .iter()
+                .zip(&o.chains)
+                .map(|(a, b)| PoseChain { bones: b.bones.clone(), kin: points(&a.kin, &b.kin), settled: points(&a.settled, &b.settled), kin_bones: a.kin_bones.iter().zip(&b.kin_bones).map(|(a, b)| super::cloth::mix_mat(a, b, t)).collect() })
+                .collect(),
+            caps: self.caps.iter().zip(&o.caps).map(|(a, b)| Capsule { a: a.a.lerp(b.a, t), b: a.b.lerp(b.b, t), r: b.r }).collect(),
+            sway: o.sway.clone(),
+            height: o.height,
+            yaw: o.yaw,
+        }
+    }
+
+    /// Turned about the vertical by `m`, `by` radians.
+    pub fn turned(&self, m: &Mat4, by: f32) -> PoseSway {
+        let points = |v: &[Vec3]| v.iter().map(|p| m.transform_point3(*p)).collect();
+        PoseSway {
+            chains: self.chains.iter().map(|c| PoseChain { bones: c.bones.clone(), kin: points(&c.kin), settled: points(&c.settled), kin_bones: c.kin_bones.iter().map(|b| *m * *b).collect() }).collect(),
+            caps: self.caps.iter().map(|c| c.mapped(m, 1.0)).collect(),
+            yaw: self.yaw + by,
+            sway: self.sway.clone(),
+            height: self.height,
+        }
+    }
+
     /// The bones of the chains with their points at `points` (this pose's space): (bone, matrix).
     pub fn bones_at(&self, points: &Points) -> Vec<(usize, Mat4)> {
         let mut out = Vec::new();

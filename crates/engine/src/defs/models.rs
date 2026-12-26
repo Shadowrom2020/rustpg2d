@@ -249,6 +249,14 @@ pub struct Sway {
     /// The chains go all round (a skirt): the last one is joined to the first.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    /// How it moves: as one sheet of cloth, or its chains each on its own. Left to itself a skirt, a cloak and what hangs from a bone
+    /// named here are sheets, everything else (hair, a beard, a tail) hangs on its chains.
+    #[serde(default, skip_serializing_if = "SwayForm::is_auto")]
+    pub form: SwayForm,
+    /// For a piece whose file has no `Sway…` bones: the bone of the body its cloth hangs from (`Hips` for a skirt, `Spine02` for a cloak).
+    /// All of the piece that lies below that bone's joint is then one sheet of cloth.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub hangs_from: String,
     /// What it can't go through: round shapes along bones of the body (the thighs, the shins, the
     /// arms, the torso). The ground is always one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -257,7 +265,7 @@ pub struct Sway {
 
 impl Default for Sway {
     fn default() -> Self {
-        Sway { stiffness: sway_stiffness(), damping: sway_damping(), gravity: 1.0, radius: sway_radius(), across: sway_across(), closed: false, colliders: Vec::new() }
+        Sway { stiffness: sway_stiffness(), damping: sway_damping(), gravity: 1.0, radius: sway_radius(), across: sway_across(), closed: false, form: SwayForm::Auto, hangs_from: String::new(), colliders: Vec::new() }
     }
 }
 
@@ -272,6 +280,25 @@ fn sway_radius() -> f32 {
 }
 fn sway_across() -> f32 {
     0.5
+}
+
+/// How the cloth of a piece moves ([`Sway::form`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum SwayForm {
+    /// A skirt (its chains close round), a cloak (the slot `cloak`) and what hangs from a named bone move as a sheet, the rest as chains.
+    #[default]
+    Auto,
+    /// As one sheet: a grid of points laid over the cloth, which folds, swings on and is held out of the legs and the body.
+    Sheet,
+    /// Each chain of bones on its own: hair, a tail, tassels.
+    Chains,
+}
+
+impl SwayForm {
+    fn is_auto(&self) -> bool {
+        *self == SwayForm::Auto
+    }
 }
 
 /// A collider of the body that swaying cloth keeps out of ([`Sway::colliders`]): a rounded rod

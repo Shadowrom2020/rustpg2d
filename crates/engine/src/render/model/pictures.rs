@@ -32,7 +32,7 @@ impl Models {
         let part_ids = parts_of(db, &req.look.model, req.look, req.gear);
         let parts: Vec<&Loaded> = part_ids.iter().filter_map(|id| self.get(id)).collect();
         let carried = crate::hands::carried_model(db, &req.gear.carrying).and_then(|id| self.get(&id));
-        let mut p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time);
+        let mut p = posed(l, &parts, carried, &|f: &str| self.item(f), db, req, clip_name.as_deref(), time, true);
         let own = p.turn.inverse();
         let (lo0, hi0) = p.points().map(|q| own.transform_point3(q)).fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
         p.turn_by(yaw((hi0 - lo0).max(Vec3::ZERO)).to_radians());
@@ -141,14 +141,14 @@ impl Models {
     /// workshops, [`Self::sheet`], [`Self::bust_image`]), laid out as [`shot`] lays it out.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn picture_of(&self, l: &Loaded, parts: &[&Loaded], carried: Option<&Loaded>, db: &Database, req: &PoseReq, clip: Option<&str>, time: f32, px: f32) -> Cell {
-        let p = posed(l, parts, carried, &|f: &str| self.item(f), db, req, clip, time);
+        let p = posed(l, parts, carried, &|f: &str| self.item(f), db, req, clip, time, true);
         let s = shot(l, req, px, &p);
         let crop = s.crop;
         let whole = Rect::new(0.0, 0.0, crop.w, crop.h);
         let mut cell = cell_of(l, &p, &s);
         let (lo, hi) = p.points().fold((Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)), |(lo, hi), q| (lo.min(q), hi.max(q)));
         let near = !req.bust && l.lowest < l.height * 0.1;
-        let live = Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop };
+        let live = Live { parts: p.parts, scale: l.def.height.max(4.0) / l.height, lo, hi, near, bust: req.bust, yaw: p.yaw, clip: String::new(), moment: 0.0, stand: l.height, view: s.cam(l).matrix(), frame: vec2(s.w as f32, s.h as f32), crop };
         let (w, h) = (crop.w as u32, crop.h as u32);
         let picture = super::super::scene3d::live_picture(self, &live, whole, w, h);
         // (Copied into a target of its own: the scene's picture is drawn into again.)
@@ -204,11 +204,11 @@ impl Models {
     /// material in use, as the hit flash in `tint`), else as a picture over `dest` (`part` of the
     /// cell, in its pixels; no flash there).
     #[allow(clippy::too_many_arguments)]
-    fn draw_live(&self, live: &std::rc::Rc<Live>, feet: Vec2, size: f32, flip: bool, tint: Color, lay: super::super::scene3d::Lay, dest: Rect, part: Rect) {
+    fn draw_live(&self, cell: &Cell, live: &std::rc::Rc<Live>, feet: Vec2, size: f32, flip: bool, tint: Color, lay: super::super::scene3d::Lay, dest: Rect, part: Rect) {
         if super::super::scene3d::capturing() {
-            super::super::scene3d::figure(live, feet, size, flip, tint, gl_current_material().is_some(), lay);
+            super::super::scene3d::figure(cell, live, feet, size, flip, tint, gl_current_material().is_some(), lay);
         } else if gl_current_material().is_none() {
-            super::super::scene3d::figure_picture(self, live, dest, part, tint);
+            super::super::scene3d::figure_picture(self, live, cell.next.as_ref(), dest, part, tint);
         }
     }
 
@@ -217,7 +217,7 @@ impl Models {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = feet - cell.feet / cell.px * size;
         if let Some(live) = &cell.live {
-            return self.draw_live(live, feet, size, false, tint, super::super::scene3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
+            return self.draw_live(cell, live, feet, size, false, tint, super::super::scene3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
         }
         if self.as_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, false, tint) {
             return;
@@ -233,7 +233,7 @@ impl Models {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let top_left = vec2(feet.x - (cell.rect.w - cell.feet.x) / cell.px * size, feet.y - cell.feet.y / cell.px * size);
         if let Some(live) = &cell.live {
-            return self.draw_live(live, feet, size, true, tint, super::super::scene3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
+            return self.draw_live(cell, live, feet, size, true, tint, super::super::scene3d::Lay::Stand, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect);
         }
         if self.as_card(cell, Rect::new(top_left.x, top_left.y, dest.x, dest.y), cell.rect, true, tint) {
             return;
@@ -256,7 +256,7 @@ impl Models {
         let at = vec2(dest.x - cell.base.x * kx, dest.y - cell.base.y * ky);
         if let Some(live) = &cell.live {
             if gl_current_material().is_none() {
-                super::super::scene3d::figure_picture(self, live, Rect::new(at.x, at.y, cell.rect.w * kx, cell.rect.h * ky), cell.rect, tint);
+                super::super::scene3d::figure_picture(self, live, cell.next.as_ref(), Rect::new(at.x, at.y, cell.rect.w * kx, cell.rect.h * ky), cell.rect, tint);
             }
             return;
         }
@@ -274,7 +274,7 @@ impl Models {
         if let Some(live) = &cell.live {
             // (In the scene: the whole figure where the part puts it, cut off below the part.)
             let feet = vec2(dest.x + (cell.feet.x - src.x) * kx, dest.y + (cell.feet.y - src.y) * ky);
-            return self.draw_live(live, feet, kx * cell.px, false, tint, super::super::scene3d::Lay::Cut(to.bottom()), to, inside);
+            return self.draw_live(cell, live, feet, kx * cell.px, false, tint, super::super::scene3d::Lay::Cut(to.bottom()), to, inside);
         }
         if self.as_card(cell, to, inside, false, tint) {
             return;
@@ -289,7 +289,7 @@ impl Models {
         let dest = vec2(cell.rect.w, cell.rect.h) / cell.px * size;
         let mid = vec2(cell.base.x + cell.base.w / 2.0, cell.base.y + cell.base.h / 2.0) / cell.px * size;
         if let Some(live) = &cell.live {
-            return self.draw_live(live, center, size, false, tint, super::super::scene3d::Lay::Lie { center, angle }, Rect::new(center.x - mid.x, center.y - mid.y, dest.x, dest.y), cell.rect);
+            return self.draw_live(cell, live, center, size, false, tint, super::super::scene3d::Lay::Lie { center, angle }, Rect::new(center.x - mid.x, center.y - mid.y, dest.x, dest.y), cell.rect);
         }
         let params = DrawTextureParams { source: Some(cell.rect), dest_size: Some(dest), rotation: angle, pivot: Some(center), ..Default::default() };
         self.drawing(cell, tint, |t, tint| draw_texture_ex(t, center.x - mid.x, center.y - mid.y, tint, params));

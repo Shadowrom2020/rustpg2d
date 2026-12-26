@@ -794,6 +794,7 @@ const LABELS: &[(&str, &str)] = &[
     ("ModelDef.sway", "Cloth that swings"),
     ("Sway.across", "Held to the chains beside"),
     ("Sway.closed", "Chains close round (a skirt)"),
+    ("Sway.form", "Moves as"),
     ("SwayCollider.to", "To bone"),
     ("ColorFeature.mask", "Mask picture"),
     ("ProjectConfig.name", "The game's name"),

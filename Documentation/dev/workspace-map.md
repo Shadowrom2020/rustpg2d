@@ -380,7 +380,12 @@ crates/engine/src/      library: everything shared by game and editor
                         filter: outline, lines where parts overlap and between colour areas, hatching, Pen), fit
                         (placed in the frame by its drawn bounds); runtime/journal.rs draws the journal's pages on
                         parchment with them; crates/engine/tests/play/bestiary.rs fits every starter creature (GPU)
-  render/sway.rs        cloth that swings (ModelDef::sway): rig_of (the Sway… bone chains of a piece), settle (a
+  render/cloth.rs       skirts and cloaks as sheets of points (0.46): sheet_of / Grid::build (laid over a piece's mesh when it loads), Drive (what
+                        a pose does with it), Sheet::step (one step), room_of, PoseCloth::settled (hanging at rest, for pictures), Care
+  render/moving.rs      figures from frame to frame (0.46): figure (between two poses, turns and clip changes eased, sheets and chains
+                        moved on), at_rest (without an owner), care_for (who is moved finely), gust (the wind at a figure), report (`cloth=`)
+  render/model/clothed.rs  what a pose does with the cloth worn in it: sheet_pose (a sheet's Drive), sway_pose (chains)
+  render/sway.rs        hair, beards and tails that swing (ModelDef::sway): rig_of (the Sway… bone chains of a piece), settle (a
                         pose's chains at rest, for pictures), live_bones (a figure's own chains stepped at a fixed
                         step in the world's pixels, by owner: sway::owner round the hero and each entity), Sim::step
   render/scene3d/       the world as a 3D scene, the one way the game and the editor's map view draw; one path for all, `scene3d::X`

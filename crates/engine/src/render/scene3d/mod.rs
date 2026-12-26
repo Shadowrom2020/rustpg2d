@@ -59,7 +59,7 @@ use gfx::material::{BlendFactor, BlendState, BlendValue, Equation};
 use gfx::prelude::*;
 use gfx::scene::{Instance, Kind, Scene, SceneDraw, SceneFrame, SceneMesh, Smoothing};
 
-use super::{ground, interior, iso, lighting, model, sway, water, Assets};
+use super::{cloth, ground, interior, iso, lighting, model, moving, sway, water, Assets};
 
 mod capture;
 mod cover;

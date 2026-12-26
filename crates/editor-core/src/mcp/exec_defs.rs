@@ -914,8 +914,9 @@ impl Workspace {
         }
         // A model: the loaded one takes the new definition; a new model or other files are read.
         if kind == RefKind::Model {
-            let fits = self.project.db.model(id).cloned().is_some_and(|d| self.assets.models.set_def(&d));
-            if !fits && art {
+            let Some(d) = self.project.db.model(id).cloned() else { return };
+            let cloth = self.other_cloth(&d);
+            if !self.assets.models.set_def(&d) && (art || cloth) {
                 self.reload_assets();
             }
         }

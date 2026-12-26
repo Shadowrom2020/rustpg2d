@@ -2,7 +2,7 @@
 //! holds itself: [`sheet_pose`]) for skirts and cloaks ([`super::super::cloth`]), the chains ([`sway_pose`]) for hair, beards and tails
 //! ([`super::super::sway`]).
 
-use super::super::cloth::{Cone, Drive, Feel, Grid, Part, PoseCloth, Stance};
+use super::super::cloth::{Cone, Drive, Feel, Grid, Part, PoseCloth, Side, Stance};
 use super::super::sway::{Capsule, Params, PoseChain, PoseSway, Rig};
 use super::*;
 use crate::defs::{Sway, SwayCollider};
@@ -98,30 +98,35 @@ fn drive_of(g: &Grid, s: &Sway, p: &Loaded, w: Wearer, anchor: usize) -> Drive {
                 Part::Thigh if g.closed => (0.8, 0.95),
                 Part::Thigh => (1.0, 0.95),
                 Part::Shin => (1.05, 0.9),
-                Part::Arm if g.closed => (0.9, 0.7),
+                Part::Arm | Part::Forearm if g.closed => (0.9, 0.7),
                 // (A sleeve is wide at the elbow, which swings back into a cloak.)
-                Part::Arm => (1.0, 1.25),
+                Part::Arm | Part::Forearm => (1.0, 1.25),
                 Part::Trunk => (1.0, 1.0),
             };
             let r = c.radius.max(0.0) * h;
-            Some(Cone { a: at(a), b: at(b), ra: r * ka, rb: r * kb, part })
+            Some(Cone { a: at(a), b: at(b), ra: r * ka, rb: r * kb, part, side: Side::of(&c.bone) })
         })
         .collect();
+    // (The seat, which stands out behind the trunk's rod under a tunic or plate: one who bends pushes it into the cloak.)
+    if let Some(c) = cones.iter().find(|c| !g.closed && c.part == Part::Trunk).copied() {
+        let up = (c.b - c.a).normalize_or(Vec3::Y) * h;
+        cones.push(Cone { a: c.a + up * 0.03, b: c.a - up * 0.06, ra: c.ra * 1.2, rb: c.ra * 1.2, ..c });
+    }
     if !g.limbs.is_empty() {
-        cones.retain(|c| c.part != Part::Shin);
+        cones.retain(|c| !g.limbs.iter().any(|l| l.part == c.part));
         for l in &g.limbs {
             let Some(n) = w.node(&p.model.nodes[p.model.joints[l.joint]].name) else { continue };
             let m = turn * w.sw[n] * p.model.inverse_bind[l.joint];
-            cones.push(Cone { a: m.transform_point3(l.a), b: m.transform_point3(l.b), ra: l.ra, rb: l.rb, part: Part::Shin });
+            cones.push(Cone { a: m.transform_point3(l.a), b: m.transform_point3(l.b), ra: l.ra, rb: l.rb, part: l.part, side: l.side });
         }
     }
     // (The feet, which the colliders leave out: a boot behind a stride pushes the hem too.)
     if cones.iter().any(|c| c.part == Part::Shin) {
-        for side in ["left", "right"] {
+        for (side, on) in [("left", Side::Left), ("right", Side::Right)] {
             if let (Some(a), Some(b)) = (find(&format!("{side}foot")), find(&format!("{side}toe"))) {
                 let (a, b) = (at(a), at(b));
                 // (From the heel to the tip, both beyond their joints.)
-                cones.push(Cone { a: a + (a - b) * 0.25, b: b + (b - a) * 0.4, ra: 0.036 * h, rb: 0.03 * h, part: Part::Shin });
+                cones.push(Cone { a: a + (a - b) * 0.25, b: b + (b - a) * 0.4, ra: 0.036 * h, rb: 0.03 * h, part: Part::Shin, side: on });
             }
         }
     }

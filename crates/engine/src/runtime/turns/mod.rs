@@ -345,6 +345,8 @@ impl Game {
                 self.concentration_lasted(f.who);
             }
         }
+        // (Its target made its save, or fell, since: free to concentrate on another spell this turn.)
+        self.drop_idle_concentration();
         // (Shapes, summons and lasting areas: a round of their caster's; those it starts in act on it.)
         self.tick_shapes(conditions::ROUND, Some(f.who));
         self.areas_new_turn(f.who);
@@ -397,7 +399,7 @@ impl Game {
         // A grapple ends when the grappler isn't next to its target any more.
         let grappled = conditions::has(self.who_conditions(me.who), Condition::Grappled);
         if grappled {
-            let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| g.grappling == Some(me.who) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= self.grapple_reach(g.who)));
+            let held = self.fight.as_ref().is_some_and(|c| c.order.iter().any(|g| (g.grappling == Some(me.who) || (self.holds_at_once(g.who) > 1 && self.held_by(g.who).contains(&me.who))) && !g.out && !g.down && conditions::can_act(self.who_conditions(g.who)) && self.who_dist(g.who, me.who) <= self.grapple_reach(g.who)));
             if !held {
                 if let Some(l) = self.who_conditions_mut(me.who) {
                     conditions::end_grapple(l);

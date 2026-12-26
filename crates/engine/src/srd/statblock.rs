@@ -267,6 +267,22 @@ pub struct StatAction {
     /// Its damage doesn't end what the creature itself has charmed the target with (a vampire's Bite).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub spares_charm: bool,
+    /// Its targets make no saving throw: it simply happens (a roper's Reel).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub no_save: bool,
+    /// It pulls whom it takes so far straight toward the creature (a roper's Reel: 30 ft; 0 = not).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub pull_ft: u32,
+    /// One without damage and without a recharge is used once a fight, as whoever saved is safe from it then; with this, as
+    /// often as its turns allow (a copper dragon's Slowing Breath).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub at_will: bool,
+    /// Not a saving throw but the creature's own haste: it takes the Dash and Disengage actions with it (a clay golem's Hasten).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub dashes: bool,
+    /// With it the creature's Multiattack has so many attacks more this turn (a clay golem's Hasten: 1).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub more_attacks: u32,
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -285,11 +301,14 @@ pub enum TargetState {
     GrappledByIt,
     /// Charmed by the creature itself.
     CharmedByIt,
+    /// Not under this very action's effect already ("each creature that isn't currently affected by this breath": a gold
+    /// dragon's Weakening Breath).
+    Unaffected,
 }
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0 }
     }
 }
 
@@ -308,6 +327,10 @@ pub struct Aftermath {
     /// (a mummy's curse).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub buff: Option<super::conditions::Buff>,
+    /// More banes that last as long (a copper dragon's Slowing Breath: no reactions, half the speed, an action or a bonus action).
+    /// A save action may give them, or the one above, without any condition.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub buffs: Vec<super::conditions::Buff>,
     /// Damage at the start of each of the target's turns while it lasts (a vrock's spores: 1d10 poison).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ongoing: Option<super::conditions::Ongoing>,
@@ -378,6 +401,9 @@ pub struct StatLegendary {
     pub action: String,
     /// Legendary points it costs (1 unless "Costs 2 Actions").
     pub cost: u32,
+    /// "The dragon can't take this action again until the start of its next turn."
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
 }
 
 /// Regeneration: hit points at the start of its turn, unless it took one of `stopped_by` since
@@ -649,6 +675,9 @@ pub struct HitRider {
     /// A grapple's or restraint's escape DC (0 = none).
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub escape_dc: i32,
+    /// A grapple: how many creatures it can hold at once ("from one of six tentacles": 6; 0 = one).
+    #[serde(skip_serializing_if = "crate::is_zero")]
+    pub holds: u32,
     /// What more the failed save (or the hit) does: other conditions, a save repeated each turn, a second failure, what ends it.
     #[serde(skip_serializing_if = "Aftermath::is_none")]
     pub after: Aftermath,
@@ -793,7 +822,7 @@ mod tests {
     fn special_abilities_round_trip() {
         let b = StatBlock {
             actions: vec![StatAction { name: "Fire Breath".into(), area: Some(crate::skills::Area { shape: crate::skills::Shape::Cone, feet: 30 }), dice: "16d6".into(), half: true, recharge: 5, ..Default::default() }],
-            legendary: vec![StatLegendary { name: "Tail Attack".into(), attack: "Tail".into(), action: String::new(), cost: 1 }],
+            legendary: vec![StatLegendary { name: "Tail Attack".into(), attack: "Tail".into(), action: String::new(), cost: 1, once: false }],
             legendary_points: 3,
             legendary_resistance: 3,
             regeneration: Some(Regeneration { hp: 10, stopped_by: vec![super::super::DamageType::Fire], revives: true }),

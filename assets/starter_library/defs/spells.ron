@@ -958,6 +958,10 @@
                 hurt: true,
                 by_caster: true,
             ),
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
         ],
         story_only: false,
         visual: (
@@ -1171,6 +1175,10 @@
             "paladin",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Save(
                 ability: Wis,
                 half: false,
@@ -2045,6 +2053,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: CheckAdvantage(),
             ),
@@ -2620,6 +2632,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: Fly(
                     feet: 60,
@@ -2737,6 +2753,10 @@
             "ranger",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: ConditionImmunity(
                     conditions: [
@@ -3779,6 +3799,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Condition(
                 condition: Invisible,
                 on_fail: false,
@@ -3813,6 +3837,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: Jump(
                     times: 3.0,
@@ -3963,6 +3991,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: Speed(
                     feet: 10,
@@ -5988,6 +6020,10 @@
             "wizard",
         ],
         parts: [
+            Targets(
+                count: 1,
+                per_slot: 1,
+            ),
             Buff(
                 buff: SpiderClimb,
             ),

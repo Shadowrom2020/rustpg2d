@@ -6316,7 +6316,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 49.0,
                 ),
                 (
                     side: South,
@@ -6326,7 +6326,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 49.0,
                 ),
                 (
                     side: South,
@@ -6336,7 +6336,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 49.0,
                 ),
                 (
                     side: East,
@@ -6346,7 +6346,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 56.0,
+                    sill: 49.0,
                 ),
             ],
         )),
@@ -9236,7 +9236,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 52.0,
+                    sill: 45.0,
                 ),
                 (
                     side: East,
@@ -9888,7 +9888,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 54.0,
+                    sill: 45.0,
                 ),
                 (
                     side: South,
@@ -9898,7 +9898,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 54.0,
+                    sill: 45.0,
                 ),
                 (
                     side: East,
@@ -10461,7 +10461,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10471,7 +10471,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10481,7 +10481,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10491,7 +10491,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: South,
@@ -10501,7 +10501,7 @@
                         frame: 0,
                     ),
                     size: (24.0, 24.0),
-                    sill: 60.0,
+                    sill: 53.0,
                 ),
                 (
                     side: East,
@@ -10764,7 +10764,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
-                    sill: 200.0,
+                    sill: 193.0,
                     angle: 10.0,
                 ),
                 (
@@ -10775,7 +10775,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
-                    sill: 200.0,
+                    sill: 193.0,
                     angle: 80.0,
                 ),
                 (
@@ -10786,7 +10786,7 @@
                         frame: 0,
                     ),
                     size: (20.0, 26.0),
-                    sill: 200.0,
+                    sill: 193.0,
                     angle: 300.0,
                 ),
             ],
@@ -10974,8 +10974,8 @@
                         texture: "window_leaded",
                         frame: 0,
                     ),
-                    size: (24.0, 24.0),
-                    sill: 58.0,
+                    size: (20.0, 19.0),
+                    sill: 50.0,
                 ),
                 (
                     side: East,

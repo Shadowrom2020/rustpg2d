@@ -903,6 +903,41 @@ impl Game {
         }
     }
 
+    /// In a fight: who concentrates on a spell that has nothing left to hold (the only target of a Hold Person made its save, the
+    /// last of several is free or dead) concentrates no longer; the spell is over (SRD 5.2.1, *Concentration*: it keeps an
+    /// effect active). One that also holds an area, a light, a summoned creature or its caster's own use of it goes on, and one
+    /// whose parts leave nothing on anybody (Wind Wall) keeps its time.
+    pub(super) fn drop_idle_concentration(&mut self) {
+        // (While something is asked nothing is settled yet: Polymorph's beast is still to be chosen.)
+        if self.fight.as_ref().is_none_or(|c| c.pending_react.is_some() || c.pending_blow.is_some()) || self.windows.shape_pick.is_some() {
+            return;
+        }
+        for who in self.concentrating() {
+            let Some(source) = self.concentration_of(who).filter(|s| !s.starts_with("ready:") && !self.holds_something(s)) else { continue };
+            self.end_concentration(who);
+            self.fight_log(format!("{}: {} {}", self.who_name(who), self.source_name(&source), crate::lang::tr_ui("ends")));
+        }
+    }
+
+    /// Whether the spell with the effects' source `source` still holds anything, or is of a kind that never shows what it holds.
+    fn holds_something(&self, source: &str) -> bool {
+        use crate::skills::SpellPart as P;
+        if let Some(d) = self.project.db.spell(source.split('@').next().unwrap_or("")) {
+            let holds = d.parts.iter().any(|p| matches!(p, P::Condition { .. } | P::Buff { .. } | P::Mark { .. } | P::Shape { .. } | P::Repeat { .. }));
+            if !holds || d.parts.iter().any(|p| matches!(p, P::Light { .. } | P::Script { .. })) {
+                return true;
+            }
+        }
+        let wake = super::poisons::WAKE_ON_HIT;
+        let on = |l: &[crate::srd::conditions::ActiveCondition]| l.iter().any(|a| a.source.trim_start_matches(wake) == source);
+        let dead = |w: Who| self.fight.as_ref().and_then(|c| c.fighter(w)).is_some_and(|f| f.out);
+        on(&self.world.hero.effects)
+            || self.world.hero.shape.as_ref().is_some_and(|s| s.source == source)
+            || self.world.party.members.iter().any(|c| (on(&c.sheet.effects) && !dead(Who::of(super::companions::member_uid(c)))) || c.sheet.shape.as_ref().is_some_and(|s| s.source == source))
+            || self.areas.iter().any(|a| a.source == source)
+            || self.loaded.entities.iter().any(|e| (on(&e.person.own_effects) && !dead(e.who())) || e.shape.as_ref().is_some_and(|s| s.source == source) || e.summon.as_ref().is_some_and(|s| s.source == source))
+    }
+
     // --------------------------------------------------------------- outside fights
 
     /// Casts a spell outside a fight (the Spells tab, the action bar's Cast, `cast_spell`): healing and
@@ -1024,7 +1059,9 @@ impl Game {
                 self.resolving.ability.set(*ability);
             }
         }
-        self.resolve_spell(who, &d, slot, &[target], None);
+        let mut targets = vec![target];
+        targets.extend(self.fellow_targets(who, &d, slot, target));
+        self.resolve_spell(who, &d, slot, &targets, None);
         if let Some(a) = act {
             self.resolving.ability.set(None);
             if !a.resource.is_empty() {
@@ -1035,6 +1072,22 @@ impl Game {
         self.resolving.mode = 0;
         self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));
         Ok(())
+    }
+
+    /// Whom a spell cast outside a fight takes besides `target`: others of the party, the nearest to the caster first, as many as it
+    /// has targets at slot level `slot` (Bless's three, Fly's one more a slot level). They come close for a touch: a member
+    /// within 30 feet counts.
+    fn fellow_targets(&self, who: Who, d: &SpellDef, slot: u32, target: Who) -> Vec<Who> {
+        let n = d.target_count(slot).unwrap_or(1).saturating_sub(1) as usize;
+        if n == 0 || d.offensive() || d.area.is_some() {
+            return Vec::new();
+        }
+        let near = d.range.tiles().max(6);
+        let party = std::iter::once(Who::HERO).chain(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));
+        let mut more: Vec<Who> = party.filter(|w| *w != target && self.body(*w).is_some() && self.who_hp(*w).0 > 0 && self.who_dist(who, *w) <= near && d.allows_type(&self.who_kind(*w))).collect();
+        more.sort_by_key(|w| self.who_dist(who, *w));
+        more.truncate(n);
+        more
     }
 
     /// *Cast spell* / `cast_spell`: `caster` (whoever set the event off: a party member, else the hero) casts `spell` on
@@ -1239,6 +1292,8 @@ impl Game {
             }
             B::NoOpportunity => crate::lang::tr_ui("No opportunity attacks").into_owned(),
             B::OneThing => crate::lang::tr_ui("Only one a turn: move, action or bonus action").into_owned(),
+            B::NoReactions => crate::lang::tr_ui("No reactions").into_owned(),
+            B::OneAction => crate::lang::tr_ui("Only one a turn: action or bonus action").into_owned(),
             B::LessMaxHp { hp } => crate::lang::tr_ui("Hit point maximum -{}").replacen("{}", &hp.to_string(), 1),
             B::MaxHpKept => crate::lang::tr_ui("Hit point maximum can't be lowered").into_owned(),
             B::Outlined => crate::lang::tr_ui("Glows: can't be invisible").into_owned(),
@@ -1275,7 +1330,7 @@ impl Game {
                     }
                 }
                 P::Condition { condition, .. } => out.push(crate::lang::tr_ui(condition.name()).into_owned()),
-                P::Targets { count, per_slot } => out.push(format!("x{}", count + per_slot * slot.saturating_sub(d.level.max(1)))),
+                P::Targets { .. } => out.extend(d.target_count(slot).filter(|n| *n > 1).map(|n| format!("x{n}"))),
                 P::Buff { buff, .. } => out.push(Self::buff_summary(buff)),
                 P::Mark { buff } => out.push(Self::buff_summary(buff)),
                 P::Teleport => out.push(crate::lang::tr_ui("Teleport").into_owned()),

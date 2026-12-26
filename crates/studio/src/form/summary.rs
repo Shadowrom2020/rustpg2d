@@ -34,6 +34,13 @@ pub(super) fn summary(v: &Value) -> String {
             }
             s
         }
+        // A part of a Multiattack, as the SRD would say it: "2 x Grave Strike", "1 x Rend or Sleep Breath", "or: 2 x Longbow".
+        Value::Object(m) if m.get("times").is_some_and(Value::is_number) && m.keys().all(|k| ["times", "attacks", "actions", "spells", "way"].contains(&k.as_str())) => {
+            let names: Vec<&str> = ["attacks", "actions", "spells"].iter().filter_map(|k| m.get(*k)?.as_array()).flatten().filter_map(Value::as_str).collect();
+            let what = if names.is_empty() { "nothing yet".to_string() } else { names.join(" or ") };
+            let way = if m.get("way").and_then(Value::as_u64).unwrap_or(0) > 0 { "or: " } else { "" };
+            short(&format!("{way}{} x {what}", m["times"]))
+        }
         // A patrol: its waypoints and how it goes round them.
         Value::Object(m) if m.get("points").is_some_and(Value::is_array) && m.get("mode").is_some_and(Value::is_string) => {
             let n = m["points"].as_array().map_or(0, Vec::len);
@@ -100,6 +107,11 @@ mod tests {
         assert_eq!(summary(&serde_json::json!({"hour": 22.0, "x": 4, "y": 5, "inside": true, "prop": "bed"})), "22:00 at bed, inside");
         assert_eq!(summary(&serde_json::json!({"points": [[1, 2], [3, 4]], "mode": "PingPong", "pause": 1.5, "speed": 0.0})), "2 waypoints · Ping pong");
         assert_eq!(summary(&serde_json::json!({"on": {"UseItem": {"item": "potion"}}, "conditions": [], "actions": [1, 2], "once": false})), "When: Use item: potion · 2 actions");
+        assert_eq!(summary(&serde_json::json!({"times": 2, "attacks": ["Grave Strike"]})), "2 x Grave Strike");
+        assert_eq!(summary(&serde_json::json!({"times": 1, "attacks": [], "actions": ["Bite"], "spells": [], "way": 0})), "1 x Bite");
+        assert_eq!(summary(&serde_json::json!({"times": 1, "attacks": ["Rend"], "actions": ["Sleep Breath"]})), "1 x Rend or Sleep Breath");
+        assert_eq!(summary(&serde_json::json!({"times": 2, "attacks": ["Longbow"], "way": 1})), "or: 2 x Longbow");
+        assert_eq!(summary(&serde_json::json!({"times": 1})), "1 x nothing yet");
         assert_eq!(summary(&serde_json::json!({"on": "Interact", "conditions": [], "actions": [1], "once": false})), "When: Interact · 1 action");
     }
 }
@@ -117,5 +129,20 @@ mod ui_tests {
         let mut h = form(RefKind::Feat, "grappler");
         h.run();
         assert!(h.query_all_by_label("level 4 · abilities 2 · score 13").next().is_some(), "the prerequisite's row says what it needs");
+    }
+
+    /// The rows of *Multiattack's parts* say the parts, not how much of them is filled in.
+    #[test]
+    fn a_multiattacks_rows_say_its_parts() {
+        let mut h = form(RefKind::Character, "draconic-spirit");
+        h.state_mut().value["stats"]["multiattack_of"].as_array_mut().unwrap().push(serde_json::json!({"times": 2, "attacks": ["Longbow"], "way": 1}));
+        h.run();
+        for open in ["More of the stat block", "Open Multiattack's parts"] {
+            h.get_by_label(open).click_accesskit();
+            h.run();
+        }
+        for row in ["2 x Rend", "1 x Breath Weapon", "or: 2 x Longbow"] {
+            assert!(h.query_all_by_label(row).next().is_some(), "no row {row}");
+        }
     }
 }

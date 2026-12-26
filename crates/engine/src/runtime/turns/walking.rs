@@ -360,7 +360,7 @@ impl Game {
         if !disengaged {
             // (Not the creature it drags along: it comes with it.)
             let dragged = self.fight.as_ref().and_then(|c| c.fighter(who)).and_then(|f| f.grappling);
-            let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down && !f.reacted && Some(f.who) != dragged).map(|f| f.who).collect());
+            let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down && self.may_react(f) && Some(f.who) != dragged).map(|f| f.who).collect());
             for foe in foes {
                 let (fa, fnn) = (self.space_anchor(foe), self.space_n(foe));
                 // (Its melee reach: a glaive's two tiles; from its whole space to the mover's.)
@@ -426,7 +426,7 @@ impl Game {
             self.pick_up_at(who, next);
         }
         // Entering a readied foe's reach: its attack.
-        let readied: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && f.readied && !f.reacted && !f.out && !f.down).map(|f| f.who).collect());
+        let readied: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && f.readied && self.may_react(f) && !f.out && !f.down).map(|f| f.who).collect());
         for foe in readied {
             let r = self.melee_spec(foe).map_or(1, |s| s.reach.max(1));
             let mn = self.space_n(who);
@@ -458,7 +458,7 @@ impl Game {
     /// it (the reaction; its slot was paid when it was readied).
     fn readied_spells(&mut self, mover: Who, side: Side, at: TilePos) {
         let ready: Vec<(Who, String, u32)> = self.fight.as_ref().map_or(Vec::new(), |c| {
-            c.order.iter().filter(|f| f.side != side && !f.reacted && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l)| (f.who, s, l))).collect()
+            c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l)| (f.who, s, l))).collect()
         });
         for (caster, id, slot) in ready {
             let Some(d) = self.project.db.spell(&id).cloned() else { continue };

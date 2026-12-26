@@ -47,9 +47,9 @@ impl Turn {
     }
 }
 
-/// The average damage of an attack that hits.
+/// The average damage of an attack that hits, with what joins it without a save.
 fn worth(s: &AttackSpec) -> i32 {
-    average(&s.dice) + s.extra.iter().filter(|x| x.moved_ft == 0).map(|x| average(&x.dice)).sum::<i32>()
+    average(&s.dice) + s.extra.iter().filter(|x| x.moved_ft == 0).map(|x| average(&x.dice)).sum::<i32>() + s.riders.iter().filter(|r| Game::rider_joins(r) && !r.with_advantage && r.moved_ft == 0).map(|r| average(&r.dice)).sum::<i32>()
 }
 
 /// The average damage of a failed save against `a`.
@@ -104,6 +104,31 @@ impl Game {
         self.fight.as_ref().is_some_and(|c| if a.bonus { !c.turn.bonus } else { c.turn.can_use(MultiUse::Action(&a.name)) })
     }
 
+    /// The attacks of `specs` the AI's `me` may make at `foe` now, the best and those as good as it (nothing else speaks for one of
+    /// them, and it deals three quarters of the hardest one's damage or more): one of them is taken by the dice. Those its
+    /// Multiattack still has come first (SRD 5.2.1, *Tarrasque*: "one Bite attack and three other attacks, using Claw or Tail in
+    /// any combination"); one it doesn't name takes the whole action: when no other reaches, or for a foe it paralyzes, a
+    /// ghoul's Claw. `needs_hold`: it has a bite that asks for a held target.
+    pub(super) fn best_attacks(&self, me: Who, foe: Who, specs: &[AttackSpec], needs_hold: bool) -> Vec<AttackSpec> {
+        let near = self.who_dist(me, foe) <= 1;
+        let has = |c: Condition| conditions::has(self.who_conditions(foe), c);
+        let hold = needs_hold && !has(Condition::Grappled);
+        let grips = |s: &AttackSpec| hold && !s.ranged && s.riders.iter().any(|r| r.condition == Some(Condition::Grappled) && r.max_size.is_none_or(|z| self.who_size(foe) <= z));
+        let grave = |s: &AttackSpec| s.riders.iter().filter_map(|r| r.condition).any(|c| control_weight(c) >= 3 && !has(c) && !self.immune_to_condition(foe, c));
+        let can: Vec<(&AttackSpec, bool)> = specs.iter().filter(|s| self.attack_fits(me, s) && self.can_attack(me, foe, s).is_ok()).map(|s| (s, self.attack_named(me, s))).collect();
+        let named = can.iter().any(|x| x.1);
+        let can: Vec<(&AttackSpec, bool)> = can.into_iter().filter(|(s, n)| *n || !named || grave(s)).collect();
+        // (Among the Multiattack's own parts a condition counts for nothing: each has its turn.)
+        let graver = can.iter().any(|x| !x.1) || self.fight.as_ref().is_some_and(|c| c.turn.multi.is_empty());
+        // (What it must hold, what takes the foe out of the fight, the attack its run serves, melee next to the foe, no weapon
+        // thrown away.)
+        let rank = |s: &AttackSpec, n: bool| (grips(s), graver && grave(s), n, self.charges(me, foe, s), near && !s.ranged, !s.thrown);
+        let Some(top) = can.iter().map(|(s, n)| rank(s, *n)).max() else { return Vec::new() };
+        let best: Vec<&AttackSpec> = can.iter().filter(|(s, n)| rank(s, *n) == top).map(|x| x.0).collect();
+        let most = best.iter().map(|s| worth(s)).max().unwrap_or(0);
+        best.into_iter().filter(|s| worth(s) * 4 >= most * 3).cloned().collect()
+    }
+
     /// Whether `foes` could be given `c` still: one of them neither has it nor is immune to it.
     fn could_have(&self, foes: &[Who], c: Condition) -> bool {
         foes.iter().any(|w| !conditions::has(self.who_conditions(*w), c) && !self.immune_to_condition(*w, c))
@@ -118,6 +143,15 @@ impl Game {
             return true;
         }
         let what = MultiUse::Action(&a.name);
+        // (A roper's Reel: for somebody it holds away from it.)
+        if a.pull_ft > 0 && a.dice.is_empty() {
+            return caught.iter().any(|w| self.who_dist(who, *w) > 1);
+        }
+        // (A breath that slows or weakens: once for one foe, later only for two or more it doesn't hold already.)
+        if a.condition.is_none() && !a.after.buffs.is_empty() && a.dice.is_empty() {
+            let free = caught.iter().filter(|w| !self.under_action(who, a, **w)).count();
+            return free > 1 || (free == 1 && self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| !f.mon.used.contains_key(&a.name)));
+        }
         let gives = a.condition.filter(|c| self.could_have(caught, *c));
         if t.names(what) {
             return gives.is_some() || a.recharge > 0 || a.per_day > 0 || self.worth_the_place(who, what, action_damage(a) * caught.len() as i32);

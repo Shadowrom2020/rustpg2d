@@ -187,7 +187,7 @@ impl Game {
             // (Foes down at 0 HP are left alone, except by those with Multiattack: they focus.)
             let focus = turn.attacks_left > 1 || self.who_block(me.who).is_some_and(|b| b.multiattack > 1);
             let needs_hold = self.ai_needs_hold(me.who);
-            let mut options: Vec<(Who, AttackSpec, i32)> = Vec::new();
+            let mut options: Vec<(Who, Vec<AttackSpec>, i32)> = Vec::new();
             for f in &foes {
                 // Down party members are left alone unless the attacker focuses.
                 let down = self.fight.as_ref().and_then(|c| c.fighter(*f)).is_some_and(|x| x.down);
@@ -195,45 +195,24 @@ impl Game {
                     continue;
                 }
                 let d = self.who_dist(me.who, *f);
-                // Melee first when next to the foe; a shot otherwise.
-                let mut best: Option<AttackSpec> = None;
-                // (One that charges: the attack its run serves, else its hardest.)
-                let charger = specs.iter().any(|s| s.charge_ft() > 0);
-                // (One whose bite needs a held target: the attack that grapples.)
-                let hold = needs_hold && !conditions::has(self.who_conditions(*f), conditions::Condition::Grappled);
-                let grips = |g: &Game, s: &AttackSpec| hold && !s.ranged && s.riders.iter().any(|r| r.condition == Some(conditions::Condition::Grappled) && r.max_size.is_none_or(|z| g.who_size(*f) <= z));
-                let worth = |g: &Game, s: &AttackSpec| (g.charges(me.who, *f, s), super::ai_cast::average(&s.dice) + s.extra.iter().filter(|x| x.moved_ft == 0).map(|x| super::ai_cast::average(&x.dice)).sum::<i32>());
-                // (The attacks its Multiattack still has; one it doesn't name takes the whole action: when no other reaches, or for a
-                // foe it paralyzes, a ghoul's Claw.)
-                let named = specs.iter().any(|s| self.attack_named(me.who, s) && self.can_attack(me.who, *f, s).is_ok());
-                let grave = |g: &Game, s: &AttackSpec| s.riders.iter().filter_map(|r| r.condition).any(|c| super::ai_cast::control_weight(c) >= 3 && !conditions::has(g.who_conditions(*f), c) && !g.immune_to_condition(*f, c));
-                let fits = |g: &Game, s: &AttackSpec| g.attack_fits(me.who, s) && (g.attack_named(me.who, s) || !named || grave(g, s));
-                for s in specs.iter().filter(|s| fits(self, s)) {
-                    let better = match &best {
-                        None => true,
-                        Some(b) if grips(self, b) != grips(self, s) => grips(self, s),
-                        Some(b) if grave(self, b) != grave(self, s) && !(self.attack_named(me.who, s) && self.attack_named(me.who, b)) => grave(self, s),
-                        Some(b) if charger && !b.ranged && !s.ranged => worth(self, s) > worth(self, b),
-                        Some(_) => d <= 1 && !s.ranged,
-                    };
-                    if better && self.can_attack(me.who, *f, s).is_ok() {
-                        best = Some(s.clone());
-                    }
-                }
-                if let Some(s) = best {
+                let best = self.best_attacks(me.who, *f, &specs, needs_hold);
+                if let Some(s) = best.first() {
                     let hp = self.who_hp(*f).0;
                     // (Foes it can see first.)
                     let unseen = if self.can_see(me.who, *f) { 0 } else { 1000 };
                     // (The one it ran at before anyone.)
-                    let charged = if self.charges(me.who, *f, &s) { -10_000 } else { 0 };
-                    options.push((*f, s, charged + unseen + if focus { hp } else { d }));
+                    let charged = if self.charges(me.who, *f, s) { -10_000 } else { 0 };
+                    options.push((*f, best, charged + unseen + if focus { hp } else { d }));
                 }
             }
             // A thrown weapon only when no foe can be reached in melee this turn: walk up and strike.
-            if options.iter().any(|o| o.1.thrown) && self.melee_reachable(me.who, &specs, &foes, focus) {
-                options.retain(|o| !o.1.thrown);
+            if options.iter().any(|o| o.1[0].thrown) && self.melee_reachable(me.who, &specs, &foes, focus) {
+                options.retain(|o| !o.1[0].thrown);
             }
-            if let Some((target, spec, _)) = options.into_iter().min_by_key(|o| o.2) {
+            if let Some((target, mut equal, _)) = options.into_iter().min_by_key(|o| o.2) {
+                // (As good as each other, a tarrasque's Claw and Tail: the dice choose.)
+                let k = if equal.len() > 1 { crate::srd::dice::die(equal.len() as u32) as usize - 1 } else { 0 };
+                let spec = equal.swap_remove(k);
                 // Instead of the blow: a shove or a grapple when it pays.
                 if !spec.ranged && (if turn.multi.is_empty() { turn.attacks_left == 1 } else { !turn.action }) && self.ai_wrestle(me.who, me.side, target) {
                     return;

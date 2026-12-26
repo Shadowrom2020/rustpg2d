@@ -415,7 +415,7 @@ impl Game {
         // (Each with its space and its melee reach: a glaive's two tiles.)
         c.order
             .iter()
-            .filter(|f| f.side != me.side && !f.out && !f.down && !f.reacted)
+            .filter(|f| f.side != me.side && !f.out && !f.down && self.may_react(f))
             .filter(|f| self.can_strike_leaving(f.who))
             .filter_map(|f| Some((f.who, self.melee_spec(f.who)?.reach.max(1))))
             .filter(|(f, r)| self.who_dist(*f, who) <= *r)
@@ -529,7 +529,7 @@ impl Game {
         let t = &c.turn;
         let pip = |used: bool| if used { "-" } else { "o" };
         let me = c.current();
-        let reacted = me.reacted;
+        let reacted = !self.may_react(me);
         let econ = format!(
             "{}: {} {}/{}   {} {}   {} {}   {} {}",
             self.who_name(me.who),

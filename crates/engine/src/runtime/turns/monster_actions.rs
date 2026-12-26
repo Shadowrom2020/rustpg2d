@@ -24,6 +24,8 @@ pub(in crate::runtime) struct MonsterFx {
     pub legendary_left: u32,
     /// Its legendary points were given (at its first turn, or the first chance to use them).
     pub legendary_set: bool,
+    /// The legendary actions it can't take again before its next turn (`StatLegendary::once`).
+    pub legendary_taken: Vec<String>,
     pub resist_used: u32,
     /// It took what stops its regeneration since its last turn.
     pub regen_blocked: bool,
@@ -69,13 +71,16 @@ impl Game {
         d.concentration = a.concentration;
         d.duration_rounds = if a.concentration && a.rounds == 0 { 600 } else { a.rounds };
         d.duration = String::new();
-        d.parts = vec![SpellPart::Save { ability: a.save, half: a.half, fought: false }];
+        d.parts = if a.no_save { Vec::new() } else { vec![SpellPart::Save { ability: a.save, half: a.half, fought: false }] };
         if !a.dice.is_empty() {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
         }
         d.parts.extend(a.extra.iter().map(|x| SpellPart::Damage { by_level: vec![(0, x.dice.clone())], damage_type: x.damage_type }));
         if !a.max_hp.is_none() {
             d.parts.push(SpellPart::LowerMaxHp { loss: a.max_hp.clone() });
+        }
+        if a.pull_ft > 0 {
+            d.parts.push(SpellPart::Push { feet: a.pull_ft, toward: true });
         }
         d
     }
@@ -92,7 +97,7 @@ impl Game {
         if a.per_day > 0 {
             return used < a.per_day;
         }
-        if a.recharge == 0 && a.dice.is_empty() {
+        if a.recharge == 0 && a.dice.is_empty() && !a.at_will {
             return used == 0;
         }
         true
@@ -102,11 +107,11 @@ impl Game {
     /// grapple, charmed by it).
     fn action_takes(&self, who: Who, a: &StatAction, target: Who) -> bool {
         let spell = self.project.db.spell(&a.spell).filter(|_| !a.spell.is_empty());
-        a.max_size.is_none_or(|z| self.who_size(target) <= z) && spell.is_none_or(|d| d.allows_type(&self.who_kind(target))) && (a.only_on.is_empty() || a.only_on.iter().any(|s| self.is_in_state(who, *s, target)))
+        a.max_size.is_none_or(|z| self.who_size(target) <= z) && spell.is_none_or(|d| d.allows_type(&self.who_kind(target))) && (a.only_on.is_empty() || a.only_on.iter().any(|s| self.is_in_state(who, a, *s, target)))
     }
 
-    /// Whether `target` is what an action of `who`'s asks for.
-    fn is_in_state(&self, who: Who, state: TargetState, target: Who) -> bool {
+    /// Whether `target` is what action `a` of `who`'s asks for.
+    fn is_in_state(&self, who: Who, a: &StatAction, state: TargetState, target: Who) -> bool {
         let list = self.who_conditions(target);
         match state {
             TargetState::Willing => self.willing(who, target),
@@ -115,6 +120,43 @@ impl Game {
             TargetState::Incapacitated => !conditions::can_act(list),
             TargetState::GrappledByIt => conditions::has(list, Condition::Grappled) && conditions::origin_of(list, Condition::Grappled) == self.who_tag(who),
             TargetState::CharmedByIt => self.charmed_by(target) == Some(who),
+            TargetState::Unaffected => !self.under_action(who, a, target),
+        }
+    }
+
+    /// Whether `target` is under what `who`'s action `a` does (`action:Weakening Breath@130`).
+    pub(super) fn under_action(&self, who: Who, a: &StatAction, target: Who) -> bool {
+        let source = format!("{}{}@{}", conditions::ACTION, a.name, self.who_tag(who));
+        self.who_conditions(target).iter().any(|x| x.source == source)
+    }
+
+    /// The AI's Hasten this turn (a clay golem's): the Bonus Action, before it moves or strikes, for the way to a foe and the further
+    /// attack. True when it used it.
+    fn ai_haste_step(&mut self, me: Who, b: &crate::srd::StatBlock, foes: &[Who]) -> bool {
+        let fresh = self.fight.as_ref().is_some_and(|c| !c.turn.bonus && !c.turn.attacked && !c.turn.action && !c.turn.ai_walked);
+        let Some(a) = b.actions.iter().find(|a| a.dashes && !a.legendary_only && self.action_open(a) && self.action_ready(me, a)).filter(|_| fresh && !foes.is_empty()) else { return false };
+        let (speed, name) = (self.who_speed_now(me), self.who_name(me));
+        if let Some(c) = &mut self.fight {
+            *(if a.bonus { &mut c.turn.bonus } else { &mut c.turn.action }) = true;
+            c.turn.dash(speed);
+            c.turn.disengaged = true;
+            c.turn.attacks_left += a.more_attacks;
+            if let Some(p) = c.turn.multi.iter_mut().find(|p| !p.attacks.is_empty()) {
+                p.times += a.more_attacks;
+            }
+        }
+        self.fight_log(format!("{name}: {}", crate::lang::tr(&a.name)));
+        self.count_use(me, a);
+        true
+    }
+
+    /// Action `a` of `who`'s is used: to be recharged, or counted.
+    fn count_use(&mut self, who: Who, a: &StatAction) {
+        if let Some(m) = self.mon_mut(who) {
+            if a.recharge > 0 {
+                m.spent.push(a.name.clone());
+            }
+            *m.used.entry(a.name.clone()).or_default() += 1;
         }
     }
 
@@ -166,12 +208,7 @@ impl Game {
         self.resolve_spell(who, &d, 0, &targets, Some(point));
         self.resolving.action_dc = None;
         self.resolving.action = None;
-        if let Some(m) = self.mon_mut(who) {
-            if a.recharge > 0 {
-                m.spent.push(a.name.clone());
-            }
-            *m.used.entry(a.name.clone()).or_default() += 1;
-        }
+        self.count_use(who, a);
     }
 
     /// `who` regains as many hit points as its action's target took (`taken`) damage of `types` (a vampire's Bite).
@@ -196,9 +233,12 @@ impl Game {
             return false;
         }
         let foes = self.ai_foes(me, side);
+        if self.ai_haste_step(me, &b, &foes) {
+            return true;
+        }
         let mut hits = None;
         let mut best: Option<(StatAction, CastAt, usize)> = None;
-        for a in b.actions.iter().filter(|a| !a.legendary_only && self.action_open(a) && self.action_ready(me, a)) {
+        for a in b.actions.iter().filter(|a| !a.legendary_only && !a.dashes && self.action_open(a) && self.action_ready(me, a)) {
             // (A vampire's Charm: only for the Bite that follows on it, and not while it has somebody to bite.)
             if self.charms_for_nothing(me, &b, a, &foes) {
                 continue;
@@ -242,7 +282,7 @@ impl Game {
     /// How near a foe must be (tiles) for a ready save action of `who`'s this turn; 0: it has none.
     pub(super) fn ai_action_range(&self, who: Who, foes: &[Who]) -> i32 {
         let Some(b) = self.who_block(who) else { return 0 };
-        let ready = b.actions.iter().filter(|a| !a.legendary_only && self.action_open(a) && self.action_ready(who, a) && !self.charms_for_nothing(who, &b, a, foes));
+        let ready = b.actions.iter().filter(|a| !a.legendary_only && !a.dashes && self.action_open(a) && self.action_ready(who, a) && !self.charms_for_nothing(who, &b, a, foes));
         ready.filter(|a| foes.iter().any(|f| self.action_takes(who, a, *f))).map(|a| (a.range_ft.max(a.area.map_or(0, |x| x.feet)) / 5).max(1) as i32).max().unwrap_or(0)
     }
 
@@ -264,6 +304,7 @@ impl Game {
         if let Some(m) = self.mon_mut(who) {
             m.spent.retain(|s| !back.contains(s));
             (m.legendary_left, m.legendary_set) = (b.legendary_points, true);
+            m.legendary_taken.clear();
         }
         let Some(r) = b.regeneration else { return };
         let (blocked, down) = self.mon(who).map_or((false, false), |m| (m.regen_blocked, m.regen_down));
@@ -357,7 +398,8 @@ impl Game {
             let left = self.mon(who).map_or(0, |m| m.legendary_left);
             let foes = self.ai_foes(who, side);
             let mut done = false;
-            for l in b.legendary.iter().filter(|l| l.cost.max(1) <= left) {
+            let taken = self.mon(who).map(|m| m.legendary_taken.clone()).unwrap_or_default();
+            for l in b.legendary.iter().filter(|l| l.cost.max(1) <= left && !(l.once && taken.contains(&l.name))) {
                 if !l.attack.is_empty() {
                     let Some(spec) = self.attack_specs(who).into_iter().find(|s| s.name == l.attack) else { continue };
                     let Some(target) = foes.iter().copied().find(|f| !spec.ranged && self.who_dist(who, *f) <= spec.reach.max(1)) else { continue };
@@ -373,6 +415,7 @@ impl Game {
                 if done {
                     if let Some(m) = self.mon_mut(who) {
                         m.legendary_left = m.legendary_left.saturating_sub(l.cost.max(1));
+                        m.legendary_taken.push(l.name.clone());
                     }
                     break;
                 }

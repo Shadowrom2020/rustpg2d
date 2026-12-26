@@ -284,7 +284,7 @@ impl Game {
         match a.cost {
             ActCost::Action if t.action => return Err("Action used"),
             ActCost::Bonus if t.bonus => return Err("Bonus action used"),
-            ActCost::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
+            ActCost::Reaction if c.fighter(who).is_some_and(|f| !self.may_react(f)) => return Err("Reaction used"),
             _ => {}
         }
         // (A rage that would end with this turn: the Bonus Action extends it and costs no use.)
@@ -1221,7 +1221,7 @@ impl Game {
     /// Missiles against a ranged weapon ([`Self::dodge_hit`] is Uncanny Dodge). Returns the damage left.
     pub(super) fn react_to_hit(&mut self, target: Who, spec: &AttackSpec, amount: i32, react: super::reactions::ReactChoice) -> i32 {
         use super::reactions::ReactChoice;
-        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| self.may_react(f) && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
         if free && !spec.spell && spec.ranged && amount > 0 && react == ReactChoice::Deflect {
             let tname = self.who_name(target);
             if let Some(((dice, a, per), level)) = self.who_traits(target).and_then(|t| t.rider_at(|e| if let FeatureEffect::ReactionReduceRanged { dice, ability, per_level } = e { Some((dice.clone(), *ability, *per_level)) } else { None })) {
@@ -1238,7 +1238,7 @@ impl Game {
     /// Uncanny Dodge, the target's reaction `react` to a hit it sees coming: half of the whole attack's damage, rounded down
     /// (SRD 5.2.1: "halve the attack's damage against you"), every part of it (a flame tongue's fire, Sneak Attack, a smite).
     pub(super) fn dodge_hit(&mut self, attacker: Who, target: Who, parts: &mut [(i32, Option<DamageType>)], react: super::reactions::ReactChoice) {
-        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| self.may_react(f) && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
         let seen = !self.fight.as_ref().and_then(|c| c.fighter(attacker)).is_some_and(|f| f.hidden) && !conditions::rules(self.who_conditions(attacker)).invisible;
         if react != super::reactions::ReactChoice::UncannyDodge || !free || !seen || parts.iter().all(|p| p.0 <= 0) || self.who_rider(target, |e| (*e == FeatureEffect::ReactionHalveDamage).then_some(())).is_none() {
             return;
@@ -1252,7 +1252,7 @@ impl Game {
     /// damage and any other damage of the same type until the end of the current turn"): against the type of `parts` it takes
     /// the most of and has no resistance to yet.
     pub(super) fn hunters_defense(&mut self, target: Who, parts: &[(i32, Option<DamageType>)]) {
-        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| self.may_react(f) && !f.down && !f.out) && conditions::can_act(self.who_conditions(target));
         if !free || self.who_rider(target, |e| (*e == FeatureEffect::ReactionResistDamage).then_some(())).is_none() {
             return;
         }
@@ -1379,7 +1379,7 @@ impl Game {
             }
             // (Another attack at once: an allosaurus's Bite after its charge.)
             let follows = if r.then_attack.is_empty() || saved { None } else { self.attack_specs(who).into_iter().find(|s| s.name.eq_ignore_ascii_case(&r.then_attack) && !s.ranged) };
-            if r.condition.is_none() && r.after.buff.is_none() {
+            if r.condition.is_none() && r.after.buff.is_none() && r.after.buffs.is_empty() {
                 if let Some(s) = follows {
                     self.make_attack(who, target, &s);
                 }
@@ -1396,7 +1396,7 @@ impl Game {
                 continue;
             }
             let saved_text = if save_text.is_empty() || !r.dice.is_empty() { String::new() } else { format!("{save_text}, ") };
-            let what = r.condition.map(|c| crate::lang::tr_ui(c.name()).into_owned()).or_else(|| r.after.buff.as_ref().map(Self::buff_summary)).unwrap_or_default();
+            let what = r.condition.map(|c| crate::lang::tr_ui(c.name()).into_owned()).or_else(|| r.after.buff.iter().chain(&r.after.buffs).next().map(Self::buff_summary)).unwrap_or_default();
             self.fight_log(format!("{tname}: {saved_text}{what}"));
             if let Some(s) = follows {
                 self.make_attack(who, target, &s);
@@ -1442,13 +1442,20 @@ impl Game {
         if let Some(conditions::Buff::Compelled { mark, .. }) = &mut buff {
             *mark = tag.clone();
         }
+        // (All its tentacles or claws are full: no further creature is held.)
+        if list.contains(&Condition::Grappled) && self.holds_at_once(who) > 1 {
+            let held = self.held_by(who);
+            if !held.contains(&target) && held.len() >= self.holds_at_once(who) {
+                return false;
+            }
+        }
         let Some(l) = self.who_conditions_mut(target) else { return false };
         for (k, c) in list.iter().enumerate() {
             let spec = ConditionSpec { ongoing: a.ongoing.clone().filter(|_| k == 0), ..ConditionSpec::new(*c, secs) };
             conditions::apply_counted(l, &spec, &source, &turns_of);
             conditions::set_origin(l, *c, &tag, if k == 0 { e.escape_dc } else { 0 });
         }
-        if let Some(b) = buff {
+        for b in buff.into_iter().chain(a.buffs.iter().cloned()) {
             conditions::apply_counted(l, &ConditionSpec::boon(b, secs), &source, &turns_of);
         }
         if !source.is_empty() {
@@ -1472,7 +1479,7 @@ impl Game {
     }
 
     /// What `source` (`act:Turn Undead@player`, `bless@130`) is called, translated.
-    pub(super) fn source_name(&self, source: &str) -> String {
+    pub(in crate::runtime) fn source_name(&self, source: &str) -> String {
         let id = source.rsplit_once('@').map_or(source, |(id, _)| id);
         match id.strip_prefix("act:").or_else(|| id.strip_prefix(conditions::ACTION)) {
             Some(name) => crate::lang::tr(name).to_string(),
@@ -1510,8 +1517,8 @@ impl Game {
             if wakes {
                 self.fight_log(format!("{name} {}", crate::lang::tr_ui("wakes up")));
             }
-            self.repeat_when_hurt(who);
         }
+        self.repeat_when_hurt(who);
     }
 
     /// What lasts only while the one who did it stands (or can act: a cleric's Turn Undead) is over when that one doesn't.
@@ -1540,7 +1547,16 @@ impl Game {
     /// Action: the other two are gone for this turn. Asked whenever the turn goes on.
     pub(super) fn one_thing(&mut self) {
         let Some(who) = self.fight.as_ref().map(|c| c.current().who) else { return };
+        let either = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::OneAction));
         if !conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::OneThing)) {
+            // (An action or a Bonus Action, not both: a copper dragon's Slowing Breath. It moves as it likes.)
+            if let Some(t) = self.fight.as_mut().map(|c| &mut c.turn).filter(|_| either) {
+                if t.action || t.attacked {
+                    t.bonus = true;
+                } else if t.bonus {
+                    (t.action, t.attacks_left) = (true, 0);
+                }
+            }
             return;
         }
         let Some(t) = self.fight.as_mut().map(|c| &mut c.turn) else { return };
@@ -1557,6 +1573,23 @@ impl Game {
             }
             (t.bonus, t.rooted, t.speed) = (true, true, t.moved);
         }
+    }
+
+    /// Whether `f` may take a reaction: it has taken none since its last turn, and nothing keeps it from it (`Buff::NoReactions`).
+    pub(super) fn may_react(&self, f: &super::Fighter) -> bool {
+        !f.reacted && !conditions::buffs(self.who_conditions(f.who)).any(|b| matches!(b, conditions::Buff::NoReactions))
+    }
+
+    /// Whom `who` holds in its grapples now (a roper's tentacles).
+    pub(super) fn held_by(&self, who: Who) -> Vec<Who> {
+        let tag = self.who_tag(who);
+        let Some(c) = &self.fight else { return Vec::new() };
+        c.order.iter().filter(|f| !f.out && f.who != who).map(|f| f.who).filter(|w| conditions::origin_of(self.who_conditions(*w), Condition::Grappled) == tag).collect()
+    }
+
+    /// How many creatures `who` can hold at once with the attacks that grapple (`HitRider::holds`: a roper's six tentacles).
+    pub(super) fn holds_at_once(&self, who: Who) -> usize {
+        self.who_block(who).and_then(|b| b.attacks.iter().flat_map(|a| &a.on_hit).filter(|r| r.condition == Some(Condition::Grappled)).map(|r| r.holds).max()).unwrap_or(0).max(1) as usize
     }
 
     /// How far (tiles) a creature may stand from `who` and still be grappled by it: next to it, or the reach of its grappling
@@ -1633,7 +1666,7 @@ impl Game {
             return;
         }
         let current = self.fight.as_ref().is_some_and(|c| c.current().who == target);
-        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| !f.reacted && !f.down && !f.out);
+        let free = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| self.may_react(f) && !f.down && !f.out);
         if current || !free || self.tiles_between(by, target) > 1 || !conditions::can_act(self.who_conditions(target)) {
             return;
         }

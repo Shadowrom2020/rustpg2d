@@ -611,6 +611,14 @@ const LABELS: &[(&str, &str)] = &[
     ("Aftermath.rest_dc", "Save after a long rest (DC)"),
     ("Aftermath.rest_max_hp", "Failed then: off its maximum HP"),
     ("Aftermath.shares_damage", "Shares its damage"),
+    ("Aftermath.buffs", "More banes"),
+    ("StatAction.no_save", "Without a saving throw"),
+    ("StatAction.pull_ft", "Pulls the target closer"),
+    ("StatAction.at_will", "As often as it likes"),
+    ("StatAction.dashes", "Dash and Disengage for itself"),
+    ("StatAction.more_attacks", "Attacks more this turn"),
+    ("StatLegendary.once", "Once until its next turn"),
+    ("HitRider.holds", "Creatures it holds at once"),
     ("SpellPart.Repeat.kept", "Stays after the full duration"),
     ("SpellPart.ThenSave.lets_go", "Drops the metal it holds"),
     ("FeatureEffect.ConditionImmunity.raging", "Only while raging"),
@@ -1357,7 +1365,7 @@ pub const STYLES_TOO: &[&str] = &["Appearance.parts"];
 const UNITS: &[(&str, &str, f64, f64)] = &[
     // Distances of the SRD's rules, in feet.
     ("*.speed_ft", "ft", 0.0, f64::NAN), ("*.walk_ft", "ft", 0.0, f64::NAN), ("*.darkvision_ft", "ft", 0.0, f64::NAN),
-    ("*.reach_ft", "ft", 0.0, f64::NAN), ("*.range_ft", "ft", 0.0, f64::NAN), ("*.long_ft", "ft", 0.0, f64::NAN),
+    ("*.reach_ft", "ft", 0.0, f64::NAN), ("StatAction.pull_ft", "ft", 0.0, f64::NAN), ("*.range_ft", "ft", 0.0, f64::NAN), ("*.long_ft", "ft", 0.0, f64::NAN),
     ("*.feet", "ft", 0.0, f64::NAN), ("*.height_ft", "ft", 0.0, f64::NAN), ("Lasting.rolls", "ft", 0.0, f64::NAN), ("*.fall_ft", "ft", 0.0, f64::NAN), ("*.moved_ft", "ft", 0.0, f64::NAN),
     ("Weapon.thrown_ft", "ft", 0.0, f64::NAN),
     ("Speeds.fly", "ft", 0.0, f64::NAN), ("Speeds.swim", "ft", 0.0, f64::NAN), ("Speeds.climb", "ft", 0.0, f64::NAN), ("Speeds.burrow", "ft", 0.0, f64::NAN),

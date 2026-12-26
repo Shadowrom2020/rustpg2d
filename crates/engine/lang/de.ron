@@ -1605,6 +1605,7 @@
         "more than": "mehr als",
         "badge:DIS": "NAC",
         "badge:-OA": "-GA",
+        "badge:-RE": "-RE",
         "badge:GLO": "LEU",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "m",
@@ -1642,6 +1643,8 @@
         "badge:ONE": "EIN",
         "badge:MAX": "MAX",
         "Only one a turn: move, action or bonus action": "Nur eines je Zug: Bewegung, Aktion oder Bonusaktion",
+        "Only one a turn: action or bonus action": "Nur eines je Zug: Aktion oder Bonusaktion",
+        "No reactions": "Keine Reaktionen",
         "Ends when hurt": "Endet bei Schaden",
         "Saves again when hurt": "Rettet bei Schaden erneut",
         "Another's action ends it": "Die Aktion eines anderen beendet es",

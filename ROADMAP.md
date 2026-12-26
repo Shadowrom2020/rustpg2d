@@ -466,6 +466,9 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   Mended (2026-12-26): what belongs to a monster's *Multiattack* (`StatBlock.multiattack_of`, `turns/multi.rs`), the vampire's *Charm*,
   charms and dominations that end or are saved against again when hurt, two damage types of a spell as one hit, *Superior Hunter's
   Defense* as Resistance to a type.
+  Mended (2026-12-26): concentration that holds nobody any more, damage taken by temporary hit points, the AI's choice among equal attacks,
+  the levels of monsters' spells, one more target for a higher slot, what was named in a Multiattack and not built (roper, copper and gold
+  dragons, clay golem) and the vampire's *Beguile*. Left: a rust monster's *Antennae* (an item has no wear of its own).
   Open, found since (the grouping is a proposal):
 
   *Mended with the rest of A4 (2026-12-24):* a fall outside a fight hurts a party member too, and poison outside fights counts a

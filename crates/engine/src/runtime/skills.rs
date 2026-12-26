@@ -117,6 +117,7 @@ impl Game {
             self.tick_areas(dt, None);
         }
         self.drop_concentration_when_incapacitated();
+        self.drop_idle_concentration();
         self.end_broken_bonds();
     }
 

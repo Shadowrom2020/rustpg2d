@@ -909,7 +909,7 @@
                 ),
                 (
                     spell: "fireball",
-                    level: 3,
+                    level: 4,
                     innate: true,
                     per_day: 2,
                 ),
@@ -1057,13 +1057,13 @@
                 ),
                 (
                     spell: "lightning-bolt",
-                    level: 3,
+                    level: 7,
                     innate: true,
                     per_day: 2,
                 ),
                 (
                     spell: "cone-of-cold",
-                    level: 5,
+                    level: 9,
                     innate: true,
                     per_day: 1,
                 ),

@@ -18,13 +18,13 @@ fn start(name: &str) -> bool {
 }
 
 /// The starter library's spells in place of the example's.
-fn library_spells(p: &mut Project) {
+pub(crate) fn library_spells(p: &mut Project) {
     let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/starter_library/defs/spells.ron");
     p.db.spells = ron::from_str::<Vec<SpellDef>>(&std::fs::read_to_string(file).unwrap()).unwrap();
 }
 
 /// The goblin has the whole stat block of `id`, hits always and hardly hurts.
-fn as_whole(id: &str) -> impl Fn(&mut Project) {
+pub(crate) fn as_whole(id: &str) -> impl Fn(&mut Project) {
     let from = library(id);
     move |p: &mut Project| {
         library_spells(p);
@@ -46,7 +46,7 @@ fn as_whole(id: &str) -> impl Fn(&mut Project) {
 }
 
 /// The names of what the goblin did in `lines`, in order: attacks, and save actions with a `!`.
-fn uses(b: &StatBlock, lines: &[String]) -> Vec<String> {
+pub(crate) fn uses(b: &StatBlock, lines: &[String]) -> Vec<String> {
     let mut out = Vec::new();
     for l in lines {
         if let Some(rest) = l.strip_prefix("Goblin Archer > ") {
@@ -59,7 +59,7 @@ fn uses(b: &StatBlock, lines: &[String]) -> Vec<String> {
 }
 
 /// Plays the goblin's next turn; the lines it added to the log.
-fn its_turn(g: &mut Game) -> Vec<String> {
+pub(crate) fn its_turn(g: &mut Game) -> Vec<String> {
     let before = log(g).split(" | ").count();
     assert_eq!(g.turn_command("end"), "ok");
     frames(g, 2);

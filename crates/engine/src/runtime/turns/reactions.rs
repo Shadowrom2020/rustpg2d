@@ -149,7 +149,7 @@ impl Game {
 
     /// `who` can react now: its reaction unused, standing, able to act.
     fn reaction_free(&self, who: Who) -> bool {
-        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| !f.reacted && !f.down && !f.out) && conditions::can_act(self.who_conditions(who))
+        self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| self.may_react(f) && !f.down && !f.out) && conditions::can_act(self.who_conditions(who))
     }
 
     /// The lowest slot `who` can cast spell `id` with now (None = it can't).

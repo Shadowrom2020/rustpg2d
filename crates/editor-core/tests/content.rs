@@ -1626,8 +1626,8 @@ fn what_happens_around_a_creature_is_as_its_text_says() {
             let d = &a.does;
             let dc = number_after(t, "Saving Throw: DC ").unwrap_or(0) as i32;
             let save = ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"].iter().position(|x| t.contains(&format!("{x} Saving Throw")));
-            // (The damage in the text, "31 (9d6) Fire damage plus 31 (9d6) Force damage".)
-            let dice: Vec<&str> = t.split('(').skip(1).filter_map(|x| x.split_once(") ").filter(|x| x.1.split_whitespace().nth(1).is_some_and(|w| w.starts_with("damage")))).map(|x| x.0).collect();
+            // (The damage in the text, "31 (9d6) Fire damage plus 31 (9d6) Force damage"; not what an aboleth's curse does later.)
+            let dice: Vec<&str> = t.split("The target is cursed").next().unwrap().split('(').skip(1).filter_map(|x| x.split_once(") ").filter(|x| x.1.split_whitespace().nth(1).is_some_and(|w| w.starts_with("damage")))).map(|x| x.0).collect();
             let deals: Vec<&str> = Some(d.dice.as_str()).filter(|x| !x.is_empty()).into_iter().chain(d.extra.iter().map(|x| x.dice.as_str())).collect();
             let feet = number_after(t, "in a ").or(number_after(t, "within ")).unwrap_or(0);
             let of = [
@@ -2402,7 +2402,7 @@ fn legendary_actions_and_holds_agree_with_their_texts() {
         }
     }
     holds.sort();
-    assert_eq!(once, 40, "legendary actions taken once a round");
+    assert_eq!(once, 41, "legendary actions taken once a round");
     assert_eq!(holds, ["aboleth 4", "chain-devil 2", "chuul 2", "giant-crab 2", "giant-scorpion 2", "glabrezu 2", "kraken 10", "otyugh 2", "roper 6", "vampire 2", "vampire-spawn 2"]);
 }
 

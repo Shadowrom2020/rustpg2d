@@ -821,6 +821,11 @@ fn english_cut(_what: BadgeWord, word: &str) -> String {
     badge_cut(word)
 }
 
+/// `word` of kind `what` cut to a badge, unless that reads like an ability's short name (Confusion: `CON`, Intimidation: `INT`).
+fn cut_apart(fixed: BadgeFixed, cut: BadgeCut, what: BadgeWord, word: &str) -> Option<String> {
+    Some(cut(what, word)).filter(|b| !super::Ability::ALL.iter().any(|a| fixed(a.short(), a.short()) == *b))
+}
+
 impl Buff {
     /// A short badge of what it does (an item's boon: `STR`, `FIR`, `HST`), in English.
     pub fn badge(&self) -> String {
@@ -836,7 +841,7 @@ impl Buff {
             Buff::Ac { .. } | Buff::AcBase { .. } => f("AC"),
             Buff::Speed { .. } => f("SPD"),
             Buff::Haste => f("HST"),
-            Buff::Resistance { types } => types.first().map_or_else(|| f("RES"), |t| cut(BadgeWord::DamageType, t)),
+            Buff::Resistance { types } => types.first().and_then(|t| cut_apart(fixed, cut, BadgeWord::DamageType, t)).unwrap_or_else(|| f("RES")),
             Buff::AbilityScore { ability, .. } => f(ability.short()),
             Buff::PoisonSaves => f("PSN"),
             Buff::HitDamage { .. } => f("DMG"),
@@ -857,7 +862,7 @@ impl Buff {
             Buff::SpiderClimb => f("CLM"),
             Buff::Fly { .. } => f("FLY"),
             Buff::Tongues => f("LNG"),
-            Buff::SkillBonus { skill, .. } => cut(BadgeWord::Skill, skill),
+            Buff::SkillBonus { skill, .. } => cut_apart(fixed, cut, BadgeWord::Skill, skill).unwrap_or_else(|| f("CHK")),
             Buff::Detect { .. } => f("DET"),
             Buff::NoHealing => f("-HP"),
             Buff::Exposed { .. } => f("EXP"),
@@ -1028,10 +1033,11 @@ impl ActiveCondition {
             _ if (self.source.starts_with("item:") || self.source == BOON || self.source == MAX_HP) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
             // (… and what a feature or a stat block's action or hit gave: they are no spells, whose names a badge is cut from.)
             _ if (self.source.starts_with("act:") || self.source.starts_with(ACTION)) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
-            _ if self.buff.is_some() => cut(BadgeWord::Source, self.source.split('@').next().unwrap_or("")),
+            // (A spell's: its name cut, or what it does when that reads like an ability, Confusion's CON.)
+            _ if self.buff.is_some() => cut_apart(fixed, cut, BadgeWord::Source, self.source.split('@').next().unwrap_or("")).unwrap_or_else(|| self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut))),
             (Some(Condition::Exhaustion), _) => format!("{}{}", fixed("EXH", "EXH"), self.level),
             (Some(c), _) if c != Condition::Any => fixed(c.badge(), c.badge()),
-            (_, Some(o)) => o.damage_type.map_or_else(|| fixed("REG", "REG"), |t| cut(BadgeWord::DamageType, t.id())),
+            (_, Some(o)) => o.damage_type.map_or_else(|| fixed("REG", "REG"), |t| cut_apart(fixed, cut, BadgeWord::DamageType, t.id()).unwrap_or_else(|| fixed("DMG", "DMG"))),
             _ => "?".into(),
         };
         match self.remaining {

@@ -106,11 +106,11 @@ impl Game {
             let tiles = self.area_tiles(who, d, point);
             let self_origin = d.range == SpellRange::Caster && matches!(area.shape, Shape::Sphere | Shape::Cylinder | Shape::Cone | Shape::Line | Shape::Cube);
             // (A spell for some creature types alone: the others are left out.)
-            let mut hit: Vec<Who> = c.order.iter().filter(|f| !f.out && !(self_origin && f.who == who)).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| tiles.contains(p)) && d.allows_type(&self.who_kind(*w))).collect();
+            let mut hit: Vec<Who> = c.order.iter().filter(|f| !f.out && !(self_origin && f.who == who)).map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|p| tiles.contains(p)) && d.allows_type(&self.who_kind(*w)) && self.may_be_taken(who, d, *w)).collect();
             // (Of the caster's choice, Slow's six, Mass Cure Wounds': foes for a spell that harms, else its own side; those who
             // need it, those nearest the middle first.)
             if let Some(n) = d.target_count(slot) {
-                hit.retain(|w| self.willing(who, *w) != d.offensive());
+                hit.retain(|w| self.willing(who, *w) != d.offensive() && self.gains_from(d, slot, *w));
                 hit.sort_by_key(|w| (self.need_of(d, *w), self.dist_to(*w, point)));
                 hit.truncate(n as usize);
             }
@@ -132,6 +132,13 @@ impl Game {
         if !d.allows_type(&self.who_kind(target)) {
             return Err("Not a creature this spell works on");
         }
+        // ("Another creature"; "a creature that you can see within range".)
+        if target == who && d.parts.contains(&SpellPart::NotCaster) {
+            return Err("Not on yourself");
+        }
+        if !self.may_be_taken(who, d, target) {
+            return Err("You can't see them");
+        }
         // Charmed: no harmful spell (an attack or a save) at the charmer.
         if self.charmed_by(who) == Some(target) && d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. })) {
             return Err("Charmed");
@@ -149,12 +156,30 @@ impl Game {
                 // (Or within so many feet of the first, wherever the caster is: Chain Lightning leaps.)
                 let near = d.parts.iter().find_map(|p| if let SpellPart::NearFirst { feet } = p { Some((*feet / 5) as i32) } else { None });
                 let (from, far) = near.map_or((who, reach.max(1)), |n| (target, n));
-                let mut more: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != target && Some(f.side) == side).map(|f| f.who).filter(|w| self.who_dist(from, *w) <= far && d.allows_type(&self.who_kind(*w))).collect();
+                let mut more: Vec<Who> = c.order.iter().filter(|f| !f.out && f.who != target && Some(f.side) == side).map(|f| f.who).filter(|w| self.who_dist(from, *w) <= far && d.allows_type(&self.who_kind(*w)) && (near.is_some() || self.may_be_taken(who, d, *w)) && self.gains_from(d, slot, *w)).collect();
                 more.sort_by_key(|w| (self.need_of(d, *w), self.who_dist(from, *w)));
                 targets.extend(more.into_iter().take(n.saturating_sub(1)));
             }
         }
         Ok((targets, point))
+    }
+
+    /// Whether spell `d` cast by `who` may take `w` at all: not its caster (`SpellPart::NotCaster`), nor one the caster can't
+    /// see (`SpellPart::InSight`; itself always).
+    pub(in crate::runtime) fn may_be_taken(&self, who: Who, d: &SpellDef, w: Who) -> bool {
+        if w == who {
+            return !d.parts.contains(&SpellPart::NotCaster);
+        }
+        !d.parts.contains(&SpellPart::InSight) || self.can_see(who, w)
+    }
+
+    /// Whether spell `d` at slot level `slot` would do anything for `w`: not Aid for one whose hit point maximum the same spell has
+    /// raised by as much already.
+    pub(in crate::runtime) fn gains_from(&self, d: &SpellDef, slot: u32, w: Who) -> bool {
+        let Some(by) = d.parts.iter().find_map(|p| if let SpellPart::RaiseMaxHp { by_level } = p { Some(by_level) } else { None }) else { return true };
+        let most = crate::skills::dice_at(by, slot.max(d.level)).and_then(|x| crate::srd::Expr::parse(x).ok()).map_or(0, |e| e.range(&crate::srd::dice::NoMods).1 as i32);
+        let mark = format!("{}@", d.id);
+        !self.who_conditions(w).iter().any(|a| a.source.starts_with(&mark) && matches!(a.buff, Some(conditions::Buff::MoreMaxHp { hp }) if hp >= most))
     }
 
     /// For choosing whom spell `d` takes: 0 for one it does something for, 1 for one with all its hit points when it only heals.
@@ -232,6 +257,10 @@ impl Game {
         // (Heat Metal used again: only on one that still touches the metal.)
         if again.is_some() && d.parts.iter().any(|p| matches!(p, SpellPart::ThenSave { lets_go: true, .. })) && matches!(at, CastAt::On(w) if self.let_go_of(w, &self.spell_source(who, &d))) {
             return Err("It dropped the metal");
+        }
+        // ("If the object is within range": on later turns Heat Metal's caster needn't see who holds it.)
+        if again.is_some() && d.parts.iter().any(|p| matches!(p, SpellPart::ThenSave { lets_go: true, .. })) {
+            d.parts.retain(|p| *p != SpellPart::InSight);
         }
         let option_slot = if again.is_some() { asked_slot } else { slot };
         if !scroll && !self.cast_options(who).iter().any(|(s, l)| s == id && *l == option_slot) {
@@ -407,6 +436,8 @@ impl Game {
         if set {
             self.resolving.ability.set(self.spell_class_ability(caster, &d.id));
         }
+        // (As the slot makes it: how long it lasts, its boons' dice.)
+        let d = &d.clone().at_slot(slot);
         self.blamed(Some(caster), |g| g.spell_parts_on(caster, d, slot, targets, point, again));
         if set {
             self.resolving.ability.set(None);
@@ -431,6 +462,11 @@ impl Game {
     /// Whether `t` can't see a pattern of light around it (`SpellPart::Seen`): blinded, or in fog or magical darkness.
     fn blind_to_spell(&self, t: Who) -> bool {
         conditions::rules(self.who_conditions(t)).blinded || self.who_space(t).iter().all(|p| self.area_obscures(*p).is_some())
+    }
+
+    /// Whether `t` is small enough to be pushed or pulled by the save action being resolved (`StatAction::push_size`).
+    fn push_fits(&self, t: Who) -> bool {
+        self.effect_fits(t) && self.resolving.action.as_ref().and_then(|a| a.push_size).is_none_or(|z| self.who_size(t) <= z)
     }
 
     /// Whether `t` is small enough for what the save action being resolved does besides its damage (`StatAction::effect_size`).
@@ -809,7 +845,7 @@ impl Game {
                             self.cure_one_disease(t);
                         }
                     }
-                    SpellPart::Buff { buff, on_caster, until, rounds } => {
+                    SpellPart::Buff { buff, on_caster, until, rounds, .. } => {
                         // (One on the caster alone lands once, after the targets.)
                         if *on_caster {
                             continue;
@@ -875,7 +911,7 @@ impl Game {
                             self.fight_log(format!("{tname}: {save_text}"));
                             save_text.clear();
                         }
-                        if (tested && !landed) || !self.effect_fits(t) {
+                        if (tested && !landed) || !self.push_fits(t) {
                             continue;
                         }
                         // (Over a chasm's edge: the save against the spell's DC.)
@@ -893,7 +929,7 @@ impl Game {
                         self.lose_max_hp(t, loss, &taken, false, &crate::lang::tr(&d.name));
                     }
                     // (Power Word Kill: no save of its own; a failed one when the spell has one, Divine Word.)
-                    SpellPart::Kill { hp } => {
+                    SpellPart::Kill { hp, falls } => {
                         if tested && !landed {
                             continue;
                         }
@@ -901,7 +937,13 @@ impl Game {
                         if now <= *hp as i32 {
                             let saved_text = if save_text.is_empty() || damage.is_some() { String::new() } else { format!("{save_text}, ") };
                             self.fight_log(format!("{tname}: {saved_text}{now} {}", crate::lang::tr_ui("HP")));
-                            self.dies(t);
+                            // (Death Glare: down to 0 hit points, where the rest of it does nothing more.)
+                            if *falls {
+                                self.loses_hp(t, now, &[]);
+                                gate = false;
+                            } else {
+                                self.dies(t);
+                            }
                         }
                     }
                     _ => {}
@@ -969,7 +1011,7 @@ impl Game {
         for part in &d.parts {
             match part {
                 // (A boon on the caster alone: Detect Magic's senses, whoever else the area reached.)
-                SpellPart::Buff { buff, on_caster: true, until, rounds } => {
+                SpellPart::Buff { buff, on_caster: true, until, rounds, .. } => {
                     let mut buff = buff.clone();
                     if let conditions::Buff::Compelled { mark, .. } | conditions::Buff::Bond { mark } = &mut buff {
                         *mark = self.who_tag(caster);
@@ -1722,6 +1764,7 @@ impl Game {
             return;
         }
         let (old, new) = (self.who_pos(caster), feet_spot(t, ts));
+        let was = self.who_space(caster);
         match self.who_index(caster) {
             None => {
                 self.player_mut().pos = new;
@@ -1740,6 +1783,8 @@ impl Game {
         if self.fight.is_some() {
             self.fight_log(format!("{name} {} {},{}", crate::lang::tr_ui("teleports to"), t.0, t.1));
         }
+        let now = self.who_space(caster);
+        self.areas_on_way(caster, &[was, now], false);
     }
 
     /// An HP pool (Sleep, Color Spray): the targets with the fewest hit points first get
@@ -1840,6 +1885,7 @@ impl Game {
         let fly = self.who_flies(who);
         let mut last = start;
         let mut moved = 0;
+        let mut way = vec![self.who_space(who)];
         let mut chasm = None;
         for k in 1..=tiles.max(0) {
             let t = (start.0 + (ux * k as f32).round() as i32, start.1 + (uy * k as f32).round() as i32);
@@ -1867,11 +1913,15 @@ impl Game {
             }
             last = t;
             moved += 1;
+            way.push(space);
         }
         if last != start {
             self.put_space(who, last, n);
+            // (Into a lasting area, through one: confused or compelled it walks there itself.)
+            self.areas_on_way(who, &way, matches!(edge, crate::runtime::chasms::Edge::Stops));
         }
-        if let Some(at) = chasm {
+        let gone = self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.out);
+        if let Some(at) = chasm.filter(|_| !gone) {
             self.pushed_to_chasm(who, last, at, edge);
         }
         moved

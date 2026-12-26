@@ -219,7 +219,7 @@ fn a_cloaker_halves_its_damage_and_its_victim_takes_as_much() {
         return;
     }
     let tmp = Scratch::new("share");
-    let mut game = room_with(&tmp, "wizard", 5, &["magic-missile"], 300, |p| {
+    let mut game = room_with(&tmp, "wizard", 5, &["magic-missile", "burning-hands"], 300, |p| {
         hits_like("cloaker", "Attach")(p);
         stats(p, "goblin", |s| (s.attacks[0].dice, s.attacks[0].extra) = ("1".into(), Vec::new()));
     });
@@ -227,14 +227,16 @@ fn a_cloaker_halves_its_damage_and_its_victim_takes_as_much() {
     my_turn(g);
     assert_eq!(hero(g), ["blinded"], "{}", log(g));
     let (mine, gob) = (g.world.hero.hp.unwrap(), foe_hp(g));
-    // (Blinded, a sword would miss often: the missiles always hit.)
-    assert_eq!(g.turn_command("cast magic-missile Gob"), "ok");
+    // Magic Missile is for "a creature of your choice that you can see": not for one with a cloaker over their head.
+    assert_eq!(g.turn_command("cast magic-missile Gob"), "You can't see them");
+    // (Blinded, a sword would miss often: Burning Hands always hurts, and asks for no sight.)
+    assert_eq!(g.turn_command("cast burning-hands Gob"), "ok");
     frames(g, 6);
     let (taken, shared) = (gob - foe_hp(g), mine - g.world.hero.hp.unwrap());
     println!("taken {taken}, shared {shared}: {}", log(g));
     assert!(taken > 0 && taken == shared, "it takes {taken}, the hero {shared}: {}", log(g));
-    // The log says what each took, not what was rolled: a missile's half, then the hero's part of it.
-    let said = |g: &mut Game, who: &str| log(g).split(" | ").filter_map(|l| l.strip_prefix(who)?.strip_prefix(": ")?.parse::<i32>().ok()).sum::<i32>();
+    // The log says what each took, not what was rolled: the fire's half, then the hero's part of it.
+    let said = |g: &mut Game, who: &str| log(g).split(" | ").filter_map(|l| l.strip_prefix(who)?.strip_prefix(": ")?.rsplit(", ").next()?.parse::<i32>().ok()).sum::<i32>();
     assert_eq!((said(g, "Goblin Archer"), said(g, "Alex")), (taken, shared), "{}", log(g));
 }
 

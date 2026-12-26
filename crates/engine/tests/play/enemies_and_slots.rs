@@ -22,7 +22,7 @@ fn start(name: &str) -> bool {
 }
 
 /// The goblin has `id`'s action `name` alone, which nobody saves against (`dc` 99) or everybody does (0), and acts first.
-fn acts_like(id: &str, name: &str, dc: i32) -> StatBlock {
+pub(crate) fn acts_like(id: &str, name: &str, dc: i32) -> StatBlock {
     let mut b = library(id);
     b.actions.retain(|a| a.name == name);
     assert_eq!(b.actions.len(), 1, "{id} {name}");
@@ -180,7 +180,7 @@ fn three_actions_that_were_missing_are_used() {
 }
 
 /// The room with foes who stand still and hurt nobody, `wis` and the like all `score`, the caster of level 20 knowing `spells`.
-fn casting(tmp: &Scratch, spells: &[&str], score: i32, kind: &str) -> Game {
+pub(crate) fn casting(tmp: &Scratch, spells: &[&str], score: i32, kind: &str) -> Game {
     let mut game = room_with(tmp, "wizard", 20, spells, 900, |p| {
         held(p);
         for id in ["goblin", "giant-rat"] {
@@ -191,7 +191,7 @@ fn casting(tmp: &Scratch, spells: &[&str], score: i32, kind: &str) -> Game {
     game
 }
 
-fn cast(g: &mut Game, line: &str) {
+pub(crate) fn cast(g: &mut Game, line: &str) {
     assert_eq!(g.turn_command(&format!("cast {line}")), "ok", "{line}: {}", log(g));
     frames(g, 30);
 }
@@ -231,14 +231,28 @@ fn vines_hold_until_they_are_broken() {
     next_turn(g);
     assert_eq!(saves(g, "STR"), 2, "only the first save: {}", log(g));
 
-    // Whoever is in it is caught, the caster too; its action (*Escape* in the place of *Grapple*) breaks the vines.
-    let tmp = Scratch::new("broken");
+    // "Each creature (other than you) in the area": the goblin beside the caster is caught, the caster isn't.
+    let tmp = Scratch::new("other_than_you");
     let mut game = casting(&tmp, &["entangle"], 1, "humanoid");
     let g = &mut game;
     g.world.person.abilities = Abilities([1, 12, 30, 20, 20, 20]);
     cast(g, "entangle 4 6 slot 1");
+    assert_eq!((saves(g, "STR"), hero(g).contains(&"restrained"), npc_effects(g).matches("restrained").count()), (1, false, 1), "{:?} {}", hero(g), log(g));
+
+    // What holds with vines or webs is broken with the action (*Escape* in the place of *Grapple*): Web takes its caster too.
+    let tmp = Scratch::new("broken");
+    let mut game = casting(&tmp, &["web"], 1, "humanoid");
+    let g = &mut game;
+    g.world.person.abilities = Abilities([1, 1, 30, 30, 20, 20]);
+    cast(g, "web 3 6 slot 2");
+    for _ in 0..12 {
+        if hero(g).contains(&"restrained") {
+            break;
+        }
+        next_turn(g);
+    }
     assert!(hero(g).contains(&"restrained"), "{:?} {}", hero(g), log(g));
-    g.world.person.abilities = Abilities([30, 12, 30, 20, 20, 20]);
+    g.world.person.abilities = Abilities([30, 1, 30, 20, 20, 20]);
     for _ in 0..12 {
         next_turn(g);
         assert_eq!(g.turn_command("action grapple"), "ok", "{}", log(g));
@@ -248,8 +262,6 @@ fn vines_hold_until_they_are_broken() {
         }
     }
     assert!(!hero(g).contains(&"restrained"), "{:?} {}", hero(g), log(g));
-    // (A save for each of the two in it as it appeared, none later.)
-    assert_eq!(saves(g, "STR"), 2, "{}", log(g));
 
     // Ensnaring Strike: "1d6 Piercing damage at the start of each of its turns", no save against it.
     let tmp = Scratch::new("ensnaring");

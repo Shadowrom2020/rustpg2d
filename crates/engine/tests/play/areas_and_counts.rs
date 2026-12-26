@@ -24,6 +24,11 @@ fn start(name: &str) -> bool {
 /// A meadow of 24 by 14 tiles: the hero at `hero`, the guards kit and fen (100 hit points) at `guards` following them, and the
 /// goblin `Gob` at 14,6 with the block of `beast`, which acts first, saves nothing and stays where it is.
 pub(crate) fn meadow(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &StatBlock) -> Game {
+    meadow_with(tmp, hero, guards, beast, |_| {})
+}
+
+/// [`meadow`], the guards' block changed by `guard`.
+pub(crate) fn meadow_with(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], beast: &StatBlock, guard: impl Fn(&mut StatBlock)) -> Game {
     let root = tmp.join("proj");
     example_copy(&root);
     rustpg_engine::srd::dice::seed(7);
@@ -45,7 +50,10 @@ pub(crate) fn meadow(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2], b
     project.config.creation.enabled = false;
     library_spells(&mut project);
     stats(&mut project, "goblin", |s| *s = StatBlock { hp: 900, initiative: Some(90), speed_ft: 0, ..beast.clone() });
-    stats(&mut project, "guard_f", |s| (s.hp, s.initiative) = (100, Some(-90)));
+    stats(&mut project, "guard_f", |s| {
+        (s.hp, s.initiative) = (100, Some(-90));
+        guard(s);
+    });
     let mut game = Game::new(project, StartOptions { load: Some(root.join("saves/start.ron")), title: false, dev: true, ..Default::default() }).expect("the game starts");
     assert!(until(&mut game, 200, |g| field(g, "map") == "meadow" && !g.fading()), "the meadow: {}", game.status());
     game.world.hero.class = Some(HeroClass { class: "cleric".into(), ..Default::default() });

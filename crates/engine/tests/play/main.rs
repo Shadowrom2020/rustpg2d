@@ -126,6 +126,7 @@ mod screens;
 mod script_targets;
 mod shots;
 mod sleepers;
+mod slots_and_sight;
 mod spell_pieces;
 mod spell_times;
 mod spells;

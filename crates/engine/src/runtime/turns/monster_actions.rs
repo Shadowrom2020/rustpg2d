@@ -74,6 +74,9 @@ impl Game {
         d.duration_rounds = if a.concentration && a.rounds == 0 { 600 } else { a.rounds };
         d.duration = String::new();
         d.parts = if a.no_save { Vec::new() } else { vec![SpellPart::Save { ability: a.save, half: a.half, fought: false }] };
+        if a.kill_hp > 0 {
+            d.parts.push(SpellPart::Kill { hp: a.kill_hp, falls: a.kill_falls });
+        }
         if !a.dice.is_empty() {
             d.parts.push(SpellPart::Damage { by_level: vec![(0, a.dice.clone())], damage_type: a.damage_type });
         }
@@ -83,6 +86,9 @@ impl Game {
         }
         if a.pull_ft > 0 {
             d.parts.push(SpellPart::Push { feet: a.pull_ft, toward: true });
+        }
+        if a.push_on_save {
+            d.parts.push(SpellPart::OnSave);
         }
         if a.push_ft > 0 {
             d.parts.push(SpellPart::Push { feet: a.push_ft, toward: false });
@@ -143,6 +149,7 @@ impl Game {
             TargetState::CharmedByIt => self.charmed_by(target) == Some(who),
             TargetState::Unaffected => !self.under_action(who, a, target),
             TargetState::SeesIt => self.can_see(target, who),
+            TargetState::Frightened => conditions::has(list, Condition::Frightened),
         }
     }
 
@@ -180,9 +187,12 @@ impl Game {
         if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)).filter(|f| f.grappling == Some(target)) {
             f.grappling = None;
         }
+        let was = self.who_space(target);
         self.put_space(target, to, n);
+        let now = self.who_space(target);
         let far = self.dist_to(who, to) * 5;
         self.fight_log(format!("{}: {} {}", self.who_name(target), crate::lang::tr_ui("thrown"), crate::lang::feet(far as f32)));
+        self.areas_on_way(target, &[was, now], false);
         on.into_iter().collect()
     }
 

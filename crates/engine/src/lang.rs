@@ -1083,6 +1083,45 @@ mod tests {
         set(None);
     }
 
+    /// No badge reads like an ability's short name (Confusion's was CON), in any language: neither an abbreviation, nor a damage
+    /// type's or a skill's word cut, nor a spell's name.
+    #[test]
+    fn no_badge_reads_like_an_ability() {
+        use crate::srd::conditions::{apply, apply_buff, badge_cut, BadgeWord, Buff, Condition, ConditionSpec, Ongoing};
+        let mut list = Vec::new();
+        for c in Condition::ALL {
+            apply(&mut list, &ConditionSpec::new(c, 5.0));
+        }
+        apply_buff(&mut list, Buff::Confused, 60.0, "confusion@player");
+        apply_buff(&mut list, Buff::Guarded, 60.0, "charm-person@player");
+        for a in crate::srd::Ability::ALL {
+            apply_buff(&mut list, Buff::Disadvantage { saves: true, attacks: false, checks: false, once: false, ability: None }, 60.0, &format!("{}@player", a.name()));
+        }
+        for t in crate::srd::DamageType::ALL {
+            apply_buff(&mut list, Buff::Resistance { types: vec![t.id().into()] }, 60.0, &format!("item:{}@player", t.id()));
+            apply(&mut list, &ConditionSpec { ongoing: Some(Ongoing { dice: "1d4".into(), damage_type: Some(t) }), seconds: 5.0, ..Default::default() });
+        }
+        for s in crate::srd::abilities::SKILLS {
+            apply_buff(&mut list, Buff::SkillBonus { skill: s.0.into(), bonus: 1 }, 60.0, &format!("item:{}@player", s.0));
+        }
+        for code in std::iter::once("en").chain(BUILTIN.iter().map(|b| b.0)) {
+            set((code != "en").then(|| Translations::new(code, None)));
+            let short: Vec<String> = crate::srd::Ability::ALL.iter().map(|a| badge(a.short(), a.short())).collect();
+            for a in &list {
+                let label = a.badge_in(&|k, e| badge(k, e), &|what, id| {
+                    badge_cut(&match what {
+                        BadgeWord::DamageType => tr_ui(id).into_owned(),
+                        BadgeWord::Skill => tr_ui(crate::srd::abilities::skill(id).map_or(id, |s| s.1)).into_owned(),
+                        BadgeWord::Source => id.to_string(),
+                    })
+                });
+                assert!(!short.iter().any(|s| label.split(' ').next() == Some(s)), "{code}: {label} for {a:?}");
+            }
+        }
+        set(None);
+        assert_eq!(list.iter().find(|a| a.source.starts_with("confusion")).map(|a| a.badge()).as_deref(), Some("CNF 60"));
+    }
+
     #[test]
     fn template_collects_every_kind_of_text() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project");

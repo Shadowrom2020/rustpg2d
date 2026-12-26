@@ -1,18 +1,23 @@
 //! The fight AI's spells (characters with a class, monsters with a stat block's spellcasting):
-//! which spell to cast, at whom, at which slot. Healing a badly hurt ally first, then an area that
+//! which spell to cast, at whom, at which slot. Healing a badly hurt ally first (walking up to one that is down when no healing
+//! reaches it from here), else making one that is down stable, then an area that
 //! catches two foes or more and no ally, then a condition that takes the strongest foe out of the fight (not while
 //! concentrating), then single-target damage (a slot only when the target can take it).
 
 use super::casting::CastAt;
 use super::{Side, Who};
+use crate::grid::TilePos;
 use crate::runtime::Game;
 use crate::skills::{SpellPart, SpellRange};
+use crate::srd::combat::{space_anchor, space_dist};
 use crate::srd::MultiUse;
 
 /// What a candidate cast does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::runtime) enum CastKind {
     Heal,
+    /// An ally at 0 hit points made stable (Spare the Dying).
+    Stabilize,
     Area,
     Condition,
     Damage,
@@ -46,6 +51,9 @@ pub(in crate::runtime) fn pick_cast(cands: &[Cand]) -> Option<usize> {
         // (The strongest heal, cast at its lowest slot.)
         let spell = &cands[k].spell;
         return cands.iter().enumerate().filter(|(_, c)| c.kind == CastKind::Heal && &c.spell == spell).min_by_key(|(_, c)| c.slot).map(|(k, _)| k);
+    }
+    if let Some(k) = best(CastKind::Stabilize, &|_| true) {
+        return Some(k);
     }
     if let Some(k) = cands.iter().enumerate().filter(|(_, c)| c.kind == CastKind::Area && ok(c) && c.foes >= 2 && c.allies == 0).max_by_key(|(_, c)| (c.foes as i32 * c.avg, -(c.slot as i32))).map(|(k, _)| k) {
         return Some(k);
@@ -88,6 +96,82 @@ pub(super) fn average(dice: &str) -> i32 {
 }
 
 impl Game {
+    /// Whether `w` lies at 0 hit points and makes death saves: not stable, nor a troll that will get up again.
+    fn dying(&self, w: Who) -> bool {
+        self.fight.as_ref().and_then(|c| c.fighter(w)).is_some_and(|f| f.down && !f.out && !f.saves.stable && !f.mon.regen_down)
+    }
+
+    /// An ally at 0 hit points that a spell of `me`'s can help, but not with its action from where it stands: healed with a bonus action's
+    /// spell at once (Healing Word), else walked to, as far as the spell's range asks for (Cure Wounds' touch), when a tile there is in
+    /// this turn's reach. Healing before making it stable (Spare the Dying), the shortest walk first; the spell itself is
+    /// [`Self::ai_cast_step`]'s. True when it did something.
+    pub(super) fn ai_rescue_step(&mut self, me: Who, side: Side) -> bool {
+        let Some(c) = &self.fight else { return false };
+        let turn = c.turn.clone();
+        let down: Vec<Who> = c.order.iter().filter(|f| f.side == side && f.who != me && f.down && !f.out && !f.mon.regen_down).map(|f| f.who).collect();
+        if down.is_empty() {
+            return false;
+        }
+        let concentrating = self.concentration_of(me).is_some();
+        // The spells that help one who is down: their range in tiles, whether they heal.
+        let mut helps: Vec<(String, u32, crate::skills::SpellDef, i32, bool)> = Vec::new();
+        for (id, slot) in self.cast_options(me) {
+            let Some(d) = self.project.db.spell(&id).map(|d| d.in_mode(0).at_slot(slot)).filter(|d| slot > 0 || d.level == 0) else { continue };
+            let open = match d.casting {
+                crate::skills::SpellCast::Action => !turn.action && turn.can_use(MultiUse::Spell(&id)),
+                crate::skills::SpellCast::Bonus => !turn.bonus,
+                _ => false,
+            };
+            let heals = d.heals();
+            if open && (heals || d.parts.contains(&SpellPart::Stabilize)) && !d.self_only() && !(d.concentration && concentrating) {
+                let range = self.spell_reach(me, &d).max(1);
+                helps.push((id, slot, d, range, heals));
+            }
+        }
+        helps.sort_by_key(|h| (!h.4, h.1));
+        let wants = |g: &Game, h: &(String, u32, crate::skills::SpellDef, i32, bool), w: Who| g.may_be_taken(me, &h.2, w) && if h.4 { g.gains_from(&h.2, h.1, w) && !g.cant_regain_hp(w) } else { g.dying(w) };
+        for h in helps.iter().filter(|h| h.4) {
+            let Some(w) = down.iter().copied().find(|w| self.who_dist(me, *w) <= h.3 && wants(self, h, *w)) else { continue };
+            if h.2.casting == crate::skills::SpellCast::Action {
+                // (From here with its action: the casting step's.)
+                return false;
+            }
+            let keep = std::mem::take(&mut self.resolving.mode);
+            let cast = self.cast_spell_in_fight(&h.0, h.1, CastAt::On(w), false).is_ok();
+            self.resolving.mode = keep;
+            if cast {
+                return true;
+            }
+        }
+        if turn.ai_walked {
+            return false;
+        }
+        let reach = self.reachable(me);
+        let (here, n) = (self.who_tile(me), self.space_n(me));
+        let from = |g: &Game, t: TilePos, w: Who| space_dist(space_anchor(t, n), n, g.space_anchor(w), g.space_n(w));
+        let mut best: Option<((bool, u32), TilePos)> = None;
+        for h in &helps {
+            for w in down.iter().copied().filter(|w| wants(self, h, *w)) {
+                for (t, (cost, _)) in reach.iter() {
+                    let rank = (!h.4, *cost);
+                    if best.is_none_or(|b| (rank, *t) < b) && from(self, *t, w) <= h.3 && self.cover_from(*t, me, w) != crate::srd::combat::Cover::Total {
+                        best = Some((rank, *t));
+                    }
+                }
+            }
+        }
+        let Some((_, goal)) = best.filter(|b| b.1 != here) else { return false };
+        let path = Self::path_to(&reach, here, goal);
+        if path.is_empty() {
+            return false;
+        }
+        if let Some(c) = &mut self.fight {
+            c.turn.ai_walked = true;
+        }
+        self.walk(path);
+        true
+    }
+
     /// The AI's spell this step, cast if one fits (true = cast).
     pub(super) fn ai_cast_step(&mut self, me: Who, side: Side) -> bool {
         let Some(c) = &self.fight else { return false };
@@ -133,12 +217,18 @@ impl Game {
                 // (A higher maximum counts once: not for one who has it already.)
                 let once = d.parts.iter().any(|p| matches!(p, SpellPart::RaiseMaxHp { .. }));
                 let has = |w: Who| once && self.who_conditions(w).iter().any(|a| a.source.starts_with(&format!("{id}@")));
-                let hurt = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && !has(*w)).filter(|(w, _, down)| {
+                let hurt = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && !has(*w) && self.may_be_taken(me, &d, *w)).filter(|(w, _, down)| {
                     let (hp, max) = self.who_hp(*w);
                     *down || (max > 0 && hp * 3 < max)
                 });
                 if let Some((w, _, _)) = hurt.min_by_key(|(w, _, _)| self.who_hp(*w).0) {
                     cands.push((Cand { kind: CastKind::Heal, avg: h, ..base.clone() }, CastAt::On(*w)));
+                }
+                continue;
+            }
+            if d.parts.contains(&SpellPart::Stabilize) {
+                if let Some((w, _, _)) = order.iter().filter(|(w, s, _)| *s == side && in_range(self, *w) && self.dying(*w) && self.may_be_taken(me, &d, *w)).min_by_key(|(w, _, _)| self.who_dist(me, *w)) {
+                    cands.push((Cand { kind: CastKind::Stabilize, ..base.clone() }, CastAt::On(*w)));
                 }
                 continue;
             }

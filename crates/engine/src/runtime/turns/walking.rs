@@ -443,7 +443,8 @@ impl Game {
         // Coming within range of a foe's readied spell: it is cast at it.
         self.readied_spells(who, side, next);
         // Into a lasting area: Spirit Guardians, Spike Growth, a Moonbeam act.
-        self.areas_step(who, next);
+        let space = |t: TilePos| rules::footprint(rules::space_anchor(t, n), n);
+        self.areas_on_way(who, &[space(from), space(next)], true);
         // The hero onto an encounter's way off the battle map: a flight (`roadside.rs`).
         if who == Who::HERO && self.road_way_out_at(next) {
             self.roadside.stepped_out = true;
@@ -461,7 +462,7 @@ impl Game {
             c.order.iter().filter(|f| f.side != side && self.may_react(f) && !f.out && !f.down).filter_map(|f| f.readied_spell.clone().map(|(s, l)| (f.who, s, l))).collect()
         });
         for (caster, id, slot) in ready {
-            let Some(d) = self.project.db.spell(&id).cloned() else { continue };
+            let Some(d) = self.project.db.spell(&id).map(|d| d.clone().at_slot(slot)) else { continue };
             let mn = self.space_n(mover);
             let dist = rules::space_dist(self.space_anchor(caster), self.space_n(caster), rules::space_anchor(at, mn), mn);
             if dist > d.range.tiles().max(1) || self.cover(caster, mover) == Cover::Total {
@@ -494,6 +495,7 @@ impl Game {
         if rules::space_dist(self.space_anchor(g), self.space_n(g), rules::space_anchor(to, n), n) <= 1 {
             return;
         }
+        let was = self.who_space(g);
         let p = feet_spot(from, self.ts());
         match self.who_index(g) {
             None => self.player_mut().pos = p,
@@ -502,6 +504,8 @@ impl Game {
                 self.occupy(i);
             }
         }
+        let now = self.who_space(g);
+        self.areas_on_way(g, &[was, now], false);
     }
 
     /// The path the current fighter walks toward `target` when no tile in this turn's reach lets

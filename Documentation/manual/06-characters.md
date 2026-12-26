@@ -643,7 +643,9 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   enemies** ("each enemy": a sphinx's roar), **Only creature types** and **Not on creature types** (a harpy's song, a lich's *Disrupt Life*), **Pushes
   the target away** by so many feet (*Repulsion Breath*), **Condition and push up to size** (a larger one takes only the damage: a giant ape's boulder), **Immune
   after a save** (for the rest of the fight: a mummy's glare) and **Throws whom it holds** (a kraken's *Fling*: beside another foe within so many feet, who makes
-  the save too, else as far as it can)), **legendary actions** (an
+  the save too, else as far as it can), **Pull and push up to size** (a larger one stays where it is: a chain devil's chain), **Pushes on a successful save**
+  (a bulette's *Deadly Leap*), **Kills at (hit points)** (that many or fewer: a solar's *Slaying Bow*) with **To 0 hit points instead of dead** (a sea hag's
+  *Death Glare*) and, among *Only on a target that is*, *Frightened*), **legendary actions** (an
   attack or a save action and its cost, *Once until its next turn* for one the text allows only then; *a round* = the points), **Legendary Resistance** (failed
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's

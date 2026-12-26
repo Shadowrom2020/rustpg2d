@@ -1088,7 +1088,7 @@ impl Game {
         }
         let near = d.range.tiles().max(6);
         let party = std::iter::once(Who::HERO).chain(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));
-        let mut more: Vec<Who> = party.filter(|w| *w != target && self.body(*w).is_some() && self.who_hp(*w).0 > 0 && self.who_dist(who, *w) <= near && d.allows_type(&self.who_kind(*w))).collect();
+        let mut more: Vec<Who> = party.filter(|w| *w != target && self.body(*w).is_some() && self.who_hp(*w).0 > 0 && self.who_dist(who, *w) <= near && d.allows_type(&self.who_kind(*w)) && self.may_be_taken(who, d, *w) && self.gains_from(d, slot, *w)).collect();
         more.sort_by_key(|w| (self.need_of(d, *w), self.who_dist(who, *w)));
         more.truncate(n);
         more
@@ -1318,6 +1318,8 @@ impl Game {
     /// caster's level).
     pub(super) fn spell_summary(&self, who: Who, d: &SpellDef, slot: u32) -> String {
         use crate::skills::SpellPart as P;
+        // (Magic Weapon's bonus from a higher slot.)
+        let d = &d.clone().at_slot(slot);
         let lvl = self.scale_level(who, d, slot);
         let mut out: Vec<String> = Vec::new();
         for p in &d.parts {
@@ -1408,7 +1410,7 @@ impl Game {
                 P::Again { .. } => out.push(crate::lang::tr_ui("Again on later turns").into_owned()),
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
                 P::Push { feet, toward } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet(*feet as f32))),
-                P::Kill { hp } => out.push(format!("{} {hp} {}", crate::lang::tr_ui("Kills at"), crate::lang::tr_ui("HP"))),
+                P::Kill { hp, falls } => out.push(format!("{} {hp} {}", crate::lang::tr_ui(if *falls { "Drops to 0 HP at" } else { "Kills at" }), crate::lang::tr_ui("HP"))),
                 P::Ends { hurt, shaken, .. } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
                 P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
                 P::ThenSave { ability, .. } => out.push(format!("{}: {}", crate::lang::tr_ui("Then a save"), ability.shown())),
@@ -1432,7 +1434,7 @@ impl Game {
                     out.push(format!("{}: {}", crate::lang::tr_ui(how), whom.join(", ")));
                 }
                 // (How it is aimed and whom it takes: its description says it.)
-                P::AreaGrows { .. } | P::Willing | P::Seen | P::NearFirst { .. } => {}
+                P::AreaGrows { .. } | P::Willing | P::Seen | P::NearFirst { .. } | P::InSight | P::NotCaster | P::Lasts { .. } => {}
                 P::Only { types, not, hp_at_most, hp_over } => {
                     let mut what: Vec<String> = Vec::new();
                     if !types.is_empty() {

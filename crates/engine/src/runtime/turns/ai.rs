@@ -110,6 +110,10 @@ impl Game {
         if self.ai_shake_step(me.who, me.side) {
             return;
         }
+        // An ally down that a spell of its brings back: up to them (Cure Wounds' touch, Spare the Dying).
+        if self.ai_rescue_step(me.who, me.side) {
+            return;
+        }
         // A party member's class actions (Rage, Second Wind, Action Surge, bonus strikes).
         if self.ai_class_step(me.who, me.side) {
             return;
@@ -358,6 +362,8 @@ impl Game {
             f.out = true;
         }
         self.fight_log(format!("{name} {}", crate::lang::tr_ui("got away")));
+        // (A road encounter's: gone from its place too, the way is clear without it.)
+        self.road_foe_gone(who);
     }
 
     /// A member who leaves the party in a fight (`leave_party`) leaves the fight too: its uid is a member's and names

@@ -355,7 +355,7 @@ impl Game {
         self.drop_idle_concentration();
         // (Shapes, summons and lasting areas: a round of their caster's; those it starts in act on it.)
         self.tick_shapes(conditions::ROUND, Some(f.who));
-        self.areas_new_turn(f.who);
+        self.areas_new_turn();
         self.tick_areas(conditions::ROUND, Some(f.who));
         // (Tsunami: the caster's moving walls go on.)
         self.areas_move(f.who);

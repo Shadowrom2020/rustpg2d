@@ -773,6 +773,8 @@ More parts and fields since 0.45: **Ends** says what ends the spell on a target 
 **Repeat**'s *Saves that decide* asks for so many of a kind (*Flesh to Stone*, *Contagion*: 3); a **Lasting**
 area *Acts at the end of a turn* instead of at its start (with *repeat* also on whoever enters it: *Moonbeam*, *Grease*), and with *Rolls* the spell's later uses move it (*Flaming Sphere*).
 **Moved (with Again)** moves the whole area by so many feet with the spell's *Again* (*Moonbeam*: 60) or turns a line from the caster (*Gust of Wind*);
+**Acts on whoever comes in** says whether being pushed, thrown or pulled into the area counts as entering it (*However they come in*, the usual), only walking
+in does (*Only walking in themselves*: *Spike Growth*, "moves into or within") or coming in does nothing (*Not on coming in*: *Stinking Cloud*).
 *moves* lets a cloud drift away from the caster each turn, as it does a wall; **Nobody sees through it** is for a wall that can be walked through (*Wall of
 Fire*); **Gone after damage in all** ends it after so much damage dealt (*Guardian of Faith*: 60).
 
@@ -788,6 +790,11 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Willing** | One of the caster's side lets it happen and makes no save (*Calm Emotions*). |
 | **Seen** | Nothing happens to a target that can't see it (*Hypnotic Pattern*). |
 | **Near first** | The other targets are within so many feet of the first, not of the caster (*Chain Lightning*: 30). |
+| **Only at whom the caster sees** | "A creature you can see": one the caster can't see is no target ("You can't see them") and is left out of an area (*Hold Person*, *Bane*). |
+| **Not on the caster** | The caster is no target and their own area doesn't take them (*Entangle*, *Warding Bond*). |
+| **Lasts longer from a higher slot** | So many rounds from a slot level on, and the slot level from which the spell needs no concentration (*Hex*, *Dominate Person*, *Bestow Curse*). |
+
+A **Buff** has *Dice by slot level* (*Magic Weapon*: 1, 2, 3; *Conjure Minor Elementals*: 2d8 to 7d8), and **Kill** *To 0 hit points instead of dead*.
 
 **Repeat** has *Its own damage dice* where they are not the spell's first (*Weird*: 5d10) and *Damage only, no save* (*Ensnaring Strike*). Two more buffs:
 *More max HP*, and *Confused*, which rolls *Confusion*'s d10 at the start of each turn.

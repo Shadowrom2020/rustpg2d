@@ -638,8 +638,8 @@ filled in from that choice, and only then is it built.
 
 - [ ] Buildings revised — `feature/buildings-revised` (a look study first)
 
-  **The maintainer chose (2026-12-26):** walls and roofs uneven *just a bit* (it stays realistic: between the study's subtle
-  and strong); **two styles, A and C, both in the engine and the starter library, and the creator
+  **The maintainer chose (2026-12-26):** walls and roofs uneven as the study's *strong* walls are (the maintainer's second
+  word, after *just a bit*: as in the study's pictures of the strong mixed materials); **two styles, A and C, both in the engine and the starter library, and the creator
   chooses** (the maintainer, on second thought: A's crooked overhanging storeys and dormers, C's heavy stone and timber with
   turrets; a building's definition names its style, so a place can be all of one or mixed; B's swept roofs are not taken);
   both with the study's 34 materials mixed strongly on the walls; the example shows them: **A in the village (Emberbrook),

@@ -155,6 +155,23 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Charms and domination** (SRD 5.2.1): *Dominate Person*, *Dominate Beast* and *Dominate Monster* let the target save again whenever it is hurt;
   *Charm Person* and *Charm Monster* end when the caster's side hurts the target. All of them give advantage on the save in a fight with the
   caster, and *Person* means humanoids, *Beast* beasts.
+- **Concentration ends with its last target:** when the only target of *Hold Person* saves, or the last of several is free or dead, the caster
+  no longer concentrates on nothing (in a fight). A spell with an area, a light or a summoned creature goes on.
+- **Damage temporary hit points take is damage taken** (SRD 5.2.1): a dominated creature saves again, a sleeper wakes, a charm that ends when
+  hurt ends, *Hellish Rebuke* and *Fire Shield* answer, *Vampiric Touch* heals. Outside a fight too.
+- **One more creature for a higher slot:** *Charm Person*, *Command*, *Enhance Ability*, *Fly*, *Freedom of Movement*, *Invisibility*, *Jump*,
+  *Longstrider* and *Spider Climb*. Outside a fight a spell on several takes the nearest of the party (*Bless* and *Heroism* too).
+- **What monsters do besides striking** (SRD 5.2.1): a roper seizes with its *Tentacles* from 60 feet, *Reels* in and bites; copper dragons'
+  ***Slowing Breath*** and gold dragons' ***Weakening Breath***; a clay golem's ***Hasten*** with a third strike; a vampire's legendary
+  ***Beguile***. A legendary action its text allows once is taken once a round. Among attacks as good as each other the dice choose: the
+  tarrasque uses its *Claw* too.
+  - Spells of monsters are cast at the level their text says: an ancient red dragon's *Fireball* at 6, a lich's at 5, an archmage's *Cone of
+    Cold* at 9 and 16 more; the ancient black dragon has its *Vitriolic Sphere*.
+  - For creators: *Without a saving throw*, *Pulls the target closer*, *As often as it likes*, *Dash and Disengage for itself* and *Attacks more this turn* of
+    a save action, *More banes* of what comes *After*, *Creatures it holds at once* of a grapple, *Once until its next turn* of a legendary action, the banes *No reactions* and *One
+    action*; the rows of *Multiattack's parts* read *2 x Grave Strike*, *or: 2 x Longbow*.
+- **Windows under the eaves:** the upper windows of the Drowned Anchor, the chandlery, the cream town house, the villa and the lighthouse in
+  Brindle Cove (and the library's brick shop) sit in the wall; the roof cut them.
 - **Damage of two types is one hit:** a *Flame Strike* on somebody lying at 0 hit points is one failed death save, and one save for
   concentration, not two. The log says the sum.
 - ***Superior Hunter's Defense*** gives resistance to a type of the damage until the end of the turn, instead of halving one hit.

@@ -734,10 +734,11 @@ impl Game {
             reactions::SmiteNow::No => (None, None),
         };
         let dice = if roll.crit { rules::crit_dice(&spec.dice) } else { spec.dice.clone() };
-        // (A net does no damage: it restrains.)
-        let mut amount = if spec.net { 0 } else { roll_damage(&dice, spec.reroll_low) };
+        // (A net does no damage: it restrains; nor does an attack without dice: a roper's Tentacle.)
+        let harmless = spec.net || spec.dice.trim().is_empty();
+        let mut amount = if harmless { 0 } else { roll_damage(&dice, spec.reroll_low) };
         // Savage Attacker: once per turn a weapon's damage dice are rolled twice, the better counts.
-        if !spec.net && !spec.spell && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::SavageAttacker).then_some(())).is_some() && self.once(who, "savage") {
+        if !harmless && !spec.spell && self.who_rider(who, |e| (*e == crate::classes::FeatureEffect::SavageAttacker).then_some(())).is_some() && self.once(who, "savage") {
             let again = roll_damage(&dice, spec.reroll_low);
             self.fight_log(format!("{}: {} {amount} / {again}", self.who_name(who), crate::lang::tr_ui("Savage Attacker")));
             amount = amount.max(again);
@@ -836,7 +837,7 @@ impl Game {
             self.blamed(Some(who), |g| g.give_condition(target, fx));
         }
         // Hurt: the hero's Hellish Rebuke at the attacker.
-        if total > 0 {
+        if taken.iter().any(|x| x.0 > 0) {
             self.hurt_reaction(who, target);
         }
         self.resolving.taken = taken;
@@ -1009,13 +1010,23 @@ impl Game {
             }
             return each;
         }
+        // (Asleep from a poison: the hit wakes it; it ends what damage ends. Also when temporary hit points take it all: that is
+        // damage taken too, SRD 5.2.1 *Lose Temporary Hit Points First*: "If you have Temporary Hit Points and take damage".)
+        if taken > 0 {
+            self.wake_poisoned(target);
+            self.hurt_ends(target);
+        }
         if n <= 0 {
+            if party && taken > 0 {
+                let kinds: Vec<Option<DamageType>> = parts.iter().filter(|p| p.0 > 0).map(|p| p.1).collect();
+                self.disease_fit(target, &kinds);
+            }
+            if taken > 0 {
+                self.after_damage(target, by);
+            }
             self.damage_taken(target, taken);
             return each;
         }
-        // (Asleep from a poison: the hit wakes it; it ends what damage ends.)
-        self.wake_poisoned(target);
-        self.hurt_ends(target);
         let kind = if party { NumberKind::Hurt } else if crit { NumberKind::Crit } else { NumberKind::Hit };
         self.damage_number(head, n, kind);
         self.show(Show::Sound(self.project.config.sfx.hit.clone()));

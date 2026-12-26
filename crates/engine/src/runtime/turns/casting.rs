@@ -127,12 +127,10 @@ impl Game {
         if self.charmed_by(who) == Some(target) && d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. })) {
             return Err("Charmed");
         }
-        let extra = |count: u32, per: u32| (count + per * slot.saturating_sub(d.level.max(1))) as usize;
         // (Darts and rays: Magic Missile's, Scorching Ray's each its own attack roll.)
         let darts = !d.parts.iter().any(|p| matches!(p, SpellPart::Save { .. })) && d.parts.iter().any(|p| matches!(p, SpellPart::Damage { .. }));
         let mut targets = vec![target];
-        if let Some((count, per)) = d.parts.iter().find_map(|p| if let SpellPart::Targets { count, per_slot } = p { Some((*count, *per_slot)) } else { None }) {
-            let n = extra(count, per);
+        if let Some(n) = d.target_count(slot).map(|n| n as usize) {
             if darts {
                 // (Magic Missile, Scorching Ray: every dart or ray at the target.)
                 targets = vec![target; n.max(1)];
@@ -190,7 +188,7 @@ impl Game {
         match casting {
             crate::skills::SpellCast::Action if quick || hands => {}
             crate::skills::SpellCast::Bonus if t.bonus => return Err("Bonus action used"),
-            crate::skills::SpellCast::Reaction if c.fighter(who).is_some_and(|f| f.reacted) => return Err("Reaction used"),
+            crate::skills::SpellCast::Reaction if c.fighter(who).is_some_and(|f| !self.may_react(f)) => return Err("Reaction used"),
             crate::skills::SpellCast::Action if t.action => return Err("Action used"),
             // (The hero's opening spell of a minute, begun before the foes noticed: its first turn.)
             crate::skills::SpellCast::Minutes(_) if who == Who::HERO && c.long_cast.as_deref() == Some(id) => {}
@@ -429,6 +427,10 @@ impl Game {
         if d.parts.iter().any(|p| matches!(p, SpellPart::Push { toward: false, .. })) {
             targets.sort_by_key(|w| std::cmp::Reverse(self.dist_to(*w, origin)));
         }
+        // (Pulled close: the nearest first, for the same reason.)
+        if d.parts.iter().any(|p| matches!(p, SpellPart::Push { toward: true, .. })) {
+            targets.sort_by_key(|w| self.dist_to(*w, origin));
+        }
         // (Sculpt Spells, SRD 5.2.1: the caster's allies in the area, 1 + the spell's level of them, nearest
         // first, are spared.)
         let spared: Vec<Who> = if sculpt && save.is_some() {
@@ -462,7 +464,6 @@ impl Game {
             // (What it takes of this spell's damage, by type: `LowerMaxHp`.)
             let mut taken = super::Taken::new();
             self.resolving.taken.clear();
-            let hp_before = self.who_hp(t).0;
             if weapon {
                 landed = self.spell_weapon_attack(caster, t, d, lvl);
             }
@@ -523,9 +524,10 @@ impl Game {
                 self.resolving.magic_save = false;
                 landed = !saved;
             }
-            // (Vampiric Touch: half the attack's damage back to the caster.)
+            // (Vampiric Touch: half the spell's damage back to the caster, what temporary hit points took of it too.)
             if drain && landed && (attack.is_some() || weapon) {
-                let dealt = (hp_before - self.who_hp(t).0).max(0) / 2;
+                let kind = damage.as_ref().and_then(|x| x.1);
+                let dealt = taken.iter().filter(|x| x.1 == kind).map(|x| x.0).sum::<i32>() / 2;
                 if dealt > 0 {
                     let cname = self.who_name(caster);
                     self.fight_log(format!("{cname}: +{dealt} HP"));
@@ -787,11 +789,11 @@ impl Game {
                 self.regains_taken(caster, &types, &taken);
             }
             // (A stat block's save action: its condition and what comes with it.)
-            if let Some((a, c)) = self.resolving.action.clone().filter(|_| alive).and_then(|a| a.condition.map(|c| (a, c))) {
+            if let Some(a) = self.resolving.action.clone().filter(|a| alive && (a.condition.is_some() || a.after.buff.is_some() || !a.after.buffs.is_empty())) {
                 let text = if save_text.is_empty() || damage.is_some() { String::new() } else { save_text.clone() };
-                let laid = hit && self.lay_effect(caster, t, &super::features::Laid { condition: Some(c), rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
+                let laid = hit && self.lay_effect(caster, t, &super::features::Laid { condition: a.condition, rounds: a.rounds, until: a.until, escape_dc: a.escape_dc, after: &a.after, save: Some(a.save), dc: a.dc, source: &format!("{}{}", conditions::ACTION, a.name), missed_by });
                 if laid {
-                    self.fight_log(format!("{tname}: {text}{}{}", if text.is_empty() { "" } else { ", " }, crate::lang::tr_ui(c.name())));
+                    self.fight_log(format!("{tname}: {text}{}{}", if text.is_empty() { "" } else { ", " }, a.condition.map_or_else(|| crate::lang::tr(&a.name), |c| crate::lang::tr_ui(c.name()).into_owned())));
                 } else if !text.is_empty() {
                     self.fight_log(format!("{tname}: {text}"));
                 }
@@ -1027,7 +1029,7 @@ impl Game {
         self.repeat_saves_at(who, SaveWhen::TurnStart);
     }
 
-    /// `who` was hurt in a fight: the saves it makes again then (an aboleth's Dominate Mind).
+    /// `who` was hurt: the saves it makes again then (an aboleth's Dominate Mind).
     pub(super) fn repeat_when_hurt(&mut self, who: Who) {
         self.repeat_saves_at(who, SaveWhen::Hurt);
     }

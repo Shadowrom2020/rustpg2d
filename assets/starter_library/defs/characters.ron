@@ -5191,6 +5191,7 @@
                             max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
+                            holds: 4,
                         ),
                     ],
                 ),
@@ -5582,6 +5583,7 @@
                     name: "Cloud of Insects",
                     action: "Cloud of Insects",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -5968,6 +5970,7 @@
                     name: "Scorching Sands",
                     action: "Scorching Sands",
                     cost: 1,
+                    once: true,
                 ),
             ],
             legendary_points: 3,
@@ -6255,6 +6258,9 @@
                     attacks: [
                         "Rend",
                     ],
+                    actions: [
+                        "Slowing Breath",
+                    ],
                     spells: [
                         "mind-spike",
                     ],
@@ -6363,12 +6369,35 @@
                     damage_type: Some(Psychic),
                     legendary_only: true,
                 ),
+                (
+                    name: "Slowing Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
+                    save: Con,
+                    dc: 18,
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            NoReactions,
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                            OneAction,
+                        ],
+                    ),
+                    at_will: true,
+                ),
             ],
             legendary: [
                 (
                     name: "Giggling Magic",
                     action: "Giggling Magic",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -6448,6 +6477,9 @@
                     times: 1,
                     attacks: [
                         "Rend",
+                    ],
+                    actions: [
+                        "Weakening Breath",
                     ],
                     spells: [
                         "guiding-bolt",
@@ -6569,12 +6601,43 @@
                     until: SourceStart,
                     legendary_only: true,
                 ),
+                (
+                    name: "Weakening Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 60,
+                    )),
+                    range_ft: 60,
+                    save: Str,
+                    dc: 21,
+                    rounds: 10,
+                    after: (
+                        buffs: [
+                            Disadvantage(
+                                saves: true,
+                                attacks: true,
+                                checks: true,
+                                ability: Some(Str),
+                            ),
+                            DamageDie(
+                                dice: "1d6",
+                                minus: true,
+                            ),
+                        ],
+                        repeat: true,
+                    ),
+                    only_on: [
+                        Unaffected,
+                    ],
+                    at_will: true,
+                ),
             ],
             legendary: [
                 (
                     name: "Banish",
                     action: "Banish",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -6774,6 +6837,7 @@
                     name: "Noxious Miasma",
                     action: "Noxious Miasma",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -6919,7 +6983,7 @@
                 spells: [
                     (
                         spell: "command",
-                        level: 1,
+                        level: 2,
                         innate: true,
                     ),
                     (
@@ -7124,7 +7188,7 @@
                     ),
                     (
                         spell: "ice-storm",
-                        level: 4,
+                        level: 5,
                         innate: true,
                         per_day: 1,
                     ),
@@ -7182,6 +7246,7 @@
                     name: "Cold Gale",
                     action: "Cold Gale",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -7346,6 +7411,7 @@
                     name: "Freezing Burst",
                     action: "Freezing Burst",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -7628,6 +7694,12 @@
                         level: 3,
                         innate: true,
                     ),
+                    (
+                        spell: "vitriolic-sphere",
+                        level: 5,
+                        innate: true,
+                        per_day: 1,
+                    ),
                 ],
             )),
             actions: [
@@ -7656,6 +7728,7 @@
                     name: "Cloud of Insects",
                     action: "Cloud of Insects",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -8046,6 +8119,7 @@
                     name: "Scorching Sands",
                     action: "Scorching Sands",
                     cost: 1,
+                    once: true,
                 ),
             ],
             legendary_points: 3,
@@ -8337,6 +8411,9 @@
                     attacks: [
                         "Rend",
                     ],
+                    actions: [
+                        "Slowing Breath",
+                    ],
                     spells: [
                         "mind-spike",
                     ],
@@ -8445,12 +8522,35 @@
                     damage_type: Some(Psychic),
                     legendary_only: true,
                 ),
+                (
+                    name: "Slowing Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 90,
+                    )),
+                    range_ft: 90,
+                    save: Con,
+                    dc: 22,
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            NoReactions,
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                            OneAction,
+                        ],
+                    ),
+                    at_will: true,
+                ),
             ],
             legendary: [
                 (
                     name: "Giggling Magic",
                     action: "Giggling Magic",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -8530,6 +8630,9 @@
                     times: 1,
                     attacks: [
                         "Rend",
+                    ],
+                    actions: [
+                        "Weakening Breath",
                     ],
                     spells: [
                         "guiding-bolt",
@@ -8618,7 +8721,7 @@
                     ),
                     (
                         spell: "flame-strike",
-                        level: 5,
+                        level: 6,
                         innate: true,
                         per_day: 1,
                     ),
@@ -8651,12 +8754,43 @@
                     until: SourceStart,
                     legendary_only: true,
                 ),
+                (
+                    name: "Weakening Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 90,
+                    )),
+                    range_ft: 90,
+                    save: Str,
+                    dc: 24,
+                    rounds: 10,
+                    after: (
+                        buffs: [
+                            Disadvantage(
+                                saves: true,
+                                attacks: true,
+                                checks: true,
+                                ability: Some(Str),
+                            ),
+                            DamageDie(
+                                dice: "1d10",
+                                minus: true,
+                            ),
+                        ],
+                        repeat: true,
+                    ),
+                    only_on: [
+                        Unaffected,
+                    ],
+                    at_will: true,
+                ),
             ],
             legendary: [
                 (
                     name: "Banish",
                     action: "Banish",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -8856,6 +8990,7 @@
                     name: "Noxious Miasma",
                     action: "Noxious Miasma",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -9001,7 +9136,7 @@
                 spells: [
                     (
                         spell: "command",
-                        level: 1,
+                        level: 2,
                         innate: true,
                     ),
                     (
@@ -9016,7 +9151,7 @@
                     ),
                     (
                         spell: "fireball",
-                        level: 3,
+                        level: 6,
                         innate: true,
                         per_day: 1,
                     ),
@@ -9206,7 +9341,7 @@
                     ),
                     (
                         spell: "ice-storm",
-                        level: 4,
+                        level: 7,
                         innate: true,
                         per_day: 1,
                     ),
@@ -9264,6 +9399,7 @@
                     name: "Cold Gale",
                     action: "Cold Gale",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -9428,6 +9564,7 @@
                     name: "Freezing Burst",
                     action: "Freezing Burst",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Pounce",
@@ -10068,13 +10205,13 @@
                     ),
                     (
                         spell: "lightning-bolt",
-                        level: 3,
+                        level: 7,
                         innate: true,
                         per_day: 2,
                     ),
                     (
                         spell: "cone-of-cold",
-                        level: 5,
+                        level: 9,
                         innate: true,
                         per_day: 1,
                     ),
@@ -12845,6 +12982,7 @@
                             max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
+                            holds: 2,
                             after: (
                                 also: [
                                     Restrained,
@@ -13117,6 +13255,7 @@
                             max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -13306,6 +13445,18 @@
                     kind: BonusAction,
                     name: "Hasten (Recharge 5–6)",
                     text: "The golem takes the Dash and Disengage actions.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Hasten",
+                    save: Dex,
+                    dc: 10,
+                    recharge: 5,
+                    bonus: true,
+                    no_save: true,
+                    dashes: true,
+                    more_attacks: 1,
                 ),
             ],
             initiative: Some(3),
@@ -13885,6 +14036,28 @@
                     damage_type: Some(Acid),
                     half: true,
                     recharge: 5,
+                ),
+                (
+                    name: "Slowing Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 15,
+                    )),
+                    range_ft: 15,
+                    save: Con,
+                    dc: 11,
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            NoReactions,
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                            OneAction,
+                        ],
+                    ),
+                    at_will: true,
                 ),
             ],
             initiative: Some(3),
@@ -16129,7 +16302,7 @@
                     ),
                     (
                         spell: "wall-of-fire",
-                        level: 4,
+                        level: 7,
                         innate: true,
                         per_day: 1,
                     ),
@@ -18213,6 +18386,7 @@
                             max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 11,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -19153,6 +19327,7 @@
                             max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 13,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -19859,6 +20034,7 @@
                             max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 15,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -20337,6 +20513,36 @@
                     damage_type: Some(Fire),
                     half: true,
                     recharge: 5,
+                ),
+                (
+                    name: "Weakening Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 15,
+                    )),
+                    range_ft: 15,
+                    save: Str,
+                    dc: 13,
+                    rounds: 10,
+                    after: (
+                        buffs: [
+                            Disadvantage(
+                                saves: true,
+                                attacks: true,
+                                checks: true,
+                                ability: Some(Str),
+                            ),
+                            DamageDie(
+                                dice: "1d4",
+                                minus: true,
+                            ),
+                        ],
+                        repeat: true,
+                    ),
+                    only_on: [
+                        Unaffected,
+                    ],
+                    at_will: true,
                 ),
             ],
             initiative: Some(4),
@@ -21136,13 +21342,13 @@
                 spells: [
                     (
                         spell: "cure-wounds",
-                        level: 1,
+                        level: 6,
                         innate: true,
                         per_day: 1,
                     ),
                     (
                         spell: "flame-strike",
-                        level: 5,
+                        level: 6,
                         innate: true,
                         per_day: 1,
                     ),
@@ -23343,6 +23549,7 @@
                         (
                             condition: Some(Grappled),
                             escape_dc: 20,
+                            holds: 10,
                             after: (
                                 also: [
                                     Restrained,
@@ -23819,7 +24026,7 @@
                     ),
                     (
                         spell: "fireball",
-                        level: 3,
+                        level: 5,
                         innate: true,
                     ),
                     (
@@ -23829,7 +24036,7 @@
                     ),
                     (
                         spell: "lightning-bolt",
-                        level: 3,
+                        level: 5,
                         innate: true,
                     ),
                     (
@@ -23873,6 +24080,7 @@
                     name: "Disrupt Life",
                     action: "Disrupt Life",
                     cost: 1,
+                    once: true,
                 ),
             ],
             legendary_points: 3,
@@ -24173,7 +24381,7 @@
                     ),
                     (
                         spell: "fireball",
-                        level: 3,
+                        level: 4,
                         innate: true,
                         per_day: 2,
                     ),
@@ -25746,7 +25954,7 @@
                     ),
                     (
                         spell: "insect-plague",
-                        level: 5,
+                        level: 7,
                         innate: true,
                         per_day: 1,
                     ),
@@ -26004,7 +26212,7 @@
                     ),
                     (
                         spell: "magic-missile",
-                        level: 1,
+                        level: 4,
                         innate: true,
                     ),
                     (
@@ -26491,7 +26699,7 @@
                 spells: [
                     (
                         spell: "charm-person",
-                        level: 1,
+                        level: 2,
                         innate: true,
                         per_day: 1,
                     ),
@@ -26581,6 +26789,7 @@
                             max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 13,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -28722,8 +28931,46 @@
                     damage_type: Some(Piercing),
                     reach_ft: 5,
                 ),
+                (
+                    name: "Tentacle",
+                    bonus: 7,
+                    dice: "",
+                    reach_ft: 60,
+                    on_hit: [
+                        (
+                            condition: Some(Grappled),
+                            escape_dc: 14,
+                            holds: 6,
+                            after: (
+                                also: [
+                                    Poisoned,
+                                ],
+                            ),
+                        ),
+                    ],
+                ),
             ],
-            multiattack: 2,
+            multiattack: 4,
+            multiattack_of: [
+                (
+                    times: 2,
+                    attacks: [
+                        "Tentacle",
+                    ],
+                ),
+                (
+                    times: 1,
+                    actions: [
+                        "Reel",
+                    ],
+                ),
+                (
+                    times: 2,
+                    attacks: [
+                        "Bite",
+                    ],
+                ),
+            ],
             size: Large,
             creature_type: "aberration",
             speeds: (
@@ -28755,6 +29002,24 @@
                     kind: Action,
                     name: "Reel",
                     text: "The roper pulls each creature Grappled by it up to 30 feet straight toward it.",
+                ),
+            ],
+            actions: [
+                (
+                    name: "Reel",
+                    area: Some((
+                        shape: Sphere,
+                        feet: 60,
+                    )),
+                    around: true,
+                    save: Dex,
+                    dc: 14,
+                    only_on: [
+                        GrappledByIt,
+                    ],
+                    no_save: true,
+                    pull_ft: 30,
+                    at_will: true,
                 ),
             ],
             initiative: Some(5),
@@ -30228,6 +30493,7 @@
                     name: "Blinding Gaze",
                     action: "Blinding Gaze",
                     cost: 1,
+                    once: true,
                 ),
                 (
                     name: "Radiant Teleport",
@@ -30548,13 +30814,13 @@
                     ),
                     (
                         spell: "hold-person",
-                        level: 2,
+                        level: 3,
                         innate: true,
                         per_day: 2,
                     ),
                     (
                         spell: "lightning-bolt",
-                        level: 3,
+                        level: 4,
                         innate: true,
                         per_day: 2,
                     ),
@@ -32780,6 +33046,7 @@
                             max_size: Some(Large),
                             condition: Some(Grappled),
                             escape_dc: 14,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -32921,8 +33188,23 @@
                     bonus: true,
                     spell: "charm-person",
                 ),
+                (
+                    name: "Beguile",
+                    range_ft: 60,
+                    save: Wis,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "command",
+                    at_will: true,
+                ),
             ],
             legendary: [
+                (
+                    name: "Beguile",
+                    action: "Beguile",
+                    cost: 1,
+                    once: true,
+                ),
                 (
                     name: "Deathless Strike",
                     attack: "Grave Strike",
@@ -33093,7 +33375,25 @@
                     bonus: true,
                     spell: "charm-person",
                 ),
+                (
+                    name: "Beguile",
+                    range_ft: 60,
+                    save: Wis,
+                    dc: 17,
+                    legendary_only: true,
+                    spell: "command",
+                    at_will: true,
+                ),
             ],
+            legendary: [
+                (
+                    name: "Beguile",
+                    action: "Beguile",
+                    cost: 1,
+                    once: true,
+                ),
+            ],
+            legendary_points: 3,
             legendary_resistance: 3,
             initiative: Some(14),
         )),
@@ -33276,6 +33576,7 @@
                             max_size: Some(Medium),
                             condition: Some(Grappled),
                             escape_dc: 13,
+                            holds: 2,
                         ),
                     ],
                 ),
@@ -36837,7 +37138,16 @@
             multiattack: 3,
             multiattack_of: [
                 (
-                    times: 3,
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Slowing Breath",
+                    ],
+                ),
+                (
+                    times: 2,
                     attacks: [
                         "Rend",
                     ],
@@ -36882,6 +37192,28 @@
                     damage_type: Some(Acid),
                     half: true,
                     recharge: 5,
+                ),
+                (
+                    name: "Slowing Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Con,
+                    dc: 14,
+                    rounds: 1,
+                    until: TargetEnd,
+                    after: (
+                        buffs: [
+                            NoReactions,
+                            SpeedTimes(
+                                times: 0.5,
+                            ),
+                            OneAction,
+                        ],
+                    ),
+                    at_will: true,
                 ),
             ],
             initiative: Some(4),
@@ -36945,7 +37277,16 @@
             multiattack: 3,
             multiattack_of: [
                 (
-                    times: 3,
+                    times: 1,
+                    attacks: [
+                        "Rend",
+                    ],
+                    actions: [
+                        "Weakening Breath",
+                    ],
+                ),
+                (
+                    times: 2,
                     attacks: [
                         "Rend",
                     ],
@@ -36999,6 +37340,36 @@
                     damage_type: Some(Fire),
                     half: true,
                     recharge: 5,
+                ),
+                (
+                    name: "Weakening Breath",
+                    area: Some((
+                        shape: Cone,
+                        feet: 30,
+                    )),
+                    range_ft: 30,
+                    save: Str,
+                    dc: 17,
+                    rounds: 10,
+                    after: (
+                        buffs: [
+                            Disadvantage(
+                                saves: true,
+                                attacks: true,
+                                checks: true,
+                                ability: Some(Str),
+                            ),
+                            DamageDie(
+                                dice: "1d6",
+                                minus: true,
+                            ),
+                        ],
+                        repeat: true,
+                    ),
+                    only_on: [
+                        Unaffected,
+                    ],
+                    at_will: true,
                 ),
             ],
             initiative: Some(6),

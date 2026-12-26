@@ -682,6 +682,10 @@ pub enum Buff {
     LessMaxHp { hp: i32 },
     /// Its hit point maximum can't be lowered (Aura of Life).
     MaxHpKept,
+    /// It can't take reactions (a copper dragon's Slowing Breath).
+    NoReactions,
+    /// On each of its turns it takes either an action or a bonus action, not both (a copper dragon's Slowing Breath).
+    OneAction,
 }
 
 /// What a curse does to whoever bears it, besides what events and scripts make of it (a mummy's Rotting Fist).
@@ -849,6 +853,8 @@ impl Buff {
             Buff::OneThing => f("ONE"),
             Buff::LessMaxHp { hp } => format!("{}-{hp}", f("MAX")),
             Buff::MaxHpKept => f("MAX"),
+            Buff::NoReactions => f("-RE"),
+            Buff::OneAction => f("ONE"),
             Buff::Sense { sense, .. } => match sense {
                 Sense::Darkvision => f("DKV"),
                 Sense::Blindsight => f("BLS"),

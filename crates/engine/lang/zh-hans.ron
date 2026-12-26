@@ -1604,6 +1604,7 @@
         "more than": "超过",
         "badge:DIS": "劣势",
         "badge:-OA": "-借",
+        "badge:-RE": "-反",
         "badge:GLO": "发光",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`; metric in the Latin
         // abbreviations, which the built-in fonts have.)
@@ -1642,6 +1643,8 @@
         "badge:ONE": "一项",
         "badge:MAX": "最大",
         "Only one a turn: move, action or bonus action": "每回合只能选一项：移动、动作或附赠动作",
+        "Only one a turn: action or bonus action": "每回合只能选一项：动作或附赠动作",
+        "No reactions": "无反应",
         "Ends when hurt": "受到伤害时结束",
         "Saves again when hurt": "受到伤害时再次豁免",
         "Another's action ends it": "其他生物的动作可结束",

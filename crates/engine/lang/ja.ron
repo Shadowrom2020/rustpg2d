@@ -1604,6 +1604,7 @@
         "more than": "超",
         "badge:DIS": "不利",
         "badge:-OA": "-機",
+        "badge:-RE": "-リア",
         "badge:GLO": "発光",
         // (Lengths, weights and distances: `lang::feet`, `pounds`, `miles`.)
         "unit:m": "m",
@@ -1641,6 +1642,8 @@
         "badge:ONE": "一つ",
         "badge:MAX": "最大",
         "Only one a turn: move, action or bonus action": "1ターンに一つだけ：移動、アクション、ボーナスアクション",
+        "Only one a turn: action or bonus action": "1ターンに一つだけ：アクション、ボーナスアクション",
+        "No reactions": "リアクション不可",
         "Ends when hurt": "ダメージで終わる",
         "Saves again when hurt": "ダメージを受けると再びセーヴ",
         "Another's action ends it": "他の者のアクションで終わる",

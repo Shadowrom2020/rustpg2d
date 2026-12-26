@@ -255,7 +255,8 @@ round ([Time of day](#time-of-day)).
 - **The AI** (enemies, summoned creatures, other allies) goes for the nearest foe it can reach (those with Multiattack for the most hurt),
   walks into reach or, with a ranged attack, to a spot within its range with a line to its target,
   and attacks. A monster's Multiattack holds what its text names (since 0.45): two strikes and a *Bite*, a *Shield Bash* in one attack's
-  place. Whatever it doesn't name takes the whole action: no Dodge, no spell and no other action between or after its attacks. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
+  place, a roper's two *Tentacles*, its *Reel* and two *Bites*. Whatever it doesn't name takes the whole action: no Dodge, no spell and no other action between or after its attacks.
+  Among attacks that hurt about as much (at least three quarters of the hardest) the dice choose: a tarrasque strikes with *Claw* and *Tail*. A weapon that can be thrown too (a guard's spear, a javelin, a dagger) is thrown
   only when no foe can be reached in melee this turn; otherwise it walks up and strikes. A throw
   shows the weapon flying (its icon) and leaves it on the ground: the AI fights on with its other
   attacks (else an unarmed strike) and walks to its weapon to pick it up when it can. Fighters walk through their allies' tiles, and round trees and walls by the
@@ -1381,7 +1382,13 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
   ends the old), and damage asks for a CON save (DC 10 or half the damage, at most 30), in a fight and outside one
   (since 0.45), also when temporary hit points take it; a failure, falling to 0 hit points or being incapacitated,
   if only for a moment (stunned, or passed out from a poison), ends what the spell gave everyone. Casting for a minute
-  or longer, as a ritual is, takes concentration too: it ends the spell held before.
+  or longer, as a ritual is, takes concentration too: it ends the spell held before. In a fight a spell that holds nobody any more
+  is over (since 0.45): when the only target of *Hold Person* made its save, or the last of several is free or dead, its caster
+  concentrates no longer. One that also holds an area, a light or a summoned creature goes on.
+- **More creatures from a higher slot** (since 0.45 for all whose text says so): *Charm Person*, *Command*, *Enhance Ability*, *Fly*,
+  *Freedom of Movement*, *Invisibility*, *Jump*, *Longstrider* and *Spider Climb* take one more for each level of the slot above their own,
+  as *Hold Person*, *Bless* and *Bane* did. You aim at one; the others are those nearest to it. Outside a fight the nearest of the party
+  (within 30 feet) share such a spell, *Bless* and *Heroism* too.
 - **How long a spell lasts** (SRD 5.2.1): in a fight its rounds are counted as its caster's turns begin, whoever has the
   effect: a minute is ten rounds. What lasts one round ends as its text says: *until the start of your next turn* (*Shield*,
   *Ray of Frost*'s slowness, *Sunbeam*'s blindness, *Conjure Fey*'s fear) as the caster's next turn begins, *until the end of
@@ -2108,7 +2115,8 @@ Special abilities*):
 - **A cloaker** attached to its victim takes half the damage dealt to it, and the victim the same amount: tear it off (*Escape*) first.
 - **Legendary actions**: at the end of each other creature's turn a legendary monster takes one,
   an attack in reach or a save action, while its points last (three a round, back at the start of
-  its turn; a wing attack costs two).
+  its turn; a wing attack costs two). What its text allows only once (a vampire's *Beguile*, a gold dragon's *Banish*) it takes once
+  until its next turn (since 0.45).
 - **Legendary Resistance**: a failed saving throw becomes a success, so many times a day (in the
   game: a fight).
 - **Regeneration**: hit points at the start of its turns, unless it took the damage that stops it
@@ -2126,7 +2134,7 @@ Special abilities*):
   are seen) and *True Seeing* (truesight 120 ft, 1 hour) in the starter library give them as
   boons, magic items with a *Sense* effect while worn (`Sense(sense: Truesight, feet: 120)`), and
   darkvision from the race or Goggles of Night as before.
-- Of the starter library's monsters, 70 have save actions (40 of them recharge), 30 legendary
+- Of the starter library's monsters, 111 have actions of their own besides attacks (73 with one that recharges), 28 legendary
   actions, 25 Legendary Resistance, 7 Regeneration and 17 Pack Tactics; 83 have blindsight, 6
   tremorsense and 13 truesight. Still text only: innate abilities like swallowing, multi-headed
   traits, damage transfer, lair actions; shapes come in the next part. 8 have the *Parry* reaction.
@@ -2192,7 +2200,8 @@ other maps. `shape=` lists it as `NAME>wolf:HP/MAX:SECONDSs`.
 
 **Temporary hit points** (SRD 5.2.1; Wild Shape, *Polymorph*, *False Life*, *Heroism*, a feature such as the
 ranger's *Tireless*): damage takes them first, the rest goes to the hit points; they don't add up
-(gaining more keeps the higher number), healing doesn't give them back, and a long rest ends them. The
+(gaining more keeps the higher number). Damage they take is damage taken all the same (since 0.45): it asks for the concentration save, a
+dominated creature saves again, a sleeper wakes, a charm that ends when hurt ends. Healing doesn't give them back, and a long rest ends them. The
 hero keeps theirs between fights (saved with the game); the HUD shows them after the hit points
 (`20 / 31 +4`). A party member keeps its own the same way, from map to map too; a foe's last only the fight.
 

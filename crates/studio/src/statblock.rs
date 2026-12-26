@@ -57,11 +57,13 @@ fn card_summary(key: &str, v: &Value) -> String {
         "attacks" => {
             let damage = v.get("damage_type").and_then(Value::as_str).map(|d| format!(" {}", d.to_lowercase())).unwrap_or_default();
             let reach = if num("range_ft") > 0 { format!("range {}/{} ft", num("range_ft"), num("long_ft")) } else { format!("reach {} ft", num("reach_ft").max(5)) };
-            format!("{:+} to hit, {}{damage}, {reach}", num("bonus"), text("dice"))
+            // (One without dice only seizes: a roper's Tentacle.)
+            let dealt = if text("dice").is_empty() { "no damage".to_string() } else { format!("{}{damage}", text("dice")) };
+            format!("{:+} to hit, {dealt}, {reach}", num("bonus"))
         }
         "actions" => {
             let save = v.get("save").and_then(Value::as_str).unwrap_or("").to_uppercase();
-            format!("DC {} {save} save", num("dc"))
+            if v.get("no_save").and_then(Value::as_bool).unwrap_or(false) { "no saving throw".to_string() } else { format!("DC {} {save} save", num("dc")) }
         }
         _ => {
             let t = text("text");
@@ -250,6 +252,8 @@ mod tests {
         let guard = super::npc_template("guard").unwrap();
         let s = super::fills(guard);
         assert!(s.starts_with("AC 16, 11 hit points (2d8+2), speed 30 ft, CR 1/8, 1 attack (Spear)"), "{s}");
+        assert_eq!(super::card_summary("attacks", &serde_json::json!({"name": "Tentacle", "bonus": 7, "reach_ft": 60})), "+7 to hit, no damage, reach 60 ft");
+        assert_eq!(super::card_summary("actions", &serde_json::json!({"name": "Reel", "dc": 14, "save": "Dex", "no_save": true})), "no saving throw");
     }
 }
 

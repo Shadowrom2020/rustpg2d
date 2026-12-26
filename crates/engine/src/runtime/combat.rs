@@ -660,6 +660,9 @@ impl Game {
         let taken = hit;
         let hit = self.soak_temp_hp(Who::of(uid), hit);
         if hit <= 0 {
+            if self.loaded.entities.get(i).is_some_and(|e| e.companion.is_some()) {
+                self.disease_fit(Who::of(uid), &[blow.damage_type]);
+            }
             self.damage_taken(Who::of(uid), taken);
             return;
         }
@@ -930,9 +933,13 @@ impl Game {
         }
         // (Temporary hit points go first.)
         let whole = taken;
+        // (What damage ends is over, as in a fight, whoever's hit points take it.)
+        self.wake_poisoned(Who::HERO);
+        self.hurt_ends(Who::HERO);
         let taken = self.soak_temp_hp(Who::HERO, taken);
         if taken <= 0 {
             self.loaded.entities.hero.fighter.invuln = HURT_INVULN;
+            self.disease_fit(Who::HERO, &[damage_type]);
             self.damage_taken(Who::HERO, whole);
             return;
         }

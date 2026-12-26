@@ -849,7 +849,10 @@ impl Game {
         // Attacks, traits and drops, each a label and its text.
         let mut attacks: Vec<String> = Vec::new();
         for a in d.stats.iter().flat_map(|b| &b.attacks) {
-            let mut t = format!("{} {:+}, {}", a.name, a.bonus, a.dice);
+            let mut t = format!("{} {:+}", a.name, a.bonus);
+            if !a.dice.is_empty() {
+                t.push_str(&format!(", {}", a.dice));
+            }
             if let Some(dt) = a.damage_type {
                 t.push(' ');
                 t.push_str(&tr(dt.id()));

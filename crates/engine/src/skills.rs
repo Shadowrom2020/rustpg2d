@@ -1020,6 +1020,12 @@ impl SpellDef {
         }
     }
 
+    /// How many creatures (darts, rays) it takes cast at slot level `slot` (`SpellPart::Targets`: one more a slot level above its
+    /// own where it says so); None: it says nothing of it.
+    pub fn target_count(&self, slot: u32) -> Option<u32> {
+        self.parts.iter().find_map(|p| if let SpellPart::Targets { count, per_slot } = p { Some(count + per_slot * slot.saturating_sub(self.level.max(1))) } else { None })
+    }
+
     /// Whether it may be cast at a creature of type `kind` (`only_for`).
     pub fn allows_type(&self, kind: &str) -> bool {
         self.only_for().is_none_or(|(types, not)| type_matches(kind, types) != not)

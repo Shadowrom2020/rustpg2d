@@ -82,6 +82,7 @@ mod mastery;
 mod max_hp;
 mod minimap;
 mod mirrored_door;
+mod monster_tricks;
 mod multiattack;
 mod multiclass;
 mod on_top;

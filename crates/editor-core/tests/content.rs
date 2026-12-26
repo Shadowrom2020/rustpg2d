@@ -1566,7 +1566,7 @@ fn a_hits_condition_without_a_time_has_an_end_and_its_size() {
             if ["ne Large or", "ne Medium or", "ne Huge or", "ne Small or"].iter().any(|x| t.contains(x)) && !t.contains("grapple one") {
                 assert_eq!(a.max_size.map(|m| format!("{m:?}")).or(a.only_on.contains(&TargetState::GrappledByIt).then(|| size(&t)).flatten()), size(&t), "{} {}: {t}", c.id, a.name);
             }
-            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), t.contains("reature Grappled by the ") && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
+            assert_eq!(a.only_on.contains(&TargetState::GrappledByIt), (t.contains("reature Grappled by the ") || t.contains("each creature Grappled by it")) && !t.contains("only one creature Grappled"), "{} {}: {t}", c.id, a.name);
         }
     }
     let of = |name: &str| found.get(name).unwrap_or_else(|| panic!("no {name}"));
@@ -1659,6 +1659,9 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
             if asks.contains("creature Charmed by the ") {
                 want.push(TargetState::CharmedByIt);
             }
+            if asks.contains("that isn't currently affected by this") {
+                want.push(TargetState::Unaffected);
+            }
             let action = s.actions.iter().find(|a| a.name == name);
             let has: Vec<TargetState> = action.map(|a| a.only_on.iter().copied().filter(|x| *x != TargetState::GrappledByIt).collect()).unwrap_or_default();
             let who = format!("{} {name}", c.id);
@@ -1666,7 +1669,7 @@ fn a_bite_and_a_kiss_ask_what_their_texts_do() {
             // (`the Necrotic damage taken, and the vampire regains Hit Points equal to that amount`.)
             let back = t.contains("regains Hit Points equal to that amount").then(|| t.split("equal to the ").nth(1).and_then(|x| x.split(' ').next()).and_then(DamageType::parse).unwrap());
             assert_eq!(action.map(|a| a.drains.clone()).unwrap_or_default(), back.into_iter().collect::<Vec<_>>(), "{who}: {t}");
-            if !want.is_empty() {
+            if want.iter().any(|x| *x != TargetState::Unaffected) {
                 found.push(who);
             }
         }
@@ -1687,20 +1690,14 @@ fn a_multiattacks_text_and_its_parts_agree() {
     use rustpg_engine::srd::StatBlock;
     // (Named in the text, but nothing the game has: told in the manual's chapter on the rules.)
     const NOT_BUILT: &[(&str, &[&str])] = &[
-        ("adult-copper-dragon", &["Slowing Breath"]),
-        ("adult-gold-dragon", &["Weakening Breath"]),
-        ("ancient-copper-dragon", &["Slowing Breath"]),
-        ("ancient-gold-dragon", &["Weakening Breath"]),
-        ("roper", &["Tentacle", "Reel"]),
         ("rust-monster", &["Antennae"]),
-        ("young-copper-dragon", &["Slowing Breath"]),
-        ("young-gold-dragon", &["Weakening Breath"]),
     ];
     let b = starter();
     let number = |w: &str| ["one", "two", "three", "four", "five", "six"].iter().position(|x| *x == w).map(|k| k as u32 + 1);
     // The attacks the text counts, of the way with the most ("… or it makes three Poison Ray attacks").
     let counted = |t: &str| -> u32 {
-        let first = t.split(" It can replace ").next().unwrap();
+        // (A roper's two Tentacles, its Reel between, and two Bites.)
+        let first = t.split(" It can replace ").next().unwrap().replace(", uses Reel, and makes", " and");
         first.split(", or it makes ").map(|way| {
             let words: Vec<&str> = way.split(" uses ").next().unwrap().split([' ', ',', '.']).filter(|w| !w.is_empty()).collect();
             words.iter().filter_map(|w| number(w)).sum()
@@ -1720,7 +1717,7 @@ fn a_multiattacks_text_and_its_parts_agree() {
         let names = |n: &str| t.match_indices(n).any(|(i, _)| !t[..i].ends_with(|c: char| c.is_alphanumeric()) && !t[i + n.len()..].starts_with(|c: char| c.is_alphanumeric() || c == '-'));
         let spells: Vec<&str> = s.spellcasting.iter().flat_map(|c| &c.spells).map(|x| x.spell.as_str()).collect();
         let spell_name = |id: &str| b.db.spell(id).map(|d| d.name.clone()).unwrap_or_default();
-        if !scaled && counted(&t) != s.multiattack.max(1) && id != "roper" {
+        if !scaled && counted(&t) != s.multiattack.max(1) {
             say(format!("{} attacks, the text {}", s.multiattack, counted(&t)));
         }
         if !parts.is_empty() && multi_attacks_left(parts) != s.multiattack.max(1) {
@@ -1808,12 +1805,100 @@ fn a_multiattacks_text_and_its_parts_agree() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     unbuilt.sort();
     assert_eq!(unbuilt, NOT_BUILT.iter().map(|(id, w)| (id.to_string(), w.iter().map(|x| x.to_string()).collect())).collect::<Vec<_>>());
-    assert_eq!(with_actions, 56, "monsters and templates whose Multiattack names an action or a spell");
+    assert_eq!(with_actions, 59, "monsters and templates whose Multiattack names an action or a spell");
     // (A lycanthrope's text names both its forms' attacks: each form's parts name its own.)
     let parts = |id: &str| b.db.character(id).unwrap().stats.as_ref().unwrap().multiattack_of.clone();
     for (id, once) in [("werebear-bear", "Bite"), ("wereboar-boar", "Gore"), ("wererat-rat", "Bite"), ("weretiger-tiger", "Bite"), ("werewolf-wolf", "Bite")] {
         assert_eq!(parts(id).iter().filter(|p| p.attacks.iter().any(|a| a == once)).map(|p| p.times).sum::<u32>(), 1, "{id}");
     }
+}
+
+/// A *Spellcasting* text and its data agree: every spell it names with a level (`Fireball (level 4 version)`) is in the block at
+/// that level, as is every one the block has by the same text without one at its own level. The built-in templates too.
+#[test]
+fn spellcasting_texts_and_levels_agree() {
+    use rustpg_engine::srd::statblock::npc_templates;
+    let b = starter();
+    let (mut wrong, mut found) = (Vec::new(), 0);
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        let Some(cast) = &s.spellcasting else { continue };
+        for f in s.features.iter().filter(|f| f.name.starts_with("Spellcasting")) {
+            for x in &cast.spells {
+                let Some(d) = b.db.spell(&x.spell) else { continue };
+                // (A name is whole: Fear is not in Fearful, a list's name ends with a comma, a bracket or a next word in capitals.)
+                let Some((_, rest)) = f.text.split_once(&format!(" {}", d.name)) else { continue };
+                let told = rest.strip_prefix(" (level ").and_then(|r| r.chars().next()?.to_digit(10));
+                found += told.is_some() as u32;
+                if x.level != told.unwrap_or(d.level) {
+                    wrong.push(format!("{id}: {} at level {}, the text {told:?}", x.spell, x.level));
+                }
+            }
+            // Every one with a level is there, when the game has the spell at all.
+            for (i, _) in f.text.match_indices(" (level ") {
+                let before = &f.text[..i];
+                let d = b.db.spells.iter().filter(|d| before.ends_with(&d.name)).max_by_key(|d| d.name.len());
+                if let Some(d) = d.filter(|d| !cast.spells.iter().any(|x| x.spell == d.id)) {
+                    wrong.push(format!("{id}: no {}", d.id));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(found, 38, "spells with a level of their own");
+}
+
+/// "The dragon can't take this action again until the start of its next turn" is a legendary action's *once*; "from one of two
+/// pincers" how many an attack's grapple can hold.
+#[test]
+fn legendary_actions_and_holds_agree_with_their_texts() {
+    let b = starter();
+    let (mut once, mut holds) = (0, Vec::new());
+    for c in &b.db.characters {
+        let Some(s) = &c.stats else { continue };
+        for l in &s.legendary {
+            let Some(f) = s.features.iter().find(|f| matches!(f.kind, rustpg_engine::srd::statblock::FeatureKind::Legendary) && f.name == l.name) else { continue };
+            assert_eq!(f.text.contains("can't take this action again until the start of its next turn"), l.once, "{} {}", c.id, l.name);
+            once += l.once as u32;
+        }
+        for a in &s.attacks {
+            let Some(f) = s.features.iter().find(|f| f.name.split(" (").next() == Some(a.name.as_str())) else { continue };
+            let n = f.text.split_once("from one of ").and_then(|(_, r)| [("two ", 2), ("four ", 4), ("six ", 6), ("ten ", 10)].iter().find(|x| r.starts_with(x.0)).map(|x| x.1)).unwrap_or(0);
+            assert!(a.on_hit.iter().all(|r| r.holds == n || r.condition.is_none()) && (n == 0 || a.on_hit.iter().any(|r| r.holds == n)), "{} {}: {n}", c.id, a.name);
+            if n > 0 {
+                holds.push(format!("{} {n}", c.id));
+            }
+        }
+    }
+    holds.sort();
+    assert_eq!(once, 18, "legendary actions taken once a round");
+    assert_eq!(holds, ["aboleth 4", "chain-devil 2", "chuul 2", "giant-crab 2", "giant-scorpion 2", "glabrezu 2", "kraken 10", "otyugh 2", "roper 6", "vampire 2", "vampire-spawn 2"]);
+}
+
+/// *Using a Higher-Level Spell Slot*: "you can target one additional creature for each spell slot level above …" is a spell's
+/// *Targets*, one more a slot level.
+#[test]
+fn spells_that_take_more_creatures_say_so() {
+    use rustpg_engine::skills::SpellPart;
+    let b = starter();
+    let mut found = Vec::new();
+    for d in &b.db.spells {
+        let text = d.description.split("Higher-Level Spell Slot").nth(1).unwrap_or("");
+        let says = text.contains("one additional creature") || text.contains("one additional Humanoid") || text.contains("one additional Beast");
+        let more = d.parts.iter().any(|p| matches!(p, SpellPart::Targets { per_slot, .. } if *per_slot > 0));
+        assert!(!says || more, "{}: {text}", d.id);
+        if says {
+            found.push(d.id.as_str());
+        }
+    }
+    found.sort_unstable();
+    assert_eq!(
+        found,
+        [
+            "animal-friendship", "bane", "banishment", "bless", "blindness-deafness", "charm-monster", "charm-person", "command", "enhance-ability", "fly",
+            "freedom-of-movement", "heroism", "hideous-laughter", "hold-monster", "hold-person", "invisibility", "jump", "longstrider", "spider-climb",
+        ]
+    );
 }
 
 /// A vampire's Charm, in vampire and in bat form, and the spells that charm and dominate, as their texts say.

@@ -566,7 +566,11 @@ filled in from that choice, and only then is it built.
 
 - [ ] Cloth that moves well — `feature/cloth` (a look study first)
 
-  **The study is made (2026-12-26), the maintainer's choice is open.** Today long clothes are loose chains of bones (8 round a
+  **The maintainer chose (2026-12-26): B, simulated.** The figures are drawn smoothly between their 12 poses; the kit is built
+  again with thighs, normals and belts as the cloth needs them (*The figure kit built again*); figures far away get a cheaper
+  form; in blows the cloth moves as it physically would (it flies, it is not held close).
+
+  **The study (2026-12-26).** Today long clothes are loose chains of bones (8 round a
   skirt, 5 in a cloak) and the legs fit between them; figures play 12 poses a second and turn in one jump; the kit makes no
   thighs under skirts. Three ways were prototyped on a robe, a dress and a cloak (a grid of points laid over the mesh when
   it loads, no model file changed; the prototype is the branch `worktree-agent-a32bbddf004ddc05b`, not merged; in its build
@@ -634,7 +638,12 @@ filled in from that choice, and only then is it built.
 
 - [ ] Buildings revised — `feature/buildings-revised` (a look study first)
 
-  **The study is made (2026-12-26), the maintainer's choice is open.** Why it reads as sterile: every building is a box of
+  **The maintainer chose (2026-12-26):** walls and roofs uneven *just a bit* (it stays realistic: between the study's subtle
+  and strong); one direction for the whole game for now (which of A, B, C is still to be named); materials painted into the
+  walls' pictures; higher walls, with the second storeys they need to hold up; scatter (ivy, stains, clutter) by a rule;
+  the six to eight optional models are made.
+
+  **The study (2026-12-26).** Why it reads as sterile: every building is a box of
   flat faces with straight edges, a wall has one clean picture, the timber is painted on, and copies of a house are the
   same model. Prototyped in the game's own drawing (the branch `worktree-agent-a9415ae68cfcfcd3f`, not merged; off unless
   `RUSTPG_STUDY` names a file): natural walls subtle (hardly seen) and strong (old houses, no two alike), strong with 34
@@ -740,6 +749,22 @@ filled in from that choice, and only then is it built.
   points and can be killed; a plain click on a friend never attacks, the chosen attack asks first; a quest is cancelled
   when its giver dies and the journal says so; the library's and the example's check that every character has a stat block; a scripted run
   in the village with a picture.
+
+- [ ] What happens around a creature — `feature/bursts-and-auras` (the maintainer, 2026-12-26)
+
+  **Goal.** The SRD 5.2.1 traits that act on whoever is near a creature, which the batches of 0.45.0 left as one piece of
+  engine work: death bursts (the four mephits, the magmin, the balor's *Death Throes*), auras and stenches, and the other
+  areas the content test lists by name in `AREAS_NOT_BUILT` (20 on 2026-12-26).
+
+  **Design.** A trait of a stat block with an area and what it does (a save, damage, a condition), and when: as the
+  creature dies, at the start or end of a turn of whoever is in it, or as someone enters it. Set in the library as content;
+  the editor's form shows it like an action. The fights' AI knows its own aura (it goes near) and a foe's (the party's AI
+  keeps the weak away). Not part of it (the maintainer, 2026-12-26): swallowing and real possession are not built.
+
+  **Engine.** The trait and its three moments in `runtime/turns/` (approved with this item).
+
+  **Verify.** `AREAS_NOT_BUILT` is empty or names only what is not a trait of this kind; a play test per moment (a mephit
+  bursts, a stench at a turn's start, an aura entered); a picture of each in a fight.
 
 ## 0.47.0 — Learning
 

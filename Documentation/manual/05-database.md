@@ -477,8 +477,8 @@ debris*; before walls, *Clutter before houses* (wood piles, barrels, benches, fl
 
 ## Styles of buildings
 
-How a kind of house is made (since 0.46; *World* › *Building styles* in the browser): a building names its style ([Props](#props), *Building* ›
-*Style*), so a village can be all of one, a port of another, or a street mixed. The style's card, the building's workshop and
+How a kind of house is made (since 0.46; *World* › *Building styles* in the browser): a building names its style (*Built as* above
+its picture in the prop's workshop, or *Building* › *Style* in its form, [Props](#props)), so a village can be all of one, a port of another, or a street mixed. The style's card, the building's workshop and
 the map show the result at once.
 
 | Setting | Meaning |

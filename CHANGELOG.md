@@ -13,7 +13,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Styles of buildings**, a new kind of definition (*World* › *Building styles*, `defs/building_styles.ron`): which
   pictures walls and roofs mix, an upper storey standing out on beams, timber frames, corner and foot stones, buttresses,
   bare places in the plaster, shutters, ivy, dormers, corner turrets, bay windows, porches, crooked chimneys. A building
-  names its style in its form and can leave parts of it out; renames, the library, packs and the agents' tools know it.
+  names its style (*Built as* above its picture in the workshop, or in its form) and can leave parts of it out; renames, the library, packs and the agents' tools know it.
   The starter library has two: *Crooked storeys* and *Heavy stone and timber*, and 30 new wall, roof, timber and detail
   pictures. In the example Emberbrook is built in the first, Brindle Cove in the second, with higher walls and upper storeys;
   the timber-framed rooms have crooked beams.

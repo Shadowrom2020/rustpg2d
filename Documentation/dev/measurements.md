@@ -37,6 +37,20 @@ standing (best 10.4), 15.9 to 16.3 walking (best 10.1). The build before the sim
 village, 17.2 into the forest and 3.4 into the tavern. The next map was ready 0.31 s after the fade began into the village and 0.36 s into the
 forest, where the fade itself takes 0.25. On 2026-12-15 (release) it was about 0.3 s.
 
+**Buildings in styles** (release, a save loaded on each map, the medians of three runs, in brackets the straight buildings before them, two
+runs, 2026-12-26):
+
+| | Harbour | Village |
+|---|---|---|
+| the longest frame while the map is prepared (ms) | 42.0 (43 to 46) | 49.6 (48 to 50) |
+| the worst frame of the first second (ms) | 26.9 (21 to 27) | 22.6 (20 to 21) |
+| the map ready to be entered (ms) | 682 (509 to 608) | 709 (613 to 666) |
+| a frame standing (ms) | 2.9 (1.9 to 2.1) | 2.4 (2.1) |
+| textures on the card (MB) | 435 (542) | 373 (423) |
+
+The buildings' meshes on the harbour are 823,000 triangles and 47 MB (240,000 and 15 before; debug build). The styles' pictures lie on pages
+all buildings of a style share, which is why there is less on the card than before.
+
 **What a system costs a frame** on the stress map, standing (release, 2026-12-01): patrols 0.43 ms for 400 walkers, the clock 0.13, the occupancy
 grid 0.27; path searches below 0.04 ms.
 

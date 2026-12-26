@@ -60,6 +60,7 @@ pub fn about(kind: rustpg_engine::refactor::RefKind) -> &'static str {
         Model => "A 3D figure or a piece of one: a body, hair, an outfit, a creature.",
         Material => "Ground to paint maps with: grass, a path, water, a floor.",
         Scatter => "A set of props the scatter brush spreads: a forest, a flower meadow.",
+        BuildingStyle => "How a kind of house is made: how crooked, which walls and roofs, what is built onto it.",
         Font => "A font for the game's texts.",
         Skin => "The look of the game's windows, buttons and bars.",
         CommonEvent => "A list of actions with a name, called from anywhere or running by itself.",

@@ -317,6 +317,7 @@ impl Workspace {
             RefKind::Texture,
             RefKind::Material,
             RefKind::Scatter,
+            RefKind::BuildingStyle,
             RefKind::Sound,
             RefKind::Font,
             RefKind::Skin,

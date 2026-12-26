@@ -179,6 +179,7 @@ impl MapView {
         // The models the map shows, loaded side by side before it is drawn (the editor loads a
         // model when it is first shown: one by one as the drawing asks would take longer).
         let needs = rustpg_engine::runtime::needs::map_needs(&ws.project.db, &doc.map, true);
+        ws.assets.models.place(&needs);
         if !ws.assets.models.all_loaded(&needs) {
             ws.assets.models.need(&needs);
         }

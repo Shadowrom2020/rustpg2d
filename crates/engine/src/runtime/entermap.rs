@@ -126,7 +126,9 @@ impl Game {
         if let Some(a) = self.player_appearance() {
             needs.look(&self.project.db, &a, &self.world.hero.equipment);
         }
-        self.assets.models.need(&needs.into_list());
+        let needs = needs.into_list();
+        self.assets.models.place(&needs);
+        self.assets.models.need(&needs);
         part(&mut parts, "enter_needs");
         self.enter_map_now(map, arrival);
         // (The models the maps left behind are let go of in the next update: 4 to 10 ms of a

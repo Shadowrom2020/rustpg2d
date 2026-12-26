@@ -352,13 +352,12 @@ fn buildings_are_built_when_a_map_needs_them_as_they_are_built_at_once() {
     let [hall, wing, cottage] = ["hall", "wing", "cottage"].map(crate::building::model_id);
     let same = |m: &Models, id: &str| {
         let (a, b) = (m.get(id).expect("built"), at_once.get(id).expect("built at once"));
-        assert!(a.model.vertices == b.model.vertices && a.model.indices == b.model.indices && a.model.parts == b.model.parts, "{id}: its mesh");
+        // (Its pictures lie elsewhere: on the page it shares.)
+        let points = |l: &Loaded| l.model.vertices.iter().map(|v| (v.pos, v.normal, v.color)).collect::<Vec<_>>();
+        assert!(points(a) == points(b) && a.model.indices == b.model.indices && a.model.parts == b.model.parts, "{id}: its mesh");
         assert!(a.def.height == b.def.height && a.def.stand == b.def.stand && a.def.name == b.def.name, "{id}: its size");
-        let (pa, pb) = (a.image().expect("its picture"), b.image().expect("its picture"));
-        assert!((pa.width, pa.height) == (pb.width, pb.height) && pa.bytes == pb.bytes, "{id}: its picture");
-        let (la, lb) = (a.levels.borrow(), b.levels.borrow());
-        let levels = |l: &Levels| l.colour.iter().chain(&l.glow).map(|i| (i.width, i.height, i.bytes.clone())).collect::<Vec<_>>();
-        assert!(la.as_ref().map(levels) == lb.as_ref().map(levels) && la.is_some(), "{id}: its texture's levels");
+        assert!(a.page.as_ref().is_some_and(|p| p.bytes() > 0) && a.image().is_none(), "{id}: its page");
+        assert!(b.page.is_none() && b.image().is_some() && b.levels.borrow().is_some(), "{id}: a picture of its own");
     };
     let need = |id: &str| Need::Model(id.to_string());
     reads.store(0, std::sync::atomic::Ordering::SeqCst);
@@ -380,6 +379,7 @@ fn buildings_are_built_when_a_map_needs_them_as_they_are_built_at_once() {
     }
     assert!(m.is_loaded(&hall) && !m.is_loaded(&cottage));
     same(&m, &hall);
+    assert!(std::sync::Arc::ptr_eq(m.get(&hall).unwrap().page.as_ref().unwrap(), m.get(&wing).unwrap().page.as_ref().unwrap()), "one page for both");
     let kit = m.buildings.clone().unwrap();
     assert!(lock(&kit.sheets).is_empty() && lock(&kit.cuts).is_empty() && m.building_waits.borrow().is_empty(), "the sheets read for them let go of");
     // Counted as any model is.
@@ -392,6 +392,26 @@ fn buildings_are_built_when_a_map_needs_them_as_they_are_built_at_once() {
     same(&m, &hall);
     assert!(m.has(&cottage));
     same(&m, &cottage);
+    // The cottage standing somewhere: a model of its own, once it has a place ([`Models::place`]), its prop's before.
+    let there = crate::building::place_id("cottage", vec2(320.0, 640.0));
+    assert!(m.all_loaded(&[need(&there)]) && !m.has(&there), "its prop's is there");
+    m.place(&[need(&there)]);
+    assert!(!m.all_loaded(&[need(&there)]));
+    m.need(&[need(&there)]);
+    let points = |id: &str| m.get(id).unwrap().model.vertices.iter().map(|v| v.pos).collect::<Vec<_>>();
+    assert!(m.is_loaded(&there) && points(&there) != points(&cottage), "another house than its prop's");
+    // Its shape edited: built again when asked for, at its place too, on the same page.
+    let was = points(&there);
+    let mut p = db.prop("cottage").unwrap().clone();
+    p.building.as_mut().unwrap().height += 32.0;
+    let changed = m.rebuild_some(std::slice::from_ref(&p), &db, &|_| None);
+    assert!(changed.contains(&there) && changed.contains(&cottage) && !m.is_loaded(&there));
+    assert_ne!(m.get(&there).unwrap().model.vertices.iter().map(|v| v.pos).collect::<Vec<_>>(), was);
+    assert!(std::sync::Arc::ptr_eq(m.get(&hall).unwrap().page.as_ref().unwrap(), m.get(&there).unwrap().page.as_ref().unwrap()));
+    // No building any more: none of its models is left.
+    p.building = None;
+    m.rebuild_some(&[p], &db, &|_| None);
+    assert!(!m.has(&there) && !m.has(&cottage));
     // The hall first this time, the first map's: built at the start, the wing the same after it.
     let m = Models::lazy(&db, read, std::sync::Arc::new(|_| None), &[need(&hall)]);
     assert!(m.is_loaded(&hall) && !m.is_loaded(&wing));

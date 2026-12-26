@@ -6,6 +6,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 ## Unreleased
 
 ### Added
+- **Buildings that look built by hand:** walls lean and bulge, edges wave, ridges sag, and every placed building is one of
+  its own: it looks the same each time it is drawn, and the same house on another place looks another. Walls are weathered
+  (damp and green at the foot, dark under the eaves, streaks under windows, moss on roofs). *How uneven* 0 on a building
+  keeps it straight.
+- **Styles of buildings**, a new kind of definition (*World* › *Building styles*, `defs/building_styles.ron`): which
+  pictures walls and roofs mix, an upper storey standing out on beams, timber frames, corner and foot stones, buttresses,
+  bare places in the plaster, shutters, ivy, dormers, corner turrets, bay windows, porches, crooked chimneys. A building
+  names its style (*Built as* above its picture in the workshop, or in its form) and can leave parts of it out; renames, the library, packs and the agents' tools know it.
+  The starter library has two: *Crooked storeys* and *Heavy stone and timber*, and 30 new wall, roof, timber and detail
+  pictures. In the example Emberbrook is built in the first, Brindle Cove in the second, with higher walls and upper storeys;
+  the timber-framed rooms have crooked beams.
+- **Scatter sets against walls:** a set with *Against walls* puts its things only at the foot of buildings' walls, doors
+  left free (*Clutter before houses*, *Clutter before quay houses*), and a **Lean-to** to set beside a house.
 - **Cloth that moves well:** robes, dresses and cloaks are simulated as whole sheets of cloth instead of a few loose chains.
   Legs stay inside a skirt, the cloth trails behind a walker, swings on after a stop, comes round late in a turn, flies in a wide blow, lies
   over a sitter's lap and on the ground, and stirs in the wind outdoors. Every long garment of the starter library has it, on every build; no model file changed.

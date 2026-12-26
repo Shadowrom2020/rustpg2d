@@ -606,7 +606,7 @@ filled in from that choice, and only then is it built.
 
   **Verify.** The runbook's checks; the playthrough; the pictures the maintainer has seen.
 
-- [ ] Buildings revised — `feature/buildings-revised` (a look study first)
+- [x] Buildings revised — `feature/buildings-revised` (a look study first)
 
   **The maintainer chose (2026-12-26):** walls and roofs uneven as the study's *strong* walls are (the maintainer's second
   word, after *just a bit*: as in the study's pictures of the strong mixed materials); **two styles, A and C, both in the engine and the starter library, and the creator
@@ -631,6 +631,13 @@ filled in from that choice, and only then is it built.
   or a style per place; the materials as painted or a second pass; higher walls only with second storeys; things before
   walls by a scatter rule or by hand; six to eight optional models (credits only on the maintainer's word). Sheets and the
   two documents: `target/kept-pictures/buildings-study/` (on the maintainer's machine, not in git).
+
+  **Built (2026-12-26).** Natural walls for every building (a house without a style too; *How uneven* 0 keeps it straight), a
+  model for each place, made on the loading threads; styles as definitions (`defs/building_styles.ron`) with *Crooked storeys*
+  (Emberbrook) and *Heavy stone and timber* (Brindle Cove) in the library; 30 of the study's 34 painted materials (the four
+  painted sign boards belonged to B); scatter sets that stand against walls; bay windows, dormers, turrets, porches,
+  buttresses, shutters and crooked chimneys as shapes the engine builds, a lean-to as a building prop. No model was
+  generated.
 
   **Goal.** Buildings that look built by hand in a fantasy world, not drawn with a ruler: walls that are not perfectly
   straight and clean, many more wall surfaces, and shapes and details that make a village, a port and a tower

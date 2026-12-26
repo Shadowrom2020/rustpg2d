@@ -368,6 +368,12 @@ pub const ITEM_LIFT: f32 = 0.375;
 /// behind it.
 const PANE_OUT: f32 = 1.5;
 
+/// The corners of a pane (its bottom left, bottom right and top left one in the world) where the view shows them: the ground
+/// points the camera shows there, bottom left, bottom right, top right, top left.
+fn pane_seen([a, b, d]: [Vec3; 3]) -> [Vec2; 4] {
+    [a, b, b + d - a, d].map(|c| vec2(c.x, c.z) - Vec2::splat(c.y * crate::building::LIFT))
+}
+
 impl Assets {
     /// What the loaded pictures and models hold, for `RUSTPG_PERF`'s memory lines: `sheets=N
     /// sheets_cpu_mb=N sheets_gpu_mb=N materials_mb=N` and [`model::Models::held`] (estimates: a
@@ -632,11 +638,29 @@ impl Assets {
 
     /// Builds building prop `p`'s model again (its shape is being edited), and those joined to it.
     pub fn rebuild_building(&mut self, p: &crate::defs::PropDef, db: &crate::defs::Database) {
+        self.rebuild_some(std::slice::from_ref(p), db);
+    }
+
+    /// [`Assets::rebuild_building`] for several at once (all of a style that is being edited).
+    pub fn rebuild_some(&mut self, changed: &[crate::defs::PropDef], db: &crate::defs::Database) {
         let mut models = std::mem::take(&mut self.models);
-        let changed = models.rebuild_building(p, db, &|sp| self.texture_picture(sp));
+        let changed = models.rebuild_some(changed, db, &|sp| self.texture_picture(sp));
         self.models = models;
         // (The scene keeps each model's mesh and shape by its id: a map drawn before shows the new ones too.)
         scene3d::forget_models(&changed);
+    }
+
+    /// The model prop `p` in state `state` is drawn as standing at `feet`: a building's of its place when there is one
+    /// ([`model::Models::place`]), else [`crate::defs::PropDef::model_at`].
+    pub fn model_here<'a>(&self, p: &'a crate::defs::PropDef, state: usize, feet: Vec2) -> std::borrow::Cow<'a, str> {
+        let model = p.model_at(state);
+        if p.building.is_some() && model.starts_with(crate::building::PREFIX) {
+            let here = crate::building::place_id(&p.id, feet);
+            if self.models.loaded_or_awaited(&here) {
+                return std::borrow::Cow::Owned(here);
+            }
+        }
+        model
     }
 
     /// Overview colours of a map's ground by cell value (0 = none: transparent).
@@ -766,7 +790,7 @@ impl Assets {
     /// beyond `facing` (a prop turned freely, [`crate::defs::PropDef::turns_freely`]; 0 for others).
     #[allow(clippy::too_many_arguments)]
     pub fn draw_prop(&self, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, flip: bool, tint: Color) -> bool {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if !model.is_empty() && self.models.has(&model) {
             let look = crate::defs::Appearance { model: model.to_string(), ..Default::default() };
             let gear = model::Gear::default();
@@ -850,7 +874,7 @@ impl Assets {
     /// model isn't there, or the scene isn't being collected: a sector alone has no picture).
     #[allow(clippy::too_many_arguments)]
     pub fn draw_room_sector(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2, flip: bool, k: usize, cut: bool, tint: Color) -> bool {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if model.is_empty() || !self.models.has(&model) || !scene3d::capturing() || gl_current_material().is_some() {
             return false;
         }
@@ -869,32 +893,65 @@ impl Assets {
         if strength <= 0.0 || alpha <= 0.0 {
             return;
         }
-        let Some(shape) = p.building.as_ref() else { return };
-        let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
-        let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
         let scene = scene3d::capturing();
-        for w in placed.windows() {
-            let w = if flip { w.mirrored(middle) } else { w };
-            if !w.faces_view() {
-                continue;
-            }
+        for (corners, picture) in self.panes_shown(p, facing, feet, flip) {
             // In three dimensions: the pane in the wall (a little out from it), marked after the
             // scene where nothing stands in front of it.
             if scene {
-                if let Some((texture, uv)) = self.lit_picture(w.picture) {
-                    let at = |across: f32, up: f32| {
-                        let g = w.foot + w.along * ((across - 0.5) * w.width) + w.out * PANE_OUT;
-                        vec3(g.x, w.sill + up * w.height, g.y)
-                    };
-                    scene3d::pane([at(0.0, 0.0), at(1.0, 0.0), at(0.0, 1.0)], &texture, uv, strength.min(1.0) * alpha);
+                if let Some((texture, uv)) = self.lit_picture(&picture) {
+                    scene3d::pane(corners, &texture, uv, strength.min(1.0) * alpha);
                 }
                 continue;
             }
             // (Ground points as the upright drawing at the feet shows them.)
-            if let Some(pane) = self.lit_pane(w.pane().map(|g| feet + iso::lay(g - feet)), w.picture) {
+            if let Some(pane) = self.lit_pane(pane_seen(corners).map(|g| feet + iso::lay(g - feet)), &picture) {
                 pane.draw_marked(strength.min(1.0) * alpha);
             }
         }
+    }
+
+    /// The lit panes of building prop `p` standing at `feet` for the light pass, where the view shows them (as
+    /// [`Assets::draw_lit_windows`] marks them).
+    pub fn lit_panes(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> Vec<lighting::LitPane> {
+        self.panes_shown(p, facing, feet, flip).into_iter().filter_map(|(corners, picture)| self.lit_pane(pane_seen(corners), &picture)).collect()
+    }
+
+    /// The windows of building prop `p` standing at `feet` that glow at night, on the walls the view shows: their bottom left,
+    /// bottom right and top left corners in the world (x east, y up, z south, world pixels), a little out from the wall,
+    /// and their pictures. As the model standing there has them (its dormers' and its turret's too); before it is
+    /// loaded, as the straight building has them.
+    fn panes_shown(&self, p: &crate::defs::PropDef, facing: crate::entity::Facing, feet: Vec2, flip: bool) -> Vec<([Vec3; 3], TextureRef)> {
+        let Some(shape) = p.building.as_ref().filter(|b| b.walls && b.lit_windows && !b.is_room()) else { return Vec::new() };
+        let placed = crate::building::Placed { shape, hitbox: p.hitbox, feet, facing };
+        let model = self.model_here(p, 0, feet);
+        if let Some(panes) = self.models.panes(&model) {
+            let k = self.tile_size;
+            let origin = placed.to_map_flipped(Vec2::ZERO, flip);
+            return panes
+                .iter()
+                .filter_map(|w| {
+                    let out = placed.to_map_flipped(vec2(w.out.x, w.out.z), flip) - origin;
+                    let at = |c: Vec3| {
+                        let g = placed.to_map_flipped(vec2(c.x, c.z) * k, flip) + out * PANE_OUT;
+                        vec3(g.x, (c.y * k) + w.out.y * PANE_OUT, g.y)
+                    };
+                    crate::building::faces_view(out).then(|| (w.corners.map(at), w.picture.clone()))
+                })
+                .collect();
+        }
+        let middle = feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0);
+        placed
+            .windows()
+            .map(|w| if flip { w.mirrored(middle) } else { w })
+            .filter(|w| w.faces_view())
+            .map(|w| {
+                let at = |across: f32, up: f32| {
+                    let g = w.foot + w.along * ((across - 0.5) * w.width) + w.out * PANE_OUT;
+                    vec3(g.x, w.sill + up * w.height, g.y)
+                };
+                ([at(0.0, 0.0), at(1.0, 0.0), at(0.0, 1.0)], w.picture.clone())
+            })
+            .collect()
     }
 
     /// A lit window's pane for the light pass: its corners where the ground camera shows them
@@ -1009,12 +1066,12 @@ impl Assets {
             iso::contact_shadow(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), alpha * CONTACT_SHADOW);
             return;
         }
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if model.is_empty() || p.flat || !self.models.has(&model) {
             return;
         }
         // A round building's on the ellipse of its walls.
-        if p.building.as_ref().is_some_and(|b| b.round && b.walls) && model == crate::building::model_id(&p.id) {
+        if p.building.as_ref().is_some_and(|b| b.round && b.walls) && crate::building::prop_of(&model) == Some(&p.id) {
             let [w, h] = p.hitbox_facing(facing);
             iso::contact_round(Rect::new(feet.x - w / 2.0, feet.y - h, w, h), alpha * CONTACT_SHADOW);
             return;
@@ -1050,7 +1107,7 @@ impl Assets {
     /// coordinates of its upright drawing (a picture: its frame above the feet; a model: the box
     /// its footprint and height take on the screen in the isometric view): for clicking on it.
     pub fn prop_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, ts: f32) -> Rect {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if !model.is_empty() && (self.models.has(&model) || p.state_look(state).0.is_empty()) {
             let [w, h] = p.hitbox_facing(facing);
             // (Turned by an angle: the box round its turned footprint, about the same middle.)
@@ -1073,7 +1130,7 @@ impl Assets {
     /// loaded: [`Self::prop_rect`].
     #[allow(clippy::too_many_arguments)]
     pub fn prop_drawn_rect(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, flip: bool, ts: f32) -> Rect {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if !model.is_empty() && self.models.has(&model) {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
             if let Some(r) = scene3d::drawn_rect(&self.models, self.generation, &model, feet + off, turned_yaw(facing, angle), flip, feet) {
@@ -1087,7 +1144,7 @@ impl Assets {
     /// `feet`) reaches on the screen, in world pixels: the top of its model's mesh as drawn, else of
     /// [`Self::prop_drawn_rect`] (a picture, or a model not loaded).
     pub fn prop_drawn_height(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, ts: f32) -> f32 {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if !model.is_empty() && self.models.has(&model) {
             let origin = feet + vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
             if let Some(top) = scene3d::drawn_top(&self.models, self.generation, &model, origin, turned_yaw(facing, angle), false, feet) {
@@ -1103,7 +1160,7 @@ impl Assets {
     /// floor), anything else in the hull of its model's box ([`scene3d::pick_box`]). None for a prop
     /// drawn as a picture, or a model not loaded.
     pub fn prop_pick_holds(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, s: Vec2) -> Option<bool> {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if model.is_empty() || !self.models.has(&model) {
             return None;
         }
@@ -1120,7 +1177,7 @@ impl Assets {
     /// figure's front ([`scene3d::model_cover`], [`scene3d::card_cover`]).
     #[allow(clippy::too_many_arguments)]
     pub fn prop_cover(&self, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, angle: f32, feet: Vec2, flip: bool, body: &scene3d::Body) -> f32 {
-        let model = p.model_at(state);
+        let model = self.model_here(p, state, feet);
         if !model.is_empty() && self.models.has(&model) {
             let off = vec2(0.0, -p.hitbox_facing(facing)[1] / 2.0);
             return scene3d::model_cover(&self.models, self.generation, &model, feet + off, turned_yaw(facing, angle), flip, body).unwrap_or(0.0);

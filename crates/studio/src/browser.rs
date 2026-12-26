@@ -8,7 +8,7 @@ use crate::shell::{lower, plural, Ask, Tab, Viewer};
 
 /// The groups of the Project browser: the same place for the same kind of thing, always.
 pub const GROUPS: &[(&str, &[RefKind])] = &[
-    ("World", &[RefKind::Map, RefKind::Structure, RefKind::Material, RefKind::Scatter, RefKind::WorldMap, RefKind::Vehicle]),
+    ("World", &[RefKind::Map, RefKind::Structure, RefKind::Material, RefKind::Scatter, RefKind::BuildingStyle, RefKind::WorldMap, RefKind::Vehicle]),
     ("Objects", &[RefKind::Prop]),
     ("Characters", &[RefKind::Character, RefKind::Race, RefKind::Class, RefKind::Background, RefKind::God]),
     ("Items", &[RefKind::Item, RefKind::Recipe]),

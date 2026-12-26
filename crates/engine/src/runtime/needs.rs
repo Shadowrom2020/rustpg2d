@@ -58,6 +58,26 @@ impl Needs {
         }
     }
 
+    /// A prop standing at (`x`, `y`): a building's model there ([`crate::building::place_id`]), else [`Needs::prop`].
+    fn prop_at(&mut self, db: &Database, id: &str, x: f32, y: f32) {
+        match db.prop(id) {
+            Some(p) if p.building.is_some() && p.model.is_empty() && p.states.is_empty() => self.model(&crate::building::place_id(id, gfx::math::vec2(x, y))),
+            _ => self.prop(db, id),
+        }
+    }
+
+    /// The scenery of map `map`.
+    fn decor(&mut self, db: &Database, map: &Map) {
+        // (Each building where it stands; anything else once.)
+        let places: Vec<bool> = map.decor_defs.iter().map(|id| db.prop(id).is_some_and(|p| p.building.is_some() && p.model.is_empty() && p.states.is_empty())).collect();
+        for (id, _) in map.decor_defs.iter().zip(&places).filter(|(_, b)| !**b) {
+            self.prop(db, id);
+        }
+        for d in map.decor.iter().filter(|d| places.get(d.def as usize) == Some(&true)) {
+            self.prop_at(db, &map.decor_defs[d.def as usize], d.x as f32, d.y as f32);
+        }
+    }
+
     /// What map `map` shows: its characters, props, items and scenery.
     pub(crate) fn map(&mut self, db: &Database, map: &Map) {
         self.map_with(db, map, false);
@@ -77,13 +97,11 @@ impl Needs {
                         self.item(db, &a.tool);
                     }
                 }
-                EntityKind::Prop => self.prop(db, &e.def),
+                EntityKind::Prop => self.prop_at(db, &e.def, e.x, e.y),
                 EntityKind::Item => self.item(db, &e.def),
             }
         }
-        for p in &map.decor_defs {
-            self.prop(db, p);
-        }
+        self.decor(db, map);
     }
 
     /// The creatures the spawners and encounters of map `map` can place when it is entered (in the
@@ -150,13 +168,11 @@ impl super::Game {
         for e in &self.loaded.entities {
             match e.kind {
                 EntityKind::Character => needs.look(db, &e.person.appearance, self.gear_of(e)),
-                EntityKind::Prop => needs.prop(db, &e.def),
+                EntityKind::Prop => needs.prop_at(db, &e.def, e.body.pos.x, e.body.pos.y),
                 EntityKind::Item => needs.item(db, &e.def),
             }
         }
-        for p in &self.loaded.map.decor_defs {
-            needs.prop(db, p);
-        }
+        needs.decor(db, &self.loaded.map);
         if let Some(a) = self.player_appearance() {
             needs.look(db, &a, &self.world.hero.equipment);
         }

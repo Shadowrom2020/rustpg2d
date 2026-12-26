@@ -649,8 +649,17 @@ the windows, by the hour, and from lamps; at most two of them near the view cast
 the floor at its foot, not the hidden room's behind it (`Game::floor_seen`). A way out marked `by_door` (`ZoneKind::Portal`) is
 taken by using the door, not by walking onto the zone. Each floor of a house is a map of its own.
 
-**Buildings** (`building.rs`) are props with a `BuildingShape`; `building::build` makes their mesh and packs their pictures.
-Joined buildings stay separate props whose roofs run into each other. Round ones collide as ellipses, round rooms as rings.
+**Buildings** (`building.rs`) are props with a `BuildingShape`, built in a `BuildingStyleDef` (`defs/building_styles.rs`; none =
+its defaults: natural walls, nothing built on). The mesh is made in steps: a straight house from the measurements; what the
+style builds on, as flat boxes and quads (`building/parts.rs`); everything cut finer and each corner moved and coloured by one
+field over space (`building/field.rs`), so what touches stays together; doors and windows last, flat, clear of the wall behind
+them. What a style leaves open is chosen by `Look` from `building::seed`, the prop's id and the place it stands at: **each
+place has a model of its own** (`building::place_id`, `@building:prop@x,y`), the prop's plain one stands in where there is none
+(pictures in lists, a building still being made). Collision, doors and the light of windows on the ground follow the
+measurements, not the bent mesh; the glow of the panes is drawn where the mesh has them. The pictures are not packed for each
+house: `building::Pages` lays out one page (several when it grows past 4096 pixels) for all buildings of a style, from the
+definitions alone, so a house's mesh can be made on any thread before a picture is read. Joined buildings stay separate props whose
+roofs run into each other. Round ones collide as ellipses, round rooms as rings.
 
 **Figures** (`model.rs`, `render/model/`). A character is a rigged glTF model. `Models` puts a **pose** together from the look,
 what is worn and held, the animation, its time and the facing. Hair, clothes and armour are **pieces**, models of their own bound to the

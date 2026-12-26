@@ -653,16 +653,11 @@ impl Workspace {
     pub fn scatter(&mut self, set: &str, at: Vec2, radius: f32, seed: u64) -> usize {
         let Some(set) = self.project.db.scatter_set(set).cloned() else { return 0 };
         let Some(doc) = &mut self.doc else { return 0 };
-        let near: Vec<(f32, f32)> = doc.map.decor.iter().filter(|d| vec2(d.x as f32, d.y as f32).distance(at) <= radius + set.spacing).map(|d| (d.x as f32, d.y as f32)).collect();
-        let (w, h) = (doc.map.width as f32 * self.assets.tile_size, doc.map.height as f32 * self.assets.tile_size);
-        let mut n = 0;
-        for (prop, x, y, flip) in set.scatter((at.x, at.y), radius, &near, seed) {
-            if x < 0.0 || y < 0.0 || x >= w || y > h {
-                continue;
-            }
-            let slot = doc.map.decor_slot(&prop);
-            doc.map.decor.push(Decor { def: slot, x: x as i32, y: y as i32, flip, state: 0, layer: set.layer, angle: 0 });
-            n += 1;
+        let put = rustpg_engine::decor::dab(&set, &doc.map, &self.project.db, at, radius, seed);
+        let n = put.len();
+        for (prop, d) in put {
+            let def = doc.map.decor_slot(&prop);
+            doc.map.decor.push(Decor { def, ..d });
         }
         n
     }

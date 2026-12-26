@@ -69,6 +69,43 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Equipment** `equipment` | Gives | a list of ItemStack | Items the hero starts with. |
 | **Or gold instead (gp)** `gold` | Gives | a whole number in gp, 0 to 1000 | Gold pieces the hero may take instead of the equipment (the SRD's backgrounds: 50; 0 = no such choice). |
 
+### Building styles
+
+| Field | Section | Holds | What it is for |
+|---|---|---|---|
+| **Id** `id` | Basics | a text |  |
+| **Name** `name` | Basics | a text |  |
+| **Description** `description` | Basics | a text | What it looks like, for whoever chooses it. |
+| **How uneven** `uneven` | Basics | a number, 0 to 2 | How uneven walls and roofs are: 0 = straight, 1 = as an old house (walls bulge, edges wave, ridges sag). A building can say its own. Default: 1.0. |
+| **Lean** `lean` | Basics | a number in x, 0 to 3 | How far the walls lean, times the usual (0 = upright). Default: 1.0. |
+| **Walls draw in upwards** `batter` | Basics | a number, 0 to 0.5 | How much the walls draw in from the foot to the eaves, as a share of the width (0.06 = a heavy, sloping wall). |
+| **Round roofs bend over** `bend` | Basics | a number, 0 to 1.5 | How far a round tower's roof draws in and bends over at its tip (0 = a plain cone, 1 = a crooked hat). |
+| **Walls** `walls` | Walls and roof | a list of TextureRef | Pictures for the walls: each building shows one of them in place of its own. Empty = the building's own. |
+| **Upper walls and gables** `upper_walls` | Walls and roof | a list of TextureRef | Pictures for the upper storey and the gables, one for each building. Empty = as below. |
+| **Roofs** `roofs` | Walls and roof | a list of TextureRef | Pictures for the roofs, one for each building. Empty = the building's own. |
+| **Where the plaster fell** `patches` | Walls and roof | a list of TextureRef | Pictures of a wall laid bare where the plaster fell (see-through round the edge); a building shows one of them. |
+| **Weathered** `stains` | Walls and roof | a number, 0 to 1 | How weathered it is: damp at the foot, dark under the eaves, streaks under the windows, moss on the roof (0 to 1). Default: 0.6. |
+| **Upper storey begins at** `storey_from` | Upper storey and timbers | a number in px | Where the upper storey begins (0 = none). Only on buildings high enough for one above it. |
+| **Upper storey stands out** `storey_out` | Upper storey and timbers | a number in px, 0 to 16 | How far the upper storey stands out over the lower one, on beams. |
+| **Timber frame** `frame` | Upper storey and timbers | one of None, Upper, Whole | Where a frame of timber is built onto the walls. |
+| **Timbers' picture** `timber` | Upper storey and timbers | a TextureRef | The timbers' picture (its grain running across it). |
+| **Sills', lintels' and brackets' picture** `trim` | Upper storey and timbers | a TextureRef | The picture of sills, lintels, rafters and brackets (the timbers' when empty). |
+| **Rafters' ends show** `rafters` | Upper storey and timbers | true or false | Whether the rafters' ends show under the eaves. |
+| **Stones' picture** `stone` | Stones | a TextureRef | The picture of single stones: along the foot, at the corners, in buttresses and chimneys. |
+| **Stones along the foot** `foot_stones` | Stones | a number, 0 to 1 | How many rough stones stand along the foot of the walls and out of the plaster (0 = none, 1 = many). |
+| **Large stones at the corners** `corner_stones` | Stones | true or false | Whether the corners are of larger stones, long and short in turn. |
+| **Buttresses** `buttresses` | Stones | a number, 0 to 1 | How many of the buildings have buttresses: 0 = none, 1 = every one. |
+| **Crooked stone chimneys' height** `chimneys` | Stones | a number in x, 0 to 6 | How far crooked chimneys of rough stone rise, times what the building says (0 = the building's own plain ones). |
+| **Ivy picture** `ivy_picture` | Built onto it | a TextureRef | A tuft of ivy (see-through round it), what climbs the walls is made of. |
+| **Ivy** `ivy` | Built onto it | a number, 0 to 1 | How many of the buildings have ivy: 0 = none, 1 = every one. |
+| **Openings that get a frame** `framed` | Built onto it | a list of TextureRef | Pictures of doors and windows drawn without a frame: these get a sill, a lintel and shutters. |
+| **Shutters' boards** `shutters` | Built onto it | a list of TextureRef | Pictures of the boards the shutters are made of; a building's are all of one. Empty = no shutters. |
+| **Window of dormers, turrets and bays** `window` | Built onto it | a TextureRef | The window in dormers, turrets and bay windows. |
+| **A dormer for every** `dormers` | Built onto it | a number in px | A dormer window in the roof for every so many pixels of its length (0 = none). |
+| **Turrets** `turrets` | Built onto it | a number, 0 to 1 | How many of the buildings wide enough have a small turret at a corner: 0 = none, 1 = every one. |
+| **Bay windows** `bay_windows` | Built onto it | a number, 0 to 1 | How many of the buildings have one of their windows standing out of the wall as a bay: 0 = none, 1 = every one. |
+| **Porches over doors** `porches` | Built onto it | a number, 0 to 1 | How many of the buildings have a small roof on brackets over the door: 0 = none, 1 = every one. |
+
 ### Characters
 
 | Field | Section | Holds | What it is for |
@@ -393,6 +430,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Spacing** `spacing` | Scatter set | a number in px | The least distance between two of them, in pixels. Default: 24.0. |
 | **Flip** `flip` | Scatter set | true or false | Mirror half of them at random. Default: true. |
 | **Layer** `layer` | Scatter set | one of Flat, Sorted, Above | Where a decoration is drawn relative to characters. Default: "Sorted". |
+| **Against walls** `against_walls` | Scatter set | true or false | Only against the walls of buildings: what it puts down stands at the foot of the walls the view shows, turned to face away from them and a little askew; doors, ways to other maps and what stands there already are left free (wood piles, barrels under the eaves). The density counts for each tile of wall then. |
 
 ### Sounds
 

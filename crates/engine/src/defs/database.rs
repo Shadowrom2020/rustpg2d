@@ -54,6 +54,8 @@ pub struct Database {
     pub feats: Vec<crate::feats::FeatDef>,
     /// Gods the heroes may worship (0.42; the engine's own: the SRD 5.2.1 has none).
     pub gods: Vec<crate::gods::GodDef>,
+    /// Styles of buildings: how a kind of house is made (0.46).
+    pub building_styles: Vec<BuildingStyleDef>,
     /// Id → position caches of the hot lists ([`Database::reindex`]); never wrong, see [`DefIndex`].
     #[doc(hidden)]
     pub index: DefIndex,
@@ -273,6 +275,10 @@ impl Database {
         self.gods.iter().find(|d| d.id == id)
     }
 
+    pub fn building_style(&self, id: &str) -> Option<&BuildingStyleDef> {
+        self.building_styles.iter().find(|d| d.id == id)
+    }
+
     pub fn model(&self, id: &str) -> Option<&ModelDef> {
         self.models.iter().find(|d| d.id == id)
     }
@@ -424,6 +430,7 @@ impl_def!(crate::worldmaps::WorldMapDef, crate::refactor::RefKind::WorldMap, wor
 impl_def!(crate::vehicles::VehicleDef, crate::refactor::RefKind::Vehicle, vehicles, refs = crate::refactor::refs_of_vehicle);
 impl_def!(crate::feats::FeatDef, crate::refactor::RefKind::Feat, feats, refs = crate::refactor::refs_of_feat);
 impl_def!(crate::gods::GodDef, crate::refactor::RefKind::God, gods);
+impl_def!(BuildingStyleDef, crate::refactor::RefKind::BuildingStyle, building_styles, refs = crate::refactor::refs_of_building_style);
 
 /// Runs `$body` with `$T` bound to the definition type of `$kind` (a
 /// [`RefKind`](crate::refactor::RefKind)); `$else` for `Map` and `Skill` (a proficiency id), which
@@ -542,6 +549,10 @@ macro_rules! with_def_kind {
             }
             $crate::refactor::RefKind::God => {
                 type $T = $crate::gods::GodDef;
+                $body
+            }
+            $crate::refactor::RefKind::BuildingStyle => {
+                type $T = $crate::defs::BuildingStyleDef;
                 $body
             }
             $crate::refactor::RefKind::Skill | $crate::refactor::RefKind::Map => $else,

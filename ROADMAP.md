@@ -757,6 +757,27 @@ filled in from that choice, and only then is it built.
   **Verify.** `AREAS_NOT_BUILT` is empty or names only what is not a trait of this kind; a play test per moment (a mephit
   bursts, a stench at a turn's start, an aura entered); a picture of each in a fight.
 
+- [ ] New music — `feature/new-music` (the maintainer, 2026-12-26)
+
+  The maintainer makes new music for the game later. Until then the example keeps `music_battle`, `music_forest` and
+  `music_travel`, which nothing plays today (four unused things in the example: one more and the editor offers its clean-up
+  whenever the example is left). **When the tracks are there:** convert them, put them on the places and fights they are
+  for, send them to the starter library, and take out what is then still unused.
+
+- [ ] The spells the library lacks — `feature/missing-spells` (the maintainer, 2026-12-26)
+
+  *Mending*, and the spells monsters cast that the starter library has no definition for (Thaumaturgy, Disguise Self, Geas
+  and the others the twelfth SRD batch listed), built as content by the SRD 5.2.1's texts; what a spell needs that the
+  engine can't do is proposed first.
+
+- [ ] Buildings: roofs of their own and signs — `bugfix/building-roofs` (the maintainer's choices, 2026-12-26)
+
+  A building keeps the roof its definition names and the style picks one only where none is named (*Red-roofed house* red
+  again, the chapel's slate); shop signs hang at the edge of an overhanging storey, not under it. Kept as they are: a
+  building without a style is uneven (*How uneven* 0 is the straight box); the script-made turret, lean-to and ivy (no
+  Meshy credits until the maintainer has seen them in play). Cloth, kept: the hero and the 10 nearest move finely; a
+  sitter's lap waits for the playtest.
+
 ## 0.47.0 — Learning
 
 A way in for new creators: tutorials and small games to learn from (moved from 0.35.0 on

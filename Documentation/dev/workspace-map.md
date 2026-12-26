@@ -721,7 +721,7 @@ scripts/art/meshy_figures.py  a rigged Meshy figure and its bought clip files ->
                         JPEG) and one file of its clips only (keys it doesn't need dropped): the demo figures
 scripts/art/kit/        the figure kit: the starter library's voxel people built by script (README.md = style
                         guide, served as the agent resource rustpg://docs/figure-kit): kitlib.py (skeleton from
-                        rig/human.glb, voxel blocks with merged faces, the .glb writer), figure.py (a build's body,
+                        rig/human.glb, voxel blocks with merged faces, the .glb writer), maker.py (the name the kit's files give as their maker), figure.py (a build's body,
                         outfits, hair, beards, headwear, cloak as separate meshes on the same bones), kit.py (RACE_BODY = each
                         race's one body per sex, heads, pieces, the cast as definitions over the heads' files, items' shown styles), gear.py (item
                         models: weapons, shields, tools, backpacks, each with its hold point, direction and front; and every

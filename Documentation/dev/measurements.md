@@ -122,6 +122,9 @@ engine split in two would save under a third at best, so it stays one crate.
 **The play tests** (2026-12-24, two at a time on a graphics card): 219 to 251 s for all of them, and 1,107 processor seconds instead of 1,691
 since a test loads only what it asks for. A test in a small room takes about 500 MB; one in the village 2.3 GB.
 
+**A full build of the figure kit** (2026-12-26, `build.py --out DIR --jobs 6` with an unused `DIR`): 22.5 minutes, 19 of them the figures on the
+mesh bodies; applying it to the example and the starter library (`sync.py --built DIR --yes`) 2.6 minutes.
+
 **A checkout** takes 829 MB on the disk with the example's shared files as hard links, 1,318 without (2026-12-24).
 
 **CI** (2026-11-30): a pull request costs 9 to 13 minutes of a runner with a warm cache, 16 to 21 for a cold compile job; a release pull request

@@ -18,6 +18,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For creators: the event *Turns hostile*, the action *Turn hostile*, the quest action *cancel* and condition *cancelled*,
     `turn_hostile`, `calm_down`, `cancel_quest`, `quest_cancelled`; a new character starts with the commoner's stat block; the project check names every
     character without one. `status` prints `attack_ask=` and `turned=`, autoplay has `attackanswer`.
+- **The figures built again** (starter library and example): long skirts have whole legs under them, so a hem that rides up or a
+  sitter's knee shows a leg that goes on; the belt is a band over the skirt; the cap of a cloak's shoulders moves with the arm.
 - **Buildings that look built by hand:** walls lean and bulge, edges wave, ridges sag, and every placed building is one of
   its own: it looks the same each time it is drawn, and the same house on another place looks another. Walls are weathered
   (damp and green at the foot, dark under the eaves, streaks under windows, moss on roofs). *How uneven* 0 on a building

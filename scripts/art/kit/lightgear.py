@@ -22,6 +22,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import kitlib  # noqa: E402
+from maker import MAKER  # noqa: E402
 from kitlib import Bin, write_glb  # noqa: E402
 
 VOXEL_CM = 170 / 80
@@ -349,7 +350,7 @@ class Light:
             nt += len(tri)
         if nv > kitlib.MAX_VERTICES or nt > kitlib.MAX_TRIANGLES:
             raise SystemExit(f"{path}: {nv} vertices and {nt} triangles, more than the engine draws in one piece")
-        doc = {"asset": {"version": "2.0", "generator": kitlib.GENERATOR}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "item", "mesh": 0}],
+        doc = {"asset": {"version": "2.0", "generator": MAKER}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": "item", "mesh": 0}],
                "meshes": [{"primitives": prims}], "materials": mats, "buffers": [{"byteLength": len(out.data)}], "bufferViews": out.views, "accessors": out.accs}
         write_glb(path, doc, out.data)
         lo, hi = self.P.min(0), self.P.max(0)

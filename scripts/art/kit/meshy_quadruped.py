@@ -37,6 +37,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import meshbody as mb  # noqa: E402
 import meshclips as mc  # noqa: E402
+from maker import MAKER  # noqa: E402
 
 # Roles -> bone names of Meshy's creature rig ("meshy_skeleton_species": "creature_gou"); lists run from the root outwards.
 BONES = {
@@ -460,7 +461,7 @@ def write(path, an, clips, shift_nodes):
     nodes = []
     for n in an.sk.nodes:
         nodes.append({k: v for k, v in n.items() if k in ("name", "children", "translation", "rotation", "scale")})
-    j = {"asset": {"version": "2.0", "generator": "rustpg figure kit (meshy_quadruped)"}, "scene": 0,
+    j = {"asset": {"version": "2.0", "generator": f"{MAKER} (meshy_quadruped)"}, "scene": 0,
          "scenes": [{"nodes": [k for k in range(len(nodes)) if k not in an.sk.parent]}], "nodes": nodes, "animations": []}
     for name, (times, frames) in clips.items():
         samplers, channels = [], []

@@ -130,10 +130,10 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 336 | 137871 | 808 | 187 | 249 / 56 / 62 / 2 / 24 | 4 |
+| `engine` | 336 | 137873 | 808 | 187 | 249 / 56 / 62 / 2 / 24 | 4 |
 | `content` | 9 | 3694 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
 | `editor-core` | 84 | 39425 | 286 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
-| `studio` | 94 | 39084 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
+| `studio` | 94 | 39111 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
 | `game` | 2 | 1371 | 5 | 2 | 0 / 0 / 2 / 0 / 0 | 0 |
 | `gfx` | 22 | 6843 | 17 | 10 | 12 / 6 / 2 / 0 / 2 | 0 |
 | `checkout` | 1 | 252 | 4 | 1 | 0 / 1 / 0 / 0 / 0 | 0 |
@@ -259,7 +259,7 @@ Read: 128 files of play tests (397 tests), 6 other integration test files, 65 pl
 | `src/render/shared.rs` | 93 |  | 2 |  | editor-core/content editor-core/every_command engine/editor_play |  |  |  |
 | `src/render/sketch.rs` | 435 | 5 |  | bestiary |  |  |  |  |
 | `src/render/sway.rs` | 521 | 8 |  |  |  |  |  |  |
-| `src/render/texturedetail.rs` | 345 | 4 | 7 | damage enemies_and_slots fight_by_ai +8 | editor-core/content |  |  |  |
+| `src/render/texturedetail.rs` | 347 | 4 | 7 | damage enemies_and_slots fight_by_ai +8 | editor-core/content |  |  |  |
 | `src/render/water/making.rs` | 1431 |  | 2 |  |  |  |  |  |
 | `src/render/water/mod.rs` | 348 | 10 |  | water_field |  |  |  |  |
 | `src/render/weather.rs` | 230 | 3 |  |  |  |  |  |  |
@@ -667,7 +667,7 @@ Read: 128 files of play tests (397 tests), 6 other integration test files, 65 pl
 | `src/pluginspage.rs` | 356 | 2 |  |  |  |  | 03 07 |  |
 | `src/prefs.rs` | 272 |  | 3 |  |  |  | 01 |  |
 | `src/problemspage.rs` | 181 | 2 |  |  |  |  | 01 |  |
-| `src/propshop.rs` | 1120 | 7 |  |  |  |  |  |  |
+| `src/propshop.rs` | 1147 | 7 |  |  |  |  |  |  |
 | `src/publish.rs` | 478 | 5 |  |  |  |  | 01 02 03 04 05 06 +5 |  |
 | `src/questshop.rs` | 261 | 2 |  |  |  |  | 02 03 05 |  |
 | `src/scene.rs` | 729 |  | 1 |  |  |  |  |  |

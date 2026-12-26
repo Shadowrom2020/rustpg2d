@@ -926,13 +926,6 @@
         scale: 8,
     ),
     (
-        id: "wall_ashlar_light",
-        image: "textures/buildings/wall_ashlar_light.png",
-        frame_w: 1024,
-        frame_h: 480,
-        scale: 8,
-    ),
-    (
         id: "roof_thatch",
         image: "textures/buildings/roof_thatch.png",
         frame_w: 1024,

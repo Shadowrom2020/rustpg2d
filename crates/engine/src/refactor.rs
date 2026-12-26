@@ -59,12 +59,14 @@ pub enum RefKind {
     Feat,
     /// God (`gods::GodDef`): a deity heroes may worship (0.42).
     God,
+    /// Style of buildings (`defs::BuildingStyleDef`): how a kind of house is made (0.46).
+    BuildingStyle,
 }
 
 impl RefKind {
     /// Every kind: the definition lists in `defs/` file order ([`crate::project::DEFS`]), with
     /// `Skill` (a proficiency id, no definition) where `skills.ron` was until 0.27, then `Map`.
-    pub const ALL: [RefKind; 29] = [
+    pub const ALL: [RefKind; 30] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -93,10 +95,11 @@ impl RefKind {
         RefKind::Vehicle,
         RefKind::Feat,
         RefKind::God,
+        RefKind::BuildingStyle,
         RefKind::Map,
     ];
     /// The definition kinds in `defs/` file order.
-    pub const DEFS: [RefKind; 27] = [
+    pub const DEFS: [RefKind; 28] = [
         RefKind::Texture,
         RefKind::Item,
         RefKind::Prop,
@@ -124,6 +127,7 @@ impl RefKind {
         RefKind::Vehicle,
         RefKind::Feat,
         RefKind::God,
+        RefKind::BuildingStyle,
     ];
 
     /// The kind's word in messages and commands: "texture", "item", …, "map".
@@ -158,6 +162,7 @@ impl RefKind {
             RefKind::Vehicle => "vehicle",
             RefKind::Feat => "feat",
             RefKind::God => "god",
+            RefKind::BuildingStyle => "building_style",
         }
     }
 
@@ -192,6 +197,7 @@ impl RefKind {
             RefKind::Vehicle => "vehicles",
             RefKind::Feat => "feats",
             RefKind::God => "gods",
+            RefKind::BuildingStyle => "building_styles",
             RefKind::Map => return None,
         })
     }
@@ -228,6 +234,7 @@ impl RefKind {
             RefKind::Vehicle => "Vehicle",
             RefKind::Feat => "Feat",
             RefKind::God => "God",
+            RefKind::BuildingStyle => "Building style",
         }
     }
 
@@ -265,6 +272,7 @@ impl RefKind {
             "vehicle" | "vehicles" | "mount" | "ship" | "boat" => RefKind::Vehicle,
             "feat" => RefKind::Feat,
             "god" | "deity" | "deitie" => RefKind::God,
+            "building_style" | "building style" | "buildingstyle" => RefKind::BuildingStyle,
             _ => return None,
         })
     }
@@ -800,6 +808,9 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         for t in d.building.iter_mut().flat_map(|b| b.pictures_mut()).filter(|t| !t.is_empty()) {
             r.fix(RefKind::Texture, &mut t.texture);
         }
+        for b in d.building.iter_mut().filter(|b| !b.style.is_empty()) {
+            r.fix(RefKind::BuildingStyle, &mut b.style);
+        }
         for j in d.building.iter_mut().flat_map(|b| b.joins.iter_mut()) {
             r.fix(RefKind::Prop, &mut j.prop);
         }
@@ -863,6 +874,11 @@ fn db_walk(r: &mut Renamer, db: &mut Database, config: &mut ProjectConfig) {
         r.fix(RefKind::Sound, &mut d.step);
         if let Some(w) = &mut d.water {
             r.fix(RefKind::Material, &mut w.bed);
+        }
+    }
+    for d in &mut db.building_styles {
+        for t in d.pictures_mut().into_iter().filter(|t| !t.is_empty()) {
+            r.fix(RefKind::Texture, &mut t.texture);
         }
     }
     for d in &mut db.scatter {
@@ -1171,6 +1187,10 @@ pub fn refs_of_skin(d: &crate::skin::SkinDef) -> Vec<(RefKind, String)> {
     out
 }
 
+pub fn refs_of_building_style(d: &crate::defs::BuildingStyleDef) -> Vec<(RefKind, String)> {
+    d.pictures().into_iter().filter(|t| !t.is_empty()).map(|t| (RefKind::Texture, t.texture.clone())).collect()
+}
+
 pub fn refs_of_scatter(d: &crate::decor::ScatterDef) -> Vec<(RefKind, String)> {
     d.props.iter().map(|(p, _)| (RefKind::Prop, p.clone())).collect()
 }
@@ -1228,6 +1248,9 @@ pub fn refs_of_prop(d: &crate::defs::PropDef) -> Vec<(RefKind, String)> {
     }
     for t in d.building.iter_mut().flat_map(|b| b.pictures_mut()).filter(|t| !t.is_empty()) {
         r.fix(RefKind::Texture, &mut t.texture);
+    }
+    for b in d.building.iter_mut().filter(|b| !b.style.is_empty()) {
+        r.fix(RefKind::BuildingStyle, &mut b.style);
     }
     for j in d.building.iter_mut().flat_map(|b| b.joins.iter_mut()) {
         r.fix(RefKind::Prop, &mut j.prop);

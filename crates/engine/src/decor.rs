@@ -156,11 +156,16 @@ pub struct ScatterDef {
     /// Mirror half of them at random.
     pub flip: bool,
     pub layer: DecorLayer,
+    /// Only against the walls of buildings: what it puts down stands at the foot of the walls the view shows, turned to
+    /// face away from them and a little askew; doors, ways to other maps and what stands there already are left free
+    /// (wood piles, barrels under the eaves). The density counts for each tile of wall then.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub against_walls: bool,
 }
 
 impl Default for ScatterDef {
     fn default() -> Self {
-        ScatterDef { id: String::new(), name: String::new(), props: Vec::new(), density: 0.15, spacing: 24.0, flip: true, layer: DecorLayer::Sorted }
+        ScatterDef { id: String::new(), name: String::new(), props: Vec::new(), density: 0.15, spacing: 24.0, flip: true, layer: DecorLayer::Sorted, against_walls: false }
     }
 }
 
@@ -210,6 +215,102 @@ impl ScatterDef {
         }
         out
     }
+}
+
+/// What a dab of scatter set `set` puts on `map` in the circle of `radius` world pixels round `at`: each prop with where
+/// and how it stands (its slot in the map's list still to be filled in). Deterministic for a `seed`.
+pub fn dab(set: &ScatterDef, map: &crate::map::Map, db: &Database, at: gfx::math::Vec2, radius: f32, seed: u64) -> Vec<(String, Decor)> {
+    if set.against_walls {
+        return dab_walls(set, map, db, at, radius, seed);
+    }
+    let near: Vec<(f32, f32)> = map.decor.iter().map(|d| (d.x as f32, d.y as f32)).filter(|d| (d.0 - at.x).hypot(d.1 - at.y) <= radius + set.spacing).collect();
+    let ts = crate::project::TILE_SIZE as f32;
+    let (w, h) = (map.width as f32 * ts, map.height as f32 * ts);
+    let inside = |x: f32, y: f32| x >= 0.0 && y >= 0.0 && x < w && y <= h;
+    set.scatter((at.x, at.y), radius, &near, seed).into_iter().filter(|p| inside(p.1, p.2)).map(|(prop, x, y, flip)| (prop, Decor { def: 0, x: x as i32, y: y as i32, flip, state: 0, layer: set.layer, angle: 0 })).collect()
+}
+
+/// How far from a wall what stands against it is (world pixels): clear of its foot stones and of a bulging wall.
+const OFF_WALL: f32 = 5.0;
+
+/// [`dab`] of a set that stands against walls.
+fn dab_walls(set: &ScatterDef, map: &crate::map::Map, db: &Database, at: gfx::math::Vec2, radius: f32, seed: u64) -> Vec<(String, Decor)> {
+    use gfx::math::{vec2, Rect};
+    let ts = crate::project::TILE_SIZE as f32;
+    let grown = |r: Rect, by: f32| Rect::new(r.x - by, r.y - by, r.w + 2.0 * by, r.h + 2.0 * by);
+    // What stands on the map: the footprints nothing may touch, and the walls.
+    let (mut taken, mut feet) = (Vec::new(), Vec::new());
+    let mut stands = |p: &crate::defs::PropDef, facing, at, flip| {
+        let r = match &p.building {
+            Some(shape) => {
+                let b = crate::building::Placed { shape, hitbox: p.hitbox, feet: at, facing };
+                feet.extend(b.wall_feet(flip));
+                b.footprint(flip)
+            }
+            None => crate::rooms::footprint(p, facing, at),
+        };
+        taken.push(r);
+    };
+    for d in map.decor.iter().filter(|d| d.layer == DecorLayer::Sorted) {
+        if let Some(p) = map.decor_defs.get(d.def as usize).and_then(|id| db.prop(id)) {
+            stands(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip);
+        }
+    }
+    let prop = |e: &crate::entity::EntityInstance| (e.kind == crate::entity::EntityKind::Prop).then(|| db.prop(&e.def)).flatten();
+    for e in &map.entities {
+        if let Some(p) = prop(e) {
+            stands(p, e.facing, vec2(e.x, e.y), false);
+        }
+    }
+    taken.extend(map.entities.iter().filter(|e| prop(e).is_none()).map(|e| Rect::new(e.x - 12.0, e.y - 20.0, 24.0, 24.0)));
+    // (Ways to other places, with a step before them.)
+    taken.extend(map.zones.iter().filter(|z| matches!(z.kind, crate::map::ZoneKind::Portal { .. } | crate::map::ZoneKind::Transition { .. })).map(|z| grown(z.pixel_rect(ts), ts / 2.0)));
+    let total: u32 = set.props.iter().map(|p| p.1).sum();
+    let inside = |r: Rect| r.x >= 0.0 && r.y >= 0.0 && r.x + r.w <= map.width as f32 * ts && r.y + r.h <= map.height as f32 * ts;
+    let mut out: Vec<(String, Decor)> = Vec::new();
+    if total == 0 {
+        return out;
+    }
+    for w in feet {
+        // (Its own run of numbers, from where it stands: a dab over two houses gives each what a dab over one does.)
+        let mut rng = Rng((seed ^ ((w.at.x as i64 as u64) << 24) ^ ((w.at.y as i64 as u64) << 1) ^ w.south as u64).wrapping_mul(0x9E3779B97F4A7C15) | 1);
+        let want = w.len / ts * set.density.max(0.0);
+        let want = want.floor() as usize + (rng.f() < want.fract()) as usize;
+        let mut n = 0;
+        for _ in 0..want * 8 {
+            if n >= want {
+                break;
+            }
+            let along = rng.f() * w.len;
+            let mut pick = (rng.f() * total as f32) as u32;
+            let (askew, flip) = (rng.f(), rng.f() < 0.5);
+            let Some((id, p)) = set.props.iter().find(|(_, weight)| { let hit = pick < *weight; pick = pick.saturating_sub(*weight); hit }).and_then(|(id, _)| Some((id, db.prop(id)?))) else { continue };
+            let size = vec2(p.hitbox[0], p.hitbox[1]);
+            let size = if w.south || p.turns() { size } else { vec2(size.y, size.x) };
+            if !w.fits(along, size.x) {
+                continue;
+            }
+            let r = w.rect(along, size, OFF_WALL);
+            let middle = vec2(r.x + r.w / 2.0, r.y + r.h / 2.0);
+            let feet = vec2(middle.x, r.y + r.h);
+            let apart = |o: &(String, Decor)| (o.1.x as f32 - feet.x).hypot(o.1.y as f32 - feet.y) >= set.spacing;
+            let near_other = map.decor.iter().any(|d| set.props.iter().any(|(id, _)| map.decor_defs.get(d.def as usize) == Some(id)) && (d.x as f32 - feet.x).hypot(d.y as f32 - feet.y) < set.spacing);
+            if middle.distance(at) > radius || !inside(r) || near_other || !out.iter().all(apart) || taken.iter().any(|t| t.overlaps(&r)) {
+                continue;
+            }
+            let mut d = Decor { def: 0, x: feet.x.round() as i32, y: feet.y.round() as i32, flip: set.flip && flip && !p.turns(), state: 0, layer: set.layer, angle: 0 };
+            if p.turns() {
+                d.set_turn(facing_turn(if w.south { crate::entity::Facing::Down } else { crate::entity::Facing::Right }));
+            }
+            if p.turns_freely() {
+                d.angle = ((askew - 0.5) * 16.0).round() as i16;
+            }
+            taken.push(grown(r, 1.0));
+            out.push((id.clone(), d));
+            n += 1;
+        }
+    }
+    out
 }
 
 /// A small xorshift generator (scatter positions; no dependency).
@@ -690,6 +791,40 @@ mod tests {
         assert!(pts.iter().any(|p| p.0 == "oak") && pts.iter().all(|p| p.0 == "oak" || p.0 == "pine"));
         assert_eq!(pts, s.scatter((500.0, 500.0), 96.0, &[(500.0, 500.0)], 7), "the same seed, the same forest");
         assert!(ScatterDef::fresh("none").scatter((0.0, 0.0), 50.0, &[], 1).is_empty());
+    }
+
+    #[test]
+    fn a_set_against_walls_stands_at_their_feet_and_leaves_doors_free() {
+        use crate::defs::{BuildingShape, Opening, PropDef};
+        let door = Opening { side: crate::defs::WallSide::South, at: 80.0, size: [28.0, 44.0], ..Default::default() };
+        let house = PropDef { hitbox: [160.0, 128.0], solid: true, building: Some(BuildingShape { openings: vec![door], ..Default::default() }), ..PropDef::fresh("house") };
+        let pile = PropDef { hitbox: [30.0, 12.0], solid: true, model: "woodpile.glb".into(), ..PropDef::fresh("pile") };
+        let mut db = Database::default();
+        db.props = vec![house, pile];
+        db.reindex();
+        let mut map = crate::map::Map::new("m", 30, 30);
+        let slot = map.decor_slot("house");
+        map.decor.push(Decor { def: slot, x: 400, y: 400, flip: false, state: 0, layer: DecorLayer::Sorted, angle: 0 });
+        let set = ScatterDef { props: vec![("pile".into(), 1)], density: 0.6, spacing: 20.0, against_walls: true, ..ScatterDef::fresh("clutter") };
+        let at = gfx::math::vec2(400.0, 340.0);
+        let mut south = 0;
+        for seed in 0..40 {
+            let put = dab(&set, &map, &db, at, 300.0, seed);
+            assert_eq!(put, dab(&set, &map, &db, at, 300.0, seed), "the same seed, the same clutter");
+            for (_, d) in &put {
+                let (x, y) = (d.x as f32, d.y as f32);
+                if d.facing() == crate::entity::Facing::Down {
+                    south += 1;
+                    assert!((412.0..424.0).contains(&y) && (x - 400.0).abs() + 15.0 <= 80.0, "at the south wall's foot: {x}, {y}");
+                    assert!((x - 400.0).abs() >= 15.0 + 14.0, "clear of the door: {x}");
+                } else {
+                    assert_eq!(d.facing(), crate::entity::Facing::Right);
+                    assert!((480.0..500.0).contains(&x) && (272.0..=402.0).contains(&y), "at the east wall's foot: {x}, {y}");
+                }
+            }
+        }
+        assert!(south > 20, "{south}");
+        assert!(dab(&set, &map, &db, gfx::math::vec2(900.0, 900.0), 60.0, 1).is_empty(), "no wall in reach, nothing");
     }
 
     #[test]

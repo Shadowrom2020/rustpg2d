@@ -352,7 +352,7 @@ impl Game {
             .enumerate()
             .filter_map(|(k, (drawn, _, _))| {
                 let (p, state, facing, feet) = self.drawn_prop(*drawn)?;
-                let model = p.model_at(state);
+                let model = self.assets.model_here(p, state, feet);
                 (p.block <= 0.0 && !p.flat && !p.state_look(state).1 && models.in_the_air(&model)).then(|| (k, feet - vec2(0.0, p.hitbox_facing(facing)[1] / 2.0), models.lowest(&model).unwrap_or(0.0)))
             })
             .collect();
@@ -361,7 +361,7 @@ impl Game {
         }
         for (s, (drawn, _, _)) in items.iter().enumerate() {
             let Some((p, state, facing, feet)) = self.drawn_prop(*drawn) else { continue };
-            let model = p.model_at(state);
+            let model = self.assets.model_here(p, state, feet);
             if !(p.block > 0.0 || (models.has(&model) && models.ground_rect(&model, facing).is_some())) {
                 continue;
             }

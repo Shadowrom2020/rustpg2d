@@ -3,7 +3,7 @@
 use gfx::prelude::*;
 
 use super::{Game, RtEntity};
-use crate::defs::{EquipSlot, LightSpec, TextureRef};
+use crate::defs::{EquipSlot, LightSpec};
 use crate::entity::EntityKind;
 use crate::map::LightMode;
 use crate::light::Light;
@@ -80,7 +80,7 @@ impl Game {
         out.extend(self.animation_lights());
         let strength = self.window_strength();
         if strength > 0.0 {
-            self.each_window(|l, _| out.extend(l.map(|l| Light { spec: LightSpec { intensity: l.spec.intensity * strength, ..l.spec.clone() }, ..l.clone() })));
+            self.each_window_light(|l| out.push(Light { spec: LightSpec { intensity: l.spec.intensity * strength, ..l.spec.clone() }, ..l.clone() }));
         }
         out
     }
@@ -277,21 +277,16 @@ impl Game {
         s
     }
 
-    /// Every lit window on the map at full strength: its light and, on a wall the view shows, its
-    /// pane ([`crate::building::glows`]): the scenery's found when the map was entered
+    /// The light of every lit window on the map at full strength ([`crate::building::glows`]): the scenery's found when the map was entered
     /// ([`crate::building::map_glows`]), placed buildings' now.
-    fn each_window(&self, mut f: impl FnMut(Option<&Light>, Option<&([Vec2; 4], TextureRef)>)) {
-        for (l, pane) in &self.loaded.window_glows {
-            f(l.as_ref(), pane.as_ref());
-        }
+    fn each_window_light(&self, mut f: impl FnMut(&Light)) {
+        self.loaded.window_glows.iter().filter_map(|g| g.0.as_ref()).for_each(&mut f);
         for e in self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop) {
             let Some(p) = self.project.db.prop(&e.def).filter(|p| p.building.is_some()) else { continue };
             if self.loaded.dark_windows.contains(&WindowsOf::Entity(e.uid)) {
                 continue;
             }
-            for (l, pane) in crate::building::glows(p, e.body.facing, e.body.pos, false) {
-                f(l.as_ref(), pane.as_ref());
-            }
+            crate::building::glows(p, e.body.facing, e.body.pos, false).filter_map(|g| g.0).for_each(|l| f(&l));
         }
     }
 
@@ -300,7 +295,18 @@ impl Game {
     pub(super) fn window_panes(&self) -> Vec<LitPane> {
         let mut out = Vec::new();
         if self.window_strength() > 0.0 {
-            self.each_window(|_, pane| out.extend(pane.and_then(|(corners, picture)| self.assets.lit_pane(*corners, picture))));
+            let m = &self.loaded.map;
+            let dark = &self.loaded.dark_windows;
+            for d in m.decor.iter().enumerate().filter(|(i, _)| !dark.contains(&WindowsOf::Decor(*i))).map(|(_, d)| d) {
+                if let Some(p) = m.decor_defs.get(d.def as usize).and_then(|id| self.project.db.prop(id)).filter(|p| p.building.is_some()) {
+                    out.extend(self.assets.lit_panes(p, d.facing(), vec2(d.x as f32, d.y as f32), d.flip));
+                }
+            }
+            for e in self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Prop && !dark.contains(&WindowsOf::Entity(e.uid))) {
+                if let Some(p) = self.project.db.prop(&e.def).filter(|p| p.building.is_some()) {
+                    out.extend(self.assets.lit_panes(p, e.body.facing, e.body.pos, false));
+                }
+            }
         }
         out
     }
@@ -398,7 +404,7 @@ mod tests {
         let light = |on: bool| on.then(|| LightSpec { radius: 64.0, ..Default::default() });
         PropDef {
             light: light(base_light),
-            states: states.iter().map(|(name, on, hours)| PropState { name: (*name).into(), texture: TextureRef::new("s", 1), solid: false, light: light(*on), model: String::new(), hours: *hours }).collect(),
+            states: states.iter().map(|(name, on, hours)| PropState { name: (*name).into(), texture: crate::defs::TextureRef::new("s", 1), solid: false, light: light(*on), model: String::new(), hours: *hours }).collect(),
             ..PropDef::fresh(id)
         }
     }

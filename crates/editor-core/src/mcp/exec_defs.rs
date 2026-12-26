@@ -53,6 +53,7 @@ macro_rules! def_facts {
 
 def_facts!(rustpg_engine::ground::MaterialDef, |d| format!("texture {}; {:?} edge, priority {}; {:?}{}", d.texture, d.edge, d.priority, d.walk, if d.step.is_empty() { String::new() } else { format!("; steps {}", d.step) }));
 def_facts!(rustpg_engine::decor::ScatterDef, |d| format!("{} props [{}]; density {} per tile, spacing {} px; {:?}", d.props.len(), d.props.iter().map(|(p, w)| format!("{p} x{w}")).collect::<Vec<_>>().join(", "), d.density, d.spacing, d.layer));
+def_facts!(rustpg_engine::defs::BuildingStyleDef, |d| format!("uneven {}; {} walls, {} upper walls, {} roofs{}{}", d.uneven, d.walls.len(), d.upper_walls.len(), d.roofs.len(), if d.storey_from > 0.0 { format!("; upper storey from {} px, {} out", d.storey_from, d.storey_out) } else { String::new() }, if d.description.is_empty() { String::new() } else { format!("; {}", d.description) }));
 def_facts!(rustpg_engine::fonts::FontDef, |d| {
     let pixel = if d.pixel > 0 { format!("pixel font, {} px grid", d.pixel) } else { "smooth font".to_string() };
     format!("file {}; {pixel}; scale {}{}", d.file, d.scale, if d.license.is_empty() { String::new() } else { format!("; licence {}", d.license) })
@@ -330,6 +331,10 @@ fn template(kind: RefKind, id: &str, db: &Database) -> (Value, &'static str) {
         RefKind::Scatter => (
             val(&rustpg_engine::decor::ScatterDef::fresh(id)),
             "props: [[prop id, weight], …] placed at random by the scatter brush / the scatter agent tool (weights: how often each comes); density: decorations per tile (0.05 a sparse wood, 0.5 flowers); spacing: least distance between two in px; flip: mirror half of them; layer: Flat | Sorted | Above.",
+        ),
+        RefKind::BuildingStyle => (
+            val(&rustpg_engine::defs::BuildingStyleDef { storey_from: 50.0, storey_out: 6.0, ..rustpg_engine::defs::BuildingStyleDef::fresh(id) }),
+            "How a kind of house is made; a prop's building names it (building.style). uneven: 0 straight .. 1 an old house; lean, batter, bend; walls / upper_walls / roofs: pictures {texture, frame}, each building shows one of each, chosen from its place (empty = the building's own); storey_from (px; 0 = none) and storey_out: the upper storey standing out; frame: None | Upper | Whole timbers in the picture timber; stone, foot_stones 0..1, corner_stones, buttresses 0..1; patches: see-through pictures of bare wall; stains 0..1; ivy_picture, ivy 0..1; framed: door and window pictures that get sills, lintels and shutters; shutters: board pictures; window: the picture in dormers, turrets and bays; dormers: one for every so many px of roof (0 = none); turrets, bay_windows, porches 0..1: how many of the buildings have one; chimneys: height of crooked stone chimneys (0 = plain ones); rafters. A building leaves parts of its style out with building.without.",
         ),
         RefKind::Font => (
             val(&rustpg_engine::fonts::FontDef { file: "fonts/<file>.ttf".into(), ..rustpg_engine::fonts::FontDef::fresh(id) }),

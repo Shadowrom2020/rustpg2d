@@ -572,7 +572,7 @@ pub struct Project {
     pub db: Database,
 }
 
-pub const DEFS: [&str; 27] = ["textures", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles", "feats", "gods"];
+pub const DEFS: [&str; 28] = ["textures", "items", "props", "characters", "sounds", "quests", "structures", "spells", "recipes", "achievements", "races", "models", "materials", "scatter", "fonts", "skins", "common_events", "backgrounds", "classes", "diseases", "cutscenes", "animations", "visual_scripts", "world_maps", "vehicles", "feats", "gods", "building_styles"];
 
 /// A `defs/<name>.ron` list. The whole file is tried first; when that fails, the list is read
 /// entry by entry (`RawValue` keeps each entry's text, so struct and enum syntax survive) and
@@ -643,6 +643,7 @@ pub fn parse_defs_with(read: impl Fn(&str) -> Result<Option<String>>, warn: &mut
         vehicles: parse_list(r(24)?, DEFS[24], warn)?,
         feats: parse_list(r(25)?, DEFS[25], warn)?,
         gods: parse_list(r(26)?, DEFS[26], warn)?,
+        building_styles: parse_list(r(27)?, DEFS[27], warn)?,
         ..Default::default()
     };
     db.reindex();
@@ -780,7 +781,7 @@ impl Project {
         type Write<'a> = &'a dyn Fn(&Path, bool) -> Result<()>;
         let lists: [(&str, Write); DEFS.len()] = lists![
             textures items props characters sounds quests structures spells recipes achievements races models materials scatter fonts skins
-            common_events backgrounds classes diseases cutscenes animations visual_scripts world_maps vehicles feats gods
+            common_events backgrounds classes diseases cutscenes animations visual_scripts world_maps vehicles feats gods building_styles
         ];
         for (k, (name, write)) in lists.iter().enumerate() {
             if let Err(e) = write(&self.root.join("defs").join(format!("{name}.ron")), k < 6) {

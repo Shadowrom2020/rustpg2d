@@ -1077,6 +1077,7 @@ impl Shell {
                 RefKind::WorldMap => ("09-gameplay.md", words(&["drawing a world map", "world maps"])),
                 RefKind::Vehicle => ("09-gameplay.md", words(&["mounts and vehicles", "vehicles"])),
                 RefKind::Feat => ("05-database.md", words(&["feats"])),
+                RefKind::BuildingStyle => ("05-database.md", words(&["styles of buildings", "buildings"])),
                 RefKind::God => ("06-characters.md", words(&["gods and pantheons", "gods"])),
                 _ => ("05-database.md", vec![label, kind.label().to_lowercase()]),
             }

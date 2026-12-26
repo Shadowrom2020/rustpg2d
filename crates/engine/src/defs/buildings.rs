@@ -7,6 +7,16 @@ use super::*;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub struct BuildingShape {
+    /// The style it is built in: how its walls stand, what they show and what is built onto it. Empty = natural walls
+    /// with its own pictures and nothing built on.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub style: String,
+    /// How uneven it is, in place of its style's: 0 = straight, 1 = as an old house.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uneven: Option<f32>,
+    /// Parts of its style it goes without.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without: Vec<StylePart>,
     /// The walls' height up to the eaves.
     #[serde(default = "wall_height")]
     pub height: f32,
@@ -85,7 +95,7 @@ pub struct Join {
 /// The serde defaults: 64 px walls, a gable roof 3/4 steep reaching 6 px past them.
 impl Default for BuildingShape {
     fn default() -> Self {
-        BuildingShape { height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: TextureRef::default(), roof_picture: TextureRef::default(), gable: TextureRef::default(), base: TextureRef::default(), base_height: 0.0, trim: TextureRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
+        BuildingShape { style: String::new(), uneven: None, without: vec![], height: wall_height(), roof: RoofKind::Gable, ridge: Ridge::Auto, pitch: roof_pitch(), overhang: roof_overhang(), wall: TextureRef::default(), roof_picture: TextureRef::default(), gable: TextureRef::default(), base: TextureRef::default(), base_height: 0.0, trim: TextureRef::default(), openings: vec![], chimneys: vec![], walls: true, joins: vec![], lit_windows: true, round: false, room_wall: 0.0 }
     }
 }
 

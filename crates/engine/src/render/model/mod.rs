@@ -202,6 +202,8 @@ struct Loaded {
     /// built: [`Levels::of`]), taken by the first frame that draws it, which only uploads it; None:
     /// made when first drawn.
     levels: RefCell<Option<Levels>>,
+    /// The texture it shares with other buildings ([`SharedPage`]); None: it has one of its own.
+    page: Option<std::sync::Arc<SharedPage>>,
     /// Its picture when it is held here rather than in the core ([`Loaded::with_picture`]): the
     /// game's models that draw it unchanged, whose picture goes once its texture is on the card.
     picture: RefCell<Option<std::sync::Arc<Image>>>,
@@ -275,6 +277,8 @@ struct Core {
     /// where the model loads; and what was wrong with the masks it couldn't use (the model check).
     masks: Vec<FeatureMask>,
     mask_notes: Vec<String>,
+    /// A building's windows as its mesh has them ([`crate::building::Pane`]).
+    panes: Vec<crate::building::Pane>,
     /// Its build by bone scaling ([`ModelDef::bone_scales`]): per scaled node, the matrix its
     /// world transform is multiplied by for skinning ([`Core::skin_world`]).
     shape: Vec<(usize, Mat4)>,
@@ -554,7 +558,7 @@ fn hash<T: Hash>(v: &T) -> u64 {
 
 impl Loaded {
     fn of(core: std::sync::Arc<Core>) -> Loaded {
-        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
+        Loaded { core, textures: RefCell::new(HashMap::new()), binds: RefCell::new(HashMap::new()), levels: RefCell::new(None), page: None, picture: RefCell::new(None), lets_go: false, drawn_most: 1.0, recipes: RefCell::new(HashMap::new()) }
     }
 
     /// [`Loaded::of`], its picture let go of once its texture is on the card when `lets_go` (the

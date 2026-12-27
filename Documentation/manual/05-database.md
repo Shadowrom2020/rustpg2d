@@ -669,7 +669,7 @@ running in the Play tab too: each has its own look, fonts and language.
   a picture or *Scroll text* it opens lies over the title and is read and answered there. When it is closed, and after a
   *Wait*, the function's next action follows. Some actions need a game that runs and are **skipped** on the title screen: the
   log (and the Play tab) says which, and the function goes on with its next action. They are what walks somebody (*Move*, *Move
-  route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Short rest* and
+  route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Use a thing from afar*, *Short rest* and
   *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Expose to
   poison*, *Start timer*, *Autosave*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
   map*). A cut-scene plays without its skipped actions. The example's title screen has a custom *Credits* entry that runs
@@ -838,6 +838,23 @@ A **Buff** has *Dice by slot level* (*Magic Weapon*: 1, 2, 3; *Conjure Minor Ele
 
 **Repeat** has *Its own damage dice* where they are not the spell's first (*Weird*: 5d10) and *Damage only, no save* (*Ensnaring Strike*). Two more buffs:
 *More max HP*, and *Confused*, which rolls *Confusion*'s d10 at the start of each turn.
+Since 0.46: **Mend** (a point of rust off the target's gear, or a damaged object beside it whole), **Repeat**'s *Skill* and *DC* (a check instead of the save, *Maze*: Investigation, 20), **Shape**'s
+*Types* and *Not* (which creatures it may become), and a **Script** with a range in feet is aimed at a tile. Buffs:
+
+| Buff | What it does |
+|---|---|
+| **Apart** | Out of the world for the others: nothing passes between it and anybody else, either way (*Etherealness*, *Maze*, *Resilient Sphere*). |
+| **Blinks** | A d6 at the end of each of its turns in a fight: on 4 or more it is *Apart* until its next one. |
+| **Harmless** | It makes no attacks and casts no spells (*Gaseous Form*). |
+| **Skill advantage** | Advantage on checks of one skill (*Thaumaturgy*'s voice: Intimidation). |
+| **Check floor** | The d20 of checks with an ability counts at least so much (*Glibness*: Charisma, 15). |
+| **Carries** | So many pounds more to carry (*Floating Disk*: 500). |
+| **Disguised** | Those hostile only for a faction's standing or a grudge leave the hero's party alone, unless their passive Investigation reaches the spell's DC. |
+| **Truthful** | Its Deception fails in a contest (*Zone of Truth*). |
+| **Natural weapon** | Its Unarmed Strikes deal these dice, with its spellcasting ability if that is better (*Alter Self*). |
+
+**Advantage** has *Only* (the abilities it counts for: *Gaseous Form*'s Strength, Dexterity and Constitution).
+
 A poison's *An action wakes a sleeper* is for *Essence of Ether* and *Spider's Sting*. A class action may name what pays
 for it when its own uses are gone (*Used up: paid from*: Intimidating Presence from *Rage*).
 

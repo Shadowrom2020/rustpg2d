@@ -10,10 +10,10 @@ use rustpg_engine::gfx::prelude::{vec2, KeyCode};
 use rustpg_engine::inventory::ItemStack;
 use rustpg_engine::map::Map;
 use rustpg_engine::runtime::Game;
-use rustpg_engine::srd::Abilities;
+use rustpg_engine::srd::{Abilities, StatBlock};
 
 use crate::common::{field, frames, until, Scratch};
-use crate::spell_pieces::{my_turn, next_turn, npc_effects, room};
+use crate::spell_pieces::{innate, log, my_turn, next_turn, npc_effects, room, room_with};
 use crate::testroom::{ask, click, list, open, press, point, put, run, FOE, FRIEND};
 
 fn start(name: &str) -> bool {
@@ -679,6 +679,40 @@ fn an_invocation_and_a_trait_cast_them_too() {
     assert_eq!(g.turn_command("class otherworldly-presence mode 0"), "ok", "{}", g.turn_command("log 5"));
     frames(g, 5);
     assert!(hero_has(g).contains("thaumaturgy"), "{}", hero_has(g));
+}
+
+#[test]
+fn a_monster_casts_modify_memory_on_the_hero() {
+    if !start("a_monster_casts_modify_memory_on_the_hero") {
+        return;
+    }
+    // (The rats have it as an ancient green dragon does, and a save nobody makes.)
+    let tmp = Scratch::new("ms_monster");
+    let mut game = room_with(&tmp, "fighter", 5, &[], 300, |p| {
+        for c in p.db.characters.iter_mut().filter(|c| c.id == "giant-rat") {
+            let s = c.stats.get_or_insert_with(StatBlock::default);
+            let list = s.spellcasting.get_or_insert_with(Default::default);
+            list.spells = vec![innate("modify-memory", 5, 1), innate("geas", 5, 1), innate("major-image", 3, 1), innate("zone-of-truth", 2, 1)];
+            list.dc = 40;
+        }
+    });
+    let g = &mut game;
+    my_turn(g);
+    for _ in 0..4 {
+        if hero_has(g).contains("modify-memory") {
+            break;
+        }
+        next_turn(g);
+    }
+    assert!(hero_has(g).contains("modify-memory"), "{} | {} | {} | {}", log(g), hero_has(g), field(g, "foes"), field(g, "combat"));
+    let l = log(g);
+    // Geas takes a minute, a picture and a zone of truth hurt nobody: no monster casts them in a fight.
+    assert!(l.contains("Modify Memory") && !["Geas", "Major Image", "Zone of Truth"].iter().any(|s| l.contains(s)), "{l}");
+    // Its one cast spent, it comes near and bites (a Geas it can't cast here kept it away once).
+    for _ in 0..3 {
+        next_turn(g);
+    }
+    assert!(log(g).contains("(Bite)"), "{}", log(g));
 }
 
 /// Every spell of 0.46 with every mode and every answer its dialogs offer: no function of a script stops with an error, and none

@@ -118,8 +118,19 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   A faction with **Kills don't matter** (a tick in the factions' table; the example's wild beasts and monsters) loses none.
 - **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
   themselves as before.
+- **54 spells the starter library lacked** (289 of the SRD 5.2.1's 339; the example has them all): the utility cantrips from *Mage Hand* to *Thaumaturgy*, *Mending*
+  (takes a rust monster's rust off), illusions and disguises, divinations that answer from what is on the map, *Arcane Lock*, *Blink*, *Etherealness*, *Geas*, *Maze*,
+  *Modify Memory*, *Shapechange*, *True Polymorph*, *Wish* and more, each with an icon and a look of its own. What names one casts it now: monsters, always prepared
+  spells, five warlock invocations and *Contact Patron*, traits of elves, gnomes and tieflings, and magic items such as the *Hat of Disguise* and the *Ring of Three Wishes*.
+  What each does and why 50 are still left out: the manual's *SRD 5.2.1 rules*.
+  - For creators: the spell part **Mend**, *Skill* and *DC* on **Repeat**, creature types on **Shape**; the buffs *Apart*, *Blinks*, *Harmless*, *Skill advantage*,
+    *Check floor*, *Carries*, *Disguised*, *Truthful*, *Natural weapon*; the action **Use a thing from afar**; the script functions `near`, `use_thing`,
+    `reveal_map`, `spell_dc`. A script's spell with a range in feet is aimed at a tile in a fight. Autoplay `turn class … mode N`.
 
 ### Fixed
+- An item or a class action that casts a spell with modes asks for the mode in a fight too (a staff's *Enlarge/Reduce* took the first).
+- A monster whose only far-reaching spell takes a minute to cast (*Geas*) comes near instead of standing off for the whole fight.
+- Sending a class, species, feat or item to the library takes along the script functions its actions, potions and mishaps call.
 - An area of 5 feet around a creature or a point reaches the tiles at its corners too: it left the four diagonal neighbours out.
 - A creature killed on its own turn (by an opportunity attack, a burst) no longer holds the fight up: its turn is over.
 - **A change made right after the project file was written always reaches it:** a file of the project written again with as

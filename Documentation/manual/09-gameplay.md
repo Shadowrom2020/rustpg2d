@@ -1157,7 +1157,7 @@ save game of such a version: the game says so instead of loading it.
 ## Spellcasting
 
 Spells are the **SRD 5.2.1's** (since 0.42; the SRD 5.1's from 0.30): *Rules › Spells*, the starter
-library's 235 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
+library's 289 that act in play, with their texts ([Asset library › The SRD 5.2.1 data](11-asset-library.md#the-srd-521-data);
 [The SRD rules](19-srd-rules.md) lists what of them stays text). The
 casting classes (bard, cleric, druid, paladin, ranger, sorcerer, warlock, wizard) cast them with
 **spell slots** by their class level (the class's table); a spell of level 1 to 9 takes a slot of
@@ -1220,6 +1220,10 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     best ability (*Enhance Ability*), *Beacon of Hope* (advantage on WIS and death saves, healing at
     its most), AC at least 16 (*Barkskin*), *Shillelagh* (the melee weapon's die becomes 1d8, attacks
     and damage use the spellcasting ability, the hits are magical).
+- **Spells that work on the world** (since 0.46): *Mage Hand* and *Unseen Servant* use a door, a lever or a chest from afar, *Mending* takes rust off gear, *Arcane Lock*
+  locks what has a lock, the utility cantrips light and put out fires. Divinations answer from what is on the map; *Clairvoyance*, *Arcane Eye* and *Scrying* show a place far off;
+  *Rope Trick*, *Tiny Hut* and *Magnificent Mansion* are a rest anywhere. Outside a fight such a spell asks for a place: click it, right-click leaves it. What each of
+  the 54 does and leaves out: [the SRD rules](19-srd-rules.md#the-54-spells-of-046).
 - **SRD 5.2.1 parts** (since 0.42):
   - **Weapon attack**: the caster attacks with the weapon in hand as part of the spell, with the
     spellcasting ability instead of STR or DEX, the spell's damage added on a hit (*True Strike*:
@@ -1487,14 +1491,11 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
 
 ![A Fireball aimed at two wolves: its 20 ft sphere on the grid, the slot, the DEX DC](../images/game-spell-area.webp)
 
-**The 235 spells** of the starter library all act by their parts (the SRD data's attack, save,
+**The 289 spells** of the starter library all act by their parts (the SRD data's attack, save,
 damage and healing, plus a table in the import for conditions, boons, light, Knock, shapes,
-summons, teleports and the rest below). The SRD's **story-only** spells (divination, travel,
-illusions: only their text) and the ones the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a
+summons, teleports and the rest below). The 50 the game has no system for are left out ([the list](19-srd-rules.md#what-the-library-still-lacks)); a
 project's own spell can still be *Story only* (its text shown, cast by events and scripts: *Cast
-spell*, `cast_spell`). The example has every spell of levels 0 to 2 from the starter library (100,
-all a hero can pick or prepare in its levels), and Fireball and a few others for its scrolls and
-monsters; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
+spell*, `cast_spell`). The example has every one of them; Wren the herbalist sells scrolls of Cure Wounds, Light, Fire Bolt, Burning Hands, Magic
 Missile, Fireball, Misty Step and Sleep. Every spell of the starter library and the example has a
 **look** of its own (*Look* in the spell's form): an animated impact where it lands (an area's
 the size of the area; after a flying effect, when it gets there), a flying effect (a sprite sheet's frames) for the bolts and rays (Fire Bolt, Ray of Frost, Magic
@@ -2197,7 +2198,7 @@ Special abilities*):
   spells of their texts (*Fear*, *Command*, *Scorching Ray*, *Mind Spike*, *Hold Monster*…), at the level the text says.
 - **A rust monster's *Antennae*** (since 0.45) eat at nonmagical metal, the armor first, then the weapon in hand: a failed DEX save takes 1 off the armor
   class or the attack rolls it gives, each time more, also as its reaction when a blow hits it. Armor that gives no more than 10 falls to rust, a weapon at -5.
-  The rust stays with the thing; nothing mends it yet (the library has no *Mending*).
+  The rust stays with the thing until *Mending* (since 0.46) takes it off, a point a cast.
 - **A djinni's whirlwind** (since 0.45) stays while the djinni concentrates, moves up to 20 ft toward the nearest foe outside it at the start of its turns and
   takes along whom it holds. A **kraken**'s *Toxic Ink* wants water under it, a **sphinx**'s *Weight of Years* gives a level of exhaustion, and a **bulette**
   lands beside the one it leaps at.

@@ -240,6 +240,11 @@ impl Game {
                 }
                 continue;
             }
+            // (A picture of something, a zone whoever is in it may let act on them: nothing it could judge by whom it catches.)
+            let picture = |p: &SpellPart| matches!(p, SpellPart::Willing) || matches!(p, SpellPart::Lasting { effect } if !effect.prop.is_empty());
+            if !d.offensive() && d.parts.iter().any(picture) {
+                continue;
+            }
             // (An area, or a wall that acts on whom it stands on.)
             let spread = d.area.is_some() || d.wall_acts().is_some();
             // (Foes it sees, with a line to them: not behind total cover.)
@@ -461,10 +466,11 @@ impl Game {
     }
 
     /// Whether the AI's offensive spells reach `tiles` away (a caster keeps its distance). One it can't cast now because it
-    /// concentrates on another doesn't count (a succubus that charmed someone comes near).
+    /// concentrates on another doesn't count (a succubus that charmed someone comes near), nor one that takes a minute (Geas).
     pub(super) fn ai_spell_range(&self, who: Who) -> i32 {
         let held = self.concentration_of(who).is_some();
-        self.cast_options(who).iter().filter_map(|(id, slot)| self.project.db.spell(id).filter(|d| !(held && d.concentration && (*slot > 0 || d.level == 0)))).filter(|d| d.offensive() && d.range != SpellRange::Caster).map(|d| d.range.tiles()).max().unwrap_or(0)
+        let now = |d: &crate::skills::SpellDef| matches!(self.cast_time(who, d), crate::skills::SpellCast::Action | crate::skills::SpellCast::Bonus);
+        self.cast_options(who).iter().filter_map(|(id, slot)| self.project.db.spell(id).filter(|d| now(d) && !(held && d.concentration && (*slot > 0 || d.level == 0)))).map(|d| d.in_mode(0)).filter(|d| d.offensive() && d.range != SpellRange::Caster).map(|d| d.range.tiles()).max().unwrap_or(0)
     }
 }
 

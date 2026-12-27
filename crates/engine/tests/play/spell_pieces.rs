@@ -27,7 +27,7 @@ pub(crate) fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: 
 }
 
 /// [`room`] with the project changed first (`tweak`: a creature's spells, a spell of the test's own).
-pub(crate) fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
+pub fn room_with(tmp: &Scratch, class: &str, level: u32, spells: &[&str], hp: i32, tweak: impl FnOnce(&mut Project)) -> Game {
     room_prep(tmp, class, level, spells, hp, tweak, "", |_| {})
 }
 
@@ -94,7 +94,7 @@ pub(crate) fn next_turn(game: &mut Game) {
     my_turn(game);
 }
 
-fn log(game: &mut Game) -> String {
+pub fn log(game: &mut Game) -> String {
     game.turn_command("log 40")
 }
 
@@ -425,7 +425,7 @@ fn foe_tile(game: &Game, name: &str) -> (i32, i32) {
 }
 
 /// A stat block's innate spell, at will or `per_day` times.
-fn innate(spell: &str, level: u32, per_day: u32) -> rustpg_engine::srd::statblock::StatSpell {
+pub fn innate(spell: &str, level: u32, per_day: u32) -> rustpg_engine::srd::statblock::StatSpell {
     ron::from_str(&format!("(spell: \"{spell}\", level: {level}, innate: true, per_day: {per_day})")).expect("a stat spell")
 }
 

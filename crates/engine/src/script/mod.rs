@@ -476,9 +476,7 @@ impl ScriptHost {
         let mut c = self.ctx.borrow_mut();
         for t in &things {
             let key = (t.kind, t.def.clone());
-            if !c.kinds.contains_key(&key) {
-                c.kinds.insert(key, Rc::new(kind_of(t)));
-            }
+            c.kinds.entry(key).or_insert_with(|| Rc::new(kind_of(t)));
         }
         c.things = things;
     }

@@ -63,3 +63,6 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 53-saves, 54-controls, 55-option-choices | 38 | save slots, delete, quit questions; rebinding and resets; every choice of the options |
 | 56-member-alone, 57-own-member | 38, new | a member walked alone; a self-made member |
 | 58-friends | 09 | Ida attacked on purpose: the question left alone, then answered; her death cancels her quest |
+| 59-pickpocket | 09 | caught three times in Ida's pocket: she turns hostile, the standing with the humans falls by 5 |
+| 60, 61, 62-elder* | 09 | the elder can't die: struck outside a fight (at home, talked to, back next day), by an area spell in a fight; a monster's fight beside him |
+| 63-home-bed-rest | 28 | the own bed: a long rest; a second sleep within a day passes the hours and gives nothing |

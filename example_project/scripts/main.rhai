@@ -429,21 +429,27 @@ fn friend_sell_price(m) {
     }
 }
 
+// Whose friendship it is: somebody placed a second time for when they are elsewhere (NAME_abed) is the same person.
+fn friend_name() {
+    let n = self_name();
+    if n.ends_with("_abed") { n.sub_string(0, n.len() - 5) } else { n }
+}
+
 // The character's name as a speaker: "tomas" -> "Tomas" (a definition's name would be "Villager").
 fn friend_speaker() {
-    let n = self_name();
+    let n = friend_name();
     if n.len() == 0 { return ""; }
     n.sub_string(0, 1).to_upper() + n.sub_string(1)
 }
 
 // Condition of the gift trigger: does this character take gifts?
 fn friend_takes_gifts() {
-    self_name() in friend_tastes()
+    friend_name() in friend_tastes()
 }
 
 // A character definition's 'Interact' trigger: the first chat of the day counts a little.
 fn friend_chat() {
-    let name = self_name();
+    let name = friend_name();
     if !(name in friend_tastes()) { return; }
     let key = "chat_day_" + name;
     if get_var(key) == day() + 1 { return; }
@@ -457,7 +463,7 @@ fn friend_chat() {
 // A quest's reward (Database > Quests > Rewards > Also: Run script quest_thanks): the giver,
 // who hands out the reward, likes the player more (friendship, friend_add).
 fn quest_thanks() {
-    let name = self_name();
+    let name = friend_name();
     if name.len() == 0 { return; }
     if friend_add(name, 10) && name in friend_tastes() {
         say(friend_speaker(), "You're a true friend, {speaker}. Here, I want you to have this.");
@@ -467,7 +473,7 @@ fn quest_thanks() {
 
 // A character definition's 'Use item' trigger (any item, if friend_takes_gifts()): one gift a day.
 fn give_gift() {
-    let name = self_name();
+    let name = friend_name();
     let item = used_item();
     let t = friend_tastes()[name];
     let key = "gift_day_" + name;
@@ -505,7 +511,7 @@ fn give_gift() {
 // gift they love is worth, not under 0. Who looks on doesn't count; somebody outside friend_tastes() only says the
 // game's own line.
 fn pocket_caught() {
-    let name = self_name();
+    let name = friend_name();
     if !(name in friend_tastes()) { return; }
     // (Not by friend_add(): that would count a first friendship at five hearts, without its reward.)
     let left = get_var("friend_" + name) - 15;
@@ -516,6 +522,12 @@ fn pocket_caught() {
     if times >= 3 {
         say(friend_speaker(), "Again! That is enough. Thief! Help, a thief!");
         turn_hostile("self");
+        // (Their people hear of it: as much standing lost as for a killing that is seen.)
+        let people = faction_of("self");
+        if people != "" {
+            change_standing(people, -5);
+            say("", "Word of it goes round: your standing with their people falls.");
+        }
         return;
     }
     say(friend_speaker(), "Your hand in my pocket, {speaker}? And I thought better of you!");
@@ -682,4 +694,73 @@ fn town_music() {
     let h = hour();
     let night = h >= 21.0 || h < 5.5;
     play_music(if night { "music_night" } else { "music_elden_meadow" }, 4.0);
+}
+
+// The elder can't die (the maintainer's rule; the "damage" hook): a hit that would take his last hit point leaves him on
+// it, and he is carried home, healed and calm. In the village he is switched off until 7:00 of the next day; the house
+// holds a second, hidden elder for that time (named elder_abed: talk, gifts and quests are his).
+fn elder_cant_die(m) {
+    if m.target_def != "elder" || m.amount <= 0 { return m; }
+    // (A second hit before he is gone.)
+    if flag("elder_falling") { m.amount = 0; return m; }
+    let hp = hp_of(m.target);
+    if hp < 0 || m.amount < hp { return m; }
+    m.amount = hp - 1;
+    set_flag("elder_falling", true);
+    elder_falls(m.target);
+    m
+}
+
+fn elder_falls(name) {
+    calm_down(name);
+    heal_character(name, npc_stat(name, "hp"));
+    if current_map() == "house" {
+        say("", "Elder Rowan comes round, none the worse for it.");
+        then_call("elder_carried");
+    } else {
+        say("", "Elder Rowan falls! Neighbours carry him home to recover.");
+        set_flag("elder_resting", true);
+        set_var("elder_rest_day", day());
+        // (Outside a fight he is gone at once. In one, the fight would log a fighter who is just gone as dead: he stops
+        // fighting, is at his door and leaves the map as the next round begins.)
+        if in_combat() {
+            if current_map() == "village" { place(name, 49.0, 25.0); }
+            timer_start("elder_carried", 0.5, #{ run: "elder_carried" });
+        } else {
+            then_call("elder_carried");
+        }
+    }
+}
+
+fn elder_carried() {
+    set_flag("elder_falling", false);
+    if flag("elder_resting") && current_map() != "house" {
+        set_active("elder", false);
+    }
+}
+
+fn elder_up_again() {
+    day() > get_var("elder_rest_day") && hour() >= 7.0
+}
+
+// The village's Map enter and 7:00: the elder stays away while he recovers, then takes up his day again.
+fn elder_village() {
+    if !flag("elder_resting") { return; }
+    if elder_up_again() {
+        set_flag("elder_resting", false);
+        set_active("elder", true);
+    } else {
+        set_active("elder", false);
+    }
+}
+
+// The house's Map enter: the second elder is there while he recovers.
+fn elder_house() {
+    if flag("elder_resting") && !elder_up_again() {
+        set_flag("elder_abed", true);
+        set_active("elder_abed", true);
+    } else if flag("elder_abed") {
+        set_flag("elder_abed", false);
+        set_active("elder_abed", false);
+    }
 }

@@ -657,6 +657,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **An agent's play-test may run up to 15 minutes** (`timeout_secs` up to 900, before 300): on a software renderer a longer script didn't
+  finish in five. The smoke run's played game takes that time on CI, where it had stopped short about every second run.
 - **The game starts faster:** the ground materials' pictures are read once and what the game needs of them is kept, not
   decoded at every start; a material's changed file is read again. (On the example about 0.17 s of 2.6 on a busy machine.)
 - **The character creator gives nothing twice and says what is left:** skills and cantrips the hero has from elsewhere are grey, with

@@ -757,7 +757,7 @@ pub struct PlayParams {
     pub title: Option<bool>,
     /// Language code for the run.
     pub lang: Option<String>,
-    /// Seconds before the game is stopped (default 60, at most 300).
+    /// Seconds before the game is stopped (default 60, at most 900).
     pub timeout_secs: Option<u32>,
 }
 

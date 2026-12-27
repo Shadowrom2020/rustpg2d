@@ -211,7 +211,7 @@ mod tests {
         assert_eq!(info.server_info.version, version.trim_matches('"'));
     }
 
-    /// A session outlives its longest call: the kit's build (its limit) and a play-test (300 s at most).
+    /// A session outlives its longest call: the kit's build (its limit) and a play-test (900 s at most).
     #[test]
     fn a_session_outlives_the_longest_call() {
         let keep = session_keep_alive();

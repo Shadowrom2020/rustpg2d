@@ -121,7 +121,7 @@ pub fn plan(ed: &mut Workspace, p: PlayParams) -> Result<PlayPlan, String> {
     }
     cmd.env("RUSTPG_AUTOPLAY", script).env("RUSTPG_MUTE", "1");
     cmd.current_dir(&dir);
-    let timeout = Duration::from_secs(p.timeout_secs.unwrap_or(60).clamp(5, 300) as u64);
+    let timeout = Duration::from_secs(p.timeout_secs.unwrap_or(60).clamp(5, 900) as u64);
     Ok(PlayPlan { cmd, dir, shots, timeout, warnings, finish: None })
 }
 

@@ -99,7 +99,8 @@ round ([Time of day](#time-of-day)).
   *Ready* (a window: the **attack**, made when a foe comes within reach, or a **spell** that targets
   a creature, cast at the first foe that comes within its range; the spell's slot is spent at once,
   since 0.46 as the turn's one slot and with a costly component the spell uses up, and
-  it is held with concentration: a hit that breaks it, or the next turn, loses it), *Search* (a
+  it is held with concentration: a hit that breaks it, or the next turn, loses it; since 0.46 readying is casting: silence, an antimagic
+  field, a rage and a beast's shape prevent it, *Slow* may spoil it, and it ends the caster's own *Invisibility* or *Sanctuary*), *Search* (a
   Wisdom (Perception) check: each hidden foe whose Hide total it reaches is found),
   *Utilize* (an item from the inventory; the old *Use an Object*). *Grapple* and *Shove* are the
   **Unarmed Strike**'s options (SRD 5.2.1): each takes one attack of the Attack action (a fighter with
@@ -139,7 +140,8 @@ round ([Time of day](#time-of-day)).
   past the target by its shoulder and on for two tiles. A creature without hands (a rat, a spider)
   shoots or breathes from the front of its body at its chest's height, and one without a spine in its
   model is aimed at the middle of its body. A spell cast at a spot or an area flies to the ground there
-  (onto a deck's top). Only the look: the roll decides as before, at the same moment.
+  (onto a deck's top). Only the look: the roll decides as before, at the same moment. The damage number, the flash and the fall show
+  when the shot arrives, a spell's bolt's too (since 0.46).
 - **Monster attacks in full:** a stat block's attack can do more damage of other types (a red
   dragon's bite: piercing plus 2d6 fire, each part through the target's resistances) and something
   on a hit: a saving throw against a condition (a wolf's bite: DC 11 STR or prone; a ghoul's claws:
@@ -396,6 +398,8 @@ Each level adds **hit points** (and heals as many), a **hit die**, a caster's sp
 proficiency bonus grows with it ([Rules](#rules-srd-521)). The SRD
 gives XP by challenge: a commoner is worth 10, a bandit or guard 25, a goblin 50, an orc 100, a
 bandit captain 450, a veteran 700, an adult red dragon 18,000 (the library's monsters carry theirs);
+a foe with a **class** gives as much more as it adds to its encounter's difficulty (since 0.46: the XP of a challenge rating of a quarter of its
+level, 50 at level 1, 200 at 4, 450 at 8);
 quests give what their *Experience reward* says. The XP is **split** equally between the hero and
 the party members on the map that have a [class](#classes-and-levels) (they level too); companions
 without a class leave the hero all of it.
@@ -870,6 +874,15 @@ on for a few rounds. The Potion of Hill Giant Strength makes Strength 21 for an 
 item: [Magic items](#magic-items)), the Swiftness Potion takes off a level of exhaustion and frees you
 from a grapple.
 
+### Burning
+
+A creature set alight (since 0.46, SRD 5.2.1's *Burning*) takes 1d4 fire damage at the start of each of its turns until the fire is out; flames stand on
+it and its badge is `BRN`. While the hero (or the party member whose turn it is) burns, the *Grapple* button is **Put out**: an action, after which
+one lies prone. Water puts it out too, and so does the end of the round when no fight is on. Who is immune to fire doesn't burn, and nobody burns twice
+at once. The computer's fighters put it out once they have 8 hit points or fewer. A fire elemental's *Burn* and *Fire Aura*, a magmin's
+*Touch* and a thrown flask of alchemist's fire set alight. The spells whose text sets *flammable objects* alight (*Fire Bolt*, *Fireball*) don't: objects don't
+burn in the game.
+
 ## Rests
 
 ![The short rest's window: spending hit dice](../images/game-rest.webp)
@@ -1309,11 +1322,19 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     The computer's casters choose Dexterity against one that is hidden or nimbler than strong, else Strength. Once its target has dropped to 0
     hit points, the Cast window has it a second time from the next turn on (*again*): a bonus action curses a new creature, without a slot, with the same
     ability and for the time the spell has left. The computer's casters do so too.
-  - ***Animate Dead*** and ***Create Undead*** (since 0.46): the undead of several castings add up, each obeys for 24 hours, then falls apart. The
+  - ***Hunter's Mark*** goes on to a new quarry the same way (since 0.46), already in the turn its target fell. Until then the ranger has Advantage on the
+    *Search* action's Perception check for the marked foe when it hides, and 5 more on the passive Perception that finds it. Hiding alone calls for it:
+    nobody rolls Survival to find a creature in the game.
+  - ***Banishment*** (since 0.46) takes whoever fails its Charisma save out of the world: it can't act, and nothing reaches it, until the spell ends. Then it
+    stands where it stood, or in the nearest free place when somebody stands there. An aberration, a celestial, an elemental, a fey or a fiend
+    is gone for good when the caster concentrated for the whole minute: it counts as defeated, without a body. A party member always comes back.
+  - ***Animate Dead*** and ***Create Undead*** (since 0.46): the undead of several castings add up, each obeys for 24 hours. Then it stops obeying and
+    turns on whoever made it and their party (it is worth no XP and leaves no body: they made it). The
     way *Keep control* makes none and gives those there 24 hours more: four with *Animate Dead* (two more a slot level above 3), three with *Create
     Undead* (one more a level above 6), those whose time runs out first. They stay behind when the party leaves the map, as every summoned creature does.
   - ***Invisibility*** ends when its bearer makes an attack roll, deals damage or casts a spell, and so does *Sanctuary* on its bearer
-    (since 0.46); *Greater Invisibility* doesn't. A *Potion of Invisibility* ends the same way.
+    (since 0.46); *Greater Invisibility* doesn't. A *Potion of Invisibility* ends the same way, and *Dust of Disappearance* for each it hides; a
+    *Ring* and a *Cloak of Invisibility* go on ([Magic items](#magic-items)).
   - ***Bestow Curse*** (since 0.45) asks which curse: disadvantage on the checks and saves of one ability, on attacks against the caster, a Wisdom save at the
     start of each turn or only the Dodge action, or 1d8 more necrotic damage from the caster.
   - ***Calm Emotions*** (since 0.45) asks too: immune to Charmed and Frightened, or **indifferent**: such a foe takes no part in the fight until it, or
@@ -1680,6 +1701,12 @@ up to triggers and scripts.
   Speed, Invisibility and the potions of resistance last their time). In a fight it is a **Bonus
   Action** (SRD 5.2.1, *Using a Potion*; since 0.42: potions, elixirs, philters and antitoxin, by
   their SRD id; the AI's characters drink theirs as one too); other items take the action.
+- **Worn items that are used** (since 0.46): a *Ring of Invisibility* and a *Cloak of Invisibility* are rows of the Cast window (*Magic*) while they are worn, and
+  *Use* in the inventory works them too: an action makes the wearer invisible, the cloak for a charge and an hour, the ring until it comes
+  off. Neither needs concentration or ends with an attack or a spell. The same row ends it: a bonus action for the ring, nothing for the
+  cloak's hood. Taking the item off ends it as well.
+- ***Dust of Disappearance*** (since 0.46) makes its user and every creature within 10 feet, friend or foe, invisible for 2d4 minutes; each is seen again
+  once it attacks, deals damage or casts a spell. (The objects near stay visible.)
 - **Charges**: a wand or staff has charges (*5/7 charges* in its details) that it spends on the
   spells it casts. **Outside fights** *Use* casts its first spell that works there (Cure Wounds
   from a Staff of Healing); **in a fight** the **Cast** window lists the items' spells next to the
@@ -2114,7 +2141,7 @@ Trap zones (the Zones tool's *Trap*) and trapped props (a prop's *Trap*) are the
   times in all) and an old chest with a poisoned needle (Perception 15, disarmed with DEX 15). All three
   scale with the hero's level.
 - **The world's other hazards** (SRD 5.2.1, *Environmental effects*): falling as above, burning
-  (1d4 fire a turn: alchemist's fire burns for three rounds here instead of until put out) and
+  ([below](#burning)) and
   dehydration and malnutrition (hunger and thirst,
   [Survival](#survival-and-travel)) are the SRD's. Extreme cold and heat, frigid water, heavy
   precipitation, high altitude, slippery and thin ice and strong wind are not in the game; a game

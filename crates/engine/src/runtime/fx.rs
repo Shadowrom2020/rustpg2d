@@ -153,7 +153,7 @@ impl Game {
     /// before a script runs (not every frame: it clones every character's name).
     pub(super) fn sync_script_player(&mut self) {
         let ts = self.ts();
-        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), capacity: crate::srd::survival::capacity(self.world.person.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.who_features(super::who::Who::HERO), resources: self.hero_uses(), slots: {
+        let info = crate::script::PlayerInfo { x: self.player().pos.x / ts, y: self.player().pos.y / ts, max_hp: self.player_max_hp(), facing: self.player().facing, weather: self.weather(), wind: self.wind(), pose: self.pose_name().into(), sleeping: self.sleeping(), faction: self.player_faction(), sneaking: self.sneaking(), walking: self.walking_status(), armor_class: self.armor_class(), hit_dice: self.hit_dice_count(super::who::Who::HERO).0, attuner: self.attuner(super::who::Who::HERO), combat_round: self.fight.as_ref().map_or(0, |c| c.round), carried: self.carried_weight(), spell_dc: self.spell_dc(super::who::Who::HERO), capacity: crate::srd::survival::capacity(self.world.person.abilities.score(crate::srd::Ability::Str)), members: self.members_carry(), party: self.party_blocks(), features: self.who_features(super::who::Who::HERO), resources: self.hero_uses(), slots: {
             let (max, left) = (self.slot_max(super::who::Who::HERO), self.slots_left(super::who::Who::HERO));
             std::array::from_fn(|k| (max[k], left[k]))
         }, prepared: self.prepared_of(super::who::Who::HERO), preparable: self.preparable(super::who::Who::HERO), prepare_max: self.prepare_max(super::who::Who::HERO) + { let always = self.always_prepared(super::who::Who::HERO); self.prepared_of(super::who::Who::HERO).iter().filter(|s| always.contains(s)).count() } };
@@ -216,7 +216,8 @@ impl Game {
                 mind: d.stats.as_ref().map_or(10, |b| b.abilities.score(crate::srd::Ability::Int)),
                 ..Default::default()
             }),
-            "prop" => db.prop(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), states: d.states.iter().map(|s| s.name.clone()).collect(), ..Default::default() }),
+            // (The state it is placed in counts as one: a street lamp's "lit".)
+            "prop" => db.prop(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), states: std::iter::once(d.default_state.clone()).chain(d.states.iter().map(|s| s.name.clone())).collect(), ..Default::default() }),
             _ => db.item(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), magic: d.magic.is_some(), ..Default::default() }),
         }
         .unwrap_or_default());

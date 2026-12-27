@@ -145,6 +145,7 @@ fn near(c: &Ctx, x: f32, y: f32, tiles: f32) -> Array {
         put("party", t.party.into());
         put("alive", t.alive.into());
         put("locked", c.locks.iter().any(|l| l.0 == t.uid && l.2).into());
+        put("lockable", c.locks.iter().any(|l| l.0 == t.uid).into());
         put("magic", k.magic.into());
         Dynamic::from(m)
     };

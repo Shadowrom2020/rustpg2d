@@ -999,6 +999,10 @@ impl Game {
         if d.casting == crate::skills::SpellCast::AfterHit {
             return Err("Cast it right after a melee hit");
         }
+        // (Out of the world, or a cloud: its caster ends it by casting it again, which costs nothing.)
+        if act.is_none() && self.steps_back(who, &d) {
+            return Ok(());
+        }
         if let Some(a) = act {
             if let Some(why) = self.trait_spell_refusal(who, a) {
                 return Err(why);
@@ -1087,6 +1091,7 @@ impl Game {
         // (Everybody may be in its area, friend or not, and it starts no fight: Zone of Truth takes who stands around the caster.)
         if d.area.is_some() && d.parts.contains(&crate::skills::SpellPart::Willing) && d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Save { .. })) {
             targets.extend(self.bystanders(who, &d));
+            targets.retain(|w| self.may_be_taken(who, &d, *w));
         }
         self.resolve_spell(who, &d, slot, &targets, None);
         if let Some(a) = act {
@@ -1099,6 +1104,23 @@ impl Game {
         self.resolving.mode = 0;
         self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));
         Ok(())
+    }
+
+    /// Whether `who` is out of the world, or can do nothing but float, by its own spell `d` (Etherealness, Gaseous Form): the spell
+    /// ends then, on everyone it was cast on.
+    pub(super) fn steps_back(&mut self, who: Who, d: &SpellDef) -> bool {
+        use crate::srd::conditions::Buff;
+        let source = self.spell_source(who, d);
+        if !self.who_conditions(who).iter().any(|a| a.source == source && matches!(a.buff, Some(Buff::Apart | Buff::Harmless))) {
+            return false;
+        }
+        if self.concentration_of(who).as_deref() == Some(source.as_str()) {
+            self.end_concentration(who);
+        } else {
+            self.end_spell_of(&source);
+        }
+        self.ui.toast(format!("{} {}", crate::lang::tr(&d.name), crate::lang::tr_ui("ends")));
+        true
     }
 
     /// The characters of the map outside the party in the area of spell `d` cast outside a fight, around the caster.
@@ -1353,6 +1375,7 @@ impl Game {
             B::CheckFloor { ability, at_least } => format!("{}: d20 {at_least}+", ability.shown()),
             B::Carries { pounds } => format!("{} +{}", crate::lang::tr_ui("Carries"), crate::lang::pounds(*pounds as f32)),
             B::Disguised { .. } => crate::lang::tr_ui("Taken for somebody else").into_owned(),
+            B::NaturalWeapon { dice, damage_type } => format!("{} {dice} {}", crate::lang::tr_ui("Unarmed strike"), crate::lang::tr_ui(damage_type.id())),
             B::Truthful => crate::lang::tr_ui("Can't lie").into_owned(),
             B::Maddened => crate::lang::tr_ui("Out of its mind: a d8 says what it does").into_owned(),
             B::Confused => crate::lang::tr_ui("Confused: a d10 says what it does").into_owned(),

@@ -228,9 +228,23 @@ impl Game {
         if again.is_none() && self.raging(who) {
             return Err("No spells while raging");
         }
+        // (Etherealness: over whenever its caster likes; Gaseous Form: a Magic action.)
+        if again.is_none() && !scroll {
+            let acts = self.harmless(who);
+            if acts && self.fight.as_ref().is_some_and(|c| c.turn.action) {
+                return Err("Action used");
+            }
+            if self.steps_back(who, &d) {
+                if let Some(c) = &mut self.fight {
+                    c.turn.action |= acts;
+                }
+                return Ok(());
+            }
+        }
         if self.harmless(who) {
             return Err("Not in this shape");
         }
+        let c = self.fight.as_ref().ok_or("No fight")?;
         let asked_slot = slot;
         let slot = match again {
             Some(s) => s,
@@ -1176,12 +1190,15 @@ impl Game {
                 SpellPart::Travel { mark: false, .. } if self.fight.is_some() => self.teleport(caster, d, point),
                 SpellPart::Travel { places, mark, marked } => self.spell_travel(caster, d, places, *mark, *marked),
                 SpellPart::Script { function } => {
+                    // (Its caster set it off: `give_item()` fills their bag, `check()` is theirs.)
+                    let ctx = crate::events::runner::ActionCtx { subject: Some(self.subject_who(caster)), ..Default::default() };
                     self.sync_script_player();
+                    self.enter_subject(&ctx);
                     let t = point.unwrap_or_else(|| self.who_tile(targets.first().copied().unwrap_or(caster)));
                     let key = self.who_key(caster);
                     let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5), rhai::Dynamic::from(slot as i64)];
                     let actions = self.scripts.call_args(&mut self.world, function, args, None);
-                    self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                    self.events.runner.push(&actions, &ctx);
                 }
                 _ => {}
             }

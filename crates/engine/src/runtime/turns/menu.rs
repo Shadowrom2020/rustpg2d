@@ -60,6 +60,8 @@ pub(in crate::runtime) enum MenuPick {
     Tactical,
     /// A spell at a slot level in its mode `k` (`SpellPart::Mode`).
     Mode(String, u32, usize),
+    /// A class action, a feat's or a species' that casts a spell, in the spell's mode `k` (`SpellPart::Mode`).
+    ClassMode(String, usize),
     /// A travel spell's place `k` (`SpellPart::Travel`).
     Place(usize),
 }
@@ -362,6 +364,10 @@ impl Game {
             MenuPick::Cast(id, slot) => {
                 let rows = self.mode_rows(&id, slot);
                 self.resolving.mode = 0;
+                // (Its own casting, not one from an item picked before and let go.)
+                if let Some(c) = &mut self.fight {
+                    c.item_cast = None;
+                }
                 if !rows.is_empty() {
                     self.open_fight_menu(MenuKind::Mode, rows);
                     return Ok(());
@@ -372,7 +378,25 @@ impl Game {
                 self.resolving.mode = k;
                 self.aim_spell(&id, slot);
             }
-            MenuPick::Class(id) => self.set_aim(Aim::Feature(id)),
+            MenuPick::Class(id) => {
+                // (One that casts a spell with modes: which one first, as from the Cast window.)
+                let who = self.acting();
+                let spell = self.class_acts(who).into_iter().find(|a| a.id == id).and_then(|a| if let crate::classes::ActEffect::Spell { spell, level, .. } = a.effect { Some((spell, level)) } else { None });
+                let mut rows = spell.map_or(Vec::new(), |(s, level)| self.mode_rows(&s, level));
+                self.resolving.mode = 0;
+                if !rows.is_empty() {
+                    for (k, r) in rows.iter_mut().enumerate() {
+                        r.pick = MenuPick::ClassMode(id.clone(), k);
+                    }
+                    self.open_fight_menu(MenuKind::Mode, rows);
+                    return Ok(());
+                }
+                self.set_aim(Aim::Feature(id))
+            }
+            MenuPick::ClassMode(id, k) => {
+                self.resolving.mode = k;
+                self.set_aim(Aim::Feature(id));
+            }
             MenuPick::Attack { thrown } => {
                 self.set_aim(Aim::Attack);
                 if let Some(c) = &mut self.fight {
@@ -384,6 +408,12 @@ impl Game {
                 let cast = self.item_casts(who).into_iter().map(|c| c.0).find(|c| c.item == item && c.spell.spell == spell && c.slot == slot).ok_or("No charges left")?;
                 if let Some(c) = &mut self.fight {
                     c.item_cast = Some(cast);
+                }
+                self.resolving.mode = 0;
+                let rows = self.mode_rows(&spell, slot);
+                if !rows.is_empty() {
+                    self.open_fight_menu(MenuKind::Mode, rows);
+                    return Ok(());
                 }
                 self.aim_spell(&spell, slot);
             }

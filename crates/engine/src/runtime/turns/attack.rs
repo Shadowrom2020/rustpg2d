@@ -274,6 +274,12 @@ impl Game {
             let die = self.who_number(Who::HERO, "martial_arts.dice_value").max(4);
             base_dice = format!("1d{die}");
         }
+        // Alter Self's claws or horns: their die on a bare hand, the spellcasting ability if better.
+        let grown = if unarmed { conditions::buffs(&self.world.hero.effects).find_map(|b| if let conditions::Buff::NaturalWeapon { dice, damage_type } = b { Some((dice.clone(), *damage_type)) } else { None }) } else { None };
+        if let Some((d, _)) = &grown {
+            m = m.max(self.spell_mod(Who::HERO));
+            base_dice = d.clone();
+        }
         // The proficiency bonus with proficiency in the weapon (bare hands always).
         let slot = if offhand { crate::defs::EquipSlot::Offhand } else { crate::defs::EquipSlot::Weapon };
         let srd = self.world.hero.equipment.item(slot).and_then(|id| self.project.db.item(id)).map_or(String::new(), |d| d.srd.clone());
@@ -317,7 +323,7 @@ impl Game {
             // (Archery: +2 to ranged attacks.)
             bonus: m + prof + magic + t.bonus(crate::classes::BonusTo::Attack) + if w.ranged.is_some() && t.styles.contains(&F::Archery) { 2 } else { 0 },
             dice,
-            damage_type: w.damage_type,
+            damage_type: grown.map_or(w.damage_type, |g| Some(g.1)),
             ranged,
             reach: if ranged { 0 } else { w.reach_tiles() },
             range,

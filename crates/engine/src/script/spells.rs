@@ -10,6 +10,11 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("spell_slots", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.0 as i64)));
     engine.register_fn("slots_left", with!(ctx, |c, l: Dynamic| c.player.slots.get((num(&l) as usize).wrapping_sub(1)).map_or(0, |s| s.1 as i64)));
+    // (Whoever set the event off, the caster in a spell's script; a DC of 8 for someone who casts nothing is what the rules make of it.)
+    engine.register_fn("spell_dc", with!(ctx, |c| match &c.speaker {
+        Some(s) => c.player.members.iter().find(|m| m.name == s.name).map_or(8, |m| m.spell_dc as i64),
+        None => c.player.spell_dc as i64,
+    }));
     engine.register_fn("restore_slots", with!(ctx, |c| {
         c.world.hero.slots_spent = [0; 9];
         for s in &mut c.player.slots {

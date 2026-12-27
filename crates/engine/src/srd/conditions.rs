@@ -776,6 +776,12 @@ pub enum Buff {
     },
     /// It can't speak a lie (Zone of Truth): in a contest its Deception fails.
     Truthful,
+    /// Claws, fangs, horns or hooves: its Unarmed Strikes deal `dice` of `damage_type` and may use its spellcasting ability instead of
+    /// Strength (Alter Self 1d6).
+    NaturalWeapon {
+        dice: String,
+        damage_type: crate::srd::DamageType,
+    },
 }
 
 /// The words of the spell Command (`Buff::Commanded`).
@@ -948,7 +954,7 @@ impl Buff {
             Buff::NextAttack { .. } => f("ATK"),
             Buff::Hope => f("HOP"),
             Buff::AcMin { .. } => f("AC"),
-            Buff::WeaponDie { .. } => f("WPN"),
+            Buff::WeaponDie { .. } | Buff::NaturalWeapon { .. } => f("WPN"),
             Buff::Blur => f("BLR"),
             Buff::Images { count } => format!("{}{count}", f("IMG")),
             Buff::Sanctuary { .. } => f("SNC"),

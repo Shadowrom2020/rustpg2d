@@ -82,7 +82,7 @@ impl Game {
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,
     /// `action dash|disengage|dodge|hide|ready|search`, `help|grapple NAME`, `offhand NAME [throw|strike]`,
-    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off` (`ai player on`: the hero's turns too),
+    /// `shove NAME prone|push`, `cast SPELL [NAME | X Y] [slot N]`, `aim SPELL [slot N] [X Y]`, `class ACT [NAME | X Y] [mode N]`, `use ITEM`, `give NAME` (a healing potion to an ally at 0 HP), `end`, `log [N]`, `ai NAME on|off` (`ai player on`: the hero's turns too),
     /// `fast [on|off]`, `start`). Returns what happened (or why not).
     pub fn turn_command(&mut self, line: &str) -> String {
         let _in = self.put_in_place();
@@ -337,13 +337,20 @@ impl Game {
                 done(r)
             }
             "class" => {
-                // A class action: on the named fighter or at tile X Y, else the nearest fitting one, else itself.
+                // A class action: on the named fighter or at tile X Y, else the nearest fitting one, else itself; one that casts a
+                // spell with modes in the mode numbered N (`mode N` at the end).
                 let Some(me) = self.fight.as_ref().map(|c| c.current().who) else { return "no fight".into() };
+                let named = if let [.., "mode", n] = a.as_slice() {
+                    self.resolving.mode = n.parse().unwrap_or(0);
+                    a.len() > 4
+                } else {
+                    a.len() > 2
+                };
                 if let (Ok(x), Ok(y)) = (arg(2).parse::<i32>(), arg(3).parse::<i32>()) {
                     let t = self.who_at((x, y)).unwrap_or(me);
                     return done(self.use_class_act_at(arg(1), t, Some((x, y))));
                 }
-                let t = if arg(2).is_empty() { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
+                let t = if !named { self.class_act_default_target(arg(1)).unwrap_or(me) } else { match target(self, 2) { Ok(t) => t, Err(e) => return e } };
                 done(self.use_class_act(arg(1), t))
             }
             // `use ITEM`: from the bag of whose turn the player plays, else the hero's.

@@ -337,3 +337,814 @@ fn friend_name() {
     let n = self_name();
     if n.ends_with("_abed") { n.sub_string(0, n.len() - 5) } else { n }
 }
+
+fn cast_arcane_eye(caster, x, y, slot) {
+    set_var("magic_eye_x", player_x());
+    set_var("magic_eye_y", player_y());
+    aim("magic_eye_to");
+}
+
+// Arcane Lock: a door or a chest with a lock is locked again, by magic.
+fn cast_arcane_lock(caster, x, y, slot) {
+    if in_combat() { magic_lock_at(x, y); } else { aim("magic_lock_at"); }
+}
+
+// Augury: what the next half hour here holds.
+fn cast_augury(caster, x, y, slot) {
+    if magic_no_answer("magic_augury") { return; }
+    let foes = magic_foes(30);
+    let hurt = player_hp() * 2 < player_max_hp();
+    let woe = foes.len() > 0 && (hurt || foes.len() >= party_size());
+    let weal = magic_treasure(30).len() > 0 || (foes.len() > 0 && !woe);
+    if weal && woe {
+        say("", "The omen: weal and woe. There is something to gain here, and more than enough to lose.");
+    } else if woe {
+        say("", "The omen: woe. What waits near here is too much for you as you are.");
+    } else if weal {
+        say("", "The omen: weal. Go on, it will be worth it.");
+    } else {
+        say("", "The omen: indifference. Nothing good, nothing bad.");
+    }
+}
+
+// Elementalism: Beckon Air, Beckon Fire.
+fn cast_beckon_air(caster, x, y, slot) {
+    if in_combat() { magic_beckon_air(x, y); } else { aim("magic_beckon_air"); }
+}
+
+fn cast_beckon_fire(caster, x, y, slot) {
+    if in_combat() { magic_beckon_fire(x, y); } else { aim("magic_beckon_fire"); }
+}
+
+// Clairvoyance and Arcane Eye: the eye sees a place far off.
+fn cast_clairvoyance(caster, x, y, slot) { aim("magic_clairvoyance"); }
+
+fn cast_commune(caster, x, y, slot) {
+    if magic_no_answer("magic_commune") { return; }
+    set_var("magic_left", 3);
+    magic_asks();
+}
+
+// Commune with Nature: the land all around, and what lives in it.
+fn cast_commune_with_nature(caster, x, y, slot) {
+    reveal_map(player_x(), player_y(), 60);
+    let beasts = magic_picked(near(player_x(), player_y(), 60), "beast");
+    let mighty = magic_picked(near(player_x(), player_y(), 0), "otherworldly");
+    say("", "The land speaks: you know its paths, its waters and its walls as if you had walked them.");
+    if beasts.len() > 0 {
+        magic_names(beasts[0]);
+        say("", text("The beasts that live here: {magic_name}, {magic_place}."));
+    }
+    if mighty.len() > 0 {
+        magic_names(mighty[0]);
+        say("", text("Something is here that isn't of this world: {magic_name}, {magic_place}."));
+    }
+}
+
+fn cast_contact_other_plane(caster, x, y, slot) {
+    if !save("int", 15) {
+        say("", "Something vast looks back at you, and your mind gives way.");
+        apply_condition(caster, "incapacitated", 0);
+        if caster == "player" { heal(0 - roll("6d6")); } else { heal_character(caster, 0 - roll("6d6")); }
+        return;
+    }
+    set_var("magic_left", 5);
+    magic_asks();
+}
+
+// Control Weather.
+fn cast_control_weather(caster, x, y, slot) {
+    choice("What shall the sky do?", ["Clear up", "Rain", "Rain in torrents", "Snow", "Bring fog", "Stay as it is"], "magic_pick");
+    then_call("magic_weather");
+}
+
+// Create or Destroy Water: the water, the rain.
+fn cast_create_water(caster, x, y, slot) {
+    let room = 20 * slot;
+    let empty = item_count("waterskin_empty");
+    let n = if empty < room { empty } else { room };
+    if n > 0 {
+        take_item("waterskin_empty", n);
+        give_item("waterskin", n);
+    }
+    drink(1);
+    say("", "Clean water springs from nowhere: everyone drinks, and every empty waterskin is full again.");
+}
+
+// Divination, Commune, Contact Other Plane: one, three or five questions.
+fn cast_divination(caster, x, y, slot) {
+    if magic_no_answer("magic_divination") { return; }
+    set_var("magic_left", 1);
+    magic_asks();
+}
+
+// Fabricate: the work of a workshop without the workshop.
+fn cast_fabricate(caster, x, y, slot) {
+    choice("What do you make of your raw materials?", ["Things of metal", "Ingots from ore", "Things of wood", "Flour from grain", "Nothing"], "magic_pick");
+    then_call("magic_fabricate");
+}
+
+// Druidcraft, Prestidigitation: Fire Play.
+fn cast_fire_play(caster, x, y, slot) {
+    if in_combat() { magic_fire_play(x, y); } else { aim("magic_fire_play"); }
+}
+
+// Thaumaturgy: Invisible Hand.
+fn cast_invisible_hand(caster, x, y, slot) {
+    if in_combat() { magic_invisible_hand(x, y); } else { aim("magic_invisible_hand"); }
+}
+
+fn cast_locate_creature(caster, x, y, slot) { magic_locate("creature"); }
+
+// Locate Animals or Plants, Locate Object, Locate Creature: a kind is chosen, the nearest of it is pointed at.
+fn cast_locate_nature(caster, x, y, slot) { magic_locate("nature"); }
+
+fn cast_locate_object(caster, x, y, slot) { magic_locate("object"); }
+
+// Mage Hand and Unseen Servant: a thing used or fetched from afar.
+fn cast_mage_hand(caster, x, y, slot) {
+    if in_combat() { magic_hand_at(x, y); } else { aim("magic_hand_at"); }
+}
+
+fn cast_mansion(caster, x, y, slot) {
+    say("", "A shimmering door stands in the air. Behind it lie warm halls, a table for nine courses, and servants nobody can quite see.");
+    eat(1);
+    drink(1);
+    long_rest(8);
+}
+
+fn cast_rain(caster, x, y, slot) {
+    set_var("magic_rain", 25 + 5 * slot);
+    if in_combat() { magic_rain(x, y); } else { aim("magic_rain"); }
+}
+
+// Detect Thoughts: what is uppermost in one creature's mind.
+fn cast_read_thoughts(caster, x, y, slot) {
+    if !in_combat() {
+        aim("magic_thoughts_at");
+        return;
+    }
+    // (In a fight the spell is on the caster: the nearest foe's.)
+    let foes = magic_foes(6);
+    if foes.len() == 0 { say("", "There is no mind there to read."); } else { magic_thoughts_at(foes[0].x, foes[0].y); }
+}
+
+// Rope Trick: an hour out of everyone's reach.
+fn cast_rope_trick(caster, x, y, slot) {
+    if in_combat() {
+        say("", "There is no time to climb a rope.");
+        return;
+    }
+    say("", "The rope rises and hangs from nothing. You climb it, pull it up after you, and nobody below knows where you are.");
+    short_rest();
+}
+
+// Scrying: a creature of this map is watched, unless its Wisdom keeps the eye out.
+fn cast_scrying(caster, x, y, slot) {
+    let found = magic_sought("creature");
+    if found.len() == 0 {
+        say("", "The mirror stays dark: there is nobody to see.");
+        return;
+    }
+    let names = found.map(|t| t.title);
+    names.push("Nobody");
+    choice("Whom do you want to see?", names, "magic_pick");
+    then_call("magic_scry");
+}
+
+// Sending: somebody of yours who waits elsewhere hears you, and comes.
+fn cast_sending(caster, x, y, slot) {
+    let away = waiting_members();
+    if away.len() == 0 {
+        say("", "You send your words out. Nobody who waits for you is there to hear them.");
+        return;
+    }
+    let names = away.map(|m| m.name.to_upper().sub_string(0, 1) + m.name.sub_string(1));
+    names.push("Nobody");
+    choice("Who shall hear you?", names, "magic_pick");
+    then_call("magic_sent");
+}
+
+fn cast_small_fire_play(caster, x, y, slot) {
+    if in_combat() { magic_small_fire_play(x, y); } else { aim("magic_small_fire_play"); }
+}
+
+// Speak with Animals: the beasts near say what they have seen, a hostile one can be talked round.
+fn cast_speak_with_animals(caster, x, y, slot) {
+    let beasts = magic_picked(near(player_x(), player_y(), 12), "beast");
+    if beasts.len() == 0 {
+        say("", "No beast is near enough to talk to.");
+        return;
+    }
+    let n = if beasts.len() < 4 { beasts.len() } else { 4 };
+    for k in 0..n {
+        let b = beasts[k];
+        if b.hostile { magic_talk_down(b); } else { bark(b.target, magic_beast_says(b, k + 1)); }
+    }
+}
+
+// Speak with Dead: a corpse answers up to five questions.
+fn cast_speak_with_dead(caster, x, y, slot) {
+    let bodies = magic_picked(near(player_x(), player_y(), 2.8), "corpse");
+    if bodies.len() == 0 {
+        say("", "No corpse lies within reach.");
+        return;
+    }
+    let t = bodies[0];
+    if magic_speechless(t.type) {
+        say("", "This one has no life to speak of. The spell fails.");
+        return;
+    }
+    let asked = get_var("magic_dead_" + t.uid);
+    if asked > 0 && asked > day() - 10 {
+        say("", "It has said what it had to say.");
+        return;
+    }
+    set_var("magic_dead_" + t.uid, day());
+    set_var("magic_corpse", t.uid);
+    set_var("magic_left", 5);
+    magic_dead_asks();
+}
+
+// Speak with Plants: what passed by them.
+fn cast_speak_with_plants(caster, x, y, slot) {
+    let plants = magic_picked(near(player_x(), player_y(), 6), "plant");
+    if plants.len() == 0 {
+        say("", "No plant grows near enough to answer.");
+        return;
+    }
+    let who = plants[0].title;
+    let foes = magic_foes(60);
+    if foes.len() == 0 {
+        say(who, "Only light steps, and yours. Nothing heavy, nothing that means harm.");
+    } else {
+        magic_names(foes[0]);
+        set_text("magic_count", "" + foes.len());
+        say(who, "The roots feel their steps, {magic_count} of them that mean harm. The nearest is what you call {magic_name}: {magic_place}.");
+    }
+    if weather() == "rain" { say(who, "And it rains. It is a good day."); }
+}
+
+// Tiny Hut, Magnificent Mansion: a night in safety.
+fn cast_tiny_hut(caster, x, y, slot) {
+    say("", "A dome of force closes over you. Rain, wind and teeth stay outside.");
+    long_rest(8);
+}
+
+fn cast_unseen_servant(caster, x, y, slot) {
+    if in_combat() { magic_servant_at(x, y); } else { aim("magic_servant_at"); }
+}
+
+// Druidcraft: Weather Sensor.
+fn cast_weather_sensor(caster, x, y, slot) {
+    let w = weather();
+    if w == "rain" {
+        say("", "A tiny cloud gathers over your palm and rains on it: rain.");
+    } else if w == "snow" {
+        say("", "Snowflakes turn slowly over your palm: snow.");
+    } else if w == "fog" {
+        say("", "A wisp of grey winds around your fingers: fog.");
+    } else {
+        say("", "A golden orb glows over your palm: clear skies.");
+    }
+}
+
+fn cast_wish_object(caster, x, y, slot) {
+    choice("What do you wish for?", ["A suit of plate armor", "Diamonds", "A purse of gold", "Nothing"], "magic_pick");
+    then_call("magic_wish_object");
+}
+
+// Wish: another spell, or a thing.
+fn cast_wish_spell(caster, x, y, slot) {
+    choice("Which spell do you wish for?", ["Heroes' Feast", "Greater Restoration", "Mass Heal", "Etherealness", "Control Weather", "Magnificent Mansion", "Contact Other Plane", "Fabricate", "None"], "magic_pick");
+    then_call("magic_wish_spell");
+}
+
+fn magic_answers() {
+    let pick = get_var("magic_pick");
+    if pick < 0 || pick > 3 { return; }
+    switch pick {
+        0 => magic_says_where(magic_foes(0)),
+        1 => magic_says_where(magic_treasure(0)),
+        2 => magic_says_task(),
+        _ => magic_says_odds(magic_foes(0).len()),
+    }
+    add_var("magic_left", -1);
+    then_call("magic_asks");
+}
+
+fn magic_asks() {
+    if get_var("magic_left") <= 0 { return; }
+    choice("What do you ask?", ["Does danger wait near here?", "Is there something here worth finding?", "What does my task ask of me now?", "Are we stronger than what waits here?", "Nothing more."], "magic_pick");
+    then_call("magic_answers");
+}
+
+fn magic_beast_says(b, n) {
+    let foes = magic_picked(near(b.x, b.y, 40), "foe");
+    if foes.len() >= n {
+        set_text("magic_name", foes[n - 1].title);
+        set_text("magic_place", magic_where(foes[n - 1]));
+        return text("I smelled it, the one you call {magic_name}: {magic_place}.");
+    }
+    let things = magic_picked(near(b.x, b.y, 40), "lying");
+    if things.len() >= n {
+        set_text("magic_name", things[n - 1].title);
+        set_text("magic_place", magic_where(things[n - 1]));
+        return text("Something lies there: {magic_name}, {magic_place}.");
+    }
+    if n % 2 == 1 { text("Good grass here. Nothing bites.") } else { text("Quiet day. Have you any food?") }
+}
+
+fn magic_beckon_air(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    for t in near(x, y, 1.6) {
+        if magic_door(t) && t.state == "open" {
+            use_thing(t.target);
+            return;
+        }
+    }
+    say("", "The breeze stirs the dust; there is no open door for it to close.");
+}
+
+fn magic_beckon_fire(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    if !magic_fire_at(x, y, true) { say("", "The embers drift away: there is nothing there to light."); }
+}
+
+fn magic_clairvoyance(x, y) {
+    reveal_map(x, y, 8);
+    camera_to(x, y);
+    wait(4);
+    camera_reset();
+}
+
+fn magic_dead_answers() {
+    let pick = get_var("magic_pick");
+    let bodies = magic_picked(near(player_x(), player_y(), 6), "corpse").filter(|t| t.uid == get_var("magic_corpse"));
+    if pick < 0 || pick > 3 || bodies.len() == 0 { return; }
+    let t = bodies[0];
+    switch pick {
+        0 => magic_dead_carried(t),
+        1 => magic_dead_knows(t, magic_foes(0), text("Nobody… all quiet…")),
+        2 => magic_dead_knows(t, magic_treasure(0), text("Only my life… and that badly…")),
+        _ => say(t.title, "Steel… and cold… and then your face…"),
+    }
+    add_var("magic_left", -1);
+    then_call("magic_dead_asks");
+}
+
+fn magic_dead_asks() {
+    if get_var("magic_left") <= 0 {
+        say("", "The jaw falls shut. The dead has answered enough.");
+        return;
+    }
+    choice("The dead eyes turn to you.", ["What did you carry?", "Who else is near here?", "What did you guard?", "How did you die?", "Rest now."], "magic_pick");
+    then_call("magic_dead_answers");
+}
+
+fn magic_door(t) {
+    if t.kind != "prop" || !("open" in t.states) { return false; }
+    t.id.contains("door") || t.id.contains("gate") || t.id.contains("curtain")
+}
+
+// (The eye goes on from where it is, six tiles at a time, as long as the caster concentrates on it.)
+fn magic_eye_to(x, y) {
+    if concentrating() != "arcane-eye" { camera_reset(); return; }
+    let ex = get_var("magic_eye_x");
+    let ey = get_var("magic_eye_y");
+    let dx = x - ex;
+    let dy = y - ey;
+    let far = (dx * dx + dy * dy).sqrt();
+    if far > 6.0 {
+        dx = dx * 6.0 / far;
+        dy = dy * 6.0 / far;
+    }
+    set_var("magic_eye_x", ex + dx);
+    set_var("magic_eye_y", ey + dy);
+    reveal_map(ex + dx, ey + dy, 7);
+    camera_to(ex + dx, ey + dy, #{ seconds: 0.6 });
+    wait(1.5);
+    camera_reset(0.6);
+    aim("magic_eye_to");
+}
+
+fn magic_fabricate() {
+    let pick = get_var("magic_pick");
+    if pick == 0 { open_crafting("anvil", "Fabricate"); }
+    if pick == 1 { open_crafting("smelter", "Fabricate"); }
+    if pick == 2 { open_crafting("sawhorse", "Fabricate"); }
+    if pick == 3 { open_crafting("mill", "Fabricate"); }
+}
+
+// Tiles between the caster (or the one walked) and a place.
+fn magic_far(x, y) {
+    let dx = x - player_x();
+    let dy = y - player_y();
+    (dx * dx + dy * dy).sqrt()
+}
+
+// The flame nearest to a place is lit or put out ("lit": only lit).
+fn magic_fire_at(x, y, only_light) {
+    for t in near(x, y, 1.6) {
+        let f = magic_flame(t);
+        if f == () { continue; }
+        if t.state == f.dark {
+            set_state(t.target, f.lit);
+        } else if !only_light {
+            set_state(t.target, f.dark);
+        }
+        return true;
+    }
+    false
+}
+
+fn magic_fire_play(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    if !magic_fire_at(x, y, false) { say("", "There is no candle, torch or fire there."); }
+}
+
+// A flame, a lamp or a hearth: its state when it burns and when it is out; () for anything else.
+fn magic_flame(t) {
+    if t.kind != "prop" { return (); }
+    let dark = magic_dark(t.states);
+    if dark == "" { return (); }
+    for s in t.states {
+        if s != dark { return #{ lit: s, dark: dark }; }
+    }
+    ()
+}
+
+// The hostile creatures alive on this map, the nearest first.
+fn magic_foes(tiles) {
+    magic_picked(near(player_x(), player_y(), tiles), "foe")
+}
+
+fn magic_hand_at(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    if !magic_handles(x, y) { say("", "The hand finds nothing there that it could use."); }
+}
+
+fn magic_handles(x, y) {
+    for t in near(x, y, 1.6) {
+        if magic_is(t, "object") {
+            if t.locked { say("", "It is locked, and stays shut."); } else { use_thing(t.target); }
+            return true;
+        }
+    }
+    false
+}
+
+fn magic_invisible_hand(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    for t in near(x, y, 1.6) {
+        if !magic_door(t) { continue; }
+        if t.locked { say("", "It is locked, and stays shut."); } else { use_thing(t.target); }
+        return;
+    }
+    say("", "There is no door there.");
+}
+
+fn magic_locate(what) {
+    set_text("magic_sought", what);
+    let found = magic_sought(what);
+    if found.len() == 0 {
+        say("", "The spell reaches out and finds nothing of the kind.");
+        return;
+    }
+    let names = found.map(|t| t.title);
+    names.push("Never mind");
+    choice("What do you look for?", names, "magic_pick");
+    then_call("magic_located");
+}
+
+fn magic_located() {
+    let found = magic_sought(get_text("magic_sought"));
+    let pick = get_var("magic_pick");
+    if pick < 0 || pick >= found.len() { return; }
+    magic_names(found[pick]);
+    say("", "{magic_name}: {magic_place}.");
+    reveal_map(found[pick].x, found[pick].y, 2);
+}
+
+fn magic_lock_at(x, y) {
+    let why = magic_lock_tried(x, y);
+    if why == "" { return; }
+    // (The spell did nothing: the dust is still in the hand.)
+    give_item("diamond-dust", 1);
+    say("", why);
+}
+
+// Asking the gods again on the same day: each time after the first a quarter more likely that nobody answers.
+fn magic_no_answer(what) {
+    if get_var(what + "_day") != day() {
+        set_var(what + "_day", day());
+        set_var(what + "_times", 0);
+    }
+    let times = get_var(what + "_times");
+    set_var(what + "_times", times + 1);
+    if random(4) < times {
+        say("", "You ask, and nobody answers.");
+        return true;
+    }
+    false
+}
+
+fn magic_plant(t) {
+    if t.kind != "prop" { return false; }
+    if "picked" in t.states || "stump" in t.states { return true; }
+    for w in ["tree", "oak", "pine", "bush", "hedge", "reeds", "mushroom", "flower", "willow", "birch", "spruce", "cactus", "lily"] {
+        if t.id.contains(w) { return true; }
+    }
+    false
+}
+
+fn magic_rain(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    let quenched = 0;
+    for t in near(x, y, get_var("magic_rain") / 10.0) {
+        let f = magic_flame(t);
+        if f != () && t.state != f.dark {
+            set_state(t.target, f.dark);
+            quenched += 1;
+        }
+    }
+    if quenched == 0 { say("", "The rain falls on the ground; no fire burns there."); }
+}
+
+// Whether a place is within so many tiles; says so when it isn't.
+fn magic_reaches(x, y, tiles) {
+    if magic_far(x, y) <= tiles + 0.75 { return true; }
+    say("", "That is too far away for the spell.");
+    false
+}
+
+fn magic_scry() {
+    let found = magic_sought("creature");
+    let pick = get_var("magic_pick");
+    if pick < 0 || pick >= found.len() { return; }
+    let t = found[pick];
+    let kept_out = get_var("magic_scried_" + t.uid);
+    if kept_out > 0 && kept_out >= day() * 24 + hour() - 24 {
+        say("", "It keeps you out, today at least.");
+        return;
+    }
+    let wis = npc_stat(t.target, "wis");
+    let bonus = if wis > 0 { ((wis - 10.0) / 2.0).floor().to_int() } else { 0 };
+    if roll("1d20") + bonus >= spell_dc() {
+        set_var("magic_scried_" + t.uid, day() * 24 + hour());
+        say("", "The picture trembles and goes out: it felt you, and kept you out.");
+        return;
+    }
+    reveal_map(t.x, t.y, 5);
+    camera_follow(t.target);
+    wait(5);
+    camera_reset();
+}
+
+fn magic_sent() {
+    let away = waiting_members();
+    let pick = get_var("magic_pick");
+    if pick < 0 || pick >= away.len() { return; }
+    if party_full() {
+        say("", "\"I hear you. But you have company enough: call me when there is room.\"");
+        return;
+    }
+    say("", "\"I hear you. Stay where you are, I am coming.\"");
+    join_party(away[pick].name);
+}
+
+fn magic_servant_at(x, y) {
+    if !magic_reaches(x, y, 12) { return; }
+    if magic_handles(x, y) || magic_fire_at(x, y, false) { return; }
+    say("", "The servant waits: there is nothing for it to do there.");
+}
+
+fn magic_small_fire_play(x, y) {
+    if !magic_reaches(x, y, 2) { return; }
+    if !magic_fire_at(x, y, false) { say("", "There is no candle, torch or fire there."); }
+}
+
+fn magic_sought(what) {
+    let kinds = [];
+    let found = [];
+    for t in near(player_x(), player_y(), if what == "nature" { 0 } else { 200 }) {
+        if magic_is(t, what) && !(t.title in kinds) {
+            kinds.push(t.title);
+            found.push(t);
+            if found.len() >= 8 { break; }
+        }
+    }
+    found
+}
+
+fn magic_thoughts_at(x, y) {
+    if !magic_reaches(x, y, 6) { return; }
+    let minds = magic_picked(near(x, y, 1.6), "creature");
+    if minds.len() == 0 {
+        say("", "There is no mind there to read.");
+        return;
+    }
+    let t = minds[0];
+    if t.mind < 4 {
+        say(t.title, "(There is no thought in words here: warmth, hunger, sleep.)");
+        return;
+    }
+    let max = npc_stat(t.target, "hp");
+    if max > 0 && hp_of(t.target) * 2 < max {
+        say(t.title, "(It hurts. It hurts, and nobody comes to help.)");
+    } else if t.hostile {
+        say(t.title, "(They are close. One moment more, and they are mine.)");
+    } else if faction_of(t.target) != "" && standing(faction_of(t.target)) < 0 {
+        say(t.title, "(That one. I have heard what they did, and I am not forgetting it.)");
+    } else if is_night() {
+        say(t.title, "(So late, and still people about. What do they want at this hour?)");
+    } else {
+        say(t.title, "(A stranger with a weapon, and friendly enough. I'll keep an eye on my purse all the same.)");
+    }
+}
+
+// What is worth finding: closed chests and what lies about.
+fn magic_treasure(tiles) {
+    magic_picked(near(player_x(), player_y(), tiles), "treasure")
+}
+
+// The way something lies, for a sentence.
+fn magic_way(toward) {
+    switch toward {
+        "north" => text("to the north"),
+        "north-east" => text("to the north-east"),
+        "east" => text("to the east"),
+        "south-east" => text("to the south-east"),
+        "south" => text("to the south"),
+        "south-west" => text("to the south-west"),
+        "west" => text("to the west"),
+        "north-west" => text("to the north-west"),
+        _ => text("right here"),
+    }
+}
+
+fn magic_weather() {
+    let pick = get_var("magic_pick");
+    if pick == 0 { set_weather("none"); }
+    if pick == 1 { set_weather("rain", 0.4); }
+    if pick == 2 { set_weather("rain", 1.0); }
+    if pick == 3 { set_weather("snow", 0.6); }
+    if pick == 4 { set_weather("fog", 0.6); }
+}
+
+// "to the north, some 40 steps away" for a thing of near().
+fn magic_where(t) {
+    set_text("magic_way", magic_way(t.toward));
+    if t.distance < 1.0 { return text("right here"); }
+    set_text("magic_steps", "" + (t.distance * 2.0).round().to_int());
+    text("{magic_way}, some {magic_steps} steps away")
+}
+
+fn magic_wish_object() {
+    let pick = get_var("magic_pick");
+    if pick == 0 { give_item("plate-armor", 1); }
+    if pick == 1 { give_item("diamond", 10); }
+    if pick == 2 { give_money(500000); }
+}
+
+fn magic_wish_spell() {
+    let pick = get_var("magic_pick");
+    if pick == 0 { cast_spell("heroes-feast", "", true); }
+    if pick == 1 { cast_spell("greater-restoration", "", true); }
+    if pick == 2 { cast_spell("mass-heal", "", true); }
+    if pick == 3 { cast_spell("etherealness", "", true); }
+    if pick == 4 { cast_spell("control-weather", "", true); }
+    if pick == 5 { cast_spell("magnificent-mansion", "", true); }
+    if pick == 6 { cast_spell("contact-other-plane", "", true); }
+    if pick == 7 { cast_spell("fabricate", "", true); }
+}
+
+// (A street lamp is "off"; so is a lever, which has an "on".)
+fn magic_dark(states) {
+    if "out" in states { return "out"; }
+    if "on" in states { return ""; }
+    if "off" in states { "off" } else { "" }
+}
+
+fn magic_dead_carried(t) {
+    if loot_left(t.uid) > 0 {
+        say(t.title, "It is still on me… take it… I need it no more.");
+    } else {
+        say(t.title, "Nothing… nothing any more…");
+    }
+}
+
+fn magic_dead_knows(t, things, nothing) {
+    if things.len() == 0 {
+        say(t.title, nothing);
+        return;
+    }
+    magic_names(things[0]);
+    say(t.title, "{magic_name}… {magic_place}…");
+}
+
+fn magic_is(t, sort) {
+    if t.kind == "corpse" { return sort == "corpse" || sort == "lying"; }
+    if t.kind == "item" { return sort == "treasure" || sort == "object" || sort == "lying"; }
+    if t.kind == "prop" { return magic_is_prop(t, sort); }
+    if !t.alive || t.party { return false; }
+    if sort == "foe" { return t.hostile; }
+    if sort == "creature" { return true; }
+    if sort == "beast" { return t.type.contains("beast"); }
+    if sort == "nature" { return t.type.contains("beast") || t.type.contains("plant"); }
+    sort == "otherworldly" && magic_otherworldly(t.type)
+}
+
+fn magic_is_prop(t, sort) {
+    if sort == "treasure" { return t.id.contains("chest") && t.state == "closed"; }
+    if sort == "object" { return "open" in t.states || "on" in t.states; }
+    if sort == "nature" || sort == "plant" { return magic_plant(t); }
+    false
+}
+
+// Locks what is there; "" when it did, else why not.
+fn magic_lock_tried(x, y) {
+    if magic_far(x, y) > 2.5 { return text("You have to touch it."); }
+    let there = magic_picked(near(x, y, 1.6), "object").filter(|t| t.kind == "prop");
+    if there.len() == 0 { return text("There is no door or chest there."); }
+    let t = there[0];
+    if !t.lockable { return text("It has no lock for the spell to hold."); }
+    if t.locked { return text("It is locked already."); }
+    if t.state == "open" { use_thing(t.target); }
+    set_locked(t.target, true);
+    ""
+}
+
+// {magic_name} and {magic_place} for a line about a thing of near().
+fn magic_names(t) {
+    set_text("magic_name", t.title);
+    set_text("magic_place", magic_where(t));
+}
+
+fn magic_otherworldly(type) {
+    for w in ["celestial", "elemental", "fey", "fiend", "undead"] {
+        if type.contains(w) { return true; }
+    }
+    false
+}
+
+// Those of near()'s things that are of a sort.
+fn magic_picked(things, sort) {
+    let picked = [];
+    for t in things {
+        if magic_is(t, sort) { picked.push(t); }
+    }
+    picked
+}
+
+fn magic_says_odds(foes) {
+    if foes == 0 {
+        say("", "\"Nothing waits.\"");
+        return;
+    }
+    let able = foes <= party_size() && player_hp() * 2 >= player_max_hp();
+    if able { say("", "\"Yes, if you are careful.\""); } else { say("", "\"No. Not today.\""); }
+}
+
+fn magic_says_task() {
+    let tasks = quest_log();
+    if tasks.len() == 0 {
+        say("", "\"You have none. Go where people need you.\"");
+        return;
+    }
+    set_text("magic_name", text(tasks[0].goal));
+    say("", "\"{magic_name}\"");
+}
+
+fn magic_says_where(things) {
+    if things.len() == 0 {
+        say("", "\"No.\"");
+        return;
+    }
+    magic_names(things[0]);
+    say("", "\"Yes. {magic_name}, {magic_place}.\"");
+}
+
+// (No life it could speak of, or no mouth.)
+fn magic_speechless(type) {
+    for w in ["undead", "ooze", "plant", "construct"] {
+        if type.contains(w) { return true; }
+    }
+    false
+}
+
+// A hostile beast spoken to: an Animal Handling check calms it.
+fn magic_talk_down(b) {
+    if check("animal-handling", 10 + b.mind) {
+        calm_down(b.target);
+        bark(b.target, text("You speak like one of us. Go your way, then."));
+    } else {
+        bark(b.target, text("Hungry. Go away, or be eaten!"));
+    }
+}
+
+/// Contact Patron (warlock 9): the spell without its danger, once a long rest.
+fn contact_patron(caster, x, y) {
+    set_var("magic_left", 5);
+    magic_asks();
+}

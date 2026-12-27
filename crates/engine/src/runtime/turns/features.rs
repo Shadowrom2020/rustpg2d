@@ -601,7 +601,8 @@ impl Game {
                 self.use_action(me.who, &a, super::casting::CastAt::Tile(self.who_tile(target)));
             }
             ActEffect::Spell { spell, level: slot, ability } => {
-                let d = self.project.db.spell(spell).cloned().ok_or("No such spell")?;
+                // (In the mode chosen for it, `SpellPart::Mode`; the next spell starts at the first again.)
+                let d = self.project.db.spell(spell).map(|d| d.in_mode(self.resolving.mode)).ok_or("No such spell")?;
                 let slot = (*slot).max(d.level);
                 let d = d.at_slot(slot);
                 let at = match tile {
@@ -617,6 +618,7 @@ impl Game {
                 self.resolve_spell(me.who, &d, slot, &targets, Some(point));
                 self.resolving.ability.set(None);
                 self.spell_impact_from(&d, crate::grid::feet_spot(point, self.ts()), shots);
+                self.resolving.mode = 0;
             }
             ActEffect::Power { dice, ability, heal, save, damage_type, .. } => {
                 let n = roll_or_zero(crate::skills::dice_at(dice, level as u32).unwrap_or("")) + ability.map_or(0, |x| self.who_mod(me.who, x));
@@ -909,10 +911,10 @@ impl Game {
     /// Wounds, Longstrider).
     pub(in crate::runtime) fn act_target(&self, a: &ClassAct) -> ActTarget {
         let ActEffect::Spell { spell, .. } = &a.effect else { return a.effect.target() };
-        let Some(d) = self.project.db.spell(spell) else { return a.effect.target() };
+        let Some(d) = self.project.db.spell(spell).map(|d| d.in_mode(self.resolving.mode)) else { return a.effect.target() };
         let tiles = if d.range == crate::skills::SpellRange::Caster { d.area.map_or(1, |r| (r.feet / 5).max(1) as i32) } else { d.range.tiles() };
-        // (A teleport: the tile it goes to, picked within its range.)
-        if d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Teleport)) {
+        // (A teleport: the tile it goes to, picked within its range; so with an illusion, a script at a place.)
+        if d.aims_at_tile() && d.range != crate::skills::SpellRange::Caster {
             return ActTarget::Tile { tiles: d.range.tiles().max(1) };
         }
         // (A mark of the caster's on a foe, Hunter's Mark, aims at a foe too.)

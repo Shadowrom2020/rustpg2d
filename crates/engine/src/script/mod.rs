@@ -157,6 +157,8 @@ pub struct PlayerInfo {
     pub x: f32,
     pub y: f32,
     pub max_hp: i32,
+    /// The hero's spell save DC (`spell_dc()`).
+    pub spell_dc: i32,
     pub facing: Facing,
     /// The current map's weather (`weather()`).
     pub weather: crate::map::Weather,
@@ -213,6 +215,8 @@ pub struct MemberCarry {
     pub capacity: f32,
     /// Its class features and racial traits (`has_feature(id, who)`).
     pub features: Vec<String>,
+    /// Its spell save DC (`spell_dc()`).
+    pub spell_dc: i32,
 }
 
 impl Ctx {

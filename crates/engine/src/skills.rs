@@ -1270,7 +1270,7 @@ impl SpellDef {
 
     /// Whether it is cast at foes (an attack, a save, damage); not one the caster's side lets act on it (Calm Emotions).
     pub fn offensive(&self) -> bool {
-        !self.parts.contains(&SpellPart::Willing) && self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. }))
+        !self.parts.contains(&SpellPart::Willing) && self.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. } | SpellPart::Save { .. } | SpellPart::Damage { .. } | SpellPart::HpPool { .. } | SpellPart::WeaponAttack | SpellPart::Kill { .. } | SpellPart::Repeat { .. }))
     }
 
     /// Whether it is cast at a foe (outside a fight it starts one): it harms and doesn't heal, and isn't one whose casting

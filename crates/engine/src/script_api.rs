@@ -345,6 +345,7 @@ pub const API: &[ApiFn] = api! {
     [since "0.31"] "format_money"(cp: Num) -> Text "A sum in copper pieces as it reads in the player's language: format_money(150) = \"1 gp 5 sp\"";
     [since "0.30"] "spell_slots"(level: Num) -> Num "How many spell slots of a level (1-9) the hero has at their class level";
     [since "0.30"] "slots_left"(level: Num) -> Num "Spell slots of a level (1-9) the hero has left until a rest";
+    [since "0.46"] "spell_dc"() -> Num "The hero's spell save DC, what a creature's saving throw against their spells must reach; in an event a party member set off (a spell it cast): that member's";
     [since "0.30"] "restore_slots"() "Gives the hero all their spell slots back (a potion, a shrine)";
     [since "0.30"] "prepare_spell"(spell: Spell) => Bool "Prepares a spell for the hero (a preparing caster: cleric, druid, paladin, wizard), as far as their count allows; false when it can't";
     [since "0.30"] "is_prepared"(spell: Spell) -> Bool "Whether the hero has a spell prepared";
@@ -579,7 +580,7 @@ pub const API: &[ApiFn] = api! {
     "is_sitting"() -> Bool "Whether the player sits on a chair or bench";
     "is_sleeping"() -> Bool "Whether the player lies in a bed or the night is passing";
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";
-    [since "0.46"] "near"(x: Num, y: Num, tiles: Num) -> List "What stands within so many tiles of tile x, y (0 = on the whole map), the nearest first: each a map with target (\"#uid\", for every function that takes a target), uid, kind (\"character\", \"prop\", \"item\", \"corpse\"), id (its definition's), title, x, y, distance (tiles), toward (\"north\" to \"north-west\", \"here\"), state, states, type (a creature's), mind (its Intelligence), hostile, party, alive, locked and magic";
+    [since "0.46"] "near"(x: Num, y: Num, tiles: Num) -> List "What stands within so many tiles of tile x, y (0 = on the whole map), the nearest first: each a map with target (\"#uid\", for every function that takes a target), uid, kind (\"character\", \"prop\", \"item\", \"corpse\"), id (its definition's), title, x, y, distance (tiles), toward (\"north\" to \"north-west\", \"here\"), state, states, type (a creature's), mind (its Intelligence), hostile, party, alive, locked, lockable (it has a lock) and magic";
     [since "0.46"] "use_thing"(target: Target) "Works a thing from afar as if the player used it: a door, a lever, a chest; its Interact triggers run (queued)";
     [since "0.46"] "reveal_map"(x: Num, y: Num, tiles: Num) "Uncovers the map around tile x, y on the minimap and the map window, as if the hero had been there";
     [since "0.46"] "turn_hostile"(target: Target) "A character turns hostile to the party for a day: it fights or runs off the map, as its definition's When it turns hostile says, and its Turns hostile triggers run (queued, saved)";

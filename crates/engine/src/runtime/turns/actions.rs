@@ -124,6 +124,8 @@ impl Game {
         let class_mode = if save { self.class_save_mode(who, what).combine(self.buff_save_mode(who, what)) } else { self.class_save_mode(who, what) };
         // (Dodge: DEX saves with advantage, SRD 5.2.1.)
         let class_mode = if save && what.eq_ignore_ascii_case("dex") && self.dodge_holds(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
+        // (A hobgoblin captain's Aura of Authority: on saving throws too.)
+        let class_mode = if save && self.rallied(who) { class_mode.combine(Mode::Advantage) } else { class_mode };
         let class_mode = class_mode.combine(extra);
         // (The hero rolls with his own scores and training; everyone else with the stat block.)
         if who == Who::HERO {

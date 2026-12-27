@@ -673,6 +673,18 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   saves turned a day), **Regeneration** (hit points at the start of its turns, the damage types that
   stop it, *gets up from 0 HP*) and **Pack Tactics**. The SRD's monsters bring theirs: a dragon's
   breath, a troll's regeneration, a wolf's Pack Tactics ([Gameplay › Monster abilities](09-gameplay.md#monster-abilities)).
+  A save action can also have **Darkness that goes with it** (a darkmantle: magical darkness fills its area while it concentrates), and it
+  **Ends concentration** (a tarrasque's *World-Shaking Movement*).
+- **Bursts and auras** (since 0.46): what happens around the creature by itself. Each says **When it acts**, any of: *When it dies* (a mephit's
+  *Death Burst*), *As its own turn ends* (a salamander's heat: on everyone in the area), *As another's turn starts there* (a ghast's *Stench*),
+  *As another's turn ends there*, *On whoever comes in, once a turn* (or whom it comes over); one of the last three acts on that creature only, and
+  once a turn. **What it does** is filled in like an action with a save: its name, its area (a new one is a sphere of 5 feet *around itself*), the save
+  and DC or *Without a saving throw*, damage, a condition and until when, *Only its enemies*, *Only creature types*, *Immune after a save*,
+  *Only in water*. Then **Not while incapacitated**, **Takes its Reaction** (it must see whom it acts on, and acts once a round: a chain devil's
+  *Unnerving Gaze*), **Difficult ground** (for everyone else who walks: a gibbering mouther) and **Gives allies heart** (it and its allies in
+  the area have Advantage on attack rolls and saving throws: a hobgoblin captain). The last two need no moment. A creature that
+  hurts whoever comes near, step by step: *Add aura* on its stat block, name it, choose *As its own turn ends*, tick *Without a saving throw*, give
+  it *Damage dice* `1d10` and the type *Fire*; the ground around it glows in its next fight.
   **After** (a save action's, an attack's effect's, a class action's *Area save*) says what more the failed save does: *Also gives*
   other conditions that come and go with the first, a *Buff* (a bane), *Damage each turn*; *Save again each turn* (at the
   end of each of its turns) or *Save again when hurt*, a success ending it all; *Second failure gives* another condition,

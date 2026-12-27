@@ -254,6 +254,11 @@ sick". A contagion can keep rests from healing you, wear you out, blind you or s
 Most are fought off with saving throws after rests (or at dawn); otherwise find a healer (Brother
 Ansel at the chapel) or a cleric's *Lesser Restoration*.
 
+**What is around a monster**: in a fight, coloured ground around a creature is dangerous: red burns whoever is there when the creature's turn
+ends, green sickens or frightens whoever starts a turn there, brown is slow to cross, gold gives its allies heart. Some monsters (mephits,
+magmins, a balor) burst when they die and hurt everyone near. The page of a monster you have defeated names it under *Around it* (Journal ›
+*Bestiary*).
+
 **Curses**: a cursed magic item binds you once you attune to it (you can't end the attunement),
 and other curses may follow you. A curse shows as `CUR` among your conditions; *Remove Curse* or
 *Greater Restoration* ends it.

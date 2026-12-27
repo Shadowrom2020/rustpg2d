@@ -339,6 +339,8 @@ impl Game {
             // not the straight line, so it doesn't walk into a dead end.
             let field = self.walk_distances(&foe_tiles, 48, self.who_flies(me.who));
             let way = |t: &TilePos| field.get(t).copied().unwrap_or(200);
+            // (Not into its own side's harmful auras, nor a foe's, when another way serves as well.)
+            let harm = self.aura_costs(me.who, me.side);
             for (t, (cost, _)) in reach.iter() {
                 if mine.is_some() {
                     break;
@@ -362,10 +364,12 @@ impl Game {
                         1000 + way(t) * 10 + *cost as i32 / 5
                     }
                 };
+                let score = score + harm(*t);
                 if best.is_none_or(|b| score < b.0) {
                     best = Some((score, *t));
                 }
             }
+            drop(harm);
             if let Some(t) = mine {
                 best = Some((0, t));
             }

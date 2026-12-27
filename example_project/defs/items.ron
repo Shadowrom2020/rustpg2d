@@ -5202,7 +5202,7 @@
     (
         id: "alchemists-fire-flask",
         name: "Alchemist\'s fire (flask)",
-        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, the target takes 1d4 Fire damage and starts burning: 1d4 Fire damage at the start of each of its turns, until it takes an action to roll on the ground, which leaves it Prone, or the fire is doused or submerged.",
+        description: "This sticky, adhesive fluid ignites when exposed to air. As an action, you can throw this flask up to 20 feet, shattering it on impact. Make a ranged attack against a creature or object, treating the alchemist\'s fire as an improvised weapon. On a hit, a creature makes a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus). On a failed save, it takes 1d4 Fire damage and starts burning: 1d4 Fire damage at the start of each of its turns, until it takes an action to roll on the ground, which leaves it Prone, or the fire is doused or submerged. On a successful save, it takes half as much damage and doesn\'t start burning. An object takes the full damage without a save, and starts burning if it is made of cloth or wood.",
         icon: "icons/items/alchemists-fire-flask.png",
         consumable: true,
         on_use: [],
@@ -5220,6 +5220,7 @@
                 Thrown,
             ],
             thrown_ft: Some((20, 20)),
+            burst_save: Some(Dex),
         )),
         armor: None,
         max_stack: 10,

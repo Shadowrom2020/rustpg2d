@@ -57,7 +57,7 @@ impl Game {
     /// lands by the target. True when it holds.
     pub(super) fn throw_net(&mut self, who: Who, target: Who, spec: &AttackSpec) -> bool {
         use crate::srd::conditions::{self, Condition, ConditionSpec};
-        let dc = 8 + self.who_mod(who, crate::srd::Ability::Dex) + self.who_prof(who);
+        let dc = self.thrown_dc(who);
         self.forces_save(who, target);
         let caught = self.who_size(target) < crate::srd::Size::Huge && !self.who_check(target, "dex", dc, true).is_some_and(|r| r.success == Some(true));
         if let Some(c) = &mut self.fight {
@@ -105,14 +105,15 @@ impl Game {
     }
 
     /// What a throw throws, as the player reads it ("Spear").
-    pub(super) fn thrown_item_name(&self, who: Who, spec: &AttackSpec) -> String {
+    pub(in crate::runtime) fn thrown_item_name(&self, who: Who, spec: &AttackSpec) -> String {
         self.thrown_item(who, spec).and_then(|id| self.project.db.item(&id).map(|d| crate::lang::tr(&d.name))).unwrap_or_else(|| spec.name.clone())
     }
 
     /// After a throw: the weapon leaves the hand and lands next to the target; the attack is gone
     /// until it is picked up again. A consumable one (a flask, a vial) shatters instead.
     pub(super) fn after_throw(&mut self, who: Who, target: Who, spec: &AttackSpec) {
-        self.leaves_hand(who, target, spec, "");
+        let at = (self.space_anchor(target), self.space_n(target));
+        self.leaves_hand(who, at, spec, "");
     }
 
     /// `who` burns itself on the metal of spell `source` (Heat Metal): it lets go of the metal weapon in its hand, which lands
@@ -130,7 +131,8 @@ impl Game {
         }
         let held = self.attack_specs(who).into_iter().find(|s| !s.spell && self.thrown_item(who, s).and_then(|id| self.project.db.item(&id)).is_some_and(is_metal));
         let Some(spec) = held else { return false };
-        self.leaves_hand(who, who, &spec, source);
+        let at = (self.space_anchor(who), self.space_n(who));
+        self.leaves_hand(who, at, &spec, source);
         true
     }
 
@@ -139,8 +141,9 @@ impl Game {
         self.fight.as_ref().and_then(|c| c.fighter(who)).is_some_and(|f| f.thrown.iter().any(|t| t.hot == source))
     }
 
-    /// The weapon of `spec` leaves `who`'s hand: thrown at `target`, or (`hot`: the spell that heats it, or `drop`) dropped.
-    pub(super) fn leaves_hand(&mut self, who: Who, target: Who, spec: &AttackSpec, hot: &str) {
+    /// The weapon of `spec` leaves `who`'s hand: thrown at what stands at `at` (the first tile of its space and how many it is wide), or
+    /// (`hot`: the spell that heats it, or `drop`) dropped.
+    pub(in crate::runtime) fn leaves_hand(&mut self, who: Who, at: (TilePos, i32), spec: &AttackSpec, hot: &str) {
         let item = self.thrown_item(who, spec);
         let hand = if spec.offhand { EquipSlot::Offhand } else { EquipSlot::Weapon };
         // Out of the hand (seen there until the release, `shown.rs`: the rules have it gone now).
@@ -160,7 +163,7 @@ impl Game {
         let shatters = item.as_ref().and_then(|id| self.project.db.item(id)).is_some_and(|d| d.consumable);
         // On the ground next to the target.
         let drop = item.as_ref().filter(|_| !shatters).map(|id| {
-            let at = self.landing_spot(who, target);
+            let at = self.landing_spot(who, at);
             self.place_drop(id, 1, at)
         });
         // (Its pile seen when the flight gets there.)
@@ -181,15 +184,14 @@ impl Game {
 
     /// Where a thrown weapon lands: a free tile next to the target on the thrower's side, else
     /// the target's own tile.
-    fn landing_spot(&self, who: Who, target: Who) -> Vec2 {
-        let (from, at) = (self.who_tile(who), self.who_tile(target));
+    fn landing_spot(&self, who: Who, (a, n): (TilePos, i32)) -> Vec2 {
+        let from = self.who_tile(who);
         // (Round the target's whole space.)
-        let space = self.who_space(target);
-        let (a, n) = (self.space_anchor(target), self.space_n(target));
+        let space = super::rules::footprint(a, n);
         let mut near: Vec<TilePos> = (-1..=n).flat_map(|dx| (-1..=n).map(move |dy| (a.0 + dx, a.1 + dy))).filter(|t| !space.contains(t)).collect();
         near.sort_by_key(|t| (t.0 - from.0).abs().max((t.1 - from.1).abs()));
         let free = near.into_iter().find(|t| self.loaded.map.in_bounds(t.0, t.1) && !self.tile_solid(t.0, t.1) && self.who_at(*t).is_none());
-        self.tile_spot(free.unwrap_or(at))
+        self.tile_spot(free.unwrap_or(a))
     }
 
     /// The tiles where weapons `who` threw lie (its AI walks there to take them back).

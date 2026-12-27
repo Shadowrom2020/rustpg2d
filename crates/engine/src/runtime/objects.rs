@@ -25,6 +25,8 @@ pub(super) struct PropPart {
     pub(super) unlocked: bool,
     /// A prop with object statistics: its hit points when damaged (None = whole; `objects.rs`).
     pub(super) obj_hp: Option<i32>,
+    /// On fire: when it takes the next 1d4 (`WorldState.clock.play_clock`; `burning.rs`).
+    pub(super) burning: Option<f64>,
 }
 
 super::entity::rare!(PropPart);
@@ -103,6 +105,7 @@ impl Game {
         let e = &mut self.loaded.entities[i];
         e.prop.unlocked = true;
         e.prop.obj_hp = Some(0);
+        e.prop.burning = None;
         match &o.broken {
             Broken::Disappear => e.active = false,
             Broken::ToState { state } => {

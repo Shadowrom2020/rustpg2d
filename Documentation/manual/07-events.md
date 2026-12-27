@@ -331,7 +331,7 @@ across map changes and in save games.
   and the HUD stay over it). The tint goes over the world and the pictures, under the HUD.
 - **Play effect** (a sprite sheet's frames once, or an [animation](05-database.md#animations) by its id), **Fly effect to point** (a sprite sheet's frames, animated, as a projectile that calls a script on
   arrival), **Light at point**, **Light around player**, **Damage area**, **Damage around player**
-  (both with a damage type: fire, cold…), **Heal area**, **Aim (then run script)**.
+  (both with a damage type: fire, cold…), **Heal area**, **Put out fires** (*since 0.46*: the fires on creatures and things within a radius go out), **Aim (then run script)**.
 
 **Rules (SRD 5.2.1)**
 - **Ability check**: rolls a check of the speaker (*since 0.44*: a member who talks rolls its own; nobody in particular:

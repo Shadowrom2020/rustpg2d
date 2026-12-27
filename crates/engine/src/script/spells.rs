@@ -89,4 +89,5 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
         damage: num(&d).round() as i32,
         damage_type: damage_type(t)
     })));
+    engine.register_fn("douse", with!(ctx, |c, x: Dynamic, y: Dynamic, r: Dynamic| c.actions.push(Action::Douse { x: num(&x), y: num(&y), radius: num(&r) })));
 }

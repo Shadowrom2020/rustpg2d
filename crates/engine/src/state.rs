@@ -167,12 +167,15 @@ pub struct EntityState {
     /// from, where it climbs out to. None = on its feet as anyone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_chasm: Option<(i32, i32)>,
+    /// A prop with object statistics that is on fire: when it takes the next 1d4 (`WorldState.clock.play_clock`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub burning: Option<f64>,
 }
 
 impl EntityState {
     /// Something standing at (`x`, `y`), nothing else changed about it.
     pub fn at(x: f32, y: f32) -> Self {
-        EntityState { active: true, x, y, facing: Facing::Down, count: None, unlocked: false, state: None, patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None }
+        EntityState { active: true, x, y, facing: Facing::Down, count: None, unlocked: false, state: None, patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None, burning: None }
     }
 }
 
@@ -1810,7 +1813,7 @@ mod tests {
         let b = w.add_furniture("home", "chair", "chair_item", 80.0, 80.0);
         assert!(a >= FURNITURE_UID_BASE && b == a + 1 && b < DROPPED_UID_BASE);
         // Its saved state and contents go with it when it is picked up.
-        w.maps.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None });
+        w.maps.entities.entry("home".into()).or_default().insert(a, EntityState { active: true, x: 48.0, y: 80.0, facing: Facing::Down, count: None, unlocked: false, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: None, planted: None, faction: None, hp: None, carrying: None, in_chasm: None, burning: None });
         w.maps.containers.entry("home".into()).or_default().insert(a, Inventory::new(4));
         assert_eq!(w.remove_furniture("home", a).map(|f| f.prop), Some("chest".to_string()));
         assert!(!w.maps.entities["home"].contains_key(&a) && !w.maps.containers["home"].contains_key(&a));
@@ -1930,7 +1933,7 @@ mod tests {
         w.set_entity_state(
             "village",
             7,
-            EntityState { active: false, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()), in_chasm: Some((4, 5)) },
+            EntityState { active: false, x: 1.0, y: 2.0, facing: Facing::Up, count: None, unlocked: true, burning: Some(12.0), state: Some("open".into()), patrol: None, schedule_off: false, changed_at: Some(30.0), planted: None, faction: None, hp: Some(7), carrying: Some("crate".into()), in_chasm: Some((4, 5)) },
         );
         let back = WorldState::from_ron(&w.to_ron().unwrap()).unwrap();
         assert!(back.flag("a"));

@@ -207,7 +207,8 @@ spells' icons and effects and for most props (the 3D ones and the small painted 
   quarterstaff and the polearms); in fights a weapon reaches 5 ft, 10 ft with the *Reach* property.
   Weapons with the **Two-handed** property (bow, crossbow, greataxe) can't be used with a shield or
   a light. A weapon can apply a **condition on hit** (poisoned, prone…, with a saving throw and
-  damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). A hit is
+  damage every round: [Gameplay › Conditions](09-gameplay.md#conditions-and-damage)). **Bursts, saving throw** (since 0.46) makes it a flask that bursts: only thrown, its dice alone, and a creature
+  that is hit makes that save (DC 8 + Dexterity modifier + proficiency bonus) for half the damage and no condition ([alchemist's fire](09-gameplay.md#burning)). A hit is
   critical on a natural 20 (the SRD's: the dice twice and a big yellow number). Since 0.42 a weapon
   has no damage number, cooldown, swing reach and arc, knockback or critical chance of the
   real-time fights any more: how long a swing at a tree takes follows its properties.
@@ -670,7 +671,7 @@ running in the Play tab too: each has its own look, fonts and language.
   *Wait*, the function's next action follows. Some actions need a game that runs and are **skipped** on the title screen: the
   log (and the Play tab) says which, and the function goes on with its next action. They are what walks somebody (*Move*, *Move
   route*, *Patrol*, *Walk to tile*, *Walk up to character*, *Rush to*, *Fall*, *Climb out*), *Teleport*, *Sleep*, *Let time pass*, *Pick a pocket*, *Use a thing from afar*, *Short rest* and
-  *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Expose to
+  *Long rest*, *Start fight*, *Cast spell*, *Aim*, *Fly effect to point*, *Damage around player*, *Damage area*, *Put out fires*, *Expose to
   poison*, *Start timer*, *Autosave*, *Turn hostile*, *Send home*, and the windows of play (*Open shop*, *Open crafting*, *Open companion window*, *Open world
   map*). A cut-scene plays without its skipped actions. The example's title screen has a custom *Credits* entry that runs
   `roll_credits()`, which rolls its credits up the screen with `scroll_text`.
@@ -829,6 +830,7 @@ More parts, each for one sentence of a spell's text (since 0.45):
 | **Leaps** | On two equal damage dice it leaps to another foe within so many feet (*Chromatic Orb*). |
 | **Breached** | The parts after it act where a broken section of the spell's wall stood (*Wall of Ice*); a **Lasting** wall has *Hit points a ten-foot section*, their armor class, and what they are immune and vulnerable to. |
 | **No return** | Whom the spell holds *Apart*, out of the world, stays away for good when it is of these creature types and the caster concentrated for the whole duration (*Banishment*). |
+| **Ignites** | Objects of cloth or wood start burning: those in its area, the one its bolt is aimed at, the one its ball of fire is rolled against (*Fireball*, *Fire Bolt*, *Flaming Sphere*; since 0.46). *Hurts every object in its area*: they take the spell's damage too (*Meteor Swarm*). |
 
 More fields: an **Attack**'s *Half damage on a miss*; **Again**'s *One thing at a time* (*Arcane Hand*) and *Once its target is down* (*Hex*: only then, on a later turn, on a new creature; *In the turn it fell already*: *Hunter's Mark*); a **Push**'s *Feet more per point of the modifier*; a
 **Mode**'s *From slot level*; **Only**'s *Up to size* and *Only one it holds*; **Ends**' *Its own side is hurt*. More buffs: *Commanded* (a word of *Command*),

@@ -546,7 +546,7 @@ impl Game {
         if self.act_ready(TurnAct::Attack).is_err() || c.fighter(target).is_none_or(|f| f.side == c.current().side) {
             return None;
         }
-        if self.attack_specs(me).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me, target, s).is_ok()) || self.attack_spot(me, target, &c.reach).is_some() {
+        if self.plain_specs(me).iter().any(|s| self.can_attack(me, target, s).is_ok()) || self.attack_spot(me, target, &c.reach).is_some() {
             return None;
         }
         // (One at the bottom of a chasm and one above: no walk brings a strike.)

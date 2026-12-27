@@ -530,7 +530,8 @@ crates/engine/src/      library: everything shared by game and editor
                         indifference, what rust ate, the antennae's reaction); area_ways.rs beside areas.rs = a wall that
                         breaks and leaves something (Wall of Ice), a creature's own area that moves and carries (a djinni's whirlwind); turns/auras.rs = what happens around a
                         creature by itself (StatBlock.auras: death bursts, auras, stenches: when, on whom, once a turn, what the AI keeps
-                        off, drawn; status auras=); turns/asked.rs = the who_* functions
+                        off, drawn; status auras=); burning.rs beside objects.rs = props with object statistics in fights and on fire: attacks and spells at them, ignite_object, burn_objects
+                        (once a round, a rest's hours too), douse_at, put_out_object; status burning=; turns/asked.rs = the who_* functions
                         a fight asks of a Who (0.45, A16: until then in mod.rs; who is who is runtime/who.rs); actions.rs = TurnAct + the SRD's actions;
                         ai.rs; ui.rs = order / action bars, overlays, cursor, log, input; features.rs = class actions
                         (the bar's Class entry, uses in WorldState.spent / Companion.spent, rests), riders, reactions,

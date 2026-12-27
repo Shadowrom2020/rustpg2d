@@ -86,7 +86,7 @@ impl Game {
             let held = |g: &Game, s: &super::AttackSpec| s.offhand == left && !s.spell && g.thrown_item(who, s).is_some_and(|id| g.project.db.item(&id).is_some_and(|d| d.weapon.is_some()));
             let spec = self.attack_specs(who).into_iter().find(|s| held(self, s)).or_else(|| left.then(|| super::AttackSpec { offhand: true, ..Default::default() }).filter(|s| held(self, s)));
             if let Some(spec) = spec {
-                self.leaves_hand(who, who, &spec, "drop");
+                self.leaves_hand(who, (self.space_anchor(who), self.space_n(who)), &spec, "drop");
                 dropped = true;
             }
         }
@@ -333,9 +333,13 @@ impl Game {
 
     /// Whether `who` is in water: the ground under it is a lake's, a river's, the sea's.
     pub(in crate::runtime) fn in_water(&self, who: Who) -> bool {
+        self.water_at(self.who_tile(who))
+    }
+
+    /// Whether the ground of tile (`x`, `y`) is a lake's, a river's, the sea's.
+    pub(in crate::runtime) fn water_at(&self, (x, y): TilePos) -> bool {
         let per = (crate::project::TILE_SIZE / crate::ground::CELL) as i32;
         let m = &self.loaded.map;
-        let (x, y) = self.who_tile(who);
         m.material_of(m.ground.get(x * per + per / 2, y * per + per / 2)).and_then(|id| self.project.db.material(id)).is_some_and(|d| d.map_kind() == crate::ground::MapKind::Water)
     }
 }

@@ -175,6 +175,7 @@ impl Game {
         let secs = hours * 3600.0;
         self.world.advance_hours(hours);
         self.water_crops(hours);
+        self.fires_burn_on(secs as f64);
         let mut all = vec![Who::HERO];
         // (Party members on another map too.)
         all.extend(self.world.party.members.iter().map(|c| Who::of(super::companions::member_uid(c))));

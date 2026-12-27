@@ -147,6 +147,11 @@ fn magic_fire_play(x, y) {
     if !magic_fire_at(x, y, false) { say("", "There is no candle, torch or fire there."); }
 }
 
+// Sleet Storm: exposed flames in its 20 feet go out.
+fn cast_sleet_douses(caster, x, y, slot) {
+    douse(x, y, 4);
+}
+
 fn cast_small_fire_play(caster, x, y, slot) {
     if in_combat() { magic_small_fire_play(x, y); } else { aim("magic_small_fire_play"); }
 }
@@ -266,6 +271,7 @@ fn cast_rain(caster, x, y, slot) {
 fn magic_rain(x, y) {
     if !magic_reaches(x, y, 6) { return; }
     let quenched = 0;
+    douse(x, y, get_var("magic_rain") / 10.0);
     for t in near(x, y, get_var("magic_rain") / 10.0) {
         let f = magic_flame(t);
         if f != () && t.state != f.dark {
@@ -273,7 +279,7 @@ fn magic_rain(x, y) {
             quenched += 1;
         }
     }
-    if quenched == 0 { say("", "The rain falls on the ground; no fire burns there."); }
+    if quenched == 0 && !in_combat() { say("", "The rain falls on the ground."); }
 }
 
 // Speak with Animals: the beasts near say what they have seen, a hostile one can be talked round.

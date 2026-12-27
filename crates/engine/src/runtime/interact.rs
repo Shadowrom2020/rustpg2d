@@ -344,7 +344,7 @@ impl Game {
     /// seat or a bed, something to gather, a farm plot: everything [`Self::inert_prop`] looks
     /// at), was made a thing to use by hand (its definition's *Interactive*, or a name given to
     /// it where it is placed: events, scripts and quest steps reach it by that), holds a trap the
-    /// hero noticed (E disarms it), is something to climb, or is a counter someone keeps (they are
+    /// hero noticed (E disarms it), is on fire (E puts it out), is something to climb, or is a counter someone keeps (they are
     /// talked to across it). Scenery and furniture without a use do nothing.
     pub(super) fn reacts(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
@@ -352,7 +352,7 @@ impl Game {
             return true;
         }
         let def = self.project.db.prop(&e.def);
-        if !self.inert_prop(i) || mouse::prop_made_usable(def, &e.name) {
+        if e.prop.burning.is_some() || !self.inert_prop(i) || mouse::prop_made_usable(def, &e.name) {
             return true;
         }
         let trap = def.and_then(|d| d.trap.as_ref()).is_some_and(|spec| {
@@ -640,6 +640,11 @@ impl Game {
                     }
                 }
                 EntityKind::Prop => {
+                    // On fire: put out first.
+                    let who = self.walked().map_or(Who::HERO, |m| self.loaded.entities[m].who());
+                    if self.put_out_object(who, i).is_ok() {
+                        return;
+                    }
                     // A trap on it: a found one is disarmed first, a hidden one springs.
                     if self.prop_trap_on_use(i) {
                         return;

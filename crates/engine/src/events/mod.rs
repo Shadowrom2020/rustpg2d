@@ -1316,6 +1316,8 @@ pub enum Action {
     /// Uses the thing or character `target` from wherever the party is, as E beside it does (0.46): a door opens or closes, a
     /// lever is pulled, a chest's window opens, a lock asks for its key (Mage Hand).
     UseThing { target: TargetName },
+    /// Water falls within `radius` tiles of tile point (`x`, `y`): the fires on creatures and things there go out (rain, a bucket).
+    Douse { x: f32, y: f32, radius: f32 },
 }
 
 fn player_target() -> TargetName {
@@ -1593,6 +1595,7 @@ impl Action {
             Action::TurnHostile { .. } => "Turn hostile / calm down",
             Action::SendHome { .. } => "Send home",
             Action::UseThing { .. } => "Use a thing from afar",
+            Action::Douse { .. } => "Put out fires",
         }
     }
 
@@ -1605,7 +1608,7 @@ impl Action {
             Action::Teleport { .. } | Action::Move { .. } | Action::MoveRoute { .. } | Action::WalkTo { .. } | Action::Approach { .. }
             | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::ShortRest
             | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
-            | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
+            | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Douse { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
             | Action::TurnHostile { .. } | Action::SendHome { .. } | Action::UseThing { .. } | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
             Action::Dialog { .. } | Action::Choice { .. } | Action::GiveItem { .. } | Action::TakeItem { .. } | Action::SetFlag { .. }
             | Action::SetVar { .. } | Action::SetActive { .. } | Action::Face { .. } | Action::Wait { .. } | Action::Emit { .. }
@@ -1770,6 +1773,7 @@ impl Action {
             Action::TurnHostile { target: String::new(), hostile: true },
             Action::SendHome { target: "self".into(), map: s(), spot: s(), until: Some(7.0), heal: true, calm: true },
             Action::UseThing { target: String::new() },
+            Action::Douse { x: 0.0, y: 0.0, radius: 2.0 },
         ]
     }
 }

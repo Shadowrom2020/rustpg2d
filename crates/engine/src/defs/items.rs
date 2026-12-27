@@ -74,6 +74,12 @@ pub struct Weapon {
     /// wielder whose Weapon Mastery covers this kind of weapon (`None` = none).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mastery: Option<Mastery>,
+    /// A flask that bursts on what it hits (alchemist's fire): only thrown, never struck with, and its damage is its dice alone.
+    /// The attack roll hits as any other; a creature hit then makes this saving throw (DC 8 + the thrower's Dexterity modifier +
+    /// proficiency bonus): failed, all the damage and the weapon's condition; passed, half the damage and no condition. An object
+    /// makes none and takes all of it. `None` = an ordinary weapon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub burst_save: Option<crate::srd::Ability>,
 }
 
 /// A weapon's mastery property (SRD 5.2.1, *Mastery Properties*): usable only by a character

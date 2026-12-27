@@ -1498,6 +1498,7 @@ impl Game {
                 P::Shape { types, .. } => out.push(crate::lang::tr_ui(if types.is_empty() { "A beast's shape" } else { "Another creature's shape" }).into_owned()),
                 P::Mend => out.push(crate::lang::tr_ui("Mends one thing").into_owned()),
                 P::NoReturn { .. } => out.push(crate::lang::tr_ui("Creatures of other planes don't come back after the whole duration").into_owned()),
+                P::Ignites { .. } => out.push(crate::lang::tr_ui("Sets what can burn alight").into_owned()),
                 P::Reassert { count, per_slot } => out.push(crate::lang::tr_ui("Keeps hold of up to {} it made before").replacen("{}", &(count + per_slot * slot.saturating_sub(d.level)).to_string(), 1)),
                 P::Summon { creature, count, scale, hours } => {
                     let name = self.project.db.character(creature).map_or(creature.clone(), |c| crate::lang::tr(&c.name));

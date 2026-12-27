@@ -75,6 +75,7 @@ mod orders;
 mod captions;
 mod battle;
 mod bodies;
+mod burning;
 mod corpses;
 mod dead_members;
 mod parchment;
@@ -853,6 +854,10 @@ impl Game {
         // Chasms: a leap under way, a climb out, the rounds at the bottom, falls (`chasms.rs`).
         let world_dt = if stands { 0.0 } else { dt };
         self.update_chasms(world_dt);
+        // Burning objects, every six seconds of play (in a fight at each round's end: `round_passed`).
+        if self.fight.is_none() && !stands {
+            self.burn_objects();
+        }
         drop(t);
         self.update_survival();
         self.update_upkeep();

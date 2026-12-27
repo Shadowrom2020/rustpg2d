@@ -131,6 +131,7 @@ impl Game {
             let tiles = self.aura_tiles(who, &a.does);
             let inside = self.fighters_on(&tiles);
             self.aura_acts(who, &a, &inside);
+            self.aura_ignites(&a, &tiles);
         }
     }
 
@@ -178,7 +179,7 @@ impl Game {
                 let others = self.loaded.entities.iter().filter(|e| there(e)).map(|e| e.who());
                 std::iter::once(Who::HERO).filter(|_| self.hp() > 0).chain(others).filter(|w| self.stands_on(*w, &tiles)).collect()
             };
-            self.show(Show::Covered(tiles));
+            self.show(Show::Covered(tiles.clone()));
             if self.fight.is_none() {
                 self.ui.toast(format!("{}: {}", self.who_name(who), crate::lang::tr(&a.does.name)));
             } else if near.iter().all(|w| !self.aura_takes(who, &a, *w)) {
@@ -186,6 +187,15 @@ impl Game {
                 self.fight_log(format!("{}: {}", self.who_name(who), crate::lang::tr(&a.does.name)));
             }
             self.aura_acts(who, &a, &near);
+            self.aura_ignites(&a, &tiles);
+        }
+    }
+
+    /// An aura that sets creatures alight does it to what can burn there too (a fire elemental's Fire Aura: "Creatures and flammable
+    /// objects in the Emanation start burning").
+    fn aura_ignites(&mut self, a: &StatAura, tiles: &[TilePos]) {
+        if a.does.after.buff == Some(conditions::Buff::Burning) || a.does.after.buffs.contains(&conditions::Buff::Burning) {
+            self.ignite_on(tiles);
         }
     }
 

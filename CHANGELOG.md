@@ -144,6 +144,17 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **The computer's casters help their side:** *Bless* as a fight begins, *Sanctuary* on an ally who is going down, *Invisibility* on one nearly beaten,
   *Hex* on the nearest foe. They break through a *Wall of Ice* that shuts them off.
 
+- **Things burn:** a prop with object statistics made of cloth or wood (a crate, a chest) can be set on fire. It takes 1d4 fire damage a round, in a
+  fight and outside one (every six seconds), until it breaks or somebody puts it out; flames stand on it and a save keeps it burning. A chest that burns down
+  stands open like one that was smashed, with its things in it. A fire doesn't spread to other things or creatures by itself.
+  - **What sets things alight:** a flask of alchemist's fire, a fire elemental's *Fire Aura*, and the spells whose SRD text says so: *Burning Hands*,
+    *Delayed Blast Fireball*, *Fire Bolt*, *Fireball*, *Fire Storm*, *Flaming Sphere* and *Meteor Swarm* (which also damages every object in its area).
+  - **What puts them out:** standing in water, the rain of *Create or Destroy Water*, *Sleet Storm* (both put out burning creatures too), *Help* aimed at the thing by who
+    stands beside it (an action), and E outside a fight.
+  - **Things can be attacked in a fight:** choose *Attack*, then the crate or the chest. A plain click never does it.
+  - For creators: the weapon field **Bursts, saving throw**, the spell part **Ignites**, the action **Put out fires**, `douse(x, y, radius)`. `status` prints
+    `burning=`; autoplay's `turn attack X Y` and `turn help X Y` go at things too.
+
 ### Fixed
 - **A trap that fells someone starts no fight without enemies:** 0 hit points outside a fight (a trap, a fall, a poison, a burn) opened the
   party's turns, the whole fight's screen with nobody to fight. Whoever fell now rolls death saves where they lie, one a round, and the
@@ -667,6 +678,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **Alchemist's fire is thrown, and a Dexterity save halves it:** the thrower rolls to hit; a creature that is hit makes a Dexterity saving throw (DC 8 + the
+  thrower's Dexterity modifier + proficiency bonus). Failed: 1d4 fire damage and it burns. Passed: half the damage and no burning. An object that is hit makes no save.
+  A house rule: the SRD 5.2.1 has only the saving throw. The flask is never swung as a club any more, its damage has no Strength on it, and party members can throw it.
+- **A spell being readied can be countered:** it is cast as it is readied, so a foe with *Counterspell* that sees it may counter it then. Countered, nothing
+  is held: the action is gone, the slot isn't, as for any countered spell.
 - **An agent's play-test may run up to 15 minutes** (`timeout_secs` up to 900, before 300): on a software renderer a longer script didn't
   finish in five. The smoke run's played game takes that time on CI, where it had stopped short about every second run.
 - **The game starts faster:** the ground materials' pictures are read once and what the game needs of them is kept, not

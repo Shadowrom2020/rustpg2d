@@ -20,6 +20,10 @@ impl Game {
                 self.damage_at(vec2(*x, *y) * ts, *damage, *radius, false, *damage_type);
                 Step::Continue
             }
+            Action::Douse { x, y, radius } => {
+                self.douse_at(vec2(*x, *y), *radius);
+                Step::Continue
+            }
             Action::HealArea { x, y, radius, amount } => {
                 let ts = self.ts();
                 self.heal_area(vec2(*x, *y) * ts, *radius, *amount);

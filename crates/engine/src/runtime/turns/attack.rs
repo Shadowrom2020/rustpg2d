@@ -65,6 +65,8 @@ pub(in crate::runtime) struct AttackSpec {
     pub run_ft: u32,
     /// Its shot flies from this one instead of from the attacker (Chromatic Orb leaping on).
     pub from: Option<Who>,
+    /// A flask that bursts (`Weapon::burst_save`): the saving throw a creature it hits makes for half its damage and none of its effect.
+    pub burst_save: Option<Ability>,
 }
 
 impl AttackSpec {
@@ -96,6 +98,10 @@ impl Game {
             // (In a beast's shape: the beast's attacks.)
             Who::HERO if self.world.hero.shape.is_none() => {
                 let w = self.attack_weapon();
+                // (A flask that bursts is thrown, never struck with.)
+                if w.burst_save.is_some() {
+                    return vec![self.weapon_spec(&w, false, true)];
+                }
                 let mut v = vec![self.hero_spec(&w, false)];
                 // A thrown weapon: a ranged attack too (it stays in hand: a simplification).
                 if w.has(crate::defs::WeaponProperty::Thrown) && w.thrown_ft.is_some() && w.ranged.is_none() {
@@ -129,6 +135,7 @@ impl Game {
                 } else {
                     crate::srd::HitKind::Plain
                 };
+                let flask = hand.and_then(|i| self.loaded.entities[i].fighter.weapon.as_ref()).filter(|w| w.burst_save.is_some());
                 // (Both hands free: a versatile weapon's two-handed damage, for a character whose
                 // equipment shows it: a weapon in hand, nothing in the left.)
                 let two_hands = gear.is_some_and(|eq| eq.item(crate::defs::EquipSlot::Weapon).is_some() && eq.item(crate::defs::EquipSlot::Offhand).is_none());
@@ -136,6 +143,11 @@ impl Game {
                     .iter()
                     .filter(|a| !gone.contains(&a.name))
                     .flat_map(|a| {
+                        // (A flask that bursts, in its hand: thrown, never struck with.)
+                        if let Some(w) = flask.filter(|_| classed || a.name.is_empty() || held.is_some_and(|d| throwing::item_for_attack(d, &a.name))) {
+                            let (n, l) = w.thrown_ft.unwrap_or((20, 20));
+                            return vec![AttackSpec { name: a.name.clone(), bonus: a.bonus, dice: w.damage_dice(), damage_type: w.damage_type, ranged: true, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, crit_on, effect: w.effect.clone(), projectile: weapon_icon.clone(), ability: Some(Ability::Str), thrown: true, hit, anim: w.hit_anim.clone(), burst_save: w.burst_save, ..Default::default() }];
+                        }
                         let mut v = Vec::new();
                         if a.reach_ft > 0 {
                             let dice = if two_hands && !a.versatile.is_empty() { a.versatile.clone() } else { a.dice.clone() };
@@ -192,6 +204,7 @@ impl Game {
             }
             _ => self.npc_offhand_specs(who, &w, thrown),
         };
+        v.retain(|s| s.burst_save.is_none() || s.thrown);
         let name = self.offhand_item(who).and_then(|id| self.project.db.item(&id).map(|d| crate::lang::tr(&d.name))).unwrap_or_default();
         for s in &mut v {
             s.offhand = true;
@@ -219,7 +232,7 @@ impl Game {
         let md = m(ability);
         let dmg = crate::hands::offhand_damage_mod(md, style) + magic +t.as_ref().map_or(0, |t| t.bonus(crate::classes::BonusTo::Damage));
         let bonus = md + prof + magic + t.as_ref().map_or(0, |t| t.bonus(crate::classes::BonusTo::Attack));
-        let dice = if dmg == 0 { w.damage_dice() } else { format!("{}{dmg:+}", w.damage_dice()) };
+        let dice = if dmg == 0 || w.burst_save.is_some() { w.damage_dice() } else { format!("{}{dmg:+}", w.damage_dice()) };
         let hit = if d.magic.is_some() || b.features.iter().any(|f| f.name.eq_ignore_ascii_case("Magic Weapons")) {
             crate::srd::HitKind::Magical
         } else if d.silvered {
@@ -229,11 +242,11 @@ impl Game {
         };
         let crit_on = t.as_ref().map_or(20, |t| t.crit_from).min(20);
         let mastery = if classed { self.mastery_for(who, &d.id) } else { None };
-        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, ..Default::default() };
+        let strike = AttackSpec { bonus, dice, damage_type: w.damage_type, reach: w.reach_tiles(), crit_on, effect: w.effect.clone(), ability: Some(ability), finesse: w.has(P::Finesse), hit, anim: w.hit_anim.clone(), mastery, ability_mod: md, burst_save: w.burst_save, ..Default::default() };
         let mut v = vec![strike.clone()];
         if thrown {
             let (n, l) = w.thrown_ft.unwrap_or((20, 60));
-            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(ShotLook::Picture(d.icon.clone())), thrown: true, effect: None, ..strike });
+            v.push(AttackSpec { ranged: true, reach: 0, range: (n / 5).max(1) as i32, long: (l / 5).max(1) as i32, projectile: Some(ShotLook::Picture(d.icon.clone())), thrown: true, effect: w.effect.clone().filter(|_| w.burst_save.is_some()), ..strike });
         }
         v
     }
@@ -306,8 +319,8 @@ impl Game {
             crate::srd::HitKind::Plain
         };
         let dmg_mod = dmg_mod + magic + t.bonus(crate::classes::BonusTo::Damage);
-        // (A net does no damage: no modifier on its 0.)
-        let dice = if dmg_mod == 0 || srd == "net" { base_dice } else { format!("{base_dice}{dmg_mod:+}") };
+        // (A net does no damage: no modifier on its 0. What bursts does its dice alone.)
+        let dice = if dmg_mod == 0 || srd == "net" || w.burst_save.is_some() { base_dice } else { format!("{base_dice}{dmg_mod:+}") };
         let (range, long) = match (&w.ranged, thrown) {
             (_, true) => w.thrown_ft.map_or((4, 12), |(n, l)| ((n / 5).max(1) as i32, (l / 5).max(1) as i32)),
             (Some(r), _) => (r.range.round() as i32, if r.long_range > 0.0 { r.long_range } else { r.range * 2.0 }.round() as i32),
@@ -348,6 +361,7 @@ impl Game {
             anim: w.hit_anim.clone(),
             mastery,
             ability_mod: m,
+            burst_save: w.burst_save,
             ..Default::default()
         }
     }
@@ -355,6 +369,15 @@ impl Game {
     /// A combatant's melee attack (opportunity attacks, readied ones).
     pub(in crate::runtime) fn melee_spec(&self, who: Who) -> Option<AttackSpec> {
         self.attack_specs(who).into_iter().find(|s| !s.ranged)
+    }
+
+    /// `who`'s attacks when no throw was chosen: those that aren't throws, or the throw when it has nothing else (a flask in its hand).
+    pub(in crate::runtime) fn plain_specs(&self, who: Who) -> Vec<AttackSpec> {
+        let mut specs = self.attack_specs(who);
+        if specs.iter().any(|s| !s.thrown) {
+            specs.retain(|s| !s.thrown);
+        }
+        specs
     }
 
     /// The attack `spec` can make on `target` from where `who` stands, or why not.
@@ -394,7 +417,7 @@ impl Game {
     /// tile in range that sees it for a bow (a foe behind a stall: around the stall, not up to
     /// the foe). On a tie the farther from the target.
     pub(in crate::runtime) fn attack_spot(&self, who: Who, target: Who, reach: &Reach) -> Option<TilePos> {
-        let specs: Vec<AttackSpec> = self.attack_specs(who).into_iter().filter(|s| !s.thrown).collect();
+        let specs = self.plain_specs(who);
         let (mn, ta, tn) = (self.space_n(who), self.space_anchor(target), self.space_n(target));
         let from = |p: TilePos| {
             let dist = rules::space_dist(rules::space_anchor(p, mn), mn, ta, tn);
@@ -842,6 +865,8 @@ impl Game {
         if react == reactions::ReactChoice::HuntersDefense {
             self.hunters_defense(target, &parts);
         }
+        // (A flask that bursts on it: a saving throw for half of it, and none of its effect.)
+        let burst_saved = spec.burst_save.is_some_and(|a| self.burst_save(who, target, a, &mut parts));
         let total: i32 = parts.iter().map(|p| p.0).sum();
         // The hit's animation on the target.
         if !spec.anim.is_empty() {
@@ -886,7 +911,7 @@ impl Game {
         if !spec.poison.is_empty() {
             self.deliver_coating(who, target, &spec.poison);
         }
-        if let Some(fx) = &spec.effect {
+        if let Some(fx) = spec.effect.as_ref().filter(|_| !burst_saved) {
             self.blamed(Some(who), |g| g.give_condition(target, fx));
         }
         // Hurt: the hero's Hellish Rebuke at the attacker.
@@ -897,6 +922,31 @@ impl Game {
         self.resolving.taken = taken;
         self.resolving.faces = faces;
         true
+    }
+
+    /// The DC of the saving throw against what `who` throws (a net, a flask): 8 + its Dexterity modifier + proficiency bonus.
+    pub(super) fn thrown_dc(&self, who: Who) -> i32 {
+        8 + self.who_mod(who, Ability::Dex) + self.who_prof(who)
+    }
+
+    /// `target`, hit by a flask that bursts (`Weapon::burst_save`), saves with `ability`: passed, `parts` are halved (Evasion: nothing is
+    /// left; a failed one halves them). True when it saved.
+    fn burst_save(&mut self, who: Who, target: Who, ability: Ability, parts: &mut [(i32, Option<DamageType>)]) -> bool {
+        let dc = self.thrown_dc(who);
+        self.forces_save(who, target);
+        // (Cover helps a Dexterity save as it helps the armor class.)
+        let cover = if ability == Ability::Dex { self.cover(who, target).ac_bonus() } else { 0 };
+        let rec = self.who_check(target, ability.id(), dc - cover, true);
+        let saved = rec.as_ref().is_some_and(|r| r.success == Some(true));
+        let evasion = ability == Ability::Dex && self.who_traits(target).is_some_and(|t| t.evasion);
+        match (saved, evasion) {
+            (true, true) => parts.iter_mut().for_each(|p| p.0 = 0),
+            (true, false) | (false, true) => features::halve_whole(parts),
+            (false, false) => {}
+        }
+        let line = format!("{}: {}", self.who_name(target), Self::save_said(ability, rec.as_ref(), dc - cover));
+        self.fight_log(line);
+        saved
     }
 
     // ----------------------------------------------------------------------- damage, 0 HP

@@ -55,9 +55,9 @@ impl Game {
         }
     }
 
-    /// A spell whose attack roll may go at the wall on tile `t` ("a creature or an object").
+    /// A spell whose attack roll may go at the wall on tile `t` ("a creature or an object"), or at a prop there (`burning.rs`).
     pub(super) fn may_strike_wall(&self, d: &SpellDef, t: TilePos) -> bool {
-        d.area.is_none() && d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. })) && self.breakable_at(t).is_some()
+        d.area.is_none() && d.parts.iter().any(|p| matches!(p, SpellPart::Attack { .. })) && self.breakable_at(t).is_some() || self.may_strike_object(d, t)
     }
 
     /// What spell `d`, cast by `who` at `lvl`, does to the walls that can be broken (SRD 5.2.1, Wall of Ice: "an object that can be

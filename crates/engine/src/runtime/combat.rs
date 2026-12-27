@@ -266,6 +266,11 @@ impl PlayerCombat {
 /// How long a thrown weapon is drawn in flight, world pixels (its icon's longer side).
 const THROWN_SIDE: f32 = 16.0;
 
+/// How far to the sides and up the flames on a figure stand (`draw_flames`): along the ground on one that lies.
+fn flames_on(lying: bool) -> (f32, f32) {
+    if lying { (11.0, 0.0) } else { (5.0, 4.7) }
+}
+
 impl Game {
     pub(super) fn hp(&self) -> i32 {
         self.world.hero.hp.unwrap_or(self.player_max_hp())
@@ -417,6 +422,12 @@ impl Game {
             self.player_mut().facing = f;
         }
         self.combat.cooldown = cooldown;
+        // (A flask of alchemist's fire isn't swung: thrown at a thing ahead.)
+        if weapon.burst_save.is_some() {
+            self.start_strike(cooldown);
+            self.throw_at_object(aim, dir);
+            return;
+        }
         self.start_strike(cooldown);
         self.audio.play(&self.project.config.sfx.attack);
         if weapon.ranged.is_some() {
@@ -1166,12 +1177,13 @@ impl Game {
         // Flames on whoever burns (`Buff::Burning`).
         for e in self.loaded.entities.iter().filter(|e| e.active && crate::srd::conditions::burning(self.effects_of(e))) {
             let lying = crate::srd::conditions::rules(self.effects_of(e)).lying;
-            self.upright(e.body.pos, || self.draw_flames(e.body.pos, self.who_look_scale(e.who()), lying, e.uid));
+            self.upright(e.body.pos, || self.draw_flames(e.body.pos, self.who_look_scale(e.who()), flames_on(lying), e.uid));
         }
         if crate::srd::conditions::burning(&self.world.hero.effects) {
             let lying = crate::srd::conditions::rules(&self.world.hero.effects).lying;
-            self.upright(self.player().pos, || self.draw_flames(self.player().pos, self.who_look_scale(Who::HERO), lying, 0));
+            self.upright(self.player().pos, || self.draw_flames(self.player().pos, self.who_look_scale(Who::HERO), flames_on(lying), 0));
         }
+        self.draw_object_fires();
         // Status effects: small colored squares over the head (lower for one lying down).
         for e in self.loaded.entities.iter().filter(|e| e.active) {
             let sick = e.companion.is_some() && !self.member_sick_with(e.uid).is_empty();
@@ -1196,16 +1208,16 @@ impl Game {
         }
     }
 
-    /// Tongues of fire on a figure with its feet at `at`, drawn `size` times a person's (`lying`: along the ground): each rises, thins
-    /// and goes out, and another follows.
-    fn draw_flames(&self, at: Vec2, size: f32, lying: bool, seed: u32) {
+    /// Tongues of fire on something with its feet at `at`, drawn `size` times a person's, as far to its sides and as high up as `(side,
+    /// up)` says ([`flames_on`]): each rises, thins and goes out, and another follows.
+    pub(super) fn draw_flames(&self, at: Vec2, size: f32, (wide, up): (f32, f32), seed: u32) {
         let u = self.u() * size;
         let t = get_time() as f32;
         for k in 0..11u32 {
             let phase = (seed.wrapping_mul(7).wrapping_add(k * 37) % 100) as f32 / 100.0;
             let life = (t * (0.9 + phase * 0.5) + phase).fract();
-            let side = ((k as f32 * 2.4 + phase * 6.0).sin() * if lying { 11.0 } else { 5.0 } + (t * 5.0 + k as f32).sin() * 0.8) * u;
-            let from = if lying { 1.0 } else { 2.0 + (k % 4) as f32 * 4.5 } * u;
+            let side = ((k as f32 * 2.4 + phase * 6.0).sin() * wide + (t * 5.0 + k as f32).sin() * 0.8) * u;
+            let from = (1.0 + (k % 4) as f32 * up) * u;
             let (x, y) = (at.x + side, at.y - from - life * 8.0 * u);
             let (w, h) = ((1.0 - life) * 2.6 * u + 0.4 * u, (1.0 - life * 0.6) * 6.5 * u);
             let alpha = (1.0 - life).min(life * 6.0).clamp(0.0, 1.0);

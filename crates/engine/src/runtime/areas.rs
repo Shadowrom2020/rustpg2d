@@ -129,7 +129,11 @@ impl Game {
         let dir = if dir == (0, 0) { (1, 0) } else { dir };
         let only = d.only_for().map(|(t, n)| (t.to_vec(), n));
         let sections = Self::wall_sections(&tiles, effect);
-        self.areas.push(LiveArea { spell: d.id.clone(), slot, source, caster, effect: effect.clone(), tiles, radius, left, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir, dealt: 0, sections, breached: false, action: None });
+        self.areas.push(LiveArea { spell: d.id.clone(), slot, source: source.clone(), caster, effect: effect.clone(), tiles, radius, left, map, hit: Vec::new(), walls, tick: crate::srd::conditions::ROUND, center: at, decor, only, dir, dealt: 0, sections, breached: false, action: None });
+        // (A ball of fire touches what it was sent at.)
+        if effect.rolls > 0 {
+            self.sphere_touches(&source, point.unwrap_or(at));
+        }
     }
 
     /// `who`'s turn in a fight is over: its areas that lasted through that turn (less than a round left) are gone.
@@ -175,7 +179,9 @@ impl Game {
             }
             at = t;
         }
-        if at == from { Err("Something is in its way") } else { Ok((at, None)) }
+        // (Against a thing beside it that can burn: it stays there, and touches it.)
+        let step = (from.0 + d.0.signum(), from.1 + d.1.signum());
+        if at == from && self.object_at(step).is_none() { Err("Something is in its way") } else { Ok((at, None)) }
     }
 
     /// Whether the area of `source` can be moved to `to` by its caster now (`Lasting::steered`: Moonbeam, 60 feet a turn; a line

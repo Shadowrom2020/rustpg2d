@@ -276,6 +276,10 @@ impl Game {
     pub(super) fn attack_rows(&self, who: Who) -> Vec<MenuRow> {
         let specs = self.attack_specs(who);
         let Some(throw) = specs.iter().find(|s| s.thrown) else { return Vec::new() };
+        // (Nothing to choose: a flask is only thrown.)
+        if specs.iter().all(|s| s.thrown) {
+            return Vec::new();
+        }
         let what = self.thrown_item_name(who, throw);
         let mut rows = Vec::new();
         if let Some(s) = specs.iter().find(|s| !s.ranged) {
@@ -367,16 +371,18 @@ impl Game {
         // (Cast as any other: over with its Invisibility and Sanctuary; Slow may spoil the gestures, and what it cost is spent.)
         self.acted_openly(who);
         let fails = d.somatic() && self.gestures_fail(who);
-        if !fails {
+        let name = self.who_name(who);
+        let spell = format!("{}{}", crate::lang::tr(&d.name), d.modes().get(mode).map_or(String::new(), |m| format!(" [{}]", crate::lang::tr(m))));
+        self.fight_log(format!("{name}: {} {spell}", crate::lang::tr_ui("readies")));
+        // (It is cast now, so a foe that sees it may counter it now: then nothing is held, the action is gone and its slot is back. Only
+        // the player's side readies spells, so nobody is ever asked here.)
+        if !fails && !self.counter_spell(who, &d, slot, &[], self.who_tile(who)) {
             // (Holding it takes concentration: one it had ends.)
             self.begin_concentration(who, &format!("ready:{id}"), 60.0);
             if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
                 f.readied_spell = Some((id.to_string(), slot, mode));
             }
         }
-        let name = self.who_name(who);
-        let spell = self.project.db.spell(id).map_or(id.to_string(), |d| format!("{}{}", crate::lang::tr(&d.name), d.modes().get(mode).map_or(String::new(), |m| format!(" [{}]", crate::lang::tr(m)))));
-        self.fight_log(format!("{name}: {} {spell}", crate::lang::tr_ui("readies")));
         Ok(())
     }
 

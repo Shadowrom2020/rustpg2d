@@ -202,6 +202,16 @@ impl Game {
             self.aim_move();
             return Ok(());
         }
+        // A thing (a crate, a barrel): attacked when Attack was chosen for it, never by a mere click; on fire, Help puts it out.
+        if let Some(i) = self.object_at(cursor).filter(|_| target.is_none() && matches!(aim, Aim::Attack | Aim::Help) && self.friend_at(cursor).is_none()) {
+            if aim == Aim::Attack {
+                self.strike_object_at(cursor)?;
+            } else {
+                self.put_out_object(me.who, i)?;
+            }
+            self.aim_move();
+            return Ok(());
+        }
         if aim != Aim::Move {
             // (Somebody friendly who isn't in the fight: only by the player's choice, `attackask.rs`.)
             let target = target.or_else(|| self.friend_at(cursor).filter(|_| aim != Aim::Help));
@@ -216,7 +226,7 @@ impl Game {
         if let Some(t) = foe {
             self.act_ready(TurnAct::Attack)?;
             // (A click strikes: walking up rather than throwing the weapon; Attack › Throw throws.)
-            let reaches = self.attack_specs(me.who).iter().filter(|s| !s.thrown).any(|s| self.can_attack(me.who, t, s).is_ok());
+            let reaches = self.plain_specs(me.who).iter().any(|s| self.can_attack(me.who, t, s).is_ok());
             if reaches {
                 return self.act_on(&Aim::Attack, t);
             }
@@ -607,7 +617,7 @@ impl Game {
             lines.push(format!("{} {hp}/{max}  {} {}", crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), self.who_ac(t)));
             if foe && matches!(c.aim, Aim::Move | Aim::Attack | Aim::OffHand) {
                 let throw = c.aim == Aim::Attack && c.attack_mode == Some(true);
-                let specs: Vec<_> = if c.aim == Aim::OffHand { self.offhand_specs(me.who) } else { self.attack_specs(me.who).into_iter().filter(|s| s.thrown == throw || (!throw && !s.thrown)).collect() };
+                let specs: Vec<_> = if c.aim == Aim::OffHand { self.offhand_specs(me.who) } else { if throw { self.attack_specs(me.who).into_iter().filter(|s| s.thrown).collect() } else { self.plain_specs(me.who) } };
                 let spec = specs.iter().find(|s| self.can_attack(me.who, t, s).is_ok()).or_else(|| specs.first()).cloned();
                 if let Some(s) = spec {
                     // (Without an aimed action a click on a foe out of melee reach walks there first.)
@@ -621,16 +631,36 @@ impl Game {
                     lines.push(format!("{} {}", crate::lang::tr_ui("Cover:"), crate::lang::tr_ui(cover.id())));
                 }
             }
-            let ts = self.ts();
             let _ = cam;
-            let p = self.seen_on_screen(vec2((c.cursor.0 as f32 + 1.0) * ts + 4.0, c.cursor.1 as f32 * ts));
-            let w = lines.iter().map(|l| measure_plain(l, 16.0).width).fold(0.0, f32::max) + 36.0;
-            let h = lines.len() as f32 * 18.0 + 12.0;
-            let x = p.x.min(screen_width() - w - 4.0);
-            skin::panel(x, p.y, w, h);
-            for (k, l) in lines.iter().enumerate() {
-                draw_plain(l, x + 10.0, p.y + 20.0 + k as f32 * 18.0, 16.0, if k == 0 { skin::highlight() } else { skin::normal() });
+            self.draw_cursor_panel(c.cursor, &lines);
+        } else if let Some(i) = self.object_at(c.cursor) {
+            // (A thing the aimed attack or bolt would go at, or whose fire Help puts out.)
+            let aimed = match &c.aim {
+                Aim::Attack => true,
+                Aim::Help => self.object_burns(i),
+                Aim::Cast(id, _) => self.project.db.spell(id).is_some_and(|d| self.may_strike_object(d, c.cursor)),
+                _ => false,
+            };
+            if let (true, Some((hp, max)), Some(o)) = (aimed, self.object_hp(i), self.object_of(i)) {
+                let mut lines = vec![self.object_name(i), format!("{} {hp}/{max}  {} {}", crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), o.armor_class())];
+                if self.object_burns(i) {
+                    lines.push(crate::lang::tr_ui("Burning").into_owned());
+                }
+                self.draw_cursor_panel(c.cursor, &lines);
             }
+        }
+    }
+
+    /// `lines` in a small panel beside the cursor's tile (the first is a name).
+    fn draw_cursor_panel(&self, cursor: TilePos, lines: &[String]) {
+        let ts = self.ts();
+        let p = self.seen_on_screen(vec2((cursor.0 as f32 + 1.0) * ts + 4.0, cursor.1 as f32 * ts));
+        let w = lines.iter().map(|l| measure_plain(l, 16.0).width).fold(0.0, f32::max) + 36.0;
+        let h = lines.len() as f32 * 18.0 + 12.0;
+        let x = p.x.min(screen_width() - w - 4.0);
+        skin::panel(x, p.y, w, h);
+        for (k, l) in lines.iter().enumerate() {
+            draw_plain(l, x + 10.0, p.y + 20.0 + k as f32 * 18.0, 16.0, if k == 0 { skin::highlight() } else { skin::normal() });
         }
     }
 }

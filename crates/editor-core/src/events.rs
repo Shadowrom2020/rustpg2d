@@ -27,7 +27,7 @@ pub const ACTION_GROUPS: &[(&str, &str)] = &[
     ),
     (
         "Rules (SRD 5.2.1)",
-        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ClimbOut ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea",
+        "Check GroupCheck Contest Roll SetSkill ApplyEffect CureEffect ExposeDisease CureDisease Poison LiftCurse ClimbOut ShortRest LongRest HeroicInspiration GiveFeat StartCombat SetClass DamageProp DisarmTrap DamageAround DamageArea HealArea Douse",
     ),
     ("Magic", "LearnSpell TeachSpell CastSpell"),
 ];

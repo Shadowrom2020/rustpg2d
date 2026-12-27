@@ -998,7 +998,7 @@ impl Game {
             ]
         };
         // What the hero carries (pounds / capacity), and today's food and water when they count.
-        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(crate::srd::survival::capacity(w.person.abilities.score(Ability::Str)) as i64 as f32))));
+        let load = member.is_none().then(|| ("Carried", format!("{} / {}", crate::lang::pounds_number(self.moves.carried.round()), crate::lang::pounds(self.hero_capacity() as i64 as f32))));
         // (A party member's own, 0.44.)
         let survival = member.and_then(|i| self.member_save_index(self.loaded.entities[i].uid)).map_or(&w.hero.survival, |k| &w.party.members[k].sheet.survival);
         let fed = self.project.config.rules.food_water.then(|| ("Food / water today", format!("{} / {}", crate::lang::number(survival.food, 1), crate::lang::number(survival.water, 1))));

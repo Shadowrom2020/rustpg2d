@@ -65,6 +65,11 @@ impl Game {
         }
     }
 
+    /// The hero's carrying capacity: its STR, and what a boon carries for it (a Floating Disk).
+    pub(super) fn hero_capacity(&self) -> f32 {
+        capacity(self.world.person.abilities.score(Ability::Str)) + crate::srd::conditions::carries_more(&self.world.hero.effects)
+    }
+
     /// Party member `i`'s carrying capacity: its own STR and size (its stat block, a member with a class as its levels
     /// raised it; without one the SRD's commoner).
     pub(super) fn member_capacity(&self, i: usize) -> f32 {
@@ -270,8 +275,7 @@ impl Game {
     /// `load=` for status: pounds carried / capacity and the load's word (`42/240`,
     /// `300/240:dragging`).
     pub(super) fn load_status(&self) -> String {
-        let cap = capacity(self.world.person.abilities.score(Ability::Str));
-        load_said(self.moves.carried, cap, self.moves.load)
+        load_said(self.moves.carried, self.hero_capacity(), self.moves.load)
     }
 
     /// `loads=` for status: each party member's own load as `load=` says the hero's, `kit:30/150,lin:301/150:dragging`

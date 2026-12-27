@@ -87,6 +87,7 @@ mod mastery;
 mod max_hp;
 mod minimap;
 mod mirrored_door;
+mod missing_spells;
 mod monster_spells;
 mod monster_tricks;
 mod multiattack;

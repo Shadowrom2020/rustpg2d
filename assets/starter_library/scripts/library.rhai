@@ -339,8 +339,8 @@ fn friend_name() {
 }
 
 fn cast_arcane_eye(caster, x, y, slot) {
-    set_var("magic_eye_x", player_x());
-    set_var("magic_eye_y", player_y());
+    set_var("magic_eye_x", player_x().floor().to_int());
+    set_var("magic_eye_y", player_y().floor().to_int());
     aim("magic_eye_to");
 }
 
@@ -354,7 +354,7 @@ fn cast_augury(caster, x, y, slot) {
     if magic_no_answer("magic_augury") { return; }
     let foes = magic_foes(30);
     let hurt = player_hp() * 2 < player_max_hp();
-    let woe = foes.len() > 0 && (hurt || foes.len() >= party_size());
+    let woe = foes.len() > 0 && (hurt || foes.len() > party_size());
     let weal = magic_treasure(30).len() > 0 || (foes.len() > 0 && !woe);
     if weal && woe {
         say("", "The omen: weal and woe. There is something to gain here, and more than enough to lose.");
@@ -555,12 +555,12 @@ fn cast_speak_with_dead(caster, x, y, slot) {
         say("", "This one has no life to speak of. The spell fails.");
         return;
     }
-    let asked = get_var("magic_dead_" + t.uid);
-    if asked > 0 && asked > day() - 10 {
+    // (Ten days until it can be asked again.)
+    if get_var("magic_dead_" + t.uid) > day() {
         say("", "It has said what it had to say.");
         return;
     }
-    set_var("magic_dead_" + t.uid, day());
+    set_var("magic_dead_" + t.uid, day() + 10);
     set_var("magic_corpse", t.uid);
     set_var("magic_left", 5);
     magic_dead_asks();
@@ -719,8 +719,9 @@ fn magic_eye_to(x, y) {
         dx = dx * 6.0 / far;
         dy = dy * 6.0 / far;
     }
-    set_var("magic_eye_x", ex + dx);
-    set_var("magic_eye_y", ey + dy);
+    // (A number is kept whole: the eye hangs over the middle of a tile.)
+    set_var("magic_eye_x", (0.5 + ex + dx).floor().to_int());
+    set_var("magic_eye_y", (0.5 + ey + dy).floor().to_int());
     reveal_map(ex + dx, ey + dy, 7);
     camera_to(ex + dx, ey + dy, #{ seconds: 0.6 });
     wait(1.5);
@@ -883,15 +884,15 @@ fn magic_scry() {
     let pick = get_var("magic_pick");
     if pick < 0 || pick >= found.len() { return; }
     let t = found[pick];
-    let kept_out = get_var("magic_scried_" + t.uid);
-    if kept_out > 0 && kept_out >= day() * 24 + hour() - 24 {
+    let now = day() * 24 + hour().floor().to_int();
+    if get_var("magic_scried_" + t.uid) > now {
         say("", "It keeps you out, today at least.");
         return;
     }
     let wis = npc_stat(t.target, "wis");
     let bonus = if wis > 0 { ((wis - 10.0) / 2.0).floor().to_int() } else { 0 };
     if roll("1d20") + bonus >= spell_dc() {
-        set_var("magic_scried_" + t.uid, day() * 24 + hour());
+        set_var("magic_scried_" + t.uid, now + 24);
         say("", "The picture trembles and goes out: it felt you, and kept you out.");
         return;
     }
@@ -1143,7 +1144,7 @@ fn magic_talk_down(b) {
     }
 }
 
-/// Contact Patron (warlock 9): the spell without its danger, once a long rest.
+// Contact Patron (warlock 9): the spell without its danger, once a long rest.
 fn contact_patron(caster, x, y) {
     set_var("magic_left", 5);
     magic_asks();

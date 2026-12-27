@@ -47,6 +47,16 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     // Corpses on the current map (`runtime/corpses.rs`): their uids, oldest first, and how many items one still holds.
     engine.register_fn("corpses", with!(ctx, |c| c.world.maps.corpses.get(&c.world.place.map).map_or(Array::new(), |v| v.iter().map(|k| Dynamic::from(k.uid as i64)).collect())));
     engine.register_fn("loot_left", with!(ctx, |c, uid: i64| u32::try_from(uid).ok().and_then(|u| c.world.corpse_items(&c.world.place.map, u)).map_or(-1, |n| n as i64)));
+    // What stands near a place, the nearest first (Locate Object, Speak with Animals, Mage Hand).
+    engine.register_fn("near", with!(ctx, |c, x: Dynamic, y: Dynamic, tiles: Dynamic| near(&c, num(&x), num(&y), num(&tiles))));
+    engine.register_fn("use_thing", with!(ctx, |c, target: &str| c.actions.push(Action::UseThing { target: target.into() })));
+    // (On a map with fog of war; the map window and the minimap know it from then on.)
+    engine.register_fn("reveal_map", with!(ctx, |c, x: Dynamic, y: Dynamic, tiles: Dynamic| {
+        let map = c.world.place.map.clone();
+        if let Some(e) = c.world.maps.explored.get_mut(&map) {
+            e.reveal(num(&x), num(&y), num(&tiles).clamp(0.0, 200.0));
+        }
+    }));
     engine.register_fn("patrol", with!(ctx, |c, t: &str| c.actions.push(Action::Patrol { target: t.into(), active: true, points: Vec::new() })));
     engine.register_fn("patrol", with!(ctx, |c, t: &str, pts: Array| {
         // [[x, y], [x, y], ...] in tile coordinates.
@@ -108,4 +118,44 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     engine.register_fn("disarm_trap", with!(ctx, |c, t: &str| c.actions.push(Action::DisarmTrap { target: t.into() })));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: None })));
     engine.register_fn("damage_prop", with!(ctx, |c, t: &str, amount: i64, kind: &str| c.actions.push(Action::DamageProp { target: t.into(), amount: amount as i32, damage_type: crate::srd::DamageType::parse(kind) })));
+}
+
+/// `near(x, y, tiles)`: what stands within `tiles` of (x, y) (0 = on the whole map), the nearest first, each as a map.
+fn near(c: &Ctx, x: f32, y: f32, tiles: f32) -> Array {
+    let mut found: Vec<(f32, &Thing)> = c.things.iter().map(|t| ((t.at[0] - x).hypot(t.at[1] - y), t)).filter(|f| tiles <= 0.0 || f.0 <= tiles).collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.uid.cmp(&b.1.uid)));
+    let one = |(far, t): (f32, &Thing)| {
+        let k = c.kinds.get(&(t.kind, t.def.clone())).cloned().unwrap_or_default();
+        let mut m = rhai::Map::new();
+        let mut put = |key: &str, v: Dynamic| m.insert(key.into(), v);
+        put("target", format!("#{}", t.uid).into());
+        put("uid", Dynamic::from(t.uid as i64));
+        put("kind", t.kind.to_string().into());
+        put("id", t.def.clone().into());
+        put("title", crate::lang::tr(&k.title).into());
+        put("x", Dynamic::from(t.at[0] as f64));
+        put("y", Dynamic::from(t.at[1] as f64));
+        put("distance", Dynamic::from(far as f64));
+        put("toward", toward(t.at[0] - x, t.at[1] - y).to_string().into());
+        put("state", k.states.get(t.state).cloned().unwrap_or_default().into());
+        put("states", k.states.iter().map(|s| Dynamic::from(s.clone())).collect::<Array>().into());
+        put("type", k.creature_type.clone().into());
+        put("mind", Dynamic::from(k.mind as i64));
+        put("hostile", t.hostile.into());
+        put("party", t.party.into());
+        put("alive", t.alive.into());
+        put("locked", c.locks.iter().any(|l| l.0 == t.uid && l.2).into());
+        put("magic", k.magic.into());
+        Dynamic::from(m)
+    };
+    found.into_iter().map(one).collect()
+}
+
+/// The compass word for the way (dx, dy) on the map: "north" is up the map; "here" for less than a tile.
+fn toward(dx: f32, dy: f32) -> &'static str {
+    if dx.hypot(dy) < 1.0 {
+        return "here";
+    }
+    let eighth = (dy.atan2(dx) / std::f32::consts::FRAC_PI_4).round() as i32;
+    ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"][eighth.rem_euclid(8) as usize]
 }

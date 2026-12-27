@@ -943,7 +943,7 @@ impl WorldState {
         // as a lower total; a die adds the other way.)
         let pen = -die + crate::srd::conditions::d20_penalty(&self.hero.effects);
         let roll = |w: &WorldState| {
-            let mut rec = spec.roll(&w.roller(), dc + pen, mode);
+            let mut rec = spec.roll_at_least(&w.roller(), dc + pen, mode, crate::srd::conditions::check_floor(&w.hero.effects, spec.ability));
             if pen != 0 {
                 (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
             }
@@ -1112,7 +1112,7 @@ impl WorldState {
         let (mode, fails, helper) = self.terms_of(spec, mode, &lead.effects, Some(&lead.name));
         let pen = crate::srd::conditions::d20_penalty(&lead.effects);
         let profs = Self::lead_profs(lead);
-        let mut rec = spec.roll(&Self::lead_roller(lead, &profs), dc + pen, mode);
+        let mut rec = spec.roll_at_least(&Self::lead_roller(lead, &profs), dc + pen, mode, crate::srd::conditions::check_floor(&lead.effects, spec.ability));
         if pen != 0 {
             (rec.modifier, rec.total, rec.dc) = (rec.modifier - pen as i64, rec.total - pen as i64, dc);
         }
@@ -1224,7 +1224,7 @@ impl WorldState {
         let spec = crate::srd::Spec::parse(what, false)?;
         let (mode, fails, helper) = self.check_terms(&spec, crate::srd::Mode::Normal);
         let (mode, die) = self.boons(&spec, mode);
-        let mut rec = spec.roll(&self.roller(), 0, mode);
+        let mut rec = spec.roll_at_least(&self.roller(), 0, mode, crate::srd::conditions::check_floor(&self.hero.effects, spec.ability));
         (rec.modifier, rec.total) = (rec.modifier + die as i64, rec.total + die as i64);
         if let Some(h) = helper {
             rec.label = format!("{} ({h} helps)", rec.label);

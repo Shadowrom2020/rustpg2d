@@ -464,7 +464,7 @@ impl Renamer<'_> {
 
     /// A boon or bane: the skill it helps.
     fn buff(&mut self, b: &mut crate::srd::conditions::Buff) {
-        if let crate::srd::conditions::Buff::SkillBonus { skill, .. } = b {
+        if let crate::srd::conditions::Buff::SkillBonus { skill, .. } | crate::srd::conditions::Buff::SkillAdvantage { skill } = b {
             self.follow(RefKind::Skill, skill);
         }
     }

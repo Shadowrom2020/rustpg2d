@@ -577,6 +577,8 @@ impl Game {
     pub(super) fn entity_index(&self, target: &str, owner: Option<u32>) -> Option<usize> {
         let uid = match target {
             "" | "self" => owner?,
+            // (`#uid`: one a script found, `near()`; whatever its name.)
+            key if key.strip_prefix('#').is_some_and(|n| n.parse::<u32>().is_ok()) => key[1..].parse().ok()?,
             // Active ones first (a companion that left this map stays behind, inactive).
             name => return self.loaded.entities.iter().position(|e| e.name == name && e.active).or_else(|| self.loaded.entities.iter().position(|e| e.name == name)),
         };

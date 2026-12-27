@@ -134,6 +134,7 @@ impl Game {
     /// Once per frame (not while the game is frozen): conditions run down; ongoing damage hurts
     /// (through resistances) and ongoing healing heals, once a round.
     pub(super) fn tick_effects(&mut self, dt: f32) {
+        self.refresh_disguise();
         if !self.world.hero.effects.is_empty() {
             for (amount, kind) in conditions::tick(&mut self.world.hero.effects, dt) {
                 match kind {
@@ -214,7 +215,7 @@ impl Game {
 
     /// The see-through-ness of someone with these conditions (invisible: faint).
     pub(super) fn effect_alpha(list: &[ActiveCondition]) -> f32 {
-        if conditions::has(list, Condition::Invisible) {
+        if conditions::has(list, Condition::Invisible) || conditions::apart(list) || conditions::buffs(list).any(|b| *b == conditions::Buff::Harmless) {
             0.3
         } else {
             1.0

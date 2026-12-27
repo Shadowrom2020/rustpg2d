@@ -241,6 +241,13 @@ impl Game {
                 self.take_vehicle_action(vehicle);
                 Step::Continue
             }
+            Action::UseThing { target } => {
+                match self.entity_index(target, ctx.owner).filter(|&i| self.loaded.entities[i].active) {
+                    Some(i) => self.interact_entity(i),
+                    None => crate::say!(Events, "Use a thing: no '{target}' on this map"),
+                }
+                Step::Continue
+            }
             Action::ChangeShape { who, form, keep_hp } => {
                 match self.entity_index(who, ctx.owner).filter(|&i| self.loaded.entities[i].kind == EntityKind::Character) {
                     Some(i) => self.change_shape(i, form, *keep_hp),

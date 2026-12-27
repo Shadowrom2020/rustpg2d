@@ -226,7 +226,8 @@ across map changes and in save games.
 - **Emit event**: raises a custom event for other triggers. **Run script**: calls a script function.
 
 **Entities and the world**
-- **Set active** (show / hide an entity), **Set prop state**, **Set locked**, **Move** (walk by
+- **Set active** (show / hide an entity), **Set prop state**, **Set locked**,
+  **Use a thing from afar** (a door, a lever, a chest works as if the player had used it, 0.46), **Move** (walk by
   tiles), **Face**, **Teleport** (the player to a map's spawn point).
 - **Open world map**: the travel screen of a world map, with the party at its *Place* (empty = the
   place whose map this is). *Travel to* a place starts the journey there at once, whatever the

@@ -16,9 +16,14 @@ impl Game {
     /// The living foes of `who` that can be attacked (not at 0 HP unless the attacker focuses).
     pub(super) fn ai_foes(&self, who: Who, side: Side) -> Vec<Who> {
         let Some(c) = &self.fight else { return Vec::new() };
+        // (Out of the world, or in a shape that can't attack: nobody to fight; nor one that is out of it.)
+        if self.apart(who) || self.harmless(who) {
+            return Vec::new();
+        }
         // (A hidden hero is found by blindsight or tremorsense in range.)
         let mut foes: Vec<Who> = c.order.iter().filter(|f| f.side != side && !f.out && !(f.hidden && side == Side::Enemy && !self.perceives(who, f.who))).map(|f| f.who).collect();
         // (One Calm Emotions keeps out of the fight is left alone while there are others.)
+        foes.retain(|w| !self.apart(*w));
         if foes.iter().any(|w| !self.indifferent(*w)) {
             foes.retain(|w| !self.indifferent(*w));
         }

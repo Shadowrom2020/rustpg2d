@@ -159,7 +159,7 @@ impl Game {
         }
         // (Exhaustion: 2 less a level on every d20 test, SRD 5.2.1.)
         let aura = aura + die - conditions::d20_penalty(self.who_conditions(who));
-        let mut rec = spec.roll(&roller, dc - aura, mode);
+        let mut rec = spec.roll_at_least(&roller, dc - aura, mode, conditions::check_floor(self.who_conditions(who), spec.ability));
         if aura != 0 {
             (rec.modifier, rec.total, rec.dc) = (rec.modifier + aura as i64, rec.total + aura as i64, dc);
         }
@@ -384,7 +384,9 @@ impl Game {
             Some(Mode::Advantage) if who == Who::HERO => 5,
             _ => 0,
         };
-        10 + self.check_bonus(who, "perception") as i32 + pace
+        // (What a spell adds to or takes off Perception counts here too: Enthrall's -10.)
+        let spell: i32 = conditions::buffs(self.who_conditions(who)).map(|b| if let conditions::Buff::SkillBonus { skill, bonus } = b { if skill.eq_ignore_ascii_case("perception") { *bonus } else { 0 } } else { 0 }).sum();
+        10 + self.check_bonus(who, "perception") as i32 + pace + spell
     }
 
     /// Who is surprised when a fight starts (the SRD's rule: a creature that notices no threat).

@@ -285,6 +285,16 @@ impl Game {
                 }
                 continue;
             }
+            // (Maze, Resilient Sphere: the strongest foe out of the fight; Phantasmal Force: what it does each turn.)
+            let away = |p: &SpellPart| matches!(p, SpellPart::Buff { buff: crate::srd::conditions::Buff::Apart, .. });
+            let gnaws = d.parts.iter().find_map(|p| if let SpellPart::Repeat { damage: true, by_level, .. } = p { (!by_level.is_empty()).then(|| avg_of(self, by_level)) } else { None });
+            if condition.is_none() && damage.is_none() && (d.parts.iter().any(away) || gnaws.is_some()) {
+                let has = |w: Who| self.who_conditions(w).iter().any(|a| a.source.starts_with(&format!("{id}@")));
+                if let Some(t) = targets.iter().copied().filter(|w| !has(*w)).max_by_key(|w| self.who_hp(*w).1) {
+                    cands.push((Cand { kind: CastKind::Condition, avg: if gnaws.is_some() { 2 } else { 3 }, ..base.clone() }, CastAt::On(t)));
+                }
+                continue;
+            }
             if let (Some(cond), None) = (condition, damage) {
                 // The strongest foe in range without the condition yet.
                 if let Some(t) = targets.iter().copied().filter(|w| !crate::srd::conditions::has(self.who_conditions(*w), cond)).max_by_key(|w| self.who_hp(*w).1) {

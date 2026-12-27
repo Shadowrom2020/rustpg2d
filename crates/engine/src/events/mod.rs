@@ -1281,6 +1281,9 @@ pub enum Action {
         #[serde(default = "yes")]
         hostile: bool,
     },
+    /// Uses the thing or character `target` from wherever the party is, as E beside it does (0.46): a door opens or closes, a
+    /// lever is pulled, a chest's window opens, a lock asks for its key (Mage Hand).
+    UseThing { target: TargetName },
 }
 
 fn player_target() -> TargetName {
@@ -1556,6 +1559,7 @@ impl Action {
             Action::PassTime { .. } => "Let time pass",
             Action::PickPocket { .. } => "Pick a pocket (DEX check)",
             Action::TurnHostile { .. } => "Turn hostile / calm down",
+            Action::UseThing { .. } => "Use a thing from afar",
         }
     }
 
@@ -1569,7 +1573,7 @@ impl Action {
             | Action::RushTo { .. } | Action::Patrol { .. } | Action::Fall { .. } | Action::ClimbOut { .. } | Action::Sleep { .. } | Action::PassTime { .. } | Action::PickPocket { .. } | Action::ShortRest
             | Action::LongRest { .. } | Action::StartCombat | Action::CastSpell { .. } | Action::Aim { .. } | Action::Fly { .. }
             | Action::DamageAround { .. } | Action::DamageArea { .. } | Action::Poison { .. } | Action::OpenShop { .. } | Action::OpenCrafting { .. }
-            | Action::TurnHostile { .. } | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
+            | Action::TurnHostile { .. } | Action::UseThing { .. } | Action::OpenCompanion { .. } | Action::OpenWorldMap { .. } | Action::StartTimer { .. } | Action::Autosave => false,
             Action::Dialog { .. } | Action::Choice { .. } | Action::GiveItem { .. } | Action::TakeItem { .. } | Action::SetFlag { .. }
             | Action::SetVar { .. } | Action::SetActive { .. } | Action::Face { .. } | Action::Wait { .. } | Action::Emit { .. }
             | Action::RunScript { .. } | Action::If { .. } | Action::PlaySound { .. } | Action::PlayMusic { .. } | Action::Heal { .. }
@@ -1731,6 +1735,7 @@ impl Action {
             Action::PassTime { hours: 1.0 },
             Action::PickPocket { target: String::new() },
             Action::TurnHostile { target: String::new(), hostile: true },
+            Action::UseThing { target: String::new() },
         ]
     }
 }

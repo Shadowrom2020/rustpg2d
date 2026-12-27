@@ -86,6 +86,22 @@ pub(super) struct ShapePick {
     pub title: String,
 }
 
+/// What a spell lets somebody become (`SpellPart::Shape`): its highest challenge rating and its creature types (none = a beast; `not` =
+/// any but those: with none, any creature).
+#[derive(Clone, Copy, Default)]
+pub(super) struct Forms<'a> {
+    pub max_cr: &'a str,
+    pub types: &'a [String],
+    pub not: bool,
+}
+
+impl Forms<'_> {
+    fn takes(&self, creature_type: &str) -> bool {
+        let t = creature_type.to_ascii_lowercase();
+        if self.types.is_empty() { self.not || t.contains("beast") } else { self.types.iter().any(|x| t.contains(&x.to_ascii_lowercase())) != self.not }
+    }
+}
+
 /// Seconds a game hour of a shape lasts (as a spell's: 600 rounds of 6 s).
 const HOUR: f32 = 3600.0;
 
@@ -95,28 +111,33 @@ pub(super) const CHANGED: &str = "change-shape";
 impl Game {
     // ------------------------------------------------------------------ the beasts
 
-    /// A character definition's stat block when it is a beast.
-    fn beast_block(&self, id: &str) -> Option<&StatBlock> {
-        self.project.db.character(id).and_then(|c| c.stats.as_ref()).filter(|b| b.creature_type.to_ascii_lowercase().contains("beast"))
+    /// A character definition's stat block when it is of a creature type among `forms`.
+    fn form_block(&self, id: &str, forms: Forms) -> Option<&StatBlock> {
+        self.project.db.character(id).and_then(|c| c.stats.as_ref()).filter(|b| forms.takes(&b.creature_type))
     }
 
     /// The beasts the hero knows (defeated ones, the bestiary's, and those on this map) of a
     /// challenge rating up to `max_cr`, flying (`fly`) and swimming (`swim`) ones only when
     /// allowed: strongest first.
     pub(super) fn known_beasts(&self, max_cr: f32, fly: bool, swim: bool) -> Vec<String> {
+        self.known_forms(Forms::default(), max_cr, fly, swim)
+    }
+
+    /// [`Self::known_beasts`] among the creatures of `forms`' types.
+    fn known_forms(&self, forms: Forms, max_cr: f32, fly: bool, swim: bool) -> Vec<String> {
         let mut ids: Vec<String> = self.world.story.bestiary.keys().cloned().collect();
         ids.extend(self.loaded.entities.iter().filter(|e| e.active && e.kind == EntityKind::Character && e.summon.is_none()).map(|e| e.def.clone()));
         ids.sort();
         ids.dedup();
-        self.fitting_beasts(ids, max_cr, fly, swim)
+        self.fitting_beasts(ids, forms, max_cr, fly, swim)
     }
 
-    /// Of `ids`, the beasts within the limits: strongest first, then by name.
-    fn fitting_beasts(&self, ids: Vec<String>, max_cr: f32, fly: bool, swim: bool) -> Vec<String> {
+    /// Of `ids`, the beasts (or `forms`' types) within the limits: strongest first, then by name.
+    fn fitting_beasts(&self, ids: Vec<String>, forms: Forms, max_cr: f32, fly: bool, swim: bool) -> Vec<String> {
         let mut out: Vec<(f32, String, String)> = ids
             .into_iter()
             .filter_map(|id| {
-                let b = self.beast_block(&id)?;
+                let b = self.form_block(&id, forms)?;
                 let cr = crate::srd::encounter::parse_cr(&b.cr)?;
                 (cr <= max_cr + 0.001 && (fly || b.speeds.fly == 0) && (swim || b.speeds.swim == 0)).then(|| (cr, self.project.db.character(&id).map_or(id.clone(), |c| c.name.clone()), id))
             })
@@ -126,9 +147,9 @@ impl Game {
     }
 
     /// The project's beasts up to `max_cr` (a foe polymorphed becomes the weakest).
-    fn all_beasts(&self, max_cr: f32) -> Vec<String> {
+    fn all_beasts(&self, forms: Forms, max_cr: f32) -> Vec<String> {
         let ids = self.project.db.characters.iter().map(|c| c.id.clone()).collect();
-        self.fitting_beasts(ids, max_cr, true, true)
+        self.fitting_beasts(ids, forms, max_cr, true, true)
     }
 
     /// A creature's challenge rating, or the hero's (and a party member's) level.
@@ -437,7 +458,7 @@ impl Game {
             .iter()
             .map(|id| {
                 let name = self.project.db.character(id).map_or(id.clone(), |c| crate::lang::tr(&c.name));
-                let detail = self.beast_block(id).map_or(String::new(), |b| format!("{} {}, {} {}, {} {}", crate::lang::tr_ui("CR"), b.cr, b.hp, crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), b.ac));
+                let detail = self.project.db.character(id).and_then(|c| c.stats.as_ref()).map_or(String::new(), |b| format!("{} {}, {} {}, {} {}", crate::lang::tr_ui("CR"), b.cr, b.hp, crate::lang::tr_ui("HP"), crate::lang::tr_ui("AC"), b.ac));
                 (name, detail, id.clone())
             })
             .collect();
@@ -515,12 +536,12 @@ impl Game {
     /// A spell's *Shape* part on `target` by `caster` (Polymorph): a caster the player plays chooses among the beasts the
     /// party knows, whoever the target is (0.45); the AI's makes a foe the weakest beast it may, an ally the strongest (so
     /// does the player's as long as the party knows none).
-    pub(super) fn spell_shape(&mut self, caster: Who, target: Who, max_cr: &str, source: &str, seconds: f32) {
-        let cr = crate::srd::encounter::parse_cr(max_cr).unwrap_or_else(|| self.level_or_cr(target));
+    pub(super) fn spell_shape(&mut self, caster: Who, target: Who, kinds: Forms, source: &str, seconds: f32) {
+        let cr = crate::srd::encounter::parse_cr(kinds.max_cr).unwrap_or_else(|| self.level_or_cr(target));
         let foe = self.fight.as_ref().is_some_and(|c| c.fighter(caster).map(|f| f.side) != c.fighter(target).map(|f| f.side));
-        let mut forms = self.all_beasts(cr);
+        let mut forms = self.all_beasts(kinds, cr);
         let played = self.in_party(caster) && self.fight.as_ref().and_then(|c| c.fighter(caster)).is_none_or(|f| !f.ai);
-        let known = if played { self.known_beasts(cr, true, true) } else { Vec::new() };
+        let known = if played { self.known_forms(kinds, cr, true, true) } else { Vec::new() };
         if played && (target == Who::HERO || !known.is_empty()) {
             let title = self.project.db.spell(source.split('@').next().unwrap_or("")).map_or(String::new(), |d| d.name.clone());
             if let Err(why) = self.ask_shape(ShapePick { who: target, act: None, source: source.to_string(), seconds, keep_mind: false, temp_hp: None, forms: known, title }) {

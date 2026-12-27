@@ -357,6 +357,12 @@ impl Game {
         if self.charmed_by(who) == Some(target) {
             return Err("Charmed");
         }
+        if self.harmless(who) {
+            return Err("Not in this shape");
+        }
+        if self.apart(who) || self.apart(target) {
+            return Err("Out of reach: not in this world");
+        }
         let dist = self.who_dist(who, target);
         if spec.ranged {
             if dist > spec.long.max(spec.range) {
@@ -961,6 +967,11 @@ impl Game {
     /// [`Self::combat_damage_parts`] on `target` alone; `shared`: who takes as much with it, and how much.
     fn damage_on(&mut self, target: Who, parts: &[(i32, Option<DamageType>)], crit: bool, by: Option<Who>, hit: crate::srd::HitKind, shared: &mut Option<(Who, i32)>) -> super::Taken {
         let said = self.resolving.said.take();
+        // (Out of the world, Etherealness: nobody else's doing reaches it.)
+        if self.apart(target) && by.is_some_and(|b| b != target) {
+            self.log_taken(said, 0, 0);
+            return Default::default();
+        }
         if let Some(by) = by {
             self.time_stop_broken(by, target);
         }

@@ -579,6 +579,9 @@ pub const API: &[ApiFn] = api! {
     "is_sitting"() -> Bool "Whether the player sits on a chair or bench";
     "is_sleeping"() -> Bool "Whether the player lies in a bed or the night is passing";
     "lockpick"(dc: Num, var: Var) "Picks a lock in a custom puzzle: a DEX (Thieves' Tools) check against the DC; 1 (picked) or 0 goes into the variable (queued)";
+    [since "0.46"] "near"(x: Num, y: Num, tiles: Num) -> List "What stands within so many tiles of tile x, y (0 = on the whole map), the nearest first: each a map with target (\"#uid\", for every function that takes a target), uid, kind (\"character\", \"prop\", \"item\", \"corpse\"), id (its definition's), title, x, y, distance (tiles), toward (\"north\" to \"north-west\", \"here\"), state, states, type (a creature's), mind (its Intelligence), hostile, party, alive, locked and magic";
+    [since "0.46"] "use_thing"(target: Target) "Works a thing from afar as if the player used it: a door, a lever, a chest; its Interact triggers run (queued)";
+    [since "0.46"] "reveal_map"(x: Num, y: Num, tiles: Num) "Uncovers the map around tile x, y on the minimap and the map window, as if the hero had been there";
     [since "0.46"] "turn_hostile"(target: Target) "A character turns hostile to the party for a day: it fights or runs off the map, as its definition's When it turns hostile says, and its Turns hostile triggers run (queued, saved)";
     [since "0.46"] "calm_down"(target: Target) "A character that turned hostile calms down: its faction's standing and its definition decide again (queued, saved)";
     [since "0.45"] "pick_pocket"(target: Target) "The one who acts tries a character's pocket: a DEX (Sleight of Hand) check against its passive Perception; unnoticed they get all its coins, else one of the first thing it carries. Its Pocket picked or Pocket: caught triggers say how it went (queued)";

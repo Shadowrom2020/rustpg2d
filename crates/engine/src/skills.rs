@@ -436,6 +436,12 @@ pub enum SpellPart {
     Shape {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         max_cr: String,
+        /// The creature types it may become (a stat block's: `beast`, `dragon`); empty = a beast.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        types: Vec<String>,
+        /// Any creature type but those (Shapechange: `construct`, `undead`); with none named, any creature (True Polymorph).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        not: bool,
     },
     /// `count` creatures of character definition `creature` appear next to the caster, on its
     /// side, for the spell's duration (an instantaneous spell's stay until they drop to 0 hit
@@ -534,6 +540,12 @@ pub enum SpellPart {
         /// Only the damage, turn after turn: there is no save that ends it (Ensnaring Strike's vines, until it breaks free).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         no_save: bool,
+        /// An ability check of this skill instead of a saving throw (Phantasmal Force, Maze: Investigation); empty = the save.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        skill: String,
+        /// The DC of the check or save, when it isn't the caster's spell save DC (Maze: 20); 0 = the caster's.
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        dc: i32,
     },
     /// Until the spell ends the caster may use it again on later turns with `casting` (an action
     /// or a bonus action) and without a slot: its attack or save, damage and conditions on a new
@@ -737,6 +749,9 @@ pub enum SpellPart {
     /// The parts after it do nothing when the spell is cast: they are what a destroyed section of its wall leaves in its place
     /// (`Lasting`'s `section_hp`: Wall of Ice's frigid air), once a turn on whoever moves through.
     Breached,
+    /// Mends one thing of the target's (Mending): what rust ate off a piece of its metal gear, worn first, then carried; with
+    /// nothing of the kind, the damaged prop nearest to it within reach is whole again.
+    Mend,
 }
 
 /// When a creature that comes into a lasting area is acted on by it, once a turn ([`Lasting::enters`]).
@@ -1167,11 +1182,12 @@ impl SpellDef {
         matches!(self.range, SpellRange::Caster | SpellRange::Sight) && self.parts.iter().any(|p| matches!(p, SpellPart::Travel { mark: false, .. }))
     }
 
-    /// Whether it may be aimed at an empty tile: a summons, a teleport, Dispel Magic on an area, whatever stays where it is
+    /// Whether it may be aimed at an empty tile: a script's spell with a range in feet, a summons, a teleport, Dispel Magic on an area, whatever stays where it is
     /// cast (a web, a fog, a wall, a cage), a light at a distance.
     pub fn aims_at_tile(&self) -> bool {
         self.parts.iter().any(|p| {
-            matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. } | SpellPart::Lasting { .. })
+            (matches!(p, SpellPart::Script { .. }) && matches!(self.range, SpellRange::Feet(_)))
+                || matches!(p, SpellPart::Summon { .. } | SpellPart::Teleport | SpellPart::Dispel | SpellPart::Revive { .. } | SpellPart::Travel { .. } | SpellPart::Lasting { .. })
                 || (matches!(p, SpellPart::Light { .. }) && !matches!(self.range, SpellRange::Caster | SpellRange::Touch))
         })
     }
@@ -1398,8 +1414,8 @@ mod tests {
     #[test]
     fn new_spell_parts_read_with_their_defaults() {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
-        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false });
-        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false });
+        assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false, skill: String::new(), dc: 0 });
+        assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false, skill: String::new(), dc: 0 });
         assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;

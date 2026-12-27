@@ -175,6 +175,7 @@ impl Game {
         self.scripts.set_objects(objects);
         let traps = self.trap_list();
         self.scripts.set_traps(traps);
+        self.sync_things();
         let merchants = self.merchant_stock();
         self.scripts.set_merchants(merchants);
         let bottom = self.loaded.entities.iter().filter(|e| e.active && e.lying.in_chasm.is_some()).map(|e| (e.uid, e.name.clone())).collect();
@@ -185,6 +186,40 @@ impl Game {
             .filter(|c| !c.2.is_empty())
             .collect();
         self.scripts.set_casters(casters);
+    }
+
+    /// What stands on the map, for the script function `near()`.
+    fn sync_things(&mut self) {
+        use crate::entity::EntityKind;
+        let ts = self.ts();
+        let thing = |e: &super::RtEntity| crate::script::Thing {
+            uid: e.uid,
+            kind: match e.kind {
+                _ if e.lying.corpse.is_some() => "corpse",
+                EntityKind::Character => "character",
+                EntityKind::Prop => "prop",
+                EntityKind::Item => "item",
+            },
+            def: e.def.clone(),
+            at: [e.body.pos.x / ts, e.body.pos.y / ts],
+            hostile: e.hostile,
+            party: self.in_party(e.who()),
+            alive: e.max_hp <= 0 || self.hp_of(e) > 0,
+            state: e.state,
+        };
+        let things = self.loaded.entities.iter().filter(|e| e.active).map(thing).collect();
+        let db = &self.project.db;
+        self.scripts.set_things(things, |t| match t.kind {
+            "character" | "corpse" => db.character(&t.def).map(|d| crate::script::ThingKind {
+                title: d.name.clone(),
+                creature_type: d.stats.as_ref().map_or(String::new(), |b| b.creature_type.to_ascii_lowercase()),
+                mind: d.stats.as_ref().map_or(10, |b| b.abilities.score(crate::srd::Ability::Int)),
+                ..Default::default()
+            }),
+            "prop" => db.prop(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), states: d.states.iter().map(|s| s.name.clone()).collect(), ..Default::default() }),
+            _ => db.item(&t.def).map(|d| crate::script::ThingKind { title: d.name.clone(), magic: d.magic.is_some(), ..Default::default() }),
+        }
+        .unwrap_or_default());
     }
 
     /// What a script call may ask about its trigger: the used item (`used_item()`), the

@@ -49,6 +49,12 @@ impl Game {
         Some((self.loaded.entities[i].prop.obj_hp.unwrap_or(max).min(max), max))
     }
 
+    /// Prop `i` is whole again (Mending).
+    pub(super) fn mend_object(&mut self, i: usize) {
+        self.loaded.entities[i].prop.get_mut().into_iter().for_each(|p| p.obj_hp = None);
+        self.persist(i);
+    }
+
     /// A swing at prop `i` (outside fights): the hero's melee attack against its armor class
     /// (the roll log has both rolls), damage past its threshold. True = it was an object.
     pub(super) fn strike_object(&mut self, i: usize) -> bool {

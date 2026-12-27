@@ -43,7 +43,8 @@ impl Game {
     /// capacity: what one carries never counts for another).
     pub(super) fn refresh_load(&mut self) {
         let weight = self.carried_weight();
-        let load = Load::of(weight, self.world.person.abilities.score(Ability::Str));
+        // (What floats beside the hero, a Floating Disk's 500 pounds, weighs nothing.)
+        let load = Load::of((weight - crate::srd::conditions::carries_more(&self.world.hero.effects)).max(0.0), self.world.person.abilities.score(Ability::Str));
         self.moves.carried = weight;
         self.moves.load = load;
         self.world.person.training.pace = self.hero_pace();
@@ -68,7 +69,7 @@ impl Game {
     /// raised it; without one the SRD's commoner).
     pub(super) fn member_capacity(&self, i: usize) -> f32 {
         let b = self.who_block(self.loaded.entities[i].who()).unwrap_or_else(crate::srd::commoner);
-        capacity_sized(b.abilities.score(Ability::Str), b.size)
+        capacity_sized(b.abilities.score(Ability::Str), b.size) + crate::srd::conditions::carries_more(self.who_conditions(self.loaded.entities[i].who()))
     }
 
     /// Party member `i`'s pounds carried, its capacity and the load they make, worked out now (the window, `status`,

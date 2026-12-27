@@ -794,13 +794,6 @@ filled in from that choice, and only then is it built.
   *Not built:* swallowing and possession (decided); a rust monster's *Destroy Metal* (a thing nobody holds; the one left in `AREAS_NOT_BUILT`); what starts
   burning (the engine has no *Burning* hazard), a fire elemental's *Fire Form*, a shrieker's *Shriek*, an aboleth's victim drying out.
 
-- [ ] New music — `feature/new-music` (the maintainer, 2026-12-26)
-
-  The maintainer makes new music for the game later. Until then the example keeps `music_battle`, `music_forest` and
-  `music_travel`, which nothing plays today (four unused things in the example: one more and the editor offers its clean-up
-  whenever the example is left). **When the tracks are there:** convert them, put them on the places and fights they are
-  for, send them to the starter library, and take out what is then still unused.
-
 - [x] The spells the library lacks — `feature/missing-spells` (the maintainer, 2026-12-26)
 
   *Mending*, and the spells monsters cast that the starter library has no definition for (Thaumaturgy, Disguise Self, Geas
@@ -1025,6 +1018,9 @@ The promise creators need for a commercial release: what works with 1.0 keeps wo
 
 ## Backlog (unscheduled ideas)
 
+- **New music** (the maintainer, 2026-12-26; moved here on 2026-12-28): the maintainer makes new music for the game later. **When the tracks are there:**
+  convert them, put them on the places and fights they are for, and send them to the starter library. The example holds no unused track any more
+  (`music_battle`, `music_forest` and `music_travel`, which nothing played, left it on 2026-12-28; the starter library keeps them).
 - **Waiting wards** (the maintainer, 2026-12-27): eleven of the 50 spells the starter library lacks need one thing the engine has not: something the hero lays on
   a place, a thing or a creature, which waits and acts when its condition is met. *Alarm*, *Magic Mouth*, *Glyph of Warding*, *Symbol*, *Programmed
   Illusion*, *Contingency*, *Private Sanctum*, *Forbiddance*, *Hallow*, *Guards and Wards*, *Antipathy/Sympathy*. Its design as a first sketch:

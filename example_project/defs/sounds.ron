@@ -112,12 +112,6 @@
         caption: "Market Day",
     ),
     (
-        id: "music_forest",
-        file: "sounds/music_forest.ogg",
-        volume: 0.5,
-        caption: "Whisperwood",
-    ),
-    (
         id: "music_tavern",
         file: "sounds/music_tavern.ogg",
         volume: 0.5,
@@ -174,12 +168,6 @@
         volume: 0.35,
     ),
     (
-        id: "music_battle",
-        file: "sounds/music_battle.ogg",
-        volume: 1.0,
-        caption: "Steel in the Woods",
-    ),
-    (
         id: "fanfare_level_up",
         file: "sounds/fanfare_level_up.ogg",
         volume: 0.8,
@@ -202,12 +190,6 @@
         file: "sounds/music_night.ogg",
         volume: 0.4,
         caption: "Lanterns at Night",
-    ),
-    (
-        id: "music_travel",
-        file: "sounds/music_travel.ogg",
-        volume: 0.5,
-        caption: "The Open Road",
     ),
     (
         id: "music_boss",

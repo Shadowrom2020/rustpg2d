@@ -295,7 +295,7 @@ mod tests {
         has(&share(&mut ws, &dir, "1.0"), &["Shared Things 1.0 (id t.things) as ", ".rpgpack", "index.ron"]);
         has(&add(&mut ws), &["Added the source", "offers Things (id t.things) 1.0"]);
         has(&add(&mut ws), &["The source is on the list already:"]);
-        assert_eq!(packs::sources(), [source.clone()]);
+        assert_eq!(packs::sources(), std::slice::from_ref(&source));
         has(&list(&mut ws), &["Installed in the asset library: 0", "Sources: 1", "Things (id t.things) 1.0", "· not installed"]);
         // Only the addresses, when asked.
         let short = said(ws.mcp_pack_list(PackListParams { read_sources: Some(false) }));

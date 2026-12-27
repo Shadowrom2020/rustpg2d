@@ -74,10 +74,13 @@ impl Game {
         )
     }
 
-    /// `death_saves=` the downed party members: `name:successes/failures[:stable]`.
+    /// `death_saves=` the downed party members, in a fight or outside one: `name:successes/failures[:stable]`.
     pub(in crate::runtime) fn death_saves_status(&self) -> Vec<String> {
-        let Some(c) = &self.fight else { return Vec::new() };
-        c.order.iter().filter(|f| f.down).map(|f| format!("{}:{}/{}{}", self.who_key(f.who), f.saves.successes, f.saves.failures, if f.saves.stable { ":stable" } else { "" })).collect()
+        let down: Vec<(super::Who, super::DeathSaves)> = match &self.fight {
+            Some(c) => c.order.iter().filter(|f| f.down).map(|f| (f.who, f.saves)).collect(),
+            None => self.turns.dying.iter().map(|d| (d.who, d.saves)).collect(),
+        };
+        down.into_iter().map(|(w, s)| format!("{}:{}/{}{}", self.who_key(w), s.successes, s.failures, if s.stable { ":stable" } else { "" })).collect()
     }
 
     /// Autoplay `turn …`: plays the current turn from a script (`move X Y`, `attack NAME`,

@@ -2,7 +2,8 @@
 //! Character tab of the character window (`charwin.rs`): his gear around his figure and his bag. A party member's (clicked
 //! in its HUD row, *Gear* in the orders menu, `open_companion(name)`, C / I on its own turn in a fight) stands alone and has
 //! a second bag at its right, to hand things over: the hero's, or with more members in the party the one whose name is
-//! clicked above it. A container's loot window is its slots and the hero's bag. All of it is drawn by `inventory_draw.rs`.
+//! clicked above it. A container's loot window is its slots and the bag of whoever opened it: the hero, a member walked
+//! alone, leading, or on its turn in a fight. All of it is drawn by `inventory_draw.rs`.
 //!
 //! A click chooses an item, a double-click or Enter uses it or puts it on (or takes it off), with {key:run} held a light
 //! weapon into the left hand; dragged onto a gear slot it is put on, onto another slot it is moved, out of the window it is
@@ -42,11 +43,11 @@ pub(super) enum Second {
 
 #[derive(Default)]
 pub(super) struct InvUi {
-    /// Whom the window is opened for (None: closed, or a container is looted, which the hero does).
+    /// Whom the window is opened for, a container's too (None: closed).
     open: Option<Who>,
     second: Option<Second>,
-    /// Container to open once the current event sequence has finished.
-    pub pending_loot: Option<u32>,
+    /// Container to open once the current event sequence has finished, and who opens it.
+    pub pending_loot: Option<(u32, Who)>,
     /// The corpse whose loot window is open (or about to open), and how many items it held when
     /// opened: its *When looted* triggers fire when the window closes with fewer (`corpses.rs`).
     pub corpse: Option<(u32, u32)>,
@@ -62,9 +63,9 @@ impl InvUi {
     pub(super) fn whose(&self) -> Who {
         self.open.unwrap_or(Who::HERO)
     }
-    /// The party member it is opened for.
+    /// The party member whose own window it is (not a container's, which a member looks into).
     fn member(&self) -> Option<u32> {
-        self.open?.npc()
+        self.open.filter(|_| self.looting_uid().is_none())?.npc()
     }
     /// The uid of the container being looted.
     pub fn looting_uid(&self) -> Option<u32> {
@@ -227,13 +228,8 @@ impl Game {
                 self.set_prop_state(i, &spec.open_state);
             }
         }
-        // (A member walked alone takes what is in it into its own bag, `walking.rs`.)
-        if let Some(m) = self.walked() {
-            self.member_loots(m, uid);
-            return;
-        }
         self.container_inv(uid);
-        self.inv.pending_loot = Some(uid);
+        self.inv.pending_loot = Some((uid, self.actor()));
     }
 
     /// The slots of a container of this map, as they are.
@@ -276,6 +272,13 @@ impl Game {
         self.slot_screen_pos("chest", i).map(|p| (i, p)).ok_or_else(|| "its slot isn't on the screen".into())
     }
 
+    /// `loot=` for status: the loot window open: who looks into it and what it holds (`edda:[coinx8,potionx1]`), else `-`.
+    pub(super) fn loot_status(&self) -> String {
+        let Some(uid) = self.inv.looting_uid() else { return "-".into() };
+        let held: Vec<String> = self.container_slots(uid).map(|c| c.slots.iter().flatten().map(|s| format!("{}x{}", s.item, s.count)).collect()).unwrap_or_default();
+        format!("{}:[{}]", self.who_key(self.inv.whose()), held.join(","))
+    }
+
     /// Screen center of a slot (for automated play-throughs). `side`: "equip" (or "gear"); in a member's window "bag" (or
     /// "chest") for its own bag and "player" for the one beside it; else "chest" for the container and "player".
     pub fn slot_screen_pos(&self, side: &str, i: usize) -> Option<Vec2> {
@@ -301,10 +304,12 @@ impl Game {
             }
             Second::Container(uid) => {
                 self.container_inv(uid)?;
-                let w = &mut self.world;
-                let chest = w.maps.containers.get_mut(&self.loaded.map.name)?.get_mut(&uid)?;
-                let bag = &mut w.hero.inventory;
-                Some(if from == Side::Bag { change(bag, chest) } else { change(chest, bag) })
+                self.sheet(self.inv.whose())?;
+                // (Out of the world while things go from one to the other, and back.)
+                let mut chest = self.world.maps.containers.get_mut(&self.loaded.map.name)?.remove(&uid)?;
+                let out = self.with_bag(self.inv.whose(), |bag| if from == Side::Bag { change(bag, &mut chest) } else { change(&mut chest, bag) });
+                self.world.maps.containers.entry(self.loaded.map.name.clone()).or_default().insert(uid, chest);
+                out
             }
         }
     }
@@ -317,9 +322,13 @@ impl Game {
             (Some(other), _, 0) => self.say_bag_full(if from == Side::Bag { other } else { self.inv.whose() }),
             (Some(_), ..) => self.audio.play(&self.project.config.sfx.pickup),
             (None, Side::Bag, 0) => self.ui.toast("No room in here".into()),
-            (None, _, 0) => self.ui.toast("Inventory full".into()),
+            (None, _, 0) => self.say_bag_full(self.inv.whose()),
             (None, Side::Bag, _) => {}
             (None, ..) => {
+                if let Some(i) = self.who_index(self.inv.whose()) {
+                    self.say_taken(i, &[(stack.item, moved)]);
+                    return moved;
+                }
                 let name = self.project.db.item(&stack.item).map_or(stack.item.clone(), |d| d.name.clone());
                 self.ui.toast(if moved > 1 { format!("Took {name} x{moved}") } else { format!("Took {name}") });
             }
@@ -329,24 +338,32 @@ impl Game {
 
     fn take_all(&mut self) {
         let taken = self.between(Side::Second, |chest, bag| {
-            let (mut moved, mut blocked) = (0, false);
+            let (mut taken, mut blocked) = (Vec::<(String, u32)>::new(), false);
             for i in 0..chest.capacity() {
                 // (A dead member's body is taken by itself, not with the rest.)
-                if chest.slots[i].as_ref().is_none_or(|s| crate::state::body_of(&s.item).is_some()) {
-                    continue;
-                }
-                moved += Inventory::transfer(chest, i, bag, None);
+                let Some(item) = chest.slots[i].as_ref().filter(|s| crate::state::body_of(&s.item).is_none()).map(|s| s.item.clone()) else { continue };
+                let moved = Inventory::transfer(chest, i, bag, None);
                 blocked |= chest.slots[i].is_some();
+                match taken.iter_mut().find(|t| t.0 == item) {
+                    Some(t) => t.1 += moved,
+                    None => taken.push((item, moved)),
+                }
             }
-            (moved, blocked)
+            taken.retain(|t| t.1 > 0);
+            (taken, blocked)
         });
-        let Some((moved, blocked)) = taken else { return };
+        let Some((taken, blocked)) = taken else { return };
+        let moved: u32 = taken.iter().map(|t| t.1).sum();
         if moved > 0 {
             self.audio.play(&self.project.config.sfx.pickup);
         }
+        let member = self.who_index(self.inv.whose());
+        if let Some(i) = member.filter(|_| moved > 0) {
+            self.say_taken(i, &taken);
+        }
         if blocked {
-            self.ui.toast("Inventory full".into());
-        } else if moved > 0 {
+            self.say_bag_full(self.inv.whose());
+        } else if moved > 0 && member.is_none() {
             self.ui.toast(format!("Took {moved} item(s)"));
         }
     }
@@ -558,17 +575,21 @@ impl Game {
         true
     }
 
-    /// Handles the hero's inventory and the loot window; closed, the HUD's buttons and the action bar. Returns (key
+    /// Handles the hero's inventory and the loot window, whoever loots; closed, the HUD's buttons and the action bar. Returns (key
     /// consumed, mouse consumed).
     pub(super) fn update_inventory_ui(&mut self, allow: bool, key_consumed: bool) -> (bool, bool) {
         if !allow {
             return (false, false);
         }
-        if let Some(uid) = self.inv.pending_loot.take() {
+        if let Some((uid, who)) = self.inv.pending_loot.take() {
             self.inv.close();
-            self.inv.second = Some(Second::Container(uid));
+            (self.inv.open, self.inv.second) = (Some(who), Some(Second::Container(uid)));
             self.inv.sel = Some((Side::Second, 0));
             self.audio.play(&self.project.config.sfx.open_container);
+        }
+        // (The member who looked into it is gone.)
+        if self.looting() && self.who_index(self.inv.whose()).is_some_and(|i| !self.loaded.entities[i].active || self.loaded.entities[i].companion.is_none()) {
+            self.inv.close();
         }
         if self.inv.is_open() {
             // (A member's, opened this very frame: its input is `update_companion_window`'s, from the next on.)

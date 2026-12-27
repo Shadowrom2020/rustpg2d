@@ -13,6 +13,7 @@ use crate::routes::RouteStep;
 const TABLE: &str = "\
 fight          | new load map
 fight's debt   | new load -
+someone dying  | new load map
 running event  | new load -
 queued event   | new load -
 common events  | new load -
@@ -71,10 +72,21 @@ fn thing(g: &mut Game, name: &str, make: bool) -> bool {
     match name {
         "fight" => state!(
             {
+                let e = g.loaded.entities.iter_mut().find(|e| e.def == "merchant_f").expect("the merchant");
+                (e.hostile, e.max_hp, e.own_hp) = (true, 10, 10);
+                // (Struck: it doesn't run from the fight.)
+                let uid = e.uid;
+                g.nerves.struck.push(uid);
+                assert!(g.start_combat(false, false), "a fight begins")
+            },
+            g.fight.is_some()
+        ),
+        "someone dying" => state!(
+            {
                 g.world.hero.hp = Some(0);
                 g.falls_outside_fight(Who::HERO)
             },
-            g.fight.is_some()
+            g.anyone_dying()
         ),
         "fight's debt" => state!(g.turns.clock.owed = 6.0, g.turns.clock.owed > 0.0),
         "running event" => state!(g.events.runner.push(&[Action::Wait { seconds: 60.0 }], &ActionCtx::default()), g.events.runner.busy()),

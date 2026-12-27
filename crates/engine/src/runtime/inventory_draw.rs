@@ -1,5 +1,5 @@
 //! How the inventory window ([`super::inventory_ui`]) lies on the screen and looks: the hero's inside the character
-//! window, a party member's with the second bag beside it, a container's with the hero's bag. One sheet (the figure, the
+//! window, a party member's with the second bag beside it, a container's with the bag of whoever opened it. One sheet (the figure, the
 //! slots around it, the numbers) for whoever wears the things.
 
 use gfx::prelude::*;
@@ -245,6 +245,13 @@ impl Game {
         crate::lang::tr_ui(&format!("Inventory  {}/{}", bag.used_slots(), bag.capacity())).into_owned()
     }
 
+    /// The title of `who`'s bag: the hero's inventory, "Kit's bag  5/16".
+    fn bag_title_of(&self, who: Who) -> String {
+        let Some(i) = self.who_index(who) else { return self.hero_bag_title() };
+        let used = self.bag_slots(who).map_or(0, |b| b.used_slots());
+        format!("{}  {used}/{}", crate::lang::tr_ui(&format!("{}'s bag", self.display_name(i))), self.bag_size(who))
+    }
+
     /// The hero's own window: the character sheet on the left, the bag on the right, in the character window's content area.
     fn hero_layout(&self) -> Layout {
         let c = self.window_content();
@@ -267,7 +274,7 @@ impl Game {
         }
     }
 
-    /// A container's window: its slots, the hero's bag beside them.
+    /// A container's window: its slots, beside them the bag of whoever opened it.
     fn loot_layout(&self, uid: u32) -> Layout {
         let (sw, sh) = (screen_width(), screen_height());
         let (n, cap) = (self.slots_of(Side::Second), self.slots_of(Side::Bag));
@@ -279,7 +286,7 @@ impl Game {
         let x0 = ((sw - total) / 2.0).round();
         let mut chest = bag_grid(Side::Second, crate::lang::tr_ui(&self.container_name(uid)).into_owned(), vec2(x0, top), n, cols);
         chest.panel.w = a.x;
-        let bag = bag_grid(Side::Bag, self.hero_bag_title(), vec2(x0 + a.x + 24.0, top), cap, COLS);
+        let bag = bag_grid(Side::Bag, self.bag_title_of(self.inv.whose()), vec2(x0 + a.x + 24.0, top), cap, COLS);
         let last = bag.panel;
         // (The details at least wide enough for the help line.)
         let w = total.max(super::hints::measure_hint(self.window_hint(), 16.0) + 2.0 * PAD);
@@ -315,8 +322,7 @@ impl Game {
         };
         let bag_title = |name: &str| crate::lang::tr_ui(&format!("{name}'s bag")).into_owned();
         let (bx, sx) = (x0 + SHEET_W + PANEL_GAP, x0 + SHEET_W + 2.0 * PANEL_GAP + a.x);
-        let used = self.side_slots(Side::Bag).map_or(0, |b| b.used_slots());
-        let mut bag = bag_grid(Side::Bag, format!("{}  {used}/{}", bag_title(&name), self.bag_size(self.inv.whose())), vec2(bx, top), n, bag_cols(n));
+        let mut bag = bag_grid(Side::Bag, self.bag_title_of(self.inv.whose()), vec2(bx, top), n, bag_cols(n));
         let second = match self.inv.other() {
             Some(who) if !who.is_hero() => self.who_index(who).map_or(String::new(), |j| bag_title(&self.display_name(j))),
             _ => self.hero_bag_title(),

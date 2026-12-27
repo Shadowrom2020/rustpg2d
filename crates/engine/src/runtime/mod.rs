@@ -1021,6 +1021,7 @@ impl Game {
             let _t = crate::perf::span("fight");
             self.update_turns(dt, consumed);
         }
+        self.update_dying(if frozen { 0.0 } else { dt });
         let t = crate::perf::span("player");
         self.check_walked();
         self.update_player(dt, frozen, consumed);

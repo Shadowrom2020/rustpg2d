@@ -162,6 +162,9 @@ impl Game {
         if self.fight.is_some() {
             return Err(anyhow!("can't save during a fight"));
         }
+        if self.anyone_dying() {
+            return Err(anyhow!("can't save while someone is dying"));
+        }
         if self.map_not_entered() {
             self.saving.waiting = Some(slot.to_string());
             return Ok(());
@@ -225,7 +228,7 @@ impl Game {
     /// Writes a due autosave once the game is calm: no event, cut-scene, dialog, fade or
     /// defeat in progress.
     pub(super) fn update_autosave(&mut self) {
-        if !self.saving.autosave_pending || self.fight.is_some() || self.events.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.map_change.fade, Fade::None) || self.on_title() || self.cutscene_active() {
+        if !self.saving.autosave_pending || self.fight.is_some() || self.anyone_dying() || self.events.runner.busy() || self.ui.dialog_open() || self.game_over.is_some() || !matches!(self.map_change.fade, Fade::None) || self.on_title() || self.cutscene_active() {
             return;
         }
         // (A fight on the way won: it is saved once the way is clear, one autosave for both.)
@@ -285,6 +288,7 @@ impl Game {
         self.reset_roadside();
         self.fight = None;
         self.turns.opening = None;
+        (self.turns.dying, self.turns.handed_on) = (Vec::new(), false);
         self.turns.clock = Default::default();
         self.resolving = Default::default();
         self.cancel_aim();

@@ -158,7 +158,8 @@ impl Game {
         let is_drop = |t: (i32, i32)| self.loaded.occupancy.has(t.0, t.1, OCC_DROP);
         let edge = (0..3).map(|k| (here.0 + step.0 * k, here.1 + step.1 * k)).find(|t| is_drop(*t)).unwrap_or(here);
         let (n, past) = gap_along(edge, step, limit, is_drop);
-        let run_up = running || self.moves.run_up >= RUN_UP_FT / 5.0 * ts;
+        // (The run-up is counted up to the gap's edge, and the hitbox touches the zone up to half a tile before it.)
+        let run_up = running || self.moves.run_up >= RUN_UP_FT / 5.0 * ts - ts / 2.0;
         // (Jump: three times as far.)
         let times = self.who_jump_times(who);
         let jump = (long_jump_ft(self.who_jump_score(who), run_up) as f32 * times) as u32;

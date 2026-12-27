@@ -610,6 +610,26 @@ impl Game {
         self.ui.toast(tr_ui("{} is stable and comes to in a few hours.").replacen("{}", &name, 1));
     }
 
+    /// Companion `i` lies at 0 HP outside a fight, its death saves not over (`turns/dying.rs`): it stays where it fell.
+    pub(super) fn companion_falls(&mut self, i: usize) {
+        let e = &mut self.loaded.entities[i];
+        (e.body.moving, e.body.move_target) = (false, None);
+        (e.follow.walker, e.follow.goal) = Default::default();
+        let (pos, uid) = (e.body.pos, e.uid);
+        if let Some(k) = self.member_of_uid(uid) {
+            let c = &mut self.world.party.members[k];
+            (c.down, c.wake_at) = (Some([pos.x, pos.y]), None);
+        }
+    }
+
+    /// Companion `i` is a fighter now, or up: the fight says whether it is down.
+    pub(super) fn companion_down_no_more(&mut self, i: usize) {
+        if let Some(k) = self.member_of_uid(self.loaded.entities[i].uid) {
+            let c = &mut self.world.party.members[k];
+            (c.down, c.wake_at) = (None, None);
+        }
+    }
+
     /// After healing character `i`: a knocked-down companion with HP again gets up.
     pub(super) fn companion_healed(&mut self, i: usize) {
         if self.is_down(i) && self.hp_of(&self.loaded.entities[i]) > 0 {
@@ -621,11 +641,7 @@ impl Game {
         let name = self.display_name(i);
         let e = &mut self.loaded.entities[i];
         e.fighter.invuln = 1.0;
-        let uid = e.uid;
-        if let Some(k) = self.member_of_uid(uid) {
-            let c = &mut self.world.party.members[k];
-            (c.down, c.wake_at) = (None, None);
-        }
+        self.companion_down_no_more(i);
         self.ui.toast(tr_ui("{} gets back up.").replacen("{}", &name, 1));
     }
 

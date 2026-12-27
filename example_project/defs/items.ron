@@ -5171,7 +5171,7 @@
     (
         id: "acid-vial",
         name: "Acid (vial)",
-        description: "As an action, you can splash the contents of this vial onto a creature within 5 feet of you or throw the vial up to 20 feet, shattering it on impact. In either case, make a ranged attack against a creature or object, treating the acid as an improvised weapon. On a hit, the target takes 2d6 acid damage.",
+        description: "Shattering on impact, this vial splashes acid over what it hits. As an action, you can throw it up to 20 feet. Make a ranged attack against a creature or object, treating the acid as an improvised weapon. On a hit, a creature makes a Dexterity saving throw (DC 8 plus your Dexterity modifier and Proficiency Bonus), taking 2d6 Acid damage on a failed save or half as much damage on a successful one. An object takes the full damage without a save.",
         icon: "icons/items/acid-vial.png",
         consumable: true,
         on_use: [],
@@ -5184,6 +5184,7 @@
                 Thrown,
             ],
             thrown_ft: Some((20, 20)),
+            burst_save: Some(Dex),
         )),
         armor: None,
         max_stack: 10,

@@ -56,9 +56,13 @@ fn room(tmp: &Scratch, class: &str, level: u32, spells: &[&str], props: &[(&str,
 
 /// The hero takes a flask of alchemist's fire in hand.
 fn flask(g: &mut Game) {
-    g.console_command(r#"give_item("alchemists-fire-flask", 1); equip("player", "alchemists-fire-flask")"#);
+    in_hand(g, "alchemists-fire-flask");
+}
+
+fn in_hand(g: &mut Game, item: &str) {
+    g.console_command(&format!(r#"give_item("{item}", 1); equip("player", "{item}")"#));
     frames(g, 3);
-    assert_eq!(held_item(g), "alchemists-fire-flask");
+    assert_eq!(held_item(g), item);
 }
 
 fn held_item(g: &Game) -> String {
@@ -165,6 +169,149 @@ fn a_flask_that_misses_does_nothing() {
         next_turn(g);
     }
     assert!(misses > 0, "{}", log(g));
+}
+
+#[test]
+fn a_vial_of_acid_hits_and_a_dexterity_save_halves_it() {
+    if !start("a_vial_of_acid_hits_and_a_dexterity_save_halves_it") {
+        return;
+    }
+    // Failed and passed: how much each did, 2d6 or half of it (twice the dice on a critical hit).
+    let mut done: [Vec<i32>; 2] = Default::default();
+    for dex in [1, 30] {
+        let tmp = Scratch::new("acid_vial");
+        let props = [("wood_t", "box", 5, 4), ("stone_t", "urn", 3, 3)];
+        let mut game = room(&tmp, "fighter", 5, &[], &props, |p| stats(p, "goblin", |s| s.abilities = Abilities([1, dex, 1, 1, 1, 1])));
+        let g = &mut game;
+        for _ in 0..10 {
+            in_hand(g, "acid-vial");
+            let before = gob(g);
+            assert_eq!(g.turn_command("attack Gob"), "ok", "{}", log(g));
+            frames(g, 3);
+            assert_eq!(held_item(g), "", "it shatters, hit or miss");
+            let dealt = before - gob(g);
+            // (The save is the log's last line; none = a miss.)
+            let line = g.turn_command("log 1");
+            if !line.contains("DEX") {
+                assert_eq!(dealt, 0, "a miss: {}", log(g));
+            } else {
+                assert!(line.contains("/12"), "8 + 1 + 3: {line}");
+                let saved = line.contains("saved");
+                assert!(if saved { (1..=12).contains(&dealt) } else { (2..=24).contains(&dealt) }, "{dealt} {line}");
+                assert!(!on_gob(g).contains("urning"), "acid lights nothing");
+                done[saved as usize].push(dealt);
+            }
+            next_turn(g);
+        }
+        // Objects make no save, and take all of it, wood or stone; it doesn't burn.
+        for (name, at) in [("box", "5 4"), ("urn", "3 3")] {
+            for _ in 0..3 {
+                in_hand(g, "acid-vial");
+                assert_eq!(g.turn_command(&format!("attack {at}")), "ok", "{}", log(g));
+                assert!(!g.turn_command("log 1").contains("DEX"), "{}", log(g));
+                next_turn(g);
+            }
+            assert!(left(g, name, 40) <= 36 && !on_fire(g, name), "{} {}", left(g, name, 40), log(g));
+        }
+    }
+    let mean = |v: &[i32]| v.iter().sum::<i32>() as f32 / v.len() as f32;
+    assert!(done.iter().all(|v| v.len() >= 5), "{done:?}");
+    assert!(mean(&done[0]) > 1.4 * mean(&done[1]), "{done:?}");
+}
+
+#[test]
+fn a_vial_of_acid_that_misses_does_nothing() {
+    if !start("a_vial_of_acid_that_misses_does_nothing") {
+        return;
+    }
+    let tmp = Scratch::new("acid_miss");
+    let mut game = room(&tmp, "fighter", 5, &[], &[], |p| stats(p, "goblin", |s| s.ac = 60));
+    let g = &mut game;
+    in_hand(g, "acid-vial");
+    let before = gob(g);
+    assert_eq!(g.turn_command("attack Gob"), "ok", "{}", log(g));
+    frames(g, 3);
+    assert!(!lines(g, &["miss"]).is_empty() && lines(g, &["DEX"]).is_empty(), "{}", log(g));
+    assert_eq!((gob(g), held_item(g).as_str()), (before, ""));
+}
+
+#[test]
+fn rain_puts_out_what_burns_after_a_round() {
+    if !start("rain_puts_out_what_burns_after_a_round") {
+        return;
+    }
+    let tmp = Scratch::new("rain_fight");
+    let mut game = room(&tmp, "fighter", 5, &[], &[("wood_t", "box", 5, 4)], |p| stats(p, "goblin", |s| s.abilities = Abilities([1; 6])));
+    let g = &mut game;
+    // Snow puts out nothing.
+    g.console_command(r#"set_weather("snow", 1.0)"#);
+    light(g, "box", 5, 4);
+    for _ in 0..6 {
+        next_turn(g);
+        flask(g);
+        assert_eq!(g.turn_command("attack Gob"), "ok", "{}", log(g));
+        frames(g, 3);
+        if on_gob(g).contains("urning") {
+            break;
+        }
+    }
+    next_turn(g);
+    assert!(on_fire(g, "box") && on_gob(g).contains("urning"), "{}", log(g));
+    // Rain, however light: the fire does its damage once more and is out, on the creature as its turn begins, on the thing at the round's end.
+    g.console_command(r#"set_weather("rain", 0.1)"#);
+    frames(g, 3);
+    assert!(field(g, "weather").starts_with("rain:0.10"));
+    assert!(on_fire(g, "box") && on_gob(g).contains("urning"), "not before the round is over");
+    let (thing, foe) = (left(g, "box", 40), gob(g));
+    next_turn(g);
+    assert!(!on_fire(g, "box") && !on_gob(g).contains("urning"), "{:?} {} {}", list(g, "burning"), npc_effects(g), log(g));
+    assert!((1..=4).contains(&(thing - left(g, "box", 40))) && (1..=4).contains(&(foe - gob(g))), "{}", log(g));
+    assert_eq!(lines(g, &["the rain puts out the fire"]).len(), 2, "{}", log(g));
+    let kept = (left(g, "box", 40), gob(g));
+    next_turn(g);
+    assert_eq!((left(g, "box", 40), gob(g)), kept);
+}
+
+#[test]
+fn rain_puts_out_fires_outside_a_fight_but_not_indoors() {
+    if !start("rain_puts_out_fires_outside_a_fight_but_not_indoors") {
+        return;
+    }
+    for inside in [false, true] {
+        let tmp = Scratch::new("rain_calm");
+        let map = |m: &mut Map| {
+            put(m, EntityKind::Prop, "wood_t", "box", 7, 6);
+            m.weather = rustpg_engine::map::Weather { kind: rustpg_engine::map::WeatherKind::Rain, intensity: 0.5 };
+            if inside {
+                m.lighting.mode = rustpg_engine::map::LightMode::Indoors;
+            }
+        };
+        let mut game = testroom::open(&tmp, "rainroom", 26, (4, 6), map, |p| {
+            things(p);
+            p.config.day_minutes = 0.0;
+        });
+        let g = &mut game;
+        run(g, r#"face("player", "right")"#, 3);
+        for _ in 0..5 {
+            flask(g);
+            press(g, KeyCode::X);
+            frames(g, 20);
+            if on_fire(g, "box") {
+                break;
+            }
+        }
+        assert!(on_fire(g, "box"), "it can be lit in the rain: {}", g.status());
+        let first = left(g, "box", 40);
+        rustpg_engine::srd::conditions::apply_buff(&mut g.world.hero.effects, rustpg_engine::srd::conditions::Buff::Burning, 0.0, "t_fire");
+        assert!(rustpg_engine::srd::conditions::burning(&g.world.hero.effects));
+        // Six seconds: once 1d4.
+        assert!(until(g, 130, |g| left(g, "box", 40) < first), "{}", g.status());
+        assert_eq!(on_fire(g, "box"), inside, "{:?}", list(g, "burning"));
+        assert!(until(g, 30, |g| !rustpg_engine::srd::conditions::burning(&g.world.hero.effects)), "within a round");
+        let second = left(g, "box", 40);
+        frames(g, 130);
+        assert_eq!(left(g, "box", 40) < second, inside);
+    }
 }
 
 #[test]
@@ -473,8 +620,8 @@ fn the_fire_spells_of_the_projects_say_so() {
         assert_eq!(spells.iter().filter(|s| s.ignites() == Some(true)).map(|s| s.id.as_str()).collect::<Vec<_>>(), ["meteor-swarm"], "{dir}");
         let items: Vec<rustpg_engine::defs::ItemDef> = ron::from_str(&std::fs::read_to_string(root.join(dir).join("defs/items.ron")).unwrap()).unwrap();
         let bursts: Vec<_> = items.iter().filter(|i| i.weapon.as_ref().is_some_and(|w| w.burst_save.is_some())).collect();
-        assert_eq!(bursts.iter().map(|i| i.id.as_str()).collect::<Vec<_>>(), ["alchemists-fire-flask"], "{dir}");
-        let w = bursts[0].weapon.as_ref().unwrap();
-        assert_eq!((w.burst_save, w.dice.as_str(), w.damage_type), (Some(Ability::Dex), "1d4", Some(DamageType::Fire)));
+        let told: Vec<_> = bursts.iter().map(|i| (i.id.as_str(), i.weapon.as_ref().unwrap())).map(|(id, w)| (id, w.burst_save, w.dice.as_str(), w.damage_type)).collect();
+        let want = [("acid-vial", Some(Ability::Dex), "2d6", Some(DamageType::Acid)), ("alchemists-fire-flask", Some(Ability::Dex), "1d4", Some(DamageType::Fire))];
+        assert_eq!(told, want, "{dir}");
     }
 }

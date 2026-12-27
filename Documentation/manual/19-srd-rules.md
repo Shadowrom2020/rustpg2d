@@ -71,11 +71,11 @@ built into the engine; the editor shows them as hover texts.
   encumbrance went in 0.42, 5.2.1 has none); paying takes the smallest coins first,
   and change comes in gold, silver and copper. A character's armor class is its stat block's (what
   it wears is its look).
-- **Alchemist's fire departs from the SRD on purpose** (a house rule of this game). The SRD 5.2.1 has the target make only a Dexterity saving throw; here the thrower
+- **Alchemist's fire and acid depart from the SRD on purpose** (a house rule of this game). The SRD 5.2.1 has the target of either vial make only a Dexterity saving throw; here the thrower
   makes a ranged attack roll, and a creature that is hit makes the save (the SRD's DC, 8 + Dexterity modifier + proficiency bonus): failed, 1d4 fire damage and it
-  burns; passed, half the damage and no burning. A miss does nothing. An object that is hit makes no save. *Acid* keeps the attack roll alone.
+  burns (acid: 2d6 acid damage); passed, half the damage and no burning. A miss does nothing. An object that is hit makes no save.
 - **Burning objects:** cloth and wood burn, by the object's material; what has a damage threshold of 5 or more doesn't, as 1d4 could never harm it. An object has no turn: it
-  burns at the end of the round. A *Web* doesn't burn away, and the computer's monsters never aim fire at objects (a devil's *Hurl Flame*, a magmin's *Touch*).
+  burns at the end of the round. Rainy weather puts out the fires on creatures and objects after a round (the SRD says only *doused*). A *Web* doesn't burn away, and the computer's monsters never aim fire at objects (a devil's *Hurl Flame*, a magmin's *Touch*).
 - **Monsters:** their attacks act, and since 0.32 so do special actions with recharge, legendary
   actions and traits such as Pack Tactics or Regeneration. Since 0.42 their blocks are the SRD
   5.2.1's: what the stat block's fields hold acts (attacks with their riders, save actions,

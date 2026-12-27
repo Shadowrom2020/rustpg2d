@@ -151,6 +151,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
     *Delayed Blast Fireball*, *Fire Bolt*, *Fireball*, *Fire Storm*, *Flaming Sphere* and *Meteor Swarm* (which also damages every object in its area).
   - **What puts them out:** standing in water, the rain of *Create or Destroy Water*, *Sleet Storm* (both put out burning creatures too), *Help* aimed at the thing by who
     stands beside it (an action), and E outside a fight.
+  - **Rain puts out fires** on creatures and things: where it rains, a fire burns for one round. Snow and fog don't, and no rain falls inside a building.
   - **Things can be attacked in a fight:** choose *Attack*, then the crate or the chest. A plain click never does it.
   - For creators: the weapon field **Bursts, saving throw**, the spell part **Ignites**, the action **Put out fires**, `douse(x, y, radius)`. `status` prints
     `burning=`; autoplay's `turn attack X Y` and `turn help X Y` go at things too.
@@ -681,6 +682,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Alchemist's fire is thrown, and a Dexterity save halves it:** the thrower rolls to hit; a creature that is hit makes a Dexterity saving throw (DC 8 + the
   thrower's Dexterity modifier + proficiency bonus). Failed: 1d4 fire damage and it burns. Passed: half the damage and no burning. An object that is hit makes no save.
   A house rule: the SRD 5.2.1 has only the saving throw. The flask is never swung as a club any more, its damage has no Strength on it, and party members can throw it.
+- **Acid works like alchemist's fire:** the vial is thrown, and a creature that is hit makes the same Dexterity save: 2d6 acid damage, or half. An object makes no save.
+  The same house rule. It is no longer splashed at arm's length as a melee strike, and has no Strength on its damage.
 - **A spell being readied can be countered:** it is cast as it is readied, so a foe with *Counterspell* that sees it may counter it then. Countered, nothing
   is held: the action is gone, the slot isn't, as for any countered spell.
 - **An agent's play-test may run up to 15 minutes** (`timeout_secs` up to 900, before 300): on a software renderer a longer script didn't

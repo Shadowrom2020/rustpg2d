@@ -2,7 +2,7 @@
 //! it and a fire spell's bolt go at its armor class. What sets things alight (alchemist's fire, a fire elemental's aura, Fireball:
 //! `SpellPart::Ignites`) sets one of cloth or wood on fire (SRD 5.2.1, *Burning*: "a burning creature or object"): 1d4 fire damage once
 //! a round, at the round's end in a fight and every six seconds of play outside one, until it breaks, stands in water, or somebody
-//! puts it out. A fire never goes from one thing to the next by itself.
+//! puts it out; in the rain it burns for one round. A fire never goes from one thing to the next by itself.
 
 use gfx::prelude::*;
 
@@ -287,9 +287,9 @@ impl Game {
 
     /// The fires on this map's objects burn on: every round that has passed since the last look takes 1d4 fire damage off each
     /// (`WorldState.clock.play_clock`: a fight's round moves it on by six seconds, play outside one by its own seconds; also those that
-    /// passed while the party was on another map). One that stands in water goes out.
+    /// passed while the party was on another map). One that stands in water goes out; where it rains the fire does its damage once more and is out.
     pub(super) fn burn_objects(&mut self) {
-        let now = self.world.clock.play_clock + 0.01;
+        let (now, rain) = (self.world.clock.play_clock + 0.01, self.rained_on());
         for i in 0..self.loaded.entities.len() {
             let Some(due) = self.loaded.entities[i].prop.burning else { continue };
             let Some(o) = self.object_of(i) else {
@@ -297,7 +297,7 @@ impl Game {
                 continue;
             };
             if self.object_in_water(i) {
-                self.object_doused(i);
+                self.object_doused(i, "the water puts out the fire");
                 continue;
             }
             if due > now {
@@ -307,7 +307,7 @@ impl Game {
             self.loaded.entities[i].prop.burning = Some(due + rounds * ROUND);
             let left = self.object_hp(i).map_or(0, |h| h.0);
             let mut dealt = 0;
-            for _ in 0..rounds.min(1000.0) as u32 {
+            for _ in 0..if rain { 1 } else { rounds.min(1000.0) as u32 } {
                 dealt += o.damage_taken(crate::srd::dice::die(4) as i32, Some(DamageType::Fire));
                 if dealt >= left {
                     break;
@@ -316,6 +316,9 @@ impl Game {
             let line = format!("{}: {} {dealt}", self.object_name(i), crate::lang::tr_ui("Burning"));
             self.fight_log(line);
             self.damage_object(i, dealt);
+            if rain && self.object_burns(i) {
+                self.object_doused(i, "the rain puts out the fire");
+            }
             self.persist(i);
         }
     }
@@ -340,10 +343,10 @@ impl Game {
         self.persist(i);
     }
 
-    /// Water puts out the fire on object `i`.
-    fn object_doused(&mut self, i: usize) {
+    /// Water or rain puts out the fire on object `i` (`why`, a runtime text).
+    fn object_doused(&mut self, i: usize, why: &'static str) {
         self.object_fire_out(i);
-        let line = format!("{}: {}", self.object_name(i), crate::lang::tr_ui("the water puts out the fire"));
+        let line = format!("{}: {}", self.object_name(i), crate::lang::tr_ui(why));
         self.said_of_object(line);
     }
 
@@ -354,7 +357,7 @@ impl Game {
         let wet = |p: Vec2| (p / ts - vec2(0.0, 0.5)).distance(at) <= radius + 0.5;
         for i in 0..self.loaded.entities.len() {
             if self.loaded.entities[i].prop.burning.is_some() && wet(self.loaded.entities[i].body.pos) {
-                self.object_doused(i);
+                self.object_doused(i, "the water puts out the fire");
             }
         }
         self.douse_creatures(|g, w| wet(g.who_pos(w)));

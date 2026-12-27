@@ -883,8 +883,8 @@ impl Game {
         who
     }
 
-    fn say_doused(&mut self, w: Who) {
-        let line = format!("{}: {}", self.who_name(w), crate::lang::tr_ui("the water puts out the fire"));
+    fn say_doused(&mut self, w: Who, why: &'static str) {
+        let line = format!("{}: {}", self.who_name(w), crate::lang::tr_ui(why));
         if self.fight.is_some() { self.fight_log(line) } else { self.ui.toast(line) }
     }
 
@@ -893,8 +893,16 @@ impl Game {
         for w in self.creatures_on_fire() {
             if wet(self, w) {
                 self.fire_out(w);
-                self.say_doused(w);
+                self.say_doused(w, "the water puts out the fire");
             }
+        }
+    }
+
+    /// Rain falls on `who`, whose fire has just burnt it as its turn began: it is out.
+    pub(super) fn rain_on(&mut self, who: Who) {
+        if self.rained_on() && conditions::burning(self.who_conditions(who)) {
+            self.fire_out(who);
+            self.say_doused(who, "the rain puts out the fire");
         }
     }
 
@@ -906,7 +914,7 @@ impl Game {
             if wet || self.fight_defenses(w).apply(100, Some(crate::srd::DamageType::Fire)) == 0 {
                 self.fire_out(w);
                 if wet {
-                    self.say_doused(w);
+                    self.say_doused(w, "the water puts out the fire");
                 }
             } else if self.fight.is_none() {
                 for a in self.who_conditions_mut(w).into_iter().flatten().filter(|a| a.buff == Some(conditions::Buff::Burning) && a.remaining.is_none()) {

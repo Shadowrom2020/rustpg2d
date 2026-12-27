@@ -43,6 +43,11 @@ impl Game {
         self.audio.set_rain(rain);
     }
 
+    /// Whether rain falls on whoever stands on this map: where it is drawn falling (not inside a building). It puts out fires.
+    pub(super) fn rained_on(&self) -> bool {
+        self.rain() > 0.0 && !self.indoors()
+    }
+
     /// The ambient light with the weather's tint (rain darkens the scene).
     /// Inside a building the weather is outside: it dims only what comes in through the windows
     /// (`render::interior`), not the lamps and the fill.

@@ -130,7 +130,7 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 350 | 145627 | 823 | 190 | 256 / 60 / 85 / 2 / 24 | 5 |
+| `engine` | 350 | 145644 | 823 | 190 | 256 / 60 / 85 / 2 / 24 | 5 |
 | `content` | 9 | 3712 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
 | `editor-core` | 85 | 39607 | 297 | 75 | 0 / 38 / 0 / 19 / 8 | 0 |
 | `studio` | 94 | 39175 | 257 | 83 | 0 / 0 / 0 / 38 / 1 | 0 |
@@ -141,7 +141,7 @@ tests in `crates/engine/tests/play/`):
 | `packaging` | 1 | 437 | 5 | 1 | 0 / 0 / 0 / 0 / 0 | 0 |
 | `xtask` | 2 | 680 | 8 | 2 | 0 / 0 / 0 / 0 / 0 | 0 |
 
-Read: 146 files of play tests (515 tests), 7 other integration test files, 75 playthrough stages, 12 editor-walk stages, 3 agent clients.
+Read: 146 files of play tests (519 tests), 7 other integration test files, 75 playthrough stages, 12 editor-walk stages, 3 agent clients.
 
 ## 1. Modules against tests
 
@@ -283,7 +283,7 @@ Read: 146 files of play tests (515 tests), 7 other integration test files, 75 pl
 | `src/runtime/barks.rs` | 232 | 2 | 1 | barks pickpocket |  |  |  |  |
 | `src/runtime/battle.rs` | 104 |  | 1 | every_field every_function saved_music |  |  |  |  |
 | `src/runtime/bodies.rs` | 373 | 4 | 1 | attack_clips corpses death +4 |  |  |  |  |
-| `src/runtime/burning.rs` | 409 |  |  | burning_things every_action fires_and_quarries |  | 67 |  |  |
+| `src/runtime/burning.rs` | 412 |  |  | burning_things every_action fires_and_quarries |  | 67 |  |  |
 | `src/runtime/camera.rs` | 179 |  | 5 | every_action every_function party_formation +2 |  |  |  |  |
 | `src/runtime/captions.rs` | 127 |  | 3 | every_field |  |  |  |  |
 | `src/runtime/charwin.rs` | 270 |  | 2 | bad_data every_field party_carry +2 |  | 10 17 22 23 24 26 +5 |  |  |
@@ -416,7 +416,7 @@ Read: 146 files of play tests (515 tests), 7 other integration test files, 75 pl
 | `src/runtime/timing.rs` | 239 |  |  | every_field |  |  |  |  |
 | `src/runtime/traps.rs` | 552 |  |  | every_action every_function hazards +4 |  | 65 |  |  |
 | `src/runtime/travel.rs` | 1210 |  | 5 | every_field intro roadside +5 | editor-core/workspace | 21 26 42 44 49 |  |  |
-| `src/runtime/turns/actions.rs` | 1139 | 3 |  |  |  |  |  |  |
+| `src/runtime/turns/actions.rs` | 1147 | 3 |  |  |  |  |  |  |
 | `src/runtime/turns/ai.rs` | 502 |  |  |  |  |  |  |  |
 | `src/runtime/turns/ai_cast.rs` | 563 | 1 |  |  |  |  |  |  |
 | `src/runtime/turns/asked.rs` | 197 |  |  | every_function hunts |  |  |  |  |
@@ -431,7 +431,7 @@ Read: 146 files of play tests (515 tests), 7 other integration test files, 75 pl
 | `src/runtime/turns/features.rs` | 1960 | 2 | 2 | charges_and_rages creator_casters failed_saves +8 |  |  |  |  |
 | `src/runtime/turns/mastery.rs` | 200 | 1 |  |  |  |  |  |  |
 | `src/runtime/turns/menu.rs` | 689 |  |  | curses_and_ways fight_menu |  |  |  |  |
-| `src/runtime/turns/mod.rs` | 747 |  |  | (common) another_game areas_and_counts +33 |  | 02 03 05 07 08 09 +24 |  |  |
+| `src/runtime/turns/mod.rs` | 748 |  |  | (common) another_game areas_and_counts +33 |  | 02 03 05 07 08 09 +24 |  |  |
 | `src/runtime/turns/monster_actions.rs` | 639 |  |  | fight_by_ai |  |  |  |  |
 | `src/runtime/turns/multi.rs` | 180 |  |  |  |  |  |  |  |
 | `src/runtime/turns/orders.rs` | 345 |  |  |  |  |  |  |  |
@@ -446,7 +446,7 @@ Read: 146 files of play tests (515 tests), 7 other integration test files, 75 pl
 | `src/runtime/vehicles.rs` | 339 | 1 |  | vehicles world_paths |  | 35 49 |  |  |
 | `src/runtime/waiting.rs` | 580 |  | 2 | every_action party_builder undying_and_rest |  | 16 57 60 61 |  |  |
 | `src/runtime/walking.rs` | 374 |  | 2 | damage every_function mastery +11 |  | 10 28 29 30 31 38 +12 |  |  |
-| `src/runtime/weather.rs` | 78 |  |  | every_action long_fight |  |  |  |  |
+| `src/runtime/weather.rs` | 83 |  |  | burning_things every_action long_fight |  |  |  |  |
 | `src/runtime/who.rs` | 118 | 2 | 5 | attack_clips burning_things chasms +27 |  | 58 67 |  |  |
 | `src/runtime/worldmap.rs` | 568 | 1 | 1 | bad_data map_key |  | 64 |  |  |
 | `src/runtime/writer.rs` | 213 | 3 | 3 |  | editor-core/content |  |  |  |
@@ -465,7 +465,7 @@ Read: 146 files of play tests (515 tests), 7 other integration test files, 75 pl
 | `src/script/scenes.rs` | 140 |  | 2 | barks burning_things bursts_and_auras +25 |  | 29 43 45 46 47 48 +7 |  |  |
 | `src/script/spells.rs` | 93 |  | 4 | burning_things bursts_and_auras chasms +16 |  |  |  |  |
 | `src/script/system.rs` | 22 |  | 3 | every_field every_function saved_music |  |  |  |  |
-| `src/script/time.rs` | 24 |  | 1 | curses_and_ways every_action every_field +12 |  |  |  |  |
+| `src/script/time.rs` | 24 |  | 1 | burning_things curses_and_ways every_action +13 |  |  |  |  |
 | `src/script/travel.rs` | 46 |  | 2 | every_function intro roadside +3 |  | 21 26 42 44 49 |  |  |
 | `src/script/vars.rs` | 49 |  | 5 | classes conditions corpses +24 | editor-core/workspace | 60 61 62 |  | mcp_build |
 | `src/script/windows.rs` | 75 |  | 1 | every_function screens |  |  |  |  |

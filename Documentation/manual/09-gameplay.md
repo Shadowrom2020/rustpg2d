@@ -884,12 +884,16 @@ it and its badge is `BRN`. While the hero (or the party member whose turn it is)
 one lies prone. Water puts it out too, and so does the end of the round when no fight is on. Who is immune to fire doesn't burn, and nobody burns twice
 at once. The computer's fighters put it out once they have 8 hit points or fewer. A fire elemental's *Burn* and *Fire Aura*, a magmin's
 *Touch* and a thrown flask of alchemist's fire set alight. The rain of *Create or Destroy Water* and a *Sleet Storm* put out who stands in them.
+**Rain** does too, on every map it falls on, however light: a fire burns for one round there, does its damage once and is out. Snow and fog put out nothing, and
+inside a building no rain falls.
 
 **Alchemist's fire** is a flask that is thrown (up to 20 ft) and shatters, whether it hits or not. The thrower makes a ranged attack roll. A
 creature that is hit then makes a Dexterity saving throw against DC 8 + the thrower's Dexterity modifier + proficiency bonus: failed, it takes 1d4 fire damage
 and starts burning; passed, it takes half the damage and doesn't burn. An object that is hit makes no save: it takes the damage, and burns if it
 can. (The SRD has only the saving throw, no attack roll: [SRD 5.2.1 rules](19-srd-rules.md).) In a fight *Attack* with the flask in hand throws it; outside a
 fight X throws it at the object ahead, and keeps it where there is none.
+
+**Acid** (a vial) works the same way since 0.46: only thrown, an attack roll, then the same Dexterity save: failed, 2d6 acid damage; passed, half. It lights nothing.
 
 **Things burn** too (since 0.46): a prop with [object statistics](#objects) of **cloth** or **wood**. Glass, stone, iron, mithral and adamantine don't, nor does wood so thick
 that 1d4 can't harm it (a damage threshold of 5 or more: a sturdy door), nor what stands in water.
@@ -898,7 +902,7 @@ that 1d4 can't harm it (a damage threshold of 5 or more: a sturdy door), nor wha
   or is on another map. At 0 hit points it breaks as from a blow: a burnt chest stands open with its things in it.
 - Alchemist's fire sets it alight, a fire elemental's *Fire Aura*, and the spells whose text says so: *Burning Hands*, *Delayed Blast Fireball*,
   *Fire Bolt* (aimed at the thing itself), *Fireball*, *Fire Storm*, *Flaming Sphere* (what it is rolled against) and *Meteor Swarm*, which also damages every object in its area.
-- Water puts it out (*Create or Destroy Water*'s rain, *Sleet Storm*, `douse` of a script), and so does somebody beside it: *Help* aimed at it in a fight (the action), E outside one.
+- Rain puts it out after one round. So does water at once (*Create or Destroy Water*'s rain, *Sleet Storm*, `douse` of a script), and so does somebody beside it: *Help* aimed at it in a fight (the action), E outside one.
 - A fire never goes from one thing to the next, or to a creature, by itself.
 
 `status` prints `burning=` (`name@x,y`).
@@ -2287,7 +2291,7 @@ Special abilities*):
 - **Regeneration**: hit points at the start of its turns, unless it took the damage that stops it
   since its last turn (a troll: fire or acid). A troll at 0 hit points falls, still twitching, and
   gets up on its turn; only fire or acid then lets it die. Alchemist's fire and acid (*Wren* sells
-  them in the example) are thrown and shatter; the fire [burns](#burning) until it is put out.
+  them in the example) are thrown and shatter, with a Dexterity save for half; the fire [burns](#burning) until it is put out.
 - **Death bursts** (since 0.46): the dust, ice, magma and steam mephits, the magmin and the balor burst when they die: everyone in the area,
   friend or foe, makes the save and takes the damage, half on a success. Kill them from afar, or beside their friends: one burst can set off
   another. It bursts outside fights too. Nothing bursts from a creature that fled, was knocked out, fell into a deadly chasm, was

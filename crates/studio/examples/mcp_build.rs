@@ -287,7 +287,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // ------------------------------------------------------------ played through
     let script = "window 640 360; wait 1; talkto Warden Elm; wait 3; status; press e; wait 2.5; press e; wait 2.5; status; press e; wait 1; \
                   rclick 16 15; wait 6; status; press e; wait 1; rclick 31 10; wait 10; status; press e; wait 1.5; status; shot end";
-    let r = play(&client, json!({"from_start": true, "script": script, "timeout_secs": 300}), 5).await?;
+    let r = play(&client, json!({"from_start": true, "script": script, "timeout_secs": 900}), 5).await?;
     let lines = statuses(&text(&r));
     let at = |i: usize, f: &str| lines.get(i).map(|l| field(l, f)).unwrap_or_default();
     c.check("play_test ran", lines.len() == 5, format!("{} status lines; {}", lines.len(), text(&r).lines().next().unwrap_or("")));

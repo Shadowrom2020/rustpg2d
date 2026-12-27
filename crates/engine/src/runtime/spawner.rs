@@ -192,9 +192,9 @@ impl Game {
         (encounter::pick(&pool, budget, seed), budget)
     }
 
-    /// What defeating a character of definition `id` is worth: its stat block's XP.
+    /// What a character of definition `id` counts in an encounter's difficulty: its stat block's XP, and its class's share.
     fn character_xp(&self, id: &str) -> u32 {
-        self.project.db.character(id).map_or(0, |d| d.stats.as_ref().map_or(0, |s| s.xp))
+        self.project.db.character(id).map_or(0, crate::srd::encounter::foe_xp)
     }
 
     /// The member of spawner `si`'s group that is missing now (the first of the group whose

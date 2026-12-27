@@ -6,7 +6,7 @@
 use rustpg_engine::classes::HeroClass;
 use rustpg_engine::defs::{Behavior, EquipSlot};
 use rustpg_engine::entity::EntityKind;
-use rustpg_engine::events::{Action, Trigger, TriggerOn, VarOp};
+use rustpg_engine::events::{Action, Cond, Condition, Trigger, TriggerOn, VarOp};
 use rustpg_engine::inventory::ItemStack;
 use rustpg_engine::map::Map;
 use rustpg_engine::project::Project;
@@ -192,6 +192,11 @@ fn the_last_blow_knocks_out_or_kills_as_the_player_says() {
     let mut game = room(&tmp, "finishroom", |m| {
         put(m, EntityKind::Character, "t_weak", "Ann", 5, 6);
         put(m, EntityKind::Character, "t_weak", "Bob", 4, 5);
+        let asks = ["Ann", "Bob", "t_weak"].map(|n| {
+            let set = |value| vec![Action::SetVar { name: format!("t_out_{n}"), op: VarOp::Set, value }];
+            Action::If { conditions: vec![Condition { cond: Cond::KnockedOut { name: n.into() }, negate: false }], then: set(1), otherwise: set(0) }
+        });
+        testroom::event(m, "who_lies", asks.to_vec());
     });
     let g = &mut game;
     g.turn_command("start");
@@ -219,6 +224,9 @@ fn the_last_blow_knocks_out_or_kills_as_the_player_says() {
     assert_eq!((field(g, "knocked_out"), field(g, "out_cold")), ("Ann@finishroom".into(), "Ann:1.0h".into()));
     assert!(field(g, "corpses").contains("Bob") && !field(g, "corpses").contains("Ann"), "{}", field(g, "corpses"));
     assert_eq!((g.world.var("t_ended"), field(g, "autosave")), (1, "saved".into()));
+    // An event's *Knocked out* knows the two apart, by the name and by the definition.
+    run(g, r#"emit("who_lies")"#, 5);
+    assert_eq!(["Ann", "Bob", "t_weak"].map(|n| g.world.var(&format!("t_out_{n}"))), [1, 0, 1]);
 }
 
 #[test]

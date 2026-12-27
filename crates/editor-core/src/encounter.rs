@@ -13,14 +13,15 @@ use rustpg_engine::srd::encounter::{self, Difficulty, EncounterEntry, Rating};
 
 use crate::workspace::Workspace;
 
-/// One kind of monster an encounter lists: its definition, the name shown, its XP and how many (the most, for a zone
-/// with a difficulty).
+/// One kind of monster an encounter lists: its definition, the name shown, its XP (`encounter::foe_xp`: its class counted), how
+/// many (the most, for a zone with a difficulty), and what its class adds to that XP ("Rogue of level 3", 50).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Monster {
     pub character: String,
     pub name: String,
     pub xp: u32,
     pub count: u32,
+    pub class: Option<(String, u32)>,
 }
 
 /// How hard an encounter zone is for a party.
@@ -50,14 +51,15 @@ pub struct EncounterFacts {
 }
 
 impl EncounterFacts {
-    /// What the group is, counted: "4 Giant Rat (25 XP each), 1 Dire Wolf (200 XP)".
+    /// What the group is, counted: "4 Giant Rat (25 XP each), 1 Bandit (75 XP, 50 of it as a Rogue of level 3)".
     pub fn group_words(&self) -> String {
         let words: Vec<String> = self
             .monsters
             .iter()
             .filter_map(|m| {
                 let n = self.group.iter().filter(|g| **g == m.character).count();
-                (n > 0).then(|| format!("{n} {} ({} XP{})", m.name, m.xp, if n > 1 { " each" } else { "" }))
+                let class = m.class.as_ref().map_or(String::new(), |(c, xp)| format!(", {xp} of it as a {c}"));
+                (n > 0).then(|| format!("{n} {} ({} XP{}{class})", m.name, m.xp, if n > 1 { " each" } else { "" }))
             })
             .collect();
         if words.is_empty() { "no monsters".into() } else { words.join(", ") }
@@ -176,8 +178,12 @@ impl Workspace {
                 Monster {
                     character: m.character.clone(),
                     name: d.map_or_else(|| m.character.clone(), |d| if d.name.is_empty() { m.character.clone() } else { d.name.clone() }),
-                    xp: d.and_then(|d| d.stats.as_ref()).map_or(0, |s| s.xp),
+                    xp: d.map_or(0, encounter::foe_xp),
                     count: m.count,
+                    class: d.and_then(|d| Some((d.class.as_ref().filter(|c| !c.class.is_empty())?, d.level.max(1)))).map(|(c, level)| {
+                        let name = self.project.db.class(&c.class).map_or(c.class.clone(), |x| x.name.clone());
+                        (format!("{name} of level {level}"), encounter::class_xp(level))
+                    }),
                 }
             })
             .collect()
@@ -316,6 +322,22 @@ mod tests {
         ws.set_zone_value(uid, v).unwrap();
         ws.history_frame(None);
         (dir, ws)
+    }
+
+    /// A foe with a class counts for more than its stat block, and the group says so.
+    #[test]
+    fn a_foes_class_counts_in_the_difficulty() {
+        let (dir, mut ws) = den("classed", Difficulty::Fixed, 0);
+        ws.project.db.classes.push(rustpg_engine::classes::ClassDef { id: "rogue".into(), name: "Rogue".into(), ..Default::default() });
+        let wolf = ws.project.db.characters.iter_mut().find(|c| c.id == "wolf").unwrap();
+        (wolf.class, wolf.level) = (Some(rustpg_engine::classes::HeroClass { class: "rogue".into(), ..Default::default() }), 4);
+        let f = ws.encounter_facts("den", "rats", None, None).unwrap();
+        assert_eq!((f.xp, f.rating), (4 * 25 + 50 + 200, Rating::High), "level 4: the XP of a challenge rating of 1 more");
+        assert!(f.group_words().ends_with("1 wolf (250 XP, 200 of it as a Rogue of level 4)"), "{}", f.group_words());
+        // Its class named without a level: level 1.
+        ws.project.db.characters.iter_mut().find(|c| c.id == "wolf").unwrap().level = 0;
+        assert_eq!(ws.encounter_facts("den", "rats", None, None).unwrap().xp, 4 * 25 + 50 + 50);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A listed group is rated for the game's party at the zone's level: four rats and a wolf (150 XP) are Low for four

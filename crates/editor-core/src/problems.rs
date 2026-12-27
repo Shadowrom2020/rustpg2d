@@ -14,6 +14,7 @@ use rustpg_engine::events::Trigger;
 use rustpg_engine::map::{Map, ZoneKind};
 use rustpg_engine::refactor::RefKind;
 
+use crate::filestamp::FileStamp;
 use crate::workspace::Workspace;
 use crate::search::Target;
 
@@ -261,7 +262,7 @@ fn own_text(kind: RefKind, id: &str) -> String {
 
 /// A map as read from its file (cached until the file changes).
 struct MapFile {
-    stamp: (u64, u64),
+    stamp: FileStamp,
     map: Option<Map>,
     /// What loading left out, or why it failed.
     warnings: Vec<String>,
@@ -300,7 +301,7 @@ pub struct Problems {
 
 /// A model's files as they were read for their clips (their modified times and lengths), and the
 /// clips' names (None: a file couldn't be read).
-type ClipsRead = (Vec<(u128, u64)>, Option<Vec<String>>);
+type ClipsRead = (Vec<(String, FileStamp)>, Option<Vec<String>>);
 
 /// A group of the Problems panel: (severity, area, the entries shown, the kinds folded with how
 /// many of each are hidden).
@@ -698,13 +699,14 @@ impl Workspace {
     fn problem_clips(&mut self) {
         let mut kept = std::mem::take(&mut self.problems.clips);
         let root = &self.project.root;
-        let stamp = |f: &str| std::fs::metadata(root.join(f)).ok().map_or((0, 0), |m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()), m.len()));
         for m in self.project.db.models.iter().filter(|m| m.rig.is_none() && !m.clips.is_empty() && !self.assets.models.is_loaded(&m.id)) {
             let files: Vec<&String> = std::iter::once(&m.file).chain(&m.clip_files).chain(&m.shared_clips).collect();
-            let stamps: Vec<(u128, u64)> = files.iter().map(|f| stamp(f)).collect();
-            let read = match kept.remove(&m.id) {
-                Some(r) if r.0 == stamps => r,
-                _ => {
+            // (Kept by the files it was read from: another file in the model's list is another key.)
+            let still = |r: &mut ClipsRead| r.0.len() == files.len() && r.0.iter_mut().zip(&files).all(|((name, s), f)| name == *f && s.still_kept(&root.join(f)));
+            let read = match kept.remove(&m.id).and_then(|mut r| still(&mut r).then_some(r)) {
+                Some(r) => r,
+                None => {
+                    let stamps = files.iter().map(|f| ((*f).clone(), FileStamp::of(&root.join(f)))).collect();
                     let names: Option<Vec<String>> = files.iter().map(|f| rustpg_engine::model::clip_names_in_file(&root.join(f)).ok()).collect::<Option<Vec<_>>>().map(|n| n.concat());
                     (stamps, names)
                 }
@@ -728,10 +730,10 @@ impl Workspace {
         self.problems.maps.retain(|n, _| names.contains(n));
         for name in names {
             let path = self.project.map_path(&name);
-            let stamp = crate::refs::file_stamp(&path);
-            if self.problems.maps.get(&name).is_some_and(|f| f.stamp == stamp && stamp != (0, 0)) {
+            if self.problems.maps.get_mut(&name).is_some_and(|f| f.stamp.there() && f.stamp.still_kept(&path)) {
                 continue;
             }
+            let stamp = FileStamp::of(&path);
             let mut warnings = Vec::new();
             let mut unknown = Vec::new();
             let map = match rustpg_engine::map::io::load_with_meta(&path, &mut |w| warnings.push(w)) {
@@ -2363,5 +2365,40 @@ mod tests {
         }
         assert!(!says(&ws, "route \"sea\""), "a sea route is no problem: {:?}", lines(&ws));
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A map and a model's file, each written twice within a step of the clock and as long the second time: the list goes
+    /// by what they hold now.
+    #[test]
+    fn files_written_again_at_once_are_checked_again() {
+        use crate::filestamp::tests::{coarse_clock, rename_zone_at_once, rewrite_at_once};
+        coarse_clock();
+        let dir = std::env::temp_dir().join(format!("rustpg_problems_again_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        ws.problem_maps();
+        let first = |ws: &Workspace| ws.problems.maps["start"].map.as_ref().unwrap().zones[0].name.clone();
+        let old = first(&ws);
+        let new = rename_zone_at_once(&ws, "start");
+        assert_ne!(old, new);
+        ws.problem_maps();
+        assert_eq!(first(&ws), new);
+        // The clips of a model that isn't loaded.
+        let glb = std::fs::read(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../engine/tests/fixtures/model_two_bones.glb")).unwrap();
+        let file = dir.join("models/bones.glb");
+        std::fs::create_dir_all(dir.join("models")).unwrap();
+        std::fs::write(&file, &glb).unwrap();
+        let clip = |clip: &str| rustpg_engine::defs::ClipMap { anim: "idle".into(), clip: clip.into(), fps: 12.0, hit: None };
+        ws.project.db.models.push(rustpg_engine::defs::ModelDef { clips: vec![clip("bend")], ..rustpg_engine::defs::ModelDef::new("bones", "models/bones.glb") });
+        ws.problem_clips();
+        assert_eq!(ws.clips_of("bones"), Some(vec!["bend".to_string()]));
+        let at = glb.windows(6).position(|w| w == b"\"bend\"").unwrap();
+        let mut other = glb.clone();
+        other[at..at + 6].copy_from_slice(b"\"sway\"");
+        rewrite_at_once(&file, &other);
+        ws.problem_clips();
+        assert_eq!(ws.clips_of("bones"), Some(vec!["sway".to_string()]));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

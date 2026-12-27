@@ -35,6 +35,12 @@ def stage(t):
 
     g = t.editor(t.example("running"), "running")
     g.do("play village 30 24", "wait 3")
+    g.check("the Messages panel: what the game said", ["playmessages clear", "playconsole modifier(\"no_such_skill\")", "playmessages on", "wait 0.8", "playmessages"], match=r"\[playmessages\] 1: .*village.*modifier: 'no_such_skill' is no ability, skill or tool")
+    g.shot("messages", 0.8)
+    g.check("one kind of message alone", ["playmessages kind script", "wait 0.3", "playmessages kind events"], match=r"\[playmessages\] script:1[\s\S]*\[playmessages\] events:0")
+    g.check("a kind there isn't, a message there isn't", ["playmessages kind gossip", "playmessages 9"], match=r"no kind 'gossip'[\s\S]*no message 9")
+    g.check("the messages forgotten, every kind again", ["playmessages kind -", "playmessages clear", "wait 0.3", "playmessages"], has="[playmessages] all:0")
+    g.check("the own window's log in its place", ["playmessages ownwindow on", "playmessages ownwindow off", "playmessages off"], match=r"all:\d+:ownwindow[\s\S]*\[playmessages\] all:0")
     g.check("a key tap", ["key e", "wait 1", "status"], has="[game]")
     g.check("walking with a key held", ["status", "keyhold down 1", "wait 0.5", "status"], has="[game]")
     g.check("pause", ["pause", "wait 0.5", "status"], has="frame_ms=0.0/0.0")

@@ -68,7 +68,7 @@ impl Game {
     pub(super) fn who_class_level(&self, who: Who) -> u32 {
         match who.npc() {
             None => self.world.player_level(),
-            Some(uid) => self.member_class(uid).map_or(1, |m| m.1),
+            Some(uid) => self.member_class(uid).or_else(|| self.own_class(uid)).map_or(1, |m| m.1),
         }
     }
 
@@ -153,9 +153,11 @@ impl Game {
     }
 
     /// The classes a combatant casts with: each with its spellcasting and its class level, the
-    /// first class first (several: multiclassing).
+    /// first class first (several: multiclassing). The hero's and a party member's: anyone else casts by its stat block,
+    /// a class's spells among them ([`Game::monster_casting`], [`Game::add_own_class`]).
     pub(super) fn casting_classes(&self, who: Who) -> Vec<(&ClassDef, &Spellcasting, u32)> {
-        self.who_classes(who)
+        who.npc()
+            .map_or_else(|| self.who_classes(who), |uid| self.member_classes(uid))
             .iter()
             .filter_map(|(hc, l)| {
                 let c = self.project.db.class(&hc.class)?;
@@ -190,7 +192,7 @@ impl Game {
     pub(super) fn caster_abilities(&self, who: Who) -> crate::srd::Abilities {
         match who.npc() {
             None => self.world.person.abilities,
-            Some(uid) => self.member_block(uid).map(|b| b.abilities).unwrap_or_default(),
+            Some(uid) => self.member_block(uid).or_else(|| self.who_block(who)).map(|b| b.abilities).unwrap_or_default(),
         }
     }
 

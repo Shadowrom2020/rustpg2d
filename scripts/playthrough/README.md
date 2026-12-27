@@ -66,3 +66,4 @@ described at the top of `play.py` (`@at MAP X Y` stands the hero of the copied s
 | 59-pickpocket | 09 | caught three times in Ida's pocket: she turns hostile, the standing with the humans falls by 5 |
 | 60, 61, 62-elder* | 09 | the elder can't die (*Cannot die*, sent home by his *Would have died* event): struck outside a fight, by exhaustion and by "defeat all enemies" (at home, talked to, back next day), by an area spell in a fight; a monster's fight beside him |
 | 63-home-bed-rest | 28 | the own bed: a long rest; a second sleep within a day passes the hours and gives nothing |
+| 64-pointer-words | 38 | what only the pointer does: a vein mined with the button held, an item dragged from bag to bag, a description scrolled, the map's buttons, a foe pointed at and struck by a click, critically |

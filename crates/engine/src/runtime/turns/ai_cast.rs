@@ -532,11 +532,14 @@ impl Game {
         self.act_on(&aim, target).is_ok()
     }
 
-    /// Nimble Escape's Hide as the bonus action, when it is out of plain sight (obscured or behind
+    /// Nimble Escape's or a class's (Cunning Action) Hide as the bonus action, when it is out of plain sight (obscured or behind
     /// three-quarters cover from every foe): Stealth against DC 15 (SRD 5.2.1).
     pub(super) fn ai_hide_bonus(&mut self, me: Who, side: Side) {
         let foes: Vec<Who> = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().filter(|f| f.side != side && !f.out && !f.down).map(|f| f.who).collect());
         if foes.iter().any(|f| self.sees(*f, me) == super::vision::Sight::Clear && self.cover(*f, me) < crate::srd::combat::Cover::ThreeQuarters) {
+            return;
+        }
+        if self.ai_bonus_basic(me, "hide") {
             return;
         }
         let ok = self.try_hide(me);

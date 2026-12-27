@@ -38,6 +38,9 @@ pub(in crate::runtime) struct ClassFx {
     /// Sacred Weapon: the attack bonus and the rounds left.
     pub weapon_buff: (i32, u32),
     pub temp_hp: i32,
+    /// The uses spent of its class's resources, for someone in no party (the hero's and the members' are kept,
+    /// `CharacterState::spent`): each fight begins with all of them.
+    pub spent: BTreeMap<String, i32>,
 }
 
 impl Game {
@@ -51,9 +54,9 @@ impl Game {
     /// A combatant's proficiency bonus.
     pub(in crate::runtime) fn who_prof(&self, who: Who) -> i32 {
         match who {
-            // (The hero's by his level; a stat block's by its class levels or its challenge rating.)
+            // (The hero's by his level; a stat block's by its class levels or its challenge rating, the higher.)
             Who::HERO => crate::srd::abilities::proficiency_bonus(self.world.player_level()),
-            w => self.who_block(w).map_or(2, |b| crate::srd::abilities::proficiency_bonus(b.proficiency_level())),
+            w => self.who_block(w).map_or(2, |b| crate::srd::abilities::proficiency_bonus(b.proficiency_level().max(w.npc().and_then(|uid| self.own_class(uid)).map_or(1, |c| c.1)))),
         }
     }
 
@@ -152,9 +155,16 @@ impl Game {
 
     // ----------------------------------------------------------------------- resources
 
-    /// The uses spent of a combatant's resources (the hero's, a party member's saved ones).
+    /// The uses spent of a combatant's resources (the hero's, a party member's saved ones; anyone else's in this fight).
     fn spent_of(&self, who: Who) -> BTreeMap<String, i32> {
-        self.sheet(who).map_or_else(BTreeMap::new, |s| s.spent.clone())
+        self.sheet(who).map_or_else(|| self.fx(who).spent, |s| s.spent.clone())
+    }
+
+    fn spent_mut(&mut self, who: Who) -> Option<&mut BTreeMap<String, i32>> {
+        if self.sheet(who).is_some() {
+            return self.sheet_mut(who).map(|s| &mut s.spent);
+        }
+        self.fx_mut(who).map(|x| &mut x.spent)
     }
 
     /// Uses of resource `id` left and the most (None = it has no such resource).
@@ -174,8 +184,8 @@ impl Game {
     }
 
     fn spend(&mut self, who: Who, id: &str, n: i32) {
-        if let Some(s) = self.sheet_mut(who) {
-            *s.spent.entry(id.to_string()).or_insert(0) += n;
+        if let Some(spent) = self.spent_mut(who) {
+            *spent.entry(id.to_string()).or_insert(0) += n;
         }
     }
 
@@ -510,7 +520,7 @@ impl Game {
                 } else {
                     self.fight.as_ref().ok_or("No fight")?.order.iter().filter(|f| f.side != me.side && !f.out && !f.down).map(|f| f.who).filter(|w| self.tiles_between(me.who, *w) <= tiles).collect()
                 };
-                let mut foes: Vec<Who> = foes.into_iter().filter(|w| types.is_empty() || self.who_block(*w).is_some_and(|b| types.iter().any(|t| b.creature_type.to_ascii_lowercase().contains(t.as_str())))).collect();
+                let mut foes: Vec<Who> = foes.into_iter().filter(|w| self.of_types(*w, types)).collect();
                 // (Abjure Foes: as many as the Charisma modifier, the nearest.)
                 if let Some(a) = up_to {
                     foes.sort_by_key(|w| self.tiles_between(me.who, *w));
@@ -1063,9 +1073,9 @@ impl Game {
             if (max - left) * 2 < max || max == 0 || self.spent_of(who).contains_key(RAGES_REGAINED) {
                 continue;
             }
-            if let Some(s) = self.sheet_mut(who) {
-                s.spent.remove(&rage.resource);
-                s.spent.insert(RAGES_REGAINED.into(), 1);
+            if let Some(spent) = self.spent_mut(who) {
+                spent.remove(&rage.resource);
+                spent.insert(RAGES_REGAINED.into(), 1);
             }
             self.fight_log(format!("{}: {} {max}/{max}", self.who_name(who), crate::lang::tr(&rage.name)));
         }
@@ -1766,11 +1776,20 @@ impl Game {
         again(self)
     }
 
+    /// Whether `who` is a creature of one of `types` (`undead`); none listed: anyone is.
+    fn of_types(&self, who: Who, types: &[String]) -> bool {
+        types.is_empty() || self.who_block(who).is_some_and(|b| types.iter().any(|t| b.creature_type.to_ascii_lowercase().contains(t.as_str())))
+    }
+
     // -------------------------------------------------------------------------------- AI
 
-    /// A party member's class actions on its AI turn: Rage when foes are near, a heal below half
-    /// its hit points, Steady Aim when it attacks from where it stands, Action Surge when its attacks are spent and a foe is in reach, Martial Arts'
-    /// and Flurry of Blows' strikes after attacking. True when it did one (the AI's step is over).
+    /// The class actions of anyone the AI plays, a party member or a foe with a class: healing first (itself below half its
+    /// hit points, an ally in reach below half, several badly hurt ones), then what makes foes run or cower (Turn Undead: one
+    /// undead is enough, else two foes), Rage when foes are near, Patient Defense's dodge among several when badly hurt, then
+    /// what helps its attack (Steady Aim when it attacks from where it stands, Reckless Attack while it is well, Sacred Weapon, Bardic
+    /// Inspiration for an ally, Divine Spark when no foe is beside it), Action Surge when its attacks are spent and a foe is
+    /// in reach, Martial Arts' and Flurry of Blows' strikes after attacking. (Dash, Disengage and Hide as a bonus action, Cunning
+    /// Action: [`Game::bonus_basic`], where the AI walks.) True when it did one (the AI's step is over).
     pub(super) fn ai_class_step(&mut self, who: Who, side: Side) -> bool {
         let acts = self.class_acts(who);
         if acts.is_empty() {
@@ -1782,16 +1801,57 @@ impl Game {
         if foes.is_empty() {
             return false;
         }
+        let allies: Vec<(Who, bool)> = c.order.iter().filter(|f| f.side == side && !f.out && f.who != who).map(|f| (f.who, f.down)).collect();
         let near = |g: &Game, tiles: i32| foes.iter().copied().filter(|f| g.tiles_between(who, *f) <= tiles).min_by_key(|f| g.who_hp(*f).0);
         let (hp, max) = self.who_hp(who);
+        let hurt = |g: &Game, w: Who| {
+            let (hp, max) = g.who_hp(w);
+            hp * 2 < max && !g.cant_regain_hp(w)
+        };
+        // (The ally in reach that is worst off, by its share of hit points.)
+        let patient = |g: &Game, tiles: i32| allies.iter().map(|a| a.0).filter(|w| g.tiles_between(who, *w) <= tiles && hurt(g, *w)).min_by_key(|w| g.who_hp(*w).0 * 1000 / g.who_hp(*w).1.max(1));
+        let reach = |g: &Game, a: &ClassAct| match g.act_target(a) {
+            ActTarget::Ally { tiles, .. } | ActTarget::Foe { tiles } | ActTarget::Tile { tiles } => tiles,
+            ActTarget::Myself => 0,
+        };
+        let swings = turn.attacks_on();
+        let mut acts = acts;
+        acts.sort_by_key(|a| match &a.effect {
+            ActEffect::Heal { .. } | ActEffect::HealPool | ActEffect::HealAllies { .. } | ActEffect::Power { heal: true, .. } => 0,
+            ActEffect::AreaSave { .. } => 1,
+            ActEffect::Rage | ActEffect::Basic { .. } => 2,
+            _ => 3,
+        });
         for a in &acts {
-            if self.class_act_ready(who, a).is_err() {
+            if a.cost == ActCost::Reaction || self.class_act_ready(who, a).is_err() {
                 continue;
             }
             let target = match &a.effect {
                 ActEffect::Rage if near(self, 6).is_some() && self.concentration_of(who).is_none() => Some(who),
                 ActEffect::Heal { .. } if hp * 2 < max => Some(who),
-                ActEffect::HealPool if hp * 2 < max => Some(who),
+                ActEffect::HealPool | ActEffect::Power { heal: true, .. } if hurt(self, who) => Some(who),
+                ActEffect::HealPool | ActEffect::Power { heal: true, .. } => patient(self, reach(self, a)),
+                // (Worth it when half of what it gives is needed, or someone lies at 0.)
+                ActEffect::HealAllies { feet, per_level } => {
+                    let tiles = (*feet / 5) as i32;
+                    let within: Vec<Who> = std::iter::once(who).chain(allies.iter().map(|x| x.0)).filter(|w| self.tiles_between(who, *w) <= tiles && !self.cant_regain_hp(*w)).collect();
+                    let missing: i32 = within.iter().map(|w| { let (hp, max) = self.who_hp(*w); (max / 2 - hp).max(0) }).sum();
+                    (missing * 2 >= per_level * a.level.max(1) as i32 || (missing > 0 && within.iter().any(|w| self.who_hp(*w).0 <= 0))).then_some(who)
+                }
+                ActEffect::AreaSave { feet, condition, types, single, .. } => {
+                    let tiles = (*feet / 5) as i32;
+                    let caught: Vec<Who> = foes.iter().copied().filter(|w| self.tiles_between(who, *w) <= tiles && self.of_types(*w, types) && !conditions::has(self.who_conditions(*w), *condition) && !self.immune_to_condition(*w, *condition)).collect();
+                    // (Of an action that asks for nobody in particular, two at least; the strongest where it takes one.)
+                    let enough = *single || !types.is_empty() || caught.len() >= 2 || a.cost != ActCost::Action;
+                    if enough { caught.into_iter().max_by_key(|w| self.who_hp(*w).0).map(|w| if *single { w } else { who }) } else { None }
+                }
+                ActEffect::Basic { act } if act.split(',').any(|x| x.trim() == "dodge") && hp * 2 < max && foes.iter().filter(|f| self.tiles_between(who, **f) <= 1).count() >= 2 => Some(who),
+                ActEffect::GiveDie { .. } => allies.iter().filter(|x| !x.1).map(|x| x.0).filter(|w| self.tiles_between(who, *w) <= reach(self, a) && self.fx(*w).inspiration == 0).max_by_key(|w| self.who_hp(*w).0),
+                ActEffect::WeaponBuff { .. } if swings && near(self, 1).is_some() && self.fx(who).weapon_buff.1 == 0 => Some(who),
+                ActEffect::Reckless if swings && !turn.attacked && hp * 2 > max && near(self, 1).is_some() && self.attack_specs(who).iter().any(|s| !s.ranged && s.ability.is_none_or(|x| x == Ability::Str)) => Some(who),
+                ActEffect::TempHp { .. } if a.cost != ActCost::Action && near(self, 6).is_some() && self.temp_hp_of(who) == 0 => Some(who),
+                // (With the action: when nobody is beside it to strike, or it does far more than a blow, Quivering Palm.)
+                ActEffect::Power { heal: false, dice, .. } if a.cost != ActCost::Action || near(self, 1).is_none() || super::ai_cast::average(crate::skills::dice_at(dice, a.level).unwrap_or("")) >= 25 => near(self, reach(self, a)),
                 ActEffect::SteadyAim if self.ai_aims(who, &foes) => Some(who),
                 ActEffect::ExtraAction if turn.action && turn.attacks_left == 0 && near(self, 1).is_some() => Some(who),
                 // (Bonus strikes once the Attack action's attacks are made; no Frenzy: its exhaustion.)
@@ -1826,6 +1886,20 @@ pub(super) struct Laid<'a> {
 }
 
 impl Game {
+    /// The class action with which `who` takes `what` (`dash`, `disengage`, `hide`) as a bonus action now (Cunning Action, Step
+    /// of the Wind): one that costs nothing more first, then one with a use left.
+    pub(super) fn bonus_basic(&self, who: Who, what: &str) -> Option<String> {
+        let mut acts = self.class_acts(who);
+        acts.retain(|a| a.cost == ActCost::Bonus && matches!(&a.effect, ActEffect::Basic { act } if act.split(',').any(|x| x.trim() == what)) && self.class_act_ready(who, a).is_ok());
+        acts.sort_by_key(|a| !a.resource.is_empty());
+        acts.into_iter().next().map(|a| a.id)
+    }
+
+    /// [`Self::bonus_basic`], taken. True when it had one.
+    pub(super) fn ai_bonus_basic(&mut self, who: Who, what: &str) -> bool {
+        self.bonus_basic(who, what).is_some_and(|id| self.use_class_act(&id, who).is_ok())
+    }
+
     /// The last of an AI turn, its attacks made or nobody in reach: thieves' tools with the bonus action still left (Fast
     /// Hands) on a found trap, for the party's side, or, when it could attack nobody, on the lock of a door or gate in its way
     /// (no chest). Only where its average roll does it. True when it tried.

@@ -198,6 +198,20 @@ monster_spells::a_whirlwind_wanders_and_holds_whom_it_takes
 monster_spells::spirit_guardians_come_over_a_foe
 monster_spells::the_cheaper_slot_brings_up_who_is_down
 roadside::a_foe_that_got_away_leaves_the_way_clear
+
+# The second ten of the coverage map (small rooms of their own, seconds each) and foes with a class: nothing else that CI runs
+# reaches a sprung trap's events, a bought home, a search, the performance report or a class played by the AI for a foe.
+conditions::every_condition_says_no_then_yes
+trap_events::a_trap_springs_or_is_disarmed_and_its_events_run
+trap_events::a_fall_into_a_chasm_runs_the_maps_and_the_characters_events
+own_home::a_home_is_bought_named_furnished_and_there_again
+perf_report::the_perf_report_tells_loading_frames_and_fights
+searching::a_search_finds_a_secret_where_it_is_and_when_it_rolls_enough
+searching::detection_spells_mark_what_they_sense_within_thirty_feet
+things_used::a_lever_a_sign_and_a_crate_do_what_they_are_for
+things_used::a_played_animation_runs_its_length_where_it_was_played
+fight_by_ai::a_bandit_rogue_dashes_strikes_from_behind_and_runs_by_its_class
+fight_by_ai::a_hostile_cleric_turns_the_dead_heals_and_casts_by_its_class
 # What happens around a creature: death bursts, auras, stenches.
 bursts_and_auras::a_burst_hurts_those_near_and_a_save_halves_it
 bursts_and_auras::a_burst_sets_off_another_and_nobody_dies_twice

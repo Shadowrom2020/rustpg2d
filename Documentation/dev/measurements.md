@@ -26,7 +26,17 @@ manual's `17-testing.md` explains. A new number replaces the old one of its kind
 | a fight's first round, 30 fighters (s) | - | 2.4 |
 | the worst frame of a map change (ms) | 41.2 (37 to 41) | 21.5 there, 64.3 back |
 
-Of the example's time to the first frame, about 125 ms are the ground materials' pictures, decoded at every start (2026-12-24).
+**The ground materials' pictures** (debug build, 2026-12-27, two other builds running beside it, so every number is higher than above; the
+build before and the one that keeps their colours started in turns, medians of nine and six starts after a first one):
+
+| | Example before | Example now | Stress before | Stress now |
+|---|---|---|---|---|
+| the step `materials` (ms) | 168 | 1.0 | 204 | 1.3 |
+| all assets (ms) | 1311 | 1130 | 1662 | 1493 |
+| first frame (ms) | 2639 | 2473 | 6441 | 6151 |
+
+A first start (`measure.sh`, cold) decodes them as before: 116 and 218 ms before, 157 and 179 now on the example, 156 and 223, then 244 and 241 on the
+stress project, the same work within the machine's noise; the kept file is a few kilobytes.
 
 **A release build** (`measure.sh`, three times three runs, 2026-12-26, on a machine that was busier than on 2026-12-06, when the village took 1.1
 to 1.2 ms standing and the stress map 3.1): the example 1.7 to 2.0 ms standing, 1.8 to 2.0 walking, 2.3 to 4.5 in a fight; the stress map 16.5 to 16.8

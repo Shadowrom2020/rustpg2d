@@ -815,9 +815,8 @@ impl Workspace {
         self.build_room_with(r, wall, floor, all_sides, roof, "", "")
     }
 
-    /// [`Self::build_room`] with, on all four sides of thin walls, door prop `door` in the
-    /// middle of the south wall instead of the doorway ("" = the doorway; [`NO_DOOR`] = the wall
-    /// closed), and window `window` (a prop that hangs on walls; "" = none) on the north and west
+    /// [`Self::build_room`] with, on all four sides, the south wall closed ([`NO_DOOR`]) or, in thin walls, door prop
+    /// `door` in its middle instead of the doorway ("" = the doorway), and window `window` (a prop that hangs on walls; "" = none) on the north and west
     /// walls where they face outside (no room beyond them): one in every three pieces.
     #[allow(clippy::too_many_arguments)]
     pub fn build_room_with(&mut self, r: Rect, wall: &str, floor: &str, all_sides: bool, roof: Option<(&str, RoofKind)>, door: &str, window: &str) -> Result<String, String> {
@@ -913,9 +912,14 @@ impl Workspace {
                 n += wall_run(&mut doc.map, p, mid(x0 - 1, y0 - 1), mid(east, y0 - 1), false, ts).len();
                 n += wall_run(&mut doc.map, p, mid(x0 - 1, y0 - 1), mid(x0 - 1, south), false, ts).len();
                 if all_sides {
-                    let door = x0 + (x1 - x0 + 1) / 2;
-                    n += wall_run(&mut doc.map, p, mid(x0 - 1, south), mid(door - 1, south), false, ts).len();
-                    n += wall_run(&mut doc.map, p, mid(door + 1, south), mid(east, south), false, ts).len();
+                    // (A doorway in the south wall, unless it is to be closed.)
+                    if door == NO_DOOR {
+                        n += wall_run(&mut doc.map, p, mid(x0 - 1, south), mid(east, south), false, ts).len();
+                    } else {
+                        let gap = x0 + (x1 - x0 + 1) / 2;
+                        n += wall_run(&mut doc.map, p, mid(x0 - 1, south), mid(gap - 1, south), false, ts).len();
+                        n += wall_run(&mut doc.map, p, mid(gap + 1, south), mid(east, south), false, ts).len();
+                    }
                     n += wall_run(&mut doc.map, p, mid(east, y0 - 1), mid(east, south), false, ts).len();
                 }
                 roofed = Rect::new((x0 - 1) as f32 * ts, (y0 - 1) as f32 * ts, (east - x0 + 2) as f32 * ts, (south - y0 + 2) as f32 * ts);

@@ -149,6 +149,12 @@ impl Pack {
         })())
     }
 
+    /// A file's size and when the pack was last written (all its files at once); None if the pack has no such file.
+    pub fn look(&self, rel: &str) -> Option<(u64, std::time::SystemTime)> {
+        let &(_, len) = self.files.get(rel)?;
+        Some((len, std::fs::metadata(&self.path).and_then(|m| m.modified()).ok()?))
+    }
+
     /// Whether the pack has a file `rel`, or files in a folder `rel`.
     pub fn exists(&self, rel: &str) -> bool {
         let dir = format!("{}/", rel.trim_end_matches('/'));

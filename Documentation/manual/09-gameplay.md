@@ -556,6 +556,11 @@ level-up window and the sheet say of each *Not played out by the game: for the s
   Wind* (and other heals) below half their hit points, *Action Surge* when their attacks are spent,
   the monk's strikes after attacking, their spells (see *The AI's spells*). Wild Shape is the
   hero's (see *Shapes and summons*).
+- **Anyone outside the party can have a class too** *(since 0.46)*: a bandit who is a rogue, a hostile cleric (*Class* and *Level* in
+  the character's form, [Characters](06-characters.md#a-class-for-a-foe)). On their turns they use it as a monster uses its actions: a
+  rogue hides, dashes or disengages as a bonus action, strikes with *Sneak Attack* and runs back out of reach; a cleric turns the
+  undead among their enemies, heals their own side and casts; a fighter takes *Second Wind* and *Action Surge*, a barbarian rages.
+  The fight's log names what they use. Their uses and spell slots are whole again in every fight.
 - The **character sheet** (K) shows the class, subclass and level, the hit dice by the class's
   die, the initiative bonus (with *Alert*'s proficiency), and the class's features first in
   *Features and traits* (their text below the list), those with uses with the uses left (*Rage

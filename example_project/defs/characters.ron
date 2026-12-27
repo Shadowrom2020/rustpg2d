@@ -894,7 +894,7 @@
         class: Some((
             class: "rogue",
         )),
-        level: 2,
+        level: 1,
     ),
     (
         id: "merchant_f",

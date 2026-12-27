@@ -630,7 +630,7 @@ fn the_examples_new_foes_are_fair() {
     };
     let (xp, low, who) = rated("forest", &[41, 42], 1);
     assert_eq!(who, ["outlaw", "outlaw_cutpurse"]);
-    assert_eq!((xp, low), (150, 200));
+    assert_eq!((xp, low), (100, 200));
     assert_eq!(p.db.character("outlaw_cutpurse").unwrap().class.as_ref().unwrap().class, "rogue");
     let (xp, low, who) = rated("mine_depths", &[10], 2);
     assert_eq!((xp, low, who), (100, 400, vec!["magmin".to_string()]));

@@ -669,7 +669,8 @@ field over space (`building/field.rs`), so what touches stays together; doors an
 them. What a style leaves open is chosen by `Look` from `building::seed`, the prop's id and the place it stands at: **each
 place has a model of its own** (`building::place_id`, `@building:prop@x,y`), the prop's plain one stands in where there is none
 (pictures in lists, a building still being made). Collision, doors and the light of windows on the ground follow the
-measurements, not the bent mesh; the glow of the panes is drawn where the mesh has them. The pictures are not packed for each
+measurements, not the bent mesh; the glow of the panes is drawn where the mesh has them, and what hangs on a wall as far out as
+the wall stands there (`building/hung.rs`, `Assets::hung_feet`). A roof picture the building names wins over its style's. The pictures are not packed for each
 house: `building::Pages` lays out one page (several when it grows past 4096 pixels) for all buildings of a style, from the
 definitions alone, so a house's mesh can be made on any thread before a picture is read. Joined buildings stay separate props whose
 roofs run into each other. Round ones collide as ellipses, round rooms as rings.

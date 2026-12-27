@@ -23,6 +23,10 @@ and write the starter history.
   64 px high and the roof's overhang hides the arm's root); it prints each model's `height` for the
   model definition (the mesh's own extent). They hang on walls as the wall torch does: the props' hitbox is 32 x 12 with *Snap to* 32, the origin is the hitbox's middle, 6 px north of the feet, and the plate's back is 6 px south of it (`WALL`), on the hitbox's front edge, so the editor puts a sign on a wall piece's face or on a house's south or east wall with one click in front of it (`build::hangs_on_wall`, `Workspace::wall_mount`), turned to come out of it. Their pictures (`icons/props/sign_*.png`) are rendered from the models by `assets.render_prop`.
   (`painted.py` no longer makes them.)
+- `python3 scripts/art/props/house_doors.py OUT_DIR`: the 3D models of the *Arched front door*, shut and open
+  (`door_house_arched_3d.glb`, `door_house_arched_open_3d.glb`): the houses' door picture `door_arched` as a body of its own, put
+  on the doorway of a house that draws that door, so it can be locked and opened. Drawn into the picture `icons/props/house_door_arched.png` by
+  `assets.render_prop house_door_arched`.
 - `python3 scripts/art/props/windows.py OUT_DIR`: the 3D models of the windows put on walls (*Window*,
   *Leaded window*, *Stained-glass window*, *Shuttered window*: `window_<look>_3d.glb`, facing south;
   the props turned to face east lie on a west wall), reliefs of voxels that lie on a wall's face,

@@ -138,7 +138,7 @@ impl Game {
         let size = match e.kind {
             // (A 3D prop: what its picture covers, not a box guessed from its hitbox.)
             EntityKind::Prop => match db.prop(&e.def) {
-                Some(d) => return self.assets.prop_drawn_rect(d, e.state, e.body.facing, e.body.turned, e.body.pos, false, ts),
+                Some(d) => return self.assets.prop_drawn_rect(d, e.state, e.body.facing, e.body.turned, self.drawn_feet(e), false, ts),
                 None => None,
             },
             // (A corpse lies: wider than it is high.)
@@ -156,7 +156,7 @@ impl Game {
     /// Where an entity's picture-sized rect is on the screen (it stands upright at its feet).
     pub(super) fn entity_screen_rect(&self, e: &RtEntity) -> Rect {
         let v = self.view();
-        let (u, r, feet) = (v.upright_scale(), self.entity_click_rect(e), e.body.pos);
+        let (u, r, feet) = (v.upright_scale(), self.entity_click_rect(e), self.drawn_feet(e));
         // (On a deck it stands on its top.)
         let s = v.to_screen(feet) - vec2(0.0, self.entity_lift(e) * crate::render::iso::HEIGHT * u);
         Rect::new(s.x + (r.x - feet.x) * u, s.y + (r.y - feet.y) * u, r.w * u, r.h * u)
@@ -179,7 +179,7 @@ impl Game {
         // (A model: on what its box covers on the screen, not the rectangle round it; a door's frame
         // and its open leaf apart, the floor seen through the open doorway being floor.)
         let def = self.project.db.prop(&e.def);
-        let (u, feet) = (v.upright_scale(), e.body.pos);
+        let (u, feet) = (v.upright_scale(), self.drawn_feet(e));
         let q = feet + (s - (v.to_screen(feet) - lift)) / u;
         if let Some(on) = def.and_then(|d| self.assets.prop_pick_holds(d, e.state, e.body.facing, e.body.turned, feet, q)) {
             if !on || def.is_some_and(|d| d.door) {

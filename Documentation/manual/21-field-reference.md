@@ -82,7 +82,7 @@ This chapter is made from the editor's field schema, the same one the forms, *Fi
 | **Round roofs bend over** `bend` | Basics | a number, 0 to 1.5 | How far a round tower's roof draws in and bends over at its tip (0 = a plain cone, 1 = a crooked hat). |
 | **Walls** `walls` | Walls and roof | a list of TextureRef | Pictures for the walls: each building shows one of them in place of its own. Empty = the building's own. |
 | **Upper walls and gables** `upper_walls` | Walls and roof | a list of TextureRef | Pictures for the upper storey and the gables, one for each building. Empty = as below. |
-| **Roofs** `roofs` | Walls and roof | a list of TextureRef | Pictures for the roofs, one for each building. Empty = the building's own. |
+| **Roofs** `roofs` | Walls and roof | a list of TextureRef | Pictures for the roofs: each building that names no roof picture of its own shows one of them. A building that names one keeps it (a red roof, a chapel's slate, thatch). |
 | **Where the plaster fell** `patches` | Walls and roof | a list of TextureRef | Pictures of a wall laid bare where the plaster fell (see-through round the edge); a building shows one of them. |
 | **Weathered** `stains` | Walls and roof | a number, 0 to 1 | How weathered it is: damp at the foot, dark under the eaves, streaks under the windows, moss on the roof (0 to 1). Default: 0.6. |
 | **Upper storey begins at** `storey_from` | Upper storey and timbers | a number in px | Where the upper storey begins (0 = none). Only on buildings high enough for one above it. |

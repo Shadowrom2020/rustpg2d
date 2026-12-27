@@ -787,13 +787,22 @@ filled in from that choice, and only then is it built.
   and the others the twelfth SRD batch listed), built as content by the SRD 5.2.1's texts; what a spell needs that the
   engine can't do is proposed first.
 
-- [ ] Buildings: roofs of their own and signs — `bugfix/building-roofs` (the maintainer's choices, 2026-12-26)
+- [x] Buildings: roofs of their own and signs — `bugfix/building-roofs` (the maintainer's choices, 2026-12-26)
 
   A building keeps the roof its definition names and the style picks one only where none is named (*Red-roofed house* red
   again, the chapel's slate); shop signs hang at the edge of an overhanging storey, not under it. Kept as they are: a
   building without a style is uneven (*How uneven* 0 is the straight box); the script-made turret, lean-to and ivy (no
   Meshy credits until the maintainer has seen them in play). Cloth, kept: the hero and the 10 nearest move finely; a
   sitter's lap waits for the playtest.
+
+  **Built (2026-12-26).** A building's *Roof* picture wins over its style's roofs, an empty one takes them (*Leaves out of its
+  style* lost *Roof*, which this makes needless); red clay on the red houses and cottage, the port's inn and villa,
+  slate on the chapel, the tavern's hall, the blue town house, the towers, the lighthouse and the port's temple, guild hall and
+  harbour office, shingles on the chandlery and the shipwright's, thatch on the thatched ones and the dock tavern; the stone houses,
+  the brick shop and the port's rows name none and take the style's mix. What hangs on a house is drawn as far out as the
+  wall stands there (`building/hung.rs`, `Assets::hung_feet`), its place on the map unchanged. Halvar's house shows one door (the
+  playtest's finding): its lock is the new library prop *Arched front door* (`scripts/art/props/house_doors.py`), which covers the
+  door the house draws.
 
 ## 0.47.0 — Learning
 

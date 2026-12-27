@@ -352,7 +352,8 @@ impl Scene<'_> {
         let d = &map.decor[i];
         let feet = vec2(d.x as f32, d.y as f32);
         let drawn = map.decor_defs.get(d.def as usize).and_then(|id| self.db.prop(id)).is_some_and(|p| {
-            let ok = self.assets.draw_prop(self.db, p, self.decor_state(p, d), d.facing(), d.angle_for(p), feet, d.flip, tint);
+            let state = self.decor_state(p, d);
+            let ok = self.assets.draw_prop(self.db, p, state, d.facing(), d.angle_for(p), self.assets.hung_feet(map, self.db, p, state, d.facing(), feet), d.flip, tint);
             if ok {
                 self.assets.draw_lit_windows(p, d.facing(), feet, d.flip, self.window_strength(map), tint.a);
             }
@@ -455,7 +456,8 @@ impl Scene<'_> {
             let pos = vec2(e.x, e.y);
             let drawn = match e.kind {
                 EntityKind::Prop => db.prop(&e.def).is_some_and(|d| {
-                    let ok = self.assets.draw_prop(db, d, self.placed_state(d, e), e.facing, e.angle_for(d), pos, false, col);
+                    let state = self.placed_state(d, e);
+                    let ok = self.assets.draw_prop(db, d, state, e.facing, e.angle_for(d), self.assets.hung_feet(map, db, d, state, e.facing, pos), false, col);
                     if ok && e.active {
                         self.assets.draw_lit_windows(d, e.facing, pos, false, self.window_strength(map), col.a);
                     }
@@ -623,7 +625,7 @@ impl Scene<'_> {
                 set_camera(&iso.ground());
                 continue;
             }
-            self.standing(feet, || self.assets.draw_prop(db, p, 0, facing, angle, feet, false, GHOST));
+            self.standing(feet, || self.assets.draw_prop(db, p, 0, facing, angle, self.assets.hung_feet(map, db, p, 0, facing, feet), false, GHOST));
         }
         if render::scene3d::capturing() {
             let mut sky = render::scene3d::Sky::of(map.lighting, self.hour.unwrap_or(12.0), self.softness);

@@ -189,6 +189,29 @@ fn everyone_has_a_stat_block_and_can_fight_or_flee() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
+/// A house draws its own door: a door that can be locked, put on that doorway, looks like it (*Arched front door*), or the
+/// house shows two (Halvar's did, 2026-12-26).
+#[test]
+fn no_house_shows_two_doors() {
+    let example = Project::load(&repo().join(rustpg_editor_core::repo_mode::EXAMPLE)).expect("the example loads");
+    let (mut wrong, mut covered) = (Vec::new(), 0);
+    for name in example.list_maps() {
+        let map = example.load_map(&name).unwrap();
+        for (house, _) in rustpg_engine::building::map_buildings(&map, &example.db, |_| true) {
+            for door in house.doors() {
+                for e in map.entities.iter().filter(|e| example.db.prop(&e.def).is_some_and(|p| p.door) && (e.x - door.at.x).abs() < 16.0 && (e.y - door.at.y).abs() < 16.0) {
+                    covered += 1;
+                    if !e.def.starts_with("house_door_") {
+                        wrong.push(format!("{name}: {} (e{}) stands in the doorway of a house that draws its own door", e.def, e.uid));
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert!(covered > 0, "Halvar's house has its locked door");
+}
+
 /// Buildings light their windows by themselves at night (`BuildingShape::lit_windows`): no map
 /// of the example and no structure of the example or the starter library has the hand-placed
 /// glow `window_glow` any more (it would glow twice, beside the window). The prop itself stays in

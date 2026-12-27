@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use editor_core::filestamp::FileStamp;
 use editor_core::Workspace;
 use eframe::egui;
 use eframe::egui_wgpu::RenderState;
@@ -103,8 +104,8 @@ pub struct Thumbs {
     /// which egui would draw with bright fringes around soft edges.
     sheets: HashMap<usize, Texture2D>,
     /// Picture files (icons, portraits) as egui blends them, by their path: read when first shown
-    /// and again when the file changed (its time of change is looked at each time it is shown).
-    pictures: HashMap<std::path::PathBuf, (Option<std::time::SystemTime>, Option<Texture2D>)>,
+    /// and again when the file changed (looked at each time it is shown).
+    pictures: HashMap<std::path::PathBuf, (FileStamp, Option<Texture2D>)>,
     /// Structures are drawn when first shown (and again when they changed): placed on a map
     /// of their own and drawn as a map is. By id: what was drawn, and its picture.
     structures: HashMap<String, (rustpg_engine::defs::StructureDef, gfx::Screen)>,
@@ -201,10 +202,10 @@ impl Thumbs {
             return None;
         }
         let path = ws.project.path(rel);
-        let stamp = std::fs::metadata(&path).and_then(|m| m.modified()).ok();
-        let fresh = self.pictures.get(&path).is_some_and(|(s, _)| *s == stamp);
+        let fresh = self.pictures.get_mut(&path).is_some_and(|(s, _)| s.still_kept(&path));
         if !fresh {
-            let texture = stamp.and_then(|_| std::fs::read(&path).ok()).and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).filter(|im| im.w > 0 && im.h > 0 && im.w.max(im.h) <= 2048).map(|im| {
+            let stamp = FileStamp::of(&path);
+            let texture = std::fs::read(&path).ok().and_then(|b| rustpg_engine::imageio::Rgba::decode(&b).ok()).filter(|im| im.w > 0 && im.h > 0 && im.w.max(im.h) <= 2048).map(|im| {
                 let mut bytes = im.px.clone();
                 for px in bytes.as_chunks_mut::<4>().0 {
                     let a = px[3] as u32;
@@ -498,7 +499,7 @@ pub fn card_with_id(ui: &mut egui::Ui, name: &str, id: &str, with_id: bool, sele
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use eframe::egui_wgpu::{self, wgpu};
     use std::sync::Arc;
@@ -518,6 +519,43 @@ mod tests {
         let format = wgpu::TextureFormat::Rgba8Unorm;
         let renderer = egui_wgpu::Renderer::new(&device, format, egui_wgpu::RendererOptions::PREDICTABLE);
         Some(RenderState { adapter: adapter.clone(), available_adapters: vec![adapter], instance, device, queue, target_format: format, renderer: Arc::new(egui::mutex::RwLock::new(renderer)) })
+    }
+
+    /// Two pictures (PNG files) of as many bytes.
+    pub(crate) fn two_pictures() -> (Vec<u8>, Vec<u8>) {
+        let of = |px: [u8; 4]| rustpg_engine::imageio::Rgba { w: 4, h: 4, px: px.repeat(16) }.encode().unwrap();
+        let (one, other) = (of([200, 10, 20, 255]), of([20, 10, 200, 255]));
+        assert!(one != other && one.len() == other.len());
+        (one, other)
+    }
+
+    /// `path` written with `bytes` in place of as many others, within the same step of the file system's clock (with
+    /// `editor_core::filestamp::coarse_clock_here`).
+    pub(crate) fn rewrite_at_once(path: &std::path::Path, bytes: &[u8]) {
+        let m = std::fs::metadata(path).unwrap();
+        assert_eq!(m.len(), bytes.len() as u64);
+        std::fs::write(path, bytes).unwrap();
+        std::fs::File::options().write(true).open(path).unwrap().set_modified(m.modified().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_picture_file_written_again_at_once_is_read_again() {
+        let Some(rs) = render_state() else { return };
+        editor_core::filestamp::coarse_clock_here(true);
+        let dir = std::env::temp_dir().join(format!("rustpg-thumbs-again-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        editor_core::files::create_project(&dir).unwrap();
+        let ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
+        let (one, other) = two_pictures();
+        let file = dir.join("again.png");
+        let mut t = Thumbs::default();
+        assert!(t.picture(&ws, &rs, "again.png").is_none(), "none yet");
+        std::fs::write(&file, one).unwrap();
+        let first = t.picture(&ws, &rs, "again.png").unwrap().texture;
+        assert_eq!(t.picture(&ws, &rs, "again.png").unwrap().texture, first, "read once");
+        rewrite_at_once(&file, &other);
+        assert_ne!(t.picture(&ws, &rs, "again.png").unwrap().texture, first, "the new one");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

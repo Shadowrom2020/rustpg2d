@@ -553,6 +553,18 @@ impl Game {
         }
     }
 
+    /// The leap just launched (shot `at`, at `target`) sets off in `wait` seconds, and its number, sounds and flash wait until it lands.
+    pub(super) fn leap_holds(&mut self, at: usize, wait: f32, target: Who) {
+        if self.fight.as_ref().is_none_or(|c| c.fast) {
+            return;
+        }
+        let Some(p) = self.effects.projectiles.get_mut(at) else { return };
+        p.wait = wait;
+        self.shown.hold = Some(super::shown::Hold { release: wait, land: self.shots_land(), from: self.shown_queued(), leap: true });
+        let hp = self.who_hp(target).0;
+        self.show(super::shown::Show::Target(target, hp));
+    }
+
     /// The seconds each shot in the air still waits before it sets off (0: it flies; for tests).
     pub fn shots_waiting(&self) -> Vec<f32> {
         self.effects.projectiles.iter().map(|p| p.wait).collect()
@@ -1099,7 +1111,7 @@ impl Game {
             let (_, chest) = self.body_points(target, false);
             (chest.ground - hand.ground).length() / (SHOT_SPEED * self.ts())
         });
-        Some(super::shown::Hold { release, land: release + flight, from: self.shown_queued() })
+        Some(super::shown::Hold { release, land: release + flight, from: self.shown_queued(), leap: false })
     }
 
     /// Seconds until the blow of `who`'s attack clip playing in a fight (None: it has come, or `turn fast`).

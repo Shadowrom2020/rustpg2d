@@ -6,18 +6,28 @@
 //! *before* the file is read: what is written in between is then found the next time.
 //!
 //! Everything in the editor that keeps something read from a file goes by it: the names on the maps (`refs.rs`), the
-//! problems' maps, clips and unknown fields, the project check, the watcher. (`project_file.rs` keeps one number for a
+//! problems' maps, clips and unknown fields, the project check, the watcher; in the window its pictures: icons and portraits, a
+//! world map's, the home screen's, the game's icon. (`project_file.rs` keeps one number for a
 //! whole folder in a file, so it waits a step out instead: [`settles_in`].)
 
 use std::hash::{Hash, Hasher};
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
+thread_local! {
+    static COARSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// From here on, on this thread, the file system's clock is taken to stand still for an hour (`false`: as it is). For tests: what
+/// one writes is then all written within one step of it, however fast this machine's clock ticks and however slow the test runs.
+pub fn coarse_clock_here(on: bool) {
+    COARSE.set(on);
+}
+
 /// How long until a file written at `modified` can't be written again under the same time (None: it can't now).
-/// ([`rustpg_engine::sys::settles_in`]; in a test that asked for it, [`tests::coarse_clock`], a step is an hour.)
+/// ([`rustpg_engine::sys::settles_in`]; for a test that asked for it, [`coarse_clock_here`], a step is an hour.)
 pub fn settles_in(modified: SystemTime) -> Option<Duration> {
-    #[cfg(test)]
-    if tests::COARSE.get() {
+    if COARSE.get() {
         return Duration::from_secs(3600).checked_sub(SystemTime::now().duration_since(modified).ok()?).filter(|d| !d.is_zero());
     }
     rustpg_engine::sys::settles_in(modified)
@@ -87,14 +97,9 @@ fn held(path: &Path) -> u64 {
 pub(crate) mod tests {
     use super::*;
 
-    thread_local! {
-        pub static COARSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-
-    /// From here on in this test the file system's clock is taken to stand still for an hour: what the test writes now is
-    /// all written within one step of it, however fast this machine's clock ticks and however slow the test runs.
+    /// [`coarse_clock_here`] for the rest of this test.
     pub fn coarse_clock() {
-        COARSE.set(true);
+        coarse_clock_here(true);
     }
 
     /// `path` written with `bytes` in place of as many others, within the same step of the file system's clock.
@@ -143,7 +148,7 @@ pub(crate) mod tests {
             assert_ne!(FileStamp::of(&file), kept, "round {n}");
         }
         // Lain for a step it is known by its time and size alone; a write gives it a later time.
-        COARSE.set(false);
+        coarse_clock_here(false);
         std::fs::write(&file, "two 19").unwrap();
         let mut kept = FileStamp::of(&file);
         std::thread::sleep(rustpg_engine::sys::TIME_STEP);

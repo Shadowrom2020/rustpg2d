@@ -318,6 +318,11 @@ impl Game {
         true
     }
 
+    /// The events are over: a bed whose question was answered with *Not now* isn't the one the next sleep is in.
+    pub(super) fn bed_left(&mut self) {
+        (self.furniture.bed, self.furniture.bed_wake) = (None, None);
+    }
+
     pub(super) fn sleeping(&self) -> bool {
         self.furniture.sleeping.is_some()
     }

@@ -717,7 +717,7 @@ impl Game {
         let mut out = self.cast_options_now(who);
         for b in crate::srd::conditions::buffs(self.who_conditions(who)) {
             if let crate::srd::conditions::Buff::Again { spell, .. } = b {
-                if !out.iter().any(|(s, l)| s == spell && *l == 0) && self.project.db.spell(spell).is_some_and(|d| d.level > 0) {
+                if !out.iter().any(|(s, l)| s == spell && *l == 0) && self.project.db.spell(spell).is_some_and(|d| d.level > 0) && self.again_slot(who, spell).is_some() {
                     out.push((spell.clone(), 0));
                 }
             }
@@ -1502,7 +1502,8 @@ impl Game {
                     Some(c) => format!("{}: {}", crate::lang::tr_ui("Saves again each turn"), crate::lang::tr_ui(c.name())),
                     None => crate::lang::tr_ui("Saves again each turn").into_owned(),
                 }),
-                P::Again { .. } => out.push(crate::lang::tr_ui("Again on later turns").into_owned()),
+                P::Again { when_down: false, .. } => out.push(crate::lang::tr_ui("Again on later turns").into_owned()),
+                P::Again { .. } => {}
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
                 P::Push { feet, toward, per_mod } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet((*feet + per_mod * self.spell_mod(who).max(0) as u32) as f32))),
                 P::Kill { hp, falls } => out.push(format!("{} {hp} {}", crate::lang::tr_ui(if *falls { "Drops to 0 HP at" } else { "Kills at" }), crate::lang::tr_ui("HP"))),

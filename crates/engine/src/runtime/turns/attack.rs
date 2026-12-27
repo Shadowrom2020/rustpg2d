@@ -729,7 +729,12 @@ impl Game {
         if let Some(p) = &spec.projectile {
             let hand = spec.from.map_or_else(|| self.body_points(who, spec.offhand).0, |w| self.body_points(w, false).1);
             let (_, chest) = self.body_points(target, false);
+            let (shots, wait) = (self.effects.projectiles.len(), self.shots_land());
             self.show(Show::Shot(hand, chest, roll.hit, self.who_look_scale(target), p.clone()));
+            // (An orb's leap sets off when the orb is there, and what it does is seen where it lands.)
+            if spec.from.is_some() {
+                self.leap_holds(shots, wait, target);
+            }
         }
         self.show(Show::Sound(self.project.config.sfx.attack.clone()));
         // A thrown weapon leaves the hand and lands next to the target (hit or miss).

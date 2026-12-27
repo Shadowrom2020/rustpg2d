@@ -24,7 +24,7 @@ fn start(name: &str) -> bool {
     crate::common::start(&format!("curses_and_ways::{name}"), 640, 360, 1.0 / 20.0)
 }
 
-fn lines(g: &mut Game, what: &[&str]) -> Vec<String> {
+pub(crate) fn lines(g: &mut Game, what: &[&str]) -> Vec<String> {
     log(g).split(" | ").filter(|l| what.iter().all(|w| l.contains(w))).map(str::to_string).collect()
 }
 
@@ -352,6 +352,31 @@ fn the_ai_shelters_an_ally_that_is_going_down() {
     next_turn(g);
     let l = log(g);
     assert!(l.contains("Sanctuary") && npc_effects(g).split('"').any(|x| x.starts_with("fen:") && x.contains("sanctuary")), "{} {l}", npc_effects(g));
+}
+
+/// Hex goes over to another once the first is down (SRD 5.2.1): a foe's does so by itself.
+#[test]
+fn the_ai_lays_its_hex_on_another() {
+    if !start("the_ai_lays_its_hex_on_another") {
+        return;
+    }
+    let tmp = Scratch::new("ai_hex");
+    let mut beast: StatBlock = acts_like("bronze-dragon-wyrmling", "Repulsion Breath", 0);
+    (beast.speed_ft, beast.actions, beast.spellcasting) = (0, Vec::new(), Some(caster("hex", 1)));
+    beast.attacks = vec![ron::from_str(r#"(name: "Maul", bonus: 90, dice: "900", damage_type: Some(Bludgeoning), reach_ft: 5)"#).unwrap()];
+    let mut game = meadow_with(&tmp, (9, 9), [(9, 5), (13, 6)], &beast, |s| s.speed_ft = 0);
+    let g = &mut game;
+    g.turn_command("ai kit on");
+    g.turn_command("ai fen on");
+    for _ in 0..4 {
+        my_turn(g);
+        if lines(g, &["Hex [", "again"]).len() == 1 {
+            break;
+        }
+        g.turn_command("end");
+    }
+    let cast = lines(g, &["Hex ["]);
+    assert!(cast.len() == 2 && cast[0].contains("slot 1") && cast[1].contains("again"), "{cast:?} {}", log(g));
 }
 
 #[test]

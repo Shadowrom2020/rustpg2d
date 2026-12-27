@@ -26,6 +26,8 @@ pub(super) struct Hold {
     pub release: f32,
     pub land: f32,
     pub from: usize,
+    /// A spell's shot from another it hit (Chromatic Orb's leap): no clip of the attacker's to stop or start.
+    pub leap: bool,
 }
 
 /// Something seen or heard of an attack's result.
@@ -88,7 +90,7 @@ impl Game {
     /// Parry): its clip stops before the swing and what the attack shows is set aside until the answer
     /// ([`Self::after_blow`] starts the clip again). Nothing to do when nothing waits for its blow (`turn fast`).
     pub(super) fn ask_before_blow(&mut self, who: Who) {
-        let Some(h) = self.shown.hold else { return };
+        let Some(h) = self.shown.hold.filter(|h| !h.leap) else { return };
         let from = h.from.min(self.shown.list.len());
         self.shown.asked = self.shown.list.split_off(from);
         self.shown.asked_by = Some(who);
@@ -106,7 +108,7 @@ impl Game {
             let asked = std::mem::take(&mut self.shown.asked);
             self.shown.list.extend(asked);
         }
-        self.shown.hold = self.blow_left(who).map(|t| Hold { release: t, land: t, from });
+        self.shown.hold = self.blow_left(who).map(|t| Hold { release: t, land: t, from, leap: false });
         if self.holding() {
             let hp = self.who_hp(target).0;
             self.show(Show::Target(target, hp));

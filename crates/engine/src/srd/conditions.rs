@@ -620,7 +620,16 @@ pub enum Buff {
     },
     /// The caster may use spell `spell` again without a slot (`SpellPart::Again`), its dice as of
     /// slot level `slot`: set by the spell itself.
-    Again { spell: String, slot: u32 },
+    Again {
+        spell: String,
+        slot: u32,
+        /// The way it was cast in (`SpellPart::Mode`, from 0), for one that keeps it when it goes over to another creature (Hex).
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        mode: usize,
+        /// Not yet: the creature it was cast on hasn't dropped to 0 hit points (`when_down`).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        waits: bool,
+    },
     /// A curse (SRD 5.2.1, *Curses*): it lasts its time or until magic that ends curses ends it
     /// (Remove Curse, Greater Restoration: a *Cure* part with *Curse*). `name` says which (a cursed
     /// magic item's id, a story's curse); what it does is the creator's (events and scripts test
@@ -1601,7 +1610,7 @@ mod tests {
         // (One without: nothing written for it.)
         list[0].repeat = None;
         assert!(!ron::to_string(&list).unwrap().contains("repeat"));
-        let badges: Vec<String> = [Buff::NoHealing, Buff::Exposed { once: true }, Buff::DamageDie { dice: "1d8".into(), minus: true }, Buff::Again { spell: "spiritual-weapon".into(), slot: 2 }].iter().map(|b| b.badge()).collect();
+        let badges: Vec<String> = [Buff::NoHealing, Buff::Exposed { once: true }, Buff::DamageDie { dice: "1d8".into(), minus: true }, Buff::Again { spell: "spiritual-weapon".into(), slot: 2, mode: 0, waits: false }].iter().map(|b| b.badge()).collect();
         assert_eq!(badges, ["-HP", "EXP", "-DMG", "AGN"]);
     }
 

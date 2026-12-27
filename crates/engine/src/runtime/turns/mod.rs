@@ -173,6 +173,9 @@ pub(super) struct Turn {
     pub interacted: bool,
     /// A spell slot was spent on this turn (SRD 5.2.1: one spell with a spell slot a turn).
     pub slot_spent: bool,
+    /// The spells whose creature dropped to 0 hit points on this turn (their effects' source): they go over to a new one on a later
+    /// turn (`SpellPart::Again`'s `when_down`: Hex).
+    pub fell: Vec<String>,
     /// The turn of one down in the party's turns without foes: its death save comes after a moment
     /// ([`Combat::ai_t`]), so that it is seen ([`Game::falls_outside_fight`]).
     pub save_due: bool,

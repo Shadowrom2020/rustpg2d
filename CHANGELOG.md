@@ -148,6 +148,20 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - A class action or a trait that casts a spell with modes asks for the mode in a fight too.
 - A monster whose only far-reaching spell takes a minute to cast (*Geas*) comes near instead of standing off for the whole fight.
 - Sending a class, species, feat or item to the library takes along the script functions its actions, potions and mishaps call.
+- **The fourteenth batch of SRD 5.2.1 mends:**
+  - *Sanctuary* asks for its Wisdom save when a damaging spell is cast at its bearer, not only at an attack (one save for the spell, however many darts; none
+    for an area).
+  - *Hex* can be laid on a new creature once its target has dropped to 0 hit points: a bonus action on a later turn, without a slot, the same ability,
+    for the time it has left. The computer's casters do it too.
+  - A spell that is readied counts as the turn's one spell slot and uses up its costly component, as when it is cast (the slot itself was spent already).
+  - A *Potion of Invisibility* ends when its drinker attacks, deals damage or casts a spell.
+  - The damage of a *Chromatic Orb*'s leap shows when the orb lands, not when it sets off.
+  - For creators: a spell's *Again* has *Once its target is down*.
+- **A bed declined is forgotten:** after *Not now* the next sleep an event starts was slept in that bed, for that bed's hours.
+- **The editor sees a file written again at once:** pictures in lists and tabs, on the home screen and the world document, and a game's icon on the
+  Publishing page were kept as they were when a program wrote the file a second time within the same moment.
+- **The Play tab's panels keep to their columns:** with *Console*, *Script errors* and *Messages* open beside each other a heading was drawn over the
+  console's hint.
 - **The thirteenth batch of SRD 5.2.1 mends:**
   - *Animate Dead* and *Create Undead* cast again leave the earlier undead there: each obeys for 24 hours. *Keep control* renews that for up to four
     (three) of them instead of making new ones.

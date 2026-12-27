@@ -7800,6 +7800,11 @@
                     ),
                 ),
             ),
+            Again(
+                casting: Bonus,
+                at_once: true,
+                when_down: true,
+            ),
             Mode(
                 name: "Strength",
             ),

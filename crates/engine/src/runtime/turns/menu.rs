@@ -289,7 +289,7 @@ impl Game {
             }
             let label = if slot == 0 { crate::lang::tr(&d.name) } else { format!("{} ({} {slot})", crate::lang::tr(&d.name), crate::lang::tr_ui("slot")) };
             let ft = d.range.tiles().max(1) * 5;
-            rows.push(MenuRow { label, detail: crate::lang::tr_ui(&format!("when a foe comes within {}", crate::lang::feet(ft as f32))).into_owned(), why: None, pick: MenuPick::ReadySpell(id.clone(), slot) });
+            rows.push(MenuRow { label, detail: crate::lang::tr_ui(&format!("when a foe comes within {}", crate::lang::feet(ft as f32))).into_owned(), why: self.cant_ready(who, d, slot), pick: MenuPick::ReadySpell(id.clone(), slot) });
         }
         rows
     }
@@ -306,16 +306,37 @@ impl Game {
         self.fight_log(format!("{name}: {}", crate::lang::tr_ui("readies an attack")));
     }
 
-    /// Ready › a spell: its slot is spent now and it is held with concentration until a foe
-    /// comes within its range (or the next turn: then it is lost). `mode`: the way chosen for it (`SpellPart::Mode`).
+    /// Why `who` hasn't what readying spell `d` at `slot` takes: it is cast as it is readied (SRD 5.2.1, *Ready*: "expending any
+    /// resources used to cast it"), so one spell slot a turn, and its costly component at hand.
+    fn cant_ready(&self, who: Who, d: &crate::skills::SpellDef, slot: u32) -> Option<&'static str> {
+        let spent = self.fight.as_ref().is_some_and(|c| c.turn.slot_spent);
+        if !super::casting::slot_allowed(spent, slot >= 1 && !self.monster_innate(who, &d.id)) {
+            Some("One spell slot a turn")
+        } else if !self.has_costly(who, d) {
+            Some("Its costly component is missing")
+        } else {
+            None
+        }
+    }
+
+    /// Ready › a spell: its slot (this turn's one) and its costly component are spent now and it is held with concentration until
+    /// a foe comes within its range (or the next turn: then it is lost). `mode`: the way chosen for it (`SpellPart::Mode`).
     pub(super) fn ready_spell(&mut self, id: &str, slot: u32, mode: usize) -> Result<(), &'static str> {
         let who = self.fight.as_ref().ok_or("No fight")?.current().who;
         if !self.cast_options(who).iter().any(|(s, l)| s == id && *l == slot) {
             return Err("You can't cast that spell");
         }
+        let d = self.project.db.spell(id).cloned().ok_or("No such spell")?;
+        if let Some(why) = self.cant_ready(who, &d, slot) {
+            return Err(why);
+        }
         if slot >= 1 {
             self.spend_slot(who, slot);
+            if let Some(c) = &mut self.fight {
+                c.turn.slot_spent = true;
+            }
         }
+        self.use_costly(who, &d);
         // (Holding it takes concentration: one it had ends.)
         self.begin_concentration(who, &format!("ready:{id}"), 60.0);
         if let Some(c) = &mut self.fight {
@@ -450,7 +471,9 @@ impl Game {
     /// Spell `id` at `slot` was chosen (from a slot, an item, a scroll): which of its ways first when it has some (`SpellPart::Mode`),
     /// then it is aimed.
     pub(in crate::runtime) fn ask_mode(&mut self, id: &str, slot: u32) {
-        let rows = self.mode_rows(id, slot);
+        // (Hex over to another creature: in the way it was cast in.)
+        let kept = slot == 0 && self.again_mode(self.acting(), id).is_some();
+        let rows = if kept { Vec::new() } else { self.mode_rows(id, slot) };
         self.resolving.mode = 0;
         if !self.open_fight_menu(MenuKind::Mode, rows) {
             self.aim_spell(id, slot);

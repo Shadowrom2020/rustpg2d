@@ -567,6 +567,10 @@ pub enum SpellPart {
         /// holds already (`Only`'s `held`: Arcane Hand's crushing).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         one_at_a_time: bool,
+        /// Only once the creature it was cast on has dropped to 0 hit points, on a later turn: it goes over to a new creature, in the
+        /// way chosen when it was cast and for the time it has left (Hex).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        when_down: bool,
     },
     /// The caster regains hit points equal to half the damage the spell's attack dealt (Vampiric
     /// Touch).
@@ -1185,6 +1189,11 @@ impl SpellDef {
         self.parts.iter().find_map(|p| if let SpellPart::Again { casting, at_once, feet, .. } = p { Some((*casting, *at_once, *feet)) } else { None })
     }
 
+    /// Whether it is used again only on a new creature, once the one it was cast on has dropped to 0 hit points (Hex).
+    pub fn moves_when_down(&self) -> bool {
+        self.parts.iter().any(|p| matches!(p, SpellPart::Again { when_down: true, .. }))
+    }
+
     /// Whether, cast in a fight, it moves the caster to a square it aims at: a `Teleport` part (Misty Step), or a
     /// `Travel` part that doesn't only mark a place (Teleport, Transport via Plants, Word of Recall's return).
     pub fn hops(&self) -> bool {
@@ -1451,7 +1460,7 @@ mod tests {
         let parts: Vec<SpellPart> = ron::from_str("[WeaponAttack, Repeat(), Repeat(ability: Some(Con), then: Some(Unconscious), damage: true), Again(casting: Bonus), Again(casting: Action, at_once: true, feet: 60), Drain]").unwrap();
         assert_eq!(parts[1], SpellPart::Repeat { ability: None, then: None, damage: false, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false, skill: String::new(), dc: 0 });
         assert_eq!(parts[2], SpellPart::Repeat { ability: Some(crate::srd::Ability::Con), then: Some(crate::srd::conditions::Condition::Unconscious), damage: true, of: 0, start: false, kept: false, hurt: false, no_turns: false, by_level: Vec::new(), damage_type: None, no_save: false, skill: String::new(), dc: 0 });
-        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false });
+        assert_eq!(parts[3], SpellPart::Again { casting: SpellCast::Bonus, at_once: false, feet: 0, one_at_a_time: false, when_down: false });
         let mut d = SpellDef::fresh("true-strike");
         d.range = SpellRange::Caster;
         d.parts = vec![SpellPart::WeaponAttack];

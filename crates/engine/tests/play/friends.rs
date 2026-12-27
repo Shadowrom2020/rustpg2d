@@ -148,6 +148,11 @@ fn a_villager_turned_hostile_runs_off_the_map_and_comes_back() {
         |_| {},
     );
     let g = &mut game;
+    // Calmed down at once, it is as if nothing had been; hostile again, it runs.
+    run(g, "turn_hostile(\"V\")", 1);
+    run(g, "calm_down(\"V\")", 3);
+    assert_eq!(field(g, "turned"), "-", "{}", g.status());
+    g.world.story.flags.remove("v_turned");
     run(g, "turn_hostile(\"V\")", 3);
     assert!(field(g, "turned").starts_with("V:flees"), "{}", field(g, "turned"));
     assert!(g.world.story.flags.contains("v_turned"), "its Turns hostile trigger ran");
@@ -351,6 +356,9 @@ fn a_givers_death_cancels_its_quests() {
     assert_eq!(status(g, "t_new").filter(|s| *s == QuestStatus::Active), None, "one not begun can't be begun any more");
     assert_eq!(status(g, "t_open"), Some(QuestStatus::Cancelled), "nor a cancelled one again");
     assert!(until(g, 200, |g| field(g, "combat") == "off"), "the fight is over with its only foe: {}", g.status());
+    // By a script: the one its giver's death left open.
+    run(g, "cancel_quest(\"t_goes_on\")", 3);
+    assert_eq!(status(g, "t_goes_on"), Some(QuestStatus::Cancelled), "{}", g.status());
     // (Kept by a save: the strict reading refuses a field nobody reads.)
     g.save_game("quick").unwrap();
 }

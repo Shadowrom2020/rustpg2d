@@ -33,9 +33,6 @@ pub fn has_project_ext(path: &Path) -> bool {
 }
 /// Seconds between checks of the working copy.
 const CHECK_EVERY: f64 = 2.0;
-/// Longer than the steps a file system's clock takes (the kernel's tick, up to 10 ms on Linux and 16 ms on Windows): a
-/// file written this long after another gets a later modification time.
-const TIME_STEP: std::time::Duration = std::time::Duration::from_millis(20);
 
 /// `path` made absolute with links resolved, as people write it: on Windows without the `\\?\`
 /// prefix `canonicalize` adds (`C:\Games\…`, `\\server\share\…`), so it compares with paths built
@@ -102,14 +99,11 @@ fn tree_stamp(dir: &Path) -> u64 {
 
 /// [`tree_stamp`] to be kept as what the project file holds: any file written after it makes another one. A file written
 /// again with as many bytes within the same step of the file system's clock keeps its size and time, so a file only just
-/// written is waited for ([`TIME_STEP`]). Files that go on changing leave 0: the project file is written again.
+/// written is waited for ([`crate::filestamp::settles_in`]). Files that go on changing leave 0: the project file is written again.
 fn lasting_stamp(dir: &Path) -> u64 {
     for _ in 0..5 {
         let files = pack::project_files(dir).unwrap_or_default();
-        let now = std::time::SystemTime::now();
-        // (A time in the future is a file's from elsewhere: written again, it gets another.)
-        let youngest = files.iter().filter_map(|rel| now.duration_since(std::fs::metadata(dir.join(rel)).ok()?.modified().ok()?).ok()).min();
-        match youngest.and_then(|age| TIME_STEP.checked_sub(age)).filter(|d| !d.is_zero()) {
+        match files.iter().filter_map(|rel| crate::filestamp::settles_in(std::fs::metadata(dir.join(rel)).ok()?.modified().ok()?)).max() {
             Some(wait) => std::thread::sleep(wait),
             None => return stamp_of(dir, files),
         }
@@ -656,7 +650,7 @@ mod tests {
             rustpg_engine::sys::write(&file, format!("fn a{n:02}() {{}}").as_bytes()).unwrap();
             let stamp = lasting_stamp(&base);
             let age = std::fs::metadata(&file).unwrap().modified().unwrap().elapsed().unwrap();
-            assert!(age >= TIME_STEP, "{age:?}");
+            assert!(age >= rustpg_engine::sys::TIME_STEP, "{age:?}");
             rustpg_engine::sys::write(&file, format!("fn b{n:02}() {{}}").as_bytes()).unwrap();
             assert_ne!(tree_stamp(&base), stamp, "round {n}");
         }

@@ -31,12 +31,77 @@ impl Game {
     }
 
     /// A combatant's classes with their levels, the first class first (the hero's; a party
-    /// member's); empty without a class.
+    /// member's; anyone else's: the one its definition gives it, [`Game::own_class`]); empty without a class.
     pub(super) fn who_classes(&self, who: Who) -> Vec<(HeroClass, u32)> {
         match who.npc() {
             None => self.world.class_levels().into_iter().map(|(h, l)| (h.clone(), l)).collect(),
-            Some(uid) => self.member_classes(uid),
+            Some(uid) => self.own_class(uid).map_or_else(|| self.member_classes(uid), |c| vec![c]),
         }
+    }
+
+    /// The class and level of a character who is in no party (a bandit rogue, a hostile cleric), by its definition: its
+    /// features act for it in fights beside its stat block, whose numbers stay its own. None for party members (theirs grow:
+    /// [`Game::member_class`]), for one without a class and for one in another's shape.
+    pub(super) fn own_class(&self, uid: u32) -> Option<(HeroClass, u32)> {
+        let e = self.loaded.entities.iter().find(|e| e.uid == uid).filter(|e| e.companion.is_none() && e.shape.is_none())?;
+        let d = self.project.db.character(&e.def)?;
+        Some((d.class.clone().filter(|hc| self.project.db.class(&hc.class).is_some())?, d.level.max(1)))
+    }
+
+    /// What the class of someone in no party adds to its stat block `b`: its attacks an Attack action (unless the block's
+    /// Multiattack names its own), resistances and immunities, what it is trained in, and a caster's spells and slots when
+    /// the block has no spellcasting of its own.
+    pub(super) fn add_own_class(&self, uid: u32, b: &mut crate::srd::StatBlock) {
+        let Some((hc, level)) = self.own_class(uid) else { return };
+        let (Some(c), Some(t)) = (self.project.db.class(&hc.class), self.who_traits(Who::of(uid))) else { return };
+        if b.multiattack_of.is_empty() {
+            b.multiattack = b.multiattack.max(t.attacks);
+        }
+        let add = |to: &mut Vec<String>, from: &[String]| {
+            for x in from {
+                if !to.contains(x) {
+                    to.push(x.clone());
+                }
+            }
+        };
+        add(&mut b.condition_immunities, &t.condition_immunities);
+        add(&mut b.proficiencies, &c.proficiencies);
+        add(&mut b.proficiencies, &t.proficiencies);
+        for r in &t.resistances {
+            if !b.resistances.contains(r) {
+                b.resistances.push(r.clone());
+            }
+        }
+        for i in &t.immunities {
+            if !b.immunities.contains(i) {
+                b.immunities.push(i.clone());
+            }
+        }
+        if b.spellcasting.is_none() {
+            b.spellcasting = self.own_casting(&hc, level, &t, b);
+        }
+    }
+
+    /// The spellcasting of a class at `level` as a stat block says it: the slots of its table, the spells its definition names
+    /// (`cantrips`, `spells`: those the class has at that level) and those its features always have prepared. None without a spell.
+    fn own_casting(&self, hc: &HeroClass, level: u32, t: &ClassTraits, b: &crate::srd::StatBlock) -> Option<crate::srd::StatSpellcasting> {
+        let c = self.project.db.class(&hc.class)?;
+        let sc = c.spellcasting.as_ref()?;
+        let most = c.own_spell_level(level);
+        let always = t.riders.iter().filter_map(|e| if let crate::classes::FeatureEffect::AlwaysPrepared { spells } = e { Some(spells) } else { None }).flatten();
+        let named = hc.picks.get("cantrips").into_iter().chain(hc.picks.get("spells")).flatten().filter(|id| self.project.db.spell(id).is_some_and(|d| d.classes.contains(&c.id)));
+        let mut spells: Vec<crate::srd::StatSpell> = Vec::new();
+        for d in named.chain(always).filter_map(|id| self.project.db.spell(id)).filter(|d| d.level <= most) {
+            if !spells.iter().any(|s| s.spell == d.id) {
+                spells.push(crate::srd::StatSpell { spell: d.id.clone(), level: d.level, ..Default::default() });
+            }
+        }
+        if spells.is_empty() {
+            return None;
+        }
+        let bonus = crate::srd::abilities::proficiency_bonus(b.proficiency_level().max(level)) + b.abilities.modifier(sc.ability);
+        let slots = (1..=most).map(|l| c.number(level, &format!("spellcasting.spell_slots_level_{l}")).max(0) as u32).collect();
+        Some(crate::srd::StatSpellcasting { level, ability: sc.ability, dc: 8 + bonus, attack: bonus, slots, spells })
     }
 
     /// A party member's classes with their levels: its class (the levels the later ones don't
@@ -114,12 +179,12 @@ impl Game {
         self.who_traits(who).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::GrappleAdvantage))
     }
 
-    /// The feats a combatant has taken (the hero's: also those given; a party member's: its
+    /// The feats a combatant has taken (the hero's: also those given; anyone else's: its
     /// class choices').
     pub(super) fn who_feats(&self, who: Who) -> Vec<crate::feats::TakenFeat> {
         match who.npc() {
             None => self.world.taken_feats(),
-            Some(uid) => self.member_class(uid).map(|(hc, _)| crate::feats::in_picks(&hc.picks)).unwrap_or_default(),
+            Some(uid) => self.member_class(uid).or_else(|| self.own_class(uid)).map(|(hc, _)| crate::feats::in_picks(&hc.picks)).unwrap_or_default(),
         }
     }
 
@@ -151,13 +216,13 @@ impl Game {
         }
     }
 
-    /// A combatant's class features: the hero's, a party member's.
+    /// A combatant's class features: the hero's, a party member's, those of anyone else with a class.
     pub(super) fn who_traits(&self, who: Who) -> Option<ClassTraits> {
         match who.npc() {
             None => self.hero_traits(),
             Some(uid) => {
-                let classes = self.member_classes(uid);
-                let level = self.member_class(uid).map_or(1, |m| m.1);
+                let classes = self.who_classes(who);
+                let level = self.who_class_level(who);
                 let class = self.traits_of(&classes).map(|mut t| {
                     let c = classes.first().and_then(|(hc, _)| self.project.db.class(&hc.class));
                     let feats: Vec<crate::feats::TakenFeat> = classes.iter().flat_map(|(hc, _)| crate::feats::in_picks(&hc.picks)).collect();

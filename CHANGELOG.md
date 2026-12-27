@@ -22,6 +22,11 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - For creators: the event *Turns hostile*, the action *Turn hostile*, the quest action *cancel* and condition *cancelled*,
     `turn_hostile`, `calm_down`, `cancel_quest`, `quest_cancelled`; a new character starts with the commoner's stat block; the project check names every
     character without one. `status` prints `attack_ask=` and `turned=`, autoplay has `attackanswer`.
+- **A foe can have a class:** a character who is no party member and has a **Class** and a **Level** (its definition's fields, until now
+  only the party's) uses that class's features, and the fights' AI plays them as it plays a monster's actions: a rogue strikes from behind,
+  dashes, disengages and hides as a bonus action; a cleric turns undead, heals with its Channel Divinity and casts. Its armour class, hit points
+  and attacks stay its stat block's, its uses are full at every fight's start, and the fight's log names what it uses. The difficulty the
+  editor says for an encounter counts the class (*250 XP, 200 of it as a Rogue of level 4*).
 - **What happens around a creature:** death bursts, auras and stenches of the SRD 5.2.1 act.
   - The four mephits, the magmin and the balor burst when they die and hurt everyone near, their own friends too. Azer sentinels, balors, fire
     elementals, remorhazes and salamanders burn who is near as their turn ends. A ghast's and a hezrou's stench, a pit fiend's fear, a sea hag's looks,
@@ -144,6 +149,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - *Invisibility* and *Sanctuary* end when their bearer attacks, casts a spell or deals damage.
   - *Chromatic Orb* is seen flying, and so is each of its leaps.
   - For creators: *Hours* on a spell's *Summon* part, the part *Reassert*, *Acts* on *Ends*, **With it** and **No short rest** on a *Curse* boon.
+- **A table goes on the tile right below the hero, and beside another table:** furniture as wide as its tile was refused there (*There's no
+  room there.*), because touching counted as standing in the way.
+- **A file changed twice within a moment is seen everywhere in the editor:** a map or a definitions file written again with as many bytes
+  as before (within a second for the names offered while typing and the Problems list, within a few milliseconds for the project check, the
+  warnings about unknown fields and what an agent is told of changes on disk) was taken for unchanged, so old names, old problems or no
+  word of the change stayed until the next one.
+- **Each thing placed on a map is one step of the history:** two things placed, or two zones drawn, within a second were one step, and one
+  *Undo* took both away.
+- **A room's south wall set to *Closed*** is closed with thick walls too; it kept its doorway.
+- **What changes on disk while the editor reads the changes** is noticed at the next look instead of never.
 - An area of 5 feet around a creature or a point reaches the tiles at its corners too: it left the four diagonal neighbours out.
 - A creature killed on its own turn (by an opportunity attack, a burst) no longer holds the fight up: its turn is over.
 - **A change made right after the project file was written always reaches it:** a file of the project written again with as
@@ -600,6 +615,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **The game starts faster:** the ground materials' pictures are read once and what the game needs of them is kept, not
+  decoded at every start; a material's changed file is read again. (On the example about 0.17 s of 2.6 on a busy machine.)
 - **The character creator gives nothing twice and says what is left:** skills and cantrips the hero has from elsewhere are grey, with
   where they are from, and can't be picked; points and picks not used are said once before going on (missing cantrips and spells were
   refused until now). Of gear the class and the background both give one of (robes, a staff, a book, thieves' tools), the hero gets one.

@@ -1184,7 +1184,8 @@ impl Workspace {
             e.facing = f;
         }
         doc.map.entities.push(e);
-        doc.record_objects(before, "place");
+        // (Each click a step of its own, however quickly the next one follows.)
+        doc.record_objects_alone(before, "place");
         self.begin_unnamed(&format!("Place {label}"));
         self.stale = true;
         self.set_status(format!("Placed {label} at {}, {}", (feet.x / ts).floor(), ((feet.y - 0.5) / ts).floor()));
@@ -1210,7 +1211,7 @@ impl Workspace {
         let (prefix, step) = (zone_prefix(&kind), zone_step_name(&kind));
         let name = crate::mapops::unique_zone_name(&doc.map, &format!("{prefix}_{uid}"));
         doc.map.zones.push(Zone { uid, name, x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32, kind, triggers: Vec::new(), loot: None, shape });
-        doc.record_objects(before, "zone");
+        doc.record_objects_alone(before, "zone");
         self.begin_unnamed(&step);
         self.stale = true;
         Ok(uid)

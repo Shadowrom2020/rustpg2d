@@ -13,6 +13,7 @@ pub mod detail;
 pub mod fish;
 pub mod grade;
 pub mod ground;
+pub mod keptground;
 pub mod lighting;
 pub mod loading;
 pub mod model;
@@ -468,7 +469,22 @@ impl Assets {
         let mut materials = HashMap::new();
         let mut material_colors = HashMap::new();
         let mut material_frames = HashMap::new();
-        let textured: Vec<&crate::ground::MaterialDef> = project.db.materials.iter().filter(|d| !d.texture.is_empty()).collect();
+        // The game's own binary keeps the materials' average colours between its starts: it decodes here only the pictures
+        // that are new or changed ([`keptground`]); where the others are is all their atlases need.
+        let mut kept = keeps(&project.db, game).map(|_| keptground::KeptGround::open(&project.root));
+        let mut ground_files = ground::GroundFiles::default();
+        let mut textured: Vec<&crate::ground::MaterialDef> = project.db.materials.iter().filter(|d| !d.texture.is_empty()).collect();
+        textured.retain(|d| match kept.as_ref().and_then(|k| k.color(&d.texture, d.frames.max(1) as u32)) {
+            Some([r, g, b, a]) => {
+                material_colors.insert(d.id.clone(), Color::new(r, g, b, a));
+                material_frames.insert(d.id.clone(), d.frames.max(1) as u32);
+                ground_files.materials.insert(d.id.clone(), project.path(&d.texture));
+                false
+            }
+            None => true,
+        });
+        // (Each file as it was before it is read: one changed in between is read again at the next start.)
+        let stamps: Vec<_> = textured.iter().map(|d| kept.as_ref().and_then(|k| k.stamp(&d.texture))).collect();
         let decoded = crate::threads::run_side_by_side(&textured, threads, &|def| {
             let mut errors = Vec::new();
             let image = load_image(project, &def.texture, &mut errors);
@@ -478,9 +494,11 @@ impl Assets {
         });
         // (Those that didn't load: their stand-ins stay held, so their errors are said once.)
         let mut failed = std::collections::HashSet::new();
-        for (def, (image, color, errs)) in textured.into_iter().zip(decoded) {
+        for ((def, (image, color, errs)), stamp) in textured.into_iter().zip(decoded).zip(stamps) {
             if !errs.is_empty() {
                 failed.insert(def.id.clone());
+            } else if let Some(k) = &mut kept {
+                k.keep(&def.texture, stamp, Some((def.frames.max(1) as u32, [color.r, color.g, color.b, color.a])));
             }
             errors.extend(errs);
             material_colors.insert(def.id.clone(), color);
@@ -488,21 +506,34 @@ impl Assets {
             materials.insert(def.id.clone(), std::sync::Arc::new(image));
         }
         // Their second textures and detail pictures, each file once.
-        let extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail, &d.wall_texture]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        let mut extra_files: Vec<String> = project.db.materials.iter().flat_map(|d| [&d.second_texture, &d.detail, &d.wall_texture]).filter(|f| !f.is_empty()).cloned().collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+        extra_files.retain(|file| {
+            let known = kept.as_ref().is_some_and(|k| k.read_before(file));
+            if known {
+                ground_files.extras.insert(file.clone(), project.path(file));
+            }
+            !known
+        });
+        let stamps: Vec<_> = extra_files.iter().map(|f| kept.as_ref().and_then(|k| k.stamp(f))).collect();
         let decoded = crate::threads::run_side_by_side(&extra_files, threads, &|file| {
             let mut errors = Vec::new();
             (load_image(project, file, &mut errors), errors)
         });
         let mut ground_pictures = HashMap::new();
-        for (file, (image, errs)) in extra_files.into_iter().zip(decoded) {
+        for ((file, (image, errs)), stamp) in extra_files.into_iter().zip(decoded).zip(stamps) {
             if !errs.is_empty() {
                 failed.insert(file.clone());
+            } else if let Some(k) = &mut kept {
+                k.keep(&file, stamp, None);
             }
             errors.extend(errs);
             ground_pictures.insert(file, std::sync::Arc::new(image));
         }
-        watch.step("load", "materials", &format!("n={}", materials.len()));
-        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default(), hung: Default::default() };
+        if let Some(k) = &mut kept {
+            k.write(&|rel| project.db.materials.iter().any(|d| [&d.texture, &d.second_texture, &d.detail, &d.wall_texture].into_iter().any(|f| f == rel)));
+        }
+        watch.step("load", "materials", &format!("n={} known={}", materials.len() + ground_files.materials.len(), ground_files.materials.len()));
+        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: std::sync::Arc::new(ground_files), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default(), hung: Default::default() };
         materials_loaded(&assets);
         // (The first map's atlas begun, the game holds no ground picture but while one is made.)
         if keeps(&project.db, game).is_some() {
@@ -552,7 +583,8 @@ impl Assets {
     /// (`failed`: the materials' ids and the files that didn't load: their stand-ins stay, so their
     /// errors are said once.)
     fn let_go_of_ground_pictures(&mut self, project: &Project, failed: &std::collections::HashSet<String>) {
-        let mut files = ground::GroundFiles::default();
+        // (Those known from an earlier start are there already.)
+        let mut files = ground::GroundFiles { materials: self.ground_files.materials.clone(), extras: self.ground_files.extras.clone() };
         let loaded = |held: &mut HashMap<String, std::sync::Arc<Image>>, names: Vec<(String, String)>, to: &mut HashMap<String, std::path::PathBuf>| {
             for (key, file) in names {
                 if held.contains_key(&key) && !failed.contains(&key) {

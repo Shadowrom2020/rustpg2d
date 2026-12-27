@@ -122,6 +122,7 @@ impl Game {
         if block.speed_ft == 0 {
             block.speed_ft = 30;
         }
+        self.add_own_class(e.uid, &mut block);
         Some(block)
     }
 

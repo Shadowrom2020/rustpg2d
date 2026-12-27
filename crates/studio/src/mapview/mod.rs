@@ -732,20 +732,26 @@ mod ui_tests {
     /// The tab of the village of a scratch copy of the example, without a graphics adapter (the
     /// map itself isn't drawn; its panels and its input work).
     pub(super) fn village(test: &str) -> Harness<'static, State> {
+        tab(test, "village", |_| ())
+    }
+
+    /// [`village`] with the tab of map `map`, which `ready` may make first.
+    pub(super) fn tab(test: &str, map: &'static str, ready: impl FnOnce(&mut Workspace)) -> Harness<'static, State> {
         let dir = std::env::temp_dir().join(format!("rustpg-mapview-{}-{test}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         copy(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../example_project"), &dir);
         let mut ws = Workspace::new(dir.clone(), editor_core::Gpu::No).unwrap();
         ws.refresh_refs();
+        ready(&mut ws);
         ws.history_frame(None);
-        ws.open_map("village");
+        ws.open_map(map);
         let lists: Vec<(RefKind, Vec<(String, String)>)> = RefKind::ALL.iter().map(|k| (*k, editor_core::defs::list(&ws.project.db, *k))).collect();
         let state = State { ws, view: MapView::default(), thumbs: Thumbs::default(), lists, asks: Vec::new(), link: None, dir };
         Harness::builder().with_size(egui::vec2(1300.0, 1400.0)).build_ui_state(
             |ui, s: &mut State| {
                 s.ws.history_frame(None);
                 let mut parts = Parts { ws: &mut s.ws, rs: None, lists: &s.lists, thumbs: &mut s.thumbs, show_all: false, link: &mut s.link, scrub: None, library: None, encounter: None, asks: Vec::new() };
-                s.view.show(ui, &mut parts, "village");
+                s.view.show(ui, &mut parts, map);
                 for ask in parts.asks {
                     s.asks.push(match ask {
                         Ask::OpenDef(k, id) => format!("open {} {id}", k.name()),

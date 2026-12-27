@@ -687,7 +687,7 @@ filled in from that choice, and only then is it built.
   lamps still hang right; the walk through every map of the playthrough passes; frame and loading times before and
   after; the kept pictures blessed only after the maintainer has seen them.
 
-- [ ] Left from *A firm base* — `feature/firm-base-rest` (the maintainer, 2026-12-24: into this version, not the backlog)
+- [x] Left from *A firm base* — `feature/firm-base-rest` (the maintainer, 2026-12-24: into this version, not the backlog)
 
   **Goal.** The things 0.45.0 decided but did not build.
 
@@ -710,6 +710,22 @@ filled in from that choice, and only then is it built.
   **Verify.** Loading times before and after with `scripts/perf/measure.sh` on the example and the stress project, cold
   and warm; the new tests pass and the coverage map names what they reach; a fight against a foe with a class, played by the AI, in a play test (it uses
   its features, the log names them).
+
+  **Built (2026-12-27).**
+  - *The ground materials:* what the game keeps is each picture's average colour, not the decoded picture (`render/keptground.rs`): the
+    pictures were decoded at a start for nothing else, the atlas of the map that is entered reads the few it needs. Kept decoded they
+    would take 60 to 160 MB on disk. A picture that is new or whose file changed is decoded again. The step takes 1 ms instead of 168 on the example and 204 on the
+    stress project, from the second start on (`Documentation/dev/measurements.md`).
+  - *The second ten tests* are written (the list in `Documentation/dev/test-coverage.md` names each) and the map is made again. What they
+    found is mended: a table was refused right below the feet and beside another piece, two things placed within a second were one step
+    of the history, a room of thick walls set to *Closed* kept its doorway.
+  - *Foes with a class:* a character outside the party with a **Class** and a **Level** has that class's features, uses and spells,
+    and the AI plays them beside its stat block's actions; armour class, hit points, saves and attacks stay the stat block's. The difficulty
+    counts the class as a creature of a challenge rating of a quarter of its level. Left to party members: class actions
+    made by a script, *Wild Shape*, and picking pockets; a foe has no racial traits. No foe of the example has a class yet (the maintainer's choice, since it makes that fight harder), and the experience
+    a foe gives is its stat block's alone.
+  - *Beside them:* five places of the editor that took a file written again at once with as many bytes for unchanged look closer now
+    (`editor-core/src/filestamp.rs`).
 
 - [x] Everyone can fight or flee — `feature/commoners` (the maintainer, 2026-12-25)
 

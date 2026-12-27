@@ -12,7 +12,10 @@
 # Every run has a scratch home of its own, made afresh (HOME, XDG_CACHE_HOME: the
 # graphics driver's shader cache starts cold, as at a player's first start), a scratch library and
 # editor config (RUSTPG_LIBRARY, RUSTPG_EDITOR_CONFIG): nothing of the user's is read or written
-# (the logs: OUT.md.d/). The renderer and the build:
+# (the logs: OUT.md.d/).
+#   WARM=1                  a later start instead: the runs share one home and settings, which a run that isn't measured
+#                           fills first (the driver's shader cache, what the game keeps between its starts)
+# The renderer and the build:
 #   BIN=target/release      the binaries (default target/debug)
 #   RENDERER=gpu            the machine's default adapter (a window on the display)
 #   RENDERER=igpu           the integrated GPU (Mesa's Intel driver) in a container, presenting to a
@@ -35,7 +38,7 @@ if [ "$PROJECT" = "$ROOT/example_project" ]; then "$ROOT/scripts/fill-example.sh
 BIN=$(cd "${BIN:-$ROOT/target/debug}" && pwd)
 RUNS=${RUNS:-3}
 RENDERER=${RENDERER:-gpu}
-LABEL=${LABEL:-$(basename "$BIN") $RENDERER}
+LABEL=${LABEL:-$(basename "$BIN") $RENDERER$([ "${WARM:-0}" = 1 ] && echo ", warm")}
 PERF_IMAGE=${PERF_IMAGE:-rustpg-perf:local}
 LOGS="$OUT.d"
 WORK=${WORK:-$ROOT/target/scratch/measure-$$}
@@ -58,7 +61,9 @@ game() {
   local name=$1 script=$2; shift 2
   local envs=(RUSTPG_PERF=1 RUSTPG_VSYNC=0 RUSTPG_MUTE=1 RUSTPG_SETTINGS_DIR="$WORK/settings" HOME="$WORK/home" XDG_CACHE_HOME="$WORK/home/.cache"
     RUSTPG_LIBRARY="$WORK/lib" RUSTPG_EDITOR_CONFIG="$WORK/cfg" RUSTPG_FOLDER_PROJECTS=1 RUSTPG_REPO=0 "RUSTPG_AUTOPLAY=$script")
-  rm -rf "$WORK/proj/saves" "$WORK/settings" "$WORK/home"; mkdir -p "$WORK/settings" "$WORK/home" "$WORK/lib" "$WORK/cfg"
+  rm -rf "$WORK/proj/saves"
+  [ "${WARM:-0}" = 1 ] || rm -rf "$WORK/settings" "$WORK/home"
+  mkdir -p "$WORK/settings" "$WORK/home" "$WORK/lib" "$WORK/cfg"
   case $RENDERER in
     gpu) env "${envs[@]}" timeout 600 "$BIN/rustpg-game" "$WORK/proj" "$@" > "$LOGS/$name.log" 2>&1 ;;
     igpu|lavapipe)
@@ -79,6 +84,8 @@ game() {
 }
 
 echo "[measure] $PROJECT ($LABEL): $RUNS runs of each scenario; load before: $(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)"
+# (What the first run of a warm measurement leaves behind; the copy's files are then older than a clock's step too.)
+[ "${WARM:-0}" = 1 ] && game warming "wait 0.1; wait 3; quit" --no-title
 loads=()
 for r in $(seq 1 "$RUNS"); do
   # Loading and the idle frame: the start map, standing still.

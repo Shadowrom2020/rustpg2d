@@ -694,8 +694,9 @@ impl Game {
             }
             return;
         }
-        // (Dead or at 0 hit points on its own turn, by an opportunity attack or a burst: the turn is over.)
-        if self.fight.as_ref().is_some_and(|c| c.pending_blow.is_none() && (c.current().out || c.current().down)) {
+        // (Dead on its own turn, by an opportunity attack or a burst: the turn is over. One the player leads who only fell: the
+        // player ends it.)
+        if self.fight.as_ref().is_some_and(|c| c.pending_blow.is_none() && (c.current().out || (c.current().down && c.current().ai))) {
             self.next_turn();
             return;
         }

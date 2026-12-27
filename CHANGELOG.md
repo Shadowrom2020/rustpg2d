@@ -110,7 +110,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ### Fixed
 - An area of 5 feet around a creature or a point reaches the tiles at its corners too: it left the four diagonal neighbours out.
-- A fighter struck down on its own turn (by an opportunity attack, a burst) no longer holds the fight up: its turn is over.
+- A creature killed on its own turn (by an opportunity attack, a burst) no longer holds the fight up: its turn is over.
 - **A change made right after the project file was written always reaches it:** a file of the project written again with as
   many bytes within a few milliseconds of being unpacked or packed was taken for unchanged. So the copy of a project file
   could keep its original's id, and with it lose its play-tests' saved games when it was moved or renamed.

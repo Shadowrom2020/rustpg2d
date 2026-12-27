@@ -135,6 +135,22 @@ fn a_burst_sets_off_another_and_nobody_dies_twice() {
     assert_eq!(hp(g), full, "ten feet off at least: {l}");
     assert!(field(g, "combat") != "off", "the goblin is still there");
 
+    // One that dies on its own turn has ended it.
+    let tmp = Scratch::new("burst_own_turn");
+    let mut game = room_with(&tmp, "fighter", 5, &[], 300, |p| {
+        alone(p);
+        stats(p, "giant-rat", |s| s.hp = 5);
+    });
+    let g = &mut game;
+    my_turn(g);
+    g.turn_command("end");
+    assert!(until(g, 4000, |g| field(g, "combat").split(':').nth(1).is_some_and(|w| w.starts_with("Rat"))), "a rat's turn: {}", field(g, "combat"));
+    let who = field(g, "combat").split(':').nth(1).unwrap().to_string();
+    let at = g.named_entity_tile(&who).unwrap();
+    kill(g, at.0 as i32, at.1 as i32);
+    assert_eq!(npc_hp(g, &who), -1, "{}", log(g));
+    my_turn(g);
+
     // A script that ends them all, and a creature that is only knocked out: nothing bursts.
     let tmp = Scratch::new("burst_script");
     let mut game = meadow(&tmp, (13, 6), [(15, 7), (17, 6)], &quiet("magmin"));
@@ -146,8 +162,8 @@ fn a_burst_sets_off_another_and_nobody_dies_twice() {
 }
 
 #[test]
-fn who_falls_by_a_burst_on_its_own_turn_has_ended_it() {
-    if !start("who_falls_by_a_burst_on_its_own_turn_has_ended_it") {
+fn who_strikes_down_what_bursts_may_fall_with_it() {
+    if !start("who_strikes_down_what_bursts_may_fall_with_it") {
         return;
     }
     let burst = with("magmin", |a| (a.does.dc, a.does.dice) = (99, "9".into())).auras;
@@ -162,7 +178,7 @@ fn who_falls_by_a_burst_on_its_own_turn_has_ended_it() {
     g.world.hero.hp = Some(4);
     g.console_command("apply_condition(\"Gob\", \"paralyzed\", 60)");
     frames(g, 1);
-    // Struck down by the hero's own blow: it bursts over the hero, whose turn that ends; the rats' come, then the death save.
+    // Struck down by the hero's own blow: it bursts over the hero, who falls on their own turn; the rats' come, then the death save.
     for _ in 0..12 {
         if log(g).contains("Death Burst") {
             break;
@@ -182,7 +198,8 @@ fn who_falls_by_a_burst_on_its_own_turn_has_ended_it() {
     }
     let l = log(g);
     assert!(l.contains("Death Burst") && l.contains("falls unconscious"), "{l}");
-    assert!(until(g, 400, |g| g.world.hero.hp != Some(0) || g.world.dice.rolls.iter().any(|r| r.id == "death-save")), "its next turn comes by itself: {} {}", field(g, "combat"), log(g));
+    g.turn_command("end");
+    assert!(until(g, 400, |g| g.world.hero.hp != Some(0) || g.world.dice.rolls.iter().any(|r| r.id == "death-save")), "its next turn comes: {} {}", field(g, "combat"), log(g));
 }
 
 #[test]

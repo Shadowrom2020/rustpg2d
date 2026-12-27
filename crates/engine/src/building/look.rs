@@ -21,6 +21,11 @@ pub fn style_of<'a>(db: &'a Database, shape: &BuildingShape) -> Option<&'a Build
     (!shape.style.is_empty()).then(|| db.building_style(&shape.style)).flatten()
 }
 
+/// Whether building `shape` shows its own roof picture and not one of its style's: it names one, or the style has none.
+fn own_roof(shape: &BuildingShape, style: &BuildingStyleDef) -> bool {
+    !shape.roof_picture.is_empty() || style.roofs.is_empty()
+}
+
 /// The upper storey needs this much wall above where it begins (units).
 const STOREY: f32 = 26.0 / U;
 
@@ -79,7 +84,8 @@ impl Look {
         let wall = if own || def.walls.is_empty() { shape.wall.clone() } else { pick(1, &def.walls) };
         let upper = if own || def.upper_walls.is_empty() { TextureRef::default() } else { pick(2, &def.upper_walls) };
         let gable = if !upper.is_empty() { upper.clone() } else if own || def.walls.is_empty() { shape.gable.clone() } else { wall.clone() };
-        let roof = if !with(StylePart::Roof) || def.roofs.is_empty() { shape.roof_picture.clone() } else { pick(3, &def.roofs) };
+        // (A roof the building names is its own; the style's are for those that name none.)
+        let roof = if own_roof(shape, &def) { shape.roof_picture.clone() } else { pick(3, &def.roofs) };
         let (w, d) = (hitbox[0] / U, hitbox[1] / U);
         let pitched = matches!(roof_of(shape), RoofKind::Gable | RoofKind::Hip) && shape.pitch > 0.3;
         let long = hitbox[0].max(hitbox[1]);
@@ -190,9 +196,8 @@ pub(super) fn every_picture(shape: &BuildingShape, style: Option<&BuildingStyleD
     let def = style.cloned().unwrap_or_default();
     let alone = !shape.walls || shape.is_room();
     let own_walls = def.walls.is_empty() || shape.without.contains(&StylePart::Walls);
-    let own_roof = def.roofs.is_empty() || shape.without.contains(&StylePart::Roof);
     let walls: Vec<&TextureRef> = if own_walls { vec![&shape.wall] } else { def.walls.iter().collect() };
-    let roofs: Vec<&TextureRef> = if own_roof { vec![&shape.roof_picture] } else { def.roofs.iter().collect() };
+    let roofs: Vec<&TextureRef> = if own_roof(shape, &def) { vec![&shape.roof_picture] } else { def.roofs.iter().collect() };
     walls.into_iter().chain(Some(&shape.gable).filter(|g| !g.is_empty())).for_each(|w| add(wall_pic(w)));
     for r in roofs {
         add(roof_pic(r));

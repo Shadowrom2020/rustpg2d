@@ -20,6 +20,7 @@ use std::collections::HashMap;
 mod atlas;
 mod field;
 mod foot;
+mod hung;
 mod look;
 mod parts;
 
@@ -28,6 +29,7 @@ use atlas::{at_density, Atlas};
 use field::{natural, Field};
 use look::Look;
 pub use foot::WallFoot;
+pub use hung::{hangs_on_wall, hung_on, HungOn};
 pub use look::{seed, style_of};
 
 /// The id a building prop's generated model has among the models.
@@ -2490,7 +2492,7 @@ mod tests {
         assert!(look.storey.is_some() && look.turret.is_some() && look.buttresses && look.ivy && look.porch && look.dormers == 2, "a wide high house has it all");
         assert_eq!((look.upper.texture.as_str(), look.gable.texture.as_str()), ("daub", "daub"));
         let whole = at_place(&s, hitbox, Some(style), vec2(320.0, 640.0));
-        let bare = at_place(&BuildingShape { without: vec![StylePart::Walls, StylePart::Roof, StylePart::Storey, StylePart::Frame, StylePart::Stones, StylePart::Patches, StylePart::Ivy, StylePart::Shutters, StylePart::Dormers, StylePart::Turret, StylePart::BayWindow, StylePart::Porch, StylePart::Chimneys], ..s.clone() }, hitbox, Some(style), vec2(320.0, 640.0));
+        let bare = at_place(&BuildingShape { without: vec![StylePart::Walls, StylePart::Storey, StylePart::Frame, StylePart::Stones, StylePart::Patches, StylePart::Ivy, StylePart::Shutters, StylePart::Dormers, StylePart::Turret, StylePart::BayWindow, StylePart::Porch, StylePart::Chimneys], ..s.clone() }, hitbox, Some(style), vec2(320.0, 640.0));
         assert!(whole.model.vertices.len() > bare.model.vertices.len() + 1000, "{} {}", whole.model.vertices.len(), bare.model.vertices.len());
         // Its dormers' and its turret's windows glow with its own.
         assert!(whole.panes.len() > bare.panes.len(), "{} {}", whole.panes.len(), bare.panes.len());
@@ -2499,6 +2501,68 @@ mod tests {
         assert!(Look::of(&BuildingShape { joins: vec![crate::defs::Join { prop: "hall".into(), at: [96.0, 160.0] }], ..s.clone() }, hitbox, Some(style), 7).turret.is_none());
         // How uneven it is the building may say itself.
         assert_eq!(Look::of(&BuildingShape { uneven: Some(0.2), ..s.clone() }, hitbox, Some(style), 7).uneven, 0.2);
+    }
+
+    #[test]
+    fn a_building_keeps_the_roof_it_names_and_takes_its_styles_when_it_names_none() {
+        let style = full_style();
+        let named = high_house();
+        let open = BuildingShape { roof_picture: TextureRef::default(), ..named.clone() };
+        let roofs = |s: &BuildingShape, style: Option<&BuildingStyleDef>| -> std::collections::BTreeSet<String> { (0..60).map(|seed| Look::of(s, [192.0, 160.0], style, seed).roof.texture).collect() };
+        let set = |ids: &[&str]| -> std::collections::BTreeSet<String> { ids.iter().map(|s| s.to_string()).collect() };
+        assert_eq!(roofs(&named, Some(&style)), set(&["r"]));
+        assert_eq!(roofs(&open, Some(&style)), style.roofs.iter().map(|r| r.texture.clone()).collect(), "from place to place one of each");
+        // Without a style, and in one that has no roofs, there is nothing else to show.
+        assert_eq!(roofs(&named, None), set(&["r"]));
+        assert_eq!(roofs(&named, Some(&BuildingStyleDef { roofs: vec![], ..style.clone() })), set(&["r"]));
+        assert_eq!(roofs(&open, None), set(&[""]));
+        // Its walls are the style's either way.
+        assert_ne!(Look::of(&named, [192.0, 160.0], Some(&style), 7).wall.texture, "w");
+    }
+
+    /// A sign on a house whose upper storey stands out hangs clear of it, on a south and on an east wall, whichever way the
+    /// house is placed; below the storey it stays by the lower wall, on a straight house where it was put.
+    #[test]
+    fn what_hangs_on_a_wall_stands_clear_of_an_overhanging_storey() {
+        use crate::decor::{Decor, DecorLayer};
+        use crate::entity::Facing;
+        let style = BuildingStyleDef { storey_from: 50.0, storey_out: 6.5, ..BuildingStyleDef::fresh("over") };
+        let sign = crate::defs::PropDef { solid: false, hitbox: [32.0, 12.0], snap: 32, model: "sign_3d".into(), ..crate::defs::PropDef::fresh("sign") };
+        assert!(hangs_on_wall(&sign));
+        let house = |uneven: f32| crate::defs::PropDef { hitbox: [192.0, 160.0], building: Some(BuildingShape { style: "over".into(), uneven: Some(uneven), height: 94.0, overhang: 0.0, ..Default::default() }), ..crate::defs::PropDef::fresh("house") };
+        for (uneven, flip, x) in [(0.0, false, 320), (1.0, false, 320), (1.0, false, 480), (1.0, true, 320), (1.0, true, 480)] {
+            let mut db = Database { props: vec![house(uneven), sign.clone()], building_styles: vec![style.clone()], ..Default::default() };
+            db.reindex();
+            let mut map = crate::map::Map::new("m", 30, 30);
+            let def = map.decor_slot("house");
+            map.decor.push(Decor { def, x, y: 640, flip, state: 0, layer: DecorLayer::Sorted, angle: 0 });
+            let built = at_place(db.props[0].building.as_ref().unwrap(), [192.0, 160.0], Some(&style), vec2(x as f32, 640.0));
+            let placed = Placed { shape: db.props[0].building.as_ref().unwrap(), hitbox: [192.0, 160.0], feet: vec2(x as f32, 640.0), facing: Facing::Down };
+            let r = placed.footprint(flip);
+            for (feet, facing) in [(vec2(r.x + 80.0, r.y + r.h), Facing::Down), (vec2(r.x + r.w - 6.0, r.y + 80.0 + 16.0), Facing::Right)] {
+                let on = hung_on(&map, &db, &sign, facing, feet).expect("it hangs on the house");
+                let far = |low, high| on.stands_out(Some(&style), 8.0, (low, high));
+                // How far the house's own mesh comes out there.
+                let mesh = |low: f32, high: f32| {
+                    let near = built.model.vertices.iter().map(|v| (placed.to_map_flipped(vec2(v.pos.x, v.pos.z) * U, flip) - on.at, v.pos.y * U));
+                    near.filter(|(p, y)| p.dot(vec2(on.out.y, -on.out.x)).abs() <= 12.0 && (low..=high).contains(y)).map(|(p, _)| p.dot(on.out)).fold(f32::MIN, f32::max)
+                };
+                let (upper, lower) = (far(39.0, 62.0), far(8.0, 34.0));
+                // (The beams' ends under the storey reach 2 px further.)
+                assert!(upper >= mesh(52.0, 62.0) - 1.0, "uneven {uneven} {facing:?} flip {flip}: {upper}, the wall {}", mesh(52.0, 62.0));
+                assert!(upper > lower + 2.0, "{upper} {lower}");
+                if uneven == 0.0 {
+                    assert!((upper - 6.5).abs() < 0.5 && lower.abs() < 0.5, "{upper} {lower}");
+                }
+            }
+            // Beside the house, before it and turned away from its walls: on none.
+            for (feet, facing) in [(vec2(r.x - 20.0, r.y + r.h), Facing::Down), (vec2(r.x + 80.0, r.y + r.h + 20.0), Facing::Down), (vec2(r.x + 80.0, r.y + r.h), Facing::Up)] {
+                assert!(hung_on(&map, &db, &sign, facing, feet).is_none());
+            }
+        }
+        // A straight house without a style: where it was put.
+        let straight = BuildingShape { uneven: Some(0.0), ..Default::default() };
+        assert!(Look::of(&straight, [192.0, 160.0], None, 7).plain);
     }
 
     #[test]

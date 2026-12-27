@@ -91857,4 +91857,18 @@
         file: "models/hill_b_3d.glb",
         height: 50.2,
     ),
+    (
+        id: "door_house_arched_3d",
+        name: "Arched front door (3D)",
+        file: "models/door_house_arched_3d.glb",
+        height: 46.0,
+        stand: 92.0,
+    ),
+    (
+        id: "door_house_arched_open_3d",
+        name: "Arched front door, open (3D)",
+        file: "models/door_house_arched_open_3d.glb",
+        height: 46.0,
+        stand: 92.0,
+    ),
 ]

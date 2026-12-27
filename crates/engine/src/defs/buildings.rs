@@ -34,7 +34,8 @@ pub struct BuildingShape {
     /// The walls' picture (tiled).
     #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
     pub wall: TextureRef,
-    /// The roof's picture (tiled; its top towards the ridge).
+    /// The roof's picture (tiled; its top towards the ridge). A building that names one keeps it, whatever its style;
+    /// empty = one of its style's roofs, chosen from the place it stands at (without a style: plain).
     #[serde(default, skip_serializing_if = "TextureRef::is_empty")]
     pub roof_picture: TextureRef,
     /// The gables' picture (the walls' when empty).

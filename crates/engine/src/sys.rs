@@ -133,6 +133,26 @@ pub fn remove_file(path: &Path) -> io::Result<()> {
     std::fs::remove_file(path)
 }
 
+/// Longer than the steps a file system's clock takes (the kernel's tick, up to 10 ms on Linux and 16 ms on Windows): a
+/// file written this long after another gets a later modification time.
+pub const TIME_STEP: std::time::Duration = std::time::Duration::from_millis(20);
+
+/// How long until a file written at `modified` can't be written again under the same time (None: it can't now). A time in
+/// the future is a file's from elsewhere: written again, it gets another.
+pub fn settles_in(modified: std::time::SystemTime) -> Option<std::time::Duration> {
+    let age = std::time::SystemTime::now().duration_since(modified).ok()?;
+    TIME_STEP.checked_sub(age).filter(|d| !d.is_zero())
+}
+
+/// A file's size and modification time (one in a mounted pack: the pack's time), None when it isn't there.
+pub fn file_look(path: &Path) -> Option<(u64, std::time::SystemTime)> {
+    if let Some(look) = in_pack(path).and_then(|(p, k)| p.look(&k)) {
+        return Some(look);
+    }
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()?))
+}
+
 /// When a file was last changed (seconds since 1970); 0 if unknown.
 pub fn modified_secs(path: &Path) -> u64 {
     std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs())

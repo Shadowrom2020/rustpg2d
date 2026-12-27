@@ -7,11 +7,11 @@
 //! ([`ron_value`]): RON's own reader into plain data drops the names of enum variants.
 
 use std::collections::HashMap;
-use std::path::Path;
 
 use rustpg_engine::refactor::RefKind;
 use serde_json::{Map, Value};
 
+use crate::filestamp::FileStamp;
 use crate::problems::{Area, Problem, Severity};
 use crate::schema::{self, Node, Shape};
 use crate::search::Target;
@@ -361,7 +361,7 @@ pub struct InFile {
 }
 
 /// The unknown fields of the files as they were read, by file: its time and length, and what it has.
-pub type FilesRead = HashMap<String, ((u128, u64), Vec<InFile>)>;
+pub type FilesRead = HashMap<String, (FileStamp, Vec<InFile>)>;
 
 /// The unknown fields in a definitions file's text (`defs/items.ron`: a list of `kind`).
 pub fn in_definitions(kind: RefKind, text: &str) -> Vec<InFile> {
@@ -406,8 +406,8 @@ impl Workspace {
         let files = std::iter::once(("project.ron".to_string(), None)).chain(RefKind::DEFS.into_iter().filter_map(|k| Some((format!("defs/{}.ron", k.file()?), Some(k)))));
         for (file, kind) in files {
             let path = self.project.root.join(&file);
-            let stamp = stamp(&path);
-            if self.problems.unknown_fields.get(&file).is_none_or(|(s, _)| *s != stamp) {
+            if self.problems.unknown_fields.get_mut(&file).is_none_or(|(s, _)| !s.still_kept(&path)) {
+                let stamp = FileStamp::of(&path);
                 let text = std::fs::read_to_string(&path).unwrap_or_default();
                 let found = match kind {
                     Some(k) => in_definitions(k, &text),
@@ -429,13 +429,10 @@ fn problem(area: Area, f: &InFile) -> Problem {
     Problem { severity: Severity::Warning, area, place: f.place.clone(), text: format!("{}: {}", f.unknown.said(), f.unknown.outcome(false)), target: f.target.clone() }
 }
 
-/// A file's time (to the nanosecond: a file written twice in a second) and length.
-fn stamp(path: &Path) -> (u128, u64) {
-    std::fs::metadata(path).ok().map_or((0, 0), |m| (m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos()), m.len()))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
     use serde_json::json;
 
@@ -611,5 +608,31 @@ mod tests {
         assert_eq!(serde_json::from_value::<rustpg_engine::srd::Condition>(json!("Prone")).unwrap(), rustpg_engine::srd::Condition::Prone, "an agent's JSON");
         let given = json!({"weapon": {"effect": {"condition": "Prne"}}});
         assert!(warnings(schema::of_kind(RefKind::Item).unwrap(), &given).ends_with("unknown condition `Prne` in `weapon.effect.condition` (did you mean `Prone`?): the game reads it as Any"));
+    }
+
+    /// A definitions' file written twice within a step of the clock, as long the second time: the list has what it holds now.
+    #[test]
+    fn a_file_written_again_at_once_is_read_again() {
+        crate::filestamp::tests::coarse_clock();
+        let dir = std::env::temp_dir().join(format!("rustpg_unknown_again_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        crate::files::create_project(&dir).unwrap();
+        let mut ws = Workspace::new(dir.clone(), crate::Gpu::No).unwrap();
+        let file = dir.join("defs/items.ron");
+        std::fs::write(&file, "[(id: \"pebble\", name: \"P\", wieght: 1.0)]").unwrap();
+        ws.project.reload().unwrap();
+        let list = |ws: &mut Workspace| {
+            let mut out = Vec::new();
+            ws.unknown_field_problems(&mut out);
+            out.into_iter().map(|p| p.text).collect::<Vec<_>>().join("\n")
+        };
+        let before = list(&mut ws);
+        assert!(before.contains("wieght"), "{before}");
+        crate::filestamp::tests::rewrite_at_once(&file, b"[(id: \"pebble\", name: \"P\", weihgt: 1.0)]");
+        let after = list(&mut ws);
+        assert!(after.contains("weihgt") && !after.contains("wieght"), "{after}");
+        crate::filestamp::tests::rewrite_at_once(&file, b"[(id: \"pebble\", name: \"P\", weight: 1.0)]");
+        assert_eq!(list(&mut ws), "", "mended: gone from the list");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

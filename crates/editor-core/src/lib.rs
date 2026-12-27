@@ -16,6 +16,7 @@ pub mod commands;
 pub mod cutscene;
 pub mod defs;
 pub mod files;
+pub mod filestamp;
 pub mod graph;
 pub mod frame_ops;
 pub mod gamesettings;

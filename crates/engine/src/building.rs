@@ -18,6 +18,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 mod atlas;
+mod doorway;
 mod field;
 mod foot;
 mod hung;
@@ -274,6 +275,8 @@ struct Rigid {
     n: Vec3,
     cell: usize,
     lit: Option<TextureRef>,
+    /// Set into the wall ([`doorway`]).
+    set_in: bool,
 }
 
 /// How far a door or window stands out of an uneven wall at least (units); further where the wall bulges behind it
@@ -304,6 +307,7 @@ impl<'a> Builder<'a> {
         for r in std::mem::take(&mut self.rigid) {
             let (p, n) = match field {
                 None => (r.p.map(|p| p + r.n * PROUD), r.n),
+                Some(_) if r.set_in => (r.p.map(|p| p - r.n * doorway::DEEP), r.n),
                 Some(f) => {
                     let p = r.p.map(|p| f.at(p));
                     // (Flat and with straight sides, about the same middle.)
@@ -526,19 +530,29 @@ fn geometry<'a>(shape: &BuildingShape, hitbox: [f32; 2], look: &Look, atlas: &'a
         (true, WallSide::West) | (false, WallSide::South) => joined[0],
         _ => false,
     };
+    let mut doorways: Vec<doorway::Doorway> = Vec::new();
     for (side, start, dir, len) in walls {
         let end = start + dir * len;
         let hidden = inside(side);
+        // Where the middle of opening `op` is along the wall, and those of its own doors it is open at (from the left).
+        let middle = |op: &crate::defs::Opening| match side {
+            WallSide::South | WallSide::West => op.at / U,
+            WallSide::East | WallSide::North => len - op.at / U,
+        };
+        let sets_in = |op: &crate::defs::Opening| !look.plain && !hidden && op.sill <= 0.0;
+        let mut open: Vec<&crate::defs::Opening> = shape.openings.iter().filter(|op| op.side == side && shape.walls && sets_in(op) && !look.hides(shape, hitbox, op)).collect();
+        open.sort_by(|a, b| middle(a).total_cmp(&middle(b)));
+        let open: Vec<doorway::Doorway> = open.into_iter().map(|op| doorway::Doorway::of(op, start, dir, middle(op) - op.size[0].max(1.0) / U / 2.0)).collect();
         if bh > 0.0 && shape.walls {
-            b.face(&[start, end, end + Vec3::Y * bh, start + Vec3::Y * bh], start, c_base, hidden);
+            b.wall_round(start, dir, len, (0.0, bh), c_base, hidden, &open);
         }
+        doorways.extend(open.iter().cloned());
         let s = start + Vec3::Y * bh;
         if shape.walls {
             let split = look.upper_from.filter(|y| *y > bh && !look.upper.is_empty()).unwrap_or(h);
-            b.face(&[s, end + Vec3::Y * bh, end + Vec3::Y * split, start + Vec3::Y * split], s, c_wall, hidden);
+            b.wall_round(start, dir, len, (bh, split), c_wall, hidden, &open);
             if split < h {
-                let s = start + Vec3::Y * split;
-                b.face(&[s, end + Vec3::Y * split, end + Vec3::Y * h, start + Vec3::Y * h], s, first_part + parts::UPPER, hidden);
+                b.wall_round(start, dir, len, (split, h), first_part + parts::UPPER, hidden, &open);
             }
         }
         // What rises above the eaves at this wall: a gable, or a shed roof's back wall.
@@ -561,14 +575,11 @@ fn geometry<'a>(shape: &BuildingShape, hitbox: [f32; 2], look: &Look, atlas: &'a
         // Its doors and windows.
         let n = dir.cross(Vec3::Y);
         for (i, op) in shape.openings.iter().enumerate().filter(|(i, op)| op.side == side && shape.walls && look.bay != Some(*i) && !look.hides(shape, hitbox, op)) {
-            let from_left = match side {
-                WallSide::South | WallSide::West => op.at / U,
-                WallSide::East | WallSide::North => len - op.at / U,
-            };
+            let from_left = middle(op);
             let (ow, oh) = (op.size[0].max(1.0) / U, op.size[1].max(1.0) / U);
             let corner = start + dir * (from_left - ow / 2.0) + Vec3::Y * (op.sill.max(0.0) / U);
             let (across, up) = (dir * ow, Vec3::Y * oh);
-            b.rigid.push(Rigid { p: [corner, corner + across, corner + across + up, corner + up], n, cell: first_opening + i, lit: (op.sill > 0.0).then(|| op.picture.clone()) });
+            b.rigid.push(Rigid { p: [corner, corner + across, corner + across + up, corner + up], n, cell: first_opening + i, lit: (op.sill > 0.0).then(|| op.picture.clone()), set_in: sets_in(op) });
         }
     }
 
@@ -671,9 +682,12 @@ fn geometry<'a>(shape: &BuildingShape, hitbox: [f32; 2], look: &Look, atlas: &'a
         return (b, height);
     }
     parts::dress(&mut b, look, shape, hitbox, first_part);
-    let field = Field::of(look, shape, hitbox);
+    let field = Field::of(look, shape, hitbox).round_doors(doorways);
     natural(&mut b.mesh, &field, look, shape, hitbox);
     b.set_rigid(Some(&field));
+    for d in &field.doors {
+        b.reveal(d, &field, (c_base, c_wall), bh);
+    }
     let height = b.mesh.vertices.iter().map(|v| v.pos.y).fold(h, f32::max) * U;
     let seen = std::mem::take(&mut b.mesh);
     for (poly, origin, cell) in std::mem::take(&mut b.late) {

@@ -61,6 +61,13 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("stop_patrol", with!(ctx, |c, t: &str| c.actions.push(Action::Patrol { target: t.into(), active: false, points: Vec::new() })));
     engine.register_fn("turn_hostile", with!(ctx, |c, target: &str| c.actions.push(Action::TurnHostile { target: target.into(), hostile: true })));
+    // (Healed and calm unless the options say no; until the hour they name, else for good.)
+    fn send_home(c: &mut Ctx, target: &str, map: &str, spot: &str, o: &rhai::Map) {
+        let yes = |k: &str| o.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(true);
+        c.actions.push(Action::SendHome { target: target.into(), map: map.into(), spot: spot.into(), until: o.get("until").map(num), heal: yes("heal"), calm: yes("calm") });
+    }
+    engine.register_fn("send_home", with!(ctx, |c, t: &str, map: &str, spot: &str| send_home(&mut c, t, map, spot, &rhai::Map::new())));
+    engine.register_fn("send_home", with!(ctx, |c, t: &str, map: &str, spot: &str, o: rhai::Map| send_home(&mut c, t, map, spot, &o)));
     engine.register_fn("calm_down", with!(ctx, |c, target: &str| c.actions.push(Action::TurnHostile { target: target.into(), hostile: false })));
     engine.register_fn("pick_pocket", with!(ctx, |c, target: &str| c.actions.push(Action::PickPocket { target: target.into() })));
     engine.register_fn("lockpick", with!(ctx, |c, difficulty: i64, var: &str| c.actions.push(Action::Lockpick { difficulty: difficulty.max(0) as u32, var: var.into() })));

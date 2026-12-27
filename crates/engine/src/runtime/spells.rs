@@ -1077,6 +1077,7 @@ impl Game {
                 self.resolving.ability.set(*ability);
             }
         }
+        self.acted_openly(who);
         // (Its area as large as the slot makes it: Fog Cloud.)
         let d = d.at_slot(slot);
         let mut targets = vec![target];
@@ -1215,6 +1216,11 @@ impl Game {
             // (It is used up when the spell is cast.)
             return self.scroll_in_fight(who, spell).map(|_| false);
         }
+        // (Which of its ways first, `SpellPart::Mode`; it is used up when it is cast.)
+        if !d.modes().is_empty() && !d.starts_fight() {
+            self.open_mode_list(who, &d, d.level, |k| super::actionbar::BarPick::ScrollMode(spell.to_string(), k));
+            return Ok(false);
+        }
         self.cast_out_of_fight_by(who, spell, Some(d.level), true).map(|_| true)
     }
 
@@ -1318,7 +1324,7 @@ impl Game {
             B::SaveBonus { bonus, ability } => format!("{bonus:+} {}{}", crate::lang::tr_ui("to saving throws"), ability.map_or(String::new(), |a| format!(" ({})", a.shown()))),
             B::OneAttack => crate::lang::tr_ui("Only one attack a turn").into_owned(),
             B::MoreMaxHp { hp } => crate::lang::tr_ui("Hit point maximum +{}").replacen("{}", &hp.to_string(), 1),
-            B::Commanded { word, .. } => format!("{}: {}", crate::lang::tr_ui("On its next turn"), crate::lang::tr_ui(word.name())),
+            B::Commanded { word, .. } => crate::lang::tr_ui(word.does()).into_owned(),
             B::Interposed { .. } => crate::lang::tr_ui("Half cover against that foe").into_owned(),
             B::AttacksOn { .. } => crate::lang::tr_ui("Disadvantage on attacks against the caster").into_owned(),
             B::Falters { ability, .. } => format!("{}: {}", ability.shown(), crate::lang::tr_ui("a save each turn or it only dodges")),
@@ -1402,7 +1408,8 @@ impl Game {
                 }
                 P::Script { .. } => {}
                 P::Shape { .. } => out.push(crate::lang::tr_ui("A beast's shape").into_owned()),
-                P::Summon { creature, count, scale } => {
+                P::Reassert { count, per_slot } => out.push(crate::lang::tr_ui("Keeps hold of up to {} it made before").replacen("{}", &(count + per_slot * slot.saturating_sub(d.level)).to_string(), 1)),
+                P::Summon { creature, count, scale, hours } => {
                     let name = self.project.db.character(creature).map_or(creature.clone(), |c| crate::lang::tr(&c.name));
                     let count = scale.as_ref().map_or(*count, |s| s.count(*count, d.level, slot.max(d.level), self.spell_mod(who)));
                     out.push(format!("{} {name}{}", crate::lang::tr_ui("Summons"), if count > 1 { format!(" x{count}") } else { String::new() }));
@@ -1410,6 +1417,9 @@ impl Game {
                     if let (Some(sc), Some(mut b)) = (scale, self.project.db.character(creature).and_then(|c| c.stats.clone())) {
                         sc.apply(&mut b, d.level, slot.max(d.level), self.spell_attack_bonus(who), self.spell_dc(who));
                         out.push(format!("{} {}, {} {}", crate::lang::tr_ui("AC"), b.ac, b.hp, crate::lang::tr_ui("HP")));
+                    }
+                    if *hours > 0 {
+                        out.push(crate::lang::tr_ui("for {} hours").replacen("{}", &hours.to_string(), 1));
                     }
                 }
                 P::Travel { mark, marked, .. } => out.push(crate::lang::tr_ui(if *mark { "Marks this place" } else if *marked { "Back to the marked place" } else { "Takes the party to a place" }).into_owned()),
@@ -1433,7 +1443,7 @@ impl Game {
                 P::Drain => out.push(crate::lang::tr_ui("Heals the caster by half the damage").into_owned()),
                 P::Push { feet, toward, per_mod } => out.push(format!("{} {}", crate::lang::tr_ui(if *toward { "Pulls" } else { "Pushes" }), crate::lang::feet((*feet + per_mod * self.spell_mod(who).max(0) as u32) as f32))),
                 P::Kill { hp, falls } => out.push(format!("{} {hp} {}", crate::lang::tr_ui(if *falls { "Drops to 0 HP at" } else { "Kills at" }), crate::lang::tr_ui("HP"))),
-                P::Ends { hurt, shaken, .. } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
+                P::Ends { hurt, shaken, acts, .. } => out.extend([(*hurt, "Ends when hurt"), (*shaken, "Another's action ends it"), (*acts, "Ends when it attacks, casts or deals damage")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned())),
                 P::Spares { types } => out.push(format!("{}: {}", crate::lang::tr_ui("Always save"), types.join(", "))),
                 P::ThenSave { ability, .. } => out.push(format!("{}: {}", crate::lang::tr_ui("Then a save"), ability.shown())),
                 P::LowerMaxHp { .. } => out.push(crate::lang::tr_ui("Lowers the hit point maximum").into_owned()),

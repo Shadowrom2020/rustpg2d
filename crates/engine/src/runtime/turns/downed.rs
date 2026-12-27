@@ -59,6 +59,10 @@ impl Game {
     /// Out of the fight for good: characters are defeated (loot, Defeat triggers, XP); the hero
     /// dies (game over), a party member dies.
     pub(in crate::runtime) fn dies(&mut self, who: Who) {
+        // (One who can't: on 1 hit point, and its events say what happens.)
+        if self.who_index(who).is_some_and(|i| self.spared(i)) {
+            return;
+        }
         let name = self.who_name(who);
         if let Some(c) = &mut self.fight {
             if let Some(f) = c.fighter_mut(who) {

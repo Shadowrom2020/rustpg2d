@@ -536,6 +536,10 @@ are this release's whole point: the maintainer's go-ahead is given per list, not
   *The twelfth batch (2026-12-26):* the small missing features the maintainer approved that day (*Command*'s words, leaps, later damage, a wall that breaks,
   *Arcane Hand*, curses, legendary spells, *Divine Aid*, rust, ink, whirlwinds) and instant areas on empty ground; swallowing and possession are not built, by
   the maintainer's word, and the areas of `AREAS_NOT_BUILT` (19) wait for 0.46.0.
+  *The thirteenth batch (2026-12-27, in 0.46.0):* what the twelfth left as rule errors is mended: castings that add up and reasserting, *Remove Curse* on curses
+  that are spells or touches, the way of a readied spell and of a wand, *Hex*'s ability, a *Wall of Ice* against spells and the AI, *Command*'s window, the
+  AI's *Bless*, *Sanctuary* and *Invisibility*, the flight of a leap. *Open:* an aboleth's mucus and lycanthropy are text; *Sanctuary* asks no save of a
+  spell aimed at its bearer; *Hex* can't be moved to a new creature when its target falls; readying a spell doesn't count as the turn's one slot.
   *Built on the maintainer's request of 2026-12-25:* a kill by the party lowers the standing with the victim's faction by 1, by 5 with a
   witness (`Game::kill_costs_standing`, `ProjectConfig::kill_standing` and `kill_standing_seen`); *the maintainer on it (2026-12-25):* approved, with a switch per faction
   (`Faction::kills_dont_matter`, on for the example's `wild` and `monsters`), and nothing said at -100, where nothing more is lost.
@@ -778,6 +782,12 @@ filled in from that choice, and only then is it built.
   *Mending*, and the spells monsters cast that the starter library has no definition for (Thaumaturgy, Disguise Self, Geas
   and the others the twelfth SRD batch listed), built as content by the SRD 5.2.1's texts; what a spell needs that the
   engine can't do is proposed first.
+
+- [x] The playtest's three additions, and the thirteenth SRD batch — `feature/srd-batch-13` (2026-12-27)
+
+  *Cannot die* on a character with the event *Would have died* (`runtime/undying.rs`) and *Send home* (`runtime/waiting.rs`), on which the example's elder is built
+  again; the bed's and *Make camp*'s question when no long rest is possible (`Game::ask_sleep`); a building's doors set into its wall with a reveal
+  (`building/doorway.rs`), the *Arched front door* made to match. The rules of the batch: 0.45.0's list above.
 
 - [x] Buildings: roofs of their own and signs — `bugfix/building-roofs` (the maintainer's choices, 2026-12-26)
 

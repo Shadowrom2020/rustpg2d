@@ -574,6 +574,15 @@ pub struct Waiting {
     /// Where it stands (world pixels), when it waits where it left rather than at a spawn point.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pos: Option<[f32; 2]>,
+    /// Sent home (0.46, *Send home*): it waits for nobody, `spawn` names a spawn point, a piece of furniture or a tile `x,y`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub home: bool,
+    /// The world's hours at which one sent home takes up its day again (none: it stays).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<f64>,
+    /// The hit points one sent home as hurt as it was has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hp: Option<i32>,
 }
 
 /// A party member the player made (`WorldState.party.own_members`, 0.44): its definition, made from the creator's choices

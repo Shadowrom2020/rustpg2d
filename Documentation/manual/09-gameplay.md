@@ -893,7 +893,9 @@ from a grapple.
   poison on its weapon stay with it when the party changes maps and in saved games, and their durations go on where
   they were (before, a map change or a loaded game ended them).
 - **One long rest in 24 hours** (since 0.32): a long rest that starts less than 16 hours after the
-  last one ended passes the time but gives nothing ("You rested less than a day ago."). Short rests
+  last one ended passes the time but gives nothing ("You rested less than a day ago."). A bed and *Make camp* say so before
+  (since 0.46): how many hours it is until a long rest is possible, and *Sleep anyway*, *Short rest* or *Not now*. Scripts ask with
+  `hours_until_long_rest()`. Short rests
   have no limit. Rests are time that passes at once and can't begin with enemies near, so nothing
   interrupts them. `status` prints `rest=closed:long:HOURS` (hours since the last long rest).
 
@@ -1275,21 +1277,31 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     until the caster's next turn), **no opportunity attacks** (*Shocking Grasp*), **glowing** (*Faerie Fire*, *Starry Wisp*,
     *Shining Smite*: neither invisible nor hidden by darkness).
   - **A choice when cast** (*Mode*, since 0.42): a spell with modes asks which after it is picked: the
-    Cast window shows a window *Which way?* with a row a mode and what it does, the action bar's list
-    the same (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
+    Cast window shows a window with the spell's name and the question (*Chromatic Orb: Which kind of damage?*, *Command: What do you command?*, since 0.46;
+    before, always *Which way?*), a row a mode and what it does, the action bar's list
+    the same, and so do a spell being readied, a wand, a staff and a scroll (since 0.46; a readied one goes off in the way chosen then) (*Chromatic Orb*'s Acid, Cold, Fire, Lightning, Poison or Thunder, *Enlarge/Reduce*,
     *Eyebite*'s Asleep, Panicked or Sickened, *Telekinesis* away from or toward the caster,
     *Compulsion*, *Conjure Minor Elementals*' damage type, *Fire Shield*'s warm or chill shield); the
     fight log names it (`Chromatic Orb [Cold]`). The computer's casters take the first, and of *Command*'s words the one that serves.
     A mode for higher slots alone is grey below them ("A higher spell slot is needed": *Create Undead*'s Ghasts, Wights and Mummies).
   - ***Command*'s words** (since 0.45): on its next turn the creature does what it was told, and the turn is over: it comes up to the caster
-    (*Approach*), lets what it holds fall (*Drop*), runs away (*Flee*), falls prone (*Grovel*) or stands there (*Halt*).
+    (*Approach*), lets what it holds fall (*Drop*), runs away (*Flee*), falls prone (*Grovel*) or stands there (*Halt*). The window says so
+    beside each word (since 0.46).
   - **Leaps** (since 0.45): when two of the dice of *Chromatic Orb* show the same number it leaps to the nearest other foe within 30 ft of the one it hit,
-    with a new attack roll and new damage: as many leaps as the slot's level, nobody twice.
+    with a new attack roll and new damage: as many leaps as the slot's level, nobody twice. The orb is seen flying, and each leap from the one it
+    hit to the next (since 0.46).
   - **Later damage** (since 0.45): *Acid Arrow* and *Vitriolic Sphere* burn once more at the end of the target's next turn; an *Acid Arrow* that misses still
     splashes for half of its first damage.
   - ***Arcane Hand*** (since 0.45) does one of five things, chosen when it is cast and each time it is used again (a bonus action): *Clenched Fist* strikes,
     *Forceful Hand* pushes, *Grasping Hand* grapples (escape with the *Escape* action), *Grasping Hand: crush* hurts the one it holds, *Interposing
     Hand* gives the caster half cover against the foe aimed at. It does one at a time: doing something else lets go of whom it held.
+  - ***Hex*** asks for an ability (since 0.46): the target has disadvantage on checks made with it, besides the caster's 1d6 more necrotic damage.
+    The computer's casters choose Dexterity against one that is hidden or nimbler than strong, else Strength.
+  - ***Animate Dead*** and ***Create Undead*** (since 0.46): the undead of several castings add up, each obeys for 24 hours, then falls apart. The
+    way *Keep control* makes none and gives those there 24 hours more: four with *Animate Dead* (two more a slot level above 3), three with *Create
+    Undead* (one more a level above 6), those whose time runs out first. They stay behind when the party leaves the map, as every summoned creature does.
+  - ***Invisibility*** ends when its bearer makes an attack roll, deals damage or casts a spell, and so does *Sanctuary* on its bearer
+    (since 0.46); *Greater Invisibility* doesn't.
   - ***Bestow Curse*** (since 0.45) asks which curse: disadvantage on the checks and saves of one ability, on attacks against the caster, a Wisdom save at the
     start of each turn or only the Dodge action, or 1d8 more necrotic damage from the caster.
   - ***Calm Emotions*** (since 0.45) asks too: immune to Charmed and Frightened, or **indifferent**: such a foe takes no part in the fight until it, or
@@ -1448,7 +1460,9 @@ its level or higher, a **cantrip** (level 0) none and grows with the caster's le
     those they appear on.
     *Wall of Ice* breaks (since 0.45): attack it like a creature (Attack, then a click on the wall): AC 12, 30 hit points for each ten feet, immune to cold,
     poison and psychic, twice as much from fire. A broken section is open again and leaves frigid air, 5d6 cold (CON for half) once a turn for whoever moves
-    through. Weapons and fists break it, spells don't, and the computer's creatures walk round it.
+    through. Weapons and fists break it, and since 0.46 spells too: a spell attack aimed at the wall (*Fire Bolt*) rolls against its AC, and an area's
+    damage (*Fireball*) takes hold of every section it touches, whole, for a wall makes no saves. The computer's creatures walk round it, and strike
+    their way through it where that is much longer or there is no way round (since 0.46).
   The areas end with the spell's duration or concentration and when the hero leaves the map; they
   aren't saved. `status` prints `areas=` (`spirit-guardians:49:600s`: tiles and seconds left).
 - **Concentration**: a concentration spell lasts while the caster keeps it: one at a time (a new one
@@ -2185,6 +2199,12 @@ Special abilities*):
 - **A mummy's curse** (since 0.45): who is hit by its *Rotting Fist* regains no hit points, loses 3d6 of the maximum every 24 hours, and a
   long rest doesn't bring the maximum back; the victim of a mummy lord gains nothing at all from a long rest. *Remove Curse* or
   *Greater Restoration* ends it (after *Remove Curse* the next long rest brings the maximum back).
+- **Curses of other touches** (since 0.46): a lamia's *Corrupting Touch* charms and poisons for an hour, a rakshasa's *Cursed Touch* takes every benefit
+  from short and long rests until it is ended, an incubus's *Restless Touch* that of short rests, for 24 hours or until the incubus is defeated.
+  *Remove Curse* ends each with all it brought.
+- **What the computer's casters do for their side** (since 0.46): *Bless* in the first two rounds while nobody is badly hurt, on those it helps most;
+  *Sanctuary*, a bonus action, on an ally who lies dying or is below a third of its hit points with a foe beside it; *Invisibility* on one in that
+  state (itself first) when the caster has no healing; *Hex* on the nearest foe. Companions played by the computer do the same.
 - **Charges** (since 0.45): some hits do more after a straight run of 20 feet at the target in the same turn (10 for the Minotaur of
   Baphomet, 30 for an allosaurus): the target falls prone, most deal more damage, an allosaurus bites as well. Straight means that
   each step brings it nearer and none is more than a tile off the line. The AI charges when it has the room; standing next to such a
@@ -2378,8 +2398,11 @@ A curse (SRD 5.2.1, *Curses* in the Rules Glossary) is a lasting effect that onl
   Shield of Missile Attraction; what their curses do beyond binding the hero (the berserker's rage,
   the shield's arrows) stays their description's text.
 - **Spells**: *Remove Curse* (3rd level, the starter library) ends every curse on the creature
-  touched; *Greater Restoration* ends one condition, a level of exhaustion and every curse at once.
-- Text only: monsters' curses (a mummy's rot, lycanthropy, a rakshasa's), demonic possession.
+  touched, since 0.46 also those that are spells (*Hex*, *Bestow Curse*: with the caster's extra damage against that one, and the caster's
+  concentration) and those of a creature's touch; *Greater Restoration* ends one condition, a level of exhaustion and every curse at once.
+- For creators: a spell's or an action's *Curse* boon with **With it** on is what the same spell or action does besides (since 0.46): its
+  conditions, banes and extra damage end with the curse. **No short rest** and **No rest** take the benefits of rests.
+- Text only: lycanthropy, an aboleth's mucus, demonic possession.
 
 `status` prints `curses=` (the names of the hero's curses, `-` without).
 
@@ -2493,7 +2516,8 @@ and `long_rest()`; enemies whose respawn time (minutes of the game's clock) has 
 crops, hunger and thirst see the hours pass; then *Woke up* triggers run and the game autosaves.
 The hero is told how long they slept ("You slept 8 hours.", then "You feel rested."). The rules'
 limit holds as for any long rest: a second sleep within the day still passes its 8 hours but gives
-nothing ("You rested less than a day ago."). A bed with *Long rest* off asks "Sleep until 07:00?"
+nothing ("You rested less than a day ago."); the bed says so before anybody lies down and offers a short rest instead (since 0.46, see
+[Rests](#rests)). A bed with *Long rest* off asks "Sleep until 07:00?"
 and sleeps until its hour, a long rest too (since 0.40; before, every bed slept until its hour).
 Every bed of the example and the starter library is a long rest of 8 hours. Not with enemies
 nearby. A movement key, an attack or E stands up. The **Sleep** action and `sleep(hours)` rest

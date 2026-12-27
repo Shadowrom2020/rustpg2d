@@ -25296,6 +25296,19 @@
                     dc: 13,
                     dice: "3d8",
                     damage_type: Some(Psychic),
+                    rounds: 600,
+                    after: (
+                        also: [
+                            Charmed,
+                            Poisoned,
+                        ],
+                        buff: Some(Curse(
+                            name: "Corrupting Touch",
+                            does: (
+                                with_it: true,
+                            ),
+                        )),
+                    ),
                 ),
             ],
             initiative: Some(1),
@@ -29855,6 +29868,19 @@
                         (
                             dice: "3d12",
                             damage_type: Some(Necrotic),
+                        ),
+                    ],
+                    on_hit: [
+                        (
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Cursed Touch",
+                                    does: (
+                                        no_rest: true,
+                                        no_short_rest: true,
+                                    ),
+                                )),
+                            ),
                         ),
                     ],
                 ),
@@ -41466,6 +41492,21 @@
                     dice: "3d6+5",
                     damage_type: Some(Psychic),
                     reach_ft: 5,
+                    on_hit: [
+                        (
+                            rounds: 14400,
+                            after: (
+                                buff: Some(Curse(
+                                    name: "Restless Touch",
+                                    does: (
+                                        no_short_rest: true,
+                                        with_it: true,
+                                    ),
+                                )),
+                                lasts_while: Alive,
+                            ),
+                        ),
+                    ],
                 ),
             ],
             multiattack: 2,

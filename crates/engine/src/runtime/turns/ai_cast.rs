@@ -10,6 +10,7 @@ use crate::grid::TilePos;
 use crate::runtime::Game;
 use crate::skills::{SpellPart, SpellRange};
 use crate::srd::combat::{space_anchor, space_dist};
+use crate::srd::conditions::Buff;
 use crate::srd::MultiUse;
 
 /// What a candidate cast does.
@@ -176,6 +177,87 @@ impl Game {
         }
         self.walk(path);
         true
+    }
+
+    /// The mode of a spell that gives disadvantage on one ability's checks (Hex) worth most against `target`: Dexterity on one that is
+    /// hidden or sneaks better than it is strong, Strength or Dexterity (the better of the two: its way out of a grip) else.
+    pub(super) fn ai_hexed_ability(&self, d: &crate::skills::SpellDef, target: Who) -> Option<usize> {
+        use crate::srd::Ability;
+        let of = |k: usize| d.in_mode(k).parts.iter().find_map(|p| if let SpellPart::Buff { buff: Buff::Disadvantage { checks: true, ability: Some(a), .. }, .. } = p { Some(*a) } else { None });
+        of(0)?;
+        let hides = self.fight.as_ref().and_then(|c| c.fighter(target)).is_some_and(|f| f.hidden);
+        let want = if hides || self.who_mod(target, Ability::Dex) > self.who_mod(target, Ability::Str) { Ability::Dex } else { Ability::Str };
+        Some((0..d.modes().len()).find(|k| of(*k) == Some(want)).unwrap_or(0))
+    }
+
+    /// The AI's spells that help its side, or mark whom it is about to fight (true = cast), each at its lowest slot:
+    /// - **Bless** (a die on attack rolls) in the first two rounds, nobody of its side badly hurt, when two of them or more would have it;
+    /// - **Sanctuary** (a bonus action) on an ally that lies dying or is below a third of its hit points, with a foe next to it;
+    /// - **Invisibility** on itself or an ally it touches, below a third of its hit points with a foe next to it, when it has no healing;
+    /// - **Hex** and the like (a bonus action: more damage against the marked one) on the nearest foe.
+    ///
+    /// None that needs concentration while it concentrates.
+    pub(super) fn ai_boon_step(&mut self, me: Who, side: Side) -> bool {
+        let Some(c) = &self.fight else { return false };
+        let (turn, round) = (c.turn.clone(), c.round);
+        if turn.action && turn.bonus {
+            return false;
+        }
+        let up = |f: &&super::Fighter| !f.out && !f.down;
+        let allies: Vec<Who> = c.order.iter().filter(|f| f.side == side && !f.out).map(|f| f.who).collect();
+        let foes: Vec<Who> = c.order.iter().filter(|f| f.side != side).filter(up).map(|f| f.who).collect();
+        let concentrating = self.concentration_of(me).is_some();
+        let low = |g: &Self, w: Who| {
+            let (hp, max) = g.who_hp(w);
+            hp > 0 && hp * 3 < max
+        };
+        let pressed = |g: &Self, w: Who| foes.iter().any(|f| g.who_dist(*f, w) <= 1 && crate::srd::conditions::can_act(g.who_conditions(*f)));
+        let mut options: Vec<(String, u32)> = self.cast_options(me).into_iter().filter(|(id, slot)| *slot > 0 || self.project.db.spell(id).is_some_and(|d| d.level == 0)).collect();
+        options.retain(|(id, _)| turn.can_use(MultiUse::Spell(id)));
+        options.sort_by_key(|o| o.1);
+        let heals = options.iter().any(|(id, _)| self.project.db.spell(id).is_some_and(|d| d.heals()));
+        for (id, slot) in options {
+            let Some(whole) = self.project.db.spell(&id).cloned() else { continue };
+            let d = whole.in_mode(0).at_slot(slot);
+            let open = match self.cast_time(me, &d) {
+                crate::skills::SpellCast::Action => !turn.action,
+                crate::skills::SpellCast::Bonus => !turn.bonus,
+                _ => false,
+            };
+            if !open || d.area.is_some() || (d.concentration && concentrating) {
+                continue;
+            }
+            let gives = |f: &dyn Fn(&Buff) -> bool| d.parts.iter().any(|p| matches!(p, SpellPart::Buff { buff, .. } | SpellPart::Mark { buff } if f(buff)));
+            let mine = format!("{id}@");
+            let has = |g: &Self, w: Who| g.who_conditions(w).iter().any(|a| a.source.starts_with(&mine));
+            let range = if d.self_only() { 0 } else { self.spell_reach(me, &d).max(1) };
+            let takes = |g: &Self, w: Who| (w == me || g.who_dist(me, w) <= range) && !has(g, w) && g.may_be_taken(me, &d, w) && g.cover(me, w) != crate::srd::combat::Cover::Total;
+            let (mut on, mut mode) = (None, 0);
+            if gives(&|b| matches!(b, Buff::AttackDie { minus: false, .. })) {
+                let well = |g: &Self| allies.iter().all(|w| g.who_hp(*w).0 > 0 && !low(g, *w));
+                if round <= 2 && !turn.attacked && well(self) && allies.iter().filter(|w| takes(self, **w)).count() >= 2 {
+                    on = allies.iter().copied().filter(|w| takes(self, *w)).max_by_key(|w| self.who_hp(*w).1);
+                }
+            } else if gives(&|b| matches!(b, Buff::Sanctuary { .. })) {
+                on = allies.iter().copied().filter(|w| *w != me && takes(self, *w) && (self.dying(*w) || low(self, *w)) && pressed(self, *w)).min_by_key(|w| self.who_hp(*w).0);
+            } else if d.parts.iter().any(|p| matches!(p, SpellPart::Condition { condition: crate::srd::Condition::Invisible, on_fail: false, .. })) {
+                let seen = |g: &Self, w: Who| !crate::srd::conditions::has(g.who_conditions(w), crate::srd::Condition::Invisible);
+                if !heals && !turn.attacked {
+                    on = allies.iter().copied().filter(|w| takes(self, *w) && low(self, *w) && seen(self, *w) && pressed(self, *w)).min_by_key(|w| (*w != me, self.who_hp(*w).0));
+                }
+            } else if self.cast_time(me, &d) == crate::skills::SpellCast::Bonus && d.parts.iter().any(|p| matches!(p, SpellPart::Mark { buff: Buff::HitDamage { .. } })) {
+                on = foes.iter().copied().filter(|w| takes(self, *w) && self.can_see(me, *w)).min_by_key(|w| (self.who_dist(me, *w), self.who_hp(*w).0));
+                mode = on.map_or(0, |w| self.ai_mode(me, &whole, w));
+            }
+            let Some(w) = on else { continue };
+            let keep = std::mem::replace(&mut self.resolving.mode, mode);
+            let cast = self.cast_spell_in_fight(&id, slot, CastAt::On(w), false).is_ok();
+            self.resolving.mode = keep;
+            if cast {
+                return true;
+            }
+        }
+        false
     }
 
     /// The AI's spell this step, cast if one fits (true = cast).

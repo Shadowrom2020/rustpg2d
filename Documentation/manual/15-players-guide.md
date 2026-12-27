@@ -203,7 +203,7 @@ for each of them, with their hit points and hit dice; Enter or a click on a row 
 Sleeping in a bed is a **long rest** of 8 hours,
 whatever the hour you lie down: full hit points and spell slots, all your hit dice back and one
 level of exhaustion less, for you and every companion. Only one long rest a day counts: sleeping again sooner passes the hours
-without them ("You rested less than a day ago."). Nobody heals just by waiting: after a fight, rest, use your hit dice,
+without them. The bed and *Make camp* tell you before how many hours are missing, and let you sleep anyway, take a short rest or leave it. Nobody heals just by waiting: after a fight, rest, use your hit dice,
 drink a potion or let a healer work. A companion's poisoning, exhaustion and temporary hit points stay with it from map
 to map and in saved games, as yours do.
 
@@ -255,8 +255,8 @@ Most are fought off with saving throws after rests (or at dawn); otherwise find 
 Ansel at the chapel) or a cleric's *Lesser Restoration*.
 
 **Curses**: a cursed magic item binds you once you attune to it (you can't end the attunement),
-and other curses may follow you. A curse shows as `CUR` among your conditions; *Remove Curse* or
-*Greater Restoration* ends it.
+and other curses may follow you: a mummy's fist, a lamia's touch, a *Hex*. A curse shows as `CUR` among your conditions; *Remove Curse* or
+*Greater Restoration* ends it with all it brought.
 
 **Weapons and armor**: the item's line in the character window tells its dice and properties
 (`1d8 (1d10) · Versatile`: more damage with the left hand free) or its armor class (`Heavy armor ·

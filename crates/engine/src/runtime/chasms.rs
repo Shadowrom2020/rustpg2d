@@ -470,6 +470,17 @@ impl Game {
             }
             _ => {
                 let Some(i) = self.who_index(who) else { return };
+                // (One who can't die hangs on at the edge.)
+                if self.spared(i) {
+                    if let Some(rim) = self.chasm_rim(who) {
+                        let to = self.rim_spot(who, rim);
+                        let p = feet_spot(to, self.ts());
+                        let e = &mut self.loaded.entities[i];
+                        (e.body.pos, e.home, e.body.move_target, e.lying.in_chasm) = (p, p, None, None);
+                        self.occupy(i);
+                    }
+                    return;
+                }
                 if let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) {
                     (f.out, f.down) = (true, false);
                 }

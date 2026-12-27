@@ -104,8 +104,32 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   A faction with **Kills don't matter** (a tick in the factions' table; the example's wild beasts and monsters) loses none.
 - **The caster chooses Polymorph's beast** for an ally and a foe too, not only for themselves; the AI's casters choose by
   themselves as before.
+- **Someone who can't die:** the new field **Cannot die** of a character: whatever would kill or fell it (a blow, *Power Word Kill*, six levels of
+  exhaustion, a deadly chasm, a script's *Defeat enemies*) leaves it on 1 hit point and runs its new event **Would have died**. The question
+  before attacking a friend says that it can't be killed, and nobody is asked whether to kill it or knock it out.
+- **Send home:** the new action and `send_home(target, map, spot, #{ until, heal, calm })` take a character out of a fight to a spot, a bed or a
+  tile of any map, healed and calm, where it stays until an hour of the clock and then goes on with its day: the same character all the while. The
+  elder of the example is built on both.
+- **The bed says before that no long rest is possible:** within a day of the last one, a bed and *Make camp* name the hours until the next long rest
+  and offer *Sleep anyway*, *Short rest* or *Not now*; before, eight hours passed for nothing. `hours_until_long_rest()` for scripts.
+- **Doors sit in their walls:** a house's front door stood as a flat picture some way off an uneven wall. It is set into the wall now, with the
+  wall's thickness round it and a threshold before it, and the library's *Arched front door* is as thin and sits in the same place.
+- **The computer's casters help their side:** *Bless* as a fight begins, *Sanctuary* on an ally who is going down, *Invisibility* on one nearly beaten,
+  *Hex* on the nearest foe. They break through a *Wall of Ice* that shuts them off.
 
 ### Fixed
+- **The thirteenth batch of SRD 5.2.1 mends:**
+  - *Animate Dead* and *Create Undead* cast again leave the earlier undead there: each obeys for 24 hours. *Keep control* renews that for up to four
+    (three) of them instead of making new ones.
+  - *Remove Curse* ends *Bestow Curse*, *Hex* and the curses of creatures' touches with all they brought. A lamia's *Corrupting Touch* charms and
+    poisons for an hour; a rakshasa's and an incubus's touches spoil rests.
+  - *Hex* asks for the ability whose checks it spoils.
+  - A readied spell goes off in the way chosen when it was readied; wands, staffs and scrolls ask for it.
+  - *Wall of Ice* is broken by spells too: an attack like *Fire Bolt* against its armor class, an area on every section it touches.
+  - The window of a spell with several ways names the spell and asks what is chosen (*Command: What do you command?*), and *Command*'s words say what each does.
+  - *Invisibility* and *Sanctuary* end when their bearer attacks, casts a spell or deals damage.
+  - *Chromatic Orb* is seen flying, and so is each of its leaps.
+  - For creators: *Hours* on a spell's *Summon* part, the part *Reassert*, *Acts* on *Ends*, **With it** and **No short rest** on a *Curse* boon.
 - **A change made right after the project file was written always reaches it:** a file of the project written again with as
   many bytes within a few milliseconds of being unpacked or packed was taken for unchanged. So the copy of a project file
   could keep its original's id, and with it lose its play-tests' saved games when it was moved or renamed.

@@ -12,6 +12,8 @@
 //!   system finds them through [`Game::placed_instance`] as it finds a placed member.
 //! - **Talking to one who waits**: a waiting character without talk of its own is asked whether it rejoins (the engine's
 //!   words), unless a function of the hook `waiting_talk` says it handles it.
+//! - **Sent home** ([`Game::send_home`], the *Send home* action, 0.46): the same as waiting, but for nobody: it stands at the spot (or
+//!   uses the furniture) named, healed and calm if so asked, until an hour of the clock, then goes on with its day.
 //! - The hooks `party_join` / `party_leave` run for every member who joins or leaves (a member the player made has no
 //!   events of its own).
 
@@ -117,6 +119,14 @@ impl Game {
             return vec2(x, y);
         }
         let ts = self.ts();
+        if w.home && map.spawn_point(&w.spawn).is_none() {
+            if let Some(e) = map.entities.iter().find(|e| e.kind == EntityKind::Prop && e.name == w.spawn && !w.spawn.is_empty()) {
+                return vec2(e.x, e.y);
+            }
+            if let Some((x, y)) = w.spawn.split_once(',').and_then(|(x, y)| Some((x.trim().parse::<i32>().ok()?, y.trim().parse::<i32>().ok()?))) {
+                return self.tile_spot((x, y));
+            }
+        }
         let zone = map.spawn_point(&w.spawn).or_else(|| map.zones.iter().find(|z| matches!(z.kind, ZoneKind::Spawn)));
         let at = zone.map_or(vec2(map.width as f32 * ts / 2.0, map.height as f32 * ts / 2.0), |z| z.arrival_point(ts));
         let step = (n / 2 + 1) as f32 * if n.is_multiple_of(2) { 1.0 } else { -1.0 };
@@ -134,7 +144,21 @@ impl Game {
         rt.routine.patrol = None;
         (rt.active, rt.hidden, rt.away, rt.lying.in_chasm) = (true, false, false, None);
         (rt.body.pos, rt.home) = (pos, pos);
+        if let Some(hp) = w.hp {
+            rt.own_hp = hp.clamp(1, rt.max_hp.max(1));
+        }
         Some(rt)
+    }
+
+    /// One sent home (entity `i`) uses the furniture its spot names, if it names some that is free.
+    fn settle_home(&mut self, i: usize) {
+        let Some((map, uid)) = self.home_of(i) else { return };
+        let Some(spot) = self.world.party.waiting.iter().find(|w| w.home && w.map == map && w.uid == uid).map(|w| w.spawn.clone()) else { return };
+        let named = |e: &RtEntity| e.active && e.kind == EntityKind::Prop && e.name == spot;
+        let usable = !spot.is_empty() && self.loaded.entities.iter().any(|e| named(e) && self.project.db.prop(&e.def).is_some_and(|d| d.use_spot.is_some()));
+        if usable && self.loaded.map.spawn_point(&spot).is_none() {
+            self.npc_use_furniture(i, &spot);
+        }
     }
 
     /// A uid for one more waiting character on this map.
@@ -153,6 +177,7 @@ impl Game {
             let e = &mut self.loaded.entities[i];
             (e.body.pos, e.home) = (spot, spot);
             self.occupy(i);
+            self.settle_home(i);
         }
     }
 
@@ -254,7 +279,7 @@ impl Game {
     pub(super) fn own_member_waits(&mut self, i: usize, uid: u32) {
         let (pos, facing) = (self.loaded.entities[i].body.pos, self.loaded.entities[i].body.facing);
         let name = self.display_name(i);
-        let w = Waiting { map: OWN_MAP.into(), uid, name: name.clone(), at_map: self.loaded.map.name.clone(), spawn: String::new(), pos: Some([pos.x, pos.y]) };
+        let w = Waiting { map: OWN_MAP.into(), uid, name: name.clone(), at_map: self.loaded.map.name.clone(), pos: Some([pos.x, pos.y]), ..Default::default() };
         self.world.party.waiting.retain(|x| !(x.map == OWN_MAP && x.uid == uid));
         self.world.party.waiting.push(w.clone());
         let Some(mut rt) = self.waiting_entity(&w, self.next_waiting_uid(), pos) else { return };
@@ -281,6 +306,7 @@ impl Game {
         for ask in std::mem::take(&mut self.world.asks.waits) {
             self.apply_wait(ask);
         }
+        self.homes_over();
         if self.party.rejoin_ask.is_none() || self.events.runner.busy() || self.ui.dialog_open() {
             return;
         }
@@ -340,7 +366,12 @@ impl Game {
             crate::say!(Script, "wait_at: there is no map '{to}'");
             return;
         }
-        let w = Waiting { map: map.clone(), uid, name, at_map: to.clone(), spawn: ask.spawn.trim().to_string(), pos: None };
+        self.waits_at(Waiting { map, uid, name, at_map: to, spawn: ask.spawn.trim().to_string(), ..Default::default() });
+    }
+
+    /// The placed character `w` is from now on where it says, here or on another map.
+    fn waits_at(&mut self, w: Waiting) {
+        let (map, uid, to) = (w.map.clone(), w.uid, w.at_map.clone());
         self.world.party.waiting.retain(|x| !(x.map == map && x.uid == uid));
         self.world.party.waiting.push(w.clone());
         // Who stands here now goes (its placement, a visitor, one waiting here before)…
@@ -362,14 +393,113 @@ impl Game {
                 self.loaded.entities.push(rt);
                 let j = self.loaded.entities.len() - 1;
                 self.occupy(j);
+                self.settle_home(j);
             }
         }
+    }
+
+    /// The *Send home* action (`send_home` in scripts): character `target` goes to `place` (map, spot), out of the fight it may be in,
+    /// and stays there until the clock next shows `until`. `heal`: whole again; `calm`: no longer hostile for an attack.
+    pub(super) fn send_home(&mut self, target: &str, owner: Option<u32>, (map, spot): (&str, &str), until: Option<f32>, heal: bool, calm: bool) {
+        let Some((home, uid, name)) = self.wait_target(target, owner) else {
+            crate::say!(Events, "Send home: '{target}' is no character this game knows");
+            return;
+        };
+        if self.world.is_companion(&home, uid) || self.world.party.dead.iter().any(|d| d.member.map == home && d.member.uid == uid) {
+            crate::say!(Events, "Send home: '{name}' is in the party");
+            return;
+        }
+        let to = if map.trim().is_empty() { self.loaded.map.name.clone() } else { map.trim().to_string() };
+        if to != self.loaded.map.name && !self.project.list_maps().contains(&to) {
+            crate::say!(Events, "Send home: there is no map '{to}'");
+            return;
+        }
+        let here = (0..self.loaded.entities.len()).find(|&j| self.loaded.entities[j].active && self.is_placed_one(j, &home, uid));
+        let mut hp = None;
+        if let Some(j) = here {
+            let who = self.loaded.entities[j].who();
+            if self.loaded.entities[j].lying.corpse.is_some() {
+                crate::say!(Events, "Send home: '{name}' is dead");
+                return;
+            }
+            self.npc_stand_up(j);
+            if calm {
+                self.turn_hostile(j, false);
+            }
+            if !heal {
+                hp = Some(self.hp_of(&self.loaded.entities[j]).max(1));
+            }
+            self.sent_from_fight(who);
+        } else if calm {
+            self.world.maps.turned.remove(&format!("{home}/{uid}"));
+        }
+        let until = until.map(|h| {
+            let (now, hour) = (self.world.total_hours(), self.world.clock.hour);
+            let left = (h - hour).rem_euclid(24.0);
+            // (Not within the hour: the next day's then.)
+            now + if left < 1.0 { left + 24.0 } else { left } as f64
+        });
+        self.waits_at(Waiting { map: home, uid, name, at_map: to, spawn: spot.trim().to_string(), home: true, until, hp, ..Default::default() });
+    }
+
+    /// Forgets those sent home whose hour has come, before the entities of a map are made. Returns them.
+    pub(super) fn homes_due(&mut self) -> Vec<Waiting> {
+        let now = self.world.total_hours();
+        let list = &mut self.world.party.waiting;
+        if !list.iter().any(|w| w.home && w.until.is_some_and(|t| t <= now)) {
+            return Vec::new();
+        }
+        let (due, stay) = std::mem::take(list).into_iter().partition(|w| w.home && w.until.is_some_and(|t| t <= now));
+        *list = stay;
+        due
+    }
+
+    /// Every frame: those sent home whose hour has come go on with their day, here or gone from here.
+    fn homes_over(&mut self) {
+        if self.fight.is_some() || self.events.runner.busy() {
+            return;
+        }
+        let due = self.homes_due();
+        if due.is_empty() {
+            return;
+        }
+        for w in due {
+            let standing = (0..self.loaded.entities.len()).find(|&j| self.loaded.entities[j].active && self.is_placed_one(j, &w.map, w.uid));
+            if w.map == self.loaded.map.name {
+                // Placed here: its placement as it is on entering the map, at the stop of the hour.
+                if let Some(j) = standing {
+                    self.npc_stand_up(j);
+                    self.loaded.entities[j].active = false;
+                    self.loaded.entities[j].routine.visitor = None;
+                }
+                let Some(inst) = self.placed_instance(&w.map, w.uid) else { continue };
+                let rt = self.build_placed(&w.map, &inst);
+                let j = match self.uid_index(w.uid) {
+                    Some(j) => {
+                        self.loaded.entities[j] = rt;
+                        j
+                    }
+                    None => {
+                        self.loaded.entities.push(rt);
+                        self.loaded.entities.len() - 1
+                    }
+                };
+                self.occupy(j);
+                self.place_on_schedule(j);
+            } else if let Some(j) = standing {
+                self.npc_stand_up(j);
+                if !self.visitor_again(j, &w.map, w.uid) {
+                    self.loaded.entities[j].active = false;
+                }
+            }
+        }
+        self.refresh_hostility();
     }
 
     /// Character `i` waits for the party on this map (`WorldState.party.waiting`).
     pub(super) fn waits_here(&self, i: usize) -> bool {
         let e = &self.loaded.entities[i];
-        e.companion.is_none() && e.routine.visitor.as_ref().is_some_and(|v| self.world.waits_away(&v.map, v.uid))
+        e.companion.is_none() && e.routine.visitor.as_ref().is_some_and(|v| self.world.party.waiting.iter().any(|w| !w.home && w.map == v.map && w.uid == v.uid))
     }
 
     /// Talking to character `i` who waits for the party and has no talk of its own: the engine asks whether it joins
@@ -412,7 +542,12 @@ impl Game {
                     Some([x, y]) => format!("{},{}", (x / ts).floor(), ((y - 1.0) / ts).floor()),
                     None => w.spawn.clone(),
                 };
-                format!("{}@{}:{at}", w.name.replace(' ', "_"), w.at_map)
+                let until = match (w.home, w.until) {
+                    (true, Some(t)) => format!("(home:{:.1}h)", (t - self.world.total_hours()).max(0.0)),
+                    (true, None) => "(home)".into(),
+                    _ => String::new(),
+                };
+                format!("{}@{}:{at}{until}", w.name.replace(' ', "_"), w.at_map)
             })
             .collect();
         if list.is_empty() {

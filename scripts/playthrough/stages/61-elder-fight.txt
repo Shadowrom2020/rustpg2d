@@ -1,0 +1,21 @@
+# The elder struck down in fights: by a party member's area spell (Burning Hands) after a yes to the question, at 1 hit
+# point. He stops fighting, is not dead, leaves the map as the next round begins; quests and standing are as before.
+@args --dev --no-title --map house --spawn entrance
+@from 09-cat
+@at village 34 23
+@timeout 250
+seed 4; wait 1; press f9; wait 5; settime 10; wait 2; console heal_character("elder", -8); wait 1; status
+press t; wait 0.5; status; shot {shots}/question.png; attackanswer yes; wait 1.5; status
+turn fast; turn cast burning-hands 34 22; wait 1; status; shot {shots}/asked.png; attackanswer yes; wait 2; status; shot {shots}/struck.png
+answer; wait 2; status; shot {shots}/gone.png
+turn ai player on; turn ai edda on; turn ai fenwick on; turn ai milo on; turn end; waitpeace 90; wait 3; answer; wait 1; status; shot {shots}/after.png
+console teleport("house", "entrance"); waitmap house; wait 3; console set_var("eh", hp_of("elder_abed")); wait 0.5; status; shot {shots}/home.png
+quit
+@expect * dialog_text="Elder Rowan falls! Neighbours carry him home to recover."
+@expect 7 elder:07:00(hidden)
+@expect 7 "strange_lights:2:Completed"
+@expect 7 "shrine_offering:0:Active"
+@expect 8 map=house
+@expect 8 "eh": 9
+@expect 8 elder_abed:elder_garb
+@reject * "shrine_offering:0:Cancelled"

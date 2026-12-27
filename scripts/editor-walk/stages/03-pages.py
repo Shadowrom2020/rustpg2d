@@ -80,7 +80,7 @@ def stage(t):
     h.check("priority", "hooks priority 0 5", has="buy:friend_buy_price:5:on")
     h.check("the only function of a hook does not move", ["hooks down 0", "hooks up 1"], has=["last of the hook", "first of the hook"])
     h.check("a function chosen for another entry", "hooks function 0 friend_sell_price", has="friend_sell_price")
-    h.check("removed", "hooks remove 5", hasnt="xp:")
+    h.check("removed", "hooks remove 6", hasnt="xp:")
     h.check("the start and the spawns", "start", has="start=village@start")
     h.check("another start", "start forest", has="start=forest@")
     h.check("back", "start village start", has="start=village@start")

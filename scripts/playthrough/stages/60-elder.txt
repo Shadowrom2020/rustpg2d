@@ -1,0 +1,33 @@
+# The elder can't die (content: the "damage" hook elder_cant_die). Struck far above his hit points in one blow, outside a
+# fight: not dead, at home, healed, his quests not cancelled; struck again at home he stays; the next day he is back.
+@args --dev --no-title --map house --spawn entrance
+@from 09-cat
+@at village 34 23
+@timeout 250
+seed 7; wait 1; press f9; wait 5; settime 10; wait 2; console set_var("eh", hp_of("elder")); wait 0.5; status; shot {shots}/before.png
+console heal_character("elder", -100); wait 1; status; shot {shots}/struck.png; answer; wait 2; status; shot {shots}/gone.png
+console teleport("house", "entrance"); waitmap house; wait 3; console set_var("eh", hp_of("elder_abed")); wait 0.5; status; shot {shots}/home.png
+press j; wait 1; shot {shots}/journal.png; press j; wait 0.5
+console heal_character("elder_abed", -100); wait 1; status; answer; wait 2; console set_var("eh", hp_of("elder_abed")); wait 0.5; status; shot {shots}/home-again.png
+talkto elder_abed; wait 8; status; shot {shots}/talk.png; answer; wait 2; answer; wait 1
+settime +22; console teleport("village", "house_door"); waitmap village; wait 3; status; shot {shots}/next-day.png
+console teleport("house", "entrance"); waitmap house; wait 3; status
+quit
+@expect 1 "eh": 9
+@expect 2 dialog_text="Elder Rowan falls! Neighbours carry him home to recover."
+@expect 3 elder:07:00(hidden)
+@expect 4 map=house
+@expect 4 "eh": 9
+@expect 4 turned=-
+@expect 4 corpses=-
+@expect 4 "strange_lights:2:Completed"
+@expect 4 "shrine_offering:0:Active"
+@expect 4 elder_abed:elder_garb
+@expect 5 dialog_text="Elder Rowan comes round, none the worse for it."
+@expect 6 "eh": 9
+@expect 6 elder_abed:elder_garb
+@expect 7 A jar of honey
+@expect 8 elder:07:00@34,22
+@reject 9 "elder_abed:elder_garb
+@expect 7 "chat_day_elder": 1
+@reject * "friend_elder_abed"

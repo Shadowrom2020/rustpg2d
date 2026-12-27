@@ -186,6 +186,11 @@
             function: "party_waiting_own",
             priority: 0,
         ),
+        (
+            hook: "damage",
+            function: "elder_cant_die",
+            priority: 0,
+        ),
     ],
     plugins: [
         (

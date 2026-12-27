@@ -50,6 +50,7 @@ mod death;
 mod decks;
 mod desc_scroll;
 mod doors;
+mod drops;
 mod enemies_and_slots;
 mod equip_slot;
 mod every_action;

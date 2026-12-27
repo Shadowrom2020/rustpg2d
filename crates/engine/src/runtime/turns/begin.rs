@@ -35,7 +35,7 @@ impl Game {
             // (Every party member on the map joins, however far: they tell each other as a free action, 0.44;
             // summoned creatures only near.)
             let member = e.companion.is_some() && e.summon.is_none();
-            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || self.hp_of(e) <= 0 || !(member || near(e.body.pos)) {
+            if !e.active || e.kind != EntityKind::Character || e.max_hp <= 0 || (self.hp_of(e) <= 0 && !self.lies_dying(e.who())) || !(member || near(e.body.pos)) {
                 continue;
             }
             if e.companion.is_some() {
@@ -76,6 +76,7 @@ impl Game {
             }
         }
         // (Initiative is rolled once surprise is known: `roll_initiative`.)
+        self.dying_into_fight(&mut order);
         self.onto_grid(&mut order);
         let c = self.fresh_combat(order, unnoticed);
         self.fight = Some(Box::new(c));
@@ -141,48 +142,6 @@ impl Game {
         // (The pointer where it rests now: the cursor follows it only once it moves, from the hero's
         // first turn on as at every later one.)
         Combat { round: 1, begun: false, order, current: 0, turn: Turn::default(), helped: Vec::new(), cursor, aim: Aim::Move, walking: Vec::new(), ai_t: 0.4, log: Vec::new(), fast: self.turns.fast, over: false, shove_push: false, selected: 0, then_attack: None, then_pick_up: None, reach: Default::default(), menu: None, attack_mode: None, reach_key: None, mouse_last: super::input::mouse_pos(), once: Vec::new(), scroll: None, item_cast: None, pending_blow: None, pending_react: None, smite_decided: None, smite_spells: Vec::new(), knocking: false, shot: Vec::new(), ai_wrestled: Vec::new(), opening: self.turns.opening.take(), unnoticed, mastery: Default::default(), stopped: None, long_cast: None, covered: Default::default(), aura_hit: Vec::new() }
-    }
-
-    /// Someone of the party drops to 0 HP outside a fight (a trap, a fall, a poison or a contagion, a script's damage):
-    /// SRD 5.2.1's *Dropping to 0 Hit Points* holds there as in a fight. The party's turns begin without foes (the hero
-    /// and the companions near, the one who fell last): who is down rolls a death saving throw at the start of each of
-    /// its turns, a moment apart, into the fight's log and the roll log, and the others may help (first aid, a healing
-    /// spell or potion; a script's `heal`). The turns end when nobody is dying any more: up again, stable (coming to
-    /// after 1d4 hours, as after a fight), or dead (the hero: game over). Foes that notice the party meanwhile join, and
-    /// it is a fight.
-    pub(in crate::runtime) fn falls_outside_fight(&mut self, who: Who) {
-        let fresh = self.fight.is_none();
-        if fresh {
-            let ts = self.ts();
-            let here = self.player().pos;
-            let mut order: Vec<Fighter> = Vec::new();
-            if who != Who::HERO {
-                order.push(new_fighter(Who::HERO, Side::Party, false));
-            }
-            for e in &self.loaded.entities {
-                // (Every party member, however far, 0.44; a summoned creature only near.)
-                let near = (e.companion.is_some() && e.summon.is_none()) || e.body.pos.distance(here) <= JOIN_TILES * ts;
-                if e.active && e.kind == EntityKind::Character && self.hp_of(e) > 0 && near && e.who() != who {
-                    if let Some(l) = &e.companion {
-                        order.push(new_fighter(e.who(), Side::Party, l.ai));
-                    }
-                }
-            }
-            order.push(new_fighter(who, Side::Party, false));
-            self.onto_grid(&mut order);
-            let c = self.fresh_combat(order, Vec::new());
-            self.fight = Some(Box::new(c));
-            self.ui.toast(format!("{} {}", self.who_name(who), crate::lang::tr_ui("falls unconscious")));
-        }
-        self.falls(who);
-        if fresh && self.fight.is_some() {
-            self.begin_turn();
-        }
-    }
-
-    /// Whether the fight going on is the party's turns without foes ([`Game::falls_outside_fight`]).
-    pub(in crate::runtime) fn no_foes(&self) -> bool {
-        self.fight.as_ref().is_some_and(|c| c.order.iter().all(|f| f.side == Side::Party))
     }
 
     /// Everyone's initiative (SRD 5.2.1, *Initiative*: a Dexterity check, a stat block's own Initiative modifier, the higher

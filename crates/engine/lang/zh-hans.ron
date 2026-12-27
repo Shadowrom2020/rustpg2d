@@ -814,6 +814,7 @@
         "XP {} / {}": "经验 {} / {}",
         "Sheet ({key:skills})": "角色卡 ({key:skills})",
         "You can't rest with enemies nearby.": "附近有敌人时无法休息。",
+        "Someone of the party is dying.": "队伍中有人昏迷，无法休息。",
         "An hour passes.": "一个小时过去了。",
         "Short rest": "短休",
         "Hit points {} / {}": "生命值 {} / {}",

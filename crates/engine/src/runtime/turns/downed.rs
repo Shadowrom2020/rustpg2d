@@ -132,7 +132,7 @@ impl Game {
         self.check_over();
     }
 
-    /// The current fighter is down: a death saving throw (into the roll log).
+    /// `who` is down (the current fighter; outside a fight one dying, `dying.rs`): a death saving throw (into the roll log).
     pub(super) fn death_save(&mut self, who: Who) {
         // (Beacon of Hope: advantage.)
         let hope = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Hope));
@@ -140,7 +140,7 @@ impl Game {
         // (Exhaustion: 2 less a level, SRD 5.2.1.)
         let pen = conditions::d20_penalty(self.who_conditions(who));
         let name = self.who_name(who);
-        if self.fight.as_ref().and_then(|c| c.fighter(who)).is_none_or(|f| f.saves.stable) {
+        if self.saves_of(who).is_none_or(|s| s.stable) {
             return;
         }
         let record = |label: String, d: u32| crate::srd::RollRecord { label, id: "death-save".into(), dice: format!("d20 ({d})"), modifier: -pen as i64, total: d as i64 - pen as i64, dc: 10, success: Some(rules::death_save_succeeds(d, pen)), natural: if d == 20 || d == 1 { d as u8 } else { 0 }, mode: if hope { Mode::Advantage } else { Mode::Normal } };
@@ -149,26 +149,23 @@ impl Game {
         // (Heroic Inspiration: the hero's (a party member's) failed death save is rolled again; the failure stays in the log.)
         if !rules::death_save_succeeds(d, pen) && self.holds_inspiration(who) && self.spend_heroic(who) {
             self.world.log_roll(record(label.clone(), d));
-            if let Some(c) = &mut self.fight {
-                c.log(format!("{name}: {}", crate::lang::tr_ui("heroic inspiration")));
-            }
+            self.say_of_fallen(format!("{name}: {}", crate::lang::tr_ui("heroic inspiration")));
             d = roll();
             label = format!("{label} ({})", crate::state::HEROIC_REROLL);
         }
-        let Some(f) = self.fight.as_mut().and_then(|c| c.fighter_mut(who)) else { return };
-        let out = f.saves.roll(d, pen);
-        let (s, fl) = (f.saves.successes, f.saves.failures);
+        let Some(saves) = self.saves_of(who) else { return };
+        let out = saves.roll(d, pen);
+        let (s, fl) = (saves.successes, saves.failures);
         self.world.log_roll(record(label, d));
-        if let Some(c) = &mut self.fight {
-            c.log(format!("{name}: {} {d} ({s}/{fl})", crate::lang::tr_ui("death save")));
-        }
+        self.say_of_fallen(format!("{name}: {} {d} ({s}/{fl})", crate::lang::tr_ui("death save")));
         match out {
             DeathOutcome::Up => self.revive(who, 1),
-            DeathOutcome::Dead => self.dies(who),
+            DeathOutcome::Dead => {
+                self.turns.dying.retain(|d| d.who != who);
+                self.dies(who)
+            }
             DeathOutcome::Stable => {
-                if let Some(c) = &mut self.fight {
-                    c.log(format!("{name} {}", crate::lang::tr_ui("is stable")));
-                }
+                self.say_of_fallen(format!("{name} {}", crate::lang::tr_ui("is stable")));
                 self.check_over();
             }
             DeathOutcome::Going => {}

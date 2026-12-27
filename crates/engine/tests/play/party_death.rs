@@ -135,7 +135,7 @@ fn click(game: &mut Game, pos: Vec2, b: MouseButton) {
     frames(game, 2);
 }
 
-/// Kit at 0 HP outside a fight (the party's turns begin), then hurt three times while down: three failed death saves.
+/// Kit at 0 HP outside a fight (no fight: nobody hostile is there), then hurt three times while down: three failed death saves.
 fn kill_by_saves(game: &mut Game) {
     let now = hp(game, "kit").unwrap_or_else(|| panic!("Kit is a member: {}", game.status()));
     game.console_command(&format!(r#"heal_character("kit", -{now})"#));
@@ -147,12 +147,13 @@ fn kill_by_saves(game: &mut Game) {
         game.console_command(r#"heal_character("kit", -1)"#);
         frames(game, 3);
     }
-    assert!(until(game, 60, |g| g.world.party.dead.iter().any(|d| d.member.name == "kit") && field(g, "combat") == "off"), "Kit died, the turns are over: {}", game.status());
+    assert!(until(game, 60, |g| g.world.party.dead.iter().any(|d| d.member.name == "kit") && field(g, "combat") == "off"), "Kit died, and no fight: {}", game.status());
 }
 
-/// Opens the loot window of the corpse on tile (x, y) by a right-click on it.
-fn open_corpse(game: &mut Game, (x, y): (i32, i32)) {
-    let at = game.tile_to_screen(x as f32, y as f32 + 0.45) - vec2(0.0, 6.0);
+/// Opens the loot window of Kit's corpse by a right-click on it. (It lies where Kit fell, anywhere on its tile.)
+fn open_corpse(game: &mut Game) {
+    let (x, y) = game.world.maps.corpses.values().flatten().find(|c| c.name == "kit").map(|c| (c.x, c.y)).expect("Kit's corpse");
+    let at = game.tile_to_screen(x / 32.0 - 0.5, y / 32.0 - 0.5) - vec2(0.0, 6.0);
     click(game, at, MouseButton::Right);
     assert!(until(game, 200, |g| field(g, "corpses").contains(":open")), "the loot window opens: {}", game.status());
 }
@@ -213,8 +214,10 @@ fn a_dead_member_is_carried_and_brought_back() {
 
     // Looted: the potion taken; then the body itself, into the hero's bag: the hero carries 150 lb more.
     let hero_before = pounds(&field(&game, "load"));
-    let at = body_tile(&game);
-    open_corpse(&mut game, at);
+    // (Lin, who may stand right before the body, out of the pointer's way.)
+    game.console_command(r#"place("lin", 6, 4)"#);
+    frames(&mut game, 1);
+    open_corpse(&mut game);
     let slot = game.slot_screen_pos("chest", 0).expect("the corpse's first slot");
     click(&mut game, slot, MouseButton::Left);
     assert!(field(&game, "corpses").contains(":1:"), "the potion taken, the body left: {}", field(&game, "corpses"));

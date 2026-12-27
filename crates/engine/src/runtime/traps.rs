@@ -320,8 +320,10 @@ impl Game {
         if st.found {
             return self.try_disarm(Some(i));
         }
+        let by = self.actor();
         self.spring_trap(TrapAt::Prop(uid), &spec);
-        false
+        // (Felled by it: what it guards stays shut.)
+        self.who_hp(by).0 <= 0 || self.game_over.is_some()
     }
 
     fn source(at: TrapAt) -> Source {

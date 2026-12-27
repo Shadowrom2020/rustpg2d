@@ -165,10 +165,24 @@ fn one_member_walks_alone() {
     assert_ne!(kit, (10, 6), "Kit moved by the keys");
     assert_eq!((hero_tile(&game), member_tile(&game, "pip")), (hero.clone(), Some(pip)), "the others stay: {}", game.status());
 
-    // A right click on the chest: Kit walks to it and takes the apples into its own bag.
+    // A right click on the chest: Kit walks to it and its loot window opens, as for the hero (0.45), Kit's bag beside it:
+    // nothing is taken by itself. One apple is taken by a click, one put back, the rest by *Take all*.
     click_tile(&mut game, 12, 3, MouseButton::Right);
-    assert!(until(&mut game, 300, |g| g.world.maps.containers.get("walkroom").is_some_and(|m| !m.is_empty())), "Kit opens the chest: {}", game.status());
-    frames(&mut game, 4);
+    assert!(until(&mut game, 300, |g| field(g, "loot") == "kit:[applex3]"), "Kit opens the chest: {}", game.status());
+    let apples = |g: &mut Game| {
+        g.console_command(r#"set_var("kit_apples", item_count("apple", "kit"))"#);
+        var(g, "kit_apples")
+    };
+    assert_eq!(apples(&mut game), 0, "nothing taken yet: {}", game.status());
+    let (_, at) = game.loot_slot_named("apple").expect("the apples in the window");
+    click_with(&mut game, at, MouseButton::Right);
+    assert_eq!(apples(&mut game), 1, "one taken: {}", game.status());
+    let at = game.slot_screen_pos("bag", 0).expect("Kit's first slot");
+    click_with(&mut game, at, MouseButton::Right);
+    assert_eq!(apples(&mut game), 0, "put back: {}", game.status());
+    press(&mut game, KeyCode::T);
+    press(&mut game, KeyCode::Escape);
+    assert_eq!(field(&game, "loot"), "-", "closed: {}", game.status());
     game.console_command(r#"set_var("kit_apples", item_count("apple", "kit"))"#);
     frames(&mut game, 2);
     assert_eq!(var(&game, "kit_apples"), 3, "the apples are in Kit's bag: {}", game.status());

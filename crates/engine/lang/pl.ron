@@ -814,6 +814,7 @@
         "XP {} / {}": "PD {} / {}",
         "Sheet ({key:skills})": "Karta ({key:skills})",
         "You can't rest with enemies nearby.": "Nie możesz odpocząć, gdy w pobliżu są wrogowie.",
+        "Someone of the party is dying.": "Ktoś z drużyny umiera.",
         "An hour passes.": "Mija godzina.",
         "Short rest": "Krótki odpoczynek",
         "Hit points {} / {}": "Punkty wytrzymałości {} / {}",

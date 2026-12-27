@@ -1136,8 +1136,10 @@ is built from three pieces (the SRD's movement rules):
 - **Jumps:** running (Shift) at a drop, or walking 10 ft up to it, the hero leaps it when it is no
   wider than their Strength score in feet (half from standing): a hop over to the first free tile
   past it, or one beside it. A wider gap is a fall. A **click** (left or right) on the far side of a
-  drop the hero can't walk round plans the jump too: the path runs three tiles straight at the gap
-  and over it, then on to the clicked spot; a gap too wide for the hero is "Can't get there."
+  drop the hero can't walk round plans the jump too: the path runs up to the gap straight (two tiles and the edge) and
+  over it, then on to the clicked spot; without room for that a standing jump, half as far; a gap too wide is "Can't get there."
+  Give each side three tiles of floor before the gap, walls and solid things not counted (a vein or a rock may be wider
+  than its tile), or a way round for the weak.
 - **In fights** nobody steps into a drop, but walkers long-jump it as part of their move (the same
   distances, a run-up of two tiles walked straight at it this turn), and a fight ends when no foe
   can get at the party any more ([Gameplay › Fights](09-gameplay.md)).

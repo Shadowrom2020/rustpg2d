@@ -174,6 +174,7 @@ impl Game {
         out.put("chasm_menu", self.chasm_menu_status());
         out.debug("lock_note", self.lock_note_status());
         out.put("compwin", self.companion_win_status());
+        out.put("loot", self.loot_status());
         out.put("desc_scroll", self.windows.scrolls.status());
         out.debug("shop", self.shop_status());
         out.debug("crafting", self.crafting_status());

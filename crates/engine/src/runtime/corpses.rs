@@ -175,14 +175,7 @@ impl Game {
             return;
         }
         let uid = self.loaded.entities[i].uid;
-        // (A member walked alone takes what it holds into its own bag, `walking.rs`: its *When looted* triggers then.)
-        if let Some(m) = self.walked() {
-            if self.member_loots(m, uid) > 0 {
-                self.fire(GameEvent::Looted, super::Source::Entity(uid));
-            }
-            return;
-        }
-        self.inv.pending_loot = Some(uid);
+        self.inv.pending_loot = Some((uid, self.actor()));
         self.inv.corpse = Some((uid, held));
     }
 
@@ -202,7 +195,7 @@ impl Game {
     /// triggers; corpses whose time is up go (what they hold to the ground); left-behind loot
     /// whose time is up goes, on every map.
     pub(super) fn update_corpses(&mut self) {
-        if let Some((uid, held)) = self.inv.corpse.filter(|(uid, _)| self.inv.looting_uid() != Some(*uid) && self.inv.pending_loot != Some(*uid)) {
+        if let Some((uid, held)) = self.inv.corpse.filter(|(uid, _)| self.inv.looting_uid() != Some(*uid) && self.inv.pending_loot.is_none_or(|(p, _)| p != *uid)) {
             self.inv.corpse = None;
             if self.world.corpse_items(&self.loaded.map.name, uid).is_some_and(|n| n < held) {
                 self.fire(GameEvent::Looted, super::Source::Entity(uid));

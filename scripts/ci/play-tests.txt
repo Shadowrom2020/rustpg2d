@@ -240,3 +240,8 @@ bursts_and_auras::the_computer_keeps_its_own_out_of_the_fire
 missing_spells::cantrips_light_and_snuff_what_burns_and_shut_what_is_open
 missing_spells::the_mind_gives_way_in_a_fight
 missing_spells::every_mode_and_every_answer_runs_without_an_error
+# The old mine's chest (0.46): who falls outside a fight, a member's own loot window, the way back over a pit.
+outside_fights::a_companion_beside_the_fallen_hero_gives_first_aid
+party_walk::one_member_walks_alone
+drops::a_pit_is_jumped_back_from_a_narrow_ledge
+drops::the_old_mines_shaft_has_a_way_back

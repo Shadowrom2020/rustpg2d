@@ -2213,6 +2213,26 @@ Special abilities*):
   since its last turn (a troll: fire or acid). A troll at 0 hit points falls, still twitching, and
   gets up on its turn; only fire or acid then lets it die. Alchemist's fire and acid (*Wren* sells
   them in the example) are thrown like a dagger and shatter: the fire burns for three rounds.
+- **Death bursts** (since 0.46): the dust, ice, magma and steam mephits, the magmin and the balor burst when they die: everyone in the area,
+  friend or foe, makes the save and takes the damage, half on a success. Kill them from afar, or beside their friends: one burst can set off
+  another. It bursts outside fights too. Nothing bursts from a creature that fled, was knocked out, fell into a deadly chasm, was
+  defeated by a script or an event, or was summoned and vanishes.
+- **Auras and stenches** (since 0.46) act in fights, and are drawn on the ground around the creature: red for heat, green for a stench, a gaze or a fear, brown
+  for hard ground, gold for a captain's. No wall lets one through. The log names each as it acts ("Ghast: Stench").
+  - *Heat* at the end of the creature's own turn: the azer sentinel and the salamander burn whom they choose (their foes), the balor, the fire
+    elemental and the remorhaz everyone near.
+  - *Stenches, gazes and fears* at the start of your turn near it: the ghast's and the hezrou's *Stench* (poisoned until your next turn), the pit
+    fiend's *Fear Aura*, the sea hag's *Vile Appearance* (beasts and humanoids that see her), the chain devil's *Unnerving Gaze* (its
+    Reaction, so one creature a round), the gibbering mouther's babble (a d8 says what the turn is: nothing, a walk anywhere, or a blow at
+    whoever is near). Who withstood a ghast, a sea hag or a chain devil is safe from it for the rest of the fight.
+  - *An aboleth's mucus* at the end of its turn, in the water: who fails is cursed and regains hit points only under water, until *Remove Curse*.
+  - *Ground*: ten feet around a gibbering mouther are Difficult Terrain for all who walk but itself.
+  - *A hobgoblin captain* gives itself and its allies within ten feet Advantage on attack rolls and saving throws while it can act.
+  - A villager who stands by in a fight is touched by none of it, nor by a burst. A creature on your side acts by the same texts: a summoned fire
+    elemental burns you too when you stand beside it as its turn ends.
+  - Foes the computer plays, and your companions, go round a harmful aura when they can fight as well from elsewhere; none gives up a blow for it.
+- **A darkmantle** fills 15 feet around it with magical darkness once a day, while it concentrates; a **tarrasque**'s *World-Shaking Movement*, one of its
+  legendary actions, breaks the concentration of everyone within 60 feet and throws the Medium and smaller ones prone.
 - **Pack Tactics**: advantage on attacks when an ally of the attacker's that can act stands next to
   the target (wolves).
 - **Senses** (the stat block's *Senses* text): within its range, **blindsight** and
@@ -2224,13 +2244,13 @@ Special abilities*):
   are seen) and *True Seeing* (truesight 120 ft, 1 hour) in the starter library give them as
   boons, magic items with a *Sense* effect while worn (`Sense(sense: Truesight, feet: 120)`), and
   darkvision from the race or Goggles of Night as before.
-- Of the starter library's monsters, 115 have actions of their own besides attacks (75 with one that recharges), 30 legendary
+- Of the starter library's monsters, 115 have actions of their own besides attacks (75 with one that recharges), 31 legendary
   actions, 34 Legendary Resistance, 7 Regeneration and 17 Pack Tactics; 83 have blindsight, 6
   tremorsense and 13 truesight. Still text only: innate abilities like swallowing, multi-headed
   traits, damage transfer, lair actions; shapes come in the next part. 8 have the *Parry* reaction.
 - In the example, the bridge troll in the Wilds regenerates, and the wolves hunt with Pack Tactics.
 
-`status` prints `monster_fx=` (`name:spent(ACTION)…:legendaryN:resistN:regen[:down][:stopped]`, the
+`status` prints `auras=` (`creature:Name:TILES` for each burst waiting and each aura there now, `-` without) and `monster_fx=` (`name:spent(ACTION)…:legendaryN:resistN:regen[:down][:stopped]`, the
 fighters with special abilities).
 
 ### Reactions

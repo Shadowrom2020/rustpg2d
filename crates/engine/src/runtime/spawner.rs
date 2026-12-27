@@ -326,6 +326,11 @@ impl Game {
         })
     }
 
+    /// The hit points of the active character named `name` (tests).
+    pub fn named_entity_hp(&self, name: &str) -> Option<i32> {
+        self.loaded.entities.iter().find(|e| e.active && e.name == name).map(|e| self.hp_of(e))
+    }
+
     /// Where the active entity named `name` stands, in tiles with their fractions (tests).
     pub fn named_entity_feet(&self, name: &str) -> Option<Vec2> {
         self.loaded.entities.iter().find(|e| e.active && e.name == name).map(|e| e.body.pos / self.ts())

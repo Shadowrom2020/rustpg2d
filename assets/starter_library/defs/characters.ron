@@ -6111,6 +6111,33 @@
             legendary_points: 3,
             legendary_resistance: 3,
             initiative: Some(7),
+            auras: [
+                (
+                    when: [
+                        OwnTurnEnd,
+                    ],
+                    does: (
+                        name: "Mucus Cloud",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Con,
+                        dc: 14,
+                        after: (
+                            buff: Some(Curse(
+                                name: "Mucus Cloud",
+                                does: (
+                                    no_healing: true,
+                                    heals_in_water: true,
+                                ),
+                            )),
+                        ),
+                        in_water: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -11930,6 +11957,28 @@
                 ),
             ],
             initiative: Some(1),
+            auras: [
+                (
+                    when: [
+                        OwnTurnEnd,
+                    ],
+                    does: (
+                        name: "Fire Aura",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "1d10",
+                        damage_type: Some(Fire),
+                        no_save: true,
+                        foes_only: true,
+                    ),
+                    while_able: true,
+                ),
+            ],
         )),
     ),
     (
@@ -12215,6 +12264,50 @@
             ],
             legendary_resistance: 3,
             initiative: Some(14),
+            auras: [
+                (
+                    when: [
+                        Dies,
+                    ],
+                    does: (
+                        name: "Death Throes",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 30,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 20,
+                        dice: "9d6",
+                        damage_type: Some(Fire),
+                        extra: [
+                            (
+                                dice: "9d6",
+                                damage_type: Some(Force),
+                            ),
+                        ],
+                        half: true,
+                    ),
+                ),
+                (
+                    when: [
+                        OwnTurnEnd,
+                    ],
+                    does: (
+                        name: "Fire Aura",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "3d8",
+                        damage_type: Some(Fire),
+                        no_save: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -14391,6 +14484,31 @@
                 ),
             ],
             initiative: Some(5),
+            auras: [
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Unnerving Gaze",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 30,
+                        )),
+                        around: true,
+                        save: Wis,
+                        dc: 15,
+                        condition: Some(Frightened),
+                        rounds: 1,
+                        until: TargetEnd,
+                        only_on: [
+                            SeesIt,
+                        ],
+                        immune_saved: true,
+                    ),
+                    reaction: true,
+                ),
+            ],
         )),
     ),
     (
@@ -15978,6 +16096,23 @@
                     text: "Magical Darkness fills a 15-foot Emanation originating from the darkmantle. This effect lasts while the darkmantle maintains Concentration on it, up to 10 minutes. Darkvision can\'t penetrate this area, and no light can illuminate it.",
                 ),
             ],
+            actions: [
+                (
+                    name: "Darkness Aura",
+                    area: Some((
+                        shape: Sphere,
+                        feet: 15,
+                    )),
+                    around: true,
+                    save: Dex,
+                    dc: 10,
+                    rounds: 100,
+                    concentration: true,
+                    per_day: 1,
+                    no_save: true,
+                    darkness: true,
+                ),
+            ],
             initiative: Some(3),
         )),
     ),
@@ -17391,6 +17526,26 @@
                 ),
             ],
             initiative: Some(2),
+            auras: [
+                (
+                    when: [
+                        Dies,
+                    ],
+                    does: (
+                        name: "Death Burst",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "2d4",
+                        damage_type: Some(Bludgeoning),
+                        half: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -18356,6 +18511,26 @@
                 ),
             ],
             initiative: Some(3),
+            auras: [
+                (
+                    when: [
+                        OwnTurnEnd,
+                    ],
+                    does: (
+                        name: "Fire Aura",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 10,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "1d10",
+                        damage_type: Some(Fire),
+                        no_save: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -19162,6 +19337,27 @@
                 ),
             ],
             initiative: Some(3),
+            auras: [
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Stench",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Con,
+                        dc: 10,
+                        condition: Some(Poisoned),
+                        rounds: 1,
+                        until: TargetStart,
+                        immune_saved: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -21388,6 +21584,43 @@
                 ),
             ],
             initiative: Some(-1),
+            auras: [
+                (
+                    does: (
+                        name: "Aberrant Ground",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 10,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        no_save: true,
+                    ),
+                    difficult: true,
+                ),
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Gibbering",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 20,
+                        )),
+                        around: true,
+                        save: Wis,
+                        dc: 10,
+                        rounds: 1,
+                        until: TargetStart,
+                        after: (
+                            buff: Some(Maddened),
+                        ),
+                    ),
+                    while_able: true,
+                ),
+            ],
         )),
     ),
     (
@@ -23459,6 +23692,26 @@
                 ),
             ],
             initiative: Some(6),
+            auras: [
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Stench",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 10,
+                        )),
+                        around: true,
+                        save: Con,
+                        dc: 16,
+                        condition: Some(Poisoned),
+                        rounds: 1,
+                        until: TargetStart,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -24349,6 +24602,26 @@
                 ),
             ],
             initiative: Some(1),
+            auras: [
+                (
+                    when: [
+                        Dies,
+                    ],
+                    does: (
+                        name: "Death Burst",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Con,
+                        dc: 10,
+                        dice: "2d4",
+                        damage_type: Some(Cold),
+                        half: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -26052,6 +26325,26 @@
                 ),
             ],
             initiative: Some(1),
+            auras: [
+                (
+                    when: [
+                        Dies,
+                    ],
+                    does: (
+                        name: "Death Burst",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 11,
+                        dice: "2d6",
+                        damage_type: Some(Fire),
+                        half: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -26123,6 +26416,26 @@
                 ),
             ],
             initiative: Some(2),
+            auras: [
+                (
+                    when: [
+                        Dies,
+                    ],
+                    does: (
+                        name: "Death Burst",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 10,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 11,
+                        dice: "2d6",
+                        damage_type: Some(Fire),
+                        half: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -28952,7 +29265,7 @@
                 (
                     kind: Trait,
                     name: "Fear Aura",
-                    text: "The pit fiend emanates an aura in a 20- foot Emanation while it doesn\'t have the Incapacitated condition. Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura. Failure: The target has the Frightened condition until the start of its next turn. Success: The target is immune to this pit fiend\'s aura for 24 hours.",
+                    text: "The pit fiend emanates an aura in a 20-foot Emanation while it doesn\'t have the Incapacitated condition. Wisdom Saving Throw: DC 21, any enemy that starts its turn in the aura. Failure: The target has the Frightened condition until the start of its next turn. Success: The target is immune to this pit fiend\'s aura for 24 hours.",
                 ),
                 (
                     kind: Trait,
@@ -28992,6 +29305,29 @@
             ],
             legendary_resistance: 4,
             initiative: Some(14),
+            auras: [
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Fear Aura",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 20,
+                        )),
+                        around: true,
+                        save: Wis,
+                        dc: 21,
+                        condition: Some(Frightened),
+                        rounds: 1,
+                        until: TargetStart,
+                        foes_only: true,
+                        immune_saved: true,
+                    ),
+                    while_able: true,
+                ),
+            ],
         )),
     ),
     (
@@ -30286,6 +30622,26 @@
                 ),
             ],
             initiative: Some(5),
+            auras: [
+                (
+                    when: [
+                        OwnTurnEnd,
+                    ],
+                    does: (
+                        name: "Heat Aura",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "3d10",
+                        damage_type: Some(Fire),
+                        no_save: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -31141,6 +31497,27 @@
                 ),
             ],
             initiative: Some(2),
+            auras: [
+                (
+                    when: [
+                        OwnTurnEnd,
+                    ],
+                    does: (
+                        name: "Fire Aura",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "2d6",
+                        damage_type: Some(Fire),
+                        no_save: true,
+                        foes_only: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -31464,6 +31841,34 @@
                 ),
             ],
             initiative: Some(1),
+            auras: [
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Vile Appearance",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 30,
+                        )),
+                        around: true,
+                        save: Wis,
+                        dc: 11,
+                        condition: Some(Frightened),
+                        rounds: 1,
+                        until: TargetStart,
+                        only_on: [
+                            SeesIt,
+                        ],
+                        only_types: [
+                            "beast",
+                            "humanoid",
+                        ],
+                        immune_saved: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -32830,6 +33235,26 @@
                 ),
             ],
             initiative: Some(0),
+            auras: [
+                (
+                    when: [
+                        Dies,
+                    ],
+                    does: (
+                        name: "Death Burst",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        dice: "2d4",
+                        damage_type: Some(Fire),
+                        half: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (
@@ -34020,7 +34445,41 @@
                     half: true,
                     recharge: 5,
                 ),
+                (
+                    name: "World-Shaking Movement",
+                    area: Some((
+                        shape: Sphere,
+                        feet: 60,
+                    )),
+                    around: true,
+                    save: Dex,
+                    dc: 10,
+                    condition: Some(Prone),
+                    legendary_only: true,
+                    no_save: true,
+                    effect_size: Some(Medium),
+                    breaks_concentration: true,
+                ),
             ],
+            legendary: [
+                (
+                    name: "Onslaught",
+                    attack: "Claw",
+                    cost: 1,
+                ),
+                (
+                    name: "Onslaught",
+                    attack: "Tail",
+                    cost: 1,
+                ),
+                (
+                    name: "World-Shaking Movement",
+                    action: "World-Shaking Movement",
+                    cost: 1,
+                    once: true,
+                ),
+            ],
+            legendary_points: 3,
             legendary_resistance: 6,
             initiative: Some(18),
         )),
@@ -41409,6 +41868,23 @@
                 "Greatsword",
                 "Half Plate Armor",
                 "Longbow",
+            ],
+            auras: [
+                (
+                    does: (
+                        name: "Aura of Authority",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 10,
+                        )),
+                        around: true,
+                        save: Dex,
+                        dc: 10,
+                        no_save: true,
+                    ),
+                    while_able: true,
+                    rallies: true,
+                ),
             ],
         )),
     ),

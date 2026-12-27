@@ -27,6 +27,7 @@ mod bad_data;
 mod barks;
 mod bestiary;
 mod bites;
+mod bursts_and_auras;
 mod carried;
 mod charges_and_rages;
 mod chasms;

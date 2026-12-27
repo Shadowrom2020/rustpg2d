@@ -500,6 +500,11 @@ fight `strike_entity` and `hurt_player_by` deal it. There lie resistances, tempo
 fall and roll death saves; others die. A hero or a member who falls outside a fight opens a fight with only the party in it
 (`falls_outside_fight`), so that dying follows the same rules everywhere.
 
+**What is around a creature** (`runtime/turns/auras.rs`): `StatBlock::auras` says when (`AuraWhen`) and does what a `StatAction` says, made by the same
+code as an action's area (`action_area_acts`). Nothing of it is kept but whom an aura has touched this turn (`Combat::aura_hit`): which auras are
+there, and which tiles they cover, is asked anew each time, so one ends with its creature by itself. `bursts` is called where something dies
+(`dies` in a fight, `strike_entity` outside one), before it leaves the order, and by nothing that removes a creature otherwise.
+
 What is *seen* of a blow comes later than what is *decided*: death, log and experience follow the roll at once, while numbers,
 sounds and the fall wait for the swing (`runtime/shown.rs`).
 

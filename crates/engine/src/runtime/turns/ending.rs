@@ -108,8 +108,8 @@ impl Game {
                 // (A spell's restraint, a web, keeps its own time.)
                 list.retain(|a| !(a.condition == Some(Condition::Grappled) || (a.condition == Some(Condition::Restrained) && a.remaining.is_none() && a.source.is_empty())));
                 // (What a monster's action gave until a save, an escape or its end, without a time: there are no more turns for them, nor
-                // for a save still to be repeated, but the one after a long rest. Stone stays stone.)
-                list.retain(|a| (a.remaining.is_some() && a.repeat.is_none()) || a.repeat.as_ref().is_some_and(|r| r.rest) || !a.source.starts_with(conditions::ACTION) || a.condition == Some(Condition::Petrified));
+                // for a save still to be repeated, but the one after a long rest. Stone stays stone, a curse a curse.)
+                list.retain(|a| (a.remaining.is_some() && a.repeat.is_none()) || a.repeat.as_ref().is_some_and(|r| r.rest) || !a.source.starts_with(conditions::ACTION) || a.condition == Some(Condition::Petrified) || matches!(a.buff, Some(conditions::Buff::Curse { .. })));
             }
         }
         // (The hero lies paralyzed long after the fight, a phase spider's hour: the time passes at once, as when it comes to.)

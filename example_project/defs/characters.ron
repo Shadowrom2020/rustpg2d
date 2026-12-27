@@ -9223,6 +9223,27 @@
                 ),
             ],
             initiative: Some(3),
+            auras: [
+                (
+                    when: [
+                        TurnStart,
+                    ],
+                    does: (
+                        name: "Stench",
+                        area: Some((
+                            shape: Sphere,
+                            feet: 5,
+                        )),
+                        around: true,
+                        save: Con,
+                        dc: 10,
+                        condition: Some(Poisoned),
+                        rounds: 1,
+                        until: TargetStart,
+                        immune_saved: true,
+                    ),
+                ),
+            ],
         )),
     ),
     (

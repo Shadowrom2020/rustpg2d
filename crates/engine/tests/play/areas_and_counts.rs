@@ -58,7 +58,7 @@ pub(crate) fn meadow_on(tmp: &Scratch, hero: (i32, i32), guards: [(i32, i32); 2]
     let mut project = Project::load(&root).expect("the example loads");
     project.config.creation.enabled = false;
     library_spells(&mut project);
-    stats(&mut project, "goblin", |s| *s = StatBlock { hp: 900, initiative: Some(90), speed_ft: if beast.actions.iter().any(|a| a.leaps) { 5 } else { 0 }, ..beast.clone() });
+    stats(&mut project, "goblin", |s| *s = StatBlock { hp: 900, initiative: Some(90), speed_ft: if beast.actions.iter().any(|a| a.leaps) { 5 } else { !beast.auras.is_empty() as u32 }, ..beast.clone() });
     stats(&mut project, "guard_f", |s| {
         (s.hp, s.initiative) = (100, Some(-90));
         guard(s);

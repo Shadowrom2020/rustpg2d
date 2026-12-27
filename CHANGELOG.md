@@ -27,6 +27,16 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   dashes, disengages and hides as a bonus action; a cleric turns undead, heals with its Channel Divinity and casts. Its armour class, hit points
   and attacks stay its stat block's, its uses are full at every fight's start, and the fight's log names what it uses. The difficulty the
   editor says for an encounter counts the class (*250 XP, 200 of it as a Rogue of level 4*).
+- **What happens around a creature:** death bursts, auras and stenches of the SRD 5.2.1 act.
+  - The four mephits, the magmin and the balor burst when they die and hurt everyone near, their own friends too. Azer sentinels, balors, fire
+    elementals, remorhazes and salamanders burn who is near as their turn ends. A ghast's and a hezrou's stench, a pit fiend's fear, a sea hag's looks,
+    a chain devil's gaze and a gibbering mouther's babble take whoever starts a turn near. An aboleth's mucus keeps wounds open out of the water,
+    a mouther's ground is hard to cross, a hobgoblin captain gives its allies heart.
+  - Auras are drawn on the ground in fights, the log names what acts, the bestiary lists it under *Around it*. The computer keeps
+    its creatures out of harmful ones. Villagers who stand by are spared.
+  - A darkmantle's *Darkness Aura* and a tarrasque's *World-Shaking Movement* act too, and the tarrasque has its legendary actions.
+  - For creators: a stat block's new list **Bursts and auras** (when it acts, and what it does like an action with a save); a save action's *Darkness
+    that goes with it* and *Ends concentration*; a curse's *But heals in water*. `status` prints `auras=`.
 - **The figures built again** (starter library and example): long skirts have whole legs under them, so a hem that rides up or a
   sitter's knee shows a leg that goes on; the belt is a band over the skirt; the cap of a cloak's shoulders moves with the arm.
 - **Buildings that look built by hand:** walls lean and bulge, edges wave, ridges sag, and every placed building is one of
@@ -125,6 +135,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   *Undo* took both away.
 - **A room's south wall set to *Closed*** is closed with thick walls too; it kept its doorway.
 - **What changes on disk while the editor reads the changes** is noticed at the next look instead of never.
+- An area of 5 feet around a creature or a point reaches the tiles at its corners too: it left the four diagonal neighbours out.
+- A creature killed on its own turn (by an opportunity attack, a burst) no longer holds the fight up: its turn is over.
 - **A change made right after the project file was written always reaches it:** a file of the project written again with as
   many bytes within a few milliseconds of being unpacked or packed was taken for unchanged. So the copy of a project file
   could keep its original's id, and with it lose its play-tests' saved games when it was moved or renamed.

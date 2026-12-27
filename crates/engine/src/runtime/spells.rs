@@ -1326,6 +1326,7 @@ impl Game {
             B::Falters { ability, .. } => format!("{}: {}", ability.shown(), crate::lang::tr_ui("a save each turn or it only dodges")),
             B::Indifferent => crate::lang::tr_ui("Indifferent about its foes").into_owned(),
             B::CheckLoss { dice } => format!("-{dice} {}", crate::lang::tr_ui("to ability checks")),
+            B::Maddened => crate::lang::tr_ui("Out of its mind: a d8 says what it does").into_owned(),
             B::Confused => crate::lang::tr_ui("Confused: a d10 says what it does").into_owned(),
             B::SomaticFails { percent } => crate::lang::tr_ui("Spells may fail ({}%)").replacen("{}", &percent.to_string(), 1),
             B::LessMaxHp { hp } => crate::lang::tr_ui("Hit point maximum -{}").replacen("{}", &hp.to_string(), 1),

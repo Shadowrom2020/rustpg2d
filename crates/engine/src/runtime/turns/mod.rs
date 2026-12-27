@@ -399,6 +399,7 @@ impl Game {
                 None => self.combat_heal(f.who, amount),
             }
         }
+        self.rain_on(f.who);
         // (Searing Smite: its burning, then the save that ends it.)
         if self.fight.as_ref().and_then(|c| c.fighter(f.who)).is_some_and(|x| !x.out && !x.down) {
             self.repeat_starts(f.who);

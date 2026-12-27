@@ -705,6 +705,7 @@ volume*); snow drifts down; fog drifts over the map in soft clouds. Particles ar
 scene, dimmer at night, with lamps showing through. **Weather** in the map's bar shows it in the
 editor. The *Set weather* action and the scripts `set_weather` /
 `set_map_weather` change it during the game; the change is kept in save games.
+Rain puts out [fires](09-gameplay.md#burning) on creatures and things after a round (since 0.46); snow and fog don't.
 
 **Wind** (since 0.42): which way it blows (*Blows toward*, degrees on the map: 0 north, 90 east,
 180 south, 270 west) and its **Strength** (0 calm, 0.25 a breeze, the default, 0.6 a strong wind,

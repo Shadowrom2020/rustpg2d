@@ -19006,10 +19006,10 @@
                         dc: 10,
                         dice: "1d10",
                         damage_type: Some(Fire),
-                        no_save: true,
                         after: (
                             buff: Some(Burning),
                         ),
+                        no_save: true,
                     ),
                 ),
             ],

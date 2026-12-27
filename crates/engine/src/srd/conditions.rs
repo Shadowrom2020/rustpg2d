@@ -1291,10 +1291,8 @@ pub fn apply_from(list: &mut Vec<ActiveCondition>, spec: &ConditionSpec, source:
     } else if let Some(b) = &spec.buff {
         apply_buff(list, b.clone(), spec.seconds, if source.is_empty() { BOON } else { source });
     }
-    if spec.buff.is_some() {
-        if spec.condition.is_none_or(|c| c == Condition::Any) && spec.ongoing.is_none() {
-            return;
-        }
+    if spec.buff.is_some() && spec.condition.is_none_or(|c| c == Condition::Any) && spec.ongoing.is_none() {
+        return;
     }
     let remaining = (spec.seconds > 0.0).then_some(spec.seconds);
     let condition = spec.condition.filter(|c| *c != Condition::Any);

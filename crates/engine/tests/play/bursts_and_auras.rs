@@ -296,7 +296,8 @@ fn an_aura_takes_whoever_comes_in_or_ends_a_turn_there_once_a_turn() {
     if !start("an_aura_takes_whoever_comes_in_or_ends_a_turn_there_once_a_turn") {
         return;
     }
-    let made = |when: &[AuraWhen]| with("fire-elemental", |a| (a.when, a.does.area.as_mut().unwrap().feet, a.does.dice) = (when.to_vec(), 5, "7".into()));
+    // (Without the fire it sets: its 7 alone are counted.)
+    let made = |when: &[AuraWhen]| with("fire-elemental", |a| (a.when, a.does.area.as_mut().unwrap().feet, a.does.dice, a.does.after) = (when.to_vec(), 5, "7".into(), Default::default()));
     let tmp = Scratch::new("enters");
     let mut game = meadow(&tmp, (11, 6), [(2, 2), (2, 12)], &made(&[AuraWhen::TurnStart, AuraWhen::Enters]));
     let g = &mut game;

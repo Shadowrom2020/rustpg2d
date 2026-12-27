@@ -322,6 +322,9 @@ struct Core {
     /// A still model's lowest point at rest (model units above its origin, the ground it stands
     /// on); 0 for figures.
     lowest: f32,
+    /// Its highest point, and how far it reaches to each side of its middle (as `lowest`).
+    highest: f32,
+    half: f32,
     /// The masks of its colour features that have one ([`crate::defs::ColorFeature::mask`]), read
     /// where the model loads; and what was wrong with the masks it couldn't use (the model check).
     masks: Vec<FeatureMask>,

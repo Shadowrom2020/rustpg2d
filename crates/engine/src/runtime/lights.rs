@@ -74,7 +74,8 @@ impl Game {
                 EntityKind::Character => ts * 0.6,
                 EntityKind::Item => ts * 0.35,
             };
-            out.push(Light::of(e.body.pos, lift, &l));
+            // (What hangs on a house's wall lights from where it is drawn.)
+            out.push(Light::of(self.drawn_feet(e), lift, &l));
         }
         out.extend(self.fx_lights());
         out.extend(self.animation_lights());

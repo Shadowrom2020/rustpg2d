@@ -268,7 +268,13 @@ pub struct Assets {
     /// The models of props that didn't load, a plain box drawn for them: said once each
     /// ([`Assets::draw_prop`]).
     pub stand_ins: std::cell::RefCell<std::collections::HashSet<String>>,
+    /// How far out what hangs on houses' walls is drawn, by where it hangs ([`Assets::hung_feet`]).
+    pub hung: std::cell::RefCell<HashMap<HungKey, f32>>,
 }
+
+/// The house (its seed), the place on its wall, whether that is an east wall, and what hangs there: half its width, its lowest
+/// and its highest point (bits).
+pub type HungKey = (u32, [i32; 2], bool, [u32; 3]);
 
 /// The colours chosen for a sheet's colour features, in feature order (`None` = as drawn).
 pub type Colors = [Option<[u8; 3]>];
@@ -404,7 +410,7 @@ impl Assets {
 
     /// No images (tests).
     pub fn empty(tile_size: f32) -> Assets {
-        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() }
+        Assets { tile_size, sheets: HashMap::new(), materials: HashMap::new(), material_colors: HashMap::new(), material_frames: HashMap::new(), ground_pictures: HashMap::new(), ground_files: Default::default(), generation: 0, errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default(), hung: Default::default() }
     }
 
     /// Loads all textures, material images and 3D models (the editor: every model, side by
@@ -496,7 +502,7 @@ impl Assets {
             ground_pictures.insert(file, std::sync::Arc::new(image));
         }
         watch.step("load", "materials", &format!("n={}", materials.len()));
-        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default() };
+        let mut assets = Assets { tile_size: ts, sheets: HashMap::new(), materials, material_colors, material_frames, ground_pictures, ground_files: Default::default(), generation: next_generation(), errors: Vec::new(), models: model::Models::default(), lit_sheets: Default::default(), sheet_detail: Default::default(), icons: Default::default(), stand_ins: Default::default(), hung: Default::default() };
         materials_loaded(&assets);
         // (The first map's atlas begun, the game holds no ground picture but while one is made.)
         if keeps(&project.db, game).is_some() {
@@ -633,6 +639,7 @@ impl Assets {
         let mut models = std::mem::take(&mut self.models);
         models.rebuild_buildings(db, &|sp| self.texture_picture(sp));
         self.models = models;
+        self.hung.borrow_mut().clear();
         self.generation = next_generation();
     }
 
@@ -646,6 +653,7 @@ impl Assets {
         let mut models = std::mem::take(&mut self.models);
         let changed = models.rebuild_some(changed, db, &|sp| self.texture_picture(sp));
         self.models = models;
+        self.hung.borrow_mut().clear();
         // (The scene keeps each model's mesh and shape by its id: a map drawn before shows the new ones too.)
         scene3d::forget_models(&changed);
     }
@@ -661,6 +669,23 @@ impl Assets {
             }
         }
         model
+    }
+
+    /// Where prop `p` (state `state`, facing `facing`) standing at `feet` on `map` is drawn: there, but for one that hangs on a
+    /// house's wall (a shop sign, a wall lamp), which goes out with the wall where it hangs: an upper storey standing out,
+    /// a wall that leans or bulges ([`crate::building::HungOn::stands_out`]).
+    pub fn hung_feet(&self, map: &Map, db: &crate::defs::Database, p: &crate::defs::PropDef, state: usize, facing: crate::entity::Facing, feet: Vec2) -> Vec2 {
+        let Some(on) = crate::building::hung_on(map, db, p, facing, feet) else { return feet };
+        let Some((half, low, high)) = self.models.extent(&p.model_at(state)) else { return feet };
+        let key = (on.seed(), [on.at.x.round() as i32, on.at.y.round() as i32], on.out.x > 0.0, [half, low, high].map(f32::to_bits));
+        let known = self.hung.borrow().get(&key).copied();
+        let far = known.unwrap_or_else(|| {
+            let style = on.prop.building.as_ref().and_then(|b| crate::building::style_of(db, b));
+            let far = on.stands_out(style, half, (low, high));
+            self.hung.borrow_mut().insert(key, far);
+            far
+        });
+        feet + on.out * far
     }
 
     /// Overview colours of a map's ground by cell value (0 = none: transparent).

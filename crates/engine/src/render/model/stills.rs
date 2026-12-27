@@ -41,6 +41,14 @@ impl Models {
         Some((l.lowest * l.def.height / l.height.max(1e-3), l.def.height))
     }
 
+    /// How far still model `id` reaches to each side of its middle, how high its lowest and its highest point are (world
+    /// pixels, unturned). None for figures and for models not loaded.
+    pub fn extent(&self, id: &str) -> Option<(f32, f32, f32)> {
+        let l = self.get(id).filter(|l| l.model.clips.is_empty() && l.model.joints.len() <= 1)?;
+        let k = l.def.height / l.height.max(1e-3);
+        Some((l.half * k, l.lowest * k, l.highest * k))
+    }
+
     /// The texture of model `id`'s still mesh at the detail now when it is on the card (nothing
     /// made, nothing loaded).
     pub fn still_texture_now(&self, id: &str) -> Option<Texture2D> {

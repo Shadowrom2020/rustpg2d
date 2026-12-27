@@ -174,6 +174,11 @@ scenery the panel offers:
 - **Along a line**: any prop dragged along a line, each piece turned to it ([Along a line](#along-a-line));
 - **Shift** places off the grid, where the pointer is; **Ctrl** on whole tiles, **Ctrl+Shift** on half tiles.
 
+**A house's door that can be locked.** A house draws its own doors, and a *portal* zone behind one leads inside. To lock such a
+door, put the starter library's *Arched front door* on that doorway (on a house whose door is the arched stone one, such as *Small
+stone house*): it covers the drawn door and looks like it, takes a key and a difficulty for picking, and stands open once unlocked.
+Another door prop there (*Front Door* is for the walls of rooms) would show as a second door.
+
 ### Placed freely
 
 Since 0.42 furniture stands where it would really stand: a shelf flush against a wall, a table turned
@@ -383,7 +388,8 @@ along the wall, on the tile's middle (a house's west and north walls are not off
 a roof alone; a wall piece under the click goes first). It gives light a little in front of the wall,
 doesn't block the floor, its *out* state is burnt out, and like a window it goes down with a wall piece
 that is cut down in front of the hero (its light stays). **Shift** while clicking puts it where the pointer
-is instead.
+is instead. What hangs on a house is drawn on the wall as it stands there (since 0.46): out with an upper storey that
+stands over the street, and with a wall that leans or bulges; its place on the map stays the one on the wall's line.
 **Shop signs** (*Tavern Sign*, *Bakery Sign*, *Smithy Sign*, *Apothecary Sign*, library content) are
 hanging signs: an arm comes out of the wall and the board hangs under it, above head height, with its emblem
 on both faces. They hang on walls as the torch does: with the **Place** tool one click on the tile in front of

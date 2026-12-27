@@ -166,9 +166,11 @@ fn double_damage(m) {
 The SRD rules may later add hooks for rolls, checks, saving throws, initiative, turns,
 rests and spells.
 
-The example uses two: villagers who count the player a friend (five hearts) sell 10 % cheaper
-and pay 10 % more (`friend_buy_price` and `friend_sell_price` in `main.rhai`, on the `buy` and
-`sell` hooks). Its elder can't die: `elder_cant_die` on the `damage` hook
+The example uses six. Villagers who count the player a friend (five hearts) sell 10 % cheaper and pay 10 % more
+(`friend_buy_price` and `friend_sell_price` in `main.rhai`, on the `buy` and `sell` hooks). Three in `party.rhai` speak for
+party members: a line from one who joins (`party_join_line` on `party_join`), and for a member the player made, the tavern it
+goes to when it leaves and what it says when asked back (`party_leave_own` on `party_leave`, `party_waiting_own` on
+`waiting_talk`). The elder can't die: `elder_cant_die` on the `damage` hook
 ([Characters › Someone who can't die](06-characters.md#someone-who-cant-die)).
 
 ## Whoever speaks

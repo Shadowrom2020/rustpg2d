@@ -976,11 +976,12 @@ pub(super) fn core_of(def: &ModelDef, mut model: Model, fitted: Option<Box<Fitte
     let still = (model.clips.is_empty() && model.joints.len() <= 1).then(|| model.bounds());
     let ground = still.filter(|(lo, _)| lo.y < height * 0.1).map(|(lo, hi)| Rect::new(lo.x, lo.z, hi.x - lo.x, hi.z - lo.z));
     let lowest = still.map_or(0.0, |(lo, _)| lo.y);
+    let (highest, half) = still.map_or((0.0, 0.0), |(lo, hi)| (hi.y, hi.x.max(-lo.x)));
     let reach = { let (lo, hi) = still.unwrap_or_else(|| model.bounds()); lo.abs().max(hi.abs()).length() };
     let shape = shape_of(def, &model);
     let rig = super::super::sway::rig_of(&model);
     let grid = super::super::cloth::sheet_of(def, &mut model, rig.as_ref()).map(std::sync::Arc::new);
-    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, masks: Vec::new(), mask_notes: Vec::new(), panes: Vec::new(), shape, rig, grid, texels, picture_side }
+    Core { def: effective(def, fitted.as_deref()), model, texture, emissive, align, hands, back, hip, frame, height, ppu, target_y, fitted, long, ground, reach, lowest, highest, half, masks: Vec::new(), mask_notes: Vec::new(), panes: Vec::new(), shape, rig, grid, texels, picture_side }
 }
 
 /// The standing figure's height in model units: [`ModelDef::stand`] when the file is only a

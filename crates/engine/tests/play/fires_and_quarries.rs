@@ -464,6 +464,7 @@ fn a_creature_set_alight_burns_until_it_rolls() {
     let second = 1000 - first - hp(g);
     assert!((2..=5).contains(&second), "{second} {}", log(g));
     assert_eq!(g.world.hero.effects.iter().filter(|a| a.buff == Some(Buff::Burning)).count(), 1);
+    assert!(g.world.hero.effects.iter().any(|a| a.badge() == "BRN"), "its own badge, no word cut");
     // The goblin has nothing more to touch with.
     let whole = hp(g);
     assert_eq!(g.turn_command("action grapple"), "ok", "Put out: {}", log(g));
@@ -612,4 +613,28 @@ fn a_wall_of_ice_stands_and_its_broken_sections_are_gone() {
     cast(g, &format!("fireball {} {}", t.0, t.1));
     let left = g.breakable_tiles().len();
     assert!(left < whole && pieces(g) == left, "{whole} {left} {}", field(g, "areas"));
+}
+
+/// The two at the raided cart (one of them with a rogue's class) and the magmin by the depths' pool stay easy for the parties they are for.
+#[test]
+fn the_examples_new_foes_are_fair() {
+    if !start("the_examples_new_foes_are_fair") {
+        return;
+    }
+    let p = Project::load(&crate::common::example()).unwrap();
+    let rated = |map: &str, uids: &[u32], level: u32| {
+        let m = p.load_map(map).unwrap();
+        let of = |uid: &u32| p.db.character(&m.entities.iter().find(|e| e.uid == *uid).unwrap().def).unwrap();
+        let xp: u32 = uids.iter().map(|u| rustpg_engine::srd::encounter::foe_xp(of(u))).sum();
+        (xp, rustpg_engine::srd::encounter::budgets(level, 4)[0], uids.iter().map(|u| of(u).id.clone()).collect::<Vec<_>>())
+    };
+    let (xp, low, who) = rated("forest", &[41, 42], 1);
+    assert_eq!(who, ["outlaw", "outlaw_cutpurse"]);
+    assert_eq!((xp, low), (150, 200));
+    assert_eq!(p.db.character("outlaw_cutpurse").unwrap().class.as_ref().unwrap().class, "rogue");
+    let (xp, low, who) = rated("mine_depths", &[10], 2);
+    assert_eq!((xp, low, who), (100, 400, vec!["magmin".to_string()]));
+    // (It bursts as it dies and sets alight whom it touches.)
+    let b = p.db.character("magmin").unwrap().stats.clone().unwrap();
+    assert!(b.auras.iter().any(|a| a.does.name == "Death Burst") && b.attacks[0].on_hit.iter().any(|h| matches!(h.after.buff, Some(Buff::Burning))));
 }

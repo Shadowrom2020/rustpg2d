@@ -91877,4 +91877,70 @@
         height: 46.0,
         stand: 92.0,
     ),
+    (
+        id: "magmin",
+        name: "Magmin",
+        file: "models/fire_elemental.glb",
+        height: 25.0,
+        clips: [
+            (
+                anim: "walk",
+                clip: "Walk",
+                fps: 12.0,
+            ),
+            (
+                anim: "idle",
+                clip: "Idle",
+                fps: 8.0,
+            ),
+            (
+                anim: "attack",
+                clip: "Attack",
+                fps: 12.0,
+            ),
+            (
+                anim: "hurt",
+                clip: "Hurt",
+                fps: 12.0,
+            ),
+            (
+                anim: "die",
+                clip: "Die",
+                fps: 12.0,
+            ),
+        ],
+        rig: Some((
+            template: "rig_floating",
+            joints: [
+                (
+                    joint: "Chest",
+                    offset: (-0.0, -0.0224, -0.0122),
+                ),
+                (
+                    joint: "Head",
+                    offset: (-0.0, -0.0187, -0.0122),
+                ),
+                (
+                    joint: "Hips",
+                    offset: (-0.0, 0.038, -0.0122),
+                ),
+                (
+                    joint: "Limb_L",
+                    offset: (-0.0448, -0.1254, -0.0122),
+                ),
+                (
+                    joint: "Limb_R",
+                    offset: (0.0448, -0.1254, -0.0122),
+                ),
+                (
+                    joint: "Trail",
+                    offset: (-0.0, -0.028, -0.0122),
+                ),
+                (
+                    joint: "TrailTip",
+                    offset: (-0.0, -0.021, 0.0242),
+                ),
+            ],
+        )),
+    ),
 ]

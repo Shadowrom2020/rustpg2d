@@ -164,7 +164,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   - *Wall of Ice* is a wall of ice columns (the new prop *Ice Wall*), and a broken section is gone.
   - For creators: a spell's *Again* has *In the turn it fell already*, the spell part *No return*, the boons *Burning* and *Quarry*, and a magic item *Use lasts*, *Acts on everyone
     within*, *Charges a use spends*, *Used while worn* and *Ending it is free*.
-  - In the starter library and the example: *Outlaw Cutpurse*, an outlaw with a rogue's class, one of the camp's men in the forest.
+  - In the starter library and the example: *Outlaw Cutpurse*, an outlaw with a rogue's class, one of the two at the raided flour cart in the forest.
 - **The fourteenth batch of SRD 5.2.1 mends:**
   - *Sanctuary* asks for its Wisdom save when a damaging spell is cast at its bearer, not only at an attack (one save for the spell, however many darts; none
     for an area).

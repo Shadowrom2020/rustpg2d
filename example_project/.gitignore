@@ -405,6 +405,7 @@
 /icons/props/house_red_small.png
 /icons/props/house_stone.png
 /icons/props/house_stone_small.png
+/icons/props/ice_wall.png
 /icons/props/inn_bed.png
 /icons/props/keg.png
 /icons/props/keg_rack.png
@@ -1443,6 +1444,7 @@
 /models/feverleaf_bush_picked_3d.glb
 /models/fiend.glb
 /models/fine_iron_sword.glb
+/models/fire_elemental.glb
 /models/fireplace_3d.glb
 /models/fireplace_out_3d.glb
 /models/fish_barrel_3d.glb
@@ -1996,6 +1998,7 @@
 /models/human_m_strong_tabard.glb
 /models/human_m_tabard.glb
 /models/human_m_wizard_hat.glb
+/models/ice_wall_3d.glb
 /models/imp.glb
 /models/inn_bed_3d.glb
 /models/iron_sword.glb

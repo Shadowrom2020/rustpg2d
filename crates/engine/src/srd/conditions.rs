@@ -1231,7 +1231,7 @@ impl ActiveCondition {
         let label = match (self.condition, &self.ongoing) {
             // (A magic item's boon: what it does, STR for a potion of giant strength.)
             // (… and a boon of an effect, Antitoxin's PSN.)
-            _ if (self.source.starts_with("item:") || self.source == BOON || self.source == MAX_HP) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
+            _ if (self.source.starts_with("item:") || self.source == BOON || self.source == MAX_HP || self.source == BURNING) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
             // (… and what a feature or a stat block's action or hit gave: they are no spells, whose names a badge is cut from.)
             _ if (self.source.starts_with("act:") || self.source.starts_with(ACTION)) && self.buff.is_some() => self.buff.as_ref().map_or(String::new(), |b| b.badge_in(fixed, cut)),
             // (A spell's: its name cut, or what it does when that reads like an ability, Confusion's CON.)
@@ -1252,6 +1252,9 @@ impl ActiveCondition {
 
     /// The badge colour.
     pub fn color(&self) -> [u8; 3] {
+        if self.buff == Some(Buff::Burning) {
+            return [240, 120, 30];
+        }
         if self.buff.is_some() {
             return [120, 170, 240];
         }

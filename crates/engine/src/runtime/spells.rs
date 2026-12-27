@@ -1001,6 +1001,10 @@ impl Game {
         if d.casting == crate::skills::SpellCast::AfterHit {
             return Err("Cast it right after a melee hit");
         }
+        // (Out of the world, or a cloud: its caster ends it by casting it again, which costs nothing.)
+        if act.is_none() && self.steps_back(who, &d) {
+            return Ok(());
+        }
         if let Some(a) = act {
             if let Some(why) = self.trait_spell_refusal(who, a) {
                 return Err(why);
@@ -1040,6 +1044,9 @@ impl Game {
         }
         if self.in_antimagic(who) {
             return Err("Antimagic: no magic works here");
+        }
+        if self.harmless(who) {
+            return Err("Not in this shape");
         }
         if !free && !self.has_costly(who, &d) {
             return Err("Its costly component is missing");
@@ -1084,6 +1091,11 @@ impl Game {
         let d = d.at_slot(slot);
         let mut targets = vec![target];
         targets.extend(self.fellow_targets(who, &d, slot, target));
+        // (Everybody may be in its area, friend or not, and it starts no fight: Zone of Truth takes who stands around the caster.)
+        if d.area.is_some() && d.parts.contains(&crate::skills::SpellPart::Willing) && d.parts.iter().any(|p| matches!(p, crate::skills::SpellPart::Save { .. })) {
+            targets.extend(self.bystanders(who, &d));
+            targets.retain(|w| self.may_be_taken(who, &d, *w));
+        }
         self.resolve_spell(who, &d, slot, &targets, None);
         if let Some(a) = act {
             self.resolving.ability.set(None);
@@ -1095,6 +1107,35 @@ impl Game {
         self.resolving.mode = 0;
         self.ui.toast(format!("{}{mode}", crate::lang::tr(&d.name)));
         Ok(())
+    }
+
+    /// Whether `who` is out of the world, or can do nothing but float, by its own spell `d` (Etherealness, Gaseous Form): the spell
+    /// ends then, on everyone it was cast on.
+    pub(super) fn steps_back(&mut self, who: Who, d: &SpellDef) -> bool {
+        use crate::srd::conditions::Buff;
+        let source = self.spell_source(who, d);
+        if !self.who_conditions(who).iter().any(|a| a.source == source && matches!(a.buff, Some(Buff::Apart | Buff::Harmless))) {
+            return false;
+        }
+        if self.concentration_of(who).as_deref() == Some(source.as_str()) {
+            self.end_concentration(who);
+        } else {
+            self.end_spell_of(&source);
+        }
+        self.ui.toast(format!("{} {}", crate::lang::tr(&d.name), crate::lang::tr_ui("ends")));
+        true
+    }
+
+    /// The characters of the map outside the party in the area of spell `d` cast outside a fight, around the caster.
+    fn bystanders(&self, who: Who, d: &SpellDef) -> Vec<Who> {
+        let reach = d.area.as_ref().map_or(0, |a| (a.feet / 5).max(1) as i32);
+        self.loaded
+            .entities
+            .iter()
+            .filter(|e| e.active && e.kind == crate::entity::EntityKind::Character && e.companion.is_none() && e.max_hp > 0 && self.hp_of(e) > 0)
+            .map(|e| e.who())
+            .filter(|w| self.who_dist(who, *w) <= reach && d.allows_type(&self.who_kind(*w)) && self.may_be_taken(who, d, *w))
+            .collect()
     }
 
     /// Whom a spell cast outside a fight takes besides `target`: others of the party, the nearest to the caster first, as many as it
@@ -1306,11 +1347,14 @@ impl Game {
             B::Compelled { toward, in_place, .. } => crate::lang::tr_ui(if *in_place { "Dances in place" } else if *toward { "Walks toward the caster" } else { "Walks away from the caster" }).into_owned(),
             B::Retaliate { dice, damage_type } => format!("{dice}{} {}", damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id()))), crate::lang::tr_ui("to melee attackers")),
             B::Lingers => crate::lang::tr_ui("The spell lingers").into_owned(),
-            B::Advantage { saves, attacks, checks } => {
+            B::Advantage { saves, attacks, checks, only } => {
                 if *saves && *attacks && *checks {
                     crate::lang::tr_ui("Advantage on every D20 test").into_owned()
                 } else {
-                    [(*saves, "Advantage on every save"), (*attacks, "Advantage on attacks"), (*checks, "Advantage on checks")].iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned()).collect::<Vec<_>>().join(", ")
+                    let what = [(*saves, if only.is_empty() { "Advantage on every save" } else { "Advantage on saves" }), (*attacks, "Advantage on attacks"), (*checks, "Advantage on checks")];
+                    let what = what.iter().filter(|x| x.0).map(|x| crate::lang::tr_ui(x.1).into_owned()).collect::<Vec<_>>().join(", ");
+                    let only: Vec<String> = only.iter().map(|a| a.shown().to_string()).collect();
+                    if only.is_empty() { what } else { format!("{what} ({})", only.join(", ")) }
                 }
             }
             B::Guarded => crate::lang::tr_ui("Attackers have disadvantage").into_owned(),
@@ -1332,6 +1376,15 @@ impl Game {
             B::Falters { ability, .. } => format!("{}: {}", ability.shown(), crate::lang::tr_ui("a save each turn or it only dodges")),
             B::Indifferent => crate::lang::tr_ui("Indifferent about its foes").into_owned(),
             B::CheckLoss { dice } => format!("-{dice} {}", crate::lang::tr_ui("to ability checks")),
+            B::Apart => crate::lang::tr_ui("Out of the world: nothing reaches it, nor it anything").into_owned(),
+            B::Blinks => crate::lang::tr_ui("Out of the world between its turns on 4 or more of a d6").into_owned(),
+            B::Harmless => crate::lang::tr_ui("No attacks, no spells").into_owned(),
+            B::SkillAdvantage { skill } => format!("{} {}", crate::lang::tr_ui("Advantage on checks"), crate::lang::tr_ui(crate::srd::abilities::skill(skill).map_or(skill, |s| s.1))),
+            B::CheckFloor { ability, at_least } => format!("{}: d20 {at_least}+", ability.shown()),
+            B::Carries { pounds } => format!("{} +{}", crate::lang::tr_ui("Carries"), crate::lang::pounds(*pounds as f32)),
+            B::Disguised { .. } => crate::lang::tr_ui("Taken for somebody else").into_owned(),
+            B::NaturalWeapon { dice, damage_type } => format!("{} {dice} {}", crate::lang::tr_ui("Unarmed strike"), crate::lang::tr_ui(damage_type.id())),
+            B::Truthful => crate::lang::tr_ui("Can't lie").into_owned(),
             B::Maddened => crate::lang::tr_ui("Out of its mind: a d8 says what it does").into_owned(),
             B::Confused => crate::lang::tr_ui("Confused: a d10 says what it does").into_owned(),
             B::SomaticFails { percent } => crate::lang::tr_ui("Spells may fail ({}%)").replacen("{}", &percent.to_string(), 1),
@@ -1410,7 +1463,8 @@ impl Game {
                     out.push(format!("{} {}", crate::lang::tr_ui("Ends"), what.join(" / ")));
                 }
                 P::Script { .. } => {}
-                P::Shape { .. } => out.push(crate::lang::tr_ui("A beast's shape").into_owned()),
+                P::Shape { types, .. } => out.push(crate::lang::tr_ui(if types.is_empty() { "A beast's shape" } else { "Another creature's shape" }).into_owned()),
+                P::Mend => out.push(crate::lang::tr_ui("Mends one thing").into_owned()),
                 P::Reassert { count, per_slot } => out.push(crate::lang::tr_ui("Keeps hold of up to {} it made before").replacen("{}", &(count + per_slot * slot.saturating_sub(d.level)).to_string(), 1)),
                 P::Summon { creature, count, scale, hours } => {
                     let name = self.project.db.character(creature).map_or(creature.clone(), |c| crate::lang::tr(&c.name));
@@ -1437,6 +1491,12 @@ impl Game {
                     Some(x) => format!("{}: {}{}", crate::lang::tr_ui("Damage each turn"), crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))),
                     None => crate::lang::tr_ui("Damage each turn").into_owned(),
                 }),
+                P::Repeat { skill, damage, by_level, damage_type, .. } if !skill.is_empty() => {
+                    if let Some(x) = crate::skills::dice_at(by_level, lvl).filter(|_| *damage) {
+                        out.push(format!("{}: {}{}", crate::lang::tr_ui("Damage each turn"), crate::lang::dice(&self.spell_dice(who, x)), damage_type.map_or(String::new(), |t| format!(" {}", crate::lang::tr_ui(t.id())))));
+                    }
+                    out.push(format!("{}: {}", crate::lang::tr_ui("A check each turn ends it"), crate::lang::tr_ui(crate::srd::abilities::skill(skill).map_or(skill, |s| s.1))));
+                }
                 P::Repeat { hurt: true, no_turns: true, .. } => out.push(crate::lang::tr_ui("Saves again when hurt").into_owned()),
                 P::Repeat { then, .. } => out.push(match then {
                     Some(c) => format!("{}: {}", crate::lang::tr_ui("Saves again each turn"), crate::lang::tr_ui(c.name())),

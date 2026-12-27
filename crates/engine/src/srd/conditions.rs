@@ -503,6 +503,9 @@ pub struct RepeatSave {
     /// Its damage falls once, at the end of the bearer's next turn, and nothing is left of it then (Acid Arrow).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub once: bool,
+    /// An ability check of this skill instead of a saving throw (Maze: Investigation).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub skill: String,
 }
 
 /// A spell's boon or bane while it lasts (an [`ActiveCondition`] without a condition).
@@ -666,6 +669,9 @@ pub enum Buff {
         attacks: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         checks: bool,
+        /// Only on saving throws and checks made with one of these (Gaseous Form: `Str`, `Dex`, `Con`); empty = every one.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        only: Vec<crate::srd::Ability>,
     },
     /// Attack rolls against it have disadvantage, whoever makes them (Holy Aura, Foresight).
     Guarded,
@@ -760,6 +766,34 @@ pub enum Buff {
     /// Out of its mind for one turn (a gibbering mouther's Gibbering): a d8 at the start of its turn says what it does: 1 to 4
     /// nothing, 5 or 6 it walks off in a random direction, 7 or 8 one melee attack against a random creature in reach.
     Maddened,
+    /// It is out of the world for the others (Etherealness, Maze, Resilient Sphere): no attack, spell or damage passes between it
+    /// and anybody else, either way; what it casts on itself works.
+    Apart,
+    /// At the end of each of its turns in a fight a d6: on 4 or more it is *Apart* until its next turn starts (Blink).
+    Blinks,
+    /// It makes no attacks and casts no spells (Gaseous Form, Wind Walk).
+    Harmless,
+    /// Advantage on its checks of skill `skill` (Thaumaturgy's booming voice: Intimidation).
+    SkillAdvantage { skill: String },
+    /// The d20 of its checks made with `ability` counts at least `at_least` (Glibness: Charisma, 15).
+    CheckFloor { ability: crate::srd::Ability, at_least: i32 },
+    /// It carries so many pounds more before it is slowed (Floating Disk: 500).
+    Carries { pounds: u32 },
+    /// It looks like somebody else (Disguise Self, Seeming): on the hero, those who are hostile only for their people's standing
+    /// or a grudge leave the party alone, unless their passive Investigation is `dc` or more (the caster's spell save DC, set
+    /// when the spell lands). Who attacks everybody (*Hostile* in its definition) still does.
+    Disguised {
+        #[serde(default, skip_serializing_if = "crate::is_zero")]
+        dc: i32,
+    },
+    /// It can't speak a lie (Zone of Truth): in a contest its Deception fails.
+    Truthful,
+    /// Claws, fangs, horns or hooves: its Unarmed Strikes deal `dice` of `damage_type` and may use its spellcasting ability instead of
+    /// Strength (Alter Self 1d6).
+    NaturalWeapon {
+        dice: String,
+        damage_type: crate::srd::DamageType,
+    },
 }
 
 /// The words of the spell Command (`Buff::Commanded`).
@@ -952,7 +986,7 @@ impl Buff {
             Buff::NextAttack { .. } => f("ATK"),
             Buff::Hope => f("HOP"),
             Buff::AcMin { .. } => f("AC"),
-            Buff::WeaponDie { .. } => f("WPN"),
+            Buff::WeaponDie { .. } | Buff::NaturalWeapon { .. } => f("WPN"),
             Buff::Blur => f("BLR"),
             Buff::Images { count } => format!("{}{count}", f("IMG")),
             Buff::Sanctuary { .. } => f("SNC"),
@@ -992,6 +1026,13 @@ impl Buff {
             Buff::SomaticFails { .. } => f("-SP"),
             Buff::MoreMaxHp { hp } => format!("{}+{hp}", f("MAX")),
             Buff::Confused | Buff::Maddened => f("CNF"),
+            Buff::Apart | Buff::Blinks => f("AWY"),
+            Buff::Harmless => f("-ATK"),
+            Buff::SkillAdvantage { skill } => cut_apart(fixed, cut, BadgeWord::Skill, skill).unwrap_or_else(|| f("CHK")),
+            Buff::CheckFloor { .. } => f("CHK"),
+            Buff::Carries { .. } => f("LBS"),
+            Buff::Disguised { .. } => f("DSG"),
+            Buff::Truthful => f("HON"),
             Buff::Commanded { .. } => f("CMP"),
             Buff::Interposed { .. } => f("AC"),
             Buff::AttacksOn { .. } | Buff::Falters { .. } => f("DIS"),
@@ -1038,7 +1079,8 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
         match b {
             Buff::CheckAdvantage { ability: a } if !save && a.is_none_or(|a| a == ability) => adv = true,
             Buff::Hope if save && ability == crate::srd::Ability::Wis => adv = true,
-            Buff::Advantage { saves, checks, .. } if (save && *saves) || (!save && *checks) => adv = true,
+            Buff::Advantage { saves, checks, only, .. } if ((save && *saves) || (!save && *checks)) && (only.is_empty() || only.contains(&ability)) => adv = true,
+            Buff::SkillAdvantage { skill: s } if !save && !skill.is_empty() && s.eq_ignore_ascii_case(skill) => adv = true,
             Buff::CheckDie { dice: d } if !save => dice.push(d.clone()),
             Buff::CheckLoss { dice: d } if !save => dice.push(format!("-{d}")),
             // (Pass without Trace: a fixed bonus, not spent.)
@@ -1048,6 +1090,21 @@ pub fn check_boons(list: &[ActiveCondition], ability: crate::srd::Ability, skill
     }
     let spent = buffs(list).any(|b| matches!(b, Buff::CheckDie { .. })) && !save;
     (adv, dice, spent)
+}
+
+/// The least the d20 of a check made with `ability` counts by the boons in `list` (Glibness: 15); 0 = what it shows.
+pub fn check_floor(list: &[ActiveCondition], ability: crate::srd::Ability) -> i32 {
+    buffs(list).map(|b| if let Buff::CheckFloor { ability: a, at_least } = b { if *a == ability { *at_least } else { 0 } } else { 0 }).max().unwrap_or(0)
+}
+
+/// Whether somebody with `list` is out of the world for the others (`Buff::Apart`).
+pub fn apart(list: &[ActiveCondition]) -> bool {
+    buffs(list).any(|b| matches!(b, Buff::Apart))
+}
+
+/// The pounds its boons let somebody carry more (`Buff::Carries`).
+pub fn carries_more(list: &[ActiveCondition]) -> f32 {
+    buffs(list).map(|b| if let Buff::Carries { pounds } = b { *pounds as f32 } else { 0.0 }).sum()
 }
 
 /// The fixed bonus the boons and banes in `list` give a saving throw `what` (`dex`, `save:dex`): Slow's -2.
@@ -1782,12 +1839,12 @@ mod tests {
     #[test]
     fn an_advantage_buff_covers_what_it_names() {
         let mut l = Vec::new();
-        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: false, checks: false }, 60.0, "holy-aura@player");
+        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: false, checks: false, only: Vec::new() }, 60.0, "holy-aura@player");
         assert!(check_boons(&l, crate::srd::Ability::Dex, "", true).0);
         assert!(!check_boons(&l, crate::srd::Ability::Dex, "", false).0);
-        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: true, checks: true }, 60.0, "foresight@player");
+        apply_buff(&mut l, Buff::Advantage { saves: true, attacks: true, checks: true, only: Vec::new() }, 60.0, "foresight@player");
         assert!(check_boons(&l, crate::srd::Ability::Str, "athletics", false).0);
-        assert_eq!(Buff::Advantage { saves: true, attacks: false, checks: false }.badge(), "ADV");
+        assert_eq!(Buff::Advantage { saves: true, attacks: false, checks: false, only: Vec::new() }.badge(), "ADV");
         assert_eq!(Buff::Guarded.badge(), "GRD");
     }
     /// What lasts until the end of a turn has a half round more than what ends at its start; a condition given again keeps

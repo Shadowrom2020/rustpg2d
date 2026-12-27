@@ -104,7 +104,7 @@ impl Game {
                 Step::Continue
             }
             Action::Aim { function } => {
-                self.start_aim(function);
+                self.start_aim(function, ctx);
                 Step::Continue
             }
             Action::Fly { sprite, x, y, speed, function } => {

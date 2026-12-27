@@ -13,6 +13,36 @@ use crate::entity::Facing;
 use crate::events::{Action, FxSprite, VarOp};
 use crate::state::WorldState;
 
+/// Something that stands on the current map, as `near()` finds it.
+#[derive(Clone, Debug, Default)]
+pub struct Thing {
+    pub uid: u32,
+    /// "character", "prop", "item" or "corpse".
+    pub kind: &'static str,
+    pub def: String,
+    /// Its feet, in tiles.
+    pub at: [f32; 2],
+    pub hostile: bool,
+    /// In the player's party.
+    pub party: bool,
+    /// Characters: above 0 hit points.
+    pub alive: bool,
+    /// Its state's number (props).
+    pub state: usize,
+}
+
+/// What the definition of a [`Thing`] says of it.
+#[derive(Clone, Debug, Default)]
+pub struct ThingKind {
+    pub title: String,
+    pub states: Vec<String>,
+    /// A stat block's creature type ("" = none) and its Intelligence.
+    pub creature_type: String,
+    pub mind: i32,
+    /// A magic item.
+    pub magic: bool,
+}
+
 /// A script function that works on the running call's [`Ctx`]: `with!(ctx, |c, name: &str| …)`. (Before the `mod` lines: the sections use it.)
 macro_rules! with {
     ($ctx:ident, |$c:ident $(, $arg:ident : $ty:ty)*| $body:expr) => {{
@@ -85,6 +115,9 @@ struct Ctx {
     locks: Vec<(u32, String, bool)>,
     /// Props with object statistics on the current map: (uid, name, hit points) (`prop_hp`).
     objects: Vec<(u32, String, i32)>,
+    /// What stands on the map, for `near()`, and what its definitions say.
+    things: Vec<Thing>,
+    kinds: std::collections::HashMap<(&'static str, String), Rc<ThingKind>>,
     /// The traps on the current map: (name, state) (`trap_state`).
     traps: Vec<(String, String)>,
     /// Consumable item ids (`is_consumable`).
@@ -124,6 +157,8 @@ pub struct PlayerInfo {
     pub x: f32,
     pub y: f32,
     pub max_hp: i32,
+    /// The hero's spell save DC (`spell_dc()`).
+    pub spell_dc: i32,
     pub facing: Facing,
     /// The current map's weather (`weather()`).
     pub weather: crate::map::Weather,
@@ -180,6 +215,8 @@ pub struct MemberCarry {
     pub capacity: f32,
     /// Its class features and racial traits (`has_feature(id, who)`).
     pub features: Vec<String>,
+    /// Its spell save DC (`spell_dc()`).
+    pub spell_dc: i32,
 }
 
 impl Ctx {
@@ -432,6 +469,16 @@ impl ScriptHost {
     /// The traps on the current map: (zone or prop name, "armed" | "found" | "disarmed" | "sprung").
     pub fn set_traps(&mut self, traps: Vec<(String, String)>) {
         self.ctx.borrow_mut().traps = traps;
+    }
+
+    /// What stands on the map now (`near()`); `kind_of` says what a definition is, asked once each.
+    pub fn set_things(&mut self, things: Vec<Thing>, kind_of: impl Fn(&Thing) -> ThingKind) {
+        let mut c = self.ctx.borrow_mut();
+        for t in &things {
+            let key = (t.kind, t.def.clone());
+            c.kinds.entry(key).or_insert_with(|| Rc::new(kind_of(t)));
+        }
+        c.things = things;
     }
 
     /// The props with object statistics on the current map: (uid, name, hit points).

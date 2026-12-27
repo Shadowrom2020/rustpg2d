@@ -191,7 +191,17 @@
                 id: "high-elf",
                 name: "High Elf",
                 description: "You know the Prestidigitation cantrip. Whenever you finish a Long Rest, you can replace that cantrip with a different cantrip from the Wizard spell list.",
-                text_only: true,
+                effects: [
+                    Act(
+                        id: "high-elf",
+                        name: "Prestidigitation",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "prestidigitation",
+                            level: 0,
+                        ),
+                    ),
+                ],
                 choice: "elven-lineage:high-elf",
             ),
             (
@@ -262,6 +272,15 @@
                     Speed(
                         feet: 5,
                         unarmored: false,
+                    ),
+                    Act(
+                        id: "wood-elf",
+                        name: "Druidcraft",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "druidcraft",
+                            level: 0,
+                        ),
                     ),
                 ],
                 choice: "elven-lineage:wood-elf",
@@ -852,14 +871,65 @@
                 id: "forest-gnome",
                 name: "Forest Gnome",
                 description: "You know the Minor Illusion cantrip. You also always have the Speak with Animals spell prepared. You can cast it without a spell slot a number of times equal to your Proficiency Bonus, and you regain all expended uses when you finish a Long Rest. You can also use any spell slots you have to cast the spell.",
-                text_only: true,
+                effects: [
+                    Act(
+                        id: "forest-gnome",
+                        name: "Minor Illusion",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "minor-illusion",
+                            level: 0,
+                        ),
+                    ),
+                    Resource(
+                        id: "forest-gnome-animals",
+                        count: 0,
+                        per_level: 0,
+                        recharge: LongRest,
+                        proficiency: true,
+                    ),
+                    Act(
+                        id: "forest-gnome-animals",
+                        name: "Speak with Animals",
+                        cost: Action,
+                        resource: "forest-gnome-animals",
+                        effect: Spell(
+                            spell: "speak-with-animals",
+                            level: 1,
+                        ),
+                    ),
+                    AlwaysPrepared(
+                        spells: [
+                            "speak-with-animals",
+                        ],
+                    ),
+                ],
                 choice: "gnomish-lineage:forest-gnome",
             ),
             (
                 id: "rock-gnome",
                 name: "Rock Gnome",
                 description: "You know the Mending and Prestidigitation cantrips. In addition, you can spend 10 minutes casting Prestidigitation to create a Tiny clockwork device (AC 5, 1 HP), such as a toy, fire starter, or music box.",
-                text_only: true,
+                effects: [
+                    Act(
+                        id: "rock-gnome",
+                        name: "Mending",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "mending",
+                            level: 0,
+                        ),
+                    ),
+                    Act(
+                        id: "rock-gnome-prestidigitation",
+                        name: "Prestidigitation",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "prestidigitation",
+                            level: 0,
+                        ),
+                    ),
+                ],
                 choice: "gnomish-lineage:rock-gnome",
             ),
         ],
@@ -1247,7 +1317,17 @@
                 id: "otherworldly-presence",
                 name: "Otherworldly Presence",
                 description: "You know the Thaumaturgy cantrip. When you cast it with this trait, the spell uses the same spellcasting ability you use for your Fiendish Legacy trait.",
-                text_only: true,
+                effects: [
+                    Act(
+                        id: "otherworldly-presence",
+                        name: "Thaumaturgy",
+                        cost: Action,
+                        effect: Spell(
+                            spell: "thaumaturgy",
+                            level: 0,
+                        ),
+                    ),
+                ],
             ),
         ],
         choices: [

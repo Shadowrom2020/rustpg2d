@@ -43,7 +43,8 @@ impl Game {
     /// capacity: what one carries never counts for another).
     pub(super) fn refresh_load(&mut self) {
         let weight = self.carried_weight();
-        let load = Load::of(weight, self.world.person.abilities.score(Ability::Str));
+        // (What floats beside the hero, a Floating Disk's 500 pounds, weighs nothing.)
+        let load = Load::of((weight - crate::srd::conditions::carries_more(&self.world.hero.effects)).max(0.0), self.world.person.abilities.score(Ability::Str));
         self.moves.carried = weight;
         self.moves.load = load;
         self.world.person.training.pace = self.hero_pace();
@@ -64,11 +65,16 @@ impl Game {
         }
     }
 
+    /// The hero's carrying capacity: its STR, and what a boon carries for it (a Floating Disk).
+    pub(super) fn hero_capacity(&self) -> f32 {
+        capacity(self.world.person.abilities.score(Ability::Str)) + crate::srd::conditions::carries_more(&self.world.hero.effects)
+    }
+
     /// Party member `i`'s carrying capacity: its own STR and size (its stat block, a member with a class as its levels
     /// raised it; without one the SRD's commoner).
     pub(super) fn member_capacity(&self, i: usize) -> f32 {
         let b = self.who_block(self.loaded.entities[i].who()).unwrap_or_else(crate::srd::commoner);
-        capacity_sized(b.abilities.score(Ability::Str), b.size)
+        capacity_sized(b.abilities.score(Ability::Str), b.size) + crate::srd::conditions::carries_more(self.who_conditions(self.loaded.entities[i].who()))
     }
 
     /// Party member `i`'s pounds carried, its capacity and the load they make, worked out now (the window, `status`,
@@ -87,7 +93,7 @@ impl Game {
                 let e = &self.loaded.entities[i];
                 let (carried, capacity, _) = self.member_load(i);
                 let items = self.bag_of(e).into_iter().chain(self.gear_of(e).stacks()).map(|s| (s.item.clone(), s.count)).collect();
-                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity, features: self.who_features(Who::of(e.uid)) }
+                crate::script::MemberCarry { uid: e.uid, name: e.name.clone(), items, carried, capacity, features: self.who_features(Who::of(e.uid)), spell_dc: self.spell_dc(Who::of(e.uid)) }
             })
             .collect()
     }
@@ -269,8 +275,7 @@ impl Game {
     /// `load=` for status: pounds carried / capacity and the load's word (`42/240`,
     /// `300/240:dragging`).
     pub(super) fn load_status(&self) -> String {
-        let cap = capacity(self.world.person.abilities.score(Ability::Str));
-        load_said(self.moves.carried, cap, self.moves.load)
+        load_said(self.moves.carried, self.hero_capacity(), self.moves.load)
     }
 
     /// `loads=` for status: each party member's own load as `load=` says the hero's, `kit:30/150,lin:301/150:dragging`

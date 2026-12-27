@@ -184,6 +184,10 @@ impl Game {
         if w == who {
             return !d.parts.contains(&SpellPart::NotCaster);
         }
+        // (Out of the world, Etherealness: nothing passes between it and another.)
+        if self.apart(w) || self.apart(who) {
+            return false;
+        }
         !d.parts.contains(&SpellPart::InSight) || self.can_see(who, w)
     }
 
@@ -225,6 +229,23 @@ impl Game {
         if again.is_none() && self.raging(who) {
             return Err("No spells while raging");
         }
+        // (Etherealness: over whenever its caster likes; Gaseous Form: a Magic action.)
+        if again.is_none() && !scroll {
+            let acts = self.harmless(who);
+            if acts && self.fight.as_ref().is_some_and(|c| c.turn.action) {
+                return Err("Action used");
+            }
+            if self.steps_back(who, &d) {
+                if let Some(c) = &mut self.fight {
+                    c.turn.action |= acts;
+                }
+                return Ok(());
+            }
+        }
+        if self.harmless(who) {
+            return Err("Not in this shape");
+        }
+        let c = self.fight.as_ref().ok_or("No fight")?;
         let asked_slot = slot;
         let slot = match again {
             Some(s) => s,
@@ -542,6 +563,8 @@ impl Game {
             })
             .collect();
         let weapon = d.parts.iter().any(|p| matches!(p, SpellPart::WeaponAttack));
+        // (An ability check in place of the save, and a DC of its own: Maze.)
+        let (skill, own_dc) = d.parts.iter().find_map(|p| if let SpellPart::Repeat { skill, dc, .. } = p { Some((skill.clone(), *dc)) } else { None }).unwrap_or_default();
         let repeat = d.parts.iter().find_map(|p| if let SpellPart::Repeat { ability, then, damage, of, start, kept, hurt, no_turns, .. } = p { Some((*ability, *then, *damage, *of, *start, *kept, *hurt, *no_turns)) } else { None });
         // (Weird: other dice than the first; Ensnaring Strike: the damage alone, no save.)
         let (repeat_dice, no_save) = d.parts.iter().find_map(|p| if let SpellPart::Repeat { by_level, damage_type, no_save, .. } = p { Some(((!by_level.is_empty()).then(|| (by_level.clone(), *damage_type)), *no_save)) } else { None }).unwrap_or((None, false));
@@ -870,6 +893,7 @@ impl Game {
                         }
                     }
                     SpellPart::Stabilize => self.stabilize(t, ""),
+                    SpellPart::Mend => self.mends(t),
                     SpellPart::Cure { conditions: list, contagion, exhaustion, curse, max_hp } => {
                         // (Remove Curse, Greater Restoration: every curse, and attunement to cursed items.)
                         if *curse {
@@ -927,7 +951,7 @@ impl Game {
                             continue;
                         }
                         match &mut buff {
-                            conditions::Buff::Sanctuary { dc: x } | conditions::Buff::Falters { dc: x, .. } => *x = dc,
+                            conditions::Buff::Sanctuary { dc: x } | conditions::Buff::Falters { dc: x, .. } | conditions::Buff::Disguised { dc: x } => *x = dc,
                             conditions::Buff::Bond { mark } | conditions::Buff::Compelled { mark, .. } | conditions::Buff::Commanded { mark, .. } | conditions::Buff::AttacksOn { mark } => *mark = self.who_tag(caster),
                             _ => {}
                         }
@@ -959,7 +983,7 @@ impl Game {
                         }
                         self.fight_log(format!("{tname}: {}", crate::lang::tr(&d.name)));
                     }
-                    SpellPart::Shape { max_cr } => {
+                    SpellPart::Shape { max_cr, types, not } => {
                         if !save_text.is_empty() && damage.is_none() {
                             self.fight_log(format!("{tname}: {save_text}"));
                         }
@@ -967,7 +991,7 @@ impl Game {
                             continue;
                         }
                         let secs = if d.duration_rounds == 0 { 0.0 } else { secs };
-                        self.spell_shape(caster, t, max_cr, &source, secs);
+                        self.spell_shape(caster, t, super::super::shapes::Forms { max_cr, types, not: *not }, &source, secs);
                     }
                     // (Forced movement: Thunderwave's push, Telekinesis.)
                     SpellPart::Push { feet, toward, per_mod } => {
@@ -1057,13 +1081,14 @@ impl Game {
                 }
             }
             if let (Some((ability, then, dmg, of, start, kept, hurt, no_turns)), true, true) = (repeat, repeats, alive) {
-                if let Some(ability) = ability.or(save.map(|s| s.0)) {
+                if let Some(ability) = ability.or(save.map(|s| s.0)).or((!skill.is_empty()).then_some(Ability::Int)) {
                     let (dice, damage_type) = match (dmg, &repeat_dice, &damage) {
                         (true, Some((by, ty)), first) => (dice_of(self, by).unwrap_or_default(), ty.or(first.as_ref().and_then(|x| x.1))),
                         (true, None, Some((by, ty))) => (dice_of(self, by).unwrap_or_default(), *ty),
                         _ => (String::new(), None),
                     };
-                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), dc, then, dice, damage_type, of, start, kept, hurt, no_turns, no_save, ..Default::default() };
+                    let dc = if own_dc > 0 { own_dc } else { dc };
+                    let rep = conditions::RepeatSave { ability: ability.id().to_string(), skill: skill.clone(), dc, then, dice, damage_type, of, start, kept, hurt, no_turns, no_save, ..Default::default() };
                     let wake = format!("{}{source}", crate::runtime::poisons::WAKE_ON_HIT);
                     if let Some(l) = self.who_conditions_mut(t) {
                         let mut held = false;
@@ -1197,12 +1222,15 @@ impl Game {
                 SpellPart::Travel { mark: false, .. } if self.fight.is_some() => self.teleport(caster, d, point),
                 SpellPart::Travel { places, mark, marked } => self.spell_travel(caster, d, places, *mark, *marked),
                 SpellPart::Script { function } => {
+                    // (Its caster set it off: `give_item()` fills their bag, `check()` is theirs.)
+                    let ctx = crate::events::runner::ActionCtx { subject: Some(self.subject_who(caster)), ..Default::default() };
                     self.sync_script_player();
+                    self.enter_subject(&ctx);
                     let t = point.unwrap_or_else(|| self.who_tile(targets.first().copied().unwrap_or(caster)));
                     let key = self.who_key(caster);
                     let args = vec![rhai::Dynamic::from(key), rhai::Dynamic::from(t.0 as f64 + 0.5), rhai::Dynamic::from(t.1 as f64 + 0.5), rhai::Dynamic::from(slot as i64)];
                     let actions = self.scripts.call_args(&mut self.world, function, args, None);
-                    self.events.runner.push(&actions, &crate::events::runner::ActionCtx::default());
+                    self.events.runner.push(&actions, &ctx);
                 }
                 _ => {}
             }
@@ -1516,7 +1544,7 @@ impl Game {
                 true
             } else {
                 self.resolving.magic_save = !plain;
-                let rec = self.who_check(who, &r.ability, r.dc, true);
+                let rec = if r.skill.is_empty() { self.who_check(who, &r.ability, r.dc, true) } else { self.who_check(who, &r.skill, r.dc, false) };
                 self.resolving.magic_save = false;
                 rec.is_some_and(|x| x.success == Some(true))
             };

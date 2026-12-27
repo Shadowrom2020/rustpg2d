@@ -150,7 +150,7 @@ impl Game {
     /// A character's faction index and whether it attacks the player.
     fn faction_effect(&self, e: &super::RtEntity) -> (Option<u16>, bool) {
         let id = self.faction_id(e);
-        (self.factions.index(&id), self.hostile_to_player(&e.def, &id) || self.turned(e))
+        (self.factions.index(&id), (self.hostile_to_player(&e.def, &id) || self.turned(e)) && !self.takes_for_another(e))
     }
 
     /// *Set faction*: `target` ("player", "self" or a name on this map) joins `faction`; "" = back
@@ -197,6 +197,22 @@ impl Game {
         crate::factions::attacks_player(marked, known.then(|| self.standing(faction)))
     }
 
+    /// Whether `e` takes the disguised hero for somebody else (`Buff::Disguised`): one who isn't *Hostile* to everybody, and whose passive
+    /// Investigation doesn't see through it.
+    fn takes_for_another(&self, e: &super::RtEntity) -> bool {
+        let dc = crate::srd::conditions::buffs(&self.world.hero.effects).filter_map(|b| if let crate::srd::conditions::Buff::Disguised { dc } = b { Some(*dc) } else { None }).max();
+        dc.is_some_and(|dc| !self.project.db.character(&e.def).is_some_and(|d| d.hostile) && 10 + self.check_bonus(e.who(), "investigation") as i32 <= dc)
+    }
+
+    /// Once a frame outside fights: whoever the hero's disguise fools is told apart anew when it is put on or falls.
+    pub(super) fn refresh_disguise(&mut self) {
+        let on = crate::srd::conditions::buffs(&self.world.hero.effects).any(|b| matches!(b, crate::srd::conditions::Buff::Disguised { .. }));
+        if on != self.moves.disguised && self.fight.is_none() {
+            self.moves.disguised = on;
+            self.refresh_hostility();
+        }
+    }
+
     /// Recomputes who is hostile to the player (after a standing or the player's race changed).
     pub(super) fn refresh_hostility(&mut self) {
         let mut roused = Vec::new();
@@ -205,7 +221,7 @@ impl Game {
             if e.kind != crate::entity::EntityKind::Character || e.companion.is_some() || e.lying.knocked_out {
                 continue;
             }
-            let hostile = self.hostile_to_player(&e.def, &self.faction_id(e)) || self.turned(e);
+            let hostile = (self.hostile_to_player(&e.def, &self.faction_id(e)) || self.turned(e)) && !self.takes_for_another(e);
             if hostile && !e.hostile && e.active {
                 roused.push(i);
             }

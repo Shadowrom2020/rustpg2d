@@ -801,11 +801,16 @@ filled in from that choice, and only then is it built.
   whenever the example is left). **When the tracks are there:** convert them, put them on the places and fights they are
   for, send them to the starter library, and take out what is then still unused.
 
-- [ ] The spells the library lacks — `feature/missing-spells` (the maintainer, 2026-12-26)
+- [x] The spells the library lacks — `feature/missing-spells` (the maintainer, 2026-12-26)
 
   *Mending*, and the spells monsters cast that the starter library has no definition for (Thaumaturgy, Disguise Self, Geas
   and the others the twelfth SRD batch listed), built as content by the SRD 5.2.1's texts; what a spell needs that the
   engine can't do is proposed first.
+
+  **Built (2026-12-27).** All of the SRD's 104 spells without a definition were looked at, not only those a stat block names: 54 are in the library and the example (289 of
+  339), most by a function in `library.rhai`; icons and looks by `scripts/art/spells/make.py`; monsters, classes, traits and magic items that name one cast it.
+  Small engine pieces: the spell part `Mend`, a check on `Repeat`, creature types on `Shape`, nine buffs, *Use a thing from afar*, `near`, `use_thing`, `reveal_map`, `spell_dc`.
+  *Not built:* 50, with the reason for each in the manual's `19-srd-rules.md` (water, a map changed in play, wards that wait, other planes, second bodies, riding).
 
 - [x] The playtest's three additions, and the thirteenth SRD batch — `feature/srd-batch-13` (2026-12-27)
 

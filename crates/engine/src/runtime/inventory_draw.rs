@@ -460,10 +460,7 @@ impl Game {
     fn draw_load(&self, p: Rect, who: Who) {
         let (carried, cap, load) = match self.who_index(who) {
             Some(i) => self.member_load(i),
-            None => {
-                let (carried, str_score) = (self.carried_weight(), self.world.person.abilities.score(crate::srd::Ability::Str));
-                (carried, crate::srd::survival::capacity(str_score), crate::srd::survival::Load::of(carried, str_score))
-            }
+            None => (self.carried_weight(), self.hero_capacity(), self.hero_load()),
         };
         let y = p.bottom() - 12.0;
         let value = format!("{} / {}", crate::lang::pounds_number(carried.round()), crate::lang::pounds(cap as i64 as f32));

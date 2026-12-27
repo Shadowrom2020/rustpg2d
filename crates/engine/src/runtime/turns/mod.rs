@@ -543,6 +543,7 @@ impl Game {
         // may take a legendary action.
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out && !f.down).map(|f| f.who) {
             self.repeat_saves(ended);
+            self.blinks(ended);
             self.drop_unseen(ended);
         }
         if let Some(ended) = self.fight.as_ref().filter(|c| !c.over).map(|c| c.current()).filter(|f| !f.out).map(|f| f.who) {

@@ -695,6 +695,22 @@ proficient in, its **languages**, its **challenge** rating and the **XP** it is 
   throws. Scripts read it (`npc_stat("Brom", "ac")`) and automated runs see it (`statblocks=`). The
   SRD's monsters (beasts, undead, trolls) come with the next item, *Monsters and encounters*.
 
+#### A class for a foe
+
+*(since 0.46)* A character who is no party member can have a **Class** and a **Level** beside the stat block: a bandit rogue with *Cunning
+Action*, a hostile cleric with *Turn Undead*. Take a stat block that fits (the *Bandit*'s, the *Priest*'s) and pick the class in the
+form's *Rules*:
+
+- The stat block keeps its armor class, hit points, speed, attacks and saving throws. The class adds its **features**: class actions with
+  their uses, *Extra Attack*, *Sneak Attack*, *Evasion*, resistances and what else works by itself, with the class's level.
+- A class that casts brings its slots and the `cantrips` and `spells` of its *Picks*, when the stat block has no *Casts spells* of its own.
+- Its race's traits and the feats of its picks count for party members only, and so does what magic items ask of a class.
+- The computer plays the class: what it does with it is in [Gameplay](09-gameplay.md#classes-and-levels). *Shapes*, a warlock's boon, a
+  pickpocket's hand and class actions run by a script are left to party members.
+- An **encounter's difficulty** counts it: a class adds the XP of a monster whose challenge is a quarter of the level (50 XP at level
+  1, 200 at level 4, 450 at level 8). The Inspector's block says so (*250 XP, 200 of it as a Rogue of level 4*). What the party gets for the victory stays the
+  stat block's *Experience*: raise it by hand if the class makes the foe harder.
+
 In the example (and the starter library) villagers, traders and children are commoners, the town
 guards guards, the elder a noble, the priest a priest, the elven ranger a scout, the outlaws
 bandits, the bandit chief and Rook the deserter tough bandits (18 and 16 hit points of the Bandit's 2d8+2, so a party of level 1 or 2 can face them; the SRD's Bandit Captain and Warrior Veteran are characters of their own in the library), the goblins

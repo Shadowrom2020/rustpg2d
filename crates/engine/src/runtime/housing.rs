@@ -122,6 +122,8 @@ impl Game {
             return !others.into_iter().any(|e| self.footprint(e).overlaps(&r));
         }
         let player = Rect::new(self.player().pos.x - self.player().hitbox.x / 2.0, self.player().pos.y - self.player().hitbox.y, self.player().hitbox.x, self.player().hitbox.y);
+        // (Pieces side by side, or a table right below one's feet, touch: only what reaches into another is in its way.)
+        let r = Rect::new(r.x + 0.5, r.y + 0.5, r.w - 1.0, r.h - 1.0);
         !r.overlaps(&player) && !others.into_iter().any(|e| e.body.rect().overlaps(&r))
     }
 

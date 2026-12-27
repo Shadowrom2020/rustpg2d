@@ -107,6 +107,20 @@ pub fn parse_cr(s: &str) -> Option<f32> {
     }
 }
 
+/// The XP a foe counts in an encounter's difficulty: its stat block's, and for one with a class what its features add
+/// ([`class_xp`]: its block doesn't have them). What defeating it gives is its block's alone.
+pub fn foe_xp(d: &crate::defs::CharacterDef) -> u32 {
+    let class = d.class.as_ref().filter(|c| !c.class.is_empty()).map_or(0, |_| class_xp(d.level.max(1)));
+    d.stats.as_ref().map_or(0, |b| b.xp) + class
+}
+
+/// What a class's features at `level` make a foe harder by: the XP of a challenge rating a quarter of the level (level 1:
+/// 50, 4: 200, 8: 450). The SRD has no number for it; its own humanoids with a class's abilities are about that much above
+/// the plain ones.
+pub fn class_xp(level: u32) -> u32 {
+    xp_for_cr(level as f32 / 4.0)
+}
+
 /// The SRD 5.2.1's *XP Budget per Character* (Low, Moderate, High) for party levels 1 to 20.
 const BUDGET_PER_CHARACTER: [[u32; 3]; 20] = [
     [50, 75, 100],

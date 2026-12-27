@@ -150,10 +150,13 @@ pub struct CharacterDef {
     /// joins (cantrips and a wizard's spellbook known, the spells of a class that prepares them
     /// prepared; one its class can't have at its level is left out). The player's character with
     /// the character creator off: the hero's class at a new game (`cantrips` and `spells` are
-    /// spells it knows).
+    /// spells it knows). Anyone else (a bandit rogue, a hostile cleric) fights with the class's features beside its
+    /// stat block, whose armor class, hit points, attacks and saving throws stay as they are: its class actions with
+    /// their uses anew in each fight, Extra Attack, Sneak Attack, and a caster's `cantrips` and `spells` with the slots
+    /// of its level when the stat block has no spellcasting. An encounter's difficulty counts the class.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub class: Option<crate::classes::HeroClass>,
-    /// The level it joins at (with a class; 0 = 1); the player's character's with the character
+    /// The level it joins at (with a class; 0 = 1), and the level of its class while it is in no party; the player's character's with the character
     /// creator off: the hero's level at a new game.
     #[serde(default, skip_serializing_if = "crate::is_zero")]
     pub level: u32,

@@ -71,8 +71,12 @@ impl Game {
             self.next_turn();
             return true;
         }
+        let pressed = !turn.disengaged && self.ai_foes(who, side).iter().any(|f| self.who_dist(who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
+        // (Cunning Action: the bonus action too, away from whoever is beside it first.)
+        if self.ai_bonus_basic(who, if pressed { "disengage" } else { "dash" }) {
+            return true;
+        }
         if !turn.action {
-            let pressed = self.ai_foes(who, side).iter().any(|f| self.who_dist(who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
             let speed = self.who_speed_now(who);
             let Some(c) = self.fight.as_mut() else { return true };
             c.turn.action = true;
@@ -115,6 +119,10 @@ impl Game {
         if self.ai_flees(me.who) {
             // (Abjure Foes: only one of them, so it moves.)
             let one = conditions::buffs(self.who_conditions(me.who)).any(|b| matches!(b, conditions::Buff::OneThing));
+            let pressed = !turn.disengaged && self.ai_foes(me.who, me.side).iter().any(|f| self.who_dist(me.who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
+            if !one && !turn.ai_walked && self.ai_bonus_basic(me.who, if pressed { "disengage" } else { "dash" }) {
+                return;
+            }
             if !turn.action && !one {
                 let speed = self.who_speed_now(me.who);
                 let Some(c) = self.fight.as_mut() else { return };
@@ -185,7 +193,7 @@ impl Game {
         if self.ai_rescue_step(me.who, me.side) {
             return;
         }
-        // A party member's class actions (Rage, Second Wind, Action Surge, bonus strikes).
+        // Its class's actions, a party member's or a foe's with a class (Rage, Second Wind, Turn Undead, bonus strikes).
         if self.ai_class_step(me.who, me.side) {
             return;
         }
@@ -233,6 +241,10 @@ impl Game {
         let shooter = !specs.is_empty() && specs.iter().all(|s| s.ranged);
         let pressed = foes.iter().any(|f| self.who_dist(me.who, *f) <= 1 && conditions::can_act(self.who_conditions(*f)));
         if shooter && pressed && !turn.disengaged && !turn.ai_walked {
+            // (Cunning Action, Patient Defense.)
+            if self.ai_bonus_basic(me.who, "disengage") {
+                return;
+            }
             let nimble = self.nimble(me.who) && !turn.bonus;
             if nimble || !turn.action {
                 if let Some(c) = &mut self.fight {
@@ -299,8 +311,8 @@ impl Game {
                 if let Some(c) = &mut self.fight {
                     c.turn.light |= light;
                 }
-                // Nimble Escape: hide after the last attack (the bonus action), where it can.
-                if self.fight.as_ref().is_some_and(|c| c.turn.attacks_left == 0 && !c.turn.bonus) && self.nimble(me.who) {
+                // Nimble Escape, Cunning Action: hide after the last attack (the bonus action), where it can.
+                if self.fight.as_ref().is_some_and(|c| c.turn.attacks_left == 0 && !c.turn.bonus) && (self.nimble(me.who) || self.bonus_basic(me.who, "hide").is_some()) {
                     self.ai_hide_bonus(me.who, me.side);
                 }
                 return;
@@ -379,6 +391,13 @@ impl Game {
                     return;
                 }
             }
+        }
+        // Nobody in reach though it walked: a Dash with the bonus action (Cunning Action, Step of the Wind), and on.
+        if turn.ai_walked && turn.attacks_on() && !turn.attacked && !specs.is_empty() && self.who_speed_now(me.who) > 0 && self.ai_bonus_basic(me.who, "dash") {
+            if let Some(c) = &mut self.fight {
+                c.turn.ai_walked = false;
+            }
+            return;
         }
         // The bonus action still left: thieves' tools (Fast Hands).
         if self.ai_tools_step(me.who, me.side) {

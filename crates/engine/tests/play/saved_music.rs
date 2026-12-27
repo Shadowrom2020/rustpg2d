@@ -32,11 +32,11 @@ fn a_load_plays_what_played_when_saving() {
     }
     let tmp = Scratch::new("saved_music");
     let mut g = open(&tmp, "quiet", 16, (4, 6), |m: &mut Map| m.music.clear(), |_| {});
-    back(&mut g, "music_forest", "music_village", "music_forest");
+    back(&mut g, "music_verdant_realm", "music_village", "music_verdant_realm");
     back(&mut g, "", "music_village", "None");
     drop(g);
     let tmp = Scratch::new("saved_music_own");
     let mut g = open(&tmp, "loud", 16, (4, 6), |m: &mut Map| m.music = "music_village".into(), |_| {});
-    back(&mut g, "music_village", "music_forest", "music_village");
-    back(&mut g, "music_forest", "music_village", "music_forest");
+    back(&mut g, "music_village", "music_verdant_realm", "music_village");
+    back(&mut g, "music_verdant_realm", "music_village", "music_verdant_realm");
 }

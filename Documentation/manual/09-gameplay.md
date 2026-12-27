@@ -337,7 +337,7 @@ round ([Time of day](#time-of-day)).
   long weapons such as spears, shields and tools stay in the hands). A fight crossfades the music to the **battle
   music** (the *Sound* page's *Battle music*; a map can choose another track or
   none in its properties) and back when it is over, with the *Victory* fanfare when enemies were
-  defeated. The example plays *Steel in the Woods* (`music_battle`, in the starter library).
+  defeated. The example plays *Clash of Silk* (`music_clash_of_silk`, in the starter library).
 - **Sneaking** (Left Ctrl / V): the player walks at half speed and
   quietly, and starting to sneak rolls their **Stealth** once (a roll line, no DC). A hostile
   character sees the player within its *Sight*, times 0.4 (dark) to 1 (lit) by the light at the

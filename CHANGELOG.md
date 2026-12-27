@@ -679,6 +679,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
   lost or never came is said and not measured, and the stress project's hero outlasts its thirty rats.
 
 ### Changed
+- **The example holds no unused music any more:** `music_battle`, `music_forest` and `music_travel`, which nothing played since the new tracks came,
+  left it (the starter library keeps them).
 - **Alchemist's fire is thrown, and a Dexterity save halves it:** the thrower rolls to hit; a creature that is hit makes a Dexterity saving throw (DC 8 + the
   thrower's Dexterity modifier + proficiency bonus). Failed: 1d4 fire damage and it burns. Passed: half the damage and no burning. An object that is hit makes no save.
   A house rule: the SRD 5.2.1 has only the saving throw. The flask is never swung as a club any more, its damage has no Strength on it, and party members can throw it.

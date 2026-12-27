@@ -304,11 +304,11 @@ fn the_settings_the_sound_and_the_screen_are_told() {
     assert_eq!((field(g, "music"), field(g, "music_loop"), field(g, "music_fade")), (r#"Some("music_village")"#.into(), "-".into(), "1.00".into()));
     run(g, r#"play_sound("chime")"#, 3);
     assert_eq!((field_list(g, "sounds"), field_list(g, "captions")), (vec!["chime".to_string()], vec!["Music: Market Day".to_string(), "Chime rings".into()]));
-    run(g, r#"play_music("music_forest", 2)"#, 8);
-    assert_eq!(field(g, "music"), r#"Some("music_forest")"#);
+    run(g, r#"play_music("music_verdant_realm", 2)"#, 8);
+    assert_eq!(field(g, "music"), r#"Some("music_verdant_realm")"#);
     assert!(field(g, "music_fade").contains("<music_village:0."), "the old one still fades: {}", field(g, "music_fade"));
     frames(g, 60);
-    assert_eq!((field(g, "music_fade"), field_list(g, "captions")), ("1.00".into(), vec!["Music: Whisperwood".to_string()]));
+    assert_eq!((field(g, "music_fade"), field_list(g, "captions")), ("1.00".into(), vec!["Music: Verdant Realm".to_string()]));
     // A picture on the screen; where the plugins' keys count.
     run(g, r#"picture_show(3, "title_logo", 40, 30, #{ opacity: 0.5 })"#, 3);
     assert_eq!(field_list(g, "pictures"), ["3:title_logo@40,30:0.50"]);

@@ -494,7 +494,7 @@ mod ui_tests {
     #[test]
     fn an_icon_written_again_at_once_is_read_again() {
         editor_core::filestamp::coarse_clock_here(true);
-        let dir = std::env::temp_dir().join(format!("rustpg-publish-icon-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("rustpg-publish-icon-again-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         editor_core::files::create_project(&dir).unwrap();
         let file = dir.join(rustpg_engine::icon::ICON_FILE);

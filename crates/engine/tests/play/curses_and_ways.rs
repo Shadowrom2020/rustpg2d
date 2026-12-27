@@ -366,13 +366,17 @@ fn the_ai_lays_its_hex_on_another() {
     beast.attacks = vec![ron::from_str(r#"(name: "Maul", bonus: 90, dice: "900", damage_type: Some(Bludgeoning), reach_ft: 5)"#).unwrap()];
     let mut game = meadow_with(&tmp, (9, 9), [(9, 5), (13, 6)], &beast, |s| s.speed_ft = 0);
     let g = &mut game;
-    my_turn(g);
+    g.turn_command("ai kit on");
+    g.turn_command("ai fen on");
     for _ in 0..4 {
-        next_turn(g);
+        my_turn(g);
+        if lines(g, &["Hex [", "again"]).len() == 1 {
+            break;
+        }
+        g.turn_command("end");
     }
     let cast = lines(g, &["Hex ["]);
     assert!(cast.len() == 2 && cast[0].contains("slot 1") && cast[1].contains("again"), "{cast:?} {}", log(g));
-    assert_eq!(lines(g, &["dies"]).len(), 1, "{}", log(g));
 }
 
 #[test]

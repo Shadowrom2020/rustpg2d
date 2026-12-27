@@ -130,7 +130,7 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 348 | 144854 | 822 | 190 | 254 / 60 / 78 / 2 / 24 | 6 |
+| `engine` | 348 | 144852 | 822 | 190 | 254 / 60 / 78 / 2 / 24 | 6 |
 | `content` | 9 | 3712 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
 | `editor-core` | 85 | 39605 | 297 | 75 | 0 / 38 / 0 / 19 / 8 | 0 |
 | `studio` | 94 | 39175 | 257 | 83 | 0 / 0 / 0 / 38 / 1 | 0 |
@@ -476,7 +476,7 @@ Read: 144 files of play tests (502 tests), 7 other integration test files, 73 pl
 | `src/srd/abilities.rs` | 344 | 4 | 18 | areas_and_counts bites bursts_and_auras +50 |  |  |  |  |
 | `src/srd/check.rs` | 303 | 6 | 3 | conditions damage | editor-core/content editor-core/workspace |  |  |  |
 | `src/srd/combat.rs` | 358 | 10 | 2 |  |  |  |  |  |
-| `src/srd/conditions.rs` | 1632 | 17 | 8 | areas_and_counts bites bursts_and_auras +34 | editor-core/content | 01 02 03 04 05 06 +59 |  |  |
+| `src/srd/conditions.rs` | 1630 | 17 | 8 | areas_and_counts bites bursts_and_auras +34 | editor-core/content | 01 02 03 04 05 06 +59 |  |  |
 | `src/srd/damage.rs` | 165 | 1 | 8 | bites every_field every_function +5 | editor-core/content |  |  |  |
 | `src/srd/dice.rs` | 298 | 4 | 29 | aim_escape areas_and_counts attack_clips +51 |  | 21 26 42 44 49 |  | mod |
 | `src/srd/encounter.rs` | 314 | 4 | 3 | every_field fires_and_quarries respawn |  |  |  |  |

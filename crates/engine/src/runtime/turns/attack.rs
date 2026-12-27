@@ -614,6 +614,8 @@ impl Game {
         odds.advantage |= self.take_exposed(target);
         // (Foresight: advantage on its attack rolls.)
         odds.advantage |= conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Advantage { attacks: true, .. }));
+        // (A hobgoblin captain's Aura of Authority.)
+        odds.advantage |= self.rallied(who);
         odds.disadvantage |= self.defence_disadvantage(who, target);
         // (Escape the Horde: opportunity attacks at it have disadvantage.)
         odds.disadvantage |= self.resolving.opportunity && self.who_traits(target).is_some_and(|t| t.riders.contains(&crate::classes::FeatureEffect::EscapeTheHorde));

@@ -379,7 +379,7 @@ impl Renamer<'_> {
     /// A stat block's spells (renamed with the spell; not a dependency: a monster casts only the
     /// spells the project has). The spell an action casts (a vampire's Charm) is one: without it the action does nothing.
     fn stat_spells(&mut self, s: &mut Option<crate::srd::StatBlock>) {
-        for a in s.iter_mut().flat_map(|s| &mut s.actions) {
+        for a in s.iter_mut().flat_map(|s| s.actions.iter_mut().chain(s.auras.iter_mut().map(|a| &mut a.does))) {
             self.fix(RefKind::Spell, &mut a.spell);
         }
         if self.found.is_some() {

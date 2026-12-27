@@ -1554,29 +1554,9 @@ fn areas_named(text: &str) -> Vec<(rustpg_engine::skills::Shape, u32, u32, bool)
     out
 }
 
-/// Features whose text names an area and that no action, attack or spell of the block does (reported to the maintainer: what
-/// happens when it dies, auras of its own, what the engine has no field for). One that is built is taken out here.
-const AREAS_NOT_BUILT: &[&str] = &[
-    "aboleth Mucus Cloud",
-    "azer-sentinel Fire Aura",
-    "balor Death Throes",
-    "balor Fire Aura",
-    "darkmantle Darkness Aura",
-    "dust-mephit Death Burst",
-    "fire-elemental Fire Aura",
-    "ghast Stench",
-    "gibbering-mouther Aberrant Ground",
-    "hezrou Stench",
-    "hobgoblin-captain Aura of Authority",
-    "ice-mephit Death Burst",
-    "magma-mephit Death Burst",
-    "magmin Death Burst",
-    "remorhaz Heat Aura",
-    "rust-monster Destroy Metal",
-    "salamander Fire Aura",
-    "steam-mephit Death Burst",
-    "tarrasque World-Shaking Movement",
-];
+/// Features whose text names an area and that no action, aura, attack or spell of the block does (what the engine has no field for).
+/// One that is built is taken out here.
+const AREAS_NOT_BUILT: &[&str] = &["rust-monster Destroy Metal"];
 
 /// Every monster's action whose text names a Line, a Cone, a Sphere, a Cube, a Cylinder or an Emanation of a size has that area
 /// in its data, and one with an area has it in its text; the built-in templates too. The dragons' line breaths hit one creature
@@ -1593,7 +1573,7 @@ fn an_action_covers_the_area_its_text_names() {
             let name = f.name.split(" (").next().unwrap();
             let named = areas_named(&f.text);
             let Some(&(shape, feet, wide, around)) = named.first() else { continue };
-            let Some(a) = s.actions.iter().find(|a| a.name == name) else {
+            let Some(a) = s.actions.iter().chain(s.auras.iter().map(|a| &a.does)).find(|a| a.name == name) else {
                 missing.push(format!("{id} {name}"));
                 continue;
             };
@@ -1603,7 +1583,7 @@ fn an_action_covers_the_area_its_text_names() {
             }
             lines += (shape == Line) as u32;
         }
-        for a in s.actions.iter().filter(|a| a.area.is_some()) {
+        for a in s.actions.iter().chain(s.auras.iter().map(|a| &a.does)).filter(|a| a.area.is_some()) {
             let t = s.features.iter().find(|f| f.name.split(" (").next() == Some(&a.name)).map_or("", |f| &f.text);
             if areas_named(t).is_empty() && !t.contains("each creature Grappled by it") && !t.contains("feet") {
                 wrong.push(format!("{id} {}: an area {:?} its text doesn't name", a.name, a.area));
@@ -1615,6 +1595,85 @@ fn an_action_covers_the_area_its_text_names() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
     assert_eq!(missing, AREAS_NOT_BUILT);
     assert_eq!(lines, 24, "the lines");
+}
+
+/// Every monster with a death burst, an aura or a stench has it as its text says: when it acts, how far, its save and DC, its damage,
+/// whom it takes, and what ends it; no other block has one. (The list is the whole of the SRD 5.2.1's in the starter library.)
+#[test]
+fn what_happens_around_a_creature_is_as_its_text_says() {
+    use rustpg_engine::srd::statblock::npc_templates;
+    use rustpg_engine::srd::AuraWhen::*;
+    const THERE: &[&str] = &[
+        "aboleth Mucus Cloud",
+        "azer-sentinel Fire Aura",
+        "balor Death Throes",
+        "balor Fire Aura",
+        "chain-devil Unnerving Gaze",
+        "dust-mephit Death Burst",
+        "fire-elemental Fire Aura",
+        "ghast Stench",
+        "gibbering-mouther Aberrant Ground",
+        "gibbering-mouther Gibbering",
+        "hezrou Stench",
+        "hobgoblin-captain Aura of Authority",
+        "ice-mephit Death Burst",
+        "magma-mephit Death Burst",
+        "magmin Death Burst",
+        "pit-fiend Fear Aura",
+        "remorhaz Heat Aura",
+        "salamander Fire Aura",
+        "sea-hag Vile Appearance",
+        "steam-mephit Death Burst",
+    ];
+    let b = starter();
+    let (mut said, mut has, mut wrong) = (Vec::new(), Vec::new(), Vec::new());
+    let blocks = b.db.characters.iter().filter_map(|c| Some((c.id.as_str(), c.stats.as_ref()?))).chain(npc_templates().iter().map(|t| (t.template.as_str(), t)));
+    for (id, s) in blocks {
+        has.extend(s.auras.iter().map(|a| format!("{id} {}", a.does.name)));
+        for f in &s.features {
+            let t = &f.text;
+            let when = if t.contains("explodes when it dies") {
+                vec![Dies]
+            } else if t.starts_with("At the end of each of the ") || t.contains(" at the end of the ") && t.contains("Emanation originating") && !t.contains("Failure or Success") && t.starts_with("While ") {
+                vec![OwnTurnEnd]
+            } else if ["starts its turn in a ", "starts its turn within ", "starts its turn in the aura"].iter().any(|m| t.contains(m)) {
+                vec![TurnStart]
+            } else if t.starts_with("The ground in a ") || t.starts_with("While in a ") {
+                vec![]
+            } else {
+                continue;
+            };
+            let key = format!("{id} {}", f.name);
+            said.push(key.clone());
+            let Some(a) = s.auras.iter().find(|a| a.does.name == f.name) else { continue };
+            let d = &a.does;
+            let dc = number_after(t, "Saving Throw: DC ").unwrap_or(0) as i32;
+            let save = ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"].iter().position(|x| t.contains(&format!("{x} Saving Throw")));
+            // (The damage in the text, "31 (9d6) Fire damage plus 31 (9d6) Force damage"; not what an aboleth's curse does later.)
+            let dice: Vec<&str> = t.split("The target is cursed").next().unwrap().split('(').skip(1).filter_map(|x| x.split_once(") ").filter(|x| x.1.split_whitespace().nth(1).is_some_and(|w| w.starts_with("damage")))).map(|x| x.0).collect();
+            let deals: Vec<&str> = Some(d.dice.as_str()).filter(|x| !x.is_empty()).into_iter().chain(d.extra.iter().map(|x| x.dice.as_str())).collect();
+            let feet = number_after(t, "in a ").or(number_after(t, "within ")).unwrap_or(0);
+            let of = [
+                (a.when != when, "when it acts"),
+                (d.area.map(|x| x.feet) != Some(feet) || !d.around, "how far it goes"),
+                (save.is_none() != (d.no_save || when.is_empty()) || save.is_some_and(|x| x != d.save as usize || dc != d.dc), "its save"),
+                (dice != deals, "its damage"),
+                (t.contains("Success: Half damage") != d.half, "half on a save"),
+                ((t.contains(" choice in a ") || t.contains("any enemy")) != d.foes_only, "whom it takes"),
+                (t.contains("The target is immune to this") != d.immune_saved, "immune after a save"),
+                (t.contains("Incapacitated condition") != a.while_able, "while it can act"),
+                (t.starts_with("Trigger:") != a.reaction, "its Reaction"),
+                (t.contains("underwater") != d.in_water, "in water"),
+                (t.contains("Difficult Terrain") != a.difficult || t.contains("have Advantage on attack rolls and saving throws") != a.rallies, "the ground, the heart it gives"),
+            ];
+            wrong.extend(of.iter().filter(|x| x.0).map(|x| format!("{key}: {}", x.1)));
+        }
+    }
+    said.sort();
+    has.sort();
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    assert_eq!(said, THERE, "what the texts say");
+    assert_eq!(has, THERE, "what the data has");
 }
 
 /// The number right before `mark` in `text` ("pushed up to 30 feet": 30 before " feet").
@@ -2366,7 +2425,7 @@ fn legendary_actions_and_holds_agree_with_their_texts() {
         }
     }
     holds.sort();
-    assert_eq!(once, 40, "legendary actions taken once a round");
+    assert_eq!(once, 41, "legendary actions taken once a round");
     assert_eq!(holds, ["aboleth 4", "chain-devil 2", "chuul 2", "giant-crab 2", "giant-scorpion 2", "glabrezu 2", "kraken 10", "otyugh 2", "roper 6", "vampire 2", "vampire-spawn 2"]);
 }
 

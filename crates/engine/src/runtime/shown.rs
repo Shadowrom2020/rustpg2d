@@ -42,6 +42,8 @@ pub(super) enum Show {
     HeroHurt,
     /// A defeated figure without a `die` clip: its white burst.
     Burst(Vec2),
+    /// The tiles something has just covered (a death burst): tinted for a moment, in a fight.
+    Covered(Vec<crate::path::TilePos>),
     /// A shot or a thrown weapon in flight (from, to, hit, the target's size, its look): at the release.
     Shot(Aloft, Aloft, bool, f32, ShotLook),
     /// The hit's animation on the target.
@@ -141,6 +143,11 @@ impl Game {
             Show::HeroHurt => {
                 self.hurt_feedback();
                 (self.loaded.entities.hero.fighter.hurt, self.loaded.entities.hero.fighter.flash) = (0.25, super::juice::HIT_FLASH);
+            }
+            Show::Covered(tiles) => {
+                if let Some(c) = &mut self.fight {
+                    c.covered = (tiles, super::turns::COVERED);
+                }
             }
             Show::Burst(at) => self.effects.puffs.push((at, 0.0)),
             Show::Shot(from, to, hit, size, look) => self.fly_visual(from, to, hit, size, look),

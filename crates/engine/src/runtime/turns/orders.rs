@@ -236,7 +236,7 @@ impl Game {
     }
 
     /// Whether `who` is in water: the ground under it is a lake's, a river's, the sea's.
-    pub(super) fn in_water(&self, who: Who) -> bool {
+    pub(in crate::runtime) fn in_water(&self, who: Who) -> bool {
         let per = (crate::project::TILE_SIZE / crate::ground::CELL) as i32;
         let m = &self.loaded.map;
         let (x, y) = self.who_tile(who);

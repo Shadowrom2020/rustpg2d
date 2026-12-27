@@ -77,7 +77,9 @@ built into the engine; the editor shows them as hover texts.
   5.2.1's: what the stat block's fields hold acts (attacks with their riders, save actions,
   legendary actions, innate spells the library has, initiative); the rest of 5.2.1's traits and
   actions (expertise, a spell the library lacks)
-  is the block's text. Text too: what swallows, possesses or carries its victim along (a ghost, a gelatinous cube's victim moving
+  is the block's text. Death bursts, auras and stenches act since 0.46; what they leave out: nothing starts burning by a fire elemental's or a
+  magmin's fire (the game has no *Burning* hazard), a balor killed in the Abyss is dead like another, and 24 hours of immunity are the rest of the fight.
+  Text too: a shrieker's *Shriek*, a fire elemental's *Fire Form* (walking through others), an aboleth's victim that dries out (acid every 10 minutes); what swallows, possesses or carries its victim along (a ghost, a gelatinous cube's victim moving
   with it), what rises from the drained (a wight's zombie, a vampire's spawn), a vampire turning itself into a bat or mist in a fight (the forms are characters of their own), a rust monster's *Destroy Metal* (its *Antennae* act since 0.45; the *Mending* that takes the rust off isn't in the library), a roper's tentacle cut through (it can be escaped from), a mummy's victim turned to dust, and a night hag's *Nightmare Haunting* (the library has no *Dream*). An otyugh's and a death
   dog's poison takes hit points off the maximum at each long rest; the death dog's save every 24 hours is made then too. Large and bigger creatures take their
   space in fights (2 x 2 tiles for Large, 3 x 3 Huge, 4 x 4 Gargantuan).

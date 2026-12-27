@@ -248,7 +248,8 @@ impl Game {
         self.fight_log(format!("{name}: {}", crate::lang::tr_ui("a section is destroyed")));
     }
 
-    /// `who`'s action `a` leaves its area behind, at `at`, for as long as it concentrates (a djinni's whirlwind).
+    /// `who`'s action `a` leaves its area behind, at `at`, for as long as it concentrates (a djinni's whirlwind), or takes it along
+    /// (a darkmantle's darkness, `StatAction::darkness`).
     pub(super) fn start_action_area(&mut self, who: Who, a: &StatAction, at: TilePos) {
         let d = self.action_spell(a);
         let source = self.spell_source(who, &d);
@@ -256,18 +257,19 @@ impl Game {
             return;
         }
         let tiles = self.area_tiles(who, &d, at);
-        let effect = Lasting { repeat: true, ..Default::default() };
+        let feet = a.area.map_or(0, |x| x.feet);
+        let effect = if a.darkness { Lasting { dark: true, follows: true, feet, ..Default::default() } } else { Lasting { repeat: true, ..Default::default() } };
         let hit = self.fight.as_ref().map_or(Vec::new(), |c| c.order.iter().map(|f| f.who).filter(|w| self.who_space(*w).iter().any(|t| tiles.contains(t))).collect());
         let left = d.duration_rounds.max(1) as f32 * conditions::ROUND;
-        self.areas.push(LiveArea { spell: d.id.clone(), slot: 0, source, caster: who, effect, tiles, radius: 0, left, map: self.loaded.map.name.clone(), hit, walls: Vec::new(), tick: conditions::ROUND, center: at, decor: Vec::new(), only: None, dir: (0, 0), dealt: 0, sections: Vec::new(), breached: false, action: Some(Box::new(a.clone())) });
+        self.areas.push(LiveArea { spell: d.id.clone(), slot: 0, source, caster: who, effect, tiles, radius: if a.darkness { (feet / 5) as i32 } else { 0 }, left, map: self.loaded.map.name.clone(), hit, walls: Vec::new(), tick: conditions::ROUND, center: at, decor: Vec::new(), only: None, dir: (0, 0), dealt: 0, sections: Vec::new(), breached: false, action: Some(Box::new(a.clone())) });
     }
 
-    /// `who`'s own areas act on somebody: its action's save, damage and condition, against the action's DC.
-    pub(super) fn action_area_acts(&mut self, caster: Who, a: &StatAction, who: Who) {
+    /// `who`'s own areas act on somebody: its action's save, damage (rolled once for all of them) and condition, against the action's DC.
+    pub(super) fn action_area_acts(&mut self, caster: Who, a: &StatAction, whom: &[Who]) {
         let d = self.action_spell(a);
         let held = std::mem::take(&mut self.resolving);
         (self.resolving.action_dc, self.resolving.action) = (Some(a.dc), Some(a.clone()));
-        self.spell_on(caster, &d, 0, &[who], None, true);
+        self.spell_on(caster, &d, 0, whom, None, true);
         self.resolving = held;
     }
 
@@ -309,7 +311,7 @@ impl Game {
             }
             let come = self.area_goes(k, tiles, on(&center));
             for w in come.into_iter().filter(|w| !held.contains(w)) {
-                self.action_area_acts(who, &a, w);
+                self.action_area_acts(who, &a, &[w]);
             }
         }
         self.whirl_lets_go();

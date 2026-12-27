@@ -2108,22 +2108,34 @@ impl Game {
         }
     }
 
-    /// `who`'s turn starts confused (`Buff::Confused`: Confusion): no bonus action, and the d10 says what it does (SRD 5.2.1): 1 it
+    /// `who`'s turn starts confused (`Buff::Confused`: Confusion; `Buff::Maddened`, with a d8 of its own: a gibbering mouther's babble): no bonus action, and the d10 says what it does (SRD 5.2.1): 1 it
     /// uses all its movement in a random direction and takes no action, 2 to 6 it neither moves nor acts, 7 or 8 it stays and
     /// makes one melee attack against a random creature within reach (nobody there: no action), 9 or 10 it chooses.
     pub(super) fn confused_turn(&mut self, who: Who) {
-        if !conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Confused)) {
+        // (A gibbering mouther's babble: this turn alone, a d8.)
+        let mad = conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Maddened));
+        if !mad && !conditions::buffs(self.who_conditions(who)).any(|b| matches!(b, conditions::Buff::Confused)) {
             return;
         }
-        let roll = crate::srd::dice::die(10);
+        let die = crate::srd::dice::die(if mad { 8 } else { 10 });
         let name = self.who_name(who);
+        // (What the d8 says, as Confusion's d10 says it.)
+        let roll = match die {
+            n if !mad => n,
+            1..=4 => 2,
+            5 | 6 => 1,
+            _ => 7,
+        };
+        if let Some(l) = self.who_conditions_mut(who).filter(|_| mad) {
+            l.retain(|a| !matches!(a.buff, Some(conditions::Buff::Maddened)));
+        }
         let does = match roll {
             1 => "confused, wanders off",
             2..=6 => "confused, does nothing",
             7 | 8 => "confused, strikes at random",
             _ => "confused, but knows what it does",
         };
-        self.fight_log(format!("{name}: {} ({roll})", crate::lang::tr_ui(does)));
+        self.fight_log(format!("{name}: {} ({die})", crate::lang::tr_ui(does)));
         let Some(c) = self.fight.as_mut() else { return };
         c.turn.bonus = true;
         if roll >= 9 {

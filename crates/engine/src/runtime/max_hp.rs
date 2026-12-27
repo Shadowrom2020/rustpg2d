@@ -13,7 +13,7 @@ use crate::srd::MaxHpLoss;
 impl Game {
     /// Whether nothing gives `who` hit points back (Chill Touch, a mummy's curse).
     pub(super) fn cant_regain_hp(&self, who: Who) -> bool {
-        conditions::no_healing(self.who_conditions(who))
+        conditions::no_healing(self.who_conditions(who), self.in_water(who))
     }
 
     /// Says that a healing did nothing for `who`.

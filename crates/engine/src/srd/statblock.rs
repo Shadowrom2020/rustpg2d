@@ -105,6 +105,55 @@ pub struct StatBlock {
     /// its sheet; what it drops is its loot.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gear: Vec<String>,
+    /// What happens around it by itself: a burst when it dies (a magmin), an aura that burns, sickens or frightens whoever is
+    /// near (a salamander's heat, a ghast's stench), ground that is hard to cross, allies it gives heart.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub auras: Vec<StatAura>,
+}
+
+/// Something that happens around a creature by itself, without an action of its: a burst when it dies, an aura or a stench.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(default)]
+pub struct StatAura {
+    /// When it acts, and on whom. In a fight; the burst of one that dies outside a fight too. None: it only lies there
+    /// (*Difficult ground*, *Gives allies heart*).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub when: Vec<AuraWhen>,
+    /// What it does, like an action with a saving throw: its name, its area (a sphere around the creature), the save, damage, a
+    /// condition, whom it takes. What an action costs (recharge, uses, its Bonus Action) counts for nothing here.
+    pub does: StatAction,
+    /// Not while the creature is incapacitated (an azer sentinel's fire, a pit fiend's Fear Aura).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub while_able: bool,
+    /// It takes the creature's Reaction, and it must see whom it acts on (a chain devil's Unnerving Gaze).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub reaction: bool,
+    /// The ground in the area is Difficult Terrain for everyone else who walks (a gibbering mouther's Aberrant Ground).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub difficult: bool,
+    /// The creature and its allies in the area have Advantage on attack rolls and saving throws (a hobgoblin captain's Aura of
+    /// Authority).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rallies: bool,
+}
+
+/// When what is around a creature acts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum AuraWhen {
+    /// The creature dies: on everyone in the area (a magmin's Death Burst). Not when it flees, is knocked out, vanishes as a
+    /// summoned creature does or is defeated by an event or a script.
+    Dies,
+    /// The creature's own turn ends: on everyone in the area (a fire elemental's Fire Aura).
+    OwnTurnEnd,
+    /// Another's turn starts in the area: on that one (a ghast's Stench).
+    TurnStart,
+    /// Another's turn ends in the area: on that one.
+    TurnEnd,
+    /// Another comes into the area, or the creature comes so near: on that one. With one of the other moments it acts on
+    /// each only once a turn.
+    Enters,
 }
 
 /// One part of a Multiattack: so many times one of the attacks, save actions or spells named. "It can replace one attack with a use
@@ -344,6 +393,13 @@ pub struct StatAction {
     /// many feet at the start of each of the creature's turns, taking those it restrains along (a djinni's whirlwind: 20). 0 = it doesn't stay.
     #[serde(skip_serializing_if = "crate::is_zero")]
     pub whirl_ft: u32,
+    /// With `concentration` and an area around the creature: magical darkness that goes with it while it concentrates; darkvision
+    /// doesn't see through it (a darkmantle's Darkness Aura).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub darkness: bool,
+    /// Whom it takes loses concentration, of any size (a tarrasque's World-Shaking Movement).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub breaks_concentration: bool,
 }
 
 /// What a save action asks of its target before it can be used on it.
@@ -373,7 +429,7 @@ pub enum TargetState {
 
 impl Default for StatAction {
     fn default() -> Self {
-        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false, spell_level: 0, on_itself: false, rusts: false, when_hit: false, in_water: false, leaps: false, whirl_ft: 0 }
+        StatAction { name: String::new(), area: None, around: false, range_ft: 0, save: super::Ability::Dex, dc: 10, dice: String::new(), damage_type: None, extra: Vec::new(), half: false, condition: None, rounds: 0, until: Default::default(), escape_dc: 0, after: Default::default(), concentration: false, recharge: 0, per_day: 0, bonus: false, max_size: None, only_on: Vec::new(), legendary_only: false, max_hp: MaxHpLoss::default(), drains: Vec::new(), spell: String::new(), spares_charm: false, no_save: false, pull_ft: 0, at_will: false, dashes: false, more_attacks: 0, foes_only: false, only_types: Vec::new(), not_types: Vec::new(), push_ft: 0, effect_size: None, immune_saved: false, fling_ft: 0, push_size: None, push_on_save: false, kill_hp: 0, kill_falls: false, spell_level: 0, on_itself: false, rusts: false, when_hit: false, in_water: false, leaps: false, whirl_ft: 0, darkness: false, breaks_concentration: false }
     }
 }
 
@@ -796,7 +852,7 @@ impl MaxHpLoss {
 
 impl Default for StatBlock {
     fn default() -> Self {
-        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: crate::alignment::Alignment::Unaligned, cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, multiattack_of: Vec::new(), size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new() }
+        StatBlock { template: String::new(), name: String::new(), abilities: Abilities::default(), ac: 10, hp: 4, hit_dice: "1d8".into(), speed_ft: 30, darkvision_ft: 0, proficiencies: Vec::new(), languages: String::new(), alignment: crate::alignment::Alignment::Unaligned, cr: "0".into(), xp: 10, resistances: Vec::new(), immunities: Vec::new(), vulnerabilities: Vec::new(), condition_immunities: Vec::new(), attacks: Vec::new(), multiattack: 0, multiattack_of: Vec::new(), size: Size::Medium, creature_type: String::new(), speeds: Speeds::default(), senses: String::new(), features: Vec::new(), spellcasting: None, actions: Vec::new(), legendary: Vec::new(), legendary_points: 0, legendary_resistance: 0, regeneration: None, pack_tactics: false, initiative: None, gear: Vec::new(), auras: Vec::new() }
     }
 }
 

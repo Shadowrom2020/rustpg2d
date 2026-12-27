@@ -246,6 +246,32 @@ fn lines(text: &str, size: f32, w: f32) -> Vec<String> {
     wrap(text, size, w)
 }
 
+/// What a creature has around it, in a line: "Death Burst (10 ft, DEX 11): 2d6 fire, half", "Stench (5 ft, CON 10): poisoned".
+fn aura_line(a: &crate::srd::StatAura) -> String {
+    let tr = |s: &str| crate::lang::tr_ui(s).into_owned();
+    let d = &a.does;
+    let mut at: Vec<String> = d.area.iter().map(|x| crate::lang::feet(x.feet as f32)).collect();
+    let mut does: Vec<String> = Vec::new();
+    for (dice, kind) in std::iter::once((&d.dice, d.damage_type)).chain(d.extra.iter().map(|x| (&x.dice, x.damage_type))).filter(|x| !x.0.is_empty()) {
+        does.push(format!("{}{}", crate::lang::dice(dice), kind.map_or(String::new(), |t| format!(" {}", tr(t.id())))));
+    }
+    if !d.no_save && (!does.is_empty() || d.condition.is_some() || !d.after.is_none()) {
+        at.push(format!("{} {}", d.save.shown(), d.dc));
+    }
+    if d.half {
+        does.push(tr("half"));
+    }
+    does.extend(d.condition.iter().map(|c| tr(c.name())));
+    if a.difficult {
+        does.push(tr("Difficult terrain"));
+    }
+    if a.rallies {
+        does.push(tr("its side has advantage"));
+    }
+    let does = if does.is_empty() { String::new() } else { format!(": {}", does.join(", ")) };
+    format!("{} ({}){does}", crate::lang::tr(&d.name), at.join(", "))
+}
+
 /// `items` joined by `sep` into lines no wider than `w` at `size`: a line breaks between items
 /// (an attack isn't split from its damage), and only an item wider than a line is wrapped.
 fn item_lines(items: &[String], sep: &str, size: f32, w: f32) -> Vec<String> {
@@ -879,7 +905,9 @@ impl Game {
             attacks.push(format!("{} {wn} ({})", tr("Weapon"), wd.damage_dice()));
         }
         // Its traits by name (the SRD's: Pack Tactics, Regeneration…).
-        let traits: Vec<&str> = d.stats.iter().flat_map(|b| &b.features).filter(|f| f.kind == crate::srd::FeatureKind::Trait).map(|f| f.name.as_str()).collect();
+        let traits: Vec<&str> = d.stats.iter().flat_map(|b| &b.features).filter(|f| f.kind == crate::srd::FeatureKind::Trait && !d.stats.iter().flat_map(|b| &b.auras).any(|a| a.does.name == f.name)).map(|f| f.name.as_str()).collect();
+        // What is around it by itself: a burst when it dies, an aura, a stench.
+        let auras: Vec<String> = d.stats.iter().flat_map(|b| &b.auras).map(aura_line).collect();
         let drops: Vec<String> = d
             .loot
             .iter()
@@ -890,7 +918,7 @@ impl Game {
             })
             .collect();
         let traits: Vec<String> = traits.iter().map(|t| t.to_string()).collect();
-        let sections: Vec<(String, Vec<String>, &str)> = [("Attacks", attacks, "  ·  "), ("Traits", traits, ", "), ("Drops", drops, ", ")].into_iter().filter(|(_, t, _)| !t.is_empty()).map(|(l, t, sep)| (tr(l), t, sep)).collect();
+        let sections: Vec<(String, Vec<String>, &str)> = [("Attacks", attacks, "  ·  "), ("Traits", traits, ", "), ("Around it", auras, "  ·  "), ("Drops", drops, ", ")].into_iter().filter(|(_, t, _)| !t.is_empty()).map(|(l, t, sep)| (tr(l), t, sep)).collect();
         let lw = sections.iter().map(|(l, ..)| measure_plain(l, SMALL + 1.0).width).fold(0.0, f32::max) + 12.0;
         y += 6.0;
         for (label, items, sep) in &sections {

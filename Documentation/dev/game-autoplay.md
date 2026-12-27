@@ -70,7 +70,7 @@ adds what sessions verifying features use most, with the code that answers each 
   and `GRD` badges and `buff:holy-aura` in `effects=`; the hero's last roll's mode is in `rolls=`. To hold a foe still for a
   test: `console apply_condition("NAME", "paralyzed", 0)`.
 - **The pieces' third part** (0.42): `combat=` marks the one whose time stands still `+player*stop2` (turns left; the strip
-  `+2 turns`); `areas=` adds a spell-made object's decorations, `forcecage:8:3600s+8cage@4,7`, `tsunami:12:42s+12@8,6` (a
+  `+2 turns`); `auras=` (0.46) the bursts and auras of the fight's creatures, `NAME:Fire_Aura:25` (tiles; one whose creature can't act isn't there); `areas=` adds a spell-made object's decorations, `forcecage:8:3600s+8cage@4,7`, `tsunami:12:42s+12@8,6` (a
   moving wall's `@` follows it); a levitated creature has `buff:levitate` in `npc_effects=` and is drawn up with `LEV`. Gear
   a test needs before a fight goes into the crafted save (`equipment: (weapon: Some((item: "weapon-of-warning", count: 1)),
   hands: …), attuned: ["weapon-of-warning"]`): foes in sight start the fight as the save loads, before any console line

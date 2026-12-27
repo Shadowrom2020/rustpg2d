@@ -130,10 +130,10 @@ tests in `crates/engine/tests/play/`):
 
 | Crate | files | lines without tests | unit tests | files with unit tests | reached by play / integration / stage / walk / agent | 200+ lines nothing reaches |
 |---|---:|---:|---:|---:|---|---:|
-| `engine` | 346 | 142919 | 821 | 189 | 253 / 59 / 75 / 2 / 24 | 6 |
+| `engine` | 347 | 143356 | 821 | 189 | 254 / 59 / 75 / 2 / 24 | 6 |
 | `content` | 9 | 3694 | 40 | 8 | 0 / 4 / 0 / 1 / 0 | 0 |
-| `editor-core` | 84 | 39489 | 288 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
-| `studio` | 94 | 39113 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
+| `editor-core` | 84 | 39504 | 288 | 72 | 0 / 38 / 0 / 19 / 8 | 0 |
+| `studio` | 94 | 39149 | 248 | 82 | 0 / 0 / 0 / 37 / 1 | 1 |
 | `game` | 2 | 1383 | 5 | 2 | 0 / 0 / 2 / 0 / 0 | 0 |
 | `gfx` | 22 | 6843 | 17 | 10 | 12 / 6 / 2 / 0 / 2 | 0 |
 | `checkout` | 1 | 252 | 4 | 1 | 0 / 1 / 0 / 0 / 0 | 0 |
@@ -141,7 +141,7 @@ tests in `crates/engine/tests/play/`):
 | `packaging` | 1 | 437 | 5 | 1 | 0 / 0 / 0 / 0 / 0 | 0 |
 | `xtask` | 2 | 680 | 8 | 2 | 0 / 0 / 0 / 0 / 0 | 0 |
 
-Read: 134 files of play tests (438 tests), 6 other integration test files, 71 playthrough stages, 12 editor-walk stages, 3 agent clients.
+Read: 135 files of play tests (451 tests), 6 other integration test files, 71 playthrough stages, 12 editor-walk stages, 3 agent clients.
 
 ## 1. Modules against tests
 
@@ -185,9 +185,9 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/desktop.rs` | 112 | 1 |  |  |  |  |  |  |
 | `src/dialog_codes.rs` | 229 | 4 | 19 | every_field every_function party_speaker +4 |  |  |  | mcp_build |
 | `src/diseases.rs` | 234 | 1 | 1 | party_ends twins | editor-core/content |  |  |  |
-| `src/entity.rs` | 413 | 3 | 46 | aim_escape areas_and_counts attack_clips +66 | editor-core/every_command editor-core/walkable_interiors editor-core/workspace +1 | 58 |  |  |
-| `src/events/mod.rs` | 1866 | 11 | 47 | aim_escape another_game areas_and_counts +92 | editor-core/workspace engine/editor_play | 03 04 05 06 07 08 +41 |  | mcp_build |
-| `src/events/runner.rs` | 250 | 7 | 7 | barks charges_and_rages damage +14 |  | 15 46 47 50 63 |  |  |
+| `src/entity.rs` | 413 | 3 | 46 | aim_escape areas_and_counts attack_clips +67 | editor-core/every_command editor-core/walkable_interiors editor-core/workspace +1 | 58 |  |  |
+| `src/events/mod.rs` | 1866 | 11 | 47 | aim_escape another_game areas_and_counts +93 | editor-core/workspace engine/editor_play | 03 04 05 06 07 08 +41 |  | mcp_build |
+| `src/events/runner.rs` | 250 | 7 | 7 | barks bursts_and_auras charges_and_rages +15 |  | 15 46 47 50 63 |  |  |
 | `src/events/speaker.rs` | 161 | 1 | 12 | areas_and_counts curses_and_ways damage +22 |  | 06 33 45 46 48 50 +1 |  | mod |
 | `src/factions.rs` | 178 | 3 | 4 | every_function faction_kills friends |  |  |  |  |
 | `src/feats.rs` | 433 | 5 | 2 | curses_and_ways monster_spells slots_and_sight +1 |  |  |  |  |
@@ -210,8 +210,8 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/lang.rs` | 946 | 12 | 8 | own_language party_carry pickpocket +4 | editor-core/content | 59 |  |  |
 | `src/lib.rs` | 105 | 1 |  |  |  |  |  |  |
 | `src/light.rs` | 71 |  | 11 | every_function | editor-core/content |  |  |  |
-| `src/map/io.rs` | 353 | 15 | 8 | aim_escape areas_and_counts attack_clips +55 | editor-core/content editor-core/every_command editor-core/workspace |  |  |  |
-| `src/map/mod.rs` | 611 | 4 | 45 | aim_escape areas_and_counts attack_clips +65 | editor-core/content editor-core/every_command editor-core/walkable_interiors +2 |  |  |  |
+| `src/map/io.rs` | 353 | 15 | 8 | aim_escape areas_and_counts attack_clips +56 | editor-core/content editor-core/every_command editor-core/workspace |  |  |  |
+| `src/map/mod.rs` | 611 | 4 | 45 | aim_escape areas_and_counts attack_clips +66 | editor-core/content editor-core/every_command editor-core/walkable_interiors +2 |  |  |  |
 | `src/map/transition.rs` | 404 | 5 | 18 | chasms damage every_action +17 | editor-core/every_command editor-core/walkable_interiors editor-core/workspace |  |  |  |
 | `src/mapdraw.rs` | 515 | 11 | 7 |  |  |  |  |  |
 | `src/menus.rs` | 313 | 3 | 4 | every_field screens |  |  |  |  |
@@ -223,7 +223,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/pictures.rs` | 195 | 2 |  | every_action every_field every_function |  |  |  |  |
 | `src/plugins.rs` | 528 | 4 | 7 |  |  |  |  |  |
 | `src/progression.rs` | 98 | 4 | 1 | multiclass party party_join |  |  |  |  |
-| `src/project.rs` | 854 | 4 | 86 | aim_escape areas_and_counts asked_only +114 | editor-core/content editor-core/every_command editor-core/walkable_interiors +2 |  |  |  |
+| `src/project.rs` | 854 | 4 | 86 | aim_escape areas_and_counts asked_only +115 | editor-core/content editor-core/every_command editor-core/walkable_interiors +2 |  |  |  |
 | `src/quest.rs` | 455 | 7 | 8 | friends quest_story world_paths |  |  |  |  |
 | `src/races.rs` | 476 | 8 | 6 | creator | editor-core/content |  |  |  |
 | `src/refactor.rs` | 1325 | 12 | 79 |  | editor-core/content editor-core/every_command editor-core/workspace |  |  |  |
@@ -275,8 +275,8 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/activities.rs` | 334 | 3 |  | every_field |  |  |  |  |
 | `src/runtime/ai.rs` | 605 |  |  | every_function hunts |  |  |  |  |
 | `src/runtime/animations.rs` | 173 |  |  |  |  |  |  |  |
-| `src/runtime/area_ways.rs` | 356 |  |  | curses_and_ways |  |  |  |  |
-| `src/runtime/areas.rs` | 816 | 2 | 1 | areas_and_counts curses_and_ways enemies_and_slots +6 |  |  |  |  |
+| `src/runtime/area_ways.rs` | 358 |  |  | curses_and_ways |  |  |  |  |
+| `src/runtime/areas.rs` | 821 | 2 | 1 | areas_and_counts bursts_and_auras curses_and_ways +7 |  |  |  |  |
 | `src/runtime/arrival.rs` | 442 |  |  | first_frame |  |  |  |  |
 | `src/runtime/attackask.rs` | 404 |  | 1 | friends undying_and_rest |  | 58 61 |  |  |
 | `src/runtime/barks.rs` | 232 | 2 | 1 | barks pickpocket |  |  |  |  |
@@ -289,8 +289,8 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/checks.rs` | 280 |  | 1 | creator_casters hero_from_definition outside_fights +5 |  |  |  |  |
 | `src/runtime/classes.rs` | 564 |  | 1 | classes creator_casters every_action +8 |  |  |  |  |
 | `src/runtime/collide.rs` | 374 |  | 1 | every_field scaling |  |  |  |  |
-| `src/runtime/combat.rs` | 1454 | 3 | 4 | charges_and_rages curses_and_ways damage +17 |  | 15 29 31 46 47 48 +5 |  |  |
-| `src/runtime/common.rs` | 103 |  |  | aim_escape another_game areas_and_counts +129 |  |  |  | mcp_build mcp_smoke |
+| `src/runtime/combat.rs` | 1459 | 3 | 4 | bursts_and_auras charges_and_rages curses_and_ways +18 |  | 15 29 31 46 47 48 +5 |  |  |
+| `src/runtime/common.rs` | 103 |  |  | aim_escape another_game areas_and_counts +130 |  |  |  | mcp_build mcp_smoke |
 | `src/runtime/companion_magic.rs` | 97 |  |  | every_action every_field every_function +1 |  |  |  |  |
 | `src/runtime/companions.rs` | 876 |  | 3 | areas_and_counts damage every_action +27 |  | 02 15 16 59 |  |  |
 | `src/runtime/corpses.rs` | 316 | 1 |  | chasms corpses faction_kills +5 |  | 15 33 58 60 |  |  |
@@ -299,27 +299,27 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/creator/mod.rs` | 1225 | 13 | 2 | creator creator_casters faith +3 |  |  |  |  |
 | `src/runtime/creator/pages.rs` | 512 |  | 1 | creator_casters |  | 04 |  |  |
 | `src/runtime/creator/rules.rs` | 527 |  | 1 |  |  |  |  |  |
-| `src/runtime/curses.rs` | 112 |  |  | curses_and_ways every_function hazards +1 |  |  |  |  |
+| `src/runtime/curses.rs` | 112 |  |  | bursts_and_auras curses_and_ways every_function +2 |  |  |  |  |
 | `src/runtime/cutscene.rs` | 257 |  | 6 | bad_data barks cutscene_pointer +8 |  |  |  |  |
 | `src/runtime/dead_members.rs` | 472 |  |  | party_death |  | 15 |  |  |
 | `src/runtime/decks.rs` | 170 |  |  | chasms decks shots |  |  |  |  |
 | `src/runtime/detect.rs` | 97 |  |  | every_field |  |  |  |  |
-| `src/runtime/dev.rs` | 450 |  | 1 | aim_escape another_game areas_and_counts +80 | engine/editor_play | 03 04 05 06 07 08 +44 |  |  |
+| `src/runtime/dev.rs` | 450 |  | 1 | aim_escape another_game areas_and_counts +81 | engine/editor_play | 03 04 05 06 07 08 +44 |  |  |
 | `src/runtime/diseases.rs` | 401 |  |  | attack_clips every_function hazards +4 |  | 51 |  |  |
 | `src/runtime/doors.rs` | 269 |  | 2 | curtains every_function interior_clicks |  |  |  |  |
 | `src/runtime/drawing.rs` | 1310 |  | 1 | chasms click_walk cloth +34 |  | 03 04 05 06 07 08 +33 |  |  |
-| `src/runtime/effects.rs` | 368 |  | 1 | attack_clips bites charges_and_rages +30 |  | 60 |  |  |
+| `src/runtime/effects.rs` | 368 |  | 1 | attack_clips bites bursts_and_auras +31 |  | 60 |  |  |
 | `src/runtime/emotions.rs` | 165 |  | 15 | barks every_field every_function +3 |  |  |  | mcp_build |
-| `src/runtime/entermap.rs` | 472 |  | 6 | aim_escape another_game areas_and_counts +73 |  | 03 04 05 06 07 08 +35 |  |  |
-| `src/runtime/entity.rs` | 840 | 1 | 23 | carried cloth cutscene_wait +38 |  | 35 52 56 58 59 60 |  | mcp_build |
+| `src/runtime/entermap.rs` | 472 |  | 6 | aim_escape another_game areas_and_counts +74 |  | 03 04 05 06 07 08 +35 |  |  |
+| `src/runtime/entity.rs` | 840 | 1 | 23 | bursts_and_auras carried cloth +39 |  | 35 52 56 58 59 60 |  | mcp_build |
 | `src/runtime/equipment.rs` | 523 |  | 2 | cloth creator_casters equip_slot +18 |  | 52 56 |  |  |
 | `src/runtime/execute/magic.rs` | 34 |  |  | chasms classes damage +6 |  |  |  |  |
 | `src/runtime/execute/mod.rs` | 157 | 1 |  |  |  |  |  |  |
-| `src/runtime/execute/rules.rs` | 117 |  | 2 | aim_escape another_game areas_and_counts +47 |  | 60 62 |  |  |
+| `src/runtime/execute/rules.rs` | 117 |  | 2 | aim_escape another_game areas_and_counts +48 |  | 60 62 |  |  |
 | `src/runtime/execute/scenes.rs` | 170 |  | 8 | barks cloth cutscene_wait +5 |  |  |  |  |
-| `src/runtime/execute/state.rs` | 112 |  | 20 | areas_and_counts bites charges_and_rages +28 | editor-core/workspace | 15 39 46 47 50 60 +3 |  |  |
+| `src/runtime/execute/state.rs` | 112 |  | 20 | areas_and_counts bites bursts_and_auras +29 | editor-core/workspace | 15 39 46 47 50 60 +3 |  |  |
 | `src/runtime/execute/talking.rs` | 84 |  | 18 | barks carried every_field +6 |  |  |  | mcp_build |
-| `src/runtime/execute/world.rs` | 294 |  | 12 | click_walk cloth console_place +49 |  | 03 04 05 06 07 08 +39 |  |  |
+| `src/runtime/execute/world.rs` | 294 |  | 12 | bursts_and_auras click_walk cloth +50 |  | 03 04 05 06 07 08 +39 |  |  |
 | `src/runtime/factions.rs` | 259 |  | 3 | death every_field every_function +5 |  | 62 |  |  |
 | `src/runtime/faith.rs` | 100 |  |  | creator_casters every_action every_function +2 |  |  |  |  |
 | `src/runtime/farm.rs` | 147 |  |  | long_fight party_world |  |  |  |  |
@@ -330,7 +330,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/furniture.rs` | 477 |  | 3 | every_action every_field every_function +4 |  |  |  |  |
 | `src/runtime/fx.rs` | 326 |  | 11 | barks click_walk every_action +14 |  |  |  |  |
 | `src/runtime/gather.rs` | 287 | 2 |  | corpses curses_and_ways friends +9 |  |  |  |  |
-| `src/runtime/healing.rs` | 507 | 1 | 6 | aim_escape areas_and_counts bites +24 |  | 15 22 39 46 47 50 +4 |  |  |
+| `src/runtime/healing.rs` | 507 | 1 | 6 | aim_escape areas_and_counts bites +25 |  | 15 22 39 46 47 50 +4 |  |  |
 | `src/runtime/hints.rs` | 136 | 1 |  |  |  |  |  |  |
 | `src/runtime/hitpoints.rs` | 205 | 1 |  | multiclass party_state twins |  |  |  |  |
 | `src/runtime/hooks.rs` | 58 |  | 2 | every_field |  |  |  |  |
@@ -346,7 +346,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/inventory_draw.rs` | 620 | 1 |  | desc_scroll party_carry |  |  |  |  |
 | `src/runtime/inventory_ui.rs` | 788 | 1 | 3 | corpses desc_scroll outside_fights +16 |  | 15 22 33 52 56 |  |  |
 | `src/runtime/item_use.rs` | 333 |  | 1 | party_carry party_full twins |  |  |  |  |
-| `src/runtime/journal.rs` | 1145 | 1 | 4 | every_field pickpocket tab_keys +1 |  |  |  |  |
+| `src/runtime/journal.rs` | 1173 | 1 | 4 | every_field pickpocket tab_keys +1 |  |  |  |  |
 | `src/runtime/juice.rs` | 340 |  | 9 | attack_clips every_action every_function +1 |  |  |  |  |
 | `src/runtime/levelup.rs` | 775 |  | 1 | classes damage faith +12 |  | 17 19 38 |  |  |
 | `src/runtime/lights.rs` | 398 | 1 | 1 | classes curtains every_function +4 |  |  |  |  |
@@ -359,12 +359,12 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/markers.rs` | 167 |  |  | quest_story |  |  |  |  |
 | `src/runtime/mastery.rs` | 321 | 2 |  | mastery twins |  |  |  |  |
 | `src/runtime/max_hp.rs` | 184 |  |  |  |  |  |  |  |
-| `src/runtime/menu.rs` | 1833 | 2 | 2 | aim_escape bad_data charges_and_rages +11 |  | 01 07 22 23 40 46 +6 |  |  |
+| `src/runtime/menu.rs` | 1833 | 2 | 2 | aim_escape bad_data bursts_and_auras +12 |  | 01 07 22 23 40 46 +6 |  |  |
 | `src/runtime/minigame.rs` | 420 | 1 | 1 | every_field |  |  |  |  |
 | `src/runtime/minipre.rs` | 120 | 1 |  |  |  |  |  |  |
-| `src/runtime/mod.rs` | 1082 | 4 | 11 | (common) aim_escape areas_and_counts +126 | engine/editor_play | 01 02 03 04 05 06 +57 |  |  |
+| `src/runtime/mod.rs` | 1082 | 4 | 11 | (common) aim_escape areas_and_counts +127 | engine/editor_play | 01 02 03 04 05 06 +57 |  |  |
 | `src/runtime/money.rs` | 80 |  |  | creator_casters playthrough_finds |  | 53 |  |  |
-| `src/runtime/mouse.rs` | 1269 | 4 | 4 | charges_and_rages chasms click_walk +24 |  | 01 02 03 04 05 06 +57 |  |  |
+| `src/runtime/mouse.rs` | 1269 | 4 | 4 | bursts_and_auras charges_and_rages chasms +25 |  | 01 02 03 04 05 06 +57 |  |  |
 | `src/runtime/movement.rs` | 260 | 1 | 1 | every_action every_function hazards +1 |  |  |  |  |
 | `src/runtime/needs.rs` | 196 | 1 | 1 |  |  |  |  |  |
 | `src/runtime/nerve.rs` | 488 |  | 1 | friends undying_and_rest |  | 58 59 60 |  |  |
@@ -397,14 +397,14 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/scroll_text.rs` | 98 |  | 1 | screens |  |  |  |  |
 | `src/runtime/shapes.rs` | 829 | 2 | 1 | curses_and_ways damage every_function +4 |  |  |  |  |
 | `src/runtime/shop_ui.rs` | 1009 | 1 | 2 | counters doors every_function +4 |  | 04 32 35 56 |  |  |
-| `src/runtime/shown.rs` | 292 |  | 3 | attack_clips loose_ends minimap +1 |  |  |  |  |
-| `src/runtime/skills.rs` | 1149 |  | 4 | classes curses_and_ways damage +12 |  |  |  |  |
+| `src/runtime/shown.rs` | 299 |  | 3 | attack_clips loose_ends minimap +1 |  |  |  |  |
+| `src/runtime/skills.rs` | 1149 |  | 4 | bursts_and_auras classes curses_and_ways +13 |  |  |  |  |
 | `src/runtime/skin.rs` | 639 | 1 | 20 | friends screens | editor-core/workspace |  |  |  |
 | `src/runtime/soundscape.rs` | 129 | 1 |  |  |  |  |  |  |
-| `src/runtime/spawner.rs` | 403 | 3 | 1 | chasms every_action every_field +15 |  | 03 04 05 06 07 08 +33 |  |  |
+| `src/runtime/spawner.rs` | 408 | 3 | 1 | bursts_and_auras chasms every_action +16 |  | 03 04 05 06 07 08 +33 |  |  |
 | `src/runtime/speaker.rs` | 103 |  | 13 | party party_ends party_speaker +2 |  |  |  |  |
-| `src/runtime/spells.rs` | 1552 |  | 1 | chasms classes damage +12 |  |  |  |  |
-| `src/runtime/status.rs` | 283 |  | 28 | aim_escape another_game areas_and_counts +125 |  | 01 02 03 04 05 06 +41 | 06 |  |
+| `src/runtime/spells.rs` | 1553 |  | 1 | chasms classes damage +12 |  |  |  |  |
+| `src/runtime/status.rs` | 284 |  | 28 | aim_escape another_game areas_and_counts +126 |  | 01 02 03 04 05 06 +41 | 06 |  |
 | `src/runtime/stealth.rs` | 176 |  |  | party_world pickpocket |  | 50 56 |  |  |
 | `src/runtime/survival.rs` | 304 | 1 |  | every_function party_carry party_death +4 |  |  |  |  |
 | `src/runtime/text.rs` | 480 | 7 | 4 |  |  |  |  |  |
@@ -414,21 +414,22 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/timing.rs` | 239 |  |  | every_field |  |  |  |  |
 | `src/runtime/traps.rs` | 550 |  |  | every_action every_function hazards +3 |  |  |  |  |
 | `src/runtime/travel.rs` | 1210 |  | 5 | every_field intro roadside +5 | editor-core/workspace | 21 26 42 44 49 |  |  |
-| `src/runtime/turns/actions.rs` | 1050 | 3 |  |  |  |  |  |  |
-| `src/runtime/turns/ai.rs` | 466 |  |  |  |  |  |  |  |
+| `src/runtime/turns/actions.rs` | 1052 | 3 |  |  |  |  |  |  |
+| `src/runtime/turns/ai.rs` | 470 |  |  |  |  |  |  |  |
 | `src/runtime/turns/ai_cast.rs` | 542 | 1 |  |  |  |  |  |  |
 | `src/runtime/turns/asked.rs` | 196 |  |  | every_function hunts |  |  |  |  |
-| `src/runtime/turns/attack.rs` | 1202 | 1 | 1 |  |  |  |  |  |
+| `src/runtime/turns/attack.rs` | 1204 | 1 | 1 |  |  |  |  |  |
+| `src/runtime/turns/auras.rs` | 272 |  |  | bursts_and_auras |  |  |  |  |
 | `src/runtime/turns/begin.rs` | 351 | 1 | 2 | aim_escape another_game areas_and_counts +25 |  | 62 |  |  |
-| `src/runtime/turns/casting.rs` | 2470 | 2 |  |  |  |  |  |  |
-| `src/runtime/turns/command.rs` | 465 |  |  | aim_escape another_game areas_and_counts +50 |  | 06 18 19 20 21 26 +12 |  |  |
-| `src/runtime/turns/downed.rs` | 168 |  |  | charges_and_rages party_death slots_and_sight |  |  |  |  |
+| `src/runtime/turns/casting.rs` | 2482 | 2 |  |  |  |  |  |  |
+| `src/runtime/turns/command.rs` | 465 |  |  | aim_escape another_game areas_and_counts +51 |  | 06 18 19 20 21 26 +12 |  |  |
+| `src/runtime/turns/downed.rs` | 174 |  |  | charges_and_rages party_death slots_and_sight |  |  |  |  |
 | `src/runtime/turns/ending.rs` | 201 |  |  |  |  |  |  |  |
 | `src/runtime/turns/features.rs` | 1883 | 2 | 2 | charges_and_rages creator_casters failed_saves +8 |  |  |  |  |
 | `src/runtime/turns/mastery.rs` | 200 | 1 |  |  |  |  |  |  |
 | `src/runtime/turns/menu.rs` | 611 |  |  | curses_and_ways fight_menu |  |  |  |  |
-| `src/runtime/turns/mod.rs` | 740 |  |  | (common) another_game areas_and_counts +29 |  | 02 03 05 07 08 09 +23 |  |  |
-| `src/runtime/turns/monster_actions.rs` | 634 |  |  | fight_by_ai |  |  |  |  |
+| `src/runtime/turns/mod.rs` | 754 |  |  | (common) another_game areas_and_counts +29 |  | 02 03 05 07 08 09 +23 |  |  |
+| `src/runtime/turns/monster_actions.rs` | 639 |  |  | fight_by_ai |  |  |  |  |
 | `src/runtime/turns/multi.rs` | 180 |  |  |  |  |  |  |  |
 | `src/runtime/turns/orders.rs` | 245 |  |  |  |  |  |  |  |
 | `src/runtime/turns/reactions.rs` | 552 | 1 |  | bites damage enemies_and_slots +12 |  | 39 |  |  |
@@ -436,7 +437,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/runtime/turns/throwing.rs` | 307 | 2 | 1 |  |  |  |  |  |
 | `src/runtime/turns/ui.rs` | 633 |  |  | fight_menu |  |  |  |  |
 | `src/runtime/turns/vision.rs` | 208 | 2 |  | enemies_and_slots failed_saves fight_menu +1 | editor-core/content |  |  |  |
-| `src/runtime/turns/walking.rs` | 591 | 4 | 2 | quest_story |  |  |  |  |
+| `src/runtime/turns/walking.rs` | 592 | 4 | 2 | quest_story |  |  |  |  |
 | `src/runtime/ui.rs` | 1041 | 1 | 82 | creator_casters every_action every_field +12 |  | 02 03 04 05 06 07 +45 |  | mcp_build |
 | `src/runtime/undying.rs` | 44 |  |  |  |  |  |  |  |
 | `src/runtime/vehicles.rs` | 339 | 1 |  | vehicles world_paths |  | 35 49 |  |  |
@@ -450,16 +451,16 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/schema.rs` | 75 | 1 |  |  |  |  |  |  |
 | `src/screen_fx.rs` | 90 | 2 | 1 | every_action every_function |  |  |  |  |
 | `src/script/dialog.rs` | 85 |  | 14 | barks every_action every_field +3 | editor-core/workspace |  |  | mcp_build |
-| `src/script/entities.rs` | 118 |  | 5 | areas_and_counts bites charges_and_rages +41 |  | 03 04 05 06 07 08 +38 |  |  |
+| `src/script/entities.rs` | 118 |  | 5 | areas_and_counts bites bursts_and_auras +42 |  | 03 04 05 06 07 08 +38 |  |  |
 | `src/script/items.rs` | 155 |  | 9 | areas_and_counts cloth curses_and_ways +31 |  | 06 33 35 45 46 48 +5 |  |  |
 | `src/script/levels.rs` | 56 |  | 2 | classes every_action every_function +9 |  |  |  |  |
 | `src/script/mod.rs` | 899 | 26 | 13 | party party_ends party_speaker +1 |  |  |  | mcp_build mcp_smoke |
 | `src/script/party.rs` | 151 |  | 1 | areas_and_counts damage every_action +29 |  | 10 28 29 30 31 38 +11 |  |  |
-| `src/script/player.rs` | 82 |  | 4 | carried charges_and_rages damage +10 |  | 15 46 47 50 62 63 |  |  |
+| `src/script/player.rs` | 82 |  | 4 | bursts_and_auras carried charges_and_rages +11 |  | 15 46 47 50 62 63 |  |  |
 | `src/script/quests.rs` | 42 |  | 1 | every_function friends map_key +3 |  |  |  |  |
-| `src/script/rules.rs` | 149 |  | 4 | aim_escape another_game areas_and_counts +50 |  | 59 60 62 |  | mod |
-| `src/script/scenes.rs` | 140 |  | 2 | barks cloth console_place +15 |  | 29 43 45 46 47 48 +5 |  |  |
-| `src/script/spells.rs` | 87 |  | 4 | chasms classes damage +9 |  |  |  |  |
+| `src/script/rules.rs` | 149 |  | 4 | aim_escape another_game areas_and_counts +51 |  | 59 60 62 |  | mod |
+| `src/script/scenes.rs` | 140 |  | 2 | barks bursts_and_auras cloth +16 |  | 29 43 45 46 47 48 +5 |  |  |
+| `src/script/spells.rs` | 87 |  | 4 | bursts_and_auras chasms classes +10 |  |  |  |  |
 | `src/script/system.rs` | 22 |  | 3 | every_field every_function saved_music |  |  |  |  |
 | `src/script/time.rs` | 24 |  | 1 | curses_and_ways every_action every_field +10 |  |  |  |  |
 | `src/script/travel.rs` | 46 |  | 2 | every_function intro roadside +3 |  | 21 26 42 44 49 |  |  |
@@ -469,22 +470,22 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/script_refs.rs` | 665 | 9 | 4 |  |  |  |  |  |
 | `src/script_ui.rs` | 185 | 3 | 3 | every_action every_field every_function +2 |  |  |  |  |
 | `src/settings.rs` | 249 | 3 | 9 | every_field two_games | editor-core/every_command |  |  |  |
-| `src/skills.rs` | 1425 | 13 | 7 | bites curses_and_ways damage +10 | editor-core/content |  |  |  |
+| `src/skills.rs` | 1426 | 13 | 8 | bites bursts_and_auras curses_and_ways +11 | editor-core/content |  |  |  |
 | `src/skin.rs` | 373 | 4 | 3 | every_function faction_kills fight_menu +1 |  |  |  |  |
-| `src/srd/abilities.rs` | 344 | 4 | 18 | areas_and_counts bites chasms +43 |  |  |  |  |
+| `src/srd/abilities.rs` | 344 | 4 | 18 | areas_and_counts bites bursts_and_auras +44 |  |  |  |  |
 | `src/srd/check.rs` | 295 | 6 | 3 | damage | editor-core/content editor-core/workspace |  |  |  |
 | `src/srd/combat.rs` | 358 | 10 | 2 |  |  |  |  |  |
-| `src/srd/conditions.rs` | 1521 | 17 | 8 | areas_and_counts bites charges_and_rages +30 | editor-core/content | 01 02 03 04 05 06 +57 |  |  |
+| `src/srd/conditions.rs` | 1529 | 17 | 8 | areas_and_counts bites bursts_and_auras +31 | editor-core/content | 01 02 03 04 05 06 +57 |  |  |
 | `src/srd/damage.rs` | 165 | 1 | 8 | bites every_field every_function +4 | editor-core/content |  |  |  |
-| `src/srd/dice.rs` | 298 | 4 | 28 | aim_escape areas_and_counts attack_clips +47 |  | 21 26 42 44 49 |  | mod |
+| `src/srd/dice.rs` | 298 | 4 | 28 | aim_escape areas_and_counts attack_clips +48 |  | 21 26 42 44 49 |  | mod |
 | `src/srd/encounter.rs` | 296 | 4 | 3 | every_field respawn |  |  |  |  |
 | `src/srd/equipment.rs` | 107 | 3 |  | failed_saves faith follow_ups +4 |  |  |  |  |
 | `src/srd/magic_items.rs` | 298 | 5 | 1 | twins |  |  |  |  |
-| `src/srd/mod.rs` | 70 | 3 | 34 | aim_escape areas_and_counts attack_clips +79 | editor-core/content | 59 60 |  | mod |
+| `src/srd/mod.rs` | 70 | 3 | 35 | aim_escape areas_and_counts attack_clips +80 | editor-core/content | 59 60 |  | mod |
 | `src/srd/objects.rs` | 165 | 1 | 1 |  |  |  |  |  |
 | `src/srd/poisons.rs` | 218 | 1 | 2 | attack_clips time_passes | editor-core/content |  |  |  |
 | `src/srd/rules.rs` | 132 | 3 | 1 |  |  |  |  |  |
-| `src/srd/statblock.rs` | 884 | 4 | 13 | areas_and_counts bites chasms +44 | editor-core/content |  |  |  |
+| `src/srd/statblock.rs` | 940 | 4 | 13 | areas_and_counts bites bursts_and_auras +45 | editor-core/content |  |  |  |
 | `src/srd/survival.rs` | 159 | 3 | 1 |  |  |  |  |  |
 | `src/srd/traps.rs` | 324 | 1 | 3 | damage every_action every_field +6 |  |  |  |  |
 | `src/state.rs` | 1568 | 25 | 42 | areas_and_counts cloth corpses +61 |  | 06 33 45 46 48 50 +3 |  | mcp_build mod |
@@ -584,7 +585,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/rename.rs` | 320 | 1 | 8 |  | editor-core/every_command editor-core/workspace |  | 01 |  |
 | `src/repo_mode.rs` | 85 | 2 |  |  | editor-core/content editor-core/walkable_interiors |  |  |  |
 | `src/schedulecheck.rs` | 188 | 2 |  |  | editor-core/content |  |  |  |
-| `src/schema.rs` | 1883 | 13 | 8 |  | editor-core/workspace |  |  |  |
+| `src/schema.rs` | 1898 | 13 | 8 |  | editor-core/workspace |  |  |  |
 | `src/scriptfind.rs` | 88 | 1 |  |  |  |  |  |  |
 | `src/scripts.rs` | 585 | 8 |  |  |  |  |  |  |
 | `src/search.rs` | 518 | 4 | 12 |  | editor-core/every_command editor-core/workspace |  |  |  |
@@ -687,7 +688,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/sheet.rs` | 1211 | 10 |  |  |  |  |  |  |
 | `src/shell.rs` | 2950 | 13 | 20 |  |  |  | 01 03 05 06 07 10 |  |
 | `src/spellshop.rs` | 186 | 2 |  |  |  |  |  |  |
-| `src/statblock.rs` | 247 | 2 |  |  |  |  |  |  |
+| `src/statblock.rs` | 283 | 2 |  |  |  |  |  |  |
 | `src/subclasses.rs` | 302 | 2 |  |  |  |  |  |  |
 | `src/thumbs.rs` | 499 | 2 | 12 |  |  |  |  |  |
 | `src/timeline.rs` | 323 | 1 |  |  |  |  |  |  |
@@ -714,7 +715,7 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 | `src/audio.rs` | 304 | 2 | 19 |  |  |  |  |  |
 | `src/batch.rs` | 619 |  | 2 |  |  |  |  |  |
 | `src/camera.rs` | 284 | 1 | 5 | every_action every_function lit_panes +1 |  |  |  |  |
-| `src/color.rs` | 272 | 1 | 35 | creator_casters every_function headless +6 | editor-core/content | 02 57 |  |  |
+| `src/color.rs` | 272 | 1 | 35 | bursts_and_auras creator_casters every_function +7 | editor-core/content | 02 57 |  |  |
 | `src/conf.rs` | 32 |  | 5 |  |  |  |  |  |
 | `src/gpu.rs` | 255 | 1 | 3 |  |  |  |  |  |
 | `src/input.rs` | 263 |  | 3 | bad_data chasms click_walk +56 |  | 02 03 04 05 06 07 +47 |  |  |
@@ -767,10 +768,10 @@ Read: 134 files of play tests (438 tests), 6 other integration test files, 71 pl
 After each: the files whose code (tests aside) calls into it by these names, *reached* ones first (a `*`): with one of those the file is very likely run through it, without being named by a test.
 
 - `crates/engine/src/building/parts.rs` (851): `engine/src/building.rs` *, `engine/src/building/field.rs`
-- `crates/engine/src/runtime/turns/ai.rs` (466): `engine/src/runtime/area_ways.rs` *, `engine/src/runtime/areas.rs` *, `engine/src/runtime/chasms.rs` * +28
+- `crates/engine/src/runtime/turns/ai.rs` (470): `engine/src/runtime/area_ways.rs` *, `engine/src/runtime/areas.rs` *, `engine/src/runtime/chasms.rs` * +29
 - `crates/engine/src/building/field.rs` (256): `engine/src/building.rs` *, `engine/src/building/doorway.rs` *, `engine/src/building/look.rs` * +3
 - `crates/studio/src/mapview/press.rs` (247): `studio/src/mapview/input.rs` *, `studio/src/mapview/mod.rs` *
-- `crates/engine/src/runtime/turns/orders.rs` (245): `engine/src/runtime/turns/ai_cast.rs` *, `engine/src/runtime/turns/attack.rs` *, `engine/src/runtime/turns/casting.rs` * +4
+- `crates/engine/src/runtime/turns/orders.rs` (245): `engine/src/runtime/turns/ai_cast.rs` *, `engine/src/runtime/turns/attack.rs` *, `engine/src/runtime/turns/auras.rs` * +6
 - `crates/engine/src/render/model/clothed.rs` (206): `engine/src/render/model/info.rs` *, `engine/src/render/model/mod.rs` *, `engine/src/render/model/posed.rs` *
 - `crates/engine/src/runtime/turns/ending.rs` (201): `engine/src/runtime/chasms.rs` *, `engine/src/runtime/combat.rs` *, `engine/src/runtime/entermap.rs` * +4
 
@@ -789,7 +790,7 @@ Defined in `crates/game/src/words.rs`.
 
 Only documents name them, nothing runs them (8): `bagtab`, `clickenemy`, `crit`, `desc`, `hoverpx`, `mapbtn`, `rhold`, `slotdrag`.
 
-### `status` fields no test or stage reads (0 of 223)
+### `status` fields no test or stage reads (0 of 224)
 
 Written in `crates/engine/src/runtime/status.rs` (the line in brackets), or by the part it calls (the file after it). * = a unit test reads it.
 

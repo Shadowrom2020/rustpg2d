@@ -576,7 +576,7 @@ impl Game {
         let (spell, slot, caster) = (self.areas[k].spell.clone(), self.areas[k].slot, self.areas[k].caster);
         if let Some(a) = self.areas[k].action.clone() {
             self.areas[k].hit.push(who);
-            self.action_area_acts(caster, &a, who);
+            self.action_area_acts(caster, &a, &[who]);
             return;
         }
         let Some(d) = self.project.db.spell(&spell).cloned() else { return };
@@ -616,7 +616,11 @@ impl Game {
     /// on the way act on it, once a turn (with `per_tile` at every tile of its own walk). `own`: it walked itself; else it was pushed,
     /// pulled, thrown, dragged or teleported, which counts for those that act on whoever enters them ([`crate::skills::Enters`]).
     pub(super) fn areas_on_way(&mut self, who: Who, way: &[Vec<TilePos>], own: bool) {
-        if self.fight.is_none() || self.areas.is_empty() {
+        if self.fight.is_none() {
+            return;
+        }
+        self.auras_on_way(who, way);
+        if self.areas.is_empty() {
             return;
         }
         // (In the middle of another spell or attack, a push: what holds for that one doesn't hold here.)
@@ -757,6 +761,7 @@ impl Game {
     /// Draws the areas on the map (world space): fog grey, darkness black, walls stone, the
     /// others a tint by what they do.
     pub(super) fn draw_areas(&self) {
+        self.draw_auras();
         let ts = self.ts();
         for k in 0..self.areas.len() {
             let a = &self.areas[k];

@@ -267,6 +267,7 @@ impl Game {
         out.put("react", self.react_status());
         out.part(self.shapes_status());
         out.put("areas", self.areas_status());
+        out.put("auras", self.auras_status());
         out.put("detect", self.detect_status());
         out.put("talk", self.talk_status());
         out.debug("moves", self.moves_status());

@@ -748,6 +748,9 @@ pub enum Buff {
     Indifferent,
     /// These dice come off its ability checks (a copper dragon's Giggling Magic, with a die off its attack rolls).
     CheckLoss { dice: String },
+    /// Out of its mind for one turn (a gibbering mouther's Gibbering): a d8 at the start of its turn says what it does: 1 to 4
+    /// nothing, 5 or 6 it walks off in a random direction, 7 or 8 one melee attack against a random creature in reach.
+    Maddened,
 }
 
 /// The words of the spell Command (`Buff::Commanded`).
@@ -797,6 +800,9 @@ pub struct CurseDoes {
     /// The cursed can't regain hit points.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub no_healing: bool,
+    /// With *No hit points back*: only out of the water; in it the cursed heals as ever (an aboleth's Mucus Cloud).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub heals_in_water: bool,
     /// A long rest doesn't bring back its hit point maximum.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub keeps_max_hp: bool,
@@ -823,6 +829,8 @@ impl CurseDoes {
 
     /// Both: the same curse laid again by another (a mummy's after its lord's).
     fn with(&mut self, o: &CurseDoes) {
+        // (One of them that holds everywhere: in the water too.)
+        self.heals_in_water = (self.heals_in_water || !self.no_healing) && (o.heals_in_water || !o.no_healing);
         self.no_healing |= o.no_healing;
         self.keeps_max_hp |= o.keeps_max_hp;
         self.no_rest |= o.no_rest;
@@ -974,7 +982,7 @@ impl Buff {
             Buff::OneAttack => f("ONE"),
             Buff::SomaticFails { .. } => f("-SP"),
             Buff::MoreMaxHp { hp } => format!("{}+{hp}", f("MAX")),
-            Buff::Confused => f("CNF"),
+            Buff::Confused | Buff::Maddened => f("CNF"),
             Buff::Commanded { .. } => f("CMP"),
             Buff::Interposed { .. } => f("AC"),
             Buff::AttacksOn { .. } | Buff::Falters { .. } => f("DIS"),
@@ -1313,9 +1321,9 @@ pub fn curses(list: &[ActiveCondition]) -> impl Iterator<Item = &CurseDoes> {
     buffs(list).filter_map(|b| if let Buff::Curse { does, .. } = b { Some(does) } else { None })
 }
 
-/// Whether who has `list` can't regain hit points (Chill Touch, a mummy's curse).
-pub fn no_healing(list: &[ActiveCondition]) -> bool {
-    buffs(list).any(|b| matches!(b, Buff::NoHealing)) || curses(list).any(|d| d.no_healing)
+/// Whether who has `list` can't regain hit points (Chill Touch, a mummy's curse); `in_water`: it stands in water.
+pub fn no_healing(list: &[ActiveCondition], in_water: bool) -> bool {
+    buffs(list).any(|b| matches!(b, Buff::NoHealing)) || curses(list).any(|d| d.no_healing && !(in_water && d.heals_in_water))
 }
 
 /// Ends the conditions `source` gave (a spell whose concentration ended). Returns how many.

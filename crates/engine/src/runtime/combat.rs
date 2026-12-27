@@ -664,6 +664,10 @@ impl Game {
             self.combat_damage(Who::of(uid), dmg, blow.damage_type, false, None);
             return;
         }
+        // (Dead already, by a burst in the middle of what hits it now.)
+        if !self.loaded.entities[i].active {
+            return;
+        }
         let ts = self.ts();
         // Its damage type against its stat block's resistances (immune: nothing).
         let defenses = self.fight_defenses(Who::of(uid));
@@ -746,6 +750,7 @@ impl Game {
                 self.falls_outside_fight(who);
             }
         } else if killed {
+            self.bursts(who);
             self.defeat(i);
         } else {
             let (hit, at) = (self.project.config.sfx.hit.clone(), self.loaded.entities[i].body.pos);

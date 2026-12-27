@@ -61,10 +61,10 @@ pub(super) fn register(engine: &mut Engine, ctx: &Rc<RefCell<Ctx>>) {
     }));
     engine.register_fn("stop_patrol", with!(ctx, |c, t: &str| c.actions.push(Action::Patrol { target: t.into(), active: false, points: Vec::new() })));
     engine.register_fn("turn_hostile", with!(ctx, |c, target: &str| c.actions.push(Action::TurnHostile { target: target.into(), hostile: true })));
-    // (Healed and calm unless the options say no; until the hour they name, else for good.)
+    // (Healed and calm unless the options say no; until the `hour` they name (`until` is a word of Rhai itself), else for good.)
     fn send_home(c: &mut Ctx, target: &str, map: &str, spot: &str, o: &rhai::Map) {
         let yes = |k: &str| o.get(k).and_then(|v| v.as_bool().ok()).unwrap_or(true);
-        c.actions.push(Action::SendHome { target: target.into(), map: map.into(), spot: spot.into(), until: o.get("until").map(num), heal: yes("heal"), calm: yes("calm") });
+        c.actions.push(Action::SendHome { target: target.into(), map: map.into(), spot: spot.into(), until: o.get("hour").map(num), heal: yes("heal"), calm: yes("calm") });
     }
     engine.register_fn("send_home", with!(ctx, |c, t: &str, map: &str, spot: &str| send_home(&mut c, t, map, spot, &rhai::Map::new())));
     engine.register_fn("send_home", with!(ctx, |c, t: &str, map: &str, spot: &str, o: rhai::Map| send_home(&mut c, t, map, spot, &o)));

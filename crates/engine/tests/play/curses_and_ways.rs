@@ -366,6 +366,12 @@ fn the_ai_hides_one_nearly_beaten_and_its_blow_shows_it_again() {
             (s.initiative, s.spellcasting, s.hp) = (Some(-60), Some(caster("invisibility", 2)), 60);
             s.attacks.iter_mut().for_each(|a| a.bonus = 90);
         });
+        // (One that stands its ground however hurt it is.)
+        for c in p.db.characters.iter_mut() {
+            if let rustpg_engine::defs::Behavior::Chase { flee_below, .. } = &mut c.behavior {
+                *flee_below = 0.0;
+            }
+        }
         // (A bolt that takes three quarters of it.)
         for part in p.db.spells.iter_mut().filter(|d| d.id == "fire-bolt").flat_map(|d| d.parts.iter_mut()) {
             if let SpellPart::Damage { by_level, .. } = part {

@@ -1072,7 +1072,7 @@ impl Game {
         }
         // (A wall that can be broken: by the spell too.)
         if let (Some(p), false) = (point, weapon) {
-            self.spell_on_walls(caster, d, slot, lvl, &targets, p, &shared);
+            self.spell_on_walls(caster, d, (slot, lvl), &targets, p, &shared);
         }
         // (SRD 5.2.1, Hellish Rebuke: "in response to taking damage from a creature", its spell or breath as well as its blow.)
         if self.fight.is_some() {

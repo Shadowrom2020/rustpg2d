@@ -166,12 +166,11 @@ fn double_damage(m) {
 The SRD rules may later add hooks for rolls, checks, saving throws, initiative, turns,
 rests and spells.
 
-The example uses six. Villagers who count the player a friend (five hearts) sell 10 % cheaper and pay 10 % more
+The example uses five. Villagers who count the player a friend (five hearts) sell 10 % cheaper and pay 10 % more
 (`friend_buy_price` and `friend_sell_price` in `main.rhai`, on the `buy` and `sell` hooks). Three in `party.rhai` speak for
 party members: a line from one who joins (`party_join_line` on `party_join`), and for a member the player made, the tavern it
 goes to when it leaves and what it says when asked back (`party_leave_own` on `party_leave`, `party_waiting_own` on
-`waiting_talk`). The elder can't die: `elder_cant_die` on the `damage` hook
-([Characters › Someone who can't die](06-characters.md#someone-who-cant-die)).
+`waiting_talk`).
 
 ## Whoever speaks
 
@@ -583,7 +582,7 @@ fn shrine_blessing() {
 | `pick_pocket(name)` | The one who acts tries the pocket of that character: a DEX (Sleight of Hand) check against its passive Perception ([Picking pockets](09-gameplay.md#picking-pockets)). Unnoticed they get all its coins, else one of the first thing it carries. Its *Pocket picked* or *Pocket: caught* triggers say how it went *(queued)* *(since 0.45)*. |
 | `turn_hostile(target)` | A character on this map turns hostile to the party for 24 hours of the world: it fights or runs off the map as *When it turns hostile* of its definition says ([Characters](06-characters.md#who-fights-and-who-flees)), and its *Turns hostile* triggers run. Saved. *(queued, since 0.46)* |
 | `calm_down(target)` | A character that turned hostile calms down: its faction's standing and its definition decide again. *(queued, since 0.46)* |
-| `send_home(target, map, spot)` / `send_home(target, map, spot, options)` | Sends a character home, healed and calm, out of the fight it may be in: to a spawn point, a piece of furniture (a bed it lies in) or a tile `"x,y"` of a map (`""` = this one), e.g. `send_home("elder", "house", "elders_bed", #{ until: 7.0 });`. It stays there, its daily routine off, until the clock next shows the hour `until` (without it: until it is sent elsewhere); `heal: false` leaves it as hurt as it is, `calm: false` as hostile. The same character all the while: name, quests, events ([Events](07-events.md)). Saved. *(queued, since 0.46)* |
+| `send_home(target, map, spot)` / `send_home(target, map, spot, options)` | Sends a character home, healed and calm, out of the fight it may be in: to a spawn point, a piece of furniture (a bed it lies in) or a tile `"x,y"` of a map (`""` = this one), e.g. `send_home("elder", "house", "elders_bed", #{ hour: 7.0 });`. It stays there, its daily routine off, until the clock next shows `hour` (without it: until it is sent elsewhere); `heal: false` leaves it as hurt as it is, `calm: false` as hostile. The same character all the while: name, quests, events ([Events](07-events.md)). Saved. *(queued, since 0.46)* |
 | `unlock_achievement(id)` | Unlocks an achievement (*Story › Achievements*) for the player: a toast, kept across save games. *(queued)* |
 | `achievement_unlocked(id)` | Whether the player has unlocked an achievement (in any game). |
 | `open_crafting(station)` | Opens the crafting window with the recipes of a station (*Items › Recipes*), e.g. `open_crafting("alchemy")` on an alchemy table's trigger. *(queued)* |

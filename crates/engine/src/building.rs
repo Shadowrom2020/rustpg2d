@@ -2497,6 +2497,28 @@ mod tests {
     }
 
     #[test]
+    fn a_door_sits_in_its_wall_with_the_walls_thickness_round_it() {
+        // (In the middle of the south wall, which stands at 2.5.)
+        for arched in [false, true] {
+            let door = crate::defs::Opening { at: 96.0, size: [24.0, 40.0], picture: TextureRef::new("door", 0), arched, ..Default::default() };
+            let s = BuildingShape { uneven: Some(1.5), openings: vec![door], ..shape(RoofKind::Gable) };
+            let back = 2.5 - doorway::DEEP;
+            for k in 0..40 {
+                let b = at_place(&s, [192.0, 160.0], None, vec2(320.0 + 32.0 * k as f32, 640.0));
+                let south: Vec<Vec3> = b.model.vertices.iter().map(|v| v.pos).filter(|p| (2.0..3.2).contains(&p.z) && (0.2..1.24).contains(&p.y)).collect();
+                // Nothing of the wall stands before the door...
+                let before = south.iter().find(|p| p.x.abs() < 0.3 && p.y < 0.8 && p.z > back + 0.02);
+                assert!(before.is_none(), "place {k}: {before:?} stands before the door");
+                // ... and its edge comes out from the door to the wall, on either side.
+                for side in [-1.0, 1.0] {
+                    let edge = south.iter().filter(|p| (0.33..0.39).contains(&(p.x * side)) && p.y < 0.8).map(|p| p.z).fold(f32::MIN, f32::max);
+                    assert!(edge > back + 0.04, "place {k}: the wall's edge at {edge}, the door at {back}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_named_style_is_built_and_a_building_leaves_parts_of_it_out() {
         let db = Database { building_styles: vec![full_style()], ..Default::default() };
         let s = high_house();

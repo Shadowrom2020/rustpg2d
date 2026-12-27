@@ -63,7 +63,7 @@ impl Game {
     /// What spell `d`, cast by `who` at `lvl`, does to the walls that can be broken (SRD 5.2.1, Wall of Ice: "an object that can be
     /// damaged and thus breached"): a spell attack aimed at tile `point` rolls against the wall's armor class, a ray for each
     /// target it has; an area's damage (`rolled`, by its parts) takes hold of every section it touches, whole: a wall makes no saves.
-    pub(super) fn spell_on_walls(&mut self, who: Who, d: &SpellDef, slot: u32, lvl: u32, targets: &[Who], point: TilePos, rolled: &[Option<i32>]) {
+    pub(super) fn spell_on_walls(&mut self, who: Who, d: &SpellDef, (slot, lvl): (u32, u32), targets: &[Who], point: TilePos, rolled: &[Option<i32>]) {
         if self.areas.iter().all(|a| a.sections.is_empty()) {
             return;
         }

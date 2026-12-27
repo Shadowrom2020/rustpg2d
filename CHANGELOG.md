@@ -7,8 +7,8 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 
 ### Added
 - **The example's elder can't die:** a hit that would drop Elder Rowan to 0 hit points leaves him alive; he is carried home,
-  healed and no longer hostile, his quests stay open, and he takes up his day again the next morning (content: a `damage`
-  hook; the manual's *Someone who can't die*).
+  healed and no longer hostile, his quests stay open, and he takes up his day again the next morning (*Cannot die* and *Send home* below;
+  the manual's *Someone who can't die*).
 - **A third hand in a villager's pocket** also costs 5 standing with their faction (example and starter library).
 - **Everyone can fight or flee:** every person of the starter library and the example has a stat block and hit points. A character's new
   field **When it turns hostile** says what it does then: *Fights*, *Flees* (off the map, back after eight hours of the world) or
@@ -111,7 +111,7 @@ All notable changes to R(ust)PG (formerly R(ust)PG2D, before that rust2d) (engin
 - **Someone who can't die:** the new field **Cannot die** of a character: whatever would kill or fell it (a blow, *Power Word Kill*, six levels of
   exhaustion, a deadly chasm, a script's *Defeat enemies*) leaves it on 1 hit point and runs its new event **Would have died**. The question
   before attacking a friend says that it can't be killed, and nobody is asked whether to kill it or knock it out.
-- **Send home:** the new action and `send_home(target, map, spot, #{ until, heal, calm })` take a character out of a fight to a spot, a bed or a
+- **Send home:** the new action and `send_home(target, map, spot, #{ hour, heal, calm })` take a character out of a fight to a spot, a bed or a
   tile of any map, healed and calm, where it stays until an hour of the clock and then goes on with its day: the same character all the while. The
   elder of the example is built on both.
 - **The bed says before that no long rest is possible:** within a day of the last one, a bed and *Make camp* name the hours until the next long rest

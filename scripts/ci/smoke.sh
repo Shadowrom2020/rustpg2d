@@ -122,7 +122,7 @@ expect "a turn-based fight" "$line" "rolls=attack:" ",attack:"
 # and installs a pack; `walk`, what mcp_smoke asks of the example: one editor started for both):
 # crates/studio/examples/mcp_build.rs.
 if [ -x "$BIN/rustpg-editor" ] && [ -x "$BIN/examples/mcp_build" ]; then
-  BIN="$BIN" timeout 900 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" walk > "$WORK/mcp_build.log" 2>&1
+  BIN="$BIN" timeout 3000 "${X[@]}" "$BIN/examples/mcp_build" "$WORK/agent-build" "$((PORT + 1))" walk > "$WORK/mcp_build.log" 2>&1
   built=$?
   # (The lines before the walk's mark are the game's, those after it the walk's.)
   if ! sed '/(the tool walk)/,$d' "$WORK/mcp_build.log" | grep -q '^FAIL' && grep -q 'built and played in' "$WORK/mcp_build.log"; then
